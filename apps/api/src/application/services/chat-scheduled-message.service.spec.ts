@@ -329,27 +329,15 @@ describe('ChatScheduledMessageService', () => {
       expect(notifications.notifyUser).not.toHaveBeenCalled();
     });
 
-    it.each([
-      ['canceled', null],
-      ['past_due', '2026-11-01T00:00:00.000Z'],
-    ])(
-      'does not post into a chapter read-only for billing (%s)',
-      async (status, since) => {
-        chapterRepo.findById.mockResolvedValue({
-          subscription_status: status,
-          past_due_since: since,
-        });
-        await expect(service.deliver(row())).resolves.toMatchObject({
-          outcome: 'failed',
-          reason: 'chapter_locked',
-        });
-        expect(chat.sendMessage).not.toHaveBeenCalled();
-        expect(repo.markFailed).toHaveBeenCalledWith(
-          expect.anything(),
-          'chapter_locked',
-        );
-      },
-    );
+    it('posts in a chapter that is not paying: chat keeps working', async () => {
+      chapterRepo.findById.mockResolvedValue({
+        subscription_status: 'canceled',
+        past_due_since: null,
+      });
+      await expect(service.deliver(row())).resolves.toMatchObject({
+        outcome: 'sent',
+      });
+    });
 
     it('marks it failed and tells the author when they lost access to post', async () => {
       chat.sendMessage.mockRejectedValue(new NotAllowedError());

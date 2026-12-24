@@ -410,9 +410,9 @@ export class InviteDetailsResponseDto
   house: InviteHouseDto | null;
 
   @ApiProperty({
-    enum: ['live', 'expired', 'used', 'off', 'locked'],
+    enum: ['live', 'expired', 'used', 'off'],
     description:
-      "Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined.",
+      'Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role). Only `live` can be joined.',
   })
   state: InviteLinkState;
 

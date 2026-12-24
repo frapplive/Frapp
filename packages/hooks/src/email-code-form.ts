@@ -34,8 +34,8 @@ type Step<Input, Answer> = {
 
 /**
  * Proving an email address with a six-digit code, on both apps: the address,
- * then its code (the email for after graduation, #8922; the school email an
- * officer asks to join a council with, #8916). What was typed wrong is said
+ * then its code (a contact email, #8944; the school email an officer asks to
+ * join a council with, #8916). What was typed wrong is said
  * on the field it was typed in; anything else goes to `sayFailed`.
  */
 export function useEmailCodeForm({
@@ -50,7 +50,7 @@ export function useEmailCodeForm({
 }: {
   words: EmailCodeFormWords;
   codeLength: number;
-  /** The API's own refusals, shown as sent: "alumni_email.". */
+  /** The API's own refusals, shown as sent: "contact_email.". */
   refusals: string;
   isEmail: (typed: string) => boolean;
   send: Step<string, { email: string; resend_after_seconds: number }>;
@@ -94,6 +94,8 @@ export function useEmailCodeForm({
     setError(null);
     try {
       await confirm.mutateAsync(value);
+      // Nothing is waiting in an inbox, so another address can be sent to now.
+      wait.restart(0);
       onConfirmed();
     } catch (cause) {
       failed(cause, words.confirmFailed);

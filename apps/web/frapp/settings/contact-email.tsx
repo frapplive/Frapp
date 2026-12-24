@@ -1,0 +1,185 @@
+"use client";
+
+import { useState } from "react";
+import { ACCOUNT_PAGE_WORDS as WORDS } from "@repo/hooks/settings-user-pages";
+import {
+  useContactEmailForm,
+  useContactEmails,
+  usePreferContactEmail,
+  useRemoveContactEmail,
+} from "@repo/hooks/use-contact-email";
+import { failureLine } from "@repo/hooks/error-copy";
+import { EmailCodeDialog } from "../ui/email-code-dialog";
+import { MoreMenu } from "../ui/menu";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
+import { errorToast, toast } from "../ui/toast";
+import { ConfirmDelete } from "./roles-parts";
+
+const MARK = (
+  <S.email
+    aria-hidden="true"
+    className="fr:size-icon fr:shrink-0 fr:text-text"
+  />
+);
+
+/**
+ * Contact emails (#8944), in Settings › Account: the email you sign in with
+ * and any you added, the preferred one saying so, with Make preferred and
+ * Remove behind "...". GitHub's, Luma's and LinkedIn's email settings are the
+ * same list. The form is `useContactEmailForm`, which the phone's
+ * `apps/mobile/frapp/settings/contact-email.tsx` draws too.
+ */
+export function ContactEmails() {
+  const saved = useContactEmails();
+  const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  /** The one Remove asks about; kept while the question closes. */
+  const [leaving, setLeaving] = useState("");
+  const prefer = usePreferContactEmail();
+  const remove = useRemoveContactEmail();
+  const busy = prefer.isPending || remove.isPending;
+  const form = useContactEmailForm({
+    onSaved: () => {
+      setOpen(false);
+      toast({
+        line: WORDS.contactEmailSaved,
+        track: "contact-email: saved",
+      });
+    },
+    sayFailed: (line) => errorToast({ line, track: "contact-email: failed" }),
+  });
+
+  const preferIt = (email: string) =>
+    prefer.mutate(email, {
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, WORDS.contactEmailPreferFailed),
+          track: "contact-email: prefer failed",
+        }),
+    });
+  const removeIt = () => {
+    setAsking(false);
+    remove.mutate(leaving, {
+      onSuccess: () =>
+        toast({
+          line: WORDS.contactEmailRemoved,
+          track: "contact-email: removed",
+        }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, WORDS.contactEmailRemoveFailed),
+          track: "contact-email: remove failed",
+        }),
+    });
+  };
+
+  return (
+    <>
+      <SectionHeader
+        title={WORDS.contactEmails}
+        action={
+          saved.status === "ready" ? (
+            <LinkButton
+              unmet={saved.full}
+              onClick={() => {
+                form.reset();
+                setOpen(true);
+              }}
+            >
+              {WORDS.contactEmailAdd}
+            </LinkButton>
+          ) : null
+        }
+      />
+      {saved.status === "loading" ? (
+        <Skeleton label={WORDS.contactEmails}>
+          <Group>
+            <SkeletonRow lead="none" size="compact" />
+          </Group>
+        </Skeleton>
+      ) : saved.status === "error" ? (
+        <ErrorCard
+          title={WORDS.contactEmailsLoadFailed}
+          error={saved.error}
+          onRetry={saved.retry}
+        />
+      ) : (
+        <Group>
+          {saved.rows.length === 0 ? (
+            <Row size="compact" lead={MARK} title={WORDS.contactEmailNone} />
+          ) : (
+            saved.rows.map((row) => (
+              <Row
+                key={row.email}
+                size="compact"
+                lead={MARK}
+                title={row.title}
+                // Under it, not beside: an address needs the row's width.
+                meta={row.preferred ? WORDS.contactEmailPreferred : undefined}
+                trailing={
+                  row.canPrefer || row.canRemove ? (
+                    <MoreMenu
+                      size="small"
+                      label={WORDS.more(row.title)}
+                      entries={[
+                        ...(row.canPrefer
+                          ? [
+                              {
+                                label: WORDS.contactEmailPrefer,
+                                icon: <S.check aria-hidden="true" />,
+                                disabled: busy,
+                                onSelect: () => preferIt(row.email),
+                              },
+                            ]
+                          : []),
+                        ...(row.canRemove
+                          ? [
+                              {
+                                label: WORDS.contactEmailRemove,
+                                icon: <S.delete aria-hidden="true" />,
+                                danger: true,
+                                disabled: busy,
+                                onSelect: () => {
+                                  setLeaving(row.email);
+                                  setAsking(true);
+                                },
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  ) : undefined
+                }
+              />
+            ))
+          )}
+        </Group>
+      )}
+      <ConfirmDelete
+        open={asking}
+        onOpenChange={setAsking}
+        track="contact-email: remove"
+        words={{
+          title: WORDS.contactEmailRemoveTitle,
+          body: leaving,
+          action: WORDS.contactEmailRemove,
+        }}
+        onConfirm={removeIt}
+      />
+      <EmailCodeDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={WORDS.contactEmailAdd}
+        field={{
+          label: WORDS.contactEmailField,
+          placeholder: WORDS.contactEmailPlaceholder,
+        }}
+        form={form}
+        track="contact-email"
+      />
+    </>
+  );
+}

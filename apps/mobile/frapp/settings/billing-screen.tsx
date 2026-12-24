@@ -96,11 +96,6 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
       }
     >
       <View style={styles.groups}>
-        {plan.banner ? (
-          <GroupNote role="label" tone="bad">
-            {plan.banner}
-          </GroupNote>
-        ) : null}
         {plan.loading ? (
           <Skeleton label={WORDS.loading}>
             <Group>
@@ -127,6 +122,9 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
                 title={plan.name === WORDS.pro ? WORDS.proOnPhone : plan.name}
                 meta={plan.meta}
               />
+              {plan.contact ? (
+                <Row title={WORDS.contact} meta={plan.contact} />
+              ) : null}
             </Group>
             {/* A fact, not a row that looks pressable but does nothing
                 (#7900): plan changes are the web dashboard's. */}

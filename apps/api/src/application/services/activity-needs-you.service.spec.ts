@@ -4,12 +4,16 @@ import type {
   ChatChannelView,
   ChatMessage,
 } from '#domain/entities/chat.entity';
+import type { Chapter } from '#domain/entities/chapter.entity';
+import { chapterFixture } from '#test/helpers/entity-fixtures';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
 import type { CouncilAskService } from './affiliation/council-ask.service';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { ChatBlockService } from './chat-block.service';
 import type { ChatReminderService } from './chat-reminder.service';
 import type { ChatChannelListService } from './chat-channel-list.service';
+import type { RbacService } from './rbac.service';
 import type { RushBidVoteService } from './rush-bid-vote.service';
 import {
   ActivityNeedsYouService,
@@ -94,6 +98,8 @@ function setup(
     .fn()
     .mockResolvedValue({ invites: [], requests: [] });
   const waitingOn = jest.fn().mockResolvedValue(null);
+  const findById = jest.fn().mockResolvedValue(null);
+  const getEffectivePermissions = jest.fn().mockResolvedValue([]);
   const service = new ActivityNeedsYouService(
     {
       getChannels: jest
@@ -110,6 +116,8 @@ function setup(
     { listFor } as unknown as ChatReminderService,
     { waitingOn: councilsWaitingOn } as unknown as CouncilAskService,
     { waitingOn } as unknown as RushBidVoteService,
+    { findById } as unknown as IChapterRepository,
+    { getEffectivePermissions } as unknown as RbacService,
   );
   return {
     service,
@@ -118,6 +126,8 @@ function setup(
     listFor,
     councilsWaitingOn,
     waitingOn,
+    findById,
+    getEffectivePermissions,
   };
 }
 
@@ -127,6 +137,53 @@ const idsOf = async (built: ReturnType<typeof setup>) =>
   );
 
 describe('ActivityNeedsYouService', () => {
+  describe("the chapter's plan (#8877)", () => {
+    const planOf = async (
+      over: Partial<Chapter>,
+      permissions = ['billing:view'],
+    ) => {
+      const built = setup({});
+      built.findById.mockResolvedValue(
+        chapterFixture({
+          subscription_status: 'past_due',
+          past_due_since: NOW.toISOString(),
+          ...over,
+        }),
+      );
+      built.getEffectivePermissions.mockResolvedValue(permissions);
+      const view = await built.service.getNeedsYou('chapter', ME, null, NOW);
+      return { ...built, billing: view.billing };
+    };
+
+    it('stands for an officer who sees billing, and for no member', async () => {
+      expect((await planOf({})).billing).toMatchObject({ kind: 'card_failed' });
+      expect((await planOf({}, ['members:view'])).billing).toBeNull();
+    });
+
+    it('leaves out a charge that is only on its way', async () => {
+      const { billing } = await planOf({
+        subscription_status: 'active',
+        past_due_since: null,
+        subscription_id: 'sub_1',
+        billing_start: 'founding',
+        first_charge_pending: true,
+        card_on_file: true,
+        current_period_end: new Date(
+          NOW.getTime() + 3 * 24 * 60 * 60_000,
+        ).toISOString(),
+      });
+      expect(billing).toBeNull();
+    });
+
+    it('never costs the rest of the list', async () => {
+      const built = setup({ polls: [poll('p1', null)] });
+      built.findById.mockRejectedValue(new Error('database down'));
+      const view = await built.service.getNeedsYou('chapter', ME, null, NOW);
+      expect(view.billing).toBeNull();
+      expect(view.asks).toHaveLength(1);
+    });
+  });
+
   it('carries the council invites and requests the caller can answer', async () => {
     const built = setup({});
     const councils = {

@@ -65,7 +65,17 @@ export type ResourceViewer = {
   manages: boolean;
   /** `chapter_docs:upload`. */
   uploads: boolean;
+  /**
+   * The chapter is chat only (#8877): files open and download, and nothing
+   * is added, changed or deleted.
+   */
+  readOnly?: boolean;
 };
+
+/** Upload shows for whoever may upload documents or manages them. */
+export function mayUploadDocuments(viewer: ResourceViewer): boolean {
+  return !viewer.readOnly && (viewer.uploads || viewer.manages);
+}
 
 /** The fields of a `GET /v1/documents` row the menu reads. */
 export type ResourceMenuDocument = {
@@ -230,6 +240,11 @@ export function fileMenu(
   // own page, as minutes.
   if (!minutes) rows.push(row("send-in-chat"));
   if (!minutes) rows.push(row("details"));
+  // Delete takes Can edit and is never the uploader's own; a copy from the
+  // connected Drive folder is deleted in Drive. A file added by its Drive
+  // link is deleted here, which unlinks it (§ Google Drive file by link).
+  const deletes = edits && !minutes && !isDriveFolderCopy(doc);
+  if (viewer.readOnly) return rows;
 
   if (
     mayUploadNewVersion(doc, viewer.userId, {
@@ -272,10 +287,7 @@ export function fileMenu(
   ) {
     rows.push(row("access"));
   }
-  // Delete takes Can edit and is never the uploader's own; a copy from the
-  // connected Drive folder is deleted in Drive. A file added by its Drive
-  // link is deleted here, which unlinks it (§ Google Drive file by link).
-  if (edits && !minutes && !isDriveFolderCopy(doc)) rows.push(row("delete"));
+  if (deletes) rows.push(row("delete"));
   return rows;
 }
 
@@ -288,11 +300,11 @@ export function fileMenu(
  * Rename, Delete or New folder at any level.
  *
  * `starred` is as on a file's menu: Star or Unstar for anyone who sees the
- * folder, left off while the stars load.
+ * folder, left off while the stars load. `readOnly` is the viewer's.
  */
 export function folderMenu(
   folder: ResourceMenuFolder | null,
-  { starred }: { starred?: boolean } = {},
+  { starred, readOnly }: { starred?: boolean; readOnly?: boolean } = {},
 ): ResourceMenuRow[] {
   const rows: ResourceMenuRow[] = [row("open")];
   if (folder === null) return rows;
@@ -301,6 +313,7 @@ export function folderMenu(
 
   if (drive) rows.push(row("open-in-drive"));
   rows.push(row("copy-link"));
+  if (readOnly) return rows;
   if (folder.my_can_add && !drive) rows.push(row("new-folder"));
   if (folder.my_can_add) rows.push(row("upload-here"));
   if (manages && !drive) rows.push(row("rename"));

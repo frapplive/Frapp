@@ -26,7 +26,10 @@ vi.mock("./use-frapp-client", () => ({
   }),
   useActiveChapterId: () => "chapter-1",
 }));
-vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => true }));
+vi.mock("./chapter-gates", () => ({
+  useChatOnly: () => false,
+  useMeetingsOn: () => true,
+}));
 
 const { useMeeting, useMeetingDraft, useMeetingRecording } =
   await import("./use-meetings");

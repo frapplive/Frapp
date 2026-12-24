@@ -7,35 +7,17 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
-import type { SlashCommand } from "@repo/chat-core/integrations";
-import {
-  slashListQuery,
-  slashListRows,
-  slashRefusal,
-  type SlashGate,
-  type SlashRunFailure,
-  type SlashSeed,
-} from "@repo/chat-core/slash-step";
-import type {
-  DispatchChoice,
-  DispatchChoices,
-  ResolveMember,
-} from "@repo/chat-core/dispatch";
 import {
   composerModel,
   type ComposerPart,
 } from "@repo/chat-core/composer-model";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
-import {
-  plusCreateRows,
-  type PlusCreateContext,
-} from "@repo/chat-core/plus-menu";
+import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
   useGifAvailability,
@@ -47,8 +29,6 @@ import {
   acceptAttribute,
   askMentionQuestion,
   COMPOSER_WORDS,
-  CREATE_CARD_WORDS,
-  SLASH_WORDS,
   type DraftPicks,
   type MentionPick,
   type MentionRolePick,
@@ -57,19 +37,15 @@ import {
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
-import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
-import { COMPOSER_BOX_CLASS, COMPOSER_PLACE_CLASS } from "./composer-look";
+import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
 import { growField } from "../ui/grow-field";
 import { dismissToast, errorToast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
-import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { SendButton } from "../ui/send-button";
-import { Menu, type MenuEntry } from "../ui/menu";
-import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
-import { GifPicker, GifSymbol } from "./gif-picker";
+import { GifPicker } from "./gif-picker";
 import {
   DRAFT_SCOPE,
   MentionList,
@@ -85,7 +61,6 @@ import {
   useComposerSend,
   useComposerState,
 } from "@repo/hooks/use-composer";
-import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { composerQuote } from "@repo/chat-core/composer-quote";
 import { ComposerUploads } from "./composer-uploads";
 import { ComposerQuote } from "./composer-quote";
@@ -99,12 +74,9 @@ import {
 import { useStagedFiles } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
-import {
-  SlashChoiceList,
-  slashChoiceId,
-  SlashList,
-  slashOptionId,
-} from "./slash-list";
+import { type ComposerCreate, useComposerPlusButton } from "./composer-plus";
+import { type ComposerSlash, useComposerSlash } from "./use-composer-slash";
+import { useIncomingFiles } from "./use-incoming-files";
 import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
@@ -190,40 +162,6 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * what it needs, why a press didn't go) sit over the box, as the phone's
  * do.
  */
-
-/** The plus's glyph, by the composer's anatomy (#7626). */
-const PlusGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.plus];
-
-/** The symbol on each of the plus's form rows (R6Composer). */
-const CREATE_ICONS: Record<CreateKind, ReactNode> = {
-  poll: <S.poll />,
-  event: <S.calendar />,
-  task: <S.done />,
-};
-
-/**
- * The plus's Poll, Event and Task: what the shared model needs beyond the
- * composer's own reply and photos, which forms hold a draft, and what
- * picking one does.
- */
-export type ComposerCreate = {
-  context: PlusCreateContext;
-  drafts: ReadonlySet<CreateKind>;
-  /** Opens a form: on its kept draft, or on `seed` from a typed command. */
-  onOpen: (kind: CreateKind, seed?: SlashSeed) => void;
-};
-
-/**
- * A channel's slash commands (#7873): what gates them, who `@member` names,
- * and running one. The run answers with why it didn't go (and, when it named
- * several prospects, which to pick from), or `null` once it ran (a line that
- * stays, for a write that went with something lost, is the host's to show).
- */
-export type ComposerSlash = {
-  gate: SlashGate;
-  resolveMember: ResolveMember;
-  run: (command: SlashCommand, args: string) => Promise<SlashRunFailure | null>;
-};
 
 /** What the box needs for the card waiting in it (#8187). */
 export type ComposerCardControls = {
@@ -399,7 +337,6 @@ export function Composer({
   const reasonId = useId();
   const mentionListId = useId();
   const [picking, setPicking] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [pickingGif, setPickingGif] = useState(false);
   const plusButton = useRef<HTMLButtonElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -553,7 +490,7 @@ export function Composer({
   }, [text]);
 
   const write = (next: string) => {
-    setChoosing(null);
+    slashBox.dropChoices();
     composer.write(next);
     if (!editing && next.trim()) onTyping();
   };
@@ -575,106 +512,17 @@ export function Composer({
   // field draws its own words, muted as it always is.
   const chips = model.fieldLocked ? NO_CHIPS : mention.chipsIn(text);
 
-  // The `/` list (#7873): while the command word is typed in a channel's
-  // own box, until Escape closes it for these words.
-  const slashListId = useId();
-  const [slashClosedFor, setSlashClosedFor] = useState<string | null>(null);
-  const [slashCurrent, setSlashCurrent] = useState(0);
-  const slashQuery =
-    slash && !editing && !carrying && !answer ? slashListQuery(text) : null;
-  const [slashQueryWas, setSlashQueryWas] = useState(slashQuery);
-  if (slashQuery !== slashQueryWas) {
-    setSlashQueryWas(slashQuery);
-    setSlashCurrent(0);
-  }
-  const slashRows =
-    slash && slashQuery !== null && text !== slashClosedFor
-      ? slashListRows(slashQuery, slash.gate)
-      : [];
-  const slashOpen = slashRows.length > 0;
-  const slashAt = Math.min(slashCurrent, slashRows.length - 1);
-  const pickSlash = (command: SlashCommand) => {
-    const next = `/${command.displayName ?? command.name} `;
-    write(next);
-    requestAnimationFrame(() => {
-      field.current?.focus();
-      field.current?.setSelectionRange(next.length, next.length);
-    });
-  };
-
-  // A command that named several prospects (#5985): its choices over the
-  // box, with the words and why back in it, until one is picked (Enter or a
-  // click), Escape or Tab, a keystroke, or the box turns to something else
-  // (an edit, a reply, a forward, an answer, a card). Never picked for the
-  // member.
-  const choiceListId = useId();
-  const [choosingState, setChoosing] = useState<{
-    command: SlashCommand;
-    choices: DispatchChoices;
-    at: number;
-  } | null>(null);
-  const choosable = Boolean(slash) && target === null && !carrying && !answer;
-  if (choosingState && !choosable) setChoosing(null);
-  const choosing = choosable ? choosingState : null;
-  const closeChoices = () => {
-    setChoosing(null);
-    // Its "Pick one" goes with it: nothing is left to pick.
-    setHeld(null);
-  };
-  const pickChoice = (choice: DispatchChoice) => {
-    if (!choosing || !slash) return;
-    setChoosing(null);
-    // The same gate a typed command passes, now, not when it was typed.
-    const refusal = slashRefusal(choosing.command, slash.gate, {
-      files: staged.files.length,
-      replying: false,
-    });
-    if (refusal) {
-      setHeld(refusal);
-      return;
-    }
-    runSlash(choosing.command, choice.args);
-  };
-
-  // A command on its way: the box cleared as it went, and its words come
-  // back if it didn't run while the box is still empty.
-  const slashOut = useRef(false);
-  const runSlash = (command: SlashCommand, args: string) => {
-    if (!slash || slashOut.current) return;
-    slashOut.current = true;
-    const words = text;
-    const picks = mention.heldPicks();
-    setHeld(null);
-    setChoosing(null);
-    setSaid(null);
-    composer.emptyDraft();
-    mention.clearPicks();
-    void slash
-      .run(command, args)
-      .then((answer) => {
-        if (answer === null) return;
-        if (composer.isShown() && composer.isEmptyNow()) {
-          onDraftChange(words);
-          mention.restorePicks(picks);
-          if (answer.choices) {
-            setHeld(answer.failure);
-            setChoosing({ command, choices: answer.choices, at: 0 });
-            return;
-          }
-        }
-        // Gone on (new words, another conversation), the choices can't open
-        // over a box that isn't theirs, so it says to send it again.
-        errorToast({
-          line: answer.choices
-            ? SLASH_WORDS.pickAgain(answer.choices.title)
-            : answer.failure,
-          track: "composer: failure",
-        });
-      })
-      .finally(() => {
-        slashOut.current = false;
-      });
-  };
+  const slashBox = useComposerSlash({
+    slash,
+    target,
+    text,
+    write,
+    field,
+    files: staged.files.length,
+    composer,
+    picks: mention,
+    onDraftChange,
+  });
 
   const { send, laterShown, scheduleAt } = useComposerSend(composer, {
     model,
@@ -703,7 +551,7 @@ export function Composer({
     },
     onStep: (step) => {
       if (step.kind === "run") {
-        runSlash(step.command, step.args);
+        slashBox.run(step.command, step.args);
         return;
       }
       setHeld(null);
@@ -737,16 +585,6 @@ export function Composer({
     field.current?.focus();
   };
 
-  // A paste that carries files and no words of its own (a screenshot, a
-  // copied image) adds them as a pick would; any other paste is words.
-  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (!takesDrops) return;
-    const pasted = filesFromClipboard(event.clipboardData);
-    if (pasted.length === 0) return;
-    event.preventDefault();
-    addFiles(pasted);
-  };
-
   const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
     const picked = gifToSend(gif, gifs.provider);
     // In a channel's own box a GIF waits as a card, to go with words.
@@ -758,64 +596,8 @@ export function Composer({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    // A command's choices, while open, have the arrows, Enter and Escape.
-    // Tab closes them and moves on as ever: a pick runs a write, so only
-    // Enter or a click makes one.
-    if (choosing && !event.nativeEvent.isComposing) {
-      const count = choosing.choices.options.length;
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        const by = event.key === "ArrowDown" ? 1 : -1;
-        setChoosing({ ...choosing, at: (choosing.at + by + count) % count });
-        return;
-      }
-      if (event.key === "Enter" && !event.shiftKey) {
-        event.preventDefault();
-        const choice = choosing.choices.options[choosing.at];
-        if (choice) pickChoice(choice);
-        return;
-      }
-      if (event.key === "Tab") {
-        closeChoices();
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeChoices();
-        return;
-      }
-    }
-    // The `/` list, while open, has the arrows, Enter, Tab and Escape.
-    if (slashOpen && !event.nativeEvent.isComposing) {
-      const step = (by: number) =>
-        setSlashCurrent((slashAt + by + slashRows.length) % slashRows.length);
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        step(event.key === "ArrowDown" ? 1 : -1);
-        return;
-      }
-      const row = slashRows[slashAt];
-      // Enter on a command already typed in full runs it, as Send would.
-      const typedInFull =
-        event.key === "Enter" &&
-        row !== undefined &&
-        (row.displayName ?? row.name) === slashQuery;
-      if (
-        (event.key === "Enter" || event.key === "Tab") &&
-        !event.shiftKey &&
-        !typedInFull
-      ) {
-        event.preventDefault();
-        if (row) pickSlash(row);
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setSlashClosedFor(text);
-        return;
-      }
-    }
-    // The `@` or `+` list, while open, has the arrows, Enter, Tab and Escape.
+    // A list open over the field has the arrows, Enter, Tab and Escape.
+    if (slashBox.onKeyDown(event)) return;
     if (mention.onKeyDown(event)) return;
     if (
       event.key === "Enter" &&
@@ -841,134 +623,26 @@ export function Composer({
     });
   };
 
-  // Files dragged over the conversation: it says where they go, and a drop
-  // adds them. Listened for on the zone itself, which is the conversation's
-  // whole pane, not just this row.
-  const addRef = useRef(addFiles);
-  useEffect(() => {
-    addRef.current = addFiles;
+  const { onPaste } = useIncomingFiles({
+    zone: dropZone,
+    box: root,
+    takes: takesDrops,
+    onDragging: setDragging,
+    onFiles: addFiles,
   });
-  useEffect(() => {
-    const zone = dropZone?.current ?? root.current;
-    if (!zone || !takesDrops) return;
-    let depth = 0;
-    const carriesFiles = (event: DragEvent) =>
-      Array.from(event.dataTransfer?.types ?? []).includes("Files");
-    const enter = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      event.preventDefault();
-      depth += 1;
-      setDragging(true);
-    };
-    const over = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-    };
-    const leave = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      depth = Math.max(0, depth - 1);
-      if (depth === 0) setDragging(false);
-    };
-    const drop = (event: DragEvent) => {
-      if (!carriesFiles(event)) return;
-      event.preventDefault();
-      depth = 0;
-      setDragging(false);
-      addRef.current(Array.from(event.dataTransfer?.files ?? []));
-    };
-    zone.addEventListener("dragenter", enter);
-    zone.addEventListener("dragover", over);
-    zone.addEventListener("dragleave", leave);
-    zone.addEventListener("drop", drop);
-    return () => {
-      zone.removeEventListener("dragenter", enter);
-      zone.removeEventListener("dragover", over);
-      zone.removeEventListener("dragleave", leave);
-      zone.removeEventListener("drop", drop);
-      setDragging(false);
-    };
-  }, [root, dropZone, takesDrops]);
 
-  const gifAdds =
-    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
-  const addEntries: MenuEntry[] = [
-    ...(takesPhotos
-      ? [
-          {
-            label: COMPOSER_WORDS.photo,
-            icon: <S.photo />,
-            // One card per message, and never photos with it (#8187).
-            disabled: !model.addsPhotos,
-            detail: cardWaiting
-              ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
-              : undefined,
-            onSelect: () => filePicker.current?.click(),
-          },
-        ]
-      : []),
-    ...(takesGif
-      ? [
-          {
-            label: COMPOSER_WORDS.gif,
-            icon: <GifSymbol />,
-            // Another GIF replaces a waiting GIF; any other card holds it.
-            disabled: !gifAdds,
-            detail:
-              cardWaiting && !gifAdds
-                ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
-                : undefined,
-            // The picker's search takes the focus.
-            movesFocus: true,
-            onSelect: () => setPickingGif(true),
-          },
-        ]
-      : []),
-    ...createRows.map(({ kind, label, why }): MenuEntry => ({
-      label,
-      track: "composer: label",
-      icon: CREATE_ICONS[kind],
-      detail:
-        why ?? (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
-      disabled: why !== null,
-      // The form's title takes the focus.
-      movesFocus: true,
-      onSelect: () => create?.onOpen(kind),
-    })),
-  ];
-
-  let plus: ReactNode = null;
-  // Where a GIF is all the plus holds, it opens the picker itself rather
-  // than a menu of one.
-  if (model.plus === "menu") {
-    plus = (
-      <Menu
-        open={adding}
-        onOpenChange={setAdding}
-        side="top"
-        align="start"
-        label={COMPOSER_WORDS.add}
-        entries={addEntries}
-        trigger={
-          <IconButton label={COMPOSER_WORDS.add} quietLabel corner="flush">
-            <PlusGlyph aria-hidden="true" />
-          </IconButton>
-        }
-      />
-    );
-  } else if (model.plus === "gif") {
-    plus = (
-      <IconButton
-        ref={plusButton}
-        label={COMPOSER_WORDS.sendGif}
-        corner="flush"
-        aria-expanded={pickingGif}
-        onClick={() => setPickingGif((open) => !open)}
-      >
-        <PlusGlyph aria-hidden="true" />
-      </IconButton>
-    );
-  }
+  const plus = useComposerPlusButton({
+    model,
+    cardWaiting,
+    takesPhotos,
+    takesGif,
+    forms: createRows,
+    create,
+    button: plusButton,
+    pickingGif,
+    onPickingGif: setPickingGif,
+    onPhoto: () => filePicker.current?.click(),
+  });
 
   // The box: the photos waiting at its top (#8179), then the row of the
   // plus, the words and Send. The row is always the same element, so the
@@ -990,21 +664,7 @@ export function Composer({
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
     >
-      {choosing ? (
-        <SlashChoiceList
-          id={choiceListId}
-          choices={choosing.choices}
-          current={choosing.at}
-          onPick={pickChoice}
-        />
-      ) : slashOpen ? (
-        <SlashList
-          id={slashListId}
-          rows={slashRows}
-          current={slashAt}
-          onPick={pickSlash}
-        />
-      ) : null}
+      {slashBox.list}
       {mention.open ? (
         <MentionList
           id={mentionListId}
@@ -1113,22 +773,14 @@ export function Composer({
             {...mention.fieldProps}
             aria-autocomplete="list"
             aria-controls={
-              choosing
-                ? choiceListId
-                : slashOpen
-                  ? slashListId
-                  : mention.open
-                    ? mentionListId
-                    : undefined
+              slashBox.popup?.controls ??
+              (mention.open ? mentionListId : undefined)
             }
             aria-activedescendant={
-              choosing
-                ? slashChoiceId(choiceListId, choosing.at)
-                : slashOpen && slashRows[slashAt]
-                  ? slashOptionId(slashListId, slashRows[slashAt])
-                  : mention.activeRow
-                    ? mentionOptionId(mentionListId, mention.activeRow)
-                    : undefined
+              slashBox.popup?.active ??
+              (mention.activeRow
+                ? mentionOptionId(mentionListId, mention.activeRow)
+                : undefined)
             }
             onKeyDown={onKeyDown}
             onPaste={onPaste}
@@ -1252,57 +904,6 @@ const COMPOSER_TOASTS: ComposerToasts = {
 const NO_NAMES: readonly string[] = [];
 const NO_ROLES: readonly MentionRoleRow[] = [];
 const NO_CHIPS: readonly PickedMentionSpan[] = [];
-
-/** Said in place of the composer where the member can't post. */
-export function ComposerClosed({ line }: { line: string }) {
-  return (
-    <p className="fr:m-0 fr:shrink-0 fr:px-pane-pad fr:pt-3.5 fr:pb-6 fr:text-center fr:text-meta fr:text-text-muted">
-      {line}
-    </p>
-  );
-}
-
-/**
- * The box in the composer's place while the member is timed out or muted
- * where they are (#8299, `composerHold`): the composer's own box, with what
- * holds it and how long is left, and no plus or Send. The draft stays with
- * the conversation, so it is back in the box when this goes.
- */
-export function ComposerHeld({
-  hold,
-  className = COMPOSER_PLACE_CLASS,
-}: {
-  hold: ComposerHold;
-  className?: string;
-}) {
-  const Glyph = hold.kind === "timeout" ? S.time : S.mute;
-  return (
-    <div className={cn("fr:shrink-0", className)}>
-      <div
-        role="status"
-        aria-label={hold.label}
-        data-part="held"
-        className={cn(
-          "fr:flex fr:items-center fr:gap-2.5 fr:px-composer-field-start",
-          COMPOSER_BOX_CLASS,
-        )}
-      >
-        <Glyph
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
-        />
-        <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-body fr:font-semibold fr:text-text">
-          {hold.title}
-        </span>
-        {hold.detail ? (
-          <span className="fr:shrink-0 fr:text-body fr:tabular-nums fr:text-text-muted">
-            {hold.detail}
-          </span>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 /** The scope of an edit's picks. */
 const editScope = (messageId: string) => `edit:${messageId}`;

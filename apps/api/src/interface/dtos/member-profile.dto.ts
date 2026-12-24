@@ -87,9 +87,15 @@ export class MemberProfileDto {
 
   @ApiProperty({
     description:
-      'The sign-in email, or for an alumnus the one they gave for after graduation (#8922).',
+      'The preferred contact address (#8944): one they added, else their sign-in email.',
   })
   email: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'The other emails they share, sign-in email first.',
+  })
+  other_emails: string[];
 
   @ApiProperty({
     type: String,

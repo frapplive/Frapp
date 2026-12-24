@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOCKED_WORDS } from "@repo/validation";
 import { SavedField, SavedNumberRow } from "../settings/saved-field";
 import { HoverWords } from "./hover-word";
-import { LockedValue, LockMark, ViewOnly } from "./locked";
+import { LockedHere, LockedValue, LockMark, ViewOnly } from "./locked";
 import { Switch } from "./switch";
 
 afterEach(cleanup);
@@ -73,6 +73,40 @@ describe("a locked value", () => {
         name: `${LOCKED_WORDS.viewOnly}. ${LOCKED_WORDS.why}`,
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a page that locks whole (#8877)", () => {
+  it("draws no View only, which the page's own row already says", () => {
+    drawn(
+      <LockedHere value="Read only">
+        <ViewOnly />
+      </LockedHere>,
+    );
+    expect(screen.queryByText(LOCKED_WORDS.viewOnly)).toBeNull();
+  });
+
+  it("locks each control on it, and its word wins over the role's", () => {
+    drawn(
+      <LockedHere value="Read only">
+        <Switch
+          label="Points"
+          checked
+          locked="Locked for your role"
+          onCheckedChange={() => undefined}
+        />
+        <SavedNumberRow
+          title="Goal"
+          value="50"
+          onSave={() => Promise.resolve(true as const)}
+        />
+      </LockedHere>,
+    );
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Read only" })).toHaveLength(
+      2,
+    );
   });
 });
 

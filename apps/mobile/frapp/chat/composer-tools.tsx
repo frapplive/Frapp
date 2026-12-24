@@ -1,18 +1,14 @@
 import { useRef, useState } from "react";
 import { type GestureResponderEvent, View } from "react-native";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
-  composerCardThing,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
-import type { ComposerModel } from "@repo/chat-core/composer-model";
+  plusMediaRows,
+  type ComposerModel,
+} from "@repo/chat-core/composer-model";
 import type { plusCreateRows } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import {
-  COMPOSER_CARD_WORDS,
-  COMPOSER_WORDS,
-  CREATE_CARD_WORDS,
-} from "@repo/validation";
+import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
 import { composerAnatomy as anatomy } from "../theme";
 import { type Box, openBeside } from "../ui/beside";
 import { DictationControl } from "../ui/dictation";
@@ -64,8 +60,12 @@ export function useComposerPlus({
   const [pickingGif, setPickingGif] = useState(false);
   const gif = attach?.gif ?? null;
   const create = attach?.create ?? null;
-  const gifAdds =
-    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
+  const media = plusMediaRows({
+    model,
+    cardWaiting,
+    photoOff: attach?.photoOff,
+    gifOff: gif?.off,
+  });
   // A picker that closed because GIFs went away doesn't come back on its
   // own when they return.
   if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
@@ -80,15 +80,7 @@ export function useComposerPlus({
                 {
                   label: COMPOSER_WORDS.photo,
                   icon: "photo" as const,
-                  // One card per message, never with photos (#8187).
-                  detail:
-                    attach.photoOff ??
-                    (cardWaiting
-                      ? COMPOSER_CARD_WORDS.sendFirst(
-                          composerCardThing(cardWaiting),
-                        )
-                      : undefined),
-                  disabled: attach.photoOff !== null || !model.addsPhotos,
+                  ...media.photo,
                   onSelect: pickPhotos,
                 },
               ]
@@ -98,16 +90,7 @@ export function useComposerPlus({
                 {
                   label: COMPOSER_WORDS.gif,
                   icon: "gif" as const,
-                  detail:
-                    gif.off ??
-                    (cardWaiting && !gifAdds
-                      ? COMPOSER_CARD_WORDS.sendFirst(
-                          composerCardThing(cardWaiting),
-                        )
-                      : undefined),
-                  // Another GIF replaces a waiting GIF; any other card
-                  // holds it.
-                  disabled: gif.off !== null || !gifAdds,
+                  ...media.gif,
                   onSelect: () => setPickingGif(true),
                 },
               ]
@@ -139,7 +122,7 @@ export function useComposerPlus({
   };
   return {
     /** Opens the picker to change a waiting GIF, or `null` when it can't. */
-    changeGif: gifAdds && gif?.off === null ? () => setPickingGif(true) : null,
+    changeGif: gif && !media.gif.disabled ? () => setPickingGif(true) : null,
     button:
       model.plus !== null ? (
         <FieldPlus

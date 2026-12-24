@@ -11,8 +11,9 @@
 // The names were matched to two open lists and then read through by hand:
 // JetBrains/swot (https://github.com/JetBrains/swot, MIT) and
 // Hipo/university-domains-list
-// (https://github.com/Hipo/university-domains-list, MIT). A few addresses that
-// neither list has were added in that reading. A school left out still works:
+// (https://github.com/Hipo/university-domains-list, MIT). An address that
+// neither list has is added only when the school's own pages or a search result
+// show students using it. A school left out still works:
 // its people get their code, and approving its council adds the domain.
 
 import { readFileSync } from "node:fs";

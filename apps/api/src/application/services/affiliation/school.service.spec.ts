@@ -125,7 +125,7 @@ describe('SchoolService', () => {
     email = {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
-      sendAlumniEmailCode: jest.fn().mockResolvedValue(true),
+      sendContactEmailCode: jest.fn().mockResolvedValue(true),
       sendWaitlistJoinedEmail: jest.fn().mockResolvedValue(true),
       sendCouncilWaitingEmail: jest.fn().mockResolvedValue(true),
       sendCouncilDecisionEmail: jest.fn().mockResolvedValue(true),
@@ -136,6 +136,7 @@ describe('SchoolService', () => {
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
       sendCouncilAskEmail: jest.fn().mockResolvedValue(true),
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
+      sendBillingReminderEmail: jest.fn(),
     };
     affiliations = {
       proposeSchoolLink: jest.fn().mockResolvedValue(true),

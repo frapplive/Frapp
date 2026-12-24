@@ -35,9 +35,8 @@ import {
  * never reaches the browser bundle — keeping the dataset un-rainbow-tableable
  * per `spec/behavior/data-retention.md` (#analytics-events-pseudonymous).
  *
- * Client-side opt-out is the fourth shared gate (`isAnalyticsOptedOut` in
- * `@repo/validation`), next to `can`, `isModuleEnabled`, and
- * `subscriptionWriteState`. Web and mobile both read the flag from
+ * Client-side opt-out is a shared gate (`isAnalyticsOptedOut` in
+ * `@repo/validation`), next to `can` and `isModuleEnabled`. Web and mobile both read the flag from
  * `useCurrentChapter()` (`GET /v1/chapters/current`), the member view, which
  * every member can read. Web used to read it from `useOrgConfig()`, which needs
  * `chapter-config:view`: no seeded role below the Exec board holds it, so for them
@@ -118,11 +117,9 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         properties,
       });
       if (!body) return;
-      void client
-        .POST("/v1/analytics/events", { body })
-        .catch(() => {
-          // Best-effort: analytics must never surface an error to the user.
-        });
+      void client.POST("/v1/analytics/events", { body }).catch(() => {
+        // Best-effort: analytics must never surface an error to the user.
+      });
     },
     [client, chapterId],
   );

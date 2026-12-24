@@ -126,6 +126,7 @@ export class ChapterAffiliationController {
   }
 
   @Patch('councils/:linkId')
+  @FreeTier()
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
     summary: "Answer a council's invitation, or leave",

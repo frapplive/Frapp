@@ -8,9 +8,8 @@ import { Dialog, DialogCancel } from "./dialog";
 import { Field, TextField } from "./field";
 
 /**
- * An email address, then the code sent to it (`useEmailCodeForm`): the email
- * for after graduation, and the school email an officer asks to join a
- * council with. The phone's is `apps/mobile/frapp/ui/email-code-sheet.tsx`.
+ * An email address, then the code sent to it (`useEmailCodeForm`): a contact
+ * email, and the school email an officer asks to join a council with. The phone's is `apps/mobile/frapp/ui/email-code-sheet.tsx`.
  */
 export function EmailCodeDialog({
   open,

@@ -38,9 +38,8 @@
 //   GITHUB_TOKEN             — required, `actions: write` (the re-run) and
 //                              `pull-requests: read`
 //   GITHUB_REPOSITORY        — required, owner/repo
-//   SNAPSHOT_RUN_ID          — required, the Migration snapshot run that fired this
-//   SNAPSHOT_RUN_STARTED_AT  — required, when it started reading state
-//                              (its `run_started_at`)
+//   SNAPSHOT_RUN_ID          — required, the Migration snapshot run that fired this;
+//                              its `run_started_at` is when it started reading state
 //
 // Exits 0 on every handled outcome, like the other watchdogs (a red watchdog is
 // noise); 1 only on an unexpected error or a missing input.
@@ -136,8 +135,10 @@ export function screenRun(run, maxAttempts = MAX_RUN_ATTEMPTS) {
 async function readTimelines({ get, repo, oldestStartMs, logger }) {
   const timelines = {};
   for (const { env, workflow, job } of DEPLOYS) {
+    // Not only completed runs: the snapshot that fires this is published while the
+    // deploy's phone jobs still run. A deploy job that hasn't finished decides nothing.
     const runs = await get(
-      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=${DEPLOY_RUNS_READ}`,
+      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&per_page=${DEPLOY_RUNS_READ}`,
     );
     if (!runs.ok) {
       logger.log(`Could not read ${workflow} runs (HTTP ${runs.status}); ${env} counts as never stuck.`);
@@ -267,15 +268,20 @@ export function summaryMarkdown({ skipped, results }) {
   ].join("\n");
 }
 
+/** When a Migration snapshot run started reading state. Throws when that can't be read. */
+export async function snapshotStart({ token, repo, runId, fetchImpl = fetch }) {
+  if (!/^[0-9]+$/.test(runId)) throw new Error(`SNAPSHOT_RUN_ID is not a run id: ${runId}`);
+  const run = await ghRequest({ token, fetchImpl, path: `/repos/${repo}/actions/runs/${runId}`, retry: true });
+  const startedMs = run.ok ? timeMs(run.data?.run_started_at) : null;
+  if (startedMs === null) throw new Error(`Couldn't read when Migration snapshot run ${runId} started (HTTP ${run.status}).`);
+  return startedMs;
+}
+
 async function main() {
   const token = requireEnv("GITHUB_TOKEN");
   const repo = requireEnv("GITHUB_REPOSITORY");
   const snapshotRunId = requireEnv("SNAPSHOT_RUN_ID");
-  const snapshotStartedMs = timeMs(requireEnv("SNAPSHOT_RUN_STARTED_AT"));
-  if (snapshotStartedMs === null) {
-    console.error("SNAPSHOT_RUN_STARTED_AT is not a date.");
-    process.exit(1);
-  }
+  const snapshotStartedMs = await snapshotStart({ token, repo, runId: snapshotRunId });
   console.log(`Migration snapshot run ${snapshotRunId} read state at ${new Date(snapshotStartedMs).toISOString()}.`);
   const outcome = await sweep({ token, repo, snapshotStartedMs });
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryMarkdown(outcome));

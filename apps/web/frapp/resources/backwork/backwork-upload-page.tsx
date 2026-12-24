@@ -20,7 +20,7 @@ import {
   type BackworkDraft,
 } from "@repo/hooks";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
-import { acceptAttribute } from "@repo/validation";
+import { CHAT_ONLY_HOLD_WORD, acceptAttribute } from "@repo/validation";
 import {
   collectFromDrop,
   collectFromList,
@@ -610,7 +610,8 @@ function DraftRow({
     label: W.deleteDraft,
     icon: <S.delete />,
     danger: true,
-    disabled: Boolean(hold),
+    // A chat only chapter's members still delete their own drafts (#8877).
+    disabled: Boolean(hold) && hold !== CHAT_ONLY_HOLD_WORD,
     onSelect: () => void review.deleteDraft(draft),
   });
   return (

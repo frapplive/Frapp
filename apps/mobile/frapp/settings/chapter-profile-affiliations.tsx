@@ -173,6 +173,7 @@ export function SchoolAndCouncil() {
                 key={row.council.id}
                 row={row}
                 manages={manages}
+                answers={page.answers}
                 busy={page.councilBusy(row)}
                 unmet={unmet}
                 onAsk={() => page.join.open(row)}
@@ -234,6 +235,7 @@ export function SchoolAndCouncil() {
 function CouncilRow({
   row,
   manages,
+  answers,
   busy,
   unmet,
   onAsk,
@@ -242,7 +244,10 @@ function CouncilRow({
   onLeave,
 }: {
   row: ChapterCouncilRow;
+  /** The school, and asking to join a council. */
   manages: boolean;
+  /** Answering, canceling and leaving one. */
+  answers: boolean;
   busy: boolean;
   unmet: string | null;
   onAsk: () => void;
@@ -264,7 +269,7 @@ function CouncilRow({
         onPress={onAsk}
       />
     );
-  } else if (manages && step === "cancel") {
+  } else if (answers && step === "cancel") {
     trailing = (
       <Button
         size="small"
@@ -275,7 +280,7 @@ function CouncilRow({
         onPress={onCancel}
       />
     );
-  } else if (manages && step === "answer") {
+  } else if (answers && step === "answer") {
     trailing = (
       <Button
         size="small"
@@ -287,7 +292,7 @@ function CouncilRow({
         onPress={onAnswer}
       />
     );
-  } else if (manages && step === "leave") {
+  } else if (answers && step === "leave") {
     trailing = (
       <IconButton
         track="chapter-profile-affiliations: leave"

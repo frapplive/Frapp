@@ -19,6 +19,16 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+/** Whether the open chapter is chat only (#8877). */
+const plan = vi.hoisted(() => ({ chatOnly: false }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => plan.chatOnly,
+  useReadOnlyNotice: () =>
+    plan.chatOnly
+      ? { title: "Read only", meta: "Northfield's plan ended October 31" }
+      : null,
+}));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
@@ -101,6 +111,10 @@ function Providers({ children }: { children: React.ReactNode }) {
 
 const READER = ["members:view", "chapter-config:view"];
 const OFFICER = [...READER, "chapter-config:manage"];
+
+beforeEach(() => {
+  plan.chatOnly = false;
+});
 
 describe("Chapter profile › School and council", () => {
   beforeEach(() => {
@@ -257,6 +271,19 @@ describe("Chapter profile › School and council", () => {
       linkId: "l-4",
       status: "ended",
     });
+  });
+
+  it("still answers and leaves a council while the chapter is chat only, and asks none (#8877)", async () => {
+    plan.chatOnly = true;
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    expect(screen.queryByRole("button", { name: /^Ask to join/ })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Leave council: Panhellenic" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Answer: Multicultural Council" }),
+    );
+    expect(await screen.findByRole("button", { name: "Join" })).toBeEnabled();
   });
 
   it("asks before leaving a council, from a quiet button, not a one-item menu", async () => {

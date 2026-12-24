@@ -12,7 +12,6 @@ import type {
   AiRun,
   AiSuggestion,
   AiSuggestionChange,
-  AlumniEmailCode,
   ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
@@ -85,6 +84,8 @@ import type {
   ClaimedCouncilSchoolMail,
   ClaimedSuggestionMail,
   ClassMemberOrder,
+  ContactEmailCode,
+  ContactEmails,
   CorpusCandidate,
   CorpusSource,
   CouncilChapterRow,
@@ -272,6 +273,14 @@ type TableDefinition<Row> = {
   }[];
 };
 
+/** One billing reminder a chapter's officers were sent. */
+export type BillingReminderRow = {
+  chapter_id: string;
+  kind: string;
+  due_on: string;
+  claimed_at: string;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -291,12 +300,13 @@ export interface Database {
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
       ai_suggestions: TableDefinition<AiSuggestion>;
       /** `20261127184653` (#6123): one row, the API's address for `wake_api()`. */
-      alumni_email_codes: TableDefinition<AlumniEmailCode>;
       api_wake: TableDefinition<ApiWake>;
       backwork_courses: TableDefinition<BackworkCourse>;
       backwork_departments: TableDefinition<BackworkDepartment>;
       backwork_professors: TableDefinition<BackworkProfessor>;
       backwork_resources: TableDefinition<BackworkResource>;
+      /** `20261224011701` (#8877): the billing reminders already sent. */
+      billing_reminders: TableDefinition<BillingReminderRow>;
       birthday_posts: TableDefinition<BirthdayPost>;
       calendar_feeds: TableDefinition<CalendarFeed>;
       channel_read_receipts: TableDefinition<ChannelReadReceipt>;
@@ -345,6 +355,7 @@ export interface Database {
       chat_sidebar_pins: TableDefinition<ChatSidebarPin>;
       chat_sidebar_preferences: TableDefinition<ChatSidebarPreferences>;
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
+      contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
       council_chapters: TableDefinition<CouncilChapterRow>;
       council_event_chapters: TableDefinition<CouncilEventChapterRow>;
@@ -742,7 +753,7 @@ export interface Database {
         Returns: ChannelPhotoAttachment[];
       };
       /**
-       * `20261224005542` (#8909) — `returns jsonb`. A chapter's events from
+       * `20261224024051` (#8909) — `returns jsonb`. A chapter's events from
        * the approved councils it joined, as one member reads them.
        */
       chapter_council_events: {
@@ -867,7 +878,7 @@ export interface Database {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
       };
-      /** `20261224014033` (#8916). Link notices that are due, each claimed for one try. */
+      /** `20261224031245` (#8916). Link notices that are due, each claimed for one try. */
       claim_council_link_notices: {
         Args: { p_limit: number; p_link_id?: string };
         Returns: CouncilChapterRow[];
@@ -981,16 +992,17 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261224000503` (#8922). Checks a code against the account's open one
-       * and stores its address in `users.alumni_email` on a match. Answers
-       * `{ ok, reason, email }`.
+       * `20261224022932` (#8944). Checks a code against the account's open one
+       * and adds its address to `users.contact_emails` on a match. Answers
+       * `{ ok, reason, contact_email, contact_emails }`.
        */
-      confirm_alumni_email_code: {
+      confirm_contact_email_code: {
         Args: {
           p_user_id: string;
           p_code_id: string;
           p_code_hash: string;
           p_max_attempts: number;
+          p_max_emails: number;
         };
         Returns: Json;
       };
@@ -1048,7 +1060,7 @@ export interface Database {
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
       /**
-       * `20261224005542` (#8909) — `returns jsonb`. One person onto a council
+       * `20261224024051` (#8909) — `returns jsonb`. One person onto a council
        * event's sheet, once, while check-in is open.
        */
       council_event_check_in: {
@@ -1061,12 +1073,12 @@ export interface Database {
         };
         Returns: CouncilCheckInResult;
       };
-      /** `20261224005542` (#8909). What each chapter had to send, and sent. */
+      /** `20261224024051` (#8909). What each chapter had to send, and sent. */
       council_event_counts: {
         Args: { p_event_ids: string[]; p_chapter_id?: string | null };
         Returns: CouncilEventCount[];
       };
-      /** `20261224005542` (#8909) — `returns jsonb`. The sign-in sheet. */
+      /** `20261224024051` (#8909) — `returns jsonb`. The sign-in sheet. */
       council_event_sheet: {
         Args: { p_event_id: string; p_chapter_id?: string | null };
         Returns: CouncilEventPerson[];
@@ -1093,7 +1105,7 @@ export interface Database {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
       };
-      /** `20261224005542` (#8909). Who in a chapter fills each of these roles. */
+      /** `20261224024051` (#8909). Who in a chapter fills each of these roles. */
       council_role_holders: {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: CouncilRoleHolder[];
@@ -1752,6 +1764,11 @@ export interface Database {
         };
         Returns: PredictionStake;
       };
+      /** `20261224022932` (#8944). `p_email` null is the sign-in email. */
+      prefer_contact_email: {
+        Args: { p_user_id: string; p_email: string | null };
+        Returns: ContactEmails[];
+      };
       /** `20261125005308` (#5977). What the withdraw link's page shows. */
       preview_interest_form_withdrawal: {
         Args: { p_token_hash: string };
@@ -2039,6 +2056,11 @@ export interface Database {
         Args: { p_user_id: string };
         Returns: ReleaseRingParts[];
       };
+      /** `20261224022932` (#8944). A preferred one leaves the sign-in email. */
+      remove_contact_email: {
+        Args: { p_user_id: string; p_email: string };
+        Returns: ContactEmails[];
+      };
       remove_private_channel_member: {
         Args: {
           p_channel_id: string;
@@ -2260,7 +2282,7 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261224004742` (#8915). The schools an address proves: its closest
+       * `20261224030340` (#8915). The schools an address proves: its closest
        * verified domain, several when they share it; suspended schools
        * included. Service role only.
        */
@@ -2371,7 +2393,7 @@ export interface Database {
         };
         Returns: string | null;
       };
-      /** `20261224005542` (#8909). Chooses or clears who fills a role a council asks for. */
+      /** `20261224024051` (#8909). Chooses or clears who fills a role a council asks for. */
       set_chapter_council_role: {
         Args: {
           p_chapter_id: string;
@@ -2583,11 +2605,11 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261224000503` (#8922). Counts the ceilings and stores a new code
-       * for `users.alumni_email`. Answers
+       * `20261224022932` (#8944). Counts the ceilings and stores a new code
+       * for `users.contact_emails`. Answers
        * `{ ok, reason, id, expires_at, retry_after_seconds }`.
        */
-      start_alumni_email_code: {
+      start_contact_email_code: {
         Args: {
           p_user_id: string;
           p_email: string;

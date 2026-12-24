@@ -126,10 +126,6 @@ const ROUTES: Record<
   // "Points awarded" and "deducted" open the member's own points (#5950;
   // the task board until then, when the phone had no points screen).
   points: { pathname: "/points" },
-  // A billing notice (a plan alert, or a member's invoice the API still
-  // sends): the phone has no billing or Dues screen since dues's front end
-  // was taken out (#7928), so it opens You.
-  billing: { pathname: "/you" },
   service: { pathname: "/service-hours" },
   members: { pathname: "/directory" },
   // Tasks suggested from posted minutes (#4313): the officer's list.
@@ -198,6 +194,12 @@ function taskTarget(taskId: string, view: string | null): NotificationTarget {
   }
   return { pathname: "/task-details", params: { id: taskId } };
 }
+
+/** Settings › Plan and billing, for a plan's notice (#8877). */
+const BILLING: NotificationTarget = {
+  pathname: "/settings-page",
+  params: { page: "billing" },
+};
 
 /** Your Hours on Study, which the flip map opens on your Profile. */
 const STUDY: NotificationTarget = { pathname: "/study" };
@@ -323,6 +325,7 @@ export function resolveNotificationTarget(
   if (screen && SCREENS_BY_NAME.has(screen)) {
     return { ...FALLBACK, params: { [FALLBACK_SCREEN_PARAM]: screen } };
   }
+  if (screen === "billing") return BILLING;
   // What study hours you owe opens your Hours on Study (#8758); the rest of
   // `service` is about hours you logged.
   if (screen === "service" && str(target, "view") === "study") return STUDY;

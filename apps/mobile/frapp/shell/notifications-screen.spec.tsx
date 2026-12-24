@@ -336,8 +336,8 @@ describe("the phone's notifications", () => {
   });
 
   it("reads a notification with nowhere to go, and draws no door once it is read", async () => {
-    const billing = { target: { screen: "billing" } };
-    await draw([row("a", { title: "Payment received", data: billing })]);
+    const unknown = { target: { screen: "not_built_yet" } };
+    await draw([row("a", { title: "Payment received", data: unknown })]);
     await open("Payment received");
     expect(state.markRead.mock.calls).toEqual([["a"]]);
     expect(router.push).not.toHaveBeenCalled();
@@ -347,12 +347,24 @@ describe("the phone's notifications", () => {
     await draw([
       row("a", {
         title: "Payment received",
-        data: billing,
+        data: unknown,
         read_at: today(10),
       }),
     ]);
     expect(rowOf("Payment received")).toBeUndefined();
     expect(screenText(tree!)).toContain("Payment received");
+  });
+
+  it("opens Plan and billing from a billing notice (#8877)", async () => {
+    await draw([
+      row("a", {
+        title: "Card declined",
+        data: { target: { screen: "billing" } },
+      }),
+    ]);
+    await open("Card declined");
+    expect(state.markRead.mock.calls).toEqual([["a"]]);
+    expect(router.push).toHaveBeenCalledWith("/settings-page?page=billing");
   });
 
   it("puts the kind's badge on a person's face, and draws a notice as a round tile (#6672)", async () => {

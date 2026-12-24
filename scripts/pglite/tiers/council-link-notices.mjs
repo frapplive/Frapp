@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: council link notices (20261224014033, #8916) ──────────────
+// ─── Functional: council link notices (20261224031245, #8916) ──────────────
 //
 // `school-layer.md` § 2.4 "Telling the other side", on the trigger and the
 // claim the API calls:
@@ -11,7 +11,7 @@ import { db, miss } from "../harness.mjs";
 //   - an unapproved council's invite waits for the approval;
 //   - the day a held invite shows is the day it went out;
 //   - an answer stops after six tries, a proposal doesn't.
-console.log("\n=== Functional: council link notices (20261224014033) ===");
+console.log("\n=== Functional: council link notices (20261224031245) ===");
 try {
   const P = "c8916000-0000-4000-8000-0000000000";
   const [COUNCIL, HELD, CH_A, CH_B, CH_C] = ["d1", "d2", "c1", "c2", "c3"].map(

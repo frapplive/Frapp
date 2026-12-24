@@ -17,7 +17,7 @@ import {
   notesWithTranscript,
   readMeetingContent,
 } from "@repo/validation";
-import { useMeetingsOn } from "./chapter-gates";
+import { useChatOnly, useMeetingsOn } from "./chapter-gates";
 import { canTryAgain, failureLine } from "./error-copy";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { meetingDraftRefusal } from "./meeting-transcript";
@@ -95,7 +95,10 @@ export type MinutesNotYet =
 
 export function useMinutesNotYet(eventId: string): MinutesNotYet {
   const on = useMeetingsOn();
-  const enabled = on && !!eventId;
+  // Nothing to start, draft or ask for while the chapter is chat only
+  // (#8877); a draft of the viewer's own reads under the tabs.
+  const chatOnly = useChatOnly();
+  const enabled = on && !!eventId && !chatOnly;
   const list = useMeetings({ enabled, eventId, fromList: true });
   const own = list.data?.[0] ?? null;
   const ownDraft = own && own.status === "draft" ? own : null;

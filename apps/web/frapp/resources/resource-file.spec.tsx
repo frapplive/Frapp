@@ -52,6 +52,11 @@ const pdf = vi.hoisted(() => ({
   releaseCanvas: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => false,
+  useReadOnlyNotice: () => null,
+}));
 vi.mock("../ui/pdf", () => pdf);
 
 // The page's Documents view, with no Backwork and nothing held.
@@ -61,8 +66,11 @@ vi.mock("../shell/use-shell-access", () => ({
     places: new Set(),
   }),
 }));
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => null,
+}));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: null, loading: false, chatOnly: false }),
 }));
 
 // What the facts say is `@repo/hooks/file-facts`' own spec.
@@ -81,7 +89,9 @@ vi.mock("next/navigation", () => ({
 
 const mutation = () => ({
   mutate: vi.fn(),
-  mutateAsync: vi.fn(async () => ({ forcedDownloadUrl: "https://storage/saved" })),
+  mutateAsync: vi.fn(async () => ({
+    forcedDownloadUrl: "https://storage/saved",
+  })),
   isPending: false,
 });
 
@@ -141,7 +151,8 @@ const PHOTO = houseFileRow("d-photo", "House photo", {
   storage_path: "chapter-1/photo.jpg",
 });
 const SHEET = houseFileRow("d-sheet", "Fall budget", {
-  content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  content_type:
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   storage_path: "chapter-1/budget.xlsx",
   drive_file_id: "drive-budget",
   drive_url: "https://drive.google.com/file/d/budget/view",
@@ -159,7 +170,10 @@ const MINUTES = houseFileRow("d-minutes", "Chapter meeting", {
 
 function data(): ResourcesData {
   return resourcesDataFixture({
-    folders: [namedFolderRow("House", { my_level: "manage" }), namedFolderRow("Minutes")],
+    folders: [
+      namedFolderRow("House", { my_level: "manage" }),
+      namedFolderRow("Minutes"),
+    ],
     documents: [LETTERS, BYLAWS, PHOTO, SHEET, NOTES, MINUTES],
     viewer: { userId: "user-officer" },
     over: { audience: () => "Everyone", error: undefined },
@@ -242,7 +256,9 @@ describe("opening a file by its address", () => {
     ).toBeInTheDocument();
     await screen.findByText(`Page 1 of ${PAGES}`);
 
-    await userEvent.click(screen.getByRole("button", { name: "Back to House" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to House" }),
+    );
     expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
   });
 
@@ -312,7 +328,9 @@ describe("a PDF", () => {
   it("is fetched once, however it is zoomed, fitted or widened", async () => {
     open("d-bylaws");
     draw();
-    const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    const controls = await screen.findByRole("toolbar", {
+      name: "Page and zoom",
+    });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(fetchSpy).toHaveBeenCalledWith(
       "https://storage/inline",
@@ -325,9 +343,15 @@ describe("a PDF", () => {
     const user = userEvent.setup();
     await user.click(within(controls).getByRole("button", { name: "Zoom in" }));
     await user.click(within(controls).getByRole("button", { name: "Zoom in" }));
-    await user.click(within(controls).getByRole("button", { name: "Zoom out" }));
-    await user.click(within(controls).getByRole("button", { name: "Fit to width" }));
-    await user.click(within(controls).getByRole("button", { name: "Use the full width" }));
+    await user.click(
+      within(controls).getByRole("button", { name: "Zoom out" }),
+    );
+    await user.click(
+      within(controls).getByRole("button", { name: "Fit to width" }),
+    );
+    await user.click(
+      within(controls).getByRole("button", { name: "Use the full width" }),
+    );
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(pdf.loadPdf).toHaveBeenCalledTimes(1);
@@ -341,36 +365,63 @@ describe("a PDF", () => {
   it("says Fit until zoomed, and its word goes back to Fit", async () => {
     open("d-bylaws");
     draw();
-    const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
-    expect(within(controls).getByRole("button", { name: "Fit" })).toBeInTheDocument();
-    await userEvent.click(within(controls).getByRole("button", { name: "Zoom in" }));
+    const controls = await screen.findByRole("toolbar", {
+      name: "Page and zoom",
+    });
+    expect(
+      within(controls).getByRole("button", { name: "Fit" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(controls).getByRole("button", { name: "Zoom in" }),
+    );
     // jsdom measures no width, so Fit stands at 100% and + steps to 110%.
-    const zoomed = within(controls).getByRole("button", { name: "110%, Back to fit" });
+    const zoomed = within(controls).getByRole("button", {
+      name: "110%, Back to fit",
+    });
     await userEvent.click(zoomed);
-    expect(within(controls).getByRole("button", { name: "Fit" })).toBeInTheDocument();
+    expect(
+      within(controls).getByRole("button", { name: "Fit" }),
+    ).toBeInTheDocument();
   });
 
   it("zooms with Control and + or −, not the whole page", async () => {
     open("d-bylaws");
     draw();
-    const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    const controls = await screen.findByRole("toolbar", {
+      name: "Page and zoom",
+    });
     await sendUntilHeard(
       window,
-      () => new KeyboardEvent("keydown", { key: "=", ctrlKey: true, cancelable: true }),
+      () =>
+        new KeyboardEvent("keydown", {
+          key: "=",
+          ctrlKey: true,
+          cancelable: true,
+        }),
     );
-    expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
+    expect(
+      within(controls).getByRole("button", { name: "110%, Back to fit" }),
+    ).toBeInTheDocument();
     act(() => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "0", ctrlKey: true }));
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "0", ctrlKey: true }),
+      );
     });
-    expect(within(controls).getByRole("button", { name: "Fit" })).toBeInTheDocument();
+    expect(
+      within(controls).getByRole("button", { name: "Fit" }),
+    ).toBeInTheDocument();
   });
 
   it("gives the file the window with Full width, and the window back on leaving", async () => {
     open("d-bylaws");
     const view = draw();
-    const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    const controls = await screen.findByRole("toolbar", {
+      name: "Page and zoom",
+    });
     expect(screen.getByTestId("wide")).toHaveTextContent("false");
-    await userEvent.click(within(controls).getByRole("button", { name: "Use the full width" }));
+    await userEvent.click(
+      within(controls).getByRole("button", { name: "Use the full width" }),
+    );
     expect(screen.getByTestId("wide")).toHaveTextContent("true");
     expect(
       within(controls).getByRole("button", { name: "Leave full width" }),
@@ -429,15 +480,21 @@ describe("other files", () => {
     expect(
       screen.getByRole("link", { name: "Open in Google Drive" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Download" }),
+    ).toBeInTheDocument();
     expect(state.queried.every((query) => !query.enabled)).toBe(true);
   });
 
   it("offers Download for a file that isn't on Drive and can't be previewed", () => {
     open("d-notes");
     draw();
-    expect(screen.getByText("Download it to open it on your device")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Open in Google Drive" })).toBeNull();
+    expect(
+      screen.getByText("Download it to open it on your device"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Open in Google Drive" }),
+    ).toBeNull();
   });
 });
 
@@ -461,7 +518,9 @@ class FakeObserver {
     const entry = (element: Element, isIntersecting: boolean) =>
       ({ target: element, isIntersecting }) as IntersectionObserverEntry;
     const at = (page: number) =>
-      this.observed.find((element) => (element as HTMLElement).dataset.page === String(page))!;
+      this.observed.find(
+        (element) => (element as HTMLElement).dataset.page === String(page),
+      )!;
     act(() => {
       this.callback(
         [
@@ -501,11 +560,15 @@ describe("drawing only what is near", () => {
     FakeObserver.last!.show([3, 4], [1]);
     await waitFor(() => expect(drawn()).toEqual(new Set([1, 2, 3, 4])));
     // Page 1 left the view: its canvas went back, and the room stays.
-    const first = screen.getByRole("img", { name: `Bylaws, page 1 of ${PAGES}` });
+    const first = screen.getByRole("img", {
+      name: `Bylaws, page 1 of ${PAGES}`,
+    });
     expect(first.querySelector("canvas")).toBeNull();
     expect(pdf.releaseCanvas).toHaveBeenCalled();
     // Every page has its room: no cap on how many.
-    expect(screen.getAllByRole("img", { name: /^Bylaws, page / })).toHaveLength(PAGES);
+    expect(screen.getAllByRole("img", { name: /^Bylaws, page / })).toHaveLength(
+      PAGES,
+    );
 
     view.unmount();
     expect(pdf.destroyPdf).toHaveBeenCalledTimes(1);
@@ -519,12 +582,21 @@ describe("following the reader", () => {
     await screen.findByText(`Page 1 of ${PAGES}`);
     const pages = screen.getAllByRole("img", { name: /^Bylaws, page / });
     pages.forEach((page, at) =>
-      Object.defineProperty(page, "offsetTop", { value: at * 1000, configurable: true }),
+      Object.defineProperty(page, "offsetTop", {
+        value: at * 1000,
+        configurable: true,
+      }),
     );
     const stage = pages[0]!.closest<HTMLElement>("[tabindex='0']")!;
-    Object.defineProperty(stage, "clientHeight", { value: 900, configurable: true });
+    Object.defineProperty(stage, "clientHeight", {
+      value: 900,
+      configurable: true,
+    });
     // The top third of a 900 view at 23,800 is 24,100: inside page 25.
-    Object.defineProperty(stage, "scrollTop", { value: 23_800, configurable: true });
+    Object.defineProperty(stage, "scrollTop", {
+      value: 23_800,
+      configurable: true,
+    });
     fireEvent.scroll(stage);
     expect(screen.getByText(`Page 25 of ${PAGES}`)).toBeInTheDocument();
   });
@@ -532,15 +604,24 @@ describe("following the reader", () => {
   it("zooms the file with Control and the wheel (a pinch), and with Control and −", async () => {
     open("d-bylaws");
     draw();
-    const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    const controls = await screen.findByRole("toolbar", {
+      name: "Page and zoom",
+    });
     const stage = screen
       .getAllByRole("img", { name: /^Bylaws, page / })[0]!
       .closest<HTMLElement>("[tabindex='0']")!;
     await sendUntilHeard(
       stage,
-      () => new WheelEvent("wheel", { deltaY: -60, ctrlKey: true, cancelable: true }),
+      () =>
+        new WheelEvent("wheel", {
+          deltaY: -60,
+          ctrlKey: true,
+          cancelable: true,
+        }),
     );
-    expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
+    expect(
+      within(controls).getByRole("button", { name: "110%, Back to fit" }),
+    ).toBeInTheDocument();
     // A plain wheel scrolls, as ever.
     const scroll = new WheelEvent("wheel", { deltaY: -60, cancelable: true });
     act(() => {
@@ -550,16 +631,23 @@ describe("following the reader", () => {
 
     for (let press = 0; press < 2; press += 1) {
       act(() => {
-        window.dispatchEvent(new KeyboardEvent("keydown", { key: "-", ctrlKey: true }));
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "-", ctrlKey: true }),
+        );
       });
     }
-    expect(within(controls).getByRole("button", { name: "90%, Back to fit" })).toBeInTheDocument();
+    expect(
+      within(controls).getByRole("button", { name: "90%, Back to fit" }),
+    ).toBeInTheDocument();
   });
 });
 
 describe("moving between files", () => {
   it("opens the other file's pages on Back, never keeping the last one's", async () => {
-    state.links = { "d-bylaws": "https://storage/bylaws", "d-letters": "https://storage/letters" };
+    state.links = {
+      "d-bylaws": "https://storage/bylaws",
+      "d-letters": "https://storage/letters",
+    };
     open("d-bylaws");
     const view = draw();
     await screen.findByText(`Page 1 of ${PAGES}`);
@@ -599,7 +687,9 @@ describe("moving between files", () => {
     open("d-photo");
     const view = draw();
     const controls = screen.getByRole("toolbar", { name: "Page and zoom" });
-    await userEvent.click(within(controls).getByRole("button", { name: "Use the full width" }));
+    await userEvent.click(
+      within(controls).getByRole("button", { name: "Use the full width" }),
+    );
     state.links = { "d-photo": "https://storage/photo-2" };
     view.rerender(
       <ShellWideProvider>
@@ -617,10 +707,14 @@ describe("moving between files", () => {
   it("goes back to the file's folder once it is deleted from its own menu", async () => {
     open("d-bylaws");
     draw();
-    await userEvent.click(screen.getByRole("button", { name: "More for Bylaws" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bylaws" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
     );
     expect(state.deleteFile).toHaveBeenCalledWith("d-bylaws");
     expect(state.replace).toHaveBeenCalledWith("/documents?folder=House");
@@ -635,10 +729,15 @@ describe("moving between files", () => {
     const base = data();
     state.data = {
       ...base,
-      index: buildResourceIndex(base.folderRows!, [...base.index!.documents, icon]),
+      index: buildResourceIndex(base.folderRows!, [
+        ...base.index!.documents,
+        icon,
+      ]),
     };
     open("d-icon");
     draw();
-    expect(screen.getByText("This file can't be previewed yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("This file can't be previewed yet"),
+    ).toBeInTheDocument();
   });
 });

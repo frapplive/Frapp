@@ -76,6 +76,7 @@ function setup(waiting: CouncilWaiting) {
     ],
     reminders: [],
     bid_vote: null,
+    billing: null,
   });
   const { result } = renderHook(
     () => useCouncilAnswer((notice) => void said.push(notice)),

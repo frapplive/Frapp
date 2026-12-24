@@ -7,6 +7,7 @@ import {
   notificationLook,
   type NotificationKind,
 } from "@repo/hooks/notification-rows";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 import { entryAddress } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
@@ -281,7 +282,8 @@ describe("the notifications panel's pages, by kind", () => {
     recruitment: "/rush",
     // An invite; a request opens the council's Chapters (#8916).
     council: "/settings/chapter/profile?view=type",
-    billing: null,
+    // Went nowhere until the reminders needed it (#8877).
+    billing: settingsPagePath(settingsPageById("billing")),
     // A new report opens Settings' report queue since 3F10 (#7452).
     reports: "/settings/chapter/chat?tab=chat&view=reports",
     // Each names its own suggestion (#8869); one that didn't opens nothing.

@@ -368,17 +368,17 @@
         ]
       }
     },
-    "/v1/users/me/alumni-email": {
+    "/v1/users/me/contact-emails": {
       "post": {
-        "description": "Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.",
-        "operationId": "UserController_sendAlumniEmailCode_v1",
+        "description": "Emails a six-digit code to the address (#8944). 400 `contact_email.invalid` for one Frapp can't write to, `contact_email.already_added`, or `contact_email.limit` at five added; 429 `contact_email.code.cooldown` within a minute of the last code, or `contact_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `contact_email.code.send_failed`.",
+        "operationId": "UserController_sendContactEmailCode_v1",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SendAlumniEmailCodeDto"
+                "$ref": "#/components/schemas/SendContactEmailCodeDto"
               }
             }
           }
@@ -389,7 +389,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SentAlumniEmailCodeDto"
+                  "$ref": "#/components/schemas/SentContactEmailCodeDto"
                 }
               }
             }
@@ -410,58 +410,23 @@
             "bearer": []
           }
         ],
-        "summary": "Send a code to an email for after graduation",
-        "tags": [
-          "Users"
-        ]
-      },
-      "delete": {
-        "operationId": "UserController_removeAlumniEmail_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlumniEmailDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove the email for after graduation",
+        "summary": "Send a code to an email to add",
         "tags": [
           "Users"
         ]
       }
     },
-    "/v1/users/me/alumni-email/confirm": {
+    "/v1/users/me/contact-emails/confirm": {
       "post": {
-        "description": "Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.",
-        "operationId": "UserController_confirmAlumniEmail_v1",
+        "description": "Adds the address the newest code went to. The caller's chapters see it with their sign-in email; it never signs anyone in. 400 `contact_email.code.wrong`, `contact_email.code.expired`, `contact_email.code.missing` or `contact_email.limit`; 429 `contact_email.code.too_many_attempts` after five wrong tries.",
+        "operationId": "UserController_confirmContactEmail_v1",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmAlumniEmailDto"
+                "$ref": "#/components/schemas/ConfirmContactEmailDto"
               }
             }
           }
@@ -472,7 +437,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AlumniEmailDto"
+                  "$ref": "#/components/schemas/ContactEmailsDto"
                 }
               }
             }
@@ -493,7 +458,103 @@
             "bearer": []
           }
         ],
-        "summary": "Confirm an email for after graduation with its code",
+        "summary": "Add an email with its code",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/contact-emails/preferred": {
+      "put": {
+        "description": "One of the emails the caller added, or their sign-in email. 400 `contact_email.not_added` for any other.",
+        "operationId": "UserController_preferContactEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickContactEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the preferred contact address",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/contact-emails/remove": {
+      "post": {
+        "description": "Removing the preferred one leaves the sign-in email preferred. Repeating it changes nothing.",
+        "operationId": "UserController_removeContactEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickContactEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an email the caller added",
         "tags": [
           "Users"
         ]
@@ -33297,12 +33358,12 @@
           }
         }
       },
-      "SendAlumniEmailCodeDto": {
+      "SendContactEmailCodeDto": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
-            "description": "The address to add. Not the caller's sign-in email, and not one of Apple's hidden addresses.",
+            "description": "The address to add. Not one the account already has, and not one of Apple's hidden addresses.",
             "example": "jordan@example.com",
             "maxLength": 254
           }
@@ -33311,7 +33372,7 @@
           "email"
         ]
       },
-      "SentAlumniEmailCodeDto": {
+      "SentContactEmailCodeDto": {
         "type": "object",
         "properties": {
           "email": {
@@ -33335,7 +33396,7 @@
           "resend_after_seconds"
         ]
       },
-      "ConfirmAlumniEmailDto": {
+      "ConfirmContactEmailDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -33350,16 +33411,38 @@
           "code"
         ]
       },
-      "AlumniEmailDto": {
+      "ContactEmailsDto": {
         "type": "object",
         "properties": {
-          "alumni_email": {
+          "contact_email": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The one of `contact_emails` they prefer to be reached at; null is their sign-in email."
+          },
+          "contact_emails": {
+            "description": "The emails they added beside the one they sign in with.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "alumni_email"
+          "contact_email",
+          "contact_emails"
+        ]
+      },
+      "PickContactEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "jordan@example.com",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "RequestAvatarUploadUrlDto": {
@@ -33590,12 +33673,22 @@
               "past_due",
               "canceled"
             ],
-            "description": "Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`."
+            "description": "Read by installed builds, which gate on it. See `chapter-member-view.ts`."
           },
           "past_due_since": {
             "type": "string",
             "nullable": true,
-            "description": "Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it."
+            "description": "Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`."
+          },
+          "chat_only": {
+            "type": "boolean",
+            "description": "Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it."
+          },
+          "chat_only_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -33685,6 +33778,8 @@
           "university",
           "subscription_status",
           "past_due_since",
+          "chat_only",
+          "chat_only_since",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -33773,12 +33868,22 @@
               "past_due",
               "canceled"
             ],
-            "description": "Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`."
+            "description": "Read by installed builds, which gate on it. See `chapter-member-view.ts`."
           },
           "past_due_since": {
             "type": "string",
             "nullable": true,
-            "description": "Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it."
+            "description": "Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`."
+          },
+          "chat_only": {
+            "type": "boolean",
+            "description": "Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it."
+          },
+          "chat_only_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -33878,6 +33983,8 @@
           "university",
           "subscription_status",
           "past_due_since",
+          "chat_only",
+          "chat_only_since",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -33950,12 +34057,22 @@
               "past_due",
               "canceled"
             ],
-            "description": "Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`."
+            "description": "Read by installed builds, which gate on it. See `chapter-member-view.ts`."
           },
           "past_due_since": {
             "type": "string",
             "nullable": true,
-            "description": "Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it."
+            "description": "Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`."
+          },
+          "chat_only": {
+            "type": "boolean",
+            "description": "Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it."
+          },
+          "chat_only_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -34052,6 +34169,8 @@
           "university",
           "subscription_status",
           "past_due_since",
+          "chat_only",
+          "chat_only_since",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -39362,7 +39481,14 @@
           },
           "email": {
             "type": "string",
-            "description": "The sign-in email, or for an alumnus the one they gave for after graduation (#8922)."
+            "description": "The preferred contact address (#8944): one they added, else their sign-in email."
+          },
+          "other_emails": {
+            "description": "The other emails they share, sign-in email first.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "phone": {
             "type": "string",
@@ -39463,6 +39589,7 @@
           "current_city",
           "current_company",
           "email",
+          "other_emails",
           "phone",
           "birthday_month",
           "birthday_day",
@@ -40595,10 +40722,9 @@
               "live",
               "expired",
               "used",
-              "off",
-              "locked"
+              "off"
             ],
-            "description": "Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined."
+            "description": "Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role). Only `live` can be joined."
           },
           "chapter_id": {
             "type": "string",
@@ -44448,6 +44574,27 @@
           "created_at"
         ]
       },
+      "BillingContactDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "The role's name in this chapter."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "role"
+        ]
+      },
       "ChapterBillingStatusDto": {
         "type": "object",
         "properties": {
@@ -44517,6 +44664,22 @@
             "format": "date",
             "nullable": true,
             "description": "The last day of a plan that was canceled (US Eastern). Null while it renews."
+          },
+          "works_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing."
+          },
+          "contact": {
+            "nullable": true,
+            "description": "Who hears about the plan first: the treasurer, or the president while the chapter has none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -44530,7 +44693,9 @@
           "card_on_file",
           "first_charge_pending",
           "next_charge_on",
-          "ends_on"
+          "ends_on",
+          "works_until",
+          "contact"
         ]
       },
       "CreateCheckoutDto": {
@@ -57144,6 +57309,30 @@
           "left"
         ]
       },
+      "NeedsYouBillingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "free_ending",
+              "free_ended",
+              "card_failed",
+              "plan_ending"
+            ],
+            "description": "`free_ending`: the free days are ending with no card. `free_ended`: they ended. `card_failed`: a charge was declined. `plan_ending`: the plan was canceled and is about to end."
+          },
+          "on": {
+            "type": "string",
+            "format": "date",
+            "description": "The last free or paid day; for `free_ended` and `card_failed`, the day the chapter goes chat only."
+          }
+        },
+        "required": [
+          "kind",
+          "on"
+        ]
+      },
       "NeedsYouDto": {
         "type": "object",
         "properties": {
@@ -57184,6 +57373,16 @@
                 "$ref": "#/components/schemas/NeedsYouBidVoteDto"
               }
             ]
+          },
+          "billing": {
+            "nullable": true,
+            "description": "What the chapter's plan waits on an officer for, to whoever can see billing (`billing:view`). Null otherwise, and when it could not be read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouBillingDto"
+              }
+            ]
           }
         },
         "required": [
@@ -57191,7 +57390,8 @@
           "council_invites",
           "council_requests",
           "reminders",
-          "bid_vote"
+          "bid_vote",
+          "billing"
         ]
       },
       "ActivityArchiveDto": {

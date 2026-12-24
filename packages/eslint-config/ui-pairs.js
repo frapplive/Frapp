@@ -36,6 +36,7 @@ export const UI_PAIRS = [
     web: {
       shells: [
         "apps/web/frapp/chat/composer.tsx",
+        "apps/web/frapp/chat/composer-plus.tsx",
         "apps/web/frapp/ui/send-button.tsx",
         "apps/web/frapp/chat/composer-uploads.tsx",
         "apps/web/frapp/chat/composer-gif.tsx",

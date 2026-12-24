@@ -43,8 +43,8 @@ describe('NoopEmailProvider', () => {
       new NoopEmailProvider(),
       new NoopEmailProvider(true),
     ];
-    await expect(sends.sendAlumniEmailCode(params)).resolves.toBe(true);
-    await expect(refuses.sendAlumniEmailCode(params)).resolves.toBe(false);
+    await expect(sends.sendContactEmailCode(params)).resolves.toBe(true);
+    await expect(refuses.sendContactEmailCode(params)).resolves.toBe(false);
     const logged = debug.mock.calls.map((call) => String(call[0])).join(' ');
     expect(logged).not.toContain('042917');
     expect(logged).not.toContain('student@rpi.edu');

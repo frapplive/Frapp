@@ -7,27 +7,25 @@ import type { MeetingNotesState } from "./use-meetings";
  * The Minutes bar's gate and the notes taken while recording (#7282), with
  * their reads stood in for at their own paths.
  */
-const notesState = vi.hoisted(
-  () =>
-    (notes: string): MeetingNotesState => ({
-      meeting: {
-        id: "m1",
-        event_id: null,
-        event_name: "Chapter",
-        event_start_time: "2026-11-29T19:00:00.000Z",
-        meeting_type: "chapter",
-        author_name: "Tess Vaughn",
-      },
-      role: "editor",
-      mine: { notes, updated_at: null, held: null },
-      takers: [],
-      others_count: 0,
-      can_add: true,
-      joined: true,
-    }),
-);
+const notesState = vi.hoisted(() => (notes: string): MeetingNotesState => ({
+  meeting: {
+    id: "m1",
+    event_id: null,
+    event_name: "Chapter",
+    event_start_time: "2026-11-29T19:00:00.000Z",
+    meeting_type: "chapter",
+    author_name: "Tess Vaughn",
+  },
+  role: "editor",
+  mine: { notes, updated_at: null, held: null },
+  takers: [],
+  others_count: 0,
+  can_add: true,
+  joined: true,
+}));
 const state = vi.hoisted(() => ({
   meetingsOn: true,
+  chatOnly: false,
   permissions: ["meetings:record"] as string[],
   meetings: [] as unknown[],
   meetingsReading: false,
@@ -50,7 +48,10 @@ const state = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.meetingsOn }));
+vi.mock("./chapter-gates", () => ({
+  useMeetingsOn: () => state.meetingsOn,
+  useChatOnly: () => state.chatOnly,
+}));
 vi.mock("./use-user", () => ({
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useViewerUserId: () => "u-me",
@@ -118,7 +119,10 @@ vi.mock("./use-meetings", () => ({
           answer: () => resolve(notesState(notes)),
           reject: () => reject(new TypeError("Network request failed")),
           refuse: (status = 403) =>
-            reject({ statusCode: status, message: "These minutes are posted." }),
+            reject({
+              statusCode: status,
+              message: "These minutes are posted.",
+            }),
         });
       }),
   }),
@@ -140,7 +144,11 @@ import {
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 const page = (phase: string) =>
-  ({ status: "ready", phase, event: { id: "e1", name: "Chapter" } }) as unknown as Ready;
+  ({
+    status: "ready",
+    phase,
+    event: { id: "e1", name: "Chapter" },
+  }) as unknown as Ready;
 const draft = (created_by: string, status = "draft") => ({
   id: `m-${created_by}`,
   event_id: "e1",
@@ -150,6 +158,7 @@ const draft = (created_by: string, status = "draft") => ({
 
 beforeEach(() => {
   state.meetingsOn = true;
+  state.chatOnly = false;
   state.permissions = ["meetings:record"];
   state.meetings = [];
   state.meetingsReading = false;
@@ -167,18 +176,33 @@ afterEach(() => {
 
 describe("the Minutes bar", () => {
   it("shows only while the meeting is on, minutes are kept, and the viewer may record, with no line while nobody writes them", () => {
-    expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toEqual({
       line: null,
       draftId: null,
       reading: false,
     });
-    expect(renderHook(() => useMinutesBar(page("upcoming"))).result.current).toBeNull();
+    expect(
+      renderHook(() => useMinutesBar(page("upcoming"))).result.current,
+    ).toBeNull();
     expect(renderHook(() => useMinutesBar(null)).result.current).toBeNull();
     state.meetingsOn = false;
-    expect(renderHook(() => useMinutesBar(page("live"))).result.current).toBeNull();
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toBeNull();
     state.meetingsOn = true;
     state.permissions = [];
-    expect(renderHook(() => useMinutesBar(page("live"))).result.current).toBeNull();
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toBeNull();
+  });
+
+  it("is gone while the chapter is chat only (#8877)", () => {
+    state.chatOnly = true;
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toBeNull();
   });
 
   it("waits for whose minutes these are before offering to start any", () => {
@@ -196,19 +220,25 @@ describe("the Minutes bar", () => {
 
   it("opens the viewer's own draft, names another's writer, and goes once they're posted", () => {
     state.meetings = [draft("u-me")];
-    expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toEqual({
       line: "You're writing them",
       draftId: "m-u-me",
       reading: false,
     });
     state.meetings = [draft("u-tess")];
-    expect(renderHook(() => useMinutesBar(page("live"))).result.current).toEqual({
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toEqual({
       line: "Tess Vaughn is writing them",
       draftId: null,
       reading: false,
     });
     state.meetings = [draft("u-tess", "posted")];
-    expect(renderHook(() => useMinutesBar(page("live"))).result.current).toBeNull();
+    expect(
+      renderHook(() => useMinutesBar(page("live"))).result.current,
+    ).toBeNull();
   });
 
   it("offers none at a study session, but still opens ones already started (#8758)", () => {
@@ -367,7 +397,11 @@ describe("notes taken while recording", () => {
     expect(result.current.unsaved).toBe(true);
     // Its own time stays with it.
     expect(result.current.notes[0]!.time).toBe("7:02 PM");
-    await note(result, "Formal moves to February 20", new Date(2026, 10, 29, 19, 9));
+    await note(
+      result,
+      "Formal moves to February 20",
+      new Date(2026, 10, 29, 19, 9),
+    );
     // The notes are read again first, then both go, in the order taken.
     expect(state.rereads).toBe(1);
     expect(state.saves[1]!.notes.split("\n")).toEqual([
@@ -611,13 +645,17 @@ describe("notes kept on the phone", () => {
     const again = renderHook(() => useRecordingScreen("m1"));
     await settle();
     expect(again.result.current.draft).toBe("Formal moves to");
-    expect(shown(again.result)).toEqual([["Kitchen crews vote: 31 to 5", "failed"]]);
+    expect(shown(again.result)).toEqual([
+      ["Kitchen crews vote: 31 to 5", "failed"],
+    ]);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
     });
     // Read again first (its last save may have landed), then sent.
     expect(state.rereads).toBeGreaterThan(0);
-    expect(state.saves.at(-1)!.notes).toBe(timedNoteLine("Kitchen crews vote: 31 to 5", at));
+    expect(state.saves.at(-1)!.notes).toBe(
+      timedNoteLine("Kitchen crews vote: 31 to 5", at),
+    );
   });
 
   it("takes the desk off the phone once nothing on it is unsaved", async () => {
@@ -644,7 +682,15 @@ describe("notes kept on the phone", () => {
       JSON.stringify({
         v: 1,
         draft: "",
-        waiting: [{ key: 1, line: "7:01 PM Kept from before", failed: "failed", why: null, sent: null }],
+        waiting: [
+          {
+            key: 1,
+            line: "7:01 PM Kept from before",
+            failed: "failed",
+            why: null,
+            sent: null,
+          },
+        ],
       }),
     );
     keepNoteDesksIn(storage);
@@ -685,7 +731,9 @@ describe("notes kept on the phone", () => {
       await vi.advanceTimersByTimeAsync(NOTE_RETRY_MS);
     });
     expect(state.saves).toHaveLength(1);
-    expect(state.saves[0]!.notes).toBe("7:00 PM Roll call\nNot recorded 7:02 to 7:04 PM");
+    expect(state.saves[0]!.notes).toBe(
+      "7:00 PM Roll call\nNot recorded 7:02 to 7:04 PM",
+    );
     await act(async () => state.saves[0]!.resolve());
     rerender();
     expect(shown(result)).toEqual([
@@ -694,4 +742,3 @@ describe("notes kept on the phone", () => {
     ]);
   });
 });
-

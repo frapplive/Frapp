@@ -27,6 +27,7 @@ import {
   shellPage,
 } from "../shell/pages";
 import { useCameBack, useSettleHere } from "../shell/place-address";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
@@ -244,14 +245,14 @@ export function CalendarPage({
         }
         action={
           view === "tasks" ? (
-            canGive ? (
+            canGive && !hold.chatOnly ? (
               <NewButton
                 thing={CALENDAR_WORDS.task}
                 unmet={hold.hold}
                 onClick={() => router.push(NEW_TASK_PATH)}
               />
             ) : undefined
-          ) : canCreate ? (
+          ) : canCreate && !hold.chatOnly ? (
             <NewButton
               thing={CALENDAR_WORDS.event}
               unmet={hold.hold}
@@ -262,6 +263,7 @@ export function CalendarPage({
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody keep={`calendar:${view}`}>
+        <ReadOnlyRow />
         {view === "tasks" ? null : (
           <CalendarFilters
             data={data}
