@@ -93,6 +93,9 @@ The marketing site is listed in search since 2026-12-14 (Paul's decision on [#79
 - **Canonicals.** Every page the sitemap lists names itself as canonical (`routeMetadata`, and the home page's own `alternates`). `/joined` is noindex, has no canonical, and is left out of the sitemap.
 - **Words people search with.** Each pitch page's title or description says it is for fraternities and sororities or their chapters; the legal and support pages and What's new keep plain titles. No Greek letters, ever.
 - **Structured data.** The home page carries one JSON-LD graph: `SoftwareApplication`, `Organization` and `WebSite`.
+- **The help pages' own sitemap.** robots.txt also advertises `https://www.frapp.live/help/sitemap.xml`, which Mintlify serves.
+- **Dates.** The sitemap dates a page only where the site knows when it changed: What's new, from its newest entry.
+- **The web app, while hidden,** lets Googlebot and Bingbot open every page and turns other crawlers away ([`robots.ts`](../../../apps/web/app/robots.ts)). A search engine reads `noindex` only on a page it may open.
 
 ## OG image (gotcha)
 
