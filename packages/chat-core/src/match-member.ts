@@ -28,7 +28,9 @@ export function matchMember(
     (m) => lower(m.display_name) === needle,
     (m) => noSpace(m.display_name) === needle,
     (m) => firstWord(m.display_name) === needle,
-    (m) => lower(m.display_name).startsWith(needle),
+    // One word only: past a space it would take the start of a due date or
+    // of a reason for a surname ("alex mon").
+    (m) => !/\s/.test(needle) && lower(m.display_name).startsWith(needle),
   ];
   for (const pred of tiers) {
     const hits = list.filter(pred);

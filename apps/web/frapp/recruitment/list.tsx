@@ -368,7 +368,7 @@ export function ProspectList({
                     className={cn(
                       "fr:flex fr:justify-end",
                       !lit &&
-                        "fr:invisible fr:group-hover:visible fr:group-focus-within:visible fr:pointer-coarse:visible",
+                        "fr:invisible fr:group-hover:visible fr:group-focus-visible-within:visible fr:pointer-coarse:visible",
                     )}
                   >
                     <MoreMenu

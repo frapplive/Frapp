@@ -43,7 +43,7 @@ export function TileMenu({
             "fr:absolute fr:top-1.5 fr:right-1.5 fr:rounded-control fr:bg-pane fr:transition-opacity fr:duration-micro",
             open
               ? "fr:opacity-shown"
-              : "fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
+              : "fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-visible-within:opacity-shown fr:pointer-coarse:opacity-shown",
           )}
         >
           <MoreMenu

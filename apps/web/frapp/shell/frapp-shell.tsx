@@ -44,6 +44,7 @@ import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { PanelBesideContext, useWindowForm } from "./use-window-form";
 import { KeepFrame } from "./keep-frame";
+import { MAIN_ID, SkipLink } from "./skip-link";
 import { WarmAhead } from "./warm-ahead";
 import { WhatsNewLater } from "./whats-new-later";
 
@@ -103,6 +104,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
 }
 
 function ShellBody({ children }: { children: ReactNode }) {
+  const main = useRef<HTMLElement>(null);
   const pathname = usePathname();
   const router = useRouter();
   const go = useGoToConversation();
@@ -149,6 +151,7 @@ function ShellBody({ children }: { children: ReactNode }) {
 
   return (
     <>
+      <SkipLink to={main} />
       {/* Where each place was left, and where a form was opened from
           (#8644): its own boundary, since it reads the query. */}
       <Suspense fallback={null}>
@@ -168,7 +171,11 @@ function ShellBody({ children }: { children: ReactNode }) {
           app) sit over the page, beside the sidebar (3H, #7693). */}
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-pane-gap">
         {checked ? <ShellNotices /> : null}
-        <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
+        <main
+          ref={main}
+          id={MAIN_ID}
+          className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap fr:outline-none"
+        >
           {/* Always this wrapper, so opening the panel never remounts the page. */}
           <div className={over ? "fr:hidden" : "fr:contents"}>
             <PanelBesideContext.Provider value={view !== null && !over}>
