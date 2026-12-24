@@ -199,6 +199,9 @@ describe("keepShellAnswers", () => {
         description: "Dues are due",
         notes: "Private",
         check_in_zone: { lat: 1, lng: 2 },
+        no_base_role: "not_invited",
+        base_role_ids: ["r-member"],
+        unheld_role_ids: ["r-alumni"],
       },
     ]);
     stop();
@@ -212,6 +215,10 @@ describe("keepShellAnswers", () => {
         name: "Chapter meeting",
         start_time: "2026-12-01T18:00:00Z",
         end_time: "2026-12-01T19:00:00Z",
+        // Who it asks, so the list files it as the live one will.
+        no_base_role: "not_invited",
+        base_role_ids: ["r-member"],
+        unheld_role_ids: ["r-alumni"],
       },
     ]);
   });

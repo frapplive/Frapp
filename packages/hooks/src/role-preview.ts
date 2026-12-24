@@ -55,6 +55,13 @@ const BOOKKEEPING_WRITES = [
   /\/v1\/meetings\/[^/]+\/live-recording$/,
 ];
 
+/**
+ * Reads sent as a POST because their list doesn't fit an address. Refused,
+ * every event card in a conversation stayed a bare "Event" for the whole
+ * preview (#8816).
+ */
+const POSTED_READS = [/\/v1\/frapp-links\/resolve$/];
+
 export function isPreviewBlockedWrite(method: string, url: string): boolean {
   const verb = method.toUpperCase();
   if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return false;
@@ -64,7 +71,9 @@ export function isPreviewBlockedWrite(method: string, url: string): boolean {
   } catch {
     path = url;
   }
-  return !BOOKKEEPING_WRITES.some((pattern) => pattern.test(path));
+  return ![...BOOKKEEPING_WRITES, ...POSTED_READS].some((pattern) =>
+    pattern.test(path),
+  );
 }
 
 /** The code the refusal carries; `@repo/validation`'s `errorCopy` words it. */

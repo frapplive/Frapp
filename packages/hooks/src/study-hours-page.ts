@@ -143,7 +143,7 @@ export function useMyStudyPage({
   return {
     query,
     running: query.data?.running ?? null,
-    /** Alumni keep no study hours, so no timer is offered to them. */
+    /** The server's answer: no timer for someone study hours leave out. */
     canStart: query.data?.can_start ?? false,
     /** A press is on its way: the button waits. */
     busy: start.isPending || stop.isPending,
@@ -325,8 +325,8 @@ export function useStudyHoursForm({
   const save = useSetStudyHours();
   const set = (patch: Partial<StudyHoursDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
-  // Someone picked who has left the chapter since is no longer listed, so
-  // they couldn't be unpicked, and one of them refuses the whole save.
+  // Someone picked who has left the chapter since, or whom study hours now
+  // leave out, is no longer listed, so they couldn't be unpicked, and one of them refuses the whole save.
   const draft = useMemo((): StudyHoursDraft => {
     if (!picking || !read.data) return held;
     const here = new Set(people.map((person) => person.userId));

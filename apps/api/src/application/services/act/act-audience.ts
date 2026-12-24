@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { leftOutEntries } from '@repo/validation';
 import type { Role, RoleTier } from '#domain/entities/role.entity';
 import {
   ChapterGroupService,
@@ -36,8 +37,6 @@ export interface AudienceRole {
   id: string;
   name: string;
   holders: number;
-  /** A seeded role's key (`MEMBER`, `ALUMNI`), or null. */
-  systemKey: string | null;
 }
 
 /** A member as an invite reaches them: by the roles they hold. */
@@ -73,6 +72,11 @@ export interface AudienceOptions {
   untiered: AudienceRole[];
   /** Pledge classes and class years. Never a major's (`askableGroups`). */
   groups: { id: string; name: string; members: number }[];
+  /**
+   * Whom "everyone" leaves out (#8816): the roles whose switch is off, and
+   * `NO_BASE_ROLE_ENTRY` for members with no base role.
+   */
+  leftOut: { events: string[]; tasks: string[] };
 }
 
 export interface AudienceResolution {
@@ -226,7 +230,6 @@ export class ActAudienceResolver {
       id: role.id,
       name: role.name,
       holders: holders.get(role.id) ?? 0,
-      systemKey: role.system_key ?? null,
     });
     const byOrder = (a: Role, b: Role) =>
       (a.display_order ?? 0) - (b.display_order ?? 0) ||
@@ -252,6 +255,10 @@ export class ActAudienceResolver {
         name: group.name,
         members: group.member_ids.length,
       })),
+      leftOut: {
+        events: leftOutEntries(roles, 'events'),
+        tasks: leftOutEntries(roles, 'tasks'),
+      },
     };
   }
 

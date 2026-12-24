@@ -4,15 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   chapters: { data: undefined, isError: false } as Record<string, unknown>,
-  roles: { data: undefined, isError: false } as Record<string, unknown>,
 }));
 vi.mock("./use-chapters", async (original) => ({
   ...(await original<object>()),
   useListChapters: () => state.chapters,
-}));
-vi.mock("./use-roles", async (original) => ({
-  ...(await original<object>()),
-  useRoles: () => state.roles,
 }));
 vi.mock("./use-user", async (original) => ({
   ...(await original<object>()),
@@ -34,13 +29,16 @@ const invited = (rows: Record<string, unknown> | null, event: object) =>
   ).result.current.invited(event as never);
 
 const FOR_CHAIRS = { is_mandatory: false, required_role_ids: ["chair"] };
-const FOR_ALL = { is_mandatory: true, required_role_ids: [] };
+const FOR_ALL = {
+  is_mandatory: true,
+  required_role_ids: [],
+  unheld_role_ids: ["alum"],
+};
 
 /** Which kept events are the viewer's own, before their roles are read (#8691). */
 describe("useAttendanceOfViewer from the kept copy", () => {
   beforeEach(() => {
     state.chapters = { data: undefined, isError: false };
-    state.roles = { data: undefined, isError: false };
   });
 
   it("invites a member by the role this device kept", () => {
@@ -48,9 +46,9 @@ describe("useAttendanceOfViewer from the kept copy", () => {
     expect(invited({ roles: ["member"] }, FOR_CHAIRS)).toBe(false);
   });
 
-  it("holds a kept alumnus to nothing the default alone asks", () => {
-    expect(invited({ roles: ["member"], alumni: "alum" }, FOR_ALL)).toBe(true);
-    expect(invited({ roles: ["alum"], alumni: "alum" }, FOR_ALL)).toBe(false);
+  it("holds a member to nothing a kept event doesn't hold their role to", () => {
+    expect(invited({ roles: ["member"] }, FOR_ALL)).toBe(true);
+    expect(invited({ roles: ["alum"] }, FOR_ALL)).toBe(false);
   });
 
   it("goes by the live roles once they answer", () => {

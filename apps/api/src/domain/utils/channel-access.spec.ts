@@ -91,23 +91,10 @@ describe('accessHolderFromRoles', () => {
       [`role:${TREASURER}`, `tier:${EXEC_TIER}`, `role:${PLEDGE_CLASS}`].sort(),
     );
     expect(holder.wildcard).toBe(false);
-    expect(holder.alumniEntries).toBeNull();
   });
 
-  it('marks the wildcard and the Alumni role', () => {
+  it('marks the wildcard', () => {
     expect(holding(roles.president).wildcard).toBe(true);
-    expect([...(holding(roles.alumni).alumniEntries ?? [])]).toEqual([
-      `role:${ALUMNI}`,
-    ]);
-  });
-
-  // Task audiences leave out a holder of the Alumni role or its tier.
-  it("counts the Alumni role's tier as an alumni entry", () => {
-    const alumniTier = '00000000-0000-4000-8000-00000000a1a1';
-    const holder = holding({ ...roles.alumni, tier_id: alumniTier });
-    expect([...(holder.alumniEntries ?? [])].sort()).toEqual(
-      [`role:${ALUMNI}`, `tier:${alumniTier}`].sort(),
-    );
   });
 });
 

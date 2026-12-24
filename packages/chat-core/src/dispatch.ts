@@ -12,6 +12,7 @@
 
 import {
   SERVER_BUSY_COPY,
+  type EventAttendanceStatus,
   type MentionPick,
   type TaskProofKind,
 } from "@repo/validation";
@@ -1404,6 +1405,8 @@ export interface EventInput {
   /** Who it leaves out: such an event posts a private card (#8279). */
   excluded_role_ids?: string[];
   excluded_user_ids?: string[];
+  /** What it asks of members with no base role, when it invites them (#8816). */
+  no_base_role?: EventAttendanceStatus;
   recurrence_rule?: string;
   event_type_id?: string;
 }

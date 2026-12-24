@@ -17,7 +17,6 @@ import {
   tallyRequiredEvents,
   type RequiredEventOfMember,
 } from './required-events';
-import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
 import {
   StudyHoursService,
@@ -154,7 +153,6 @@ export class ActivityStandingService {
     private readonly serviceEntryService: ServiceEntryService,
     private readonly studyHours: StudyHoursService,
     private readonly eventService: EventService,
-    private readonly rbacService: RbacService,
     private readonly goalService: ChapterGoalService,
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
@@ -316,16 +314,14 @@ export class ActivityStandingService {
     now: Date,
   ): Promise<RequiredEventOfMember[]> {
     if (!isModuleEnabled(enabledModules, 'events')) return [];
-    const [member, since, alumniRoleId] = await Promise.all([
+    const [member, since] = await Promise.all([
       this.memberRepo.findByUserAndChapter(userId, chapterId),
       this.pointsService.getActiveSemesterSince(chapterId),
-      this.rbacService.getAlumniRoleId(chapterId),
     ]);
     return readRequiredEvents(this.requiredEventReads(), {
       chapterId,
       userId,
       member,
-      alumniRoleId,
       since,
       now,
       reach: 'all_upcoming',
@@ -370,13 +366,11 @@ export class ActivityStandingService {
     since: Date | null,
     now: Date,
   ): Promise<StandingRequiredEvents> {
-    const alumniRoleId = await this.rbacService.getAlumniRoleId(chapterId);
     return tallyRequiredEvents(
       await readRequiredEvents(this.requiredEventReads(), {
         chapterId,
         userId,
         member,
-        alumniRoleId,
         since,
         now,
         reach: 'open_check_ins',

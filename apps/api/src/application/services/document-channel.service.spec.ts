@@ -27,7 +27,6 @@ describe('DocumentChannelService', () => {
   ): ChannelAccessHolder => ({
     entries: new Set(entries),
     wildcard,
-    alumniEntries: null,
     holdsMembersView: true,
   });
 

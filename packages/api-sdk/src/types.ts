@@ -11206,8 +11206,16 @@ export interface components {
             permission_overrides?: {
                 [key: string]: boolean | null;
             };
-            /** @description Members may join and leave this role themselves (#4958). Only a role with no system key, outside the tiers, and holding no permission beyond `channels:read:<slug>` may be marked (400 `role.self_assignable_keyed`, `role.self_assignable_tiered` or `role.self_assignable_permissions`), and marking needs the caller to hold what it carries. A save that would leave a marked role unsafe is refused the same way unless it also sends false. */
+            /** @description Members may join and leave this role themselves (#4958). Only a role with no system key, outside the tiers, and holding no permission beyond `channels:read:<slug>` may be marked (400 `role.self_assignable_keyed`, `role.self_assignable_tiered` or `role.self_assignable_permissions`) and leaving its holders out of nothing (400 `role.self_assignable_leaves_out`), and marking needs the caller to hold what it carries. A save that would leave a marked role unsafe is refused the same way unless it also sends false. */
             self_assignable?: boolean;
+            /** @description Whether a new event for everyone invites this role's holders (#8816). Off leaves them out of it, so they don't see it, unless it names a role or person; events already made keep who they were for. True for every role but Alumni to start with, and always for Everyone (400 `role.everyone_fixed`) and a role members pick themselves (400 `role.self_assignable_leaves_out`). Off on any role a member holds wins. */
+            included_in_events?: boolean;
+            /** @description Whether a new task for everyone gives this role's holders one, and a task up for grabs for anyone is offered to them (#8816). The same rules as `included_in_events`. */
+            included_in_tasks?: boolean;
+            /** @description Whether this role's holders log study hours and are held to its goals (#8816), read live. The same rules as `included_in_events`. */
+            included_in_study_hours?: boolean;
+            /** @description Whether this role's holders are on the points board before they have points (#8816), read live. Points they earn count either way. The same rules as `included_in_events`. */
+            included_in_points?: boolean;
         };
         SelfAssignRoleResultDto: {
             /** @description The caller's role ids after the change, the role added (join) or taken off (leave). */
@@ -11324,7 +11332,7 @@ export interface components {
              */
             sender_id: string | null;
             author_name: string | null;
-            /** @description The message body, cut to its first 500 characters. Empty for a card or a file-only message. */
+            /** @description The message body, cut to its first 500 characters, for a preview. Empty for a card or a file-only message. A record it mentions is in words: an event the caller may see by its name, any other as “a task”, “an event” or “a document”. */
             content: string;
             /** @description The message kind (`text`, `event`, `system_audit`, ...). */
             kind: string;
@@ -13453,6 +13461,15 @@ export interface components {
             excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
+            /**
+             * @description What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`.
+             * @enum {string|null}
+             */
+            no_base_role?: "required" | "optional" | "not_invited" | null;
+            /** @description The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is. */
+            base_role_ids?: string[] | null;
+            /** @description Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event. */
+            unheld_role_ids?: string[] | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
             attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
             notes: string | null;
@@ -13540,6 +13557,15 @@ export interface components {
             excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
+            /**
+             * @description What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`.
+             * @enum {string|null}
+             */
+            no_base_role?: "required" | "optional" | "not_invited" | null;
+            /** @description The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is. */
+            base_role_ids?: string[] | null;
+            /** @description Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event. */
+            unheld_role_ids?: string[] | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
             attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
             notes: string | null;
@@ -13633,6 +13659,11 @@ export interface components {
             excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored. */
             others_invited?: boolean;
+            /**
+             * @description What the event asks of members who hold none of the chapter's base roles, New Member, Actives and Alumni (#8816). Omitted, an event for everyone doesn't invite them, nor holders of a role whose `included_in_events` is off that no list names. `required` needs `events:update`; without it, it is written as `optional`.
+             * @enum {string}
+             */
+            no_base_role?: "required" | "optional" | "not_invited";
             notes?: string;
             /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
             agenda?: components["schemas"]["EventAgendaItemDto"][];
@@ -13654,9 +13685,9 @@ export interface components {
              * @description The chat channel whose header shows this event (#7689): the channel the event is made from, or an officer's pick. Omitted or null, the same people rule decides (the one channel whose readers are the people the event invites). A channel the caller can't read, a direct conversation, or one from another chapter is refused. Posts nothing to the channel, and shows the event there only to members who can read the event.
              */
             shows_in_channel_id?: string | null;
-            /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.) */
+            /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. An event that leaves anyone out posts a mention of itself instead, which holds none of its details: the app draws the event for a reader it invites, and "Private event" for anyone else. */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
             client_message_id?: string;
             /** @description The note the member typed to go with the event card (#8187), posted as the card message’s text with `content_is_label: false` in its payload. Empty or left out, the text is the card’s own line and the payload says `content_is_label: true`. Only with `channel_id`: sent without it is a 400. Its @mentions reach people as a message’s do. */
             content?: string;
@@ -13710,6 +13741,15 @@ export interface components {
             excluded_user_ids: string[];
             /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
             others_invited: boolean | null;
+            /**
+             * @description What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`.
+             * @enum {string|null}
+             */
+            no_base_role?: "required" | "optional" | "not_invited" | null;
+            /** @description The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is. */
+            base_role_ids?: string[] | null;
+            /** @description Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event. */
+            unheld_role_ids?: string[] | null;
             /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
             attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
             notes: string | null;
@@ -13769,7 +13809,7 @@ export interface components {
         EventChannelReachDto: {
             /** @description Everyone who reads the conversation, the caller included. */
             members: number;
-            /** @description The readers the event leaves out, by user id: shared there, it reads to them as a private event. Never the caller. */
+            /** @description The readers someone left out of the event, by user id: shared there, it reads to them as a private event. Never the caller, nor a reader the Events switches or having no base role leave out of every event for everyone (#8816), unless the event names them Not invited. */
             left_out: string[];
             /** @description Whether the caller may invite them as optional (`POST /v1/events/{id}/invite`). */
             can_invite: boolean;
@@ -13828,6 +13868,11 @@ export interface components {
             excluded_user_ids?: string[];
             /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
             others_invited?: boolean;
+            /**
+             * @description What the event asks of members who hold none of the chapter's base roles, New Member, Actives and Alumni (#8816). Omitted, it is left as stored, except that an event this edit opens to everyone starts as a new one does: they and holders of a role whose `included_in_events` is off are not invited unless the request says otherwise.
+             * @enum {string}
+             */
+            no_base_role?: "required" | "optional" | "not_invited";
             notes?: string;
             /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) and tabling (`tabled`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 `event.agenda_locked`. New business stays open (#6478). */
             agenda?: components["schemas"]["EventAgendaItemDto"][];
@@ -14484,7 +14529,7 @@ export interface components {
             marked: string[];
             /** @description Listed members who already had a mark (their own check-in, or one set since the list was read), kept as they were. */
             already_marked: number;
-            /** @description Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked. */
+            /** @description Listed members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked. */
             not_invited: number;
         };
         UpdateAttendanceDto: {
@@ -14502,7 +14547,7 @@ export interface components {
             marked: string[];
             /** @description Picked members who already had a row (a check-in, an excuse, an earlier mark), kept as they were. */
             already_marked: number;
-            /** @description Picked members the event doesn't invite (its roles, alumni the event doesn't name, or not in the chapter), left unmarked. */
+            /** @description Picked members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked. */
             not_invited: number;
         };
         AutoAbsentResultDto: {
@@ -15151,28 +15196,32 @@ export interface components {
             description?: string;
             /** @description User ID of the assignee. Send exactly one of this, `assignee_ids` and `audience`. */
             assignee_id?: string;
-            /** @description Several people picked one by one (2026-11-18), in place of `assignee_id` and `audience`: each gets their own copy, as with `audience`, and reads carry `group` with `audience: "people"`. Each must be an active member of the chapter (alumni refused); duplicates count once, and a list of one makes that person’s task. The same limits as `audience` apply. */
+            /** @description Several people picked one by one (2026-11-18), in place of `assignee_id` and `audience`: each gets their own copy, as with `audience`, and reads carry `group` with `audience: "people"`. Each must be a member of the chapter; duplicates count once, and a list of one makes that person’s task. The same limits as `audience` apply. */
             assignee_ids?: string[];
             /**
-             * @description A task for a group instead of one person (#4295 step 3), in place of `assignee_id`. `everyone`: each active member (the chapter minus its alumni) gets their own copy with its own progress, proof and points, and reads carry `group` with how many are done. Narrow it with `audience_role_id` or `audience_group_id`. Such a task can’t repeat, carry `reference_photo_paths` or post a chat card yet. The response is the creator’s own copy when they have one, otherwise the first.
+             * @description A task for a group instead of one person (#4295 step 3), in place of `assignee_id`. `everyone`: each member, less whoever holds a role whose `included_in_tasks` is off or holds no base role (#8816), gets their own copy with its own progress, proof and points, and reads carry `group` with how many are done. Narrow it with `audience_role_id` or `audience_group_id`. Such a task can’t repeat, carry `reference_photo_paths` or post a chat card yet. The response is the creator’s own copy when they have one, otherwise the first.
              * @enum {string}
              */
             audience?: "everyone";
             /**
              * Format: uuid
-             * @description With `audience: "everyone"` only (2026-11-18): just the active members holding this role get a copy. The chapter’s Everyone role means everyone; the Alumni role is refused, and a role nobody holds is a 400 ("Nobody holds that role yet"). Not with `audience_group_id`.
+             * @description With `audience: "everyone"` only (2026-11-18): just the members holding this role get a copy, whatever their Tasks switches say. The chapter’s Everyone role means everyone; a role nobody holds is a 400 ("Nobody holds that role yet"). Not with `audience_group_id`.
              */
             audience_role_id?: string;
             /**
              * Format: uuid
-             * @description With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.
+             * @description With `audience: "everyone"` only (2026-11-18): just the members of this chapter group (a pledge class, class year or major) get a copy, less whoever holds a role whose `included_in_tasks` is off. An empty group is a 400. Not with `audience_role_id`.
              */
             audience_group_id?: string;
             /**
              * Format: uuid
-             * @description With `audience: "everyone"` only (#5473): just the active members holding a role in this tier get a copy ("Exec board"). A tier holding the chapter’s Everyone role means everyone; a tier nobody holds a role in is a 400. Not with `audience_role_id` or `audience_group_id`.
+             * @description With `audience: "everyone"` only (#5473): just the members holding a role in this tier get a copy ("Exec board"), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means everyone; a tier nobody holds a role in is a 400. Not with `audience_role_id` or `audience_group_id`.
              */
             audience_tier_id?: string;
+            /** @description With `audience: "everyone"` on its own (400 with a narrower audience): roles whose `included_in_tasks` is off whose holders get a copy too (#8816). */
+            audience_also_role_ids?: string[];
+            /** @description With `audience: "everyone"` on its own: members who hold none of the base roles, New Member, Actives and Alumni, get a copy too (#8816). Default false. */
+            audience_also_no_base_role?: boolean;
             /** @description The tier, role or group the task is from (#5473): `tier:<id>`, `role:<id>` or `group:<id>`, as channel access lists spell an entry, or null. Its active members, read when they ask, can read the task and its progress (list and get), without its proof photos or link, and get its finished and overdue pushes. It grants nothing else: Confirm and Send back stay with `tasks:manage`. On create the creator must be in it; not on a repeating task. */
             followed_by?: string;
             /** @description What is attached, in order: at most 10 Frapp links (web links, or the chapter's documents, minutes, events and chat messages). Sent whole; it replaces the stored list, and `[]` clears it. A record must be the chapter's when it is added; one the task already holds stays even if it was deleted since. A record's title is never stored. */
@@ -15534,7 +15583,7 @@ export interface components {
             /** @description The checklist the claimed task starts with, in order. */
             subtask_titles: string[];
             /**
-             * @description Who may claim it: `chapter` (anyone), `role` (its holders), `group` (its members), `tier` (everyone holding a role in it, #5473) or `people` (`scope_user_ids`). Alumni never may.
+             * @description Who may claim it: `chapter` (anyone), `role` (its holders), `group` (its members), `tier` (everyone holding a role in it, #5473) or `people` (`scope_user_ids`). Whoever holds a role whose `included_in_tasks` is off may only when a role or person names them, or `also_role_ids` does (#8816); `viewer_can_claim` is the answer.
              * @enum {string}
              */
             scope: "chapter" | "role" | "group" | "people" | "tier";
@@ -15547,6 +15596,12 @@ export interface components {
             scope_name: string | null;
             /** @description The people who may claim it, for `people`. */
             scope_user_ids: string[] | null;
+            /** @description For `chapter`: roles whose holders may claim it though their `included_in_tasks` is off (#8816). */
+            also_role_ids: string[];
+            /** @description For `chapter`: whether members who hold none of the base roles may claim it (#8816). */
+            also_no_base_role: boolean;
+            /** @description Roles whose holders can’t claim it, whatever names them: Alumni, on postings made before the switches (#8816). Empty on later ones. */
+            skips_role_ids: string[];
             /** @enum {string} */
             status: "open" | "claimed";
             /** Format: uuid */
@@ -15564,7 +15619,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
-            /** @description How many active members may claim it now. */
+            /** @description How many members may claim it now. */
             eligible_count: number;
             /** @description Whether the reader may claim it now. */
             viewer_can_claim: boolean;
@@ -15615,21 +15670,25 @@ export interface components {
         CreateOpenTaskDto: {
             /**
              * Format: uuid
-             * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
+             * @description Only this role’s holders may claim it, whatever their Tasks switches say. The chapter’s Everyone role means anyone; a role nobody holds is a 400 ("Nobody holds that role yet").
              */
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s members (a pledge class, class year or major) may claim it, less whoever holds a role whose `included_in_tasks` is off (#8816). An empty group is a 400.
              */
             group_id?: string;
             /**
              * Format: uuid
-             * @description Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
+             * @description Only the members holding a role in this tier may claim it (#5473), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
              */
             tier_id?: string;
-            /** @description Only these people may claim it. Each must be an active member of the chapter (alumni refused). */
+            /** @description Only these people may claim it. Each must be a member of the chapter. */
             user_ids?: string[];
+            /** @description For anyone in the chapter only (400 with any of the others): roles whose `included_in_tasks` is off whose holders may claim it too (#8816). Without them, "anyone" is everyone those switches include. */
+            also_role_ids?: string[];
+            /** @description For anyone in the chapter only: members who hold none of its base roles, New Member, Actives and Alumni, may claim it too (#8816). Default false. */
+            also_no_base_role?: boolean;
             title: string;
             description?: string;
             /** @description Due date (YYYY-MM-DD) */
@@ -15652,21 +15711,25 @@ export interface components {
         OpenTaskClaimScopeDto: {
             /**
              * Format: uuid
-             * @description Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").
+             * @description Only this role’s holders may claim it, whatever their Tasks switches say. The chapter’s Everyone role means anyone; a role nobody holds is a 400 ("Nobody holds that role yet").
              */
             role_id?: string;
             /**
              * Format: uuid
-             * @description Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.
+             * @description Only this chapter group’s members (a pledge class, class year or major) may claim it, less whoever holds a role whose `included_in_tasks` is off (#8816). An empty group is a 400.
              */
             group_id?: string;
             /**
              * Format: uuid
-             * @description Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
+             * @description Only the members holding a role in this tier may claim it (#5473), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.
              */
             tier_id?: string;
-            /** @description Only these people may claim it. Each must be an active member of the chapter (alumni refused). */
+            /** @description Only these people may claim it. Each must be a member of the chapter. */
             user_ids?: string[];
+            /** @description For anyone in the chapter only (400 with any of the others): roles whose `included_in_tasks` is off whose holders may claim it too (#8816). Without them, "anyone" is everyone those switches include. */
+            also_role_ids?: string[];
+            /** @description For anyone in the chapter only: members who hold none of its base roles, New Member, Actives and Alumni, may claim it too (#8816). Default false. */
+            also_no_base_role?: boolean;
         };
         UpdateOpenTaskDto: {
             title?: string;
@@ -15689,7 +15752,7 @@ export interface components {
         AssignOpenTaskDto: {
             /**
              * Format: uuid
-             * @description Who gets it: any active member of the chapter, eligible to claim it or not.
+             * @description Who gets it: any member of the chapter, eligible to claim it or not.
              */
             assignee_id: string;
         };
@@ -15900,6 +15963,8 @@ export interface components {
             roles: {
                 [key: string]: "required" | "optional" | "not_invited";
             };
+            /** @description Roles in `roles` that an event for everyone leaves out (`included_in_events` off, #8816), so each is invited even where its answer matches `everyone`. Absent reads as none. */
+            off?: string[];
             /** @description On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`. */
             calendarOnly?: boolean;
             /** @description Members named one by one (#6304), by user id, with their own answer, which beats every role's. Absent reads as none. */
@@ -17846,7 +17911,7 @@ export interface components {
             semester_minutes: number;
             /** @description What the caller owes now, or null for nothing. */
             owed: components["schemas"]["StudyOwedDto"] | null;
-            /** @description Whether the caller can start the timer. Alumni keep no study hours. */
+            /** @description Whether the caller can start the timer: false when one of their roles has Study hours off, or they hold no base role. */
             can_start: boolean;
             /** @description The caller’s timer while it runs, or null. */
             running: components["schemas"]["RunningStudyTimerDto"] | null;
@@ -17894,7 +17959,7 @@ export interface components {
             /** @description Members with any study time. */
             people: number;
             minutes: number;
-            /** @description Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name. */
+            /** @description Everyone whose roles count in study hours, and anyone else who studied that semester, most time first, then by name. */
             members: components["schemas"]["StudySemesterMemberDto"][];
             /** @description Past semesters, newest first. */
             past: components["schemas"]["PastStudySemesterDto"][];
@@ -17912,7 +17977,7 @@ export interface components {
             user_id: string;
             display_name: string;
             avatar_url: string | null;
-            /** @description Whether hours can be set for them. False for alumni and for someone who has left. */
+            /** @description Whether hours can be set for them. False when their roles leave them out of study hours, and for someone who has left. */
             can_owe: boolean;
             /** @description What they owe now, or null for nothing. */
             owed: components["schemas"]["StudyOwedDto"] | null;
@@ -19079,7 +19144,7 @@ export interface components {
             /** @description Whether the event is on the calendar only: nobody checks in, earns points or is marked absent. */
             calendar_only: boolean;
             /**
-             * @description What the event asks of the caller, not the event’s default: a role of theirs the event lists decides it, and an alumnus the default alone would require is optional.
+             * @description What the event asks of the caller, not the event’s default: read with `eventAttendanceFor` in `@repo/validation`.
              * @enum {string}
              */
             attendance: "required" | "optional";
@@ -36406,7 +36471,7 @@ export interface operations {
                     "application/json": components["schemas"]["SetStudyRequirementsResultDto"];
                 };
             };
-            /** @description The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus. */
+            /** @description The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is left out of study hours by a role. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -36480,7 +36545,7 @@ export interface operations {
                     "application/json": components["schemas"]["StudySessionDto"];
                 };
             };
-            /** @description Alumni keep no study hours. */
+            /** @description The caller's roles leave them out of study hours. */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -56,6 +56,7 @@ import { createChapterGroupRepoMock } from './chapter-group-repo.mock';
 import { ChatBlockService } from '../../src/application/services/chat-block.service';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { ChannelCacheService } from '../../src/application/services/channel-cache.service';
+import { eventNamesProviders, eventsRead } from './chat-event-names.fixture';
 
 /**
  * The shared fixture for the chat service specs (#1380): one Nest testing
@@ -301,14 +302,15 @@ export async function createChatServiceFixture() {
     getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
     // The chapter's roles, for `@`-role resolution (`ChatMentionService`).
     findByChapter: jest.fn().mockResolvedValue([]),
-    // Active (non-alumni) member by default; alumni posting is covered in
-    // channel-access.service.spec.ts.
-    hasAlumniRole: jest.fn().mockResolvedValue(false),
-    isAlumni: jest.fn().mockResolvedValue(false),
     // Every chapter member's access, for a channel's readers (an edit's
     // notification rewrite, #4418). Nobody by default.
     getChapterMemberAccess: jest.fn().mockResolvedValue([]),
+    // Nobody manages events unless a case says so.
+    memberHasAnyPermission: jest.fn().mockResolvedValue(false),
   };
+
+  // The events a message mentions, named to those who may see them (#8816).
+  const mockEventRepo = eventsRead();
 
   // The chapter's roles and tiers, which a who-can-see or who-can-post list
   // names (`ChannelAccessListService`). None by default.
@@ -406,6 +408,7 @@ export async function createChatServiceFixture() {
       { provide: CHAT_THREAD_REPOSITORY, useValue: mockThreadRepo },
       { provide: USER_REPOSITORY, useValue: mockUserRepo },
       { provide: LinkPreviewSweepService, useValue: mockLinkPreviews },
+      ...eventNamesProviders(mockEventRepo),
     ],
   }).compile();
 
@@ -448,6 +451,7 @@ export async function createChatServiceFixture() {
     mockScheduledRepo,
     mockThreadRepo,
     mockUserRepo,
+    mockEventRepo,
   };
 }
 

@@ -39,6 +39,48 @@ import {
   SelfAssignRoleResultDto,
 } from '../dtos/rbac.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
+import {
+  FeatureEvent,
+  type FeatureEventInput,
+} from '../decorators/feature-event.decorator';
+
+/** Every setting a role PATCH can change, keyed so a new one can't be missed. */
+const ROLE_SECTIONS: Record<keyof UpdateRoleDto, true> = {
+  name: true,
+  permissions: true,
+  display_order: true,
+  color: true,
+  mentionable: true,
+  tier_id: true,
+  permission_overrides: true,
+  self_assignable: true,
+  included_in_events: true,
+  included_in_tasks: true,
+  included_in_study_hours: true,
+  included_in_points: true,
+};
+
+/**
+ * What a role PATCH changed: the field when it sent one, `multiple` when it
+ * sent several, nothing for an empty one. The four switches (#8816) carry the
+ * value they were set to, so which areas chapters turn off can be read. The
+ * body is read before validation, so a value counts only as a boolean.
+ */
+function describeRoleUpdate({ body }: FeatureEventInput<UpdateRoleDto>) {
+  const sent = Object.keys(body ?? {}).filter((key) =>
+    Object.prototype.hasOwnProperty.call(ROLE_SECTIONS, key),
+  );
+  if (sent.length === 0) return null;
+  const flag = (value: unknown) =>
+    typeof value === 'boolean' ? value : undefined;
+  return {
+    section: sent.length === 1 ? sent[0] : 'multiple',
+    included_in_events: flag(body.included_in_events),
+    included_in_tasks: flag(body.included_in_tasks),
+    included_in_study_hours: flag(body.included_in_study_hours),
+    included_in_points: flag(body.included_in_points),
+  };
+}
 
 @ApiTags('Roles & Permissions')
 @ApiBearerAuth()
@@ -109,6 +151,7 @@ export class RbacController {
       "Only a role ranked below the caller's own, and only granting permissions the caller holds (#4071). Send `permissions` (the whole list), or `tier_id` and `permission_overrides`, not both.",
   })
   @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  @FeatureEvent('role-updated', describeRoleUpdate)
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentChapterId() chapterId: string,
