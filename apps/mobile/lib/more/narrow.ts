@@ -22,7 +22,7 @@
 import { initialsFor as chatInitialsFor } from "../chat/display-name";
 
 /** One copy, shared with the task rows (`@repo/hooks/narrow`). */
-export { isRecord, num, records, str } from "@repo/hooks/narrow";
+export { isRecord, records, str } from "@repo/hooks/narrow";
 
 /**
  * Avatar initials, delegating to the chat helper rather than defining a second

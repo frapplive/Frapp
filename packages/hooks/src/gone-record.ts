@@ -1,5 +1,4 @@
 import type { Query, QueryClient } from "@tanstack/react-query";
-import { statusOf } from "@repo/api-sdk";
 import { chatBackgroundKeys } from "./use-chat-background";
 import { importantMessageKeys } from "./use-important-messages";
 
@@ -15,9 +14,7 @@ export type GoneQuery = (query: Query) => boolean;
  * holds is left where it is, not refetched: dropping it under a mounted
  * observer makes the observer build it afresh on its next render, which reads
  * it again and gets the 404 this exists to avoid. It goes when its screen does:
- * every caller but one moves off the record. The phone's thread stays on a
- * gone channel to say so, and turns off its own read's refetch on focus while
- * it does (`useChannel`'s `refetchOnWindowFocus`).
+ * every caller moves off the record.
  *
  * Pair it with re-reads that pass over the same queries (`except` on
  * `invalidateChannelSet`, or a `predicate`): a re-read of the whole family
@@ -32,11 +29,10 @@ export function forgetGoneQueries(
 }
 
 /**
- * Channels this client has seen go (#5936): deleted here, refused by Realtime
- * (#5765), or answered 403 or 404 on their own read. Read stamps skip them
- * (`useMarkChannelRead`, the activity handler), whichever screen sends one on
- * the way out. Cleared when the channel's own read succeeds again, as a role
- * given back makes it do.
+ * Channels this client has seen go (#5936): deleted here, or refused by
+ * Realtime (#5765). Read stamps skip them (`useMarkChannelRead`, the activity
+ * handler), whichever screen sends one on the way out. Cleared when the
+ * channel list names the channel again, as a role given back makes it do.
  */
 const goneChannels = new Set<string>();
 
@@ -51,15 +47,6 @@ export function markChannelBack(channelId: string): void {
 /** Whether this client has seen `channelId` go, and not seen it back. */
 export function isChannelGone(channelId: string): boolean {
   return goneChannels.has(channelId);
-}
-
-/**
- * Whether a channel's own read failed because the channel is gone for this
- * member: 404, deleted, or 403, their access went.
- */
-export function isChannelGoneError(error: unknown): boolean {
-  const status = statusOf(error);
-  return status === 404 || status === 403;
 }
 
 /**

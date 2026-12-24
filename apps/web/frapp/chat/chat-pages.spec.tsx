@@ -31,7 +31,8 @@ function chat(overrides: Partial<Input> = {}) {
     candidates: [GENERAL, RUSH],
     all: ALL,
     last: null,
-    verified: true,
+    gone: true,
+    failed: false,
     ...overrides,
   });
 }
@@ -110,18 +111,19 @@ describe("conversationState", () => {
 });
 
 describe("a named conversation the list doesn't hold", () => {
-  it("reads the list again before calling it gone", () => {
-    // A link can name a conversation newer than the list held.
-    expect(chat({ named: "new-dm", verified: false })).toEqual({
-      kind: "checking",
+  it("reads the list again before calling it gone, and says so when that fails", () => {
+    const named = "new-dm";
+    expect(chat({ named, gone: false })).toEqual({ kind: "checking" });
+    expect(chat({ named, gone: false, failed: true })).toEqual({
+      kind: "failed",
     });
-    expect(chat({ named: "new-dm", verified: true })).toEqual({
-      kind: "gone",
-    });
+    expect(chat({ named, gone: true })).toEqual({ kind: "gone" });
   });
 
   it("opens one the list does hold without reading it again", () => {
-    expect(chat({ named: GENERAL.id, verified: false })).toMatchObject({
+    expect(
+      chat({ named: GENERAL.id, gone: false, failed: true }),
+    ).toMatchObject({
       kind: "open",
     });
   });

@@ -60,4 +60,14 @@ describe("proxy(): a signed-out invite link (#4002, #5625)", () => {
       ).headers.get("location"),
     ).toContain("/sign-in?redirectTo=");
   });
+
+  test("bounces an address the app has no page for, keeping it (#8155)", async () => {
+    expect(
+      (await visit("https://app.frapp.live/no-such-page?tab=1")).headers.get(
+        "location",
+      ),
+    ).toBe(
+      "https://app.frapp.live/sign-in?redirectTo=%2Fno-such-page%3Ftab%3D1",
+    );
+  });
 });

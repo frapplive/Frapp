@@ -240,36 +240,6 @@ export function resolveAuthorAvatar(
 }
 
 /**
- * Whether a message's author is still waiting on the roster to be named, so
- * a row draws a placeholder rather than an identity built from their id
- * (#6127).
- *
- * Chat paints its last messages from the on-device cache before
- * `GET /v1/members/roster` answers. Until then {@link resolveAuthorLabel} falls
- * through to {@link memberFallbackLabel}, and the avatar
- * draws id initials: a fake identity for a second, which a member would take
- * for a person. While this is true a row draws a neutral avatar disc.
- *
- * True only while `rosterLoading` (`useMemberDisplayNames().rosterLoading`)
- * holds, for a member author (`sender_id` set, not the system actor) the
- * roster can't name yet. A linked imported row counts too: its `author_name`
- * is an old Discord snapshot that {@link resolveAuthorName} uses only once the
- * roster has missed for good, so drawing it now would swap a stale handle
- * for the member's name a moment later. Once the roster has landed, or its
- * read failed, a member it can't name reads `Member 2f4a1c` again, the
- * permanent fallback (#2422).
- */
-export function authorAwaitsRoster(
-  author: MessageAuthor,
-  nameFor: NameResolver,
-  rosterLoading: boolean,
-): boolean {
-  if (!rosterLoading) return false;
-  if (!author.sender_id || author.sender_id === SYSTEM_SENDER_ID) return false;
-  return nameFor(author.sender_id) === null;
-}
-
-/**
  * The author label on a message's author line.
  *
  * One definition for both platforms and all three surfaces (timeline, thread

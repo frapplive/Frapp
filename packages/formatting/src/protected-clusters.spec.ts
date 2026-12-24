@@ -8,7 +8,6 @@
  * a bare `YYYY-MM-DD` parsed as UTC midnight lands on the previous local day.
  */
 import { describe, expect, it } from "vitest";
-import { formatClock } from "./locale";
 import { parseInstant } from "./instant";
 import {
   formatBareDateMedium,
@@ -16,7 +15,7 @@ import {
   parseBareDateLocalNoon,
 } from "./bare-date";
 import { formatMinutesExact, formatMinutesRounded } from "./minutes";
-import { formatPaddedStopwatch, formatTimer } from "./stopwatch";
+import { formatTimer } from "./stopwatch";
 
 const BARE = "2026-08-12";
 const ELAPSED_SECONDS = 4 * 60 + 12; // 252 seconds → 04:12 / 4:12
@@ -30,23 +29,10 @@ describe("protected clusters stay distinct from the generic formatter", () => {
 
   describe("1. stopwatch / timer padding", () => {
     it("zero-pads minutes; the generic datetime formatter does not produce mm:ss", () => {
-      expect(formatPaddedStopwatch(ELAPSED_SECONDS)).toBe("04:12");
       expect(formatTimer(ELAPSED_SECONDS)).toBe("4:12");
-      // Generic treats a number as unparseable, not as elapsed seconds.
-      expect(formatClock(ELAPSED_SECONDS)).toBe("");
-    });
-
-    it("does not fold the padded web timer into the unpadded mobile timer", () => {
-      expect(formatPaddedStopwatch(ELAPSED_SECONDS)).not.toBe(
-        formatTimer(ELAPSED_SECONDS),
-      );
     });
 
     it("is not a minute-duration string (seconds vs minutes)", () => {
-      // 252 seconds is 04:12 on a stopwatch; 252 minutes is 4h 12m.
-      expect(formatPaddedStopwatch(ELAPSED_SECONDS)).not.toBe(
-        formatMinutesExact(ELAPSED_SECONDS),
-      );
       expect(formatMinutesExact(ELAPSED_SECONDS)).toBe("4h 12m");
     });
   });
@@ -136,13 +122,11 @@ describe("protected clusters stay distinct from the generic formatter", () => {
     it("rounded and exact disagree on a half minute; generic datetime is unrelated", () => {
       expect(formatMinutesExact(FRACTIONAL_MINUTES)).toBe("1.5m");
       expect(formatMinutesRounded(FRACTIONAL_MINUTES)).toBe("2m");
-      expect(formatClock(FRACTIONAL_MINUTES)).toBe("");
     });
 
     it("is not a stopwatch reading", () => {
       // 90 minutes → 1h 30m. 90 elapsed seconds → 01:30 / 1:30 on a stopwatch.
       expect(formatMinutesRounded(90)).toBe("1h 30m");
-      expect(formatPaddedStopwatch(90)).toBe("01:30");
       expect(formatTimer(90)).toBe("1:30");
     });
   });

@@ -54,9 +54,6 @@ export const START_COUNCIL_ENTRY = {
   action: "Start a council",
 } as const;
 
-/** The officer setup checklist's heading in a council's chat. */
-export const COUNCIL_SETUP_TITLE = "Set up your council";
-
 export const COUNCIL_HOME_COPY = {
   pending: "Pending approval",
   nextLabel: "Next steps",

@@ -6,14 +6,13 @@
  * kind's, in `./record-mention`. This file holds:
  *
  * - what is a task's alone: its reminders and its ranking in the `+` list;
- * - the task-only reads the legacy chat and the API's reminders use, since
- *   the legacy renderers draw only a task as a chip and only a task mention
+ * - the task-only reads the API's reminders use, since only a task mention
  *   reminds anyone;
  * - the `+` query itself ({@link activeTaskMentionQuery}) and the draft a
- *   pick writes ({@link draftWithTaskPick}). Tasks had them first and the
- *   legacy composers call them by these names, but the new chat opens every
- *   kind's list and writes every kind's pick with them, so a change to
- *   either changes how events and documents are picked too.
+ *   pick writes ({@link draftWithTaskPick}). Tasks had them first, hence the
+ *   names, but chat opens every kind's list and writes every kind's pick with
+ *   them, so a change to either changes how events and documents are picked
+ *   too.
  */
 
 import {
@@ -22,10 +21,7 @@ import {
   mentionableProse,
   nameHoldsEveryWord,
   recordMentionToken,
-  recordPickLabel,
-  recordTokensAsLabels,
   RECORD_MENTION_HIDDEN_LABELS,
-  withRecordPicksApplied,
 } from "./record-mention";
 
 /**
@@ -186,21 +182,6 @@ export function taskMentionSuggestions<T extends TaskMentionCandidate>(
     .slice(0, TASK_MENTION_SUGGESTIONS_MAX);
 }
 
-/**
- * A task pick as the legacy phone composer keeps it beside its plain-text
- * draft. The new chat keeps every kind's picks as `RecordMentionPick`.
- */
-export interface TaskMentionPick {
-  task_id: string;
-  /** What the draft shows: `+` and the title. */
-  label: string;
-}
-
-/** The label a pick writes into a plain-text draft. */
-export function taskPickLabel(title: string): string {
-  return recordPickLabel(title, "task");
-}
-
 /** A draft with the query at `active` replaced by the pick's label and a space. */
 export function draftWithTaskPick(
   text: string,
@@ -212,38 +193,6 @@ export function draftWithTaskPick(
   const inserted = `${pick.label} `;
   const joined = `${before}${inserted}${after.replace(/^ /, "")}`;
   return { text: joined, caret: before.length + inserted.length };
-}
-
-/** `withRecordPicksApplied` for the legacy phone composer's task picks. */
-export function withTaskPicksApplied(
-  text: string,
-  picks: readonly TaskMentionPick[],
-): string {
-  return withRecordPicksApplied(
-    text,
-    picks.map((pick) => ({
-      kind: "task" as const,
-      id: pick.task_id,
-      label: pick.label,
-    })),
-  );
-}
-
-/**
- * `recordTokensAsLabels` for the legacy phone composer: only task tokens
- * become labels there, since only a task draws as a chip in the legacy chat.
- */
-export function taskTokensAsLabels(
-  content: string,
-  labelFor: (taskId: string) => string,
-): { text: string; picks: TaskMentionPick[] } {
-  const shown = recordTokensAsLabels(content, (target) => labelFor(target.id), [
-    "task",
-  ]);
-  return {
-    text: shown.text,
-    picks: shown.picks.map((pick) => ({ task_id: pick.id, label: pick.label })),
-  };
 }
 
 // ---------------------------------------------------------------------------

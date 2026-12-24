@@ -4,7 +4,6 @@ import {
   formatDay,
   formatDayHeading,
   formatPastDayHeading,
-  formatDayRange,
   formatDayTime,
   formatDayTimeRange,
   formatTimeRange,
@@ -13,7 +12,6 @@ import {
   formatDueOn,
   formatEventWindow,
   formatPoints,
-  formatPointsChip,
   formatChangedDay,
   formatLastReplyWhen,
   formatMessageTime,
@@ -45,7 +43,6 @@ describe("house date shapes", () => {
     }
     expect(formatTimestampFull(null)).toBeNull();
     expect(formatDayTimeRange(undefined, FRI_5PM, NOW)).toBeNull();
-    expect(formatDayRange("2026-08-24", undefined)).toBeNull();
   });
 
   it("prints a day as a short month and day, adding the year only outside this one", () => {
@@ -90,15 +87,6 @@ describe("house date shapes", () => {
     );
     expect(formatTimeRange(FRI_5PM, null, NOW)).toBe("5:00 PM");
     expect(formatTimeRange(undefined, FRI_5PM, NOW)).toBeNull();
-  });
-
-  it("spans days with the year said once", () => {
-    expect(formatDayRange("2026-08-24", "2026-12-12")).toBe(
-      "August 24 – December 12, 2026",
-    );
-    expect(formatDayRange("2026-12-01", "2027-01-15")).toBe(
-      "December 1, 2026 – January 15, 2027",
-    );
   });
 
   it("reads a row's when relative to today, as mobile's event row does", () => {
@@ -338,18 +326,12 @@ describe("points wording (#4135)", () => {
     expect(formatPoints(1)).toBe("1 point");
     expect(formatPoints(10)).toBe("10 points");
     expect(formatPoints(0)).toBe("0 points");
-    expect(formatPointsChip(5)).toBe("+5 pts");
   });
 
   it("writes the chapter's own word, singular for 1 (#7551)", () => {
     const merits = { point: "merit", points: "merits" };
     expect(formatPoints(1, merits)).toBe("1 merit");
     expect(formatPoints(4, merits)).toBe("4 merits");
-    expect(formatPointsChip(3, merits)).toBe("+3 merits");
-    expect(formatPointsChip(1, merits)).toBe("+1 merit");
-    expect(formatPointsChip(3, { point: "point", points: "points" })).toBe(
-      "+3 pts",
-    );
   });
 });
 

@@ -1,0 +1,25 @@
+import type { Row } from '@repo/observability';
+
+/** The rows a chunk of stdout holds, as whatever reads the log finds them; none in a log line. */
+export function rowsIn(chunk: unknown): Row[] {
+  const line = String(chunk);
+  if (!line.startsWith('{"lake":1')) return [];
+  return JSON.parse((JSON.parse(line) as { rows: string }).rows) as Row[];
+}
+
+/** Every row written while `run` runs. */
+export async function rowsWritten(run: () => unknown): Promise<Row[]> {
+  const rows: Row[] = [];
+  const write = jest
+    .spyOn(process.stdout, 'write')
+    .mockImplementation((chunk) => {
+      rows.push(...rowsIn(chunk));
+      return true;
+    });
+  try {
+    await run();
+  } finally {
+    write.mockRestore();
+  }
+  return rows;
+}

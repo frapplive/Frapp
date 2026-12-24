@@ -2,6 +2,7 @@ import { errorChainParts } from './error-fingerprint';
 import { logThrowable, type ThrowableLogger } from './log-throwable';
 import { toReportableError } from './reportable-error';
 import { reportSwallowed } from './report-swallowed';
+import { noteCaughtOnRow } from './request-trips';
 import { claimReportSlot } from './caught-failure-throttle';
 
 export { CAUGHT_FAILURE_REPORT_INTERVAL_MS } from './caught-failure-throttle';
@@ -77,6 +78,8 @@ export function reportCaughtFailure(
     logger.warn(`reportCaughtFailure: invalid site id "${site}"`);
     return;
   }
+  // It shows on the request's or job's own row, though it answered.
+  noteCaughtOnRow(site, level === 'error');
   const fingerprint = ['caught-failure', site, ...caughtParts(failure)];
   // Throttled by the whole fingerprint, not the site: a timeout recurring at
   // a site must not hold back the first missing-column error there.

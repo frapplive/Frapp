@@ -15,7 +15,7 @@ import type {
   PushTarget,
   SendToUserResult,
 } from '#domain/adapters/notification.interface';
-import { enqueueSanitizedLog } from '../analytics/posthog-runtime';
+import { record, trustedWord } from '../observability/rows';
 import { reportCaughtFailure } from '../observability/report-caught-failure';
 import { toReportableError } from '../observability/reportable-error';
 
@@ -557,15 +557,11 @@ export class ExpoPushProvider implements INotificationProvider {
     } else {
       this.logger.log(line);
     }
-    enqueueSanitizedLog({
-      body: 'push_receipt',
-      severity: tally.errors > 0 ? 'WARN' : 'INFO',
-      attributes: {
-        category,
-        checked: tally.checked,
-        ok: tally.ok,
-        errors: tally.errors,
-      },
+    record('push-receipt', {
+      category: trustedWord(category),
+      checked: tally.checked,
+      ok: tally.ok,
+      errors: tally.errors,
     });
   }
 
@@ -672,10 +668,9 @@ export class ExpoPushProvider implements INotificationProvider {
 
   /**
    * Emit exactly one structured `push_delivery` record per `(category, priority)`
-   * group, following the repo's structured-log convention (`LoggingInterceptor`
-   * does the same `JSON.stringify` of a flat object). Failures go out at `warn`
-   * so a level filter is a usable coarse alert signal on top of the field-level
-   * rate.
+   * group, following the repo's structured-log convention. Failures go out at
+   * `warn` so a level filter is a usable coarse alert signal on top of the
+   * field-level rate.
    *
    * Canonical shape: `spec/behavior/observability.md` (#push-delivery).
    */
@@ -710,23 +705,14 @@ export class ExpoPushProvider implements INotificationProvider {
       this.logger.log(line);
     }
 
-    enqueueSanitizedLog({
-      body: 'push_delivery',
-      severity: failures > 0 ? 'WARN' : 'INFO',
-      attributes: {
-        priority: meta.priority ?? 'NORMAL',
-        category: meta.category ?? 'default',
-        attempted: tally.attempted,
-        accepted: tally.accepted,
-        invalid_tokens: tally.invalidTokens,
-        ticket_errors: tally.ticketErrors,
-        provider_errors: tally.providerErrors,
-        failures,
-        failure_rate:
-          tally.attempted === 0
-            ? 0
-            : Number((failures / tally.attempted).toFixed(4)),
-      },
+    record('push-delivery', {
+      priority: meta.priority ?? 'NORMAL',
+      category: trustedWord(meta.category ?? 'default'),
+      attempted: tally.attempted,
+      accepted: tally.accepted,
+      invalid_tokens: tally.invalidTokens,
+      ticket_errors: tally.ticketErrors,
+      provider_errors: tally.providerErrors,
     });
   }
 }

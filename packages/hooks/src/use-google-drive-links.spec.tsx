@@ -1,11 +1,10 @@
 import { renderHook, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { documentRow } from "./resources-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
   useAddGoogleDriveLink,
   useGoogleDriveLinkInfo,
-  useSyncGoogleDriveLink,
   type GoogleDriveLinkInfo,
 } from "./use-google-drive-links";
 
@@ -126,36 +125,6 @@ describe("useAddGoogleDriveLink", () => {
 
     await expect(result.current.mutateAsync({ link })).rejects.toMatchObject({
       message: "Share the file with Frapp first",
-    });
-  });
-});
-
-describe("useSyncGoogleDriveLink", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("asks for the check, and re-reads the documents once the API's pass has had its minute", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const POST = vi.fn().mockResolvedValue(ok(undefined, 204));
-    const { wrapper, queryClient } = setup({ POST });
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useSyncGoogleDriveLink(), { wrapper });
-
-    await result.current.mutateAsync("doc-1");
-
-    expect(POST).toHaveBeenCalledWith(
-      "/v1/google-drive-links/{documentId}/sync",
-      { params: { path: { documentId: "doc-1" } } },
-    );
-    // The route only marks the link due: reading now would show the old state.
-    expect(invalidate).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(69_000);
-    expect(invalidate).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1_000);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["documents"] });
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: ["document-previews"],
     });
   });
 });

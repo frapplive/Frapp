@@ -148,16 +148,6 @@ export function toggleActionItemWho(
     : { kind: "nobody" };
 }
 
-/** Whether the finder shows a line ticked. */
-export function actionItemWhoHas(
-  who: ActionItemWho,
-  choice: { kind: "invited" } | { kind: "person"; userId: string },
-): boolean {
-  return choice.kind === "invited"
-    ? who.kind === "invited"
-    : who.kind === "people" && who.userIds.includes(choice.userId);
-}
-
 /**
  * The who chip's words: "Tess Vaughn", "Tess Vaughn and Sam Whitlock",
  * "Everyone invited"; null for nobody, where the chip says Add someone.

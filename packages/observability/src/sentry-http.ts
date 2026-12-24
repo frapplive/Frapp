@@ -17,9 +17,8 @@ export function headerValue(
 }
 
 /**
- * The `status_class` every surface writes on PostHog: the
- * `sentry-error-correlated` marker (API, web, mobile, landing) and the API's
- * sanitized request, error and `security_event` logs.
+ * The `status_class` every surface (API, web, mobile, landing) writes on
+ * PostHog's `sentry-error-correlated` marker.
  *
  * An integer from 100 to 599 buckets by its hundreds digit: `"1xx"`, `"2xx"`,
  * `"3xx"`, `"4xx"` or `"5xx"`. Anything else is `undefined`, so the caller

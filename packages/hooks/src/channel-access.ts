@@ -240,13 +240,6 @@ export function matchesCategoryAccess(
   );
 }
 
-/** A chosen list with nothing on it: the API refuses it, so a form does. */
-export function isEmptyChannelAccessChoice(
-  list: readonly string[] | null,
-): boolean {
-  return list !== null && list.length === 0;
-}
-
 /** A channel row as a channel's settings read it (#6031), on either app. */
 interface SettingsChannelRow {
   type: string;
