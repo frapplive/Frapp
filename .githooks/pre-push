@@ -16,10 +16,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   [ -n "${local_sha:-}" ] || continue
   [ "$local_sha" = "$ZERO_SHA" ] && continue
 
-  # The review runs once, before a branch's first push, which is when its pull request
-  # is opened (Paul, 2026-11-10; ADR-23 amendment 2). A ref the remote already has was
-  # reviewed then, so a later push to it (a fix, a merge of main, a resolved conflict)
-  # needs no new evidence: its checks are the tests and CI.
+  # The review runs once, before a branch's first push, which is when its pull
+  # request is opened (Paul, 2026-11-10). A ref the remote already has was reviewed
+  # then, so a later push to it (a fix, a merge of main, a resolved conflict) needs
+  # no new evidence: its checks are the tests and CI.
   if [ "${remote_sha:-$ZERO_SHA}" != "$ZERO_SHA" ]; then
     printf 'review-gate: %s is already on the remote; reviewed at its first push.\n' "$remote_ref" >&2
     continue

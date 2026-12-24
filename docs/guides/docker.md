@@ -65,7 +65,6 @@ The API runs on **Google Cloud Run** (`frapp-internal/services/api-server.mdx`, 
 
 - The deploy job builds `apps/api/Dockerfile` with the monorepo root as the build context.
 - Required env vars reach the service from Infisical through Google Secret Manager, never through the console.
-- Staging (deployed from `main`) and production (deployed from a named commit) are separate Google Cloud projects.
 
 For the full rollout checklist (including current status and pending items), use the repository runbook: `frapp-internal/releases/overview.mdx`.
 

@@ -22,6 +22,7 @@ import {
   CHAPTER_NAME_MAX_LENGTH,
   ERROR_CARD_WORDS,
   extractInviteToken,
+  isApplePrivateRelay,
   resolveChapterMark,
   START_WORDS,
   type ClientAnalyticsApp,
@@ -42,7 +43,6 @@ import {
   organizationFromSearch,
   type FoundingChoice,
 } from "./founding";
-import { isApplePrivateRelay } from "./sign-in";
 import { BARE_ROOM, chapterOnTheStreet, roomBeingStarted } from "./start-house";
 import {
   CHAPTER_DIRECTORY_KEY,

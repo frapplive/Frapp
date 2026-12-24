@@ -2,7 +2,7 @@
 
 What someone adding a screen, a route, an event or an error report has to know and can't get from the code or its tests: what may never leave the process, which provider owns which signal, and why some settings look wrong on purpose. The code and its tests are the record of the rest, and `frapp-internal/alerts/where-alerts-go.mdx` holds the alerts. The old text is in Git history at `c731e38`.
 
-The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-22.md). Opt-out and account deletion are in [`data-retention.md`](data-retention.md#analytics-events-pseudonymous).
+Opt-out and account deletion are in [`data-retention.md`](data-retention.md#analytics-events-pseudonymous).
 
 ## Provider ownership
 - Exceptions are counted only in Sentry, and analytics and replay live only in PostHog. PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.

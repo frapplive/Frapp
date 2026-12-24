@@ -12,9 +12,8 @@ _(Updated 2026-11-24, [#5974](https://github.com/frapplive/Frapp/issues/5974); W
 
 GitHub hides `whewitt-frapp`'s issues and PRs since 2026-11-11, including #4192, #4218 and this doc's first PR, #4222. The visible record is [#5833](https://github.com/frapplive/Frapp/issues/5833), and #4218 is reopened as [#5834](https://github.com/frapplive/Frapp/pull/5834) (2026-11-21, Winston as `gampheadband`).
 
-This doc is one part of #4192's design. It covers the tables, isolation, permission scopes and the migration of existing chapters. Three parts are decided elsewhere, and this doc defers to them:
+This doc is one part of #4192's design. It covers the tables, [addresses and tenant context](#addresses-and-tenant-context), isolation, permission scopes and the migration of existing chapters. These parts are decided elsewhere, and this doc defers to them:
 
-- **URLs and tenant context:** [ADR-27](adr/README.md) (PR [#4213](https://github.com/pdcarlson/Frapp/pull/4213)). It settles `/c/<slug>` and `/s/<school>`, the `tenant_slugs` and `school_slugs` registries, the header-first `ChapterGuard`, route-declared tenant kinds (`@TenantKinds`), `SchoolGuard` and `x-school-id`.
 - **The screens.**
 - **Legal and compliance:** [`school-layer-compliance-draft.md`](https://github.com/pdcarlson/Frapp/pull/4271) (PR #4271), a draft for counsel. Its fixes to this doc are folded into § 3.
 - **Campus spaces:** [`campus-spaces.md`](https://github.com/pdcarlson/Frapp/pull/4276) (PR #4276). Its tables are listed in [§ 2.7](#27-what-campus-spaces-add).
@@ -30,6 +29,8 @@ The concept this builds on is [#4192 § Concept](https://github.com/pdcarlson/Fr
 
 ## Contents
 
+- [Addresses and tenant context](#addresses-and-tenant-context)
+
 1. [Decisions this design makes](#1-decisions-this-design-makes)
 2. [Tables](#2-tables)
 3. [Eligibility and GPA](#3-eligibility-and-gpa)
@@ -39,6 +40,23 @@ The concept this builds on is [#4192 § Concept](https://github.com/pdcarlson/Fr
 7. [Migrating existing chapters](#7-migrating-existing-chapters)
 8. [Open questions for Paul](#8-open-questions-for-paul)
 9. [Specs this would change](#9-specs-this-would-change)
+
+## Addresses and tenant context
+
+How a page names its chapter, council or school, and how a request carries that to the API. A **tenant** is a chapter or a council. A school is not one. The API half is built ([#5918](https://github.com/frapplive/Frapp/issues/5918), [#5929](https://github.com/frapplive/Frapp/issues/5929)). The addresses are still proposed, pending Paul. How the apps choose and switch the active chapter today is [`multi-tenancy.md`](../behavior/multi-tenancy.md)'s, under "Changing the active chapter from a client".
+
+**Built, on the API:**
+- **Which tenant a request acts in,** and what a wrong one is told: [`multi-tenancy.md`](../behavior/multi-tenancy.md), under "Enforcement layers".
+- **Kinds.** `chapters.kind` is `chapter` or `council`. A route lists the kinds it serves with `@TenantKinds(...)`. A route that lists none serves chapters only, so a chapter route refuses a council without being edited.
+- **Schools.** A campus request names its school in `x-school-id`, and `SchoolGuard` checks it ([§ 4.2](#42-api-guards), rule 4).
+- **Slugs.** `tenant_slugs` holds the address names of chapters and councils, `school_slugs` those of schools. The database gives each new row a default. A retired slug never goes to anyone else, so an old link or printed code can't open a different chapter. The format and the reserved words are in `packages/validation/src/tenant-slug.ts`. Nothing renames a slug yet.
+- **Looking one up.** `GET /v1/chapters` lists the caller's tenants with `kind` and `slug`. `GET /v1/tenants/resolve?slug=` answers a member of that tenant, and everyone else gets the same 404, so it can't be used to learn which chapters are on Frapp. No app calls it yet.
+
+**Not built:**
+- **The addresses.** A chapter's or council's pages move to `/c/<slug>/…`, and a school's campus pages live at `/s/<school-slug>`. A chapter's address leaves its school out, so joining a school later changes no link. Today the web's paths are flat (`/events`), and a link opens in whichever chapter that browser is in.
+- **One tenant per tab.** The page's address, not storage that tabs share, picks the tenant its requests name. A council officer can then keep their chapter in one tab and the council in another. Each tab keeps its own tenant's cached data and live subscriptions, and leaves the other's alone. A browser test with a tab in each tenant has to prove it. The change that builds this also rewrites the client half of `multi-tenancy.md`.
+- **Where `/` goes:** the tenant the person last chose, else their only one, else a list to pick from. Someone with no chapter or council, such as a PNM, goes to their school's `/s/<school-slug>`. Only an explicit choice counts as "chose". Opening a link must not, because a phone follows that saved choice and would change chapter in the member's hand. Today the web's `/` opens Messages.
+- **Unread across spaces.** `GET /v1/me/unread` returns one count per tenant the person belongs to, for the switcher.
 
 ## 1. Decisions this design makes
 
@@ -67,12 +85,12 @@ Winston's words: a council "literally follows the same structure, just different
   - A council's role editor is the same page with council keys in it.
 - **Membership keeps a council out of a chapter's data.** A council officer is a `members` row in the council tenant only. `ChapterGuard` checks membership in the tenant a request names (`apps/api/src/interface/guards/chapter.guard.ts`), so a council officer naming a chapter is refused with `403 chapter.context.invalid`. RLS agrees: `realtime_can_read_chapter_scope` checks membership by tenant id (`20260827190000_secdef_search_path_pg_temp.sql`).
 - **Membership alone doesn't keep chapter routes away from a council's own tenant.** Without a kind check, a council officer naming *their council* on `/v1/points` would be served points for the council.
-  - ADR-27 adds the kind check. Every route declares the kinds it serves with `@TenantKinds(...)`, the default is chapter only, and a wrong kind gets the same `403 chapter.context.invalid`.
+  - The kind check closes that: a route serves only the kinds it declares, chapters by default, and a wrong kind gets the same `403 chapter.context.invalid` ([§ Addresses and tenant context](#addresses-and-tenant-context)).
   - Kind comes from `chapters.kind`, never from `org_archetype`.
   - This doc relies on that check rather than adding its own (corrected 2026-11-11; an earlier draft claimed membership alone was enough).
 - **It matches decision 11.** A council is a peer tenant that a chapter affiliates with, not a parent that reads it.
 
-**The separate-table option, and why not.** A separate `councils` table, with `council_members`, `council_roles` and council chat, events and documents, keeps the data further apart. But it rebuilds roles, tiers, overrides, rank rules, presidency transfer, the audit log, chat and billing a second time, and every later fix would land twice. The separation it buys already exists: a council and a chapter are different tenants, and ADR-27's kind check holds the routes apart.
+**The separate-table option, and why not.** A separate `councils` table, with `council_members`, `council_roles` and council chat, events and documents, keeps the data further apart. But it rebuilds roles, tiers, overrides, rank rules, presidency transfer, the audit log, chat and billing a second time, and every later fix would land twice. The separation it buys already exists: a council and a chapter are different tenants, and the kind check holds the routes apart.
 
 **What the kind costs.**
 - **Every query that pages all of `chapters` must say which kinds it means.** These include:
@@ -81,8 +99,8 @@ Winston's words: a council "literally follows the same structure, just different
   - the chapter-directory claim flow (`chapters.directory_id`);
   - every chapter count.
 
-  Each gets a kind filter, or a recorded reason for not having one, in its existing tenant-scope spec. ADR-27 lists the same work.
-- **`GET /v1/chapters`** (`ChapterController.listForCurrentUser`, the switcher's list) returns councils too, with `kind`, per ADR-27 rollout step 1.
+  Each gets a kind filter, or a recorded reason for not having one, in its existing tenant-scope spec.
+- **`GET /v1/chapters`** (`ChapterController.listForCurrentUser`, the switcher's list) returns councils too, with `kind`.
 - **New councils start `active` and `on_us`**, like a chapter in its free period, so nothing is blocked and no route needs `@FreeTier` for a council ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). _(Corrected 2026-12-23: this said a council starts `incomplete`.)_
 
 ## 2. Tables
@@ -109,7 +127,7 @@ create table schools (
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
--- The school's URL slug lives in ADR-27's school_slugs registry, renamed by staff only.
+-- The school's URL slug lives in the school_slugs registry, renamed by staff only.
 
 create table school_email_domains (
   id                 uuid primary key default gen_random_uuid(),
@@ -138,7 +156,7 @@ create unique index school_email_domains_verified_key
 
 **One school per address.** The unique index alone can't guarantee it, because `include_subdomains` lets one row cover others. So verifying a domain (the `verify_school_domain` function) refuses it when it equals, contains or sits under another school's verified domain whose `include_subdomains` reaches it. Example: `student.example.edu` is refused while another school holds `example.edu` with subdomains. The check runs under a lock on the table, so two verifications can't race.
 
-**How a domain gets verified (ADR-27).**
+**How a domain gets verified.**
 - **`.edu` domains verify automatically** (`edu_match`) when the proposed domain matches the school's directory record and no other school holds it.
 - **Every other domain**, and every `.edu` conflict, goes to a staff queue.
 - An automatic match is a derived convenience, not proof the school owns the domain, so staff can reverse one ([§ 6](#6-risks)).
@@ -149,7 +167,7 @@ create unique index school_email_domains_verified_key
 
 **As built (#5929, 2026-11-23).**
 - **`schools.directory_university`** (unique) records the exact `chapter_directory.university` a school was seeded from, so chapter setup's Find step finds a directory row's school without fuzzy matching. The draft above had no such column.
-- **Default slugs (Winston, 2026-11-23).** A school's slug is its short name when no other directory school carries that short name (`rpi`), else its full name (`arizona-state-university`: "ASU" names eight schools). A short name under 3 characters or a reserved word falls back to the full name, and a taken slug gets `-2`. ADR-27's format and reserved words apply. Staff rename later; no API writes `school_slugs`.
+- **Default slugs (Winston, 2026-11-23).** A school's slug is its short name when no other directory school carries that short name (`rpi`), else its full name (`arizona-state-university`: "ASU" names eight schools). A short name under 3 characters or a reserved word falls back to the full name, and a taken slug gets `-2`. The format and reserved words are the same as a chapter's. Staff rename later; no API writes `school_slugs`.
 - **`search_schools`** finds a school by name, short name or alias for the onboarding step, and says whether it can verify students today.
 - **`verify_school_domain`** is built with the overlap check above. The `.edu` match and the staff queue aren't: nothing proposes a domain yet (§ 7 step 4).
 
@@ -177,7 +195,7 @@ create unique index school_members_verified_email_key
 
 **A row exists only once a person with a Frapp account has proved they're at the school.** That means a one-time code sent to an address on a verified domain, or SSO later. A chapter membership never creates one. If it did, any chapter founder could enrol a roster in a school of their choosing.
 
-**Statuses** (ADR-27 names `pnm`; there is no `staff` status, see below):
+**Statuses** (there is no `staff` status, see below):
 
 | From | To | When |
 |---|---|---|
@@ -190,9 +208,9 @@ create unique index school_members_verified_email_key
 
 **Frapp staff aren't school members.** They're a platform identity that `SchoolGuard` admits at every school, as the campus-spaces doc has it. `verified_via = 'staff'` still means a staff member verified someone by hand.
 
-**A PNM without an account is not a school member.** `user_id` is required, so a form submitter with no account exists only as a `pnms` row ([§ 2.5](#25-pnms-and-interest)). When they make an account and verify the same school email, the API creates their `school_members` row with status `pnm` and sets `pnms.user_id`. This is how this doc reads ADR-27's "the submitter becomes a school member with status `pnm`". The two agree for every submitter who has an account.
+**A PNM without an account is not a school member.** `user_id` is required, so a form submitter with no account exists only as a `pnms` row ([§ 2.5](#25-pnms-and-interest)). When they make an account and verify the same school email, the API creates their `school_members` row with status `pnm` and sets `pnms.user_id`.
 
-**Leaving a chapter.** There's no self-serve "Leave chapter" today (ADR-27 scenario 12 needs one). When it's built, it deletes the `members` row and leaves `school_members` alone. ADR-27's `/` then sends the person to `/s/<school>`.
+**Leaving a chapter.** There's no self-serve "Leave chapter" today. When it's built, it deletes the `members` row and leaves `school_members` alone. Someone with no other tenant then lands on their school's page ([§ Addresses and tenant context](#addresses-and-tenant-context)).
 
 **Directory visibility** is off by default (`hidden`). What other chapters can see of a visible member is a phase 5 decision.
 
@@ -234,7 +252,7 @@ alter table chapters validate constraint chapters_council_fields_kind;
 
 _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The council's school is a column, `council_school_id`** (`references schools on delete restrict`): the sketch had no column for it, and `school_chapters` is an affiliation an officer confirms (§ 2.4), which a council's own school isn't. **The constraint also ties `org_archetype = 'council'` and the school to the kind**, so a chapter can't take the council archetype and a council can't take a chapter's. **One council of a type per school is a partial unique index** (`chapters_one_council_per_type`), not a check in a creation function, so two founders racing each other can't both win; the API answers the loser `409 council.type_taken`.
 
-**ADR-27 settles the kind values as `chapter` and `council`.** A school's Greek life office is not a tenant: its staff hold a role on the council ([§ 5.2](#52-school-level-roles)).
+**The only kinds are `chapter` and `council`.** A school's Greek life office is not a tenant: its staff hold a role on the council ([§ 5.2](#52-school-level-roles)).
 
 **The archetype is not the council type.**
 - `chapters.org_archetype` already uses `ifc` to mean *an IFC member fraternity*: it's the default in `20260523120000_chapter_customization.sql`, and `packages/org-archetypes/src/index.ts` defines it.
@@ -245,7 +263,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 - `open_bidding` is the IFC flow. `formal` adds Panhellenic rounds and matching. `none` means no master list, no PNM records and no Recruitment area.
 - The check constraint above pins what each type allows: IFC `open_bidding` or `none`, Panhellenic `formal` or `none`, NPHC and MGC `none` only, `other` `none` or `open_bidding`. The profile sets the default.
 - **A switch to `none` is refused while a season is open.** After it, the deletion, retention, season-close and export routes keep serving the council's existing data until its last PNM record is gone.
-- **Every other `council-recruitment` route checks the model** beside ADR-27's `@TenantKinds`. A module map can't lock anything (below), so the model check is on the API.
+- **Every other `council-recruitment` route checks the model** beside the `@TenantKinds` check. A module map can't lock anything (below), so the model check is on the API.
 - **An `nphc`-archetype chapter never pushes anything up and never has a public form,** whatever its council's model. `record_pnm_interest` and every push-up function refuse such a chapter.
 
 **Keeping archetype and kind apart.** The code doesn't do this on its own, so the build must:
@@ -254,7 +272,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 
 **Modules don't keep a council away from chapter features. Route kinds do.**
 - `enabled_modules` is deep-merged on every config patch, and `isModuleEnabled` reads a missing key as on (`packages/validation/src/index.ts`).
-- So a module map can't lock anything. What keeps points, dues, study hours, backwork, tasks and rush away from a council is ADR-27's default: those routes serve the `chapter` kind only.
+- So a module map can't lock anything. What keeps points, dues, study hours, backwork, tasks and rush away from a council is the default: those routes serve the `chapter` kind only.
 - The council profile's module map just decides what the council's nav shows. Polls serve the council kind too.
 - The new `council-recruitment` module key gets an explicit `false` in every chapter archetype. Its routes serve `council` only, so a chapter can't reach them whatever its map says.
 
@@ -305,13 +323,13 @@ create unique index council_chapters_live_pair
 - Decision 11: a chapter links up "through an affiliation, never a parent column".
 - City-wide chapters exist. Such a chapter has one primary school, which is where its campus link and its councils live, and can hold a second active link.
 
-**A chapter joins a school only when one of its officers confirms (ADR-27).** Every path into a school starts at `proposed`: the migration, a founder's pick at creation, or a council's invitation. A holder of `chapter-config:manage` in that chapter moves it to `active`. Nothing creates an `active` row directly. A founder is that officer, so the school they pick in set-up is proposed and confirmed in one go (2026-12-23, #8875). It joins no council: it lets the school's councils find the chapter, and has the chapter's interest form take only the school's addresses once the school has a verified email domain.
+**A chapter joins a school only when one of its officers confirms.** Every path into a school starts at `proposed`: the migration, a founder's pick at creation, or a council's invitation. A holder of `chapter-config:manage` in that chapter moves it to `active`. Nothing creates an `active` row directly. A founder is that officer, so the school they pick in set-up is proposed and confirmed in one go (2026-12-23, #8875). It joins no council: it lets the school's councils find the chapter, and has the chapter's interest form take only the school's addresses once the school has a verified email domain.
 
 **A council's school link is written by the creation function.** The council row, its primary `school_chapters` row (`active`, because the founder verified at that school), its tiers and its roles are all written in one transaction by `create_council`.
 - **Why one function.** `ChapterService.create` today issues separate inserts, chapter first, so no trigger on the chapter insert could see the affiliation.
 - **The rule it enforces:** the function writes a council only with its school. A later attempt to end a council's only primary affiliation is refused.
 
-**`council_chapters` needs both sides to agree** (ADR-27's proposed, accepted and declined states).
+**`council_chapters` needs both sides to agree**: one proposes, the other accepts or declines.
 - **Who proposes.** Either side: the council needs `council:chapters_manage`, and the chapter needs `chapter-config:manage`. The other side accepts or declines.
 - **What the function checks** (`set_council_chapter_status`, under a lock on both tenant rows):
   - `council_id` is a council;
@@ -322,7 +340,7 @@ create unique index council_chapters_live_pair
 
 **A chapter may sit in more than one council**, for example a Panhellenic chapter at a campus that also has a multicultural council. Each council still sees only its own registrations ([§ 2.5](#25-pnms-and-interest)).
 
-**No school is required to start a chapter.** Winston set that requirement aside. A chapter with no affiliation works as today, and adding one later changes no chapter data and, under ADR-27's flat `/c/<slug>`, no chapter URL.
+**No school is required to start a chapter.** Winston set that requirement aside. A chapter with no affiliation works as today, and adding one later changes no chapter data and, since a chapter's address doesn't name its school, no chapter URL.
 
 _(Built in full 2026-11-24, #5974.)_ `school_chapters` takes `declined` and `ended` and gains `ended_at`; `council_chapters` is as drawn. `set_school_chapter_status` and `set_council_chapter_status` hold the transitions under one advisory lock per chapter (`lock_chapter_affiliations`), standing in for the lock on both tenant rows. Four differences from the text: **the council's side of the shared school is `chapters.council_school_id`** (#5933), since a council has no `school_chapters` row; **an officer naming the chapter's school confirms it in the same request** (`POST /v1/chapter/affiliations/school` proposes, then confirms as that officer), and since 2026-12-23 (#8875) the school a founder picks in set-up is confirmed the same way, so only links proposed before then still wait for an officer's Confirm or Not our school; **a second confirmed school is secondary** (`is_primary` false), and **ending a school link ends the chapter's council links at that school**. A proposer withdrawing is `ended`; a council lifting its own suspension is `accepted`. Routes: the chapter's `GET`, `POST school`, `PATCH school/:linkId`, `POST councils` and `PATCH councils/:linkId` under `/v1/chapter/affiliations` (chapter kind; `chapter-config:view` to read, `:manage` to act), and the council's `GET /v1/council/chapters` (`members:view`) and `GET …/candidates`, `POST` and `PATCH :linkId` (`council:chapters_manage`), all council kind and `@FreeTier`. A step on an existing link names it (`p_link_id`), and a link that is no longer the pair's live one is refused, so a stale page never decides a newer link. A council sees each chapter's public listing (name, archetype, school, and its text mark `mark_text`, the one a pre-sign-in invite card already shows), never its data, its `branding` or its logo. _(Text mark added 2026-12-21, #6071; whether a council may see a member chapter's logo, which sits in the private `branding` bucket, is Paul's call, #8493.)_ Both apps draw the council's Chapters from one model in `@repo/hooks` (`use-council-chapters.ts`, `council-chapter-steps.ts`): web's page at `/chapters`, and the phone's `/council-chapters`, the first row of a council's page (#8307). A row there is the chapter's mark and name, and "Suspended" with its symbol in the warning colour for a suspended member; the council's school is said once, over the list (web's header leaves it out where it is too narrow for more than its title), and each chapter's kind and school show only in Invite a chapter, whose search reads them (Paul, 2026-12-21, #8570). `GET /v1/chapters`' `school` is still always null.
 
@@ -475,7 +493,7 @@ create table pnm_recruitment_events (
 
 Nothing a chapter writes in its pipeline reaches this table except through those named actions. The council reads it subject to [§ 3.3](#33-who-sees-what).
 
-**Cross-space unread** (ADR-27's `GET /v1/me/unread`) adds no table here. Council chat is ordinary chat in the council tenant, so counts come from the existing per-tenant chat tables, keyed by the caller's `members` rows (indexed on `user_id`, initial schema).
+**Cross-space unread** (`GET /v1/me/unread`, not built) adds no table here. Council chat is ordinary chat in the council tenant, so counts come from the existing per-tenant chat tables, keyed by the caller's `members` rows (indexed on `user_id`, initial schema).
 
 ### 2.6 What other council types add
 
@@ -527,7 +545,7 @@ Campus posts, events and RSVPs are campus-owned tables in that doc. The keys it 
 
 ### 3.1 The call for Paul
 
-Holding raw GPA is a security and legal decision, so it's Paul's (AGENTS.md § ADR discipline). **Decided (Paul, 2026-11-11, [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218) decision 1): option A, verdict only, for the MVP.** Option B, Winston's preference, is the later option, pending counsel's answers. The design keeps B and C written out so that moving to one is additive.
+Holding raw GPA is a security and legal decision, so it's Paul's (AGENTS.md § Past decisions). **Decided (Paul, 2026-11-11, [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218) decision 1): option A, verdict only, for the MVP.** Option B, Winston's preference, is the later option, pending counsel's answers. The design keeps B and C written out so that moving to one is additive.
 
 | Option | What Frapp stores | What it costs | What it buys |
 |---|---|---|---|
@@ -698,7 +716,7 @@ create trigger academic_record_access_log_append_only
 
 **Append-only is a trigger, not a policy.** `chapter_audit_log`'s `using (false)` policies (`20260523130000_audit_log.sql`) don't bind the service role, which bypasses RLS. The trigger binds everyone except a superuser running `alter table … disable trigger`, and that's on the migration record.
 
-**Separate from `chapter_audit_log`.** That log mirrors member-visible rows into the `#chapter-audit` chat channel (`ChatBridgeWorkerService`), and a GPA access must never reach chat.
+**Separate from `chapter_audit_log`.** Chapter officers read that log on the Logs page, and a GPA access must never show there.
 
 **What it holds.** No grade value. Its rows have no foreign keys and outlive the record they describe, so "was this seen?" can be answered after a purge.
 
@@ -746,9 +764,9 @@ create trigger academic_record_access_log_append_only
 
 ### 4.2 API guards
 
-Each rule here builds on ADR-27's guard order: `ChapterGuard` resolves the tenant from `x-chapter-id` (or the claim), checks membership, then checks the route's declared kinds. A wrong kind or a non-member gets `403 chapter.context.invalid`.
+Each rule here builds on `ChapterGuard`'s order: it resolves the tenant from `x-chapter-id` (or the claim), checks membership, then checks the route's declared kinds. A wrong kind or a non-member gets `403 chapter.context.invalid`.
 
-1. **Every council route declares `@TenantKinds('council')`.** Every chapter route keeps ADR-27's chapter-only default. Two consequences:
+1. **Every council route declares `@TenantKinds('council')`.** Every chapter route keeps the chapter-only default. Two consequences:
    - **A chapter's `*` doesn't reach council keys.** A chapter President calling a council route with their own chapter's id is refused by the kind check before `PermissionsGuard` runs. With a council's id, they're refused as a non-member.
    - **A chapter's own `council:` strings do nothing.** A chapter role can hold any string ([`rbac.md` § Permission Model](../behavior/rbac.md#permission-model)), so a chapter could grant itself `council:recruitment_view`, but it would never reach a council route.
 
@@ -772,13 +790,13 @@ Each rule here builds on ADR-27's guard order: `ChapterGuard` resolves the tenan
 
      It never reads `rush_candidates`. An unverified council, or one with no accepted chapter, gets an empty list.
    - **A council reaching a chapter's officers** (phase 2). This is a council write that delivers into each accepted chapter's notifications, for the roles the chapter has marked as council contacts. It isn't a read of the chapter.
-   - **School pages.** They resolve a school through `x-school-id` and ADR-27's `SchoolGuard`, which checks for a live `school_members` row. They read `schools`, the school's active `school_chapters`, the public fields of those tenants, and what campus spaces owns or chapters push up: `campus_posts`, `campus_events` and their RSVPs, opted-in `school_members` rows, `school_member_chapters` and `campus_role_holders` ([§ 2.7](#27-what-campus-spaces-add)). Never `members`.
+   - **School pages.** They resolve a school through `x-school-id` and `SchoolGuard`, which checks for a live `school_members` row. They read `schools`, the school's active `school_chapters`, the public fields of those tenants, and what campus spaces owns or chapters push up: `campus_posts`, `campus_events` and their RSVPs, opted-in `school_members` rows, `school_member_chapters` and `campus_role_holders` ([§ 2.7](#27-what-campus-spaces-add)). Never `members`.
 
    _(Built 2026-11-23, #5929: `SchoolGuard` requires the header (`400 school.context.required` without it, since nothing chooses a school for a person), serves a live member of a school that isn't suspended, and answers anything else, including an unknown id or a chapter id, with the same `403 school.context.invalid`. It never runs beside `ChapterGuard`, which `route-access-ledger.spec.ts` checks. Frapp staff have no platform identity yet, so it admits no one else.)_
 
 ### 4.3 Tests that must exist
 
-These extend the layers [`multi-tenancy.md` § How the invariant is tested](../behavior/multi-tenancy.md) already requires, on top of ADR-27's ten.
+These extend the layers [`multi-tenancy.md` § How the invariant is tested](../behavior/multi-tenancy.md) already requires, and the header, kind and slug tests that exist (`cross-tenant-isolation.e2e-spec.ts`, "header-first chapter context").
 
 **Route level** (`apps/api/test/cross-tenant-isolation.e2e-spec.ts`):
 1. A council officer names an accepted chapter of their council on any chapter route: `403 chapter.context.invalid`, whatever their token's claim says.
@@ -855,7 +873,7 @@ New registry entries (`councilPermission(...)`) are mirrored in `SystemPermissio
 
 - **`PERMISSION_MODULES` gains `council` and `council-recruitment`.** `PermissionDefinition` gains `explicitGrant: boolean`, and `EXPLICIT_GRANT_PERMISSIONS` is derived from it, so the guard and the role editor read one list.
 - **The catalog filters by tenant kind.** `GET /v1/roles/permissions-catalog` returns chapter keys to a chapter. A council gets the council keys, plus the shared chapter keys a council uses: `members:view`, roles, chat, events, documents, billing and the audit log. Explicit-grant keys appear in a council's role editor read-only, with a link to the explicit-grant page. The catalog also filters by recruitment model: a `none` council's editor shows no `council-recruitment` keys.
-- **`PermissionsGuard` changes in one place only:** the explicit-grant check ahead of the wildcard (§ 4.2 rule 2). Tenant kind is ADR-27's check.
+- **`PermissionsGuard` changes in one place only:** the explicit-grant check ahead of the wildcard (§ 4.2 rule 2). Tenant kind is `ChapterGuard`'s check.
 - **School-level roles:** none in this design ([§ 5.2](#52-school-level-roles)).
 
 _(Built 2026-11-24, #5933.)_ `PermissionScope` is `"chapter" | "council"`, and the non-explicit council keys above are in the registry and `SystemPermissions`, under the `council` and `council-recruitment` groups (`PERMISSION_MODULES`; they're not `MODULE_CATALOG` keys). The catalog filters by kind and model as written; the chapter keys a council shares are `COUNCIL_SHARED_PERMISSIONS`. § 4.2 rule 3 is built: a chapter's role or tier write holding a `council:` string gets `400 roles.permission.reserved`. A contract test (`council-route-kinds.spec.ts`) fails when a route requiring a `council:` key serves any kind but `council` (§ 4.2 rule 1). **Not built yet:** the explicit-grant keys (`council:grades_import`, `council:eligibility_manage`, `council:matching_operate`), `explicitGrant` and the explicit-grant page. They join together, so no role can hold an explicit-grant key before the check that keeps `*` from satisfying it exists.
@@ -885,7 +903,7 @@ Winston: any IFC member can create the council, the creator picks their own role
 4. **Who may create.**
    - The creator needs a verified `school_members` row at that school.
    - The school must have no council of that type yet.
-   - The council starts **unverified**. It can propose links to chapters and set itself up (`@FreeTier` routes, § 1). It sees nothing until links are accepted, and can't import grades, collect releases or grant eligibility officers until Frapp staff approve it ([who checks a council](#who-checks-a-council)), which sets `council_verified_at` (ADR-27).
+   - The council starts **unverified**. It can propose links to chapters and set itself up (`@FreeTier` routes, § 1). It sees nothing until links are accepted, and can't import grades, collect releases or grant eligibility officers until Frapp staff approve it ([who checks a council](#who-checks-a-council)), which sets `council_verified_at`.
 
 _(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: a council starts `active` and `on_us` (never charged, [`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)), which is Q3's free pilot; if councils ever pay, the council routes it needs are marked `@FreeTier` (`CouncilController` is). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3).
 
@@ -915,7 +933,7 @@ Plainly, for Paul.
 
 **Security:**
 - **An explicit-grant check missed anywhere reopens GPA to every admin.** The wildcard short-circuit lives in both `PermissionsGuard` and `RbacService`. Both must check explicit-grant keys first, and test 3 covers each.
-- **A missing kind declaration** on a council route opens it to every chapter member who names their own chapter. ADR-27's chapter-only default protects chapter routes. The contract test protects council routes.
+- **A missing kind declaration** on a council route opens it to every chapter member who names their own chapter. The chapter-only default protects chapter routes. The contract test protects council routes.
 - **A key compromise exposes every stored GPA.** Encryption moves the crown jewel from the database to the keyring. It must live only at its own Infisical path and reach only the API's runtime, which needs a sync split that doesn't exist yet ([§ 3.2](#32-storage)).
 - **An eligibility officer can browse GPAs.** The log is a deterrent, not a wall. Narrowing that needs per-read reasons, or a view limited to the current import's mismatches, and both are product costs.
 - **Security-definer functions are the new attack surface.** Each takes the actor and tenant as arguments and must recheck them itself. A function that trusts its caller turns any API bug into a GPA read.
@@ -926,7 +944,7 @@ Plainly, for Paul.
 **Product:**
 - **PNMs under 18.** A form submitter has no account and accepts no Terms, so nothing today stops a 17-year-old's details landing in `pnms`. The 18+ Terms (#2261) cover accounts only. Paul kept 18+ for now, so the form must ask the submitter to confirm they're 18 or older and refuse otherwise; storing no `pnms` row for a refused submission.
 - **Council officers see PNM phone numbers.** `council:recruitment_manage` shows every PNM's phone to an officer who is usually a chapter brother. Paul accepted that with every view logged ([§ 8](#8-open-questions-for-paul)).
-- **A council officer who is also a chapter member** holds two memberships. ADR-27's per-tab URL context and keyed remount must keep the client caches apart.
+- **A council officer who is also a chapter member** holds two memberships. Once each tab names its own tenant, the client caches must stay apart ([§ Addresses and tenant context](#addresses-and-tenant-context)).
 - **The email-domain gate excludes real students:** personal addresses, transfers, schools with several domains. Staff verification (`verified_via = 'staff'`) is the escape hatch, and it's manual.
 
 ## 7. Migrating existing chapters
@@ -940,7 +958,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
    - **A person reviews the sheet.** Free text like "ESU", "Example State" and "Example State University" must land on one school, and only a person can confirm the long tail.
 3. **Apply the reviewed sheet** as a data fix in `supabase/data-fixes/`, per environment.
    - It creates one `schools` row per confirmed school (`unverified`, with aliases) and one `school_chapters` row per confirmed chapter, at status **`proposed`**.
-   - **Each chapter's officers confirm** in the app (ADR-27). Until then the chapter is exactly as it was.
+   - **Each chapter's officers confirm** in the app. Until then the chapter is exactly as it was.
    - **Unmatched chapters** get nothing.
    - **Phi Gamma Delta** is placed through the same sheet and the same confirmation. The production run is Paul's.
 4. **Email domains** have no source in our data. They're proposed when a school's first council or chapter asks, and verified by the `.edu` match or the staff queue.
@@ -952,7 +970,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 
 ## 8. Open questions for Paul
 
-⚑ marks a raise-first item (AGENTS.md § ADR discipline: security, legal or App Store copy, data deletion, pricing). Nothing on it is built until Paul says go.
+⚑ marks a raise-first item (AGENTS.md § Past decisions: security, legal or App Store copy, data deletion, pricing). Nothing on it is built until Paul says go.
 
 **Decided by Paul, 2026-11-11** (recorded in [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218); the numbers are this doc's):
 - **Q1 Store GPA:** verdict only (option A) for the MVP. Storing grades waits for counsel.
@@ -991,7 +1009,7 @@ If Paul accepts this, the PR that builds each part rewrites these in the same ch
 
 | Spec | What changes |
 |---|---|
-| [`spec/behavior/multi-tenancy.md`](../behavior/multi-tenancy.md) | Its invariant says every query is scoped to the caller's chapter. The council master list and school pages are the named exceptions: cross-tenant reads through the joins in [§ 4.2](#42-api-guards). ADR-27 rewrites the context sections |
+| [`spec/behavior/multi-tenancy.md`](../behavior/multi-tenancy.md) | Its invariant says every query is scoped to the caller's chapter. The council master list and school pages are the named exceptions: cross-tenant reads through the joins in [§ 4.2](#42-api-guards). The new addresses rewrite its client sections |
 | [`spec/behavior/rbac.md`](../behavior/rbac.md) | "Any string is valid" gains the reserved `council:` namespace in chapters and the explicit-grant keys. Council role packs join Role Lifecycle. If Q12 is approved, disaffiliation applies before the wildcard |
 | [`spec/behavior/chat/README.md`](../behavior/chat/README.md) | School-scoped channels (`chat_channels.school_id`) and their reports, from campus spaces. The recruitment-channel flag on chapter channels, if Q12 is approved |
 | [`spec/behavior/notifications.md`](../behavior/notifications.md) | `notifications.school_id` for campus notifications |

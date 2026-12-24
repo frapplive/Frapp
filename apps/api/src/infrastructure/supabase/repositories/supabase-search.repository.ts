@@ -99,6 +99,14 @@ function newestFirst(a: ChatMessage, b: ChatMessage): number {
   return a.id < b.id ? 1 : -1;
 }
 
+/** The columns a member hit embeds from `users`. */
+type SearchedUser = {
+  id: string;
+  display_name: string;
+  email: string;
+  alumni_email: string | null;
+};
+
 @Injectable()
 export class SupabaseSearchRepository implements ISearchRepository {
   constructor(
@@ -198,7 +206,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     const { data, error } = (await this.supabase
       .from('members')
       .select(
-        'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email)',
+        'id, user_id, chapter_id, role_ids, users!members_user_id_fkey!inner(id, display_name, email, alumni_email)',
       )
       .eq('chapter_id', chapterId)
       .textSearch('users.display_name_search', query, TEXT_SEARCH)
@@ -206,13 +214,11 @@ export class SupabaseSearchRepository implements ISearchRepository {
       id: string;
       user_id: string;
       chapter_id: string;
+      role_ids: string[] | null;
       // PostgREST returns a to-one embed as an object, but older/looser typings
       // and the mocked client in tests can hand back a single-element array.
       // Accept both rather than letting the shape decide whether search works.
-      users:
-        | { id: string; display_name: string; email: string }
-        | { id: string; display_name: string; email: string }[]
-        | null;
+      users: SearchedUser | SearchedUser[] | null;
     }>;
     if (error) throw new SupabaseQueryError(error);
     if (!data?.length) return [];
@@ -227,6 +233,8 @@ export class SupabaseSearchRepository implements ISearchRepository {
           chapter_id: row.chapter_id,
           display_name: user.display_name ?? '',
           email: user.email ?? '',
+          alumni_email: user.alumni_email ?? null,
+          role_ids: row.role_ids ?? [],
         },
       ];
     });

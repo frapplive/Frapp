@@ -19,8 +19,8 @@
  */
 
 /**
- * The `action_type` of a vote on a chat poll card (ADR-07: it upserts rather
- * than duplicates). `POLL_VOTE_ACTION_TYPE` in `@repo/chat-core`, which the
+ * The `action_type` of a vote on a chat poll card. A member has one vote row
+ * per card, and voting again updates it. `POLL_VOTE_ACTION_TYPE` in `@repo/chat-core`, which the
  * API doesn't import.
  */
 export const CARD_VOTE_ACTION_TYPE = 'vote';
@@ -85,7 +85,7 @@ export function cardPollChoiceMode(card: CardPollPayload): 'single' | 'multi' {
  * The option ids a card vote selects: its `payload.option_id` is one id, or a
  * list of ids on a multi-choice card (an empty list clears the vote), and
  * anything that isn't a string is ignored. A member's vote stays one
- * `chat_message_actions` row either way (ADR-07; `spec/behavior/polls.md`).
+ * `chat_message_actions` row either way (`spec/behavior/polls.md`).
  */
 export function cardVoteSelection(
   actionPayload: Record<string, unknown> | undefined,

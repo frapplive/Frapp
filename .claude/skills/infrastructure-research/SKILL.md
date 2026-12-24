@@ -150,17 +150,15 @@ curl -s https://api.frapp.live/health           # Production; laptop only, never
 `frapp-web` and `frapp-landing` are both unlinked from Git, so `link: null` is expected. CI does the
 deploys:
 
-- `deploy-staging.yml` deploys both after CI passes on `main`, uploading them only once the staging API serves the commit.
-- `deploy-production.yml` deploys a dispatched SHA.
-
-Both go through `scripts/ci/deploy-vercel.mjs`, which stamps every deployment with
+`deploy-production.yml` deploys both, uploading them only once production's API serves the commit.
+It goes through `scripts/ci/deploy-vercel.mjs`, which stamps every deployment with
 `meta.githubCommitSha`. Report either of these:
 
 - a deployment without that stamp;
 - a Git link that has come back. The production guardrail treats that as a violation
   (`assertVercelNoGitLink` in `scripts/ci/production-guardrails.mjs`).
 
-Canonical record: [ADR-21](../../../spec/architecture/adr/adr-21.md).
+Why they were unlinked is on `frapp-internal/decisions/deploys.mdx`. It is a past pick, not a limit.
 
 From a session, use the Vercel MCP (`list_deployments`, `get_deployment`,
 `list_deployment_events`). On a laptop, with a Vercel token of your own in `VERCEL_API_KEY`:
@@ -274,12 +272,7 @@ config to find) is under ["GitHub Actions is not a sync"](../../../docs/internal
   4. If the contract check failed, regenerate with
      `npm run openapi:export -w apps/api && npm run generate -w packages/api-sdk`.
 - **Is staging healthy?**
-  1. Read `https://api-staging.frapp.live/health`, including `commit`.
-  2. Check recent **Deploy staging** runs for failures (`actions_list`).
-  3. Check that the newest web and landing Vercel deployments match the latest green CI on `main`.
-     CI runs first, then both projects build, so allow time before calling a host stale.
-  4. Compare Infisical `staging` key names against
-     [`ENV_REFERENCE.md`](../../../docs/internal/environment/ENV_REFERENCE.md).
+  Nothing deploys to it any more, so an old `commit` is expected. It is being deleted (#7643).
 - **Did a migration land in production?**
   1. List applied migrations with `npm run supabase -- migration list --project-ref <prod_ref>`, or with
      MCP `list_migrations` on the project `list_projects` names as production.

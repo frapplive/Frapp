@@ -26,7 +26,7 @@ export interface ResolvedTenant {
  * The one answer for every slug the caller may not open. Unknown, another
  * tenant's current slug, another tenant's retired slug and a malformed slug
  * all get exactly this, so `resolve` can't be used to learn which chapters
- * are on Frapp or what they renamed to (ADR-27 § Consequences, API).
+ * are on Frapp or what they renamed to.
  */
 function tenantNotFound(): NotFoundError {
   return new NotFoundError({
@@ -45,7 +45,7 @@ export class TenantService {
   ) {}
 
   /**
-   * The tenant a slug names, for a member of it only (ADR-27, #5918). A slug
+   * The tenant a slug names, for a member of it only (#5918). A slug
    * the tenant has retired resolves to the tenant with its current slug and
    * `redirected: true`, so an old link or bookmark still opens.
    */

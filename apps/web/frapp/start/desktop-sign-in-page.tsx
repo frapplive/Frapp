@@ -25,8 +25,8 @@ export const DESKTOP_SIGN_IN_WORDS = {
 } as const;
 
 /**
- * The browser page a desktop app's Google or Apple sign-in ends on (ADR-29
- * decision 5, #4841), at the house the sign-in started from. The provider returns to
+ * The browser page a desktop app's Google or Apple sign-in ends on (#4841), at
+ * the house the sign-in started from. The provider returns to
  * `/auth/desktop`, which sends the browser here with the code under
  * `handoff`, never `code` (the route says why).
  *

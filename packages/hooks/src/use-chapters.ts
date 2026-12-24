@@ -66,14 +66,14 @@ export interface ChapterMembershipSummary {
     branding?: Record<string, unknown>;
     theme_palette?: Record<string, unknown>;
     analytics_opt_out?: boolean;
-    /** The tenant kind (ADR-27); `council` draws the council shell (#5933). */
+    /** The tenant kind; `council` draws the council shell (#5933). */
     kind?: TenantKind;
     /** A council's type; null on a chapter (#5933). */
     council_type?: CouncilType | null;
   };
   /** The tenant's kind, as the row's top level carries it too (#5918). */
   kind?: TenantKind;
-  /** The tenant's current URL slug (ADR-27). */
+  /** The tenant's current URL slug. */
   slug?: string | null;
 }
 

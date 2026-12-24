@@ -824,7 +824,7 @@ export function applyReactionInsert(
 }
 
 /**
- * Applies a vote-change UPSERT (ADR-07). The unique index on
+ * Applies a vote-change UPSERT. The unique index on
  * `(message_id, user_id, action_type)` collapses any prior row for the
  * same (user, action_type) so the response carries `updated:true` and a
  * fresh payload. The cache replaces that row in place.

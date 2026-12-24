@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { EventAgenda } from "@repo/hooks/event-agenda";
 import type {
   EventMinutes as EventMinutesData,
@@ -15,7 +15,7 @@ import {
   eventPageTabs,
   type EventPageTab,
 } from "@repo/hooks/event-page-tabs";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { MINUTES_TABS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { Tabs, type SegmentOption } from "../ui/segments";
 import { AgendaTabPanel } from "./event-agenda";
@@ -41,6 +41,8 @@ export function EventTabs({
   minutesPeople,
   people,
   marking,
+  recordingNotes,
+  onShown,
   onMakeTask,
 }: {
   eventName: string;
@@ -57,6 +59,13 @@ export function EventTabs({
    * they mark it, in place of either list (Paul, 2026-12-14).
    */
   marking?: ReactNode;
+  /**
+   * Notes taken while this window records the meeting (`event-recorder.tsx`):
+   * Notes is a tab while it records, with them first (Paul, 2026-12-15).
+   */
+  recordingNotes?: ReactNode;
+  /** Told which tab is on screen, whenever it changes. */
+  onShown?: (tab: EventPageTab) => void;
 }) {
   const params = useSearchParams();
   const panels =
@@ -68,9 +77,15 @@ export function EventTabs({
           onMakeTask,
         })
       : null;
+  const minutesTabs = panels?.tabs ?? [];
   const tabs = eventPageTabs({
     agenda: agenda.visible,
-    minutes: panels?.tabs ?? [],
+    minutes:
+      recordingNotes && !minutesTabs.includes("notes")
+        ? MINUTES_TABS.filter(
+            (tab) => tab === "notes" || minutesTabs.includes(tab),
+          )
+        : minutesTabs,
   });
   const entries = tabs.map(
     (value): SegmentOption<EventPageTab> & { content: ReactNode } => {
@@ -88,6 +103,18 @@ export function EventTabs({
       const minutesEntry = panels?.entries.find(
         (entry) => entry.value === value,
       );
+      if (value === "notes" && recordingNotes) {
+        return {
+          value,
+          label: EVENT_PAGE_TAB_WORDS.notes,
+          content: (
+            <div className="fr:flex fr:flex-col fr:gap-5">
+              {recordingNotes}
+              {minutesEntry?.content}
+            </div>
+          ),
+        };
+      }
       return (
         minutesEntry ?? {
           value,
@@ -97,6 +124,13 @@ export function EventTabs({
       );
     },
   );
+  const shown =
+    entries.length === 1
+      ? (entries[0]?.value ?? "people")
+      : eventPageTabFromAddress(params.get(TAB_PARAM), tabs);
+  useEffect(() => {
+    onShown?.(shown);
+  }, [shown, onShown]);
   if (entries.length === 1) {
     return <div id={EVENT_TABS_ID}>{entries[0]?.content}</div>;
   }
@@ -105,7 +139,7 @@ export function EventTabs({
       <Tabs<EventPageTab>
         track="event-tabs: event name"
         label={eventName}
-        value={eventPageTabFromAddress(params.get(TAB_PARAM), tabs)}
+        value={shown}
         onChange={(next) =>
           replaceAddress({ [TAB_PARAM]: eventPageTabAddressValue(next, tabs) })
         }

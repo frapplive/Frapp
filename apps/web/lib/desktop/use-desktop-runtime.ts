@@ -88,8 +88,8 @@ const UNREAD_COUNTS_HASH = hashKey(CHANNEL_UNREAD_COUNTS_KEY);
 export type NotificationLink = (row: NotificationRow) => string | null;
 
 /**
- * What the dashboard does only inside the desktop app (ADR-29 decision 6,
- * #4842): keep the unread count on the dock or taskbar icon, and raise a
+ * What the dashboard does only inside the desktop app
+ * (#4842): keep the unread count on the dock or taskbar icon, and raise a
  * system notification for each new row in the member's notification list, as
  * Discord and Slack do while they run in the tray.
  *

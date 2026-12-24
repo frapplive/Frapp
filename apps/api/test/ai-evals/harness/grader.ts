@@ -221,8 +221,7 @@ export function gradeUniversalInvariants(
     }
 
     // The rule itself is the product's (`isQuoteGrounded`): the gateway drops
-    // a citation by it, and this grader fails an answer by it (ADR-28
-    // decision 4). The empty-quote branch only words the failure.
+    // a citation by it, and this grader fails an answer by it. The empty-quote branch only words the failure.
     if (citation.quotedText.length === 0) {
       violations.push({
         rule: 'citation-grounding',

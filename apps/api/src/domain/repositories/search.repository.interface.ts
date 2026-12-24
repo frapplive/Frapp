@@ -11,6 +11,9 @@ export interface SearchMemberHit {
   chapter_id: string;
   display_name: string;
   email: string;
+  /** With `role_ids`, what decides which email the chapter sees (#8922). */
+  alumni_email: string | null;
+  role_ids: string[];
 }
 
 /** The columns `canAccessChannel` decides a channel's readability from. */

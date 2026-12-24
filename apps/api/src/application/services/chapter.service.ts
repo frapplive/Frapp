@@ -82,8 +82,8 @@ import {
  *
  * An allowlist rather than `Object.keys(data)` on purpose. Audit rows are
  * member-visible, and `data` is typed `Partial<Chapter>`, so iterating whatever
- * the caller passed would mirror any future field — `subscription_status`, say —
- * into `#chapter-audit` the moment some other caller appears. The lockstep it
+ * the caller passed would log any future field, `subscription_status` say,
+ * the moment some other caller appears. The lockstep it
  * needs instead is enforced at compile time by the exhaustiveness assertion in
  * `chapter.controller.ts`, which is the layer that can see both this list and
  * the DTO.
@@ -194,12 +194,12 @@ export interface ChapterMembershipSummary {
   // (#930). See `chapter-member-view.ts`.
   chapter: ChapterMemberView;
   /**
-   * The tenant's current slug (ADR-27, #5918), what its pages will live
+   * The tenant's current slug (#5918), what its pages will live
    * under as `/c/<slug>/…`. Every tenant has one from 20261123194106 on;
    * null only if the registry read finds none.
    */
   slug: string | null;
-  /** `chapters.kind`: a chapter or a council (ADR-27 decision 3). */
+  /** `chapters.kind`: a chapter or a council. */
   kind: TenantKind;
   /**
    * The tenant's school. Null until the school layer lands (#5835); the key
@@ -242,8 +242,8 @@ export class ChapterService {
    * issued, so without a refresh the previous one stands until it expires.
    *
    * Any tenant kind (#5933, settling #5925's review note): the switcher lists
-   * councils too, and ADR-27 decision 4 has a choice made there write
-   * `active_chapter_id` whatever it names. Membership is the check; a route
+   * councils too, and a choice made there is saved as `active_chapter_id`
+   * whatever it names. Membership is the check; a route
    * that doesn't serve the chosen kind refuses it on its own
    * (`ChapterGuard`), and the token hook never defaults to a council.
    */
@@ -1004,7 +1004,7 @@ export class ChapterService {
       logo_path: null,
     });
     // Only when there was a logo to remove: deleting nothing changes nothing,
-    // and a row for it would mirror an empty event into `#chapter-audit`.
+    // and a row for it would log an event that never happened.
     if (existing.logo_path) {
       await this.recordLogoAudit(
         chapterId,

@@ -66,7 +66,7 @@ export type PosthogEnvironment = 'production' | 'staging' | 'development';
  * logs. Init once. No-op without a valid project key.
  *
  * Do **not** install `@opentelemetry/sdk-node` here. Sentry owns the API's
- * tracing (ADR-22). Logs are an independent HTTP transform to
+ * tracing, and a second tracer's spans would never reach it. Logs are an independent HTTP transform to
  * `{host}/i/v1/logs`, not a pipe from Render stdout and not a second OTEL SDK.
  */
 export class PosthogRuntime {

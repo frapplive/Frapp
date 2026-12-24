@@ -30,10 +30,10 @@ export const DESKTOP_HANDOFF_COPY = "Sign-in opened in your browser";
  * page in the member's default browser, and the return lands there on
  * `/auth/desktop` and then `/desktop-sign-in`, which hands the code back to
  * the app; the shell then loads `/auth/callback` here and the usual exchange
- * runs (ADR-29 decision 5). The return address carries a random `flow` value,
- * and the shell takes only the link that brings the same value back.
- * `handedOff` tells the screen to drop its pending state and say where the
- * sign-in went. A shell that refuses the address answers `false`, which is an
+ * runs. The return address carries a random `flow` value, and the shell takes
+ * only the link that brings the same value back, because any web page can open
+ * an app's link. `handedOff` tells the screen to drop its pending state and say
+ * where the sign-in went. A shell that refuses the address answers `false`, which is an
  * error here, never a sign-in "opened in your browser" that wasn't.
  */
 export async function startWebOAuth(

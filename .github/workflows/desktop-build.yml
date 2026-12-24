@@ -1,6 +1,6 @@
 name: Desktop build
 
-# Packages both desktop apps, Frapp and Frapp Staging (apps/desktop, ADR-29),
+# Packages both desktop apps, Frapp and Frapp Staging (apps/desktop),
 # on each OS they ship for, so a change that breaks packaging fails on its PR,
 # and attaches the installers to the run for trying by hand. These are unsigned and never
 # update themselves (the signed ones come from desktop-release.yml): macOS

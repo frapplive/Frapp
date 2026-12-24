@@ -1,6 +1,6 @@
 /**
- * A tenant's URL slug, a row of `tenant_slugs` (ADR-27 decision 5,
- * `20261123194106_tenant_slugs_and_kind.sql`).
+ * A tenant's URL slug, a row of `tenant_slugs`
+ * (`20261123194106_tenant_slugs_and_kind.sql`).
  *
  * The primary key is the slug and spans retired rows, so no slug ever passes
  * to a second tenant. A tenant's current slug is its row with no

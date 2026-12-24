@@ -23,6 +23,7 @@ import {
   meetingRecordingMimeType,
   recordingLengthInWords,
   transcriptTurns,
+  WEB_MEETING_RECORDER_COPY,
 } from "./meeting-recording";
 import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
 
@@ -182,37 +183,55 @@ describe("the phone's recorder", () => {
     expect(meetingRecorderClock(-3)).toBe("0:00");
   });
 
-  it("says each state in whole words: no emoji, no abbreviations, no internals", () => {
-    // A line that names the meeting is said with a name; every other one
-    // with the byte counts and percents the recorder passes.
-    const said = (value: unknown): string[] => {
-      if (typeof value === "function") {
-        const line = value as (a: never, b: never) => string;
-        return value === MEETING_RECORDER_COPY.pausedNoticeBody
-          ? [line("Chapter meeting" as never, undefined as never)]
-          : [line(1_048_576 as never, (28 * 1_048_576) as never)];
+  // The web's words are the phone's, for whatever it runs on (#8011).
+  it.each([
+    ["the phone", MEETING_RECORDER_COPY],
+    ["the web", WEB_MEETING_RECORDER_COPY],
+  ])(
+    "says each state on %s in whole words: no emoji, no abbreviations, no internals",
+    (_where, copy) => {
+      // A line that names the meeting is said with a name; every other one
+      // with the byte counts and percents the recorder passes.
+      const said = (value: unknown): string[] => {
+        if (typeof value === "function") {
+          const line = value as (a: never, b: never) => string;
+          return value === copy.pausedNoticeBody
+            ? [line("Chapter meeting" as never, undefined as never)]
+            : [line(1_048_576 as never, (28 * 1_048_576) as never)];
+        }
+        if (value && typeof value === "object") {
+          return Object.values(value as Record<string, unknown>).flatMap(said);
+        }
+        return [String(value)];
+      };
+      const lines = Object.values(copy).flatMap(said);
+      for (const line of lines) {
+        expect(line).not.toMatch(/\p{Extended_Pictographic}/u);
+        expect(line).not.toMatch(
+          /\b(mins?|secs?|hrs?|tmrw|ADTS|TUS|upload_id)\b/i,
+        );
+        expect(line).not.toContain("undefined");
+        // A laptop, a tablet or a phone: the web can't say which.
+        if (copy === WEB_MEETING_RECORDER_COPY) {
+          expect(line).not.toMatch(/\b(phone|tap)\b/i);
+        }
       }
-      if (value && typeof value === "object") {
-        return Object.values(value as Record<string, unknown>).flatMap(said);
-      }
-      return [String(value)];
-    };
-    const lines = Object.values(MEETING_RECORDER_COPY).flatMap(said);
-    for (const line of lines) {
-      expect(line).not.toMatch(/\p{Extended_Pictographic}/u);
-      expect(line).not.toMatch(
-        /\b(mins?|secs?|hrs?|tmrw|ADTS|TUS|upload_id)\b/i,
-      );
-      expect(line).not.toContain("undefined");
-    }
+    },
+  );
+
+  it("counts what is sent and what is kept", () => {
     expect(
       MEETING_RECORDER_COPY.uploading(14 * 1_048_576, 28 * 1_048_576),
-    ).toBe(
-      "Uploading the recording: 50% of 28 MB.",
-    );
+    ).toBe("Uploading the recording: 50% of 28 MB.");
     expect(MEETING_RECORDER_COPY.uploading(0, 0)).toContain("0%");
     expect(MEETING_RECORDER_COPY.kept(4320)).toBe(
       "A recording of 1 hour 12 minutes is on this phone, not yet uploaded.",
+    );
+    expect(MEETING_RECORDER_COPY.recovered(4320)).toBe(
+      "Frapp closed while it was recording. About 1 hour 12 minutes was kept on this phone.",
+    );
+    expect(WEB_MEETING_RECORDER_COPY.recovered(40)).toBe(
+      "Frapp closed while it was recording. Less than a minute was kept on this device.",
     );
     expect(MEETING_RECORDER_COPY.lowStorage(122 * 1_048_576)).toContain(
       "122 MB",

@@ -1,24 +1,17 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  FIND_TIME_LINK_FAILED_TITLE,
-  findTimeNotLinkedLine,
-} from "@repo/chat-core/find-times";
+import { findTimeNotLinkedToast } from "@repo/chat-core/find-times";
 import type { FindTimeScheduleLink } from "@repo/chat-core/find-time-schedule";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
-import {
-  CONVERSATION_MENU_WORDS,
-  SIDE_PANE_WORDS,
-  TOAST_UNDO_WORD,
-} from "@repo/validation";
+import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
+import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { NewEventPane } from "../events/event-form";
-import { toastLine } from "../root/toast-bridge";
 import { useGoToConversation } from "../shell/open-channel";
 import { errorToast, toast } from "../ui/toast";
 import { CreatePane } from "./create-pane";
@@ -123,10 +116,7 @@ export function ConversationSide({
       void chat.scheduleFindTime({ ...link, eventId }).catch(() => undefined);
     } else if (name) {
       errorToast({
-        line: toastLine(
-          FIND_TIME_LINK_FAILED_TITLE,
-          findTimeNotLinkedLine(name),
-        ),
+        line: findTimeNotLinkedToast(name),
         track: "conversation: toast line",
       });
     }
@@ -174,24 +164,7 @@ export function ConversationSide({
       canManage={canManage}
       isAuditLog={isAuditLog}
       onGo={onGo}
-      onUnpin={(messageId) =>
-        void setPinned(messageId, false)
-          .then(() =>
-            // The row leaves the list: say so, with the way back.
-            toast({
-              line: SIDE_PANE_WORDS.unpinned,
-              action: {
-                label: TOAST_UNDO_WORD,
-                // Said when it lands: Ctrl+Z can run it from anywhere.
-                onAction: () =>
-                  void setPinned(messageId, true)
-                    .then(() => toast({ line: SIDE_PANE_WORDS.repinned }))
-                    .catch(() => undefined),
-              },
-            }),
-          )
-          .catch(() => undefined)
-      }
+      onUnpin={(messageId) => unpinWithUndo(messageId, setPinned, toast)}
       onClose={panes.close}
       back={back}
     />
