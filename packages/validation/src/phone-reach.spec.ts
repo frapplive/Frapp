@@ -2,12 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canSeeChapterPhoneReach,
   matchesPhoneReachFilter,
-  phoneReachCountLine,
-  phoneReachCountLineFor,
-  phoneReachLastOpened,
   phoneReachOf,
-  phoneReachStaleNote,
-  phoneReachSummary,
   type PhoneReachDevice,
 } from "./phone-reach";
 
@@ -142,71 +137,5 @@ describe("matchesPhoneReachFilter", () => {
   it("passes everyone on Any, and nobody without an entry on a filter", () => {
     expect(matchesPhoneReachFilter(undefined, null)).toBe(true);
     expect(matchesPhoneReachFilter(undefined, "web_only")).toBe(false);
-  });
-});
-
-describe("wording", () => {
-  const now = new Date("2026-11-19T17:00:00.000Z");
-
-  it("names the phone and the state", () => {
-    expect(
-      phoneReachSummary(
-        phoneReachOf("u", [device({ notifications_enabled: false })]),
-      ),
-    ).toBe("iPhone, notifications off");
-    expect(phoneReachSummary(phoneReachOf("u", []))).toBe("Web only");
-    expect(
-      phoneReachSummary(
-        phoneReachOf("u", [device({ notifications_enabled: null })]),
-      ),
-    ).toBe("iPhone, notifications not reported yet");
-  });
-
-  it("writes the last-opened date out, with the year only when it differs", () => {
-    expect(phoneReachLastOpened(phoneReachOf("u", [device()]), now)).toBe(
-      "Last opened November 18",
-    );
-    expect(
-      phoneReachLastOpened(
-        phoneReachOf("u", [
-          device({ last_registered_at: "2025-12-10T15:00:00.000Z" }),
-        ]),
-        now,
-      ),
-    ).toBe("Last opened December 10, 2025");
-  });
-
-  it("adds the stale note only after 30 days unopened", () => {
-    expect(phoneReachStaleNote(phoneReachOf("u", [device()]), now)).toBe(null);
-    expect(
-      phoneReachStaleNote(
-        phoneReachOf("u", [
-          device({ last_registered_at: "2026-10-12T15:00:00.000Z" }),
-        ]),
-        now,
-      ),
-    ).toBe("Last opened October 12");
-  });
-
-  it("counts off and web only as unreachable", () => {
-    expect(
-      phoneReachCountLine(
-        [
-          phoneReachOf("a", [device()]),
-          phoneReachOf("b", []),
-          phoneReachOf("c", [device({ notifications_enabled: false })]),
-        ],
-        3,
-      ),
-    ).toBe("2 of 3 members can't get notifications");
-    expect(
-      phoneReachCountLineFor(
-        ["a", "b", null],
-        new Map([
-          ["a", phoneReachOf("a", [])],
-          ["b", phoneReachOf("b", [device()])],
-        ]),
-      ),
-    ).toBe("1 of 3 members can't get notifications");
   });
 });

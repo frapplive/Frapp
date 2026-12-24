@@ -5,16 +5,15 @@ import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 /**
  * "Name the conversation" (#7220): `chat_channels` isn't in Realtime, so the
- * answer is written into this client's own caches, the list and the
- * channel's own read, for the header and the list to change without a
- * reload.
+ * answer is written into this client's channel list, for the header and the
+ * list to change without a reload.
  */
 const mockPut = vi.fn();
 
 describe("useNameGroupConversation", () => {
   beforeEach(() => mockPut.mockReset());
 
-  it("writes the new name into the channel list and the channel's own read", async () => {
+  it("writes the new name into the channel list", async () => {
     const qc = createTestQueryClient();
     qc.setQueryData(
       ["channels"],
@@ -23,7 +22,6 @@ describe("useNameGroupConversation", () => {
         { id: "g2", name: "Other", type: "GROUP_DM" },
       ],
     );
-    qc.setQueryData(["channels", "g1"], { id: "g1", name: "group-dm-1" });
     mockPut.mockResolvedValueOnce({
       data: { id: "g1", name: "Formal crew", type: "GROUP_DM" },
       error: undefined,
@@ -44,10 +42,6 @@ describe("useNameGroupConversation", () => {
       { id: "g1", name: "Formal crew", type: "GROUP_DM", unread: 2 },
       { id: "g2", name: "Other", type: "GROUP_DM" },
     ]);
-    expect(qc.getQueryData(["channels", "g1"])).toEqual({
-      id: "g1",
-      name: "Formal crew",
-    });
   });
 
   it("sends null to take the name off, and leaves the caches on a refusal", async () => {

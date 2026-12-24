@@ -1,4 +1,3 @@
-import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 /**
  * Where the officer tools live on web: inside Chapter settings, on the page
  * of the module each belongs to (#3837).
@@ -22,9 +21,6 @@ export function moduleSettingsHref(
   const base = `/settings?tab=${encodeURIComponent(moduleKey)}`;
   return page ? `${base}&page=${encodeURIComponent(page)}` : base;
 }
-
-/** The Chat module page: its switch, its tools and who can. */
-export const CHAT_MODULE_SETTINGS_PATH = moduleSettingsHref("chat");
 
 /**
  * Chat admin, opened from the Chat page's row: channels and categories, the
@@ -54,16 +50,6 @@ export function channelSettingsPath(
   page: ChannelSettingsPage | null = null,
 ): string {
   return `${moduleSettingsHref("chat", page ?? "chat-admin")}&channel=${encodeURIComponent(channelId)}`;
-}
-
-/**
- * A channel's settings with its Description field focused: a channel start's
- * "Add a description" opens it (#6031), so the officer lands where it sent
- * them. Any other way in focuses nothing.
- */
-export const FOCUS_DESCRIPTION_PARAM = ONE_SHOT_ADDRESS_PARAMS.focus;
-export function channelDescriptionPath(channelId: string): string {
-  return `${channelSettingsPath(channelId)}&${FOCUS_DESCRIPTION_PARAM}=description`;
 }
 
 /**

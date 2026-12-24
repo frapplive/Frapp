@@ -131,36 +131,3 @@ export function useAddGoogleDriveLink() {
     },
   });
 }
-
-/** How long after "Sync now" the document is read again: past the worker's minute. */
-const SYNC_NOW_REREAD_MS = 70_000;
-
-/**
- * Asks for a linked document to be checked against Google Drive ("Sync
- * now" beside "Synced 5 min ago"). The route only marks the link due: the
- * check itself runs on the API's next pass, within a minute. So the
- * documents are read again once that pass has had time to run, as
- * `useDisconnectGoogleDrive` waits for its worker, and the row's
- * `drive_link_status` and `drive_synced_at` then say how it went. A screen
- * shows the request as taken, not the sync as done, when this settles.
- */
-export function useSyncGoogleDriveLink() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["google-drive-links", "sync"],
-    mutationFn: async (documentId: string): Promise<void> => {
-      const result = await client.POST(
-        "/v1/google-drive-links/{documentId}/sync",
-        { params: { path: { documentId } } },
-      );
-      throwUnlessOk(result);
-    },
-    onSuccess: () => {
-      setTimeout(() => {
-        void queryClient.invalidateQueries({ queryKey: ["documents"] });
-        void queryClient.invalidateQueries({ queryKey: ["document-previews"] });
-      }, SYNC_NOW_REREAD_MS);
-    },
-  });
-}
