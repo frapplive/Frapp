@@ -775,6 +775,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
+import * as Sentry from "@sentry/react-native";
 import { Platform, StyleSheet } from "react-native";
 import * as expoRouter from "expo-router";
 import {
@@ -818,6 +819,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
+import { startTapTiming } from "@/lib/notifications/tap-timing";
 import {
   channelPath,
   channelPinnedPath,
@@ -4354,6 +4356,22 @@ describe("a channel on the phone", () => {
       // It was loaded: nothing read for it.
       expect(state.chat.loadNewer).not.toHaveBeenCalled();
       expect(state.chat.loadOlder).not.toHaveBeenCalled();
+    });
+
+    it("ends a tapped notification's timing as it goes to its message (#8982)", async () => {
+      const spans = vi.mocked(Sentry.startInactiveSpan);
+      spans.mockClear();
+      startTapTiming({
+        messageId: "m2",
+        tappedAt: Date.now(),
+        heldBefore: true,
+        launchedApp: false,
+      });
+      await draw({ messageId: "m2", onMessageSettled: vi.fn() });
+      expect(spans).toHaveBeenCalledTimes(1);
+      expect(spans.mock.calls[0]?.[0].attributes).toMatchObject({
+        "notification_open.outcome": "shown",
+      });
     });
 
     it("says it is looking while it reads for a message that isn't loaded", async () => {

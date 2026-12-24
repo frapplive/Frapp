@@ -1755,7 +1755,9 @@ const SPAN_FIELD_ALLOWLIST = new Set([
  * The `move.*` keys are a finished move between screens (#7604): two screen
  * names from the app's own list (`isMoveScreenName`, never an id), two
  * waits, two counts and whether the content was already there. Without them
- * a move reaches Sentry as a bare duration (#2735).
+ * a move reaches Sentry as a bare duration (#2735). The
+ * `notification_open.*` keys are the same for a chat opened from a
+ * notification (#8982): one of three outcomes, a wait and two flags.
  */
 const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'http.request.method',
@@ -1778,6 +1780,10 @@ const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'move.seen_before',
   'move.page_requests',
   'move.api_reads',
+  'notification_open.outcome',
+  'notification_open.wait_ms',
+  'notification_open.held_before',
+  'notification_open.launched_app',
 ]);
 
 /**

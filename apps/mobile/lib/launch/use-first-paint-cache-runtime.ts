@@ -71,7 +71,8 @@ function refused(error: unknown): boolean {
  *
  * **Only timelines on screen are written.** A read-ahead (a prefetch, with no
  * observer) would otherwise push the channel the member actually opened out of
- * the kept three.
+ * the kept ones. One answered before its screen was up (a tapped
+ * notification's chat, `lib/chat/tapped-chat.ts`) is written as it shows.
  *
  * Every write carries the generation it started under, so one still pending
  * when the member signs out is dropped rather than landing after the wipe.
@@ -97,6 +98,8 @@ export function useFirstPaintCacheRuntime(): void {
     let tailTimer: ReturnType<typeof setTimeout> | null = null;
     const fetched = new WeakSet<Query>();
     const answered = new WeakSet<Query>();
+    /** Timelines the server answered while no screen showed them. */
+    const unshown = new WeakSet<Query>();
     const lastWritten = new Map<string, string>();
 
     sweepOtherScopes(user, chapter);
@@ -177,8 +180,20 @@ export function useFirstPaintCacheRuntime(): void {
       return true;
     }
 
+    function keepTail(channelId: string): void {
+      droppedTails.delete(channelId);
+      dirtyTails.add(channelId);
+      scheduleTails();
+    }
+
     const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
-      if (cancelled || event.type !== "updated") return;
+      if (cancelled) return;
+      if (event.type === "observerAdded" && unshown.delete(event.query)) {
+        const channelId = chatMessagesChannelId(event.query.queryKey);
+        if (channelId) keepTail(channelId);
+        return;
+      }
+      if (event.type !== "updated") return;
       const { query, action } = event;
       if (action.type === "fetch") {
         fetched.add(query);
@@ -203,10 +218,9 @@ export function useFirstPaintCacheRuntime(): void {
       if (channelId) {
         // Realtime merges arrive as manual updates and count once the server
         // has answered: the tail is the timeline as the member last saw it.
-        if (!answered.has(query) || query.getObserversCount() === 0) return;
-        droppedTails.delete(channelId);
-        dirtyTails.add(channelId);
-        scheduleTails();
+        if (!answered.has(query)) return;
+        if (query.getObserversCount() === 0) unshown.add(query);
+        else keepTail(channelId);
         return;
       }
       if (action.manual) return;

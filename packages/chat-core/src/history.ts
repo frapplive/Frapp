@@ -231,6 +231,28 @@ export function createHistoryPageFetcher(
 }
 
 /**
+ * A channel's newest page and its reactions and card actions, in one request:
+ * `GET /v1/channels/{id}/open` asked by name, where a page fetcher asks for
+ * the rows and then the actions. For the chat a tapped notification opens,
+ * the one read that may be sent while the access check is out
+ * (`access-hold.ts` in `@repo/hooks`), so nothing else may call it.
+ */
+export async function readOpenPage(
+  apiClient: FrappApiClient,
+  channelId: string,
+): Promise<HistoryPage> {
+  const { data, error } = await apiClient.GET("/v1/channels/{id}/open", {
+    params: { path: { id: channelId } },
+  });
+  if (error) throw error;
+  if (!data) throw new Error("The channel's open answered with nothing");
+  return {
+    rows: data.messages as RawChatMessage[],
+    actions: data.actions as RawChatMessageAction[],
+  };
+}
+
+/**
  * Where a read left the channel's history. `start` is set only once a read
  * came back short: the id of the channel's first row, or `null` for a channel
  * with no confirmed rows at all. A client says "nothing older" only while the

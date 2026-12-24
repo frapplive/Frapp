@@ -43,6 +43,7 @@ function input(overrides: Partial<Input> = {}): Input {
     messages,
     drawnIds: new Set(messages.map((entry) => entry.id)),
     isLoading: false,
+    isReloading: false,
     loadError: false,
     hasOlder: true,
     isLoadingOlder: false,
@@ -103,6 +104,43 @@ describe("useMessageJump", () => {
     expect(result.current.notice).toBeNull();
     rerender({ ...props, ready: true });
     expect(result.current.landing?.id).toBe("m2");
+  });
+
+  // Beside it, the two reads asked the server for the same messages twice
+  // (#8982). It says it is looking meanwhile, as it did while it read.
+  it("waits for a read of the newest page before it reads forward itself", async () => {
+    const props = input({ named: "m3", isReloading: true });
+    const { result, rerender } = renderHook((p: Input) => useMessageJump(p), {
+      initialProps: props,
+    });
+    await settle();
+    expect(props.loadNewer).not.toHaveBeenCalled();
+    expect(result.current.notice?.line).toBe(JUMP_SEEKING_COPY);
+    // The page brought it: nothing more to read.
+    const found = [...props.messages, message("m3")];
+    rerender({
+      ...props,
+      isReloading: false,
+      messages: found,
+      drawnIds: new Set(found.map((entry) => entry.id)),
+    });
+    expect(result.current.landing?.id).toBe("m3");
+    expect(props.loadNewer).not.toHaveBeenCalled();
+  });
+
+  it("reads forward once that read is over without the message, and never waits to land on one already here", async () => {
+    const props = input({ named: "m3", isReloading: true });
+    const { rerender } = renderHook((p: Input) => useMessageJump(p), {
+      initialProps: props,
+    });
+    rerender({ ...props, isReloading: false });
+    expect(props.loadNewer).toHaveBeenCalledTimes(1);
+    await settle();
+
+    const here = renderHook((p: Input) => useMessageJump(p), {
+      initialProps: input({ named: "m2", isReloading: true }),
+    });
+    expect(here.result.current.landing?.id).toBe("m2");
   });
 
   it("reads forward first for a message that isn't loaded, then pages back, saying so", async () => {

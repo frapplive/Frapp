@@ -131,6 +131,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 #### Click to content
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
 - CI counts a move's requests, not its time, because a runner's timing says nothing about a member's phone.
+- A chat opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
 
 ### Push delivery
 - An accepted push is not a delivered one. Only the receipt says whether Apple or Google took it.

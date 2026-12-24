@@ -594,6 +594,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     messages: page.messages,
     isLoading: false,
     loadError: page.loadError,
+    isReloading: false,
     isCatchingUp: page.isCatchingUp,
     hasOlder: page.hasOlder,
     isLoadingOlder: false,

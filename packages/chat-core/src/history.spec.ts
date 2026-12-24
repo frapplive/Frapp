@@ -15,6 +15,7 @@ import {
   selectMessages,
   upsertOptimistic,
 } from "./cache";
+import type { FrappApiClient } from "./chat-client";
 import {
   ACTION_READ_LIMIT,
   createHistoryPageFetcher,
@@ -26,6 +27,7 @@ import {
   olderHistoryView,
   readNewestPage,
   readOlderPage,
+  readOpenPage,
   recordHistoryStart,
   type FetchHistoryPage,
   type HistoryPageQuery,
@@ -521,6 +523,34 @@ describe("createHistoryPageFetcher", () => {
   });
 });
 
+describe("readOpenPage (#8982)", () => {
+  const client = (answer: unknown) => {
+    const GET = vi.fn(async () => answer);
+    return { GET, api: { GET } as unknown as FrappApiClient };
+  };
+
+  test("brings the page and its reactions in one request", async () => {
+    const reaction = { id: "a1", message_id: "m2" } as RawChatMessageAction;
+    const { GET, api } = client({
+      data: { messages: rows(1, 2), actions: [reaction] },
+    });
+    await expect(readOpenPage(api, CHANNEL)).resolves.toEqual({
+      rows: rows(1, 2),
+      actions: [reaction],
+    });
+    expect(GET.mock.calls).toEqual([
+      ["/v1/channels/{id}/open", { params: { path: { id: CHANNEL } } }],
+    ]);
+  });
+
+  test("fails with what the server refused it for", async () => {
+    const error = { statusCode: 403, message: "no" };
+    await expect(readOpenPage(client({ error }).api, CHANNEL)).rejects.toBe(
+      error,
+    );
+  });
+});
+
 describe("createHistoryPager", () => {
   function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -634,7 +664,10 @@ describe("createHistoryPager", () => {
     queryClient.setQueryData(KEY, shortCache);
     recordHistoryStart(queryClient, CHANNEL, "m1");
 
-    const pager = createHistoryPager(queryClient, fakeServer(rows(1, 3)).fetchPage);
+    const pager = createHistoryPager(
+      queryClient,
+      fakeServer(rows(1, 3)).fetchPage,
+    );
     expect(
       olderHistoryView(pager.getSnapshot(), CHANNEL, shortCache).hasOlder,
     ).toBe(false);

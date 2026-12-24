@@ -776,7 +776,9 @@ describe("createFrappClient holdFor (#8691)", () => {
     vi.unstubAllGlobals();
   });
 
-  function setup(holdFor: (route: string) => Promise<void> | null) {
+  function setup(
+    holdFor: (route: string, step: "send" | "answer") => Promise<void> | null,
+  ) {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json([])),
@@ -818,6 +820,27 @@ describe("createFrappClient holdFor (#8691)", () => {
     end();
     await read;
     expect(answered).toBe(true);
+  });
+
+  it("sends a call only its answer is held for, and drops that answer when it is refused", async () => {
+    let refuse = () => undefined as void;
+    const hold = new Promise<void>((_resolve, reject) => {
+      refuse = () => reject(new Error("refused"));
+    });
+    const client = setup((_route, step) => (step === "answer" ? hold : null));
+    const read = client.GET("/v1/channels/{id}/open", {
+      params: { path: { id: "c1" } },
+    });
+    let settled = false;
+    void read.then(
+      () => (settled = true),
+      () => (settled = true),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(settled).toBe(false);
+    refuse();
+    await expect(read).rejects.toThrow("refused");
   });
 
   it("fails a call the hold refuses, unsent", async () => {

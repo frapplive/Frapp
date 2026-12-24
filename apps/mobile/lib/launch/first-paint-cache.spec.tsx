@@ -635,6 +635,42 @@ describe("useFirstPaintCacheRuntime", () => {
     stop();
   });
 
+  // A tapped notification's chat is read before its screen is up (#8982).
+  it("writes a timeline answered before its screen was up, once it shows", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = new QueryClient();
+    mount(client);
+    await act(settled);
+
+    const queryKey = chatMessagesKey("tapped");
+    const queryFn = async () =>
+      mergeServerRows(emptyCache(), [row("t1", "tapped")]);
+    await act(async () => {
+      await client.prefetchQuery({ queryKey, queryFn });
+      await settled();
+    });
+    await writesSettle();
+    expect((await readFirstPaint("auth-1", "chapter-1")).tails).toEqual([]);
+
+    const observer = new QueryObserver(client, {
+      queryKey,
+      queryFn,
+      staleTime: Infinity,
+    });
+    let stop = () => {};
+    await act(async () => {
+      stop = observer.subscribe(() => undefined);
+      await settled();
+    });
+    await writesSettle();
+    expect(
+      (await readFirstPaint("auth-1", "chapter-1")).tails.map((t) =>
+        t.rows.map((r) => r.id),
+      ),
+    ).toEqual([["t1"]]);
+    stop();
+  });
+
   it("doesn't let a read-ahead push out the channel the member opened", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const client = new QueryClient();

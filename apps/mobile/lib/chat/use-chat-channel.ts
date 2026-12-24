@@ -126,6 +126,7 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
+import { trackNewestRead } from "@repo/chat-core/newest-read";
 import {
   sendComposerCard,
   type ComposerCard,
@@ -568,19 +569,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     // behind the resume burst). Kept, the rows paint at once and the
     // realtime join's backfill reads what arrived since (`mergeSincePage`).
     // Chat home reads ahead into this same key with the same life
-    // (`prefetch-channel.ts`, #3699).
+    // (`prefetch-channel.ts`, #3699), and a tapped notification starts this
+    // read before the screen is up (`tapped-chat.ts`, #8982), which this
+    // query then joins.
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
-      const read = chatRealtime.beginNewestRead(channelId);
-      try {
-        const newest = await pager.readNewest(channelId);
-        read.complete(newestConfirmed(newest)?.id ?? null);
-        return newest;
-      } catch (error) {
-        read.fail();
-        throw error;
-      }
+      return trackNewestRead(channelId, () => pager.readNewest(channelId));
     },
   });
 

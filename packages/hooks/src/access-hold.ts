@@ -5,7 +5,8 @@
  *
  * While it is held, only the check's own reads go out. Every other request
  * waits, a write too, and an answer already on its way isn't handed over, so
- * the screen stays what this device last showed. The gate that starts the
+ * the screen stays what this device last showed. One read may be sent
+ * meanwhile (`SENT_AHEAD_ROUTES`), and its answer is held like any other. The gate that starts the
  * hold ends it (`useKeptGate`): `allow` lets everything through at once, and
  * `refuse` fails what waited as cancelled, so nothing reads it as an outage.
  *
@@ -25,6 +26,18 @@ const CHECK_ROUTES: ReadonlySet<string> = new Set([
   // web moves to its ring only in the shell's first moments
   // (`follow-release-ring.ts`), so this can't wait for the check.
   "/v1/users/me/release-ring",
+]);
+
+/**
+ * What may be sent while the check is out, its answer kept back until the
+ * check passes: the chat a tapped notification opens (Paul, 2026-12-24,
+ * #8982), so its message is on its way while the check runs. The phone's
+ * `readTappedChat` is the only caller that asks for this route by name; a
+ * channel opened any other way reads its parts on their own routes, which
+ * wait. The pick covers that one read, so a second route here is a new ask.
+ */
+const SENT_AHEAD_ROUTES: ReadonlySet<string> = new Set([
+  "/v1/channels/{id}/open",
 ]);
 
 type Hold = {
@@ -79,7 +92,15 @@ export function accessHold(): Promise<void> | null {
   return hold?.over ?? null;
 }
 
-/** What a request for `route` waits for, or null when it may go now. */
-export function accessHoldFor(route: string): Promise<void> | null {
-  return hold && !CHECK_ROUTES.has(route) ? hold.over : null;
+/**
+ * What a request for `route` waits for, or null when it may go now: asked
+ * before it is sent, and again before its answer is handed over.
+ */
+export function accessHoldFor(
+  route: string,
+  step: "send" | "answer" = "send",
+): Promise<void> | null {
+  if (!hold || CHECK_ROUTES.has(route)) return null;
+  if (step === "send" && SENT_AHEAD_ROUTES.has(route)) return null;
+  return hold.over;
 }

@@ -100,12 +100,12 @@ export interface FrappClientConfig {
   onFailedRequest?: (failure: FailedRequest) => void;
   /**
    * What a call to `route` waits for, or null when it may go now: asked
-   * before it is sent, and again before its answer is handed over. The apps
-   * hold everything but the access check's own reads while they draw a saved
-   * copy (`access-hold.ts` in `@repo/hooks`, #8691). A call that waits longer
-   * than its own limit fails as timed out.
+   * before it is sent (`send`), and again before its answer is handed over
+   * (`answer`). The apps hold everything but the access check's own reads
+   * while they draw a saved copy (`access-hold.ts` in `@repo/hooks`, #8691).
+   * A call that waits longer than its own limit fails as timed out.
    */
-  holdFor?: (route: string) => Promise<void> | null;
+  holdFor?: (route: string, step: "send" | "answer") => Promise<void> | null;
 }
 
 /** One failed call, as {@link FrappClientConfig.onFailedRequest} hears it. */
@@ -410,10 +410,10 @@ export const createFrappClient = (config: FrappClientConfig) => {
         });
       let result: CallResult;
       try {
-        const before = config.holdFor?.(route);
+        const before = config.holdFor?.(route, "send");
         if (before) await held(route, before);
         result = await call(...args);
-        const after = config.holdFor?.(route);
+        const after = config.holdFor?.(route, "answer");
         if (after) await held(route, after);
       } catch (error) {
         // openapi-fetch parses only a 2xx body without a guard (an error

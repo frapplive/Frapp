@@ -69,6 +69,8 @@ export function useThreadJump({
     messages: thread.messages,
     drawnIds,
     isLoading: !rootFailed && (thread.isLoading || thread.isReadingReplies),
+    // Its reads of the newest replies are `isReadingReplies`, waited for above.
+    isReloading: false,
     loadError: rootFailed || failed,
     hasOlder: thread.hasOlder,
     isLoadingOlder: thread.isLoadingOlder,

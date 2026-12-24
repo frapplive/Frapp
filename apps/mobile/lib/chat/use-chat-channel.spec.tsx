@@ -36,7 +36,11 @@ import {
 } from "@repo/hooks";
 import { NO_DRAFT_PICKS, type DraftPicks } from "@repo/validation";
 import { SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
-import { emptyCache, upsertOptimistic } from "@repo/chat-core/cache";
+import {
+  emptyCache,
+  mergeServerRows,
+  upsertOptimistic,
+} from "@repo/chat-core/cache";
 import {
   chatMessagesKey,
   normalizeRow,
@@ -199,6 +203,7 @@ vi.mock("./use-chat-runtime", () => ({
 }));
 
 import { dropAllStagedPhotos } from "./staged-photos";
+import { readTappedChat } from "./tapped-chat";
 import { useChatChannel } from "./use-chat-channel";
 
 type MockClient = { GET: ReturnType<typeof vi.fn> };
@@ -2676,6 +2681,90 @@ describe("the picks in a draft (#6844)", () => {
         PICKS,
       ),
     );
+  });
+});
+
+describe("a channel a tapped notification opened (#8982)", () => {
+  const open = (rows: RawChatMessage[]) => ({
+    data: { messages: rows, actions: [] },
+  });
+  /** Taps, then draws the channel while the tap's read is still out. */
+  function tapThenOpen(kept: RawChatMessage[] | null) {
+    const queryClient = newQueryClient();
+    if (kept) {
+      queryClient.setQueryData(
+        chatMessagesKey(CHANNEL),
+        mergeServerRows(emptyCache(), kept),
+        { updatedAt: Date.now() - 2 * 60 * 60_000 },
+      );
+    }
+    const answer = deferred<unknown>();
+    const GET = vi.fn((route: string) =>
+      route === "/v1/channels/{id}/open"
+        ? answer.promise
+        : Promise.resolve({ data: [], error: null }),
+    );
+    const client = createClient(GET);
+    readTappedChat(queryClient, client as never, {
+      channelId: CHANNEL,
+      messageId: "tapped",
+    });
+    const { result } = renderHook(() => useChatChannel(CHANNEL), {
+      wrapper: createWrapper(client, queryClient),
+    });
+    const reads = () =>
+      GET.mock.calls
+        .map(([route]) => route)
+        .filter((route) => /messages$|open$/.test(route));
+    return { result, answer, reads };
+  }
+
+  it.each([
+    ["with nothing kept", null],
+    [
+      "over a copy kept from hours ago",
+      [rawRow("kept", "2026-12-23T18:00:00Z")],
+    ],
+  ])(
+    "joins the tap's read, %s, and sends none of its own",
+    async (_when, kept) => {
+      const { result, answer, reads } = tapThenOpen(kept);
+      expect(result.current.isReloading).toBe(true);
+      await act(async () => {
+        answer.resolve(open([rawRow("tapped", "2026-12-24T03:00:00Z")]));
+        await answer.promise;
+      });
+      await waitFor(() =>
+        expect(result.current.messages.at(-1)?.id).toBe("tapped"),
+      );
+      expect(result.current.isReloading).toBe(false);
+      expect(result.current.isCatchingUp).toBe(false);
+      expect(reads()).toEqual(["/v1/channels/{id}/open"]);
+    },
+  );
+
+  it("reads for itself when the tap's read failed before it was up", async () => {
+    const queryClient = newQueryClient();
+    const GET = vi.fn(async (route: string) =>
+      route === "/v1/channels/{id}/open"
+        ? { error: { statusCode: 500, message: "no" } }
+        : { data: [rawRow("tapped", "2026-12-24T03:00:00Z")], error: null },
+    );
+    const client = createClient(GET);
+    readTappedChat(queryClient, client as never, {
+      channelId: CHANNEL,
+      messageId: "tapped",
+    });
+    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const { result } = renderHook(() => useChatChannel(CHANNEL), {
+      wrapper: createWrapper(client, queryClient),
+    });
+    await waitFor(() =>
+      expect(result.current.messages.map((each) => each.id)).toEqual([
+        "tapped",
+      ]),
+    );
+    expect(result.current.loadError).toBeNull();
   });
 });
 

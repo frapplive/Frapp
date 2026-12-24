@@ -59,9 +59,11 @@ import {
 } from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useActiveChapterId,
   useDecideEventExcuse,
+  useFrappClient,
   useMarkNotificationRead,
   useMeeting,
   useRegisterPushToken,
@@ -95,6 +97,7 @@ import {
   type PushChapterSwitch,
 } from "./push-chapter-switch";
 import { standAsideForTap } from "@/lib/chat/last-channel";
+import { readTappedChat } from "@/lib/chat/tapped-chat";
 import { useLaunchHold } from "@/lib/launch/launch-gate";
 import {
   clearStoredPushTokenRow,
@@ -132,7 +135,9 @@ import {
   pushChapterIdFrom,
   replaceablePathname,
   resolveNotificationTarget,
+  tappedChat,
 } from "./targets";
+import { endTapTiming, startTapTiming } from "./tap-timing";
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { openArrival } from "./open-arrival";
@@ -174,6 +179,8 @@ interface ChapterFlight {
 
 export function usePushRuntime(): void {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const apiClient = useFrappClient();
   // The focused screen's path, so a tap for a channel while one is open
   // replaces it rather than stacking a second (`openArrival`). A thread
   // reply's tap opens its channel the same way, then the thread over it
@@ -222,6 +229,9 @@ export function usePushRuntime(): void {
     chapterId: string | null;
     chapterSwitch: ChapterSwitch;
     seq: number;
+    /** When the app was handed the tap, and whether it started the app. */
+    tappedAt: number;
+    launchedApp: boolean;
   } | null>(null);
   // The held tap's `seq`, so a switch that answers after a newer tap (or a
   // sign-out) replaced it changes nothing.
@@ -299,31 +309,36 @@ export function usePushRuntime(): void {
     status,
   ]);
 
-  const handleResponse = useCallback((response: PushNotificationResponse) => {
-    // A tap decides where the member goes, so the launch jump to the last
-    // channel stands aside (`lib/chat/last-channel.ts`).
-    standAsideForTap();
-    const data = response.notification.request.content.data;
-    const identifier = response.notification.request.identifier;
-    const decision = excuseDecisionFrom(response);
-    if (decision) {
-      // The launch read and the listener can both hand over the same press.
-      // The repeat changes nothing: the first already holds the decision
-      // and the event to open, and overwriting it with a copy would erase
-      // the decision while the session is still restoring.
-      if (!claimActionPress(identifier)) return;
-      // Android leaves the push in the tray after an action press.
-      void clearLocalNotification(identifier);
-    }
-    setPendingTap({
-      target: resolveNotificationTarget(data),
-      notificationId: notificationIdFrom(data),
-      decision,
-      chapterId: pushChapterIdFrom(data),
-      chapterSwitch: "none",
-      seq: ++tapSequence,
-    });
-  }, []);
+  const handleResponse = useCallback(
+    (response: PushNotificationResponse, launchedApp = false) => {
+      // A tap decides where the member goes, so the launch jump to the last
+      // channel stands aside (`lib/chat/last-channel.ts`).
+      standAsideForTap();
+      const data = response.notification.request.content.data;
+      const identifier = response.notification.request.identifier;
+      const decision = excuseDecisionFrom(response);
+      if (decision) {
+        // The launch read and the listener can both hand over the same press.
+        // The repeat changes nothing: the first already holds the decision
+        // and the event to open, and overwriting it with a copy would erase
+        // the decision while the session is still restoring.
+        if (!claimActionPress(identifier)) return;
+        // Android leaves the push in the tray after an action press.
+        void clearLocalNotification(identifier);
+      }
+      setPendingTap({
+        target: resolveNotificationTarget(data),
+        notificationId: notificationIdFrom(data),
+        decision,
+        chapterId: pushChapterIdFrom(data),
+        chapterSwitch: "none",
+        seq: ++tapSequence,
+        tappedAt: Date.now(),
+        launchedApp,
+      });
+    },
+    [],
+  );
 
   // Foreground presentation, once per process. Without a handler the OS hides
   // notifications while the app is open, which reads as "push is broken" to
@@ -356,13 +371,15 @@ export function usePushRuntime(): void {
     const response = takeLastNotificationResponse();
     if (response) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- cold-start notification tap; takeLastNotificationResponse is a one-shot external event
-      handleResponse(response);
+      handleResponse(response, true);
     }
   }, [handleResponse]);
 
   // Taps while the app is already running.
   useEffect(() => {
-    const subscription = addNotificationResponseListener(handleResponse);
+    const subscription = addNotificationResponseListener((response) =>
+      handleResponse(response),
+    );
     return () => subscription?.remove();
   }, [handleResponse]);
 
@@ -455,6 +472,20 @@ export function usePushRuntime(): void {
     if (tapMinutesWaiting) return;
 
     setPendingTap(null);
+    // Ahead of everything else the tap sends: its message is what the member
+    // is waiting for.
+    const chat = tappedChat(target);
+    if (chat) {
+      const heldBefore = readTappedChat(queryClient, apiClient, chat);
+      if (chat.messageId) {
+        startTapTiming({
+          messageId: chat.messageId,
+          tappedAt: pendingTap.tappedAt,
+          heldBefore,
+          launchedApp: pendingTap.launchedApp,
+        });
+      }
+    }
     if (notificationId) markReadRef.current.mutate(notificationId);
     // The press decides, and the event opens below either way, so the
     // officer sees the decision land (the write refreshes the event's
@@ -511,6 +542,8 @@ export function usePushRuntime(): void {
     tapMinutesWaiting,
     tapMinutes.data,
     router,
+    queryClient,
+    apiClient,
   ]);
 
   const tokenLifecycleDeps = {
@@ -605,6 +638,7 @@ export function usePushRuntime(): void {
     // answer differs from the one last sent, so an ordinary app switch posts
     // nothing.
     const appState = AppState.addEventListener("change", (next) => {
+      if (next === "background") endTapTiming("left");
       if (next !== "active") return;
       void readNotificationsEnabled().then((enabled) => {
         if (shouldReportOnForeground(enabled)) reregister();

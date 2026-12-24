@@ -78,6 +78,11 @@ export function useMessageJump(input: {
   /** The messages the timeline draws a row for. */
   drawnIds: ReadonlySet<string>;
   isLoading: boolean;
+  /**
+   * The newest page is being read. A target that isn't loaded may be on it,
+   * so the read for what is newer waits for it rather than go out beside it.
+   */
+  isReloading: boolean;
   loadError: boolean;
   hasOlder: boolean;
   isLoadingOlder: boolean;
@@ -139,7 +144,7 @@ export function useMessageJump(input: {
   const id = jump?.id ?? null;
   const pages = jump?.seek.pages ?? 0;
   const caughtUp = jump?.seek.caughtUp ?? false;
-  const { isLoadingOlder } = input;
+  const { isLoadingOlder, isReloading } = input;
 
   // One read at a time per jump: the forward read, then one older page
   // after another. `pages` and `caughtUp` are what a read hands back, so
@@ -152,7 +157,8 @@ export function useMessageJump(input: {
     if (key === null || (kind !== "forward" && kind !== "older")) return;
     if (reads.current.key !== key) reads.current = { key, reading: false };
     const mine = reads.current;
-    if (mine.reading || (kind === "older" && isLoadingOlder)) return;
+    if (mine.reading || (kind === "older" ? isLoadingOlder : isReloading))
+      return;
     mine.reading = true;
     const settle = (result: unknown) => {
       mine.reading = false;
@@ -175,7 +181,16 @@ export function useMessageJump(input: {
     void (kind === "forward" ? loadNewer() : loadOlder()).then(settle, () =>
       settle(null),
     );
-  }, [key, kind, pages, caughtUp, isLoadingOlder, loadNewer, loadOlder]);
+  }, [
+    key,
+    kind,
+    pages,
+    caughtUp,
+    isLoadingOlder,
+    isReloading,
+    loadNewer,
+    loadOlder,
+  ]);
 
   // Reached: the timeline scrolls to the row and lights it
   // (`Timeline`'s `landing`), and after a moment the jump is over.

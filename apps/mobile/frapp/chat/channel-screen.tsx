@@ -89,6 +89,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { asRoute } from "@/lib/href";
+import { useTapTiming } from "@/lib/notifications/tap-timing";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
   albumPath,
@@ -779,6 +780,7 @@ function Conversation({
     [onMessageSettled],
   );
   const jumping = useMessageJump({ ...jump, named: messageId, consumeNamed });
+  useTapTiming(messageId, jumping);
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;

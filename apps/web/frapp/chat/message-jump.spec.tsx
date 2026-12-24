@@ -34,6 +34,7 @@ describe("useMessageJump on web", () => {
         messages,
         drawnIds: new Set(["m1", "m2"]),
         isLoading: false,
+        isReloading: false,
         loadError: false,
         hasOlder: true,
         isLoadingOlder: false,
