@@ -33,8 +33,8 @@ type Run<Own> = {
   /**
    * Never rejects. Tells `onProgress` how much has gone up as it goes, and
    * `draw` what it learned of the file on the way (a video's poster).
-   * `signal` aborts when the file is removed or everything is dropped, so a
-   * link still waiting out the upload limit stops asking (#8530).
+   * `signal` aborts when the file is removed or everything is dropped, which
+   * stops its link's wait (#8530) and its PUT.
    */
   upload: (
     onProgress: (sent: number) => void,
@@ -202,9 +202,8 @@ export function stagedUploads<Own>({
 
   /**
    * Drops a job so a queued one never starts, and stops one on its way
-   * (#8530). Its slot goes to the next at once: a PUT under way isn't stopped,
-   * and one that never answers must not hold the slot for as long as the app
-   * runs.
+   * (#8530, #8543). Its slot goes to the next at once: one that never answers
+   * must not hold it for as long as the app runs.
    */
   const dropJob = (key: string): void => {
     const job = jobs.get(key);

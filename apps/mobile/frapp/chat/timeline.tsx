@@ -15,8 +15,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import type { ThreadRow } from "@repo/chat-core/blocks";
@@ -207,18 +205,11 @@ export function Timeline({
   // The day of the messages at the top of the screen, floating over them
   // once that day's own line has scrolled away (#6325, #7870).
   const floatingDay = useFloatingDay(rows, channelId);
-  // It shows only while the list moves: at rest it lay over the message
+  // It shows only while the reader scrolls: at rest it lay over the message
   // under it (#9021). A New pill pointing up keeps its place under the day
   // either way, so it never moves from under a press.
   const dayNamed = Boolean(floatingDay.label) && !dayHidden;
-  const { moving, moved } = useListMoving(channelId);
-  const onScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      // The list following its newest message is not the reader moving it.
-      if (event.nativeEvent.contentOffset.y > FOLLOW_ARRIVALS_WITHIN) moved();
-    },
-    [moved],
-  );
+  const { moving, take, letGo: letGoOfList, moved } = useListMoving(channelId);
   // Drawn, never stored: no message row is written for a move-in. Placed by
   // the oldest-first index, as web's timeline places them.
   const tiles = useMemo(
@@ -560,11 +551,17 @@ export function Timeline({
   const keyboardDrag = useKeyboardDrag();
   const { onScrollBeginDrag: keyboardDragBegins } = keyboardDrag;
   const onScrollBeginDrag = useCallback(() => {
+    take();
     keyboardDragBegins();
     letGo();
     userScrolled();
     placeScrollBeginDrag();
-  }, [keyboardDragBegins, letGo, userScrolled, placeScrollBeginDrag]);
+  }, [take, keyboardDragBegins, letGo, userScrolled, placeScrollBeginDrag]);
+  const { onScrollEndDrag: keyboardDragEnds } = keyboardDrag;
+  const onScrollEndDrag = useCallback(() => {
+    letGoOfList();
+    keyboardDragEnds();
+  }, [letGoOfList, keyboardDragEnds]);
 
   const onEndReached = useCallback(() => {
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
@@ -638,9 +635,9 @@ export function Timeline({
             }}
             onEndReached={onEndReached}
             onEndReachedThreshold={0.5}
-            onScroll={onScroll}
+            onScroll={moved}
             onScrollBeginDrag={onScrollBeginDrag}
-            onScrollEndDrag={keyboardDrag.onScrollEndDrag}
+            onScrollEndDrag={onScrollEndDrag}
             onScrollToIndexFailed={onScrollToIndexFailed}
             maintainVisibleContentPosition={MAINTAIN_POSITION}
             viewabilityConfigCallbackPairs={viewabilityPairs}

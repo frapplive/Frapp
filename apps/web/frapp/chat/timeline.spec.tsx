@@ -354,7 +354,8 @@ describe("the floating day (#9021)", () => {
     });
     const line = list.querySelector<HTMLElement>("[data-day-line]")!;
     line.getBoundingClientRect = () => box(-40, 30);
-    return (top: number) => {
+    return (top: number, how?: "wheel") => {
+      if (how) fireEvent.wheel(list);
       list.scrollTop = top;
       fireEvent.scroll(list);
       act(() => vi.advanceTimersByTime(20));
@@ -369,7 +370,7 @@ describe("the floating day (#9021)", () => {
 
   it("shows while the list moves, and goes once it is at rest", () => {
     const scrollTo = scrolledPastItsDay();
-    scrollTo(700);
+    scrollTo(700, "wheel");
     expect(day()?.textContent).toBe(
       dayDividerLabel(message("a", "10:00").created_at),
     );
@@ -378,9 +379,9 @@ describe("the floating day (#9021)", () => {
     expect(day()?.getAttribute("data-shown")).toBe("false");
   });
 
-  it("stays away as the list follows its newest message", () => {
+  it("stays away while the list moves by itself, as it does on opening", () => {
     const scrollTo = scrolledPastItsDay();
-    scrollTo(1600);
+    scrollTo(700);
     expect(day()?.getAttribute("data-shown")).toBe("false");
   });
 });

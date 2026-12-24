@@ -4137,11 +4137,15 @@ describe("a channel on the phone", () => {
         pairs[2]!.onViewableItemsChanged({ viewableItems: shown(whole) });
       });
     };
-    /** The member's scroll, this far up from the newest message. */
-    const scroll = (y: number) => {
-      const list = tree!.root.find((node) => node.props.inverted === true);
-      act(() => list.props.onScroll({ nativeEvent: { contentOffset: { y } } }));
-    };
+    const list = () =>
+      tree!.root.find((node) => node.props.inverted === true).props;
+    /** The member's drag, then the list's own moves after it. */
+    const drag = () =>
+      act(() => {
+        list().onScrollBeginDrag();
+        list().onScroll();
+        list().onScrollEndDrag();
+      });
     const floating = () =>
       tree!.root.findAll((node) => node.props.testID === "floating-day");
     const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
@@ -4155,12 +4159,11 @@ describe("a channel on the phone", () => {
       vi.useFakeTimers();
       const [first] = state.chat.messages as ChatMessage[];
       report([first!], []);
-      // At rest it would lie over the message under it (#9021), and the list
-      // following its newest message is no scroll of the member's.
+      // At rest it would lie over the message under it (#9021), and a list
+      // making room for a new message is no scroll of the member's.
+      act(() => list().onScroll());
       expect(floating()).toHaveLength(0);
-      scroll(40);
-      expect(floating()).toHaveLength(0);
-      scroll(400);
+      drag();
       expect(floating()).toHaveLength(1);
       expect(screenText({ root: floating()[0]! } as never)).toBe(DAY);
       act(() => {
@@ -4173,7 +4176,7 @@ describe("a channel on the phone", () => {
       await draw();
       const [first] = state.chat.messages as ChatMessage[];
       report([first!], [first!]);
-      scroll(400);
+      drag();
       expect(floating()).toHaveLength(0);
     });
 
@@ -4190,7 +4193,7 @@ describe("a channel on the phone", () => {
       await draw();
       const [first] = state.chat.messages as ChatMessage[];
       report([first!], []);
-      scroll(400);
+      drag();
       expect(floating()).toHaveLength(0);
     });
   });

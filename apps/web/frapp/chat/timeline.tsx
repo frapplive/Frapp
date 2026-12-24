@@ -146,11 +146,11 @@ export function Timeline({
   // The day of the messages at the top, floating over them once that day's
   // own line has scrolled away (#6325, #7870).
   const floatingDay = useFloatingDay(rows);
-  // It shows only while the list moves: at rest it lay over the time of the
-  // message under it (#9021). A New pill pointing up keeps its place under
+  // It shows only while the reader scrolls: at rest it lay over the time of
+  // the message under it (#9021). A New pill pointing up keeps its place under
   // the day either way, so it never moves from under a press.
   const dayNamed = Boolean(floatingDay.label) && !dayHidden;
-  const { moving, moved } = useListMoving(channelId ?? null);
+  const { moving, take, letGo, moved } = useListMoving(channelId ?? null);
   const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
   const scrollerRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -303,6 +303,15 @@ export function Timeline({
     holdLanding: jumping,
   });
   const { reportRange, userScrolled } = unread;
+  // A wheel turn or a key has no end to hear: the list rests by itself.
+  const byHand = useCallback(() => {
+    take();
+    letGo();
+  }, [take, letGo]);
+  const onUserScroll = useCallback(() => {
+    userScrolled();
+    byHand();
+  }, [userScrolled, byHand]);
 
   // Where the reader is, for holding it when older rows land above.
   const before = useRef<{ first: string | null; height: number; top: number }>({
@@ -367,8 +376,7 @@ export function Timeline({
     before.current.height = node.scrollHeight;
     before.current.top = node.scrollTop;
     setAwayFromBottom(!newest.isThere());
-    // The list following its newest message is not the reader moving it.
-    if (!newest.isThere()) moved();
+    moved();
     if (
       node.scrollTop < LOAD_OLDER_WITHIN &&
       hasOlder &&
@@ -475,9 +483,14 @@ export function Timeline({
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        onWheel={userScrolled}
-        onTouchMove={userScrolled}
-        onKeyDown={userScrolled}
+        onWheel={onUserScroll}
+        onTouchMove={onUserScroll}
+        onKeyDown={onUserScroll}
+        // The scrollbar's drag sends none of those: its press is the
+        // scroller's own, not a row's.
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) byHand();
+        }}
         className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad"
       >
         <div
