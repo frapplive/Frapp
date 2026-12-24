@@ -165,7 +165,7 @@ export class Director {
       flood: view.place === "through" ? USED_TO_IT : 0,
     });
     this.furnish(null, view, true);
-    state.blank = state.name.length ? 0 : 1;
+    state.blank = state.name.length || state.dash ? 0 : 1;
   }
 
   /** The code was right, or Apple or Google said yes: the door opens. */

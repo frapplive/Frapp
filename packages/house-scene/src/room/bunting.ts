@@ -34,9 +34,9 @@ const flagShape = (size: number): Path2D => {
   );
 };
 
-/** How far the empty name has faded in or out. */
+/** How far the empty name has faded in or out. Someone on their way through to the app has none to give. */
 export function fadeBlank({ stage, state }: Parts, empty: boolean): number {
-  const to = empty ? 1 : 0;
+  const to = empty && !state.dash ? 1 : 0;
   state.blank = lerp(state.blank, to, closing(stage.elapsed, 7));
   return state.blank;
 }
