@@ -1,0 +1,48 @@
+# Throwaway, never merged: a member opens a channel and types, and the app stops for three seconds as the keyboard opens. Shot, not asserted.
+appId: live.frapp.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Continue with email"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "Continue with email"
+- extendedWaitUntil:
+    visible: "What's your email\\?"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 60-email-after-the-stall
+- runFlow: { file: type.yaml, env: { WORDS: "rusty.film@example.com" } }
+- runFlow: next-key.yaml
+- waitForAnimationToEnd:
+    timeout: 9000
+- inputText: "222222"
+- extendedWaitUntil:
+    visible: "Up next"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 9000
+- tapOn: "general.*"
+- extendedWaitUntil:
+    visible: "Message # general"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 64-chat
+- tapOn: "Message # general"
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 65-chat-after-the-stall
+- inputText: "h"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 66-chat-one-letter
+- inputText: "ello"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 67-chat-typed

@@ -1,0 +1,145 @@
+# Throwaway, never merged: every way from a step that is typed in to one that isn't, with the keyboard up.
+appId: live.frapp.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Continue with email"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "Continue with email"
+- extendedWaitUntil:
+    visible: "What's your email\\?"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: { file: back.yaml }
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 70-back-at-the-ways
+- tapOn:
+    text: "Continue with email"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: { file: type.yaml, env: { WORDS: "casey.film@example.com" } }
+- tapOn: "Send code"
+- extendedWaitUntil:
+    visible: "Check your email"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- inputText: "111111"
+- extendedWaitUntil:
+    visible: "Wrong or expired code.*"
+    timeout: 30000
+- inputText: "222222"
+- extendedWaitUntil:
+    visible: "Find your chapter"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "I have an invite link"
+- waitForAnimationToEnd:
+    timeout: 4000
+- inputText: "app.frapp.live/join?token=film0000000000000000000000000000"
+- tapOn: "Open"
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 71-link-opened
+- tapOn: "Find another chapter"
+- extendedWaitUntil:
+    visible: "Organization, chapter or school"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 72-back-from-the-invite
+- tapOn: "Organization, chapter or school"
+- waitForAnimationToEnd:
+    timeout: 4000
+- inputText: "Zeta Beta Zeta"
+- extendedWaitUntil:
+    visible: "Add \"Zeta Beta Zeta\""
+    timeout: 20000
+- tapOn: "Add \"Zeta Beta Zeta\""
+- waitForAnimationToEnd:
+    timeout: 4000
+- runFlow: { file: back.yaml }
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 73-back-to-the-search
+- runFlow:
+    when:
+      visible: "Add \"Zeta Beta Zeta\""
+    commands:
+      - tapOn: "Add \"Zeta Beta Zeta\""
+      - waitForAnimationToEnd:
+          timeout: 4000
+- tapOn: "Next"
+- waitForAnimationToEnd:
+    timeout: 4000
+- inputText: "Epsilon Chi"
+- tapOn: "Next"
+- waitForAnimationToEnd:
+    timeout: 4000
+- inputText: "cyprus"
+- extendedWaitUntil:
+    visible: "Cyprus-Rhodes University, CRU"
+    timeout: 20000
+- tapOn: "Cyprus-Rhodes University, CRU"
+- extendedWaitUntil:
+    visible: "What kind of organization\\?"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 74-kind
+- tapOn: "Sorority"
+- extendedWaitUntil:
+    visible: "Chapter color"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: "Continue"
+- extendedWaitUntil:
+    visible: "Your name"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 4000
+- runFlow: { file: tap-field.yaml, env: { FIELD: "First name" } }
+- waitForAnimationToEnd:
+    timeout: 4000
+- inputText: "Casey"
+- runFlow: next-key.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- inputText: "Cartwright"
+- runFlow: { file: back.yaml }
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 75-back-at-the-color
+- tapOn:
+    text: "Continue"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 76-name-again
+- tapOn: "Casey"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 77-name-keyboard-up
+- tapOn: "Set up Zeta.Beta.Zeta"
+- extendedWaitUntil:
+    visible: "3 channels"
+    timeout: 30000
+    optional: true
+- takeScreenshot: 78-setting-up
+- extendedWaitUntil:
+    visible: "Zeta.Beta.Zeta is ready"
+    timeout: 60000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 79-ready

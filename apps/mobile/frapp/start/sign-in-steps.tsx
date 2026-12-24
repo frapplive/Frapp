@@ -110,7 +110,7 @@ export function SignInSteps({
       back={stage === "ways" ? back : () => flow.back?.()}
     >
       {says ? <Says stays title={says.title} line={says.line} /> : first}
-      <FieldRelay at={stage}>
+      <FieldRelay at={stage} typed={stage !== "ways"}>
         {(at) =>
           at === "ways" ? (
             <WaysIn flow={flow} />

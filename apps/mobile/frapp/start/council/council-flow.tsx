@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { Keyboard } from "react-native";
 import { useRouter } from "expo-router";
 import {
   type CouncilCalls,
@@ -47,7 +46,6 @@ const TYPED: readonly CouncilStep[] = [
   "school",
   "code",
   "council-name",
-  "you",
 ];
 
 /**
@@ -103,9 +101,6 @@ export function CouncilFlow() {
     if (status === "unauthenticated") router.replace(SIGN_IN_FLOW_PATH);
   }, [status, router]);
   const { step, title, failure, back } = flow;
-  useEffect(() => {
-    if (!TYPED.includes(step)) Keyboard.dismiss();
-  }, [step]);
 
   // No Back is drawn on these two, so Android's own is answered here: held
   // while the council is being made, and into it once it is there.
@@ -152,7 +147,7 @@ export function CouncilFlow() {
               stays={step === "code"}
             />
           ) : null}
-          <FieldRelay at={step}>
+          <FieldRelay at={step} typed={TYPED.includes(step)}>
             {(at) => <Asked at={at as CouncilStep} flow={flow} />}
           </FieldRelay>
         </>

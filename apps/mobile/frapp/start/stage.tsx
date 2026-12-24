@@ -145,6 +145,10 @@ export function Stage({
   useEffect(() => {
     if (away.words) Keyboard.dismiss();
   }, [away.words]);
+  // A field that is taken away while it is typed in leaves Android's keyboard
+  // up, with nothing to type in: React Native means to let go of it as it goes,
+  // and no longer knows it for a field by then. This runs before that.
+  useLayoutEffect(() => () => Keyboard.dismiss(), []);
 
   useBackToClose(back !== null, back ?? STAY);
 
@@ -345,12 +349,17 @@ function SteppingAside({
  * Fields that follow each other with the keyboard up: the last one stays, out
  * of sight, until the next has taken the keyboard from it, so the keyboard
  * never goes down between two steps. The next one takes it with `autoFocus`.
+ * A step with nothing to type in puts it away, while the field is still there
+ * to let go of it.
  */
 export function FieldRelay({
   at,
+  typed,
   children,
 }: {
   at: string;
+  /** Whether this step has a field, which takes the keyboard. */
+  typed: boolean;
   children: (at: string) => ReactNode;
 }) {
   const [{ now, last }, setRunning] = useState({
@@ -366,11 +375,17 @@ export function FieldRelay({
     );
     return () => clearTimeout(timer);
   }, [last]);
+  useEffect(() => {
+    if (!typed) Keyboard.dismiss();
+  }, [at, typed]);
   return [last, at]
     .filter((step) => step !== null)
     .map((step) => (
       <View
         key={step}
+        // Android would draw it without this view, then put the field in it as
+        // it leaves, and a field that is moved loses the keyboard.
+        collapsable={false}
         style={step === at ? styles.aside : styles.leaving}
         pointerEvents={step === at ? "box-none" : "none"}
         accessibilityElementsHidden={step !== at}
