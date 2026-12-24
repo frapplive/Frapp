@@ -1149,7 +1149,7 @@ describe("SHA validation runs before the production environment (run 34234768094
     assert.equal(callerJob("app-review-seed").keys.get("needs"), "[validate, approve, deploy, release, mobile-plan]");
     // The environment's secrets without a deployment record, which Console
     // Health would read as the commit production runs.
-    for (const job of ["approve", "app-review-seed"]) assert.equal(callerJob(job).keys.get("environment").get("deployment"), "false", job);
+    for (const job of ["approve", "app-review-seed", "lake"]) assert.equal(callerJob(job).keys.get("environment").get("deployment"), "false", job);
     const shared = workflowJobs(SHARED);
     assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
     assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");
@@ -1180,6 +1180,7 @@ describe("SHA validation runs before the production environment (run 34234768094
       "backfill-moved-ai-text.yml backfill",
       "deploy-production.yml app-review-seed",
       "deploy-production.yml desktop",
+      "deploy-production.yml lake",
       "desktop-release.yml point",
       "desktop-release.yml publish",
       "promote.yml desktop",
@@ -1214,6 +1215,7 @@ describe("SHA validation runs before the production environment (run 34234768094
       ["backfill-moved-ai-text.yml", "backfill"],
       ["deploy-production.yml", "app-review-seed"],
       ["deploy-production.yml", "desktop"],
+      ["deploy-production.yml", "lake"],
       ["desktop-release.yml", "point"],
       ["desktop-release.yml", "publish"],
       ["promote.yml", "desktop"],
@@ -1253,9 +1255,22 @@ describe("SHA validation runs before the production environment (run 34234768094
     assert.deepEqual([point("success"), point("failure"), point("skipped")], [true, false, false]);
   });
 
-  it("the desktop app follows a live full deploy only", () => {
-    const runs = (result, dry_run_only, scope) => evaluate(callerJob("desktop").if, { needs: { deploy: { result } }, inputs: { dry_run_only, scope } });
-    assert.deepEqual([runs("success", false, "full"), runs("failure", false, "full"), runs("success", true, "full"), runs("success", false, "migrations-only")], [true, false, false, false]);
+  it("the desktop app and the lake's SQL follow a live full deploy only, and nothing that ships waits for the lake", () => {
+    for (const job of ["desktop", "lake"]) {
+      const runs = (result, dry_run_only, scope) => evaluate(callerJob(job).if, { needs: { deploy: { result } }, inputs: { dry_run_only, scope } });
+      assert.deepEqual([runs("success", false, "full"), runs("failure", false, "full"), runs("success", true, "full"), runs("success", false, "migrations-only")], [true, false, false, false], job);
+    }
+    // `next-deploy` waits for every job, and runs however each one ended.
+    const waits = workflowJobs(CALLER).filter((job) => /\blake\b/.test(String(job.keys.get("needs")))).map((job) => job.jobId);
+    assert.deepEqual(waits, ["lake-outcome", "next-deploy"]);
+  });
+
+  it("the lake gets the shipped commit's SQL, and not this branch's", () => {
+    const steps = workflowSteps(CALLER).filter((step) => step.jobId === "lake");
+    const bodyOf = (name) => steps.find((step) => step.name === name).body;
+    assert.match(bodyOf("Check out the shipped commit"), /ref: \$\{\{ needs\.validate\.outputs\.sha \}\}\n\s+path: shipped\n/);
+    assert.match(bodyOf("Check and replace the hourly job"), /TREE: shipped\n/);
+    assert.equal(callerJob("lake").keys.get("permissions").get("id-token"), "write", "without it the job can't sign in to Google");
   });
 });
 

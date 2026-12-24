@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +26,7 @@ case "$*" in
   *"sinks describe"*"writerIdentity"*) echo "serviceAccount:service-1@gcp-sa-logging.iam.gserviceaccount.com" ;;
   *"sinks describe"*|*"metrics describe"*|*"service-accounts describe"*) [ -n "$STUB_EXISTS" ] ;;
   *"policies list"*) [ -z "$STUB_EXISTS" ] || echo projects/x/alertPolicies/9 ;;
-  *"policies create"*) for a in "$@"; do case "$a" in --policy-from-file=*) cp "\${a#*=}" "$CALLS.policy" ;; esac; done ;;
+  *"policies create"*) for a in "$@"; do case "$a" in --policy-from-file=*) cp "\${a#*=}" "$CALLS.\${a##*/}" ;; esac; done ;;
   *"billing projects describe"*) echo billingAccounts/AAA-BBB ;;
   *"budgets list"*) [ -z "$STUB_LIST_FAILS" ] || exit 1; [ -z "$STUB_EXISTS" ] || echo billingAccounts/AAA-BBB/budgets/1 ;;
   *"containers[0].image"*) echo us-docker.pkg.dev/x/frapp-api:abc ;;
@@ -37,7 +37,7 @@ esac
 const BQ = `#!/usr/bin/env bash
 printf '%s\\n' "bq $*" >> "$CALLS"
 case "$*" in
-  *"ls --transfer_config"*) [ -z "$STUB_LIST_FAILS" ] || { echo "backendError"; exit 1; }; [ -z "$STUB_EXISTS" ] || echo '[{"displayName":"Frapp lake, hourly","name":"${SCHEDULE}"}]' ;;
+  *"ls --transfer_config"*) [ -z "$STUB_LIST_FAILS" ] || { echo "backendError"; exit 1; }; [ -z "$STUB_EXISTS" ] && ! grep -q "bq .*mk --transfer_config" "$CALLS" || echo '[{"displayName":"Frapp lake, hourly","name":"${SCHEDULE}"}]' ;;
   *"ls --transfer_run"*) [ -n "$STUB_NO_RUNS" ] || echo '[{"runTime":"2026-01-01","state":"FAILED"},{"runTime":"2026-01-02","state":"SUCCEEDED"}]' ;;
   *"show --dataset"*)
     if [ -z "$STUB_EXISTS" ]; then echo '{"access":[{"role":"READER","specialGroup":"projectReaders"},{"role":"WRITER","specialGroup":"projectWriters"},{"role":"OWNER","specialGroup":"projectOwners"}]}'
@@ -59,13 +59,11 @@ function run(script, { args = ["production", "prod-123"], ...stub } = {}) {
     }
     const env = { ...process.env, PATH: `${dir}:${process.env.PATH}`, CALLS: calls, STUB_CHANNEL: "projects/x/notificationChannels/1", ...stub };
     const res = spawnSync("bash", [join(GCP, script), ...args], { encoding: "utf8", env });
-    let policy = null;
-    try {
-      policy = JSON.parse(readFileSync(`${calls}.policy`, "utf8"));
-    } catch {
-      // The run made none.
-    }
-    return { status: res.status, stdout: res.stdout, stderr: res.stderr, calls: readFileSync(calls, "utf8"), policy };
+    // Each alert policy it created, by the name of its file.
+    const policies = Object.fromEntries(
+      readdirSync(dir).filter((file) => file.endsWith(".json")).map((file) => [file.split(".").at(-2), JSON.parse(readFileSync(join(dir, file), "utf8"))]),
+    );
+    return { status: res.status, stdout: res.stdout, stderr: res.stderr, calls: readFileSync(calls, "utf8"), policies };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -109,13 +107,25 @@ test("lake.sh gives each account only what it needs, and no one but the hourly j
   assert.match(r.calls, /mk --transfer_config .*--service_account_name=lake-job@prod-123\./);
 });
 
-test("lake.sh emails when the API's records stop, and a missing count is a stop", () => {
-  const { policy } = run("lake.sh");
-  assert.deepEqual(policy.notificationChannels, ["projects/x/notificationChannels/1"]);
-  const condition = policy.conditions[0].conditionThreshold;
-  assert.equal(condition.comparison, "COMPARISON_LT");
-  assert.equal(condition.evaluationMissingData, "EVALUATION_MISSING_DATA_ACTIVE");
-  assert.notEqual(condition.duration, "0s", "Google ignores the missing-data rule without a duration");
+test("lake.sh emails when the API's records or the hourly job stop, and a missing count is a stop", () => {
+  const { policies } = run("lake.sh");
+  assert.deepEqual(Object.keys(policies).sort(), ["silent", "stuck"]);
+  for (const policy of Object.values(policies)) {
+    assert.deepEqual(policy.notificationChannels, ["projects/x/notificationChannels/1"]);
+    const condition = policy.conditions[0].conditionThreshold;
+    assert.equal(condition.comparison, "COMPARISON_LT");
+    assert.equal(condition.evaluationMissingData, "EVALUATION_MISSING_DATA_ACTIVE");
+    assert.notEqual(condition.duration, "0s", "Google ignores the missing-data rule without a duration");
+  }
+  // This job's runs and no other's, and only the ones that worked.
+  assert.match(policies.stuck.conditions[0].conditionThreshold.filter, /config_id="abc" AND metric\.label\.completion_state=monitoring\.regex\.full_match\("\(\?i\)succeeded"\)$/);
+});
+
+test("lake.sh starts the hourly job in a few minutes, and never on the hour", () => {
+  const [, start] = run("lake.sh").calls.match(/--schedule_start_time=(\S+)/);
+  assert.match(start, /^\d{4}-\d\d-\d\dT\d\d:\d7:00Z$/);
+  const minutes = (Date.parse(start) - Date.now()) / 60_000;
+  assert.ok(minutes > 1 && minutes <= 12, `${minutes} minutes from now`);
 });
 
 test("lake.sh run again updates, and makes no second schedule, sink, alert or budget", () => {

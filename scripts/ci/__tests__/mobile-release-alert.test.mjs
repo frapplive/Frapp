@@ -229,9 +229,9 @@ test("each workflow's alert job names its config and needs every job the config 
   }
 });
 
-// The desktop alerts (#6409) read the jobs their workflow's alert job needs:
+// These alerts read the jobs their workflow's alert job needs:
 // a job the config names that the workflow lacks would always read skipped.
-test("the desktop alert configs name the jobs their workflows' alert jobs wait on", async () => {
+test("the desktop and lake alert configs name the jobs their workflows' alert jobs wait on", async () => {
   const { ALERT_CONFIGS } = await import("../mobile-release-alert.mjs");
   const needsOf = (file, job) => {
     const text = readFileSync(join(ROOT, ".github/workflows", file), "utf8");
@@ -241,10 +241,23 @@ test("the desktop alert configs name the jobs their workflows' alert jobs wait o
   const release = ALERT_CONFIGS["desktop-release"];
   assert.deepEqual(Object.keys(release.jobs), needsOf("desktop-release.yml", "alert"));
   assert.match(readFileSync(join(ROOT, ".github/workflows/desktop-release.yml"), "utf8"), /ALERT_CONFIG: desktop-release$/m);
-  const production = ALERT_CONFIGS["production-desktop"];
-  assert.deepEqual(Object.keys(production.jobs), needsOf("deploy-production.yml", "desktop-outcome").filter((job) => job !== "validate"));
-  assert.match(readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8"), /ALERT_CONFIG: production-desktop$/m);
-  assert.notEqual(release.alert.title, production.alert.title);
+  const text = readFileSync(join(ROOT, ".github/workflows/deploy-production.yml"), "utf8");
+  for (const job of ["desktop", "lake"]) {
+    const production = ALERT_CONFIGS[`production-${job}`];
+    assert.deepEqual(Object.keys(production.jobs), needsOf("deploy-production.yml", `${job}-outcome`).filter((need) => need !== "validate"));
+    const block = text.slice(text.indexOf(`\n  ${job}-outcome:\n`)).split(/\n {2}[\w-]+:\n/)[1];
+    assert.match(block, new RegExp(`ALERT_CONFIG: production-${job}$`, "m"));
+    assert.match(block, /issues: write/);
+  }
+});
+
+test("a lake that wasn't updated says so, and not that the app failed", () => {
+  const config = ALERT_CONFIGS["production-lake"];
+  const failed = classify(config, needsOf({ validate: "success", lake: "failure" }), "auto");
+  assert.equal(failed.verdict, "failed");
+  assert.match(buildIssueBody(config, failed), /^A \*\*Deploy production\*\* run failed to release the lake's SQL \(/);
+  assert.match(buildIssueBody(PRODUCTION_MOBILE_CONFIG, failed), /run failed to release the app \(/);
+  assert.equal(classify(config, needsOf({ validate: "success", lake: "success" }), "auto").verdict, "recovered");
 });
 
 test("phones waiting for a store build raise the production alert, and a run that leaves none closes it", () => {
