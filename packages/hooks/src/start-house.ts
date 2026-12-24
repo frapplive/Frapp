@@ -11,11 +11,16 @@ import { contrastRatio, mixHex, parseHex } from "@repo/color";
 import {
   FRAPP_HOUSE,
   WALL_FRAMES,
+  type HouseLook,
   type HouseThing,
   type HouseView,
   type HouseYou,
 } from "@repo/house-scene/view";
-import { chapterInitials } from "@repo/validation";
+import {
+  chapterInitials,
+  SCHOOL_CODE_LENGTH,
+  type CouncilType,
+} from "@repo/validation";
 import type { SignInStage } from "./use-sign-in-flow";
 
 /** How far up the room's lights are: they come up as the chapter comes together. */
@@ -126,6 +131,64 @@ export function roomThatIsReady(
     ...roomBeingStarted(room, { you, has: GETS.length }),
     light: LIGHT.open,
     frames: true,
+  };
+}
+
+/** How far up a council's lights are as it comes together. */
+const COUNCIL_LIGHT = { bare: 0.2, known: 0.34, started: 0.42 } as const;
+
+/** What a council's banner is dyed, until it picks a colour of its own. */
+const BANNERS: Readonly<Record<CouncilType, string>> = {
+  ifc: FRAPP_HOUSE.accent,
+  panhellenic: "#D51A68",
+  nphc: "#A6192E",
+  mgc: "#E87722",
+  other: "#2E7D32",
+};
+
+/**
+ * A council being started: its school goes up on the banner, then its own
+ * name, then whoever is starting it takes the head of the table.
+ */
+export function councilRoom({
+  type = null,
+  name = "",
+  code = null,
+  seat = null,
+  known = false,
+  started = false,
+  waiting = false,
+  look = null,
+}: {
+  type?: CouncilType | null;
+  /** What the banner says: the school's name until the council has one. */
+  name?: string;
+  /** The digits of the school's code, while they are typed: each lifts the lights. */
+  code?: string | null;
+  seat?: HouseView["seat"];
+  /** The school is proved. */
+  known?: boolean;
+  /** It is on Frapp, and its chairs are out. */
+  started?: boolean;
+  /** Everything is done, and there is a place kept for each chapter. */
+  waiting?: boolean;
+  look?: HouseLook | null;
+}): HouseView {
+  const { bare, known: lit } = COUNCIL_LIGHT;
+  return {
+    ...BARE_ROOM,
+    room: "council",
+    accent: BANNERS[type ?? "ifc"],
+    name: name.trim(),
+    light: started
+      ? COUNCIL_LIGHT.started
+      : known
+        ? lit
+        : bare + ((lit - bare) * (code?.length ?? 0)) / SCHOOL_CODE_LENGTH,
+    seat,
+    things: started ? ["chairs"] : [],
+    flags: waiting,
+    look,
   };
 }
 

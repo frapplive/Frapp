@@ -169,6 +169,40 @@ export const START_WORDS = {
   linkFailed: "Your link couldn't be made.",
   shareFailed: "The link couldn't be shared.",
 
+  /* A council: the school first, by the email its founder has there. */
+  schoolEmail: "Your school email",
+  schoolEmailHint: "you@school.edu",
+  notASchoolEmail: "Enter your school email address.",
+  codeFailed: "Couldn't send the code.",
+  codeCheckFailed: "Couldn't check the code.",
+  schoolMissing: "My school isn't on Frapp",
+  /** One address several campuses share, or a school of theirs to pick. */
+  whichSchool: "Which school?",
+  schoolsFailed: "Couldn't load your school.",
+  whichCouncil: "Which council?",
+  /** The councils the school has already, over the ones it doesn't. */
+  councilsThere: "Already on Frapp",
+  councilsNew: "Start a new one",
+  startedBy: (name: string) => `Started by ${name}`,
+  ask: "Ask to join",
+  asked: "Asked",
+  openCouncil: "Open",
+  askFailed: "Couldn't ask to join.",
+  councilsFailed: "Couldn't load your school's councils.",
+  councilName: "Council name",
+  title: "Your title",
+  otherTitle: "Something else",
+  ownTitle: "Your title, as you'd write it",
+  ownTitleHint: "Recruitment Chair",
+  setUpCouncil: "Start council",
+  startingCouncil: (name: string) => `Starting ${together(name)}`,
+  councilFailed: "Couldn't start the council.",
+  contacted: "The Frapp team has been contacted",
+  meanwhile: "You can set up your council while you wait.",
+  willEmail: "We'll email you here when your council is approved.",
+  /** The council is there, and this session couldn't go into it. */
+  openFailed: (name: string) => `Couldn't open ${name}.`,
+
   /* An invite. */
   invited: (who: string, name: string) =>
     `${who} invited you to ${together(name)} ${together("on Frapp")}`,

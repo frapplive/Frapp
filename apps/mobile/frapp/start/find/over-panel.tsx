@@ -10,10 +10,9 @@ import {
 import type {
   FindFlow,
   FindResults,
-  FindSchools,
   FoundChapter,
-  FoundSchool,
 } from "@repo/hooks/use-find-flow";
+import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { START_WORDS } from "@repo/validation";
 import {
   color,

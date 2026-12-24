@@ -1,6 +1,6 @@
 "use client";
 
-import type { FindSchools, FoundSchool } from "@repo/hooks/use-find-flow";
+import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { Card, CardRow, RowWords } from "./cards";
 
 /**

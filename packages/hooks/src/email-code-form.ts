@@ -47,6 +47,7 @@ export function useEmailCodeForm({
   confirm,
   onConfirmed,
   sayFailed,
+  starts = "",
 }: {
   words: EmailCodeFormWords;
   codeLength: number;
@@ -57,12 +58,16 @@ export function useEmailCodeForm({
   confirm: Step<string, unknown>;
   onConfirmed: () => void;
   sayFailed: (line: string) => void;
+  /** An address to start from, there to be changed. */
+  starts?: string;
 }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(starts);
   const [code, setCode] = useState("");
   /** Where the newest code went; `null` while the address is being typed. */
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Codes that were wrong, which a drawing of the boxes answers. */
+  const [wrongCodes, setWrongCodes] = useState(0);
   const wait = useSendAgainCountdown(0);
 
   const failed = (cause: unknown, what: string) => {
@@ -100,7 +105,10 @@ export function useEmailCodeForm({
     } catch (cause) {
       failed(cause, words.confirmFailed);
       // A dropped connection keeps the digits, so Confirm sends them again.
-      if (!canTryAgain(cause)) setCode("");
+      if (!canTryAgain(cause)) {
+        setCode("");
+        setWrongCodes((count) => count + 1);
+      }
     }
   }
 
@@ -119,6 +127,9 @@ export function useEmailCodeForm({
       setError(null);
     },
     error,
+    /** Says what is wrong with the address, where the screen found it out. */
+    refuse: setError,
+    wrongCodes,
     /** Something typed that closing would lose. */
     changed: typed.length > 0,
     pending: send.isPending || confirm.isPending,
