@@ -2,7 +2,8 @@ name: Onboarding filmed
 
 # Throwaway, on this branch only, never merged: every screen of the new
 # onboarding that is typed in, with the real on-screen keyboard, on a small
-# iPhone, a large iPhone and Android. No secrets.
+# iPhone, a large iPhone and Android. No secrets. The invite waits for iOS's
+# own question before it opens.
 
 on:
   push:

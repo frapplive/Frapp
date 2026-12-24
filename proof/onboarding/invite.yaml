@@ -9,6 +9,10 @@ appId: live.frapp.mobile
     visible: "Continue with email"
     timeout: 120000
 - openLink: "frapp://join?token=filminvite0000000000000000000000"
+# iOS asks "Open in Frapp?" first, and a slow Mac shows it late.
+- extendedWaitUntil:
+    visible: "Open|.*invited.*Kappa.*"
+    timeout: 120000
 - runFlow:
     when:
       visible: "Open"
