@@ -426,13 +426,6 @@ describe('StripeBillingService', () => {
     it.each([
       ['update_card' as const, { type: 'payment_method_update' }],
       [
-        'cancel' as const,
-        {
-          type: 'subscription_cancel',
-          subscription_cancel: { subscription: 'sub_1' },
-        },
-      ],
-      [
         'go_yearly' as const,
         {
           type: 'subscription_update_confirm',
@@ -847,10 +840,33 @@ describe('StripeBillingService', () => {
             trial_end: 'now',
             proration_behavior: 'none',
             metadata: { summer_off_from: '' },
+            payment_behavior: 'error_if_incomplete',
             expand,
           },
         ],
       ]);
+    });
+
+    it('says so when the card is declined on coming back', async () => {
+      update.mockRejectedValueOnce(
+        new Stripe.errors.StripeCardError({
+          type: 'card_error',
+          message: 'Your card was declined.',
+        }),
+      );
+      await expect(
+        service.setSummerOff(live, { giveUp: 'now' }),
+      ).rejects.toThrow('The card was declined.');
+    });
+
+    it('keeps a discount somebody gave the chapter in Stripe', async () => {
+      await service.takeHalfOff({ ...live, discounts: ['di_1'] });
+      expect(update).toHaveBeenLastCalledWith(
+        'sub_1',
+        expect.objectContaining({
+          discounts: [{ discount: 'di_1' }, { coupon: 'frapp_half_off_month' }],
+        }),
+      );
     });
 
     it('makes the half off coupon the first time it is taken', async () => {

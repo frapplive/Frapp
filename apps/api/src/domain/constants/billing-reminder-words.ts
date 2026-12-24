@@ -1,8 +1,10 @@
 import { formatDay } from '@repo/formatting';
 import {
   BILLING_NOTICE_TITLES,
+  dollars,
   FRAPP_PRO_PRICES,
   HALF_OFF_MONTH_CENTS,
+  summerOffEnds,
   type BillingInterval,
 } from '@repo/validation';
 import { FRAPP_POSTAL_ADDRESS } from './postal-address';
@@ -28,7 +30,7 @@ export interface BillingReminderWords {
 }
 
 const price = (interval: BillingInterval) =>
-  `$${FRAPP_PRO_PRICES[interval].cents / 100}`;
+  dollars(FRAPP_PRO_PRICES[interval].cents);
 const EITHER_WAY = `Frapp Pro is ${price('month')} a month or ${price('year')} a year.`;
 const TO_CANCEL =
   'To cancel before then, open Plan and billing and choose Cancel plan.';
@@ -39,10 +41,10 @@ export function billingReminderWords(
 ): BillingReminderWords {
   const day = formatDay(reminder.on) ?? reminder.on;
   const cost = price(reminder.interval);
-  const august = `${reminder.on.slice(0, 4)}-08-01`;
+  const august = summerOffEnds(reminder.on).toISOString().slice(0, 10);
   const back = formatDay(august) ?? august;
   const pays = reminder.half_off
-    ? `${chapter} pays $${(HALF_OFF_MONTH_CENTS / 100).toFixed(2)} for Frapp Pro on ${day}, then ${cost} every month.`
+    ? `${chapter} pays ${dollars(HALF_OFF_MONTH_CENTS)} for Frapp Pro on ${day}, then ${cost} every month.`
     : `${chapter} pays ${cost} for Frapp Pro on ${day}, then every ${reminder.interval}.`;
   const words: Record<BillingReminderKind, BillingReminderWords> = {
     free_ending: {

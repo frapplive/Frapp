@@ -235,13 +235,18 @@ describe("Plan and billing's rules", () => {
         ...monthly,
         summer_off: { ...taken.summer_off!, state: "open" as const },
       };
+      expect(planLines("active", open, false, now)?.meta).toBe(
+        "Renews August 1, 2028, or take the summer off",
+      );
       expect(summerRow(open, now)).toEqual({
+        taken: false,
         title: "Summer off",
         meta: "Chat only from June 1, 2028 · $39 on August 1, 2028",
         label: "Take summer off",
         change: { change: "take_offer", offer: "summer_off" },
       });
       expect(summerRow(taken, now)).toMatchObject({
+        taken: true,
         title: "Summer off from June 1, 2028",
         label: "Undo",
         change: { change: "end_summer_off" },

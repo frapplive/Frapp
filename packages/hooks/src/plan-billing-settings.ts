@@ -6,6 +6,7 @@ import { formatDay } from "@repo/formatting";
 import {
   BILLING_NOTICE_TITLES,
   can,
+  dollars,
   FOUNDING_CHAPTER_COUNT,
   FRAPP_PRO_PRICES,
   HALF_OFF_MONTH_CENTS,
@@ -51,10 +52,6 @@ import { useCurrentUser, useMyPermissions } from "./use-user";
 // `./billing-paths`, with no reads, so today's web shares them.
 export { BILLING_SETTINGS_PATH, billingReturnUrl } from "./billing-paths";
 
-/** "$39", and "$19.50" where there are cents. */
-const dollars = (cents: number) =>
-  `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
-
 export const PLAN_BILLING_WORDS = {
   title: "Plan and billing",
   /** For a viewer without `billing:view`, in place of the plan's reads. */
@@ -86,6 +83,8 @@ export const PLAN_BILLING_WORDS = {
     `First charge ${day} · ${price}`,
   /** The phone's line for a plan that goes on, with no price. */
   renews: (day: string) => `Renews ${day}`,
+  /** The same in May, when the summer off can be taken on the web. */
+  renewsOrSummerOff: (day: string) => `Renews ${day}, or take the summer off`,
   ends: (day: string) => `Frapp ends ${day}`,
   cardFailed: BILLING_NOTICE_TITLES.card_failed,
   chatOnlySince: (day: string | null) =>
@@ -334,7 +333,9 @@ export function planLines(
     name: PLAN_BILLING_WORDS.proOnPhone,
     meta: from
       ? PLAN_BILLING_WORDS.summerOffFrom(from)
-      : PLAN_BILLING_WORDS.renews(next),
+      : summer?.state === "open"
+        ? PLAN_BILLING_WORDS.renewsOrSummerOff(next)
+        : PLAN_BILLING_WORDS.renews(next),
   };
 }
 
@@ -358,6 +359,8 @@ function nextCharge(terms: PlanTerms, day: string): string {
 }
 
 export type SummerRow = {
+  /** Already taken, which everyone who sees the plan reads. */
+  taken: boolean;
   title: string;
   meta: string;
   label: string;
@@ -378,6 +381,7 @@ export function summerRow(
   if (!terms || !summer || !from || !back) return null;
   if (summer.state === "open") {
     return {
+      taken: false,
       title: PLAN_BILLING_WORDS.summerOff,
       meta: PLAN_BILLING_WORDS.summerOffer(from, nextCharge(terms, back)),
       label: PLAN_BILLING_WORDS.takeSummerOff,
@@ -386,6 +390,7 @@ export function summerRow(
   }
   if (summer.state === "taken") {
     return {
+      taken: true,
       title: PLAN_BILLING_WORDS.summerOffFrom(from),
       meta: PLAN_BILLING_WORDS.back(back),
       label: PLAN_BILLING_WORDS.undo,

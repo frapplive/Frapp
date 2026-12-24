@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { PlanCancelReason } from '@repo/validation';
+import type { PlanCancelReason, PlanOffer } from '@repo/validation';
 import {
   BILLING_PROVIDER,
   isEndedSubscription,
@@ -38,6 +38,12 @@ import {
   type ChapterBillingStatus,
 } from './billing.service';
 
+/** What an officer said on the cancel screen. */
+export interface CancelAnswer {
+  reason?: PlanCancelReason;
+  comment?: string;
+}
+
 /** How long a cancellation's email is still tried for. */
 const EMAIL_FOR_MS = 7 * 24 * 60 * 60_000;
 
@@ -69,13 +75,13 @@ export class PlanChangeService {
   /** Cancels the plan. One already canceled is left as it is. */
   async cancel(
     chapterId: string,
-    said: { reason?: PlanCancelReason; comment?: string } = {},
+    said: CancelAnswer = {},
   ): Promise<ChapterBillingStatus> {
-    const changed = await this.change(chapterId, ({ chapter, live, now }) => {
+    await this.change(chapterId, async ({ chapter, live, now }) => {
       if (chapter.subscription_ends_at) return null;
       const paidThrough = cancelTakesEffect(chapter, now);
       const summer = summerOff(chapter, now);
-      return this.provider.cancelSubscription(live, {
+      const after = await this.provider.cancelSubscription(live, {
         at: !paidThrough
           ? 'now'
           : summer?.state === 'taken'
@@ -83,14 +89,16 @@ export class PlanChangeService {
             : 'period_end',
         reason: said.reason,
       });
+      // Before the plan is stored: a second press finds it canceled.
+      await this.keepWhatTheySaid(chapterId, said, null);
+      return after;
     });
-    if (changed) await this.keepWhatTheySaid(chapterId, said);
     return this.billing.getChapterBillingStatus(chapterId);
   }
 
   /** Takes a cancel back before it happens. */
   async keep(chapterId: string): Promise<ChapterBillingStatus> {
-    await this.change(chapterId, ({ chapter, live }) =>
+    await this.change(chapterId, async ({ chapter, live }) =>
       chapter.subscription_ends_at
         ? this.provider.keepSubscription(live)
         : null,
@@ -98,30 +106,43 @@ export class PlanChangeService {
     return this.billing.getChapterBillingStatus(chapterId);
   }
 
-  async takeHalfOff(chapterId: string): Promise<ChapterBillingStatus> {
-    await this.change(chapterId, ({ chapter, live, now }) => {
-      if (chapter.half_off_next) return null;
-      if (planOffer(chapter, now) !== 'half_off') {
-        throw new InvalidInputError('This offer is not open to the chapter.');
-      }
-      return this.provider.takeHalfOff(live);
+  /**
+   * Takes an offer. `said` is there when it was taken on the cancel screen,
+   * in place of canceling.
+   */
+  async takeOffer(
+    chapterId: string,
+    offer: PlanOffer,
+    said?: CancelAnswer,
+  ): Promise<ChapterBillingStatus> {
+    await this.change(chapterId, async (plan) => {
+      const after = await (offer === 'summer_off'
+        ? this.takeSummerOff(plan)
+        : this.takeHalfOff(plan));
+      if (after && said) await this.keepWhatTheySaid(chapterId, said, offer);
+      return after;
     });
     return this.billing.getChapterBillingStatus(chapterId);
   }
 
-  async takeSummerOff(chapterId: string): Promise<ChapterBillingStatus> {
-    await this.change(chapterId, ({ chapter, live, now }) => {
-      const summer = summerOff(chapter, now);
-      if (summer && summer.state !== 'open') return null;
-      if (!summer) {
-        throw new InvalidInputError('The chapter has no summer off to take.');
-      }
-      return this.provider.setSummerOff(live, {
-        from: summer.from,
-        until: summer.ends,
-      });
+  private async takeHalfOff({ chapter, live, now }: Plan) {
+    if (planOffer(chapter, now) === 'half_off') {
+      return this.provider.takeHalfOff(live);
+    }
+    if (chapter.half_off_next) return null;
+    throw new InvalidInputError('This offer is not open to the chapter.');
+  }
+
+  private async takeSummerOff({ chapter, live, now }: Plan) {
+    const summer = summerOff(chapter, now);
+    if (!summer) {
+      throw new InvalidInputError('The chapter has no summer off to take.');
+    }
+    if (summer.state !== 'open') return null;
+    return this.provider.setSummerOff(live, {
+      from: summer.from,
+      until: summer.ends,
     });
-    return this.billing.getChapterBillingStatus(chapterId);
   }
 
   /**
@@ -132,7 +153,7 @@ export class PlanChangeService {
     chapterId: string,
     payToday: boolean,
   ): Promise<ChapterBillingStatus> {
-    await this.change(chapterId, ({ chapter, live, now }) => {
+    await this.change(chapterId, async ({ chapter, live, now }) => {
       const summer = summerOff(chapter, now);
       if (!summer || summer.state === 'open') return null;
       const on = summer.state === 'on';
@@ -160,14 +181,11 @@ export class PlanChangeService {
     return sent;
   }
 
-  /**
-   * Reads the subscription from Stripe, changes it, and stores the answer.
-   * False when there was nothing to change.
-   */
+  /** Reads the subscription from Stripe, changes it, and stores the answer. */
   private async change(
     chapterId: string,
-    make: (plan: Plan) => Promise<SubscriptionWebhookObject> | null,
-  ): Promise<boolean> {
+    make: (plan: Plan) => Promise<SubscriptionWebhookObject | null>,
+  ): Promise<void> {
     const chapter = await this.chapters.findById(chapterId);
     if (!chapter) throw new NotFoundError('Chapter not found');
     const { subscription_id } = chapter;
@@ -182,7 +200,7 @@ export class PlanChangeService {
       const readAt = stripeNow();
       if (isEndedSubscription(live.status)) {
         await this.billing.storeSubscription(chapter, live, readAt);
-        return false;
+        return;
       }
       // Brings the copy up to date first, so the rules below read the truth.
       const current = {
@@ -193,7 +211,6 @@ export class PlanChangeService {
       };
       const after = await make({ chapter: current, live, now: new Date() });
       await this.billing.storeSubscription(chapter, after ?? live, readAt);
-      return after !== null;
     } catch (error) {
       if (error instanceof InvalidInputError) throw error;
       throw this.billing.stripeUnavailable(
@@ -203,23 +220,25 @@ export class PlanChangeService {
     }
   }
 
-  /** The plan is canceled by now, so nothing here may fail the request. */
+  /** Stripe has made the change by now, so nothing here may fail the request. */
   private async keepWhatTheySaid(
     chapterId: string,
-    { reason, comment }: { reason?: PlanCancelReason; comment?: string },
+    { reason, comment }: CancelAnswer,
+    offerTaken: PlanOffer | null,
   ): Promise<void> {
     try {
       const saved = await this.cancellations.record({
         chapter_id: chapterId,
         reason: reason ?? null,
         comment: comment?.trim() || null,
+        offer_taken: offerTaken,
       });
       if (reason === 'missing_something') await this.emailTeam(saved);
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'error',
         site: 'plan-cancellation-record',
-        message: `Chapter ${chapterId} canceled and its reason was not kept`,
+        message: `What chapter ${chapterId} said when canceling was not kept`,
         error,
       });
     }
@@ -234,6 +253,7 @@ export class PlanChangeService {
       const sent = await this.email.sendPlanCanceledEmail({
         chapterName: chapter?.name ?? null,
         comment: cancellation.comment,
+        stayed: cancellation.offer_taken !== null,
       });
       if (!sent) throw new ServerError('the email was refused');
       return true;

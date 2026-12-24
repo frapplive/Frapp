@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import {
+  CARD_DECLINED_MESSAGE,
   FRAPP_PRO_PRICES,
   HALF_OFF_MONTH_CENTS,
   type BillingInterval,
@@ -23,6 +24,7 @@ import {
   type SubscriptionWebhookObject,
   type WebhookEvent,
 } from '#domain/adapters/billing.interface';
+import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** Whether a subscription is one a chapter still has, paid for or not yet. */
 function isLive(status: string): boolean {
@@ -158,10 +160,18 @@ export class StripeBillingService implements IBillingProvider {
 
   async takeHalfOff({
     id,
+    discounts,
   }: SubscriptionWebhookObject): Promise<SubscriptionWebhookObject> {
     await this.ensureHalfOffCoupon();
     return this.stripe.subscriptions.update(id, {
-      discounts: [{ coupon: HALF_OFF_COUPON }],
+      // This list replaces the one it has, and somebody may have given it
+      // another discount in Stripe.
+      discounts: [
+        ...(discounts ?? []).map((given) => ({
+          discount: typeof given === 'string' ? given : given.id,
+        })),
+        { coupon: HALF_OFF_COUPON },
+      ],
       metadata: { [SUBSCRIPTION_NOTES.halfOffAt]: seconds(new Date()) },
       expand: ['customer'],
     });
@@ -194,13 +204,23 @@ export class StripeBillingService implements IBillingProvider {
       'from' in change
         ? [change.until, seconds(change.from)]
         : [change.giveUp, ''];
-    return this.stripe.subscriptions.update(id, {
-      // Stripe's name for "charge nothing before this date".
-      trial_end: next === 'now' ? next : seconds(next),
-      proration_behavior: 'none',
-      metadata: { [SUBSCRIPTION_NOTES.summerOffFrom]: note },
-      expand: ['customer'],
-    });
+    try {
+      return await this.stripe.subscriptions.update(id, {
+        // Stripe's name for "charge nothing before this date".
+        trial_end: next === 'now' ? next : seconds(next),
+        proration_behavior: 'none',
+        metadata: { [SUBSCRIPTION_NOTES.summerOffFrom]: note },
+        // A declined card changes nothing, so the summer off goes on and the
+        // chapter owes nothing.
+        ...(next === 'now'
+          ? { payment_behavior: 'error_if_incomplete' as const }
+          : {}),
+        expand: ['customer'],
+      });
+    } catch (error) {
+      if (!(error instanceof Stripe.errors.StripeCardError)) throw error;
+      throw new InvalidInputError(CARD_DECLINED_MESSAGE);
+    }
   }
 
   async cancelSubscription(
@@ -392,16 +412,10 @@ export class StripeBillingService implements IBillingProvider {
   }: NonNullable<CreateCustomerPortalParams['flow']>): Promise<
     Pick<
       Stripe.BillingPortal.SessionCreateParams.FlowData,
-      'type' | 'subscription_cancel' | 'subscription_update_confirm'
+      'type' | 'subscription_update_confirm'
     >
   > {
     if (kind === 'update_card') return { type: 'payment_method_update' };
-    if (kind === 'cancel') {
-      return {
-        type: 'subscription_cancel',
-        subscription_cancel: { subscription },
-      };
-    }
     const [current, yearly] = await Promise.all([
       this.stripe.subscriptions.retrieve(subscription),
       this.price('year'),

@@ -139,6 +139,7 @@ describe('PlanChangeService', () => {
         chapter_id: 'ch-1',
         reason: 'not_using',
         comment: null,
+        offer_taken: null,
       });
       expect(email.sendPlanCanceledEmail).not.toHaveBeenCalled();
     });
@@ -161,7 +162,19 @@ describe('PlanChangeService', () => {
       expect(email.sendPlanCanceledEmail).toHaveBeenCalledWith({
         chapterName: chapter.name,
         comment: 'A budget',
+        stayed: false,
       });
+    });
+
+    it('keeps the reason when the canceled plan could not be stored', async () => {
+      on('2028-05-10', subscription());
+      billing.storeSubscription.mockRejectedValueOnce(new Error('database'));
+
+      await expect(
+        service.cancel('ch-1', { reason: 'missing_something' }),
+      ).rejects.toThrow();
+      expect(cancellations.record).toHaveBeenCalled();
+      expect(email.sendPlanCanceledEmail).toHaveBeenCalled();
     });
 
     it('is still canceled when the reason or the email fails', async () => {
@@ -193,7 +206,7 @@ describe('PlanChangeService', () => {
 
     it('is taken once', async () => {
       on('2027-10-10', october);
-      await service.takeHalfOff('ch-1');
+      await service.takeOffer('ch-1', 'half_off');
       expect(provider.takeHalfOff).toHaveBeenCalledTimes(1);
 
       // A second press finds it taken.
@@ -202,7 +215,35 @@ describe('PlanChangeService', () => {
         discounts: ['di_1'],
         metadata: { half_off_at: String(seconds('2027-10-10T16:00:00.000Z')) },
       });
-      await service.takeHalfOff('ch-1');
+      await service.takeOffer('ch-1', 'half_off');
+      expect(provider.takeHalfOff).toHaveBeenCalledTimes(1);
+      expect(cancellations.record).not.toHaveBeenCalled();
+    });
+
+    it('tells the team what was missing when it was taken in place of canceling', async () => {
+      on('2027-10-10', october);
+      await service.takeOffer('ch-1', 'half_off', {
+        reason: 'missing_something',
+        comment: 'A budget',
+      });
+      expect(cancellations.record).toHaveBeenCalledWith({
+        chapter_id: 'ch-1',
+        reason: 'missing_something',
+        comment: 'A budget',
+        offer_taken: 'half_off',
+      });
+      expect(email.sendPlanCanceledEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ stayed: true }),
+      );
+    });
+
+    it('can be taken a year later, whatever discount is there then', async () => {
+      on('2028-10-20', {
+        ...subscription({}, '2028-11-01T10:00:00.000Z'),
+        discounts: ['di_2'],
+        metadata: { half_off_at: String(seconds('2027-10-10T16:00:00.000Z')) },
+      });
+      await service.takeOffer('ch-1', 'half_off');
       expect(provider.takeHalfOff).toHaveBeenCalledTimes(1);
     });
 
@@ -212,7 +253,7 @@ describe('PlanChangeService', () => {
         half_off_at: '2027-03-01T12:00:00.000Z',
       });
       on('2027-10-10', october);
-      await expect(service.takeHalfOff('ch-1')).rejects.toThrow(
+      await expect(service.takeOffer('ch-1', 'half_off')).rejects.toThrow(
         InvalidInputError,
       );
       expect(provider.takeHalfOff).not.toHaveBeenCalled();
@@ -223,7 +264,7 @@ describe('PlanChangeService', () => {
     it('moves the next charge to August 1', async () => {
       const live = subscription();
       on('2028-05-10', live);
-      await service.takeSummerOff('ch-1');
+      await service.takeOffer('ch-1', 'summer_off');
       expect(provider.setSummerOff).toHaveBeenCalledWith(live, {
         from: new Date(JUNE_1),
         until: new Date(AUGUST_1),
@@ -232,7 +273,7 @@ describe('PlanChangeService', () => {
 
     it('is refused in October', async () => {
       on('2027-10-10', subscription({}, '2027-11-01T10:00:00.000Z'));
-      await expect(service.takeSummerOff('ch-1')).rejects.toThrow(
+      await expect(service.takeOffer('ch-1', 'summer_off')).rejects.toThrow(
         InvalidInputError,
       );
     });
@@ -243,6 +284,21 @@ describe('PlanChangeService', () => {
       expect(provider.setSummerOff).toHaveBeenCalledWith(onSummer, {
         giveUp: new Date(JUNE_1),
       });
+    });
+
+    it('is over for a chapter that went yearly during it', async () => {
+      const [item] = onSummer.items!.data;
+      on('2028-06-10', {
+        ...onSummer,
+        items: {
+          data: [{ ...item, price: { recurring: { interval: 'year' } } }],
+        },
+      });
+      await service.cancel('ch-1');
+      expect(provider.cancelSubscription).toHaveBeenCalledWith(
+        expect.anything(),
+        { at: 'period_end', reason: undefined },
+      );
     });
 
     it('charges a card today only when told to', async () => {
@@ -261,7 +317,7 @@ describe('PlanChangeService', () => {
   it('stores a plan Stripe already ended, and changes nothing', async () => {
     const ended = subscription({ status: 'canceled' });
     on('2028-05-10', ended);
-    await service.takeSummerOff('ch-1');
+    await service.takeOffer('ch-1', 'summer_off');
     expect(billing.storeSubscription).toHaveBeenCalledWith(
       chapter,
       ended,
@@ -281,8 +337,20 @@ describe('PlanChangeService', () => {
 
   it('emails later what could not be emailed then', async () => {
     cancellations.findUnsent.mockResolvedValue([
-      { id: 'c-1', chapter_id: 'ch-1', reason: null, comment: null },
-      { id: 'c-2', chapter_id: 'ch-1', reason: null, comment: null },
+      {
+        id: 'c-1',
+        chapter_id: 'ch-1',
+        reason: null,
+        comment: null,
+        offer_taken: null,
+      },
+      {
+        id: 'c-2',
+        chapter_id: 'ch-1',
+        reason: null,
+        comment: null,
+        offer_taken: null,
+      },
     ]);
     // Another replica took the second.
     cancellations.claimEmail

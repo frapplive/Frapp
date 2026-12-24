@@ -1189,7 +1189,7 @@ describe('BillingService', () => {
 
     it.each([
       ['update_card', 'counts as setting out to pay', 1],
-      ['cancel', 'does not', 0],
+      ['go_yearly', 'does not', 0],
     ] as const)(
       'opening the portal on %s before the first charge %s',
       async (flow, _label, times) => {

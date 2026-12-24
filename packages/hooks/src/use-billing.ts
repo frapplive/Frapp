@@ -15,6 +15,7 @@ import type {
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
 import { useActiveChapterId } from "./use-frapp-client";
 import { currentChapterQueryKey } from "./use-chapters";
+import { needsYouKeys } from "./needs-you";
 
 /** The read useBillingStatus makes, for a screen that loads it ahead (#7605). */
 export function billingStatusQuery(
@@ -111,6 +112,7 @@ export type PlanChange =
       offer: PlanOffer;
       while_canceling?: boolean;
       reason?: PlanCancelReason;
+      comment?: string;
     }
   /** `pay_today` agrees to the charge coming back in the summer makes. */
   | { change: "end_summer_off"; pay_today?: boolean };
@@ -129,6 +131,7 @@ function sendPlanChange(client: FrappClient, plan: PlanChange) {
           offer: plan.offer,
           while_canceling: plan.while_canceling,
           reason: plan.reason,
+          comment: plan.comment,
         },
       });
     case "end_summer_off":
@@ -156,6 +159,12 @@ export function useChangePlan() {
       await queryClient.invalidateQueries({
         queryKey: currentChapterQueryKey(chapterId),
       });
+      // A plan about to end has a row there.
+      if (chapterId) {
+        void queryClient.invalidateQueries({
+          queryKey: needsYouKeys.chapter(chapterId),
+        });
+      }
       queryClient.setQueryData(
         billingStatusQuery(client, chapterId).queryKey,
         status,

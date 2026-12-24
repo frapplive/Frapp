@@ -1,13 +1,15 @@
-import type { PlanCancelReason } from '@repo/validation';
+import type { PlanCancelReason, PlanOffer } from '@repo/validation';
 
 export const PLAN_CANCELLATION_REPOSITORY = 'PLAN_CANCELLATION_REPOSITORY';
 
-/** What an officer said when canceling the chapter's plan. */
+/** What an officer said on the cancel screen. */
 export interface PlanCancellation {
   id: string;
   chapter_id: string;
   reason: PlanCancelReason | null;
   comment: string | null;
+  /** The offer they took in place of canceling. */
+  offer_taken: PlanOffer | null;
 }
 
 export interface IPlanCancellationRepository {

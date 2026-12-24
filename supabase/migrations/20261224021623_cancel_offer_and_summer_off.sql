@@ -5,7 +5,8 @@
 -- the chapter last took that offer. The last one outlives the subscription, so
 -- canceling and coming back doesn't earn another.
 --
--- `plan_cancellations` holds what an officer said when canceling. It names no
+-- `plan_cancellations` holds what an officer said on the cancel screen, taking
+-- the offer there (`offer_taken`) instead of canceling included. It names no
 -- person. `emailed_at` is the claim on the email to Frapp's team.
 --
 -- Promotion: before the API that reads it. A patch without the new keys leaves
@@ -34,6 +35,7 @@ create table if not exists public.plan_cancellations (
   reason text
     check (reason in ('too_expensive', 'not_using', 'missing_something', 'switching')),
   comment text check (char_length(comment) <= 500),
+  offer_taken text check (offer_taken in ('half_off', 'summer_off')),
   created_at timestamptz not null default now(),
   emailed_at timestamptz
 );
@@ -42,7 +44,7 @@ create index if not exists plan_cancellations_chapter_id_idx
   on public.plan_cancellations (chapter_id);
 
 comment on table public.plan_cancellations is
-  'Why a chapter canceled its plan, one row each time (#8877). API only.';
+  'What an officer said on the cancel screen, one row each time (#8877). API only.';
 
 alter table public.plan_cancellations enable row level security;
 revoke all on table public.plan_cancellations from public;

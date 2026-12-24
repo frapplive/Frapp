@@ -7,7 +7,7 @@ import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
 
-const COLUMNS = 'id, chapter_id, reason, comment';
+const COLUMNS = 'id, chapter_id, reason, comment, offer_taken';
 
 @Injectable()
 export class SupabasePlanCancellationRepository implements IPlanCancellationRepository {

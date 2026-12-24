@@ -40,6 +40,8 @@ export function CancelPlanDialog({
   const { ends, offer } = plan.cancel;
   const busy = change.pending !== null;
   const unmet = plan.isOffline ? OFFLINE_WORD : null;
+  const typed =
+    reason === "missing_something" ? comment.trim() || undefined : undefined;
 
   const make = async (what: Parameters<typeof change.make>[0]) => {
     if (busy) return;
@@ -53,6 +55,7 @@ export function CancelPlanDialog({
       open
       onOpenChange={(next) => (next ? undefined : onClose())}
       busy={busy}
+      changed={typed !== undefined}
       // Which offer was shown, so the record says how often it is taken.
       track={offer ? `Cancel plan: ${offer.kind}` : "Cancel plan: no offer"}
       title={WORDS.title(plan.chapterName ?? "the chapter")}
@@ -71,10 +74,7 @@ export function CancelPlanDialog({
               void make({
                 change: "cancel",
                 reason,
-                comment:
-                  reason === "missing_something"
-                    ? comment.trim() || undefined
-                    : undefined,
+                comment: typed,
               })
             }
           >
@@ -92,6 +92,7 @@ export function CancelPlanDialog({
                   offer: offer.kind,
                   while_canceling: true,
                   reason,
+                  comment: typed,
                 })
               }
             >

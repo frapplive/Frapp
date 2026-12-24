@@ -485,6 +485,24 @@ describe("Plan and billing", () => {
       });
     });
 
+    it("asks before losing what was typed, and sends it with the offer too", async () => {
+      const { dialog, press } = await open(offered);
+      await press("Missing something");
+      await userEvent.type(
+        within(dialog).getByRole("textbox", { name: "What's missing?" }),
+        "A budget",
+      );
+      await userEvent.keyboard("{Escape}");
+      expect(screen.getByText("Discard your changes?")).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Keep editing" }),
+      );
+      await press("Take half off");
+      expect(state.change).toHaveBeenLastCalledWith(
+        expect.objectContaining({ change: "take_offer", comment: "A budget" }),
+      );
+    });
+
     it("has no offer to show a chapter without one, and a way out", async () => {
       const { dialog, press } = await open({
         offer: null,
@@ -546,6 +564,19 @@ describe("Plan and billing", () => {
       expect(state.change).toHaveBeenLastCalledWith({
         change: "end_summer_off",
       });
+    });
+
+    it("tells an officer who can't change the plan only once it is taken", () => {
+      state.permissions = ["billing:view"];
+      state.billing.data = summer("open");
+      const { rerender } = render(<BillingPage />);
+      expect(screen.queryByText("Summer off")).toBeNull();
+      state.billing.data = summer("taken");
+      rerender(<BillingPage />);
+      expect(
+        screen.getByText("Summer off from June 1, 2099"),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
     });
 
     it("says what coming back early costs before it charges", async () => {

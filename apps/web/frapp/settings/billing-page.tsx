@@ -233,6 +233,7 @@ function PlanRow({
             }
             title={<span id="plan-panel-heading">{plan.name}</span>}
             meta={plan.meta}
+            wrap
             trailing={
               stripeReturn.awaiting ? (
                 stripeReturn.exhausted ? (
@@ -254,18 +255,20 @@ function PlanRow({
               ) : null
             }
           />
-          {plan.summer && plan.canManage ? (
+          {plan.summer && (plan.canManage || plan.summer.taken) ? (
             <Row
               title={plan.summer.title}
               meta={plan.summer.meta}
               wrap
               trailing={
-                <PlanChangeButton
-                  plan={plan}
-                  label={plan.summer.label}
-                  change={plan.summer.change}
-                  track="billing-page: summer off"
-                />
+                plan.canManage ? (
+                  <PlanChangeButton
+                    plan={plan}
+                    label={plan.summer.label}
+                    change={plan.summer.change}
+                    track="billing-page: summer off"
+                  />
+                ) : null
               }
             />
           ) : null}

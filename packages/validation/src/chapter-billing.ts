@@ -47,6 +47,10 @@ export const BILLING_INTERVALS = ["month", "year"] as const;
 
 export type BillingInterval = (typeof BILLING_INTERVALS)[number];
 
+/** "$39", and "$19.50" where there are cents. */
+export const dollars = (cents: number): string =>
+  `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
+
 /**
  * What Frapp Pro costs (Paul, 2026-12-23): $39 a month, or $390 for all
  * twelve months. Stripe charges by the Price that holds each lookup key, so
@@ -100,10 +104,6 @@ export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
  * The one task Stripe's portal opens on. Without one it opens on its own
  * page: the card, the receipts and the plan.
  */
-export const BILLING_PORTAL_FLOWS = [
-  "update_card",
-  "go_yearly",
-  "cancel",
-] as const;
+export const BILLING_PORTAL_FLOWS = ["update_card", "go_yearly"] as const;
 
 export type BillingPortalFlow = (typeof BILLING_PORTAL_FLOWS)[number];

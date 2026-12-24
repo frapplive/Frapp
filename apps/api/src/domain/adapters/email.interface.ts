@@ -107,10 +107,12 @@ export interface SendSuggestionEmailParams {
   url: string;
 }
 
-/** What an officer said was missing when canceling (#8877), to the team. */
+/** What an officer said was missing on the cancel screen (#8877), to the team. */
 export interface SendPlanCanceledEmailParams {
   chapterName: string | null;
   comment: string | null;
+  /** They took the offer instead. */
+  stayed: boolean;
 }
 
 /** What a council started sharing, to the school address it added (#8827). */

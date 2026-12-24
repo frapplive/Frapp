@@ -41,9 +41,9 @@ describe('summerOff', () => {
       new Date('2028-04-30T16:00:00.000Z'),
     ],
     [
-      'with less than a month of it left',
-      { current_period_end: '2028-07-15T10:00:00.000Z' },
-      new Date('2028-06-20T16:00:00.000Z'),
+      'once June is paid for',
+      { current_period_end: '2028-07-01T10:00:00.000Z' },
+      new Date('2028-06-02T16:00:00.000Z'),
     ],
     ['on the yearly plan', { billing_interval: 'year' as const }, may],
     ['before the first charge', { first_charge_pending: true }, may],
@@ -66,6 +66,8 @@ describe('summerOff', () => {
     expect(stateOn('2028-06-01')).toBe('on');
     expect(stateOn('2028-07-31')).toBe('on');
     expect(stateOn('2028-08-01')).toBeUndefined();
+    // Chat only either way, so it still has its way back.
+    expect(stateOn('2028-06-10', { card_on_file: false })).toBe('on');
     expect(
       stateOn('2029-05-10', { current_period_end: '2029-06-01T10:00:00.000Z' }),
     ).toBe('open');

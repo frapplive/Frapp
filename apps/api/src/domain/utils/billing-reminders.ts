@@ -186,7 +186,7 @@ function planSteps(
     };
   }
   // Asked once a year: a chapter that let June's charge go has answered.
-  if (summer && chargeOn.slice(5, 7) === '06') {
+  if (summer) {
     const year = chargeOn.slice(0, 4);
     return {
       kind: 'summer_open',

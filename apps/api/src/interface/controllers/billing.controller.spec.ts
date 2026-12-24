@@ -11,8 +11,7 @@ describe('BillingController', () => {
   const plan = {
     cancel: jest.fn(),
     keep: jest.fn(),
-    takeHalfOff: jest.fn(),
-    takeSummerOff: jest.fn(),
+    takeOffer: jest.fn(),
     endSummerOff: jest.fn(),
   };
 
@@ -213,16 +212,18 @@ describe('BillingController', () => {
     expect(billingService.createCheckoutSession).not.toHaveBeenCalled();
   });
 
-  it('sends each offer to its own change', async () => {
-    plan.takeHalfOff.mockResolvedValue('half');
-    plan.takeSummerOff.mockResolvedValue('summer');
-
-    expect(await controller.takeOffer('ch-1', { offer: 'half_off' })).toBe(
-      'half',
-    );
-    expect(await controller.takeOffer('ch-1', { offer: 'summer_off' })).toBe(
-      'summer',
-    );
+  it('passes on what was said only when the offer replaced a cancel', async () => {
+    const canceling = {
+      offer: 'half_off' as const,
+      while_canceling: true,
+      comment: 'A budget',
+    };
+    await controller.takeOffer('ch-1', canceling);
+    await controller.takeOffer('ch-1', { offer: 'summer_off' });
+    expect(plan.takeOffer.mock.calls).toEqual([
+      ['ch-1', 'half_off', canceling],
+      ['ch-1', 'summer_off', undefined],
+    ]);
   });
 
   it('pays today only when the officer said so', async () => {

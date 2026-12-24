@@ -123,6 +123,15 @@ export class TakePlanOfferDto {
   @IsOptional()
   @IsIn(PLAN_CANCEL_REASONS)
   reason?: PlanCancelReason;
+
+  @ApiPropertyOptional({
+    maxLength: PLAN_CANCEL_COMMENT_MAX_LENGTH,
+    description: "In their words. Frapp's team reads it.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(PLAN_CANCEL_COMMENT_MAX_LENGTH)
+  comment?: string;
 }
 
 export class EndSummerOffDto {

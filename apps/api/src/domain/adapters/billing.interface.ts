@@ -98,7 +98,7 @@ export interface SubscriptionWebhookObject {
   /** Frapp's own notes on it (`SUBSCRIPTION_NOTES`), as text. */
   metadata?: Record<string, string> | null;
   /** The discounts its next bill takes. */
-  discounts?: unknown[] | null;
+  discounts?: Array<string | { id: string }> | null;
   start_date?: number;
   trial_start?: number | null;
   // When it ends, once canceled. Stripe sets `cancel_at` for a dated end and
@@ -179,9 +179,9 @@ export function subscriptionTerms(
   const card = cardOnFile(subscription);
   const note = (key: string) => iso(Number(subscription.metadata?.[key]));
   const halfOffAt = note(SUBSCRIPTION_NOTES.halfOffAt);
+  const paidBy = BILLING_INTERVALS.find((known) => known === interval) ?? null;
   return {
-    billing_interval:
-      BILLING_INTERVALS.find((known) => known === interval) ?? null,
+    billing_interval: paidBy,
     current_period_end: periodEnd,
     subscription_ends_at:
       iso(subscription.ended_at) ??
@@ -191,7 +191,9 @@ export function subscriptionTerms(
       (subscription.status === 'trialing' ||
         subscription.status === 'paused') &&
       subscription.trial_start === subscription.start_date,
-    summer_off_from: note(SUBSCRIPTION_NOTES.summerOffFrom),
+    // A year covers every month, so one that went yearly has no summer off.
+    summer_off_from:
+      paidBy === 'month' ? note(SUBSCRIPTION_NOTES.summerOffFrom) : null,
     // Any other discount is somebody's work in Stripe, not this offer.
     half_off_next:
       halfOffAt !== null && (subscription.discounts?.length ?? 0) > 0,

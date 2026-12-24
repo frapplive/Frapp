@@ -38,9 +38,10 @@ Paul's picks of 2026-12-23 (#8877). $390 a year covers all twelve months. A mont
 - Half off is an amount in Stripe and not a percent, so a chapter that then goes yearly saves $19.50 and not half a year.
 - A summer off runs from the first charge in June to August 1. It opens once May is paid for, so taking it only moves the next charge and never refunds one. It is chat only from that June day, not from when it is taken.
 - It is Stripe's own next charge date, moved to August 1, and not Stripe's Pause. A paused subscription can't take credit, waits for somebody to resume it, and is what an unpaid chapter looks like. Stripe has no word for the June day, so it is a note on the subscription (`summer_off_from`).
-- Undoing it before it begins costs nothing. Coming back during it is charged that day, so the officer agrees to the amount first.
+- A chapter that goes yearly during it has no summer off any more, because the year covers every month.
+- Undoing it before it begins costs nothing. Coming back during it is charged that day, so the officer agrees to the amount first. If the card is declined, the summer off goes on and nothing is owed.
 - Each change is decided on what Stripe says at that moment, not on the copy, so two officers pressing at once can't take an offer twice.
-- "Missing something" is emailed to the team with what the officer typed. The sweep tries again for a week if the email fails, and a failure never stops the cancel.
+- "Missing something" is emailed to the team with what the officer typed, also when they take the offer instead. The sweep tries again for a week if the email fails, and a failure never stops the cancel.
 - The president and the treasurer hear once in May that the summer off is open, and the whole exec board a week before August 1. A chapter that left hears once, on August 15, by email only: Apple allows no push that advertises. The law wants a postal address in an email like that, so it isn't sent until `FRAPP_POSTAL_ADDRESS` is set.
 
 ## Reminders
@@ -67,7 +68,7 @@ Paul's picks of 2026-12-23 (#8877). $390 a year covers all twelve months. A mont
 
 ## Webhook Reliability
 
-- Stripe's webhooks are the source of truth for subscription status. Two other paths write it: the `active` a new chapter starts with, and the daily check, which corrects a copy that missed an event from Stripe's own answer. The sweep that opens subscriptions and the monthly or yearly pick store the plan's dates, never the status.
+- Stripe's webhooks are the source of truth for subscription status. Three other paths write it: the `active` a new chapter starts with, the daily check, which corrects a copy that missed an event, and a change an officer makes to the plan in Frapp. The last two store Stripe's own answer. The sweep that opens subscriptions and the monthly or yearly pick store the plan's dates, never the status.
 - Processing is at least once, on purpose. A crash after the side effects replays the event, because losing a billing event is worse than applying one twice, so every handler must be safe to run again.
 - A delivery that finds the event already being processed gets a 503, never an ack. An ack would tell Stripe it was delivered while the first attempt can still fail, and nothing would retry it.
 - The event-id claim and the `last_stripe_webhook_at` ordering mark are two separate guards. The mark lets a same-second event through on purpose, so it cannot remove duplicates.

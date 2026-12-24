@@ -176,9 +176,11 @@ export class BillingController {
     @CurrentChapterId() chapterId: string,
     @Body() dto: TakePlanOfferDto,
   ): Promise<ChapterBillingStatusDto> {
-    return dto.offer === 'summer_off'
-      ? this.plan.takeSummerOff(chapterId)
-      : this.plan.takeHalfOff(chapterId);
+    return this.plan.takeOffer(
+      chapterId,
+      dto.offer,
+      dto.while_canceling ? dto : undefined,
+    );
   }
 
   @Post('summer-off/end')

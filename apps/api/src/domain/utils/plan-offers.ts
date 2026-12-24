@@ -6,8 +6,6 @@ import {
 } from '@repo/validation';
 import type { Chapter } from '../entities/chapter.entity';
 
-const DAY_MS = 24 * 60 * 60_000;
-
 export interface SummerOff {
   state: SummerOffState;
   /** When nothing more is paid for, and chat only begins. */
@@ -16,27 +14,33 @@ export interface SummerOff {
   ends: Date;
 }
 
-/** Pays by the month, has paid before, and will be charged again. */
-function paysMonthly(chapter: Chapter): boolean {
+/** Has a plan that goes on. */
+function goesOn(chapter: Chapter): boolean {
   return (
     chapter.subscription_status === 'active' &&
     Boolean(chapter.subscription_id) &&
+    !chapter.subscription_ends_at
+  );
+}
+
+/** Pays by the month, has paid before, and will be charged again. */
+function paysMonthly(chapter: Chapter): boolean {
+  return (
+    goesOn(chapter) &&
     chapter.billing_interval === 'month' &&
     chapter.card_on_file === true &&
-    chapter.first_charge_pending !== true &&
-    !chapter.subscription_ends_at
+    chapter.first_charge_pending !== true
   );
 }
 
 /**
  * The summer off a monthly chapter took, or can take now (#8877): from its
  * first charge in June until August 1. It is open once May is paid for, so
- * taking it only ever moves the next charge. With less than a month left
- * there is no summer to take.
+ * taking it only ever moves the next charge. One that was taken stays one
+ * whatever happens to the card, because the chapter is chat only either way.
  */
 export function summerOff(chapter: Chapter, now: Date): SummerOff | null {
-  if (!paysMonthly(chapter)) return null;
-  if (chapter.summer_off_from) {
+  if (chapter.summer_off_from && goesOn(chapter)) {
     const from = new Date(chapter.summer_off_from);
     const ends = summerOffEnds(from);
     if (now < ends) {
@@ -47,15 +51,15 @@ export function summerOff(chapter: Chapter, now: Date): SummerOff | null {
       };
     }
   }
+  if (!paysMonthly(chapter)) return null;
   const from = new Date(chapter.current_period_end ?? NaN);
   const ends = summerOffEnds(now);
   // Midnights in New York, which is on daylight time by then.
-  const may = Date.UTC(ends.getUTCFullYear(), 4, 1, 4);
-  const june = Date.UTC(ends.getUTCFullYear(), 5, 1, 4);
+  const [may, june, july] = [4, 5, 6].map((month) =>
+    Date.UTC(ends.getUTCFullYear(), month, 1, 4),
+  );
   const open =
-    now.getTime() >= may &&
-    from.getTime() >= june &&
-    from.getTime() <= ends.getTime() - 30 * DAY_MS;
+    now.getTime() >= may && from.getTime() >= june && from.getTime() < july;
   return open ? { state: 'open', from, ends } : null;
 }
 
