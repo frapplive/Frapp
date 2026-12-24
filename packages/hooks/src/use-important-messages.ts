@@ -17,8 +17,7 @@ import { createChapterQueryKeys } from "./chapter-query-keys";
 export const importantMessageKeys = createChapterQueryKeys("chat-important");
 
 export type ImportantMessages = components["schemas"]["ImportantMessagesDto"];
-export type ImportantMessageRef =
-  components["schemas"]["ImportantMessageRefDto"];
+type ImportantMessageRef = components["schemas"]["ImportantMessageRefDto"];
 
 /** "1 important message", "3 important messages". */
 export function importantStripLabel(total: number): string {

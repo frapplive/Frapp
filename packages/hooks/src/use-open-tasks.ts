@@ -146,7 +146,7 @@ export function useClaimOpenTask() {
   });
 }
 
-/** An officer hands a posting to one active member, eligible or not. */
+/** An officer hands a posting to one member, eligible or not. */
 export function useAssignOpenTask() {
   const client = useFrappClient();
   const queryClient = useQueryClient();

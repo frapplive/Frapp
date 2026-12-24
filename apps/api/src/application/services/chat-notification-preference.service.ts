@@ -325,7 +325,7 @@ export class ChatNotificationPreferenceService {
 }
 
 /** The longest a timed mute may run: a week. */
-export const MAX_MUTE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_MUTE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What each wire chapter level stores in `chat_notification_preferences.level`. */
 const CHAPTER_LEVEL_STORED: Record<

@@ -38,7 +38,7 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 /** An account as Metrics keys it: its person's login and its connection's name. */
-export const accountKey = (login: string, label: string) => `${login}\n${label}`;
+const accountKey = (login: string, label: string) => `${login}\n${label}`;
 
 /** A day as the tracker writes it (2026-12-04), as a chart says it: "December 4". */
 export const dayLabel = (day: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));

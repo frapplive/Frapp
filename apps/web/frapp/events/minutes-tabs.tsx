@@ -76,8 +76,6 @@ import { Chip } from "../ui/chip";
 import { ActionItemWhoChip } from "./action-item-who";
 import { TellRecipientChip } from "./tell-recipient";
 
-export { minutesTabsShown };
-
 /** Minutes drawn under the tabs: posted, or the reader's own draft (3B7). */
 export type TabbedEventMinutes = Extract<
   EventMinutes,

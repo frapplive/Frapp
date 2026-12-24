@@ -9,6 +9,12 @@
  * offer the same, and the API filters by the same kinds.
  */
 
+import {
+  ROLE_AREA_FIELDS,
+  ROLE_AREAS,
+  ROLE_INCLUSION_COPY,
+} from "./role-inclusion";
+
 /** The page's name, on the settings row, its header and the phone screen. */
 export const CHAPTER_LOGS_TITLE = "Logs";
 
@@ -111,10 +117,18 @@ export const CHAPTER_LOG_SELF_ACTIONS: readonly string[] = [
 /**
  * Keys whose words are not the key's own. The chapter AI switch keyed
  * `nudges` governs only asking for more time on a task since the nudge cards
- * went (#8258), so its audit lines name it as Settings does.
+ * went (#8258), so its audit lines name it as Settings does; a role's
+ * switches are named as its page names them (#8816).
  */
 const KEY_WORDS: Readonly<Record<string, string>> = {
   nudges: "more time on tasks",
+  self_assignable: "non-chapter business",
+  ...Object.fromEntries(
+    ROLE_AREAS.map((area) => [
+      ROLE_AREA_FIELDS[area],
+      ROLE_INCLUSION_COPY.rows[area].toLowerCase(),
+    ]),
+  ),
 };
 
 /** `accent_color` → `accent color`: a key as words, never as a key. */

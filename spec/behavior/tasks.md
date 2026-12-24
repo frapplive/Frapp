@@ -38,8 +38,14 @@ What someone changing tasks has to know and can't get from the code or its tests
 - Taking out every copy is refused, because that is deleting the task and should say so.
 - An edit to everyone's copy skips the confirmed ones. Who the task is from is the exception: it changes on every copy, because the group follows it as one task. If one copy fails, the rest still change, and saving again reaches it.
 
+### Who a task leaves out
+- A task for everyone skips whoever the roles' Tasks for everyone switches leave out, and members with no base role ([`rbac.md` § Included in](rbac.md#included-in)). The officer making it can add any of them back for that task.
+- A task for a class, a class year, a major or a tier skips holders of a role with the switch off, but not members with no base role.
+- A task for a role or a person reaches them whatever the switches say, alumni included.
+- The switches are read when the task is made. Whoever holds a task already keeps it.
+- Someone who holds a role with the switch off follows no tasks.
+
 ### The Who picker
-- Alumni are left out of every audience, because alumni get no chapter tasks.
 - There is no rank rule: any `tasks:manage` holder can give a task to any role or group, because a task grants no access.
 
 ## Following a task
@@ -50,7 +56,9 @@ What someone changing tasks has to know and can't get from the code or its tests
 
 ## Up for grabs
 - A posting isn't a task until someone claims it. Then it is an ordinary task.
-- Who may claim is read at the moment of the claim, not when it was posted.
+- Who may claim is read at the moment of the claim, not when it was posted, and so are the switches ([§ Who a task leaves out](#who-a-task-leaves-out)). Someone left out can't claim it, and sees it only if they manage tasks.
+- An officer can hand a posting to any member, left out or not.
+- A posting for a role or listed people from before the switches (#8816) still skips alumni. `skips_role_ids` says so.
 - Accepted for now: a claim can slip past an officer's narrowing of who may claim, because the database checks only that the posting is open (#6314).
 - A task can be given back only before it is marked done. Giving it back deletes the task and reopens the posting.
 
@@ -80,7 +88,7 @@ What someone changing tasks has to know and can't get from the code or its tests
 - Each person's nudges are recorded just before their own push, one person at a time, because a recorded nudge with no push would block the task for a day.
 
 ## Visibility
-- Everyone who can read posted minutes sees who has each task in them and whether it is overdue or done, even for tasks they can't open (Paul, 2026-11-28).
+- Everyone who can read posted minutes sees who has each task in them and whether it is overdue or done, even for tasks they can't open or are left out of (Paul, 2026-11-28).
 - A mention of a task the reader can't open says only that a task is there.
 
 ## Chat Integration

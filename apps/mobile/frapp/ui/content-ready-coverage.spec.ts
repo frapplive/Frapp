@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * route's marker sits over every screen (`shell/move-timer.tsx`, in
  * `FrappShell`), and a screen's content waits on every loading shape it
  * shows on the focused screen. So a loading shape must be the shared
- * `Skeleton`, or hold the content itself (`HoldContent`, `useHoldContent`).
+ * `Skeleton`, or hold the content itself (`useHoldContent`).
  * Web's twin: `apps/web/frapp/ui/content-ready-coverage.spec.ts`.
  */
 const FRAPP = join(import.meta.dirname, "..");
@@ -49,7 +49,7 @@ describe("click to content covers the new phone (#7604)", () => {
       const loads =
         /accessibilityState=\{\{[^}]*busy|aria-busy/.test(source) ||
         /export function \w*Skeleton\b/.test(source);
-      const holds = /<Skeleton\b|HoldContent|useHoldContent/.test(source);
+      const holds = /<Skeleton\b|useHoldContent/.test(source);
       return loads && !holds;
     });
     expect(loose).toEqual([]);

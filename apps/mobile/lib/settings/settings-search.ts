@@ -15,7 +15,7 @@ import {
  * Where a setting opens on the phone, or null for one only web changes there:
  * on a council (`chapterFeatures: false`), the Chapter tab's config parts.
  */
-export function settingPhoneRoute(
+function settingPhoneRoute(
   entry: SettingEntry,
   options: { chapterFeatures?: boolean } = {},
 ): NotificationTarget | null {
@@ -32,7 +32,7 @@ export function settingPhoneRoute(
 }
 
 /** The dashboard address for a setting the phone has no screen for. */
-export function settingWebUrl(entry: SettingEntry): string | null {
+function settingWebUrl(entry: SettingEntry): string | null {
   const path = settingWebPath(entry);
   return path ? `${webAppOrigin()}${path}` : null;
 }

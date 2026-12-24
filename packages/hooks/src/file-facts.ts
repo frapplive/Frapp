@@ -2,7 +2,12 @@
 
 import { useMemo } from "react";
 import { formatChangedDay } from "@repo/formatting";
-import { eventOthersInvited } from "@repo/validation";
+import {
+  eventLimitsAudience,
+  eventNoBaseRoleAttendance,
+  eventOthersInvited,
+  NO_BASE_ROLE_LABEL,
+} from "@repo/validation";
 import { memberLabel } from "./display-names";
 import { documentChangedAt } from "./resources-browse";
 import { useWhoChoices, useWhoLooks, type WhoLook } from "./event-who-choices";
@@ -152,8 +157,7 @@ export function fileReaders(
     if (!event) return and([reader(RESOURCE_AUDIENCE_LIMITED)]);
     if (eventOthersInvited(event)) {
       const leavesOut =
-        (event.excluded_role_ids?.length ?? 0) > 0 ||
-        (event.excluded_user_ids?.length ?? 0) > 0 ||
+        eventLimitsAudience(event) ||
         (event.attendance_picks?.not_invited.length ?? 0) > 0;
       return leavesOut
         ? and([reader(EVERYONE_INVITED)])
@@ -164,6 +168,10 @@ export function fileReaders(
       ...(picks?.required ?? event.required_role_ids ?? []),
       ...(picks?.optional ?? event.optional_role_ids ?? []),
     ]);
+    const noBaseRole = eventNoBaseRoleAttendance(event);
+    if (noBaseRole && noBaseRole !== "not_invited") {
+      roles.push(reader(NO_BASE_ROLE_LABEL));
+    }
     const people = [
       ...new Set([
         ...(event.required_user_ids ?? []),

@@ -129,7 +129,7 @@ const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a buil
 const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(value) ? Number(value) : null);
 
 /** A refusal's line, for a page drawn again after a write was refused. */
-export const failed = (words: string): Notice => ({ kind: "bad", words });
+const failed = (words: string): Notice => ({ kind: "bad", words });
 
 /** The viewer a page is drawn for, carrying what was not done, if anything, as the frame's notice line. */
 export const refusedFor = <V extends object>(viewer: V, problem: string | null | undefined): V & { notice?: Notice } => (problem ? { ...viewer, notice: failed(problem) } : viewer);

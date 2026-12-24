@@ -125,14 +125,13 @@ export async function readRequiredEvents(
     chapterId: string;
     userId: string;
     member: { role_ids: readonly string[]; created_at: string } | null;
-    alumniRoleId: string | null;
     /** The semester's start, or `null` when the chapter never rolled over. */
     since: Date | null;
     now: Date;
     reach: RequiredEventsReach;
   },
 ): Promise<RequiredEventOfMember[]> {
-  const { chapterId, userId, member, alumniRoleId, since, now } = args;
+  const { chapterId, userId, member, since, now } = args;
   if (!member) return [];
 
   // Nothing from before they joined holds them, however the event reads.
@@ -163,8 +162,7 @@ export async function readRequiredEvents(
       // Nobody can attend one that takes no attendance (#6098), so it
       // counts neither way.
       eventTakesAttendance(event) &&
-      memberAttendance(event, member.role_ids, alumniRoleId, userId) ===
-        'required',
+      memberAttendance(event, member.role_ids, userId) === 'required',
   );
   if (required.length === 0) return [];
 

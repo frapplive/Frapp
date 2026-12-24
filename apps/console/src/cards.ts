@@ -132,15 +132,15 @@ export function askCard(ask: CardAsk): PlanCard {
 /** The states a change's side is drawn with, each one of the console's status symbols (http/card-data.ts `CHANGE_SYMBOL`). */
 export const CHANGE_STATES = ["conflict", "failing", "running", "green", "queued", "merged", "none"] as const;
 export type ChangeState = (typeof CHANGE_STATES)[number];
-export const OUTCOME_MOST = 100;
-export const CHANGES_MOST = 6;
+const OUTCOME_MOST = 100;
+const CHANGES_MOST = 6;
 /** Each side of a change, and what it names: a short label, never a sentence. */
-export const SIDE_MOST = 40;
-export const SEE_MOST = 3;
-export const SEE_LINE_MOST = 60;
+const SIDE_MOST = 40;
+const SEE_MOST = 3;
+const SEE_LINE_MOST = 60;
 export const WHERE = ["console", "members"] as const;
 
-export interface PlanChange {
+interface PlanChange {
   what: string;
   now: string;
   after: string;
@@ -148,7 +148,7 @@ export interface PlanChange {
   afterState: ChangeState | null;
 }
 
-export interface PlanSize {
+interface PlanSize {
   files: number | null;
   lines: number | null;
   migrations: number | null;
@@ -316,7 +316,7 @@ export async function describePlanClaims(db: Db, plan: number, claims: readonly 
 }
 
 /** The pull request a card is about, as the console's copy of GitHub last read it. */
-export interface CardPull {
+interface CardPull {
   number: number;
   state: string;
   merged: boolean;
@@ -395,7 +395,7 @@ export interface Card {
   onAnswer?: OnAnswer;
 }
 
-export type OnAnswer = "hands" | "starts" | "chat";
+type OnAnswer = "hands" | "starts" | "chat";
 
 /** Who is answering: a person, whether they are the owner, and the session when it is an agent's. */
 export interface Answerer extends Actor {
@@ -478,7 +478,7 @@ export interface Cards {
 }
 
 /** Who asks an `ask` card: the person, their Claude account's name, the console session and the link it checked in with. */
-export interface Asker {
+interface Asker {
   githubId: number;
   login: string;
   label: string;
@@ -489,7 +489,7 @@ export interface Asker {
 /** How many `ask` cards one session may have open at once, so an agent in a loop cannot fill Work's Needs you. */
 export const ASK_OPEN_MOST = 3;
 /** An unanswered `ask` card older than this no longer counts against its session's limit; a session that checks in "done" withdraws its own. */
-export const ASK_OPEN_HOURS = 24;
+const ASK_OPEN_HOURS = 24;
 
 /** Whether `person` may answer a card: it is their own account's, or they are the owner. */
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;

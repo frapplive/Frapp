@@ -91,7 +91,7 @@ export function askHistoryTurnContext(userId: string): string {
 }
 
 /** Chats last opened at or before this are gone. */
-export function askHistoryCutoff(now: Date): Date {
+function askHistoryCutoff(now: Date): Date {
   return new Date(now.getTime() - ASK_HISTORY_KEEP_DAYS * DAY_MS);
 }
 
@@ -99,7 +99,7 @@ export function askHistoryCutoff(now: Date): Date {
  * The cards a turn ended in or came with, by suggestion id: the card in the
  * answer's place, or the cards under the answer (`AskAnswer.proposals`).
  */
-export function turnSuggestionIds(outcome: AskHistoryOutcome): string[] {
+function turnSuggestionIds(outcome: AskHistoryOutcome): string[] {
   if ('card' in outcome) {
     return outcome.card.suggestion_id ? [outcome.card.suggestion_id] : [];
   }

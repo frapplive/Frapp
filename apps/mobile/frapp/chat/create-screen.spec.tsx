@@ -117,8 +117,14 @@ vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   }),
   paidWriteHold: () => ({ hold: state.paidHold, loading: false }),
 }));
+// Nobody is left out of Everyone here (#8816).
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: [] }),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMembers: () => ({ data: [], isError: false }),
   useMemberDisplayNames: () => ({
     // Not in name order, so a list that skipped its sort would show it.
     byId: { u2: "Sam Ortiz", u1: "Alex Rivera" },

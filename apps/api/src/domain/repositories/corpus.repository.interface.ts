@@ -61,7 +61,7 @@ export interface CorpusMatchFilter {
 }
 
 /** One indexed passage of a source, read in order (#4900). */
-export interface CorpusSourceChunk {
+interface CorpusSourceChunk {
   id: string;
   chunk_index: number;
   heading: string | null;

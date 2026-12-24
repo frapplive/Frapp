@@ -43,12 +43,12 @@ export const WHAT_MOST = 80;
 export const NEEDED_FOR_MOST = 200;
 /** The most connector names kept from a check-in, and the longest name kept. More, or longer, are cut, never refused. */
 export const CONNECTORS_MOST = 40;
-export const CONNECTOR_NAME_MOST = 60;
+const CONNECTOR_NAME_MOST = 60;
 /** What a check-in may send before it is cut: room for a long list, so the check-in itself is never refused for it. */
 export const CONNECTORS_SENT_MOST = 200;
 export const CONNECTOR_NAME_SENT_MOST = 200;
 /** A blocked check-in gets a hint unless its session reported a gap this recently. */
-export const HINT_MINUTES = 10;
+const HINT_MINUTES = 10;
 
 /** A Claude account: a person's connection, by its name. */
 export interface GapAccount {
@@ -145,7 +145,7 @@ const ALIASES: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** A name as `ALIASES` reads it: `keyOf`, with punctuation a spelling adds (":", ",", brackets, quotes) as spaces, and a leading "the". */
-export const foldOf = (what: string) =>
+const foldOf = (what: string) =>
   keyOf(what)
     .replace(/[:,()"'!?;[\]{}]+/g, " ")
     .replace(/\s+/g, " ")

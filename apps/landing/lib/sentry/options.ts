@@ -19,7 +19,7 @@ export function landingSentryDsn(): string | undefined {
   return process.env.NEXT_PUBLIC_LANDING_SENTRY_DSN || undefined;
 }
 
-export function landingSentryRelease(): string | undefined {
+function landingSentryRelease(): string | undefined {
   return process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined;
 }
 

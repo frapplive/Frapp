@@ -34,6 +34,9 @@ export type OpenTaskChanges = Partial<
     | 'scope_id'
     | 'scope_name'
     | 'scope_user_ids'
+    | 'also_role_ids'
+    | 'also_no_base_role'
+    | 'skips_role_ids'
   >
 >;
 

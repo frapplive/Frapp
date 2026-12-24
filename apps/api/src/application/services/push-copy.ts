@@ -1,6 +1,7 @@
 import { addIsoDays, formatPoints } from '@repo/formatting';
 import {
   EVENT_ALL_DAY_LABEL,
+  EVENT_TENTATIVE_LABEL,
   EVENT_TIME_TBD_LABEL,
   describeRepeatPattern,
   eventDayNumber,
@@ -9,6 +10,7 @@ import {
   taskNeedsSignOff,
   type EventTimingFields,
 } from '@repo/validation';
+import type { Event } from '#domain/entities/event.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
 
 /**
@@ -183,6 +185,40 @@ export function formatEventDays(
     `${monthDay(start, start.year !== end.year)} – ` +
     monthDay(end, end.year !== today.year || start.year !== end.year);
   return joinFacts(span, label);
+}
+
+/**
+ * An event on one line, where chat shows it as text: '"Chapter" — Nov 9, 2026,
+ * 8:00 PM UTC at The Lodge'. The text of an event's card on a build that can't
+ * draw it, and what a message that only mentions an event says in a preview.
+ *
+ * One text for readers in any zone, so the time is in UTC and says so. A dated
+ * event (#6098) names its days, which are zone-free, never a time.
+ */
+export function eventLine(
+  event: Pick<
+    Event,
+    | 'name'
+    | 'location'
+    | 'start_time'
+    | 'timing'
+    | 'start_date'
+    | 'end_date'
+    | 'is_tentative'
+  >,
+): string {
+  const startLabel =
+    formatEventDays(event) ??
+    `${new Date(event.start_time).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    })} UTC`;
+  const locationSuffix = event.location ? ` at ${event.location}` : '';
+  return `"${event.name}" — ${joinFacts(
+    event.is_tentative && EVENT_TENTATIVE_LABEL,
+    startLabel,
+  )}${locationSuffix}`;
 }
 
 /**

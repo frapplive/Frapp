@@ -81,7 +81,7 @@ function storedLists(
  * again on the agenda as it now stands before the editor gives up, as for
  * any refused save. Each try is one write against the route's ten a minute.
  */
-export const EVENT_AGENDA_STALE_RETRIES = 2;
+const EVENT_AGENDA_STALE_RETRIES = 2;
 
 /** An event read's `agenda_revision`; the event routes declare no response schema. */
 function agendaRevisionOf(row: unknown): number | undefined {

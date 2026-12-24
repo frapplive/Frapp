@@ -12,7 +12,7 @@ import { color } from "./tokens";
  * colour that reads on every surface), and these shares are low enough that
  * it still reads on its own chip (`role-tint.spec.ts`).
  */
-export const ROLE_TINT = {
+const ROLE_TINT = {
   /** The band behind the face on a member's card. */
   band: 0.3,
   /** The title chip's fill, under the title in the role's colour. */

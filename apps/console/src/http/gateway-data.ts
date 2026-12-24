@@ -69,7 +69,7 @@ const REASON_WORD: Record<string, string> = {
 };
 const reasonWord = (reason: string | null) => (reason === null ? "" : (REASON_WORD[reason] ?? reason.replace(/^github_(\d+)$/, "GitHub answered $1").replace(/^http_(\d+)$/, "Anthropic answered $1")));
 /** "Done", or "Refused: no such tool". */
-export const outcomeWords = (call: Pick<Call, "outcome" | "reason">) => {
+const outcomeWords = (call: Pick<Call, "outcome" | "reason">) => {
   const reason = reasonWord(call.reason);
   return OUTCOME_WORD[call.outcome] + (reason ? `: ${reason}` : "");
 };
@@ -130,7 +130,7 @@ const lineOf = (call: Call, now: Date): CallLine => ({
   ms: `${count(call.ms)} ms`,
 });
 
-export function callRow(call: Call, now: Date): CallRow {
+function callRow(call: Call, now: Date): CallRow {
   const number = call.target ?? call.workingOn;
   return {
     ...lineOf(call, now),

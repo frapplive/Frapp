@@ -25,7 +25,7 @@
 
 import type { Db } from "./db.js";
 
-export { standingOf, standingWords, waitsForYes, WAITS, type PlanStanding, type StandingRecord } from "./facts.js";
+export { standingOf, standingWords, waitsForYes, type PlanStanding, type StandingRecord } from "./facts.js";
 
 /** True when `c`, an answered card, was answered with something that starts no build: typed words, or an option that does not build. */
 export const NO_BUILD_ANSWER = "(c.answer_text is not null or (c.answer_option is not null and not coalesce((c.options -> c.answer_option::int ->> 'builds')::boolean, false)))";

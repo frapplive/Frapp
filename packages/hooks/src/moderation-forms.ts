@@ -79,7 +79,7 @@ export function messageReportProblem(error: unknown): string {
     : failureLine(error, REPORT_FAILED_TITLE);
 }
 
-export const TIMEOUT_DEFAULT_DURATION: ChatTimeoutDurationKey = "1h";
+const TIMEOUT_DEFAULT_DURATION: ChatTimeoutDurationKey = "1h";
 
 export const TIMEOUT_DURATION_CHOICES = CHAT_TIMEOUT_DURATIONS.map(
   (duration) => ({

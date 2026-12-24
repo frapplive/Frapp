@@ -106,6 +106,8 @@ export type CreatorEditStored = Pick<
   | 'optional_user_ids'
   | 'excluded_user_ids'
   | 'others_invited'
+  | 'no_base_role'
+  | 'base_role_ids'
   | 'attendance_picks'
   | 'shows_in_channel_id'
 >;
@@ -196,6 +198,10 @@ export function creatorEditRefusal(
         patch.required_role_ids,
         picks?.required ?? existing.required_role_ids,
       )) ||
+    (patch.no_base_role !== undefined &&
+      patch.no_base_role !== existing.no_base_role &&
+      (patch.no_base_role === 'required' ||
+        existing.no_base_role === 'required')) ||
     (patch.calendar_only === true &&
       !existing.calendar_only &&
       (existing.point_value > 0 || existing.is_mandatory))
@@ -217,6 +223,13 @@ export function creatorEditRefusal(
     changes(
       patch.others_invited,
       (value) => value !== eventOthersInvited(existing),
+    ) ||
+    changes(
+      patch.no_base_role,
+      (value) =>
+        value !==
+        (existing.no_base_role ??
+          (eventOthersInvited(existing) ? null : 'not_invited')),
     ) ||
     changes(
       patch.optional_role_ids,

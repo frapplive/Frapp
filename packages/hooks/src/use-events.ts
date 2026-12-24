@@ -18,6 +18,7 @@ import {
   serverMessageOf,
   type components,
 } from "@repo/api-sdk";
+import type { EventAttendanceStatus } from "@repo/validation";
 
 /** The key {@link useEvents} reads, for writers and the kept-answer caches. */
 export function eventsQueryKey(chapterId: string | null | undefined) {
@@ -56,6 +57,9 @@ const KEPT_EVENT_LIST_FIELDS = [
   "optional_user_ids",
   "excluded_user_ids",
   "others_invited",
+  "no_base_role",
+  "base_role_ids",
+  "unheld_role_ids",
   "attendance_picks",
 ] as const;
 
@@ -183,6 +187,9 @@ export function useCreateEvent() {
       optional_user_ids?: string[];
       excluded_user_ids?: string[];
       others_invited?: boolean;
+      // Members with no base role (#8816); sent only when they're invited,
+      // since the API leaves them out by itself.
+      no_base_role?: EventAttendanceStatus;
       notes?: string;
       // Mirrors CreateEventDto: at least 3 vertices, and the field is omitted
       // rather than sent empty when the event has no geofence (@ArrayMinSize(3)
@@ -279,6 +286,7 @@ export function useUpdateEvent() {
         optional_user_ids?: string[];
         excluded_user_ids?: string[];
         others_invited?: boolean;
+        no_base_role?: EventAttendanceStatus;
         notes?: string;
         // Mirrors UpdateEventDto, which deliberately drops @ArrayMinSize so an
         // empty array clears a stored zone.

@@ -50,7 +50,6 @@ export {
   reportRowsToTsv,
   reportRowsToXlsx,
   reportTruncationSummary,
-  type ReportXlsxCell,
 } from "./report-rows";
 
 /**
@@ -188,7 +187,7 @@ export function reportPreviewColumns(preview: readonly ReportRow[]): string[] {
 export type ReportPickerOption = { value: string; label: string };
 
 /** The Event picker: name and start, so two same-named events stay apart. */
-export function reportEventOptions(data: unknown): ReportPickerOption[] {
+function reportEventOptions(data: unknown): ReportPickerOption[] {
   const list = Array.isArray(data) ? (data as unknown[]) : [];
   return list.flatMap((entry) => {
     if (typeof entry !== "object" || entry === null) return [];

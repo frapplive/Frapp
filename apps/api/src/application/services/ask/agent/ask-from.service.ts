@@ -65,7 +65,7 @@ interface AskFromWanted extends AskAttached {
  * (`attached`, the field's chips). The same record twice is read once, and
  * at most {@link ASK_ATTACHED_MAX} plus the open one are read.
  */
-export function askFromWanted(
+function askFromWanted(
   from: AskFrom | null | undefined,
   attached: readonly AskAttached[] | null | undefined,
 ): AskFromWanted[] {

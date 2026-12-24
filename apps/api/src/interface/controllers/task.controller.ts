@@ -344,6 +344,8 @@ export class TaskController {
       // Left out when not sent, so a suggestion's accept (whose payload has
       // neither yet) makes the very task the form would (#4313).
       audience_tier_id: dto.audience_tier_id,
+      audience_also_role_ids: dto.audience_also_role_ids,
+      audience_also_no_base_role: dto.audience_also_no_base_role,
       followed_by: dto.followed_by,
       attachments: dto.attachments,
       created_by: createdBy,

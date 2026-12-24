@@ -33,7 +33,7 @@ interface CallLogHost {
  * hearing it. A call recorded inside the second is told at its end, with the rest of that second's (trailing edge), so
  * none is missed and no page refetches more than once a second.
  */
-export const CALLS_ANNOUNCED_MS = 1_000;
+const CALLS_ANNOUNCED_MS = 1_000;
 
 export function createCallLog(host: CallLogHost) {
   const { config, db, now, log, send, live } = host;

@@ -40,7 +40,7 @@ export class VideoPrepareError extends Error {
 }
 
 /** The largest `moov` read into memory (a 3-minute phone video's is ~1 MB). */
-export const MAX_MOOV_BYTES = 32 * 1024 * 1024;
+const MAX_MOOV_BYTES = 32 * 1024 * 1024;
 
 /** Top-level boxes kept; any other is blanked without being read. */
 const TOP_LEVEL_KEPT = new Set([

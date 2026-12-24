@@ -78,8 +78,6 @@ import { ActionItemWhoChip } from "./action-item-who";
 import { handActionItemTask } from "./suggestion-change";
 import { TellRecipientChip } from "./tell-recipient";
 
-export { minutesTabsShown };
-
 /**
  * A posted meeting's tabs on its event screen (cutover 3B2 and 3B3, #7280
  * and #7286; R7Phones 2, 3 and 4), web's `MinutesTabs`

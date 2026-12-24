@@ -100,6 +100,11 @@ export type NewActionAccess = {
   council?: boolean;
   /** Everything outside chat is read only (#8877). */
   chatOnly?: boolean;
+  /**
+   * `false` when the viewer's roles leave them out of study hours (#8816):
+   * the server starts no timer for them.
+   */
+  studyHours?: boolean;
 };
 
 /** What a chat only chapter can still start: chat, inviting and looking. */
@@ -120,6 +125,7 @@ export function availableNewActions({
   enabledModules,
   council = false,
   chatOnly = false,
+  studyHours = true,
 }: NewActionAccess): NewActionKey[] {
   const on = (key: string) => isModuleEnabled(enabledModules, key);
   const allowed: Record<NewActionKey, boolean> = {
@@ -146,7 +152,7 @@ export function availableNewActions({
     // seeded New Member and Alumni roles don't hold.
     logHours: on("hours") && can("service:log", permissions),
     // The study timer and the page it is on sit behind `members:view`.
-    study: on("hours") && can("members:view", permissions),
+    study: on("hours") && studyHours && can("members:view", permissions),
     upload: on("documents") && can("chapter_docs:upload", permissions),
   };
   return NEW_ACTION_ORDER.filter(

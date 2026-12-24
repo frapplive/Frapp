@@ -53,7 +53,7 @@ const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = {
 };
 
 /** Where an agent's calls are read in the log. */
-export const callsHref = (agent: Pick<WorkingAgent, "id">) => gatewayHref({}, { session: agent.id });
+const callsHref = (agent: Pick<WorkingAgent, "id">) => gatewayHref({}, { session: agent.id });
 
 /**
  * Where a row opens: a plan waiting for a yes opens its row on the Work page, where it is reviewed (#7420), for a reader who
@@ -68,7 +68,7 @@ export const rowHref = (agent: WorkingAgent, reader: Reader) =>
 type Reader = { githubId: number; owner: boolean };
 
 /** One row: its work, its account, the sentence for its state, its stages, for whom, and its last call. */
-export function agentsRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>, reader: Reader, now: Date): AgentsRow {
+function agentsRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>, reader: Reader, now: Date): AgentsRow {
   return {
     id: agent.id,
     href: rowHref(agent, reader),

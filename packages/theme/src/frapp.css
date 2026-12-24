@@ -294,6 +294,7 @@
   /* Container widths */
   --container-two-up: 760px;
   --container-bubble-wide: 640px;
+  --container-property-fold: 300px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;

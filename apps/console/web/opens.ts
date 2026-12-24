@@ -16,7 +16,7 @@ interface Pending {
   at: number;
 }
 
-export interface Measured {
+interface Measured {
   route: MovedRoute["id"];
   kind: OpenKind;
   ms: number;

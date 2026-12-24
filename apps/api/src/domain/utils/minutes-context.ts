@@ -116,17 +116,17 @@ export const BACKGROUND_MEETINGS_MAX = 3;
 /** The most of last meeting's action items carried. */
 export const CARRIED_ITEMS_MAX = 15;
 /** The most standing reports named, and reports kept per earlier meeting. */
-export const STANDING_REPORTS_MAX = 12;
+const STANDING_REPORTS_MAX = 12;
 /** The most topic lines kept per earlier meeting. */
 export const TOPICS_PER_MEETING_MAX = 12;
 /** The most task outcomes shown: each kind keeps at most half. */
 export const TASK_OUTCOMES_MAX = 20;
 /** How long one carried item, report or topic may run, in the prompt and the minutes. */
-export const BACKGROUND_ITEM_MAX = 200;
+const BACKGROUND_ITEM_MAX = 200;
 
 /** Each background is fenced: `<background>` … `</background>`. */
-export const BACKGROUND_OPEN = '<background>';
-export const BACKGROUND_CLOSE = '</background>';
+const BACKGROUND_OPEN = '<background>';
+const BACKGROUND_CLOSE = '</background>';
 const BACKGROUND_TAG = /<\/?\s*background\b[^<>\n]*>/gi;
 const BACKGROUND_WORD = /<\/?\s*background\b/gi;
 

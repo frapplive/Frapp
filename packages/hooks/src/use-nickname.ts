@@ -10,7 +10,7 @@ import { onFirstTry } from "./first-try";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /** The viewer's own nickname read, per chapter (#8231). */
-export function ownNicknameQueryKey(chapterId: string | null | undefined) {
+function ownNicknameQueryKey(chapterId: string | null | undefined) {
   return ["members", chapterId, "me", "nickname"] as const;
 }
 

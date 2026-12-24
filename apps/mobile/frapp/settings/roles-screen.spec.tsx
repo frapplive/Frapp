@@ -691,6 +691,105 @@ describe("the phone's Roles and permissions", () => {
     });
   });
 
+  describe("a role's Included in (#8816), as web's", () => {
+    const TITLES = [
+      "Events for everyone",
+      "Tasks for everyone",
+      "Study hours",
+      "Points",
+    ];
+    /** A role outside the tiers, opened, with `extra` fields on its row. */
+    const open = async (extra: Record<string, unknown> = {}) => {
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-abroad", "Studying abroad", null, 8, extra),
+      ];
+      await draw(<RolesPageScreen view="role" item="r-abroad" />);
+    };
+
+    it("draws the four in web's order, between the first group and View as, on for a new role", async () => {
+      await open();
+      const said = screenText(tree!);
+      const order = [
+        "Can be @mentioned",
+        "Non-chapter business",
+        "Included in",
+        ...TITLES,
+        "View as Studying abroad",
+      ].map((word) => said.indexOf(word));
+      expect(order.every((at) => at >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      expect(
+        TITLES.map((title) => switchOf(`Included in ${title}`).props.value),
+      ).toEqual([true, true, true, true]);
+    });
+
+    it.each([
+      ["Events for everyone", "included_in_events"],
+      ["Tasks for everyone", "included_in_tasks"],
+      ["Study hours", "included_in_study_hours"],
+      ["Points", "included_in_points"],
+    ])("saves %s on the flip, and only it", async (title, field) => {
+      await open();
+      await flip(`Included in ${title}`, false);
+      expect(state.updateRole).toHaveBeenCalledExactlyOnceWith({
+        id: "r-abroad",
+        body: { [field]: false },
+      });
+    });
+
+    it("says a failed save in a toast and goes back", async () => {
+      state.updateRole.mockRejectedValue(new Error("nope"));
+      await open();
+      await flip("Included in Points", false);
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't update Studying abroad\./),
+        }),
+      );
+      expect(switchOf("Included in Points").props.value).toBe(true);
+    });
+
+    it("holds offline", async () => {
+      state.offline = true;
+      await open();
+      for (const title of TITLES) {
+        expect(switchOf(`Included in ${title}`).props.disabled).toBe(true);
+      }
+    });
+
+    it("reads On or Off with a lock for a viewer who can't change the role", async () => {
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      await open({ included_in_events: false, included_in_study_hours: false });
+      for (const title of TITLES) {
+        expect(named(`Included in ${title}`)).toHaveLength(0);
+      }
+      expect(screenText(tree!).replace(/\s+/g, " ")).toMatch(
+        /Events for everyone Off Tasks for everyone On Study hours Off Points On/,
+      );
+    });
+
+    it("isn't on the Everyone role, or on one members pick themselves", async () => {
+      await open({ system_key: "EVERYONE", is_system: true });
+      expect(screenText(tree!)).toContain("Every member holds it");
+      expect(screenText(tree!)).not.toContain("Included in");
+      act(() => tree!.unmount());
+      state.roles = state.roles.filter((role) => role.id !== "r-abroad");
+      await open({ self_assignable: true });
+      expect(screenText(tree!)).toContain("Non-chapter business");
+      expect(screenText(tree!)).not.toContain("Included in");
+    });
+
+    it("greys Non-chapter business, saying why, while one is off", async () => {
+      await open({ included_in_points: false });
+      expect(switchOf("Non-chapter business").props.disabled).toBe(true);
+      expect(screenText(tree!)).toContain(
+        "Only for roles included in everything.",
+      );
+    });
+  });
+
   it("switches who can @mention a group", async () => {
     await draw(<RolesPageScreen view="groups" />);
     expect(screenText(tree!)).toContain("Biology");

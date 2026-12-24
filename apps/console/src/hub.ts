@@ -143,7 +143,7 @@ const CHANNELS: readonly string[] = ["dev"];
 export const channelExists = (name: string) => CHANNELS.includes(name);
 
 /** The general developer channel: a report on an issue with no epic, or an epic with no channel, goes here (owner, 2026-12-05, #6866). */
-export const FALLBACK_CHANNEL = "dev";
+const FALLBACK_CHANNEL = "dev";
 
 /**
  * Which channel each epic's reports go to (#7617): the one place to add a row once the Hub has a channel per epic (#6866

@@ -2,10 +2,7 @@ import { createIsolatedModule } from "./isolated-module";
 import { requireMediaLibrary } from "./media-library-module";
 import type { MediaLibraryModule } from "./media-library-types";
 
-export type {
-  MediaLibraryModule,
-  MediaLibraryPermission,
-} from "./media-library-types";
+export type { MediaLibraryModule } from "./media-library-types";
 
 /**
  * Isolation module for `expo-media-library`, which saves a chapter photo to

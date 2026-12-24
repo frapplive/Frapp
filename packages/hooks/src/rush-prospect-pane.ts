@@ -115,7 +115,7 @@ export function rushTodayKey(): string {
  * The viewer, the chapter's members (viewer first), the viewer's name, and
  * the roster those came from.
  */
-export function useRushProspectViewer() {
+function useRushProspectViewer() {
   const viewerId = useViewerUserId();
   const roster = useChapterRoster();
   const members = rushMemberOptions(roster.data, viewerId);

@@ -81,7 +81,7 @@ const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
 };
 
 /** The shared rows as the kit's entries, a line between groups. */
-export function menuEntries(
+function menuEntries(
   rows: readonly ResourceMenuRow[],
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {

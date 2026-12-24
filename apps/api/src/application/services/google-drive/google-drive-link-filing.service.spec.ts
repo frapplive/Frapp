@@ -19,7 +19,6 @@ const holder = (
 ): ChannelAccessHolder => ({
   entries: new Set(entries),
   wildcard: false,
-  alumniEntries: null,
   holdsMembersView: true,
   ...over,
 });

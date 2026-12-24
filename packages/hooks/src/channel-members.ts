@@ -48,7 +48,7 @@ export interface ChannelMemberGroup<T extends GroupableChannelMember> {
 export const OUTSIDE_TIERS_GROUP_KEY = "outside";
 
 /** That group's heading when a tier is already called "Members". */
-export const OUTSIDE_TIERS_FALLBACK_LABEL = "Everyone else";
+const OUTSIDE_TIERS_FALLBACK_LABEL = "Everyone else";
 
 /**
  * Chat's member list, a group per tier in tier order and members by title

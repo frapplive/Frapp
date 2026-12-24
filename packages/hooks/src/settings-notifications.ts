@@ -211,7 +211,7 @@ export function conversationsChangedSummary(
 }
 
 /** Quiet hours' window for a member who never set one: 10 PM to 8 AM. */
-export const QUIET_HOURS_DEFAULT = { start: "22:00", end: "08:00" } as const;
+const QUIET_HOURS_DEFAULT = { start: "22:00", end: "08:00" } as const;
 
 /**
  * The window quiet hours come back with when switched on (spec/behavior/

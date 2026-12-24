@@ -124,7 +124,7 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
   useTaskWhoChoices: () => ({
     loading: false,
-    directory: { activeIds: state.members },
+    directory: { people: state.members.map((userId) => ({ userId })) },
     choices: state.members.map((id) => ({ kind: "person", id, name: id })),
   }),
 }));

@@ -52,7 +52,7 @@ export type RecorderToasts = FailureToasts & {
 };
 
 /** Where a recording that has stopped stands, above the page's tabs. */
-export interface RecorderStatus {
+interface RecorderStatus {
   /** Its one row: "Sending recording 52%", "Drafting minutes". */
   steps: RecordingStatus | null;
   /** What became of a recording kept on the device, or why no draft came. */

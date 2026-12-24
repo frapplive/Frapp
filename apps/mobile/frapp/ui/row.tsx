@@ -116,7 +116,7 @@ export function GroupNote({
 }
 
 export type RowSize = "large" | "base" | "compact";
-export type RowEmphasis = "normal" | "unread" | "read";
+type RowEmphasis = "normal" | "unread" | "read";
 
 type RowProps = {
   /** A face, a symbol on a tile, a time. */

@@ -10,6 +10,8 @@ import {
   FORM_SHORT_ANSWER_MAX_LENGTH,
   FORM_TITLE_MAX_LENGTH,
   type FormQuestionType,
+  FORM_NO,
+  FORM_YES,
 } from '@repo/validation';
 import { normalizeClosesAt } from './card-closing';
 
@@ -45,11 +47,7 @@ function isUsableQuestionId(id: string): boolean {
   return !(id in Object.prototype) && id !== 'prototype';
 }
 
-/** The two answers a yes/no question takes, as stored. */
-export const FORM_YES = 'yes';
-export const FORM_NO = 'no';
-
-export interface FormOption {
+interface FormOption {
   id: string;
   label: string;
 }

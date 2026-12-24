@@ -105,8 +105,8 @@ export class TaskGroupService {
 
   /**
    * A task for everyone (#4295 step 3; Paul 2026-11-17, "one group task, a
-   * copy each"): a copy per active member, the chapter minus its alumni
-   * (`spec/behavior/alumni.md`), the officer included when they are one. Or,
+   * copy each"): a copy per member the Tasks switches include
+   * (`spec/behavior/tasks.md` § Who a task leaves out), the officer too. Or,
    * since 2026-11-18, for everyone holding a role, everyone in a chapter
    * group, or several people picked one by one (`TaskAudienceService`; the
    * group keeps the role's or group's id and its name as it was). The
@@ -378,8 +378,8 @@ export class TaskGroupService {
    * to a fifth (Winston, 2026-11-23).
    *
    * The copy it's made from is {@link groupTemplate}'s: the version most open
-   * copies hold, whichever one it was asked on. Everyone listed must be an
-   * active member, as when the task was made. A member who already has a copy is
+   * copies hold, whichever one it was asked on. Everyone listed must be a
+   * member, as when the task was made. A member who already has a copy is
    * skipped, so a retry finishes the job; the repository holds the group
    * locked while it writes, so two adds can't give one member two copies.
    * Each member added gets the usual assignment push. Returns them and the
@@ -393,7 +393,7 @@ export class TaskGroupService {
   ): Promise<{ added: string[]; group: TaskGroupSummary }> {
     const { task, groupId } = await this.groupCopyOrThrow(id, chapterId);
     const asked = [...new Set(assigneeIds)];
-    (await this.audiences.reader(chapterId)).assertActive(asked);
+    (await this.audiences.reader(chapterId)).assertMembers(asked);
     const copies = await this.taskRepo.findGroupCopies(chapterId, [groupId]);
     const has = new Set(copies.map((copy) => copy.assignee_id));
     const fresh = asked.filter((userId) => !has.has(userId));
