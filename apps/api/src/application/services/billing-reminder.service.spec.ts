@@ -105,6 +105,13 @@ describe('BillingReminderService', () => {
       failed: 0,
     });
     expect(built.emailed()).toEqual(['dana@example.com', 'lee@example.com']);
+    expect(built.sendBillingReminderEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        billingUrl: expect.stringMatching(
+          new RegExp(`^https://app\\.example\\.com/.+[?&]space=${chapter.id}`),
+        ) as string,
+      }),
+    );
     expect(built.notifyMembers).toHaveBeenCalledWith(
       chapter.id,
       ['dana', 'lee'],

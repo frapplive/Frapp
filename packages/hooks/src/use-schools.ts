@@ -103,6 +103,9 @@ export function schoolsForDomainQuery(
   });
 }
 
+const recordAs = (action: "send" | "confirm" | "sign-in") => (ok: boolean) =>
+  captureUiEvent("school-email", { action, ok });
+
 /**
  * Proves a school with the address the caller signed in with, which was
  * confirmed already: no code.
@@ -128,9 +131,6 @@ export function useProveSchoolBySignIn() {
     onError: () => record(false),
   });
 }
-
-const recordAs = (action: "send" | "confirm" | "sign-in") => (ok: boolean) =>
-  captureUiEvent("school-email", { action, ok });
 
 /** Emails a six-digit code to the caller's school address. */
 export function useStartSchoolVerification() {
