@@ -14,6 +14,8 @@ import {
   useDismissFormNamesake,
   useDismissFormReferrer,
   useLinkFormNamesake,
+  useSubmitInterestForm,
+  useWithdrawInterestForm,
 } from "./use-interest-form";
 import { rushPipelineKeys } from "./use-rush-pipeline";
 
@@ -185,3 +187,26 @@ describe("useConfirmFormReferrer", () => {
     await waitFor(() => expect(result.current.confirm.isPending).toBe(false));
   });
 });
+
+describe("the public page's writes that spend a link (#8445)", () => {
+  it.each([
+    [
+      "the form",
+      () => useSubmitInterestForm("sigma-chi").mutateAsync as unknown as Send,
+    ],
+    [
+      "a withdrawal",
+      () => useWithdrawInterestForm().mutateAsync as unknown as Send,
+    ],
+  ])("sends %s once when its answer is lost", async (_name, useSend) => {
+    const POST = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { wrapper } = setup({ POST });
+    const { result } = renderHook(useSend, { wrapper });
+    await act(async () => {
+      await expect(result.current({})).rejects.toThrow("Failed to fetch");
+    });
+    expect(POST).toHaveBeenCalledTimes(1);
+  });
+});
+
+type Send = (body: object) => Promise<unknown>;
