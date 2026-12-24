@@ -60,8 +60,7 @@ export function initWebPostHog(
   if (typeof window === "undefined") return undefined;
   const options = buildWebPostHogInitOptions();
   /**
-   * Super properties on every event: which environment sent it (staging and
-   * production share one project), and inside the desktop app that it is
+   * Super properties on every event: which environment sent it, and inside the desktop app that it is
    * the desktop app (#6614), or a desktop session reads as a browser one,
    * and which ring's build the page is (#7341).
    * `reset()` clears them, so they are registered at init and again after
@@ -174,7 +173,7 @@ export function initWebPostHog(
     schedule(() => {
       import("posthog-js")
         .then(({ default: posthog }) => {
-          dropSharedPostHogCookie(key, options.persistence_name);
+          dropSharedPostHogCookie(key);
           posthog.init(key, options);
           posthog.register(superProperties());
           client = posthog;

@@ -101,8 +101,8 @@ function assertProductionSupabaseUrl(raw, label) {
  *
  * Two shapes exist. Legacy keys are JWTs whose payload carries a `ref` claim
  * naming the project, which lets this pin the key to the SAME project as
- * `NEXT_PUBLIC_SUPABASE_URL` — a production URL paired with the staging anon
- * key is the silent-catastrophe case the URL fences above exist to prevent,
+ * `NEXT_PUBLIC_SUPABASE_URL` — a production URL paired with another project's
+ * anon key is the silent-catastrophe case the URL fences above exist to prevent,
  * and checking only the URL leaves exactly that hole open. Newer
  * `sb_publishable_…` keys carry no project reference at all, so for those
  * presence is all that is knowable and this deliberately does not guess: a

@@ -44,7 +44,7 @@ import { SchoolChapters, useSchoolChaptersPending } from "./school-chapters";
  * Start a council on the web (#5933): the phone has no screen for it since
  * the flip (#6460) removed the old app's council wizard, so the button opens
  * the web app's `/start-council` in the in-app browser, on the build's own
- * web origin (staging's on a staging build).
+ * web origin.
  */
 export function startCouncilUrl(origin: string = webAppOrigin()): string {
   return `${origin}/start-council`;

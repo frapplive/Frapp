@@ -62,14 +62,13 @@ describe("initLandingPostHog", () => {
     expect(options.cross_subdomain_cookie).toBe(false);
   });
 
-  // Staging and production share one PostHog project (Paul, 2026-12-02).
   it("tags every event with the environment that sent it", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "production");
     vi.stubGlobal("window", {});
     initLandingPostHog();
     expect(posthogRegister).toHaveBeenCalledWith({
-      environment: "staging",
+      environment: "production",
       site_version: SITE_VERSION,
     });
   });

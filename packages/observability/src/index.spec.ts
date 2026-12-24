@@ -54,7 +54,6 @@ describe("public API", () => {
     expect(typeof firstPartyTracePropagationTargets).toBe("function");
     expect(FIRST_PARTY_API_ORIGINS).toEqual([
       "http://localhost:3001",
-      "https://api-staging.frapp.live",
       "https://api.frapp.live",
     ]);
     expect(DEFAULT_POSTHOG_LOGS_SAMPLE_RATE).toBe(1);
