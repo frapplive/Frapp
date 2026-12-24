@@ -86,6 +86,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Billing reminds your officers before the free period ends or a card is charged.",
       "You can share more than one email and set a preferred contact address, in Settings under Account.",
       "Councils can put events on their calendar, and people check in by scanning a code.",
+      "Recruitment forms ask for a school email once your chapter has confirmed its school.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",
