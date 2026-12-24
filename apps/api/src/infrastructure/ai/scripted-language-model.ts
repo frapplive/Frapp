@@ -43,7 +43,7 @@ export type ScriptedHandler = (request: LanguageModelRequest) => ScriptedReply;
 export type ScriptedReplies = Readonly<Record<string, ScriptedHandler>>;
 
 /**
- * The adapter that needs no network and no key (ADR-28 decision 1).
+ * The adapter that needs no network and no key.
  *
  * It stands in for every provider when `AI_PROVIDER=scripted`: in unit
  * tests, in the eval suite (`test/ai-evals/`, where it plays a model that

@@ -10,7 +10,9 @@ import {
 import type {
   FindFlow,
   FindResults,
+  FindSchools,
   FoundChapter,
+  FoundSchool,
 } from "@repo/hooks/use-find-flow";
 import { START_WORDS } from "@repo/validation";
 import {
@@ -106,12 +108,45 @@ function Words({
 }
 
 /**
+ * The schools on Frapp's own list that what is typed could be. A tap is the
+ * answer, and goes on.
+ */
+export function Schools({
+  rows,
+  behind,
+  onPick,
+}: FindSchools & { onPick: (school: FoundSchool) => void }) {
+  useSaidAloud(behind ? null : START_WORDS.schoolCount(rows.length));
+  return (
+    <Card>
+      <View
+        testID="find-schools"
+        accessibilityState={{ busy: behind }}
+        style={behind && styles.behind}
+      >
+        {rows.map((school, index) => (
+          <View key={school.id} style={index > 0 && styles.ruled}>
+            <CardRow
+              track="find-chapter: pick a school"
+              label={[school.name, school.short].filter(Boolean).join(", ")}
+              onPress={() => onPick(school)}
+            >
+              <Words title={school.name} detail={school.short} />
+            </CardRow>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+/**
  * What the search found, with adding what was typed always under it, whatever
  * it answered.
  */
 export function Results({ flow }: { flow: FindFlow }) {
   const { results } = flow;
-  useSaidAloud(results);
+  useSaidAloud(countOf(results));
   if (!results) return null;
   const { state, rows, behind, add } = results;
   const none = state === "answered" && rows.length === 0;
@@ -213,15 +248,17 @@ function Found({
   );
 }
 
-/** How many it found, said once an answer is in. */
-function useSaidAloud(results: FindResults | null) {
+/** How many it found, once an answer is in. */
+function countOf(results: FindResults | null): string | null {
+  if (results?.state !== "answered" || results.behind) return null;
+  return results.rows.length > 0
+    ? START_WORDS.foundCount(results.rows.length)
+    : START_WORDS.noMatch;
+}
+
+/** Tells a screen reader, which stays in the field, what came up over it. */
+function useSaidAloud(says: string | null) {
   const { screenReader } = useUi();
-  const says =
-    results?.state === "answered" && !results.behind
-      ? results.rows.length > 0
-        ? START_WORDS.foundCount(results.rows.length)
-        : START_WORDS.noMatch
-      : null;
   useEffect(() => {
     if (screenReader && says) AccessibilityInfo.announceForAccessibility(says);
   }, [screenReader, says]);

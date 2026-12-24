@@ -16,11 +16,7 @@ import {
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { requestEmailCode } from "@/lib/auth/email-code";
-import {
-  DESKTOP_HANDOFF_COPY,
-  describeOAuthKickoffError,
-  startWebOAuth,
-} from "@/lib/auth/oauth";
+import { DESKTOP_HANDOFF_COPY, startWebOAuth } from "@/lib/auth/oauth";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { BrandMark } from "../ui/brand-marks";
@@ -109,7 +105,6 @@ export function useWebSignIn({
           if (error) throw error;
         }),
     },
-    describeProviderError: describeOAuthKickoffError,
     onProviderFailed: (line) => errorToast({ line, track: PROVIDER_FAILED }),
     onStart,
     onSignedIn,
@@ -358,7 +353,7 @@ function Code({ flow }: { flow: SignInFlow }) {
         wrong={flow.wrongCodes}
         invalid={flow.error !== null}
       />
-      <Refused>{flow.error ?? flow.notice}</Refused>
+      <Refused>{flow.error}</Refused>
       <Later
         label={
           seconds > 0

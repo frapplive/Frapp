@@ -1,6 +1,6 @@
 import { mixHex } from "@repo/color";
 import { PAPER, inkOn } from "../draw/colours";
-import { once } from "../draw/maths";
+import { ease, once } from "../draw/maths";
 import { box, cut, sheet } from "../draw/paper";
 import type { Stage } from "../draw/stage";
 import { characters, twoLines } from "../letters";
@@ -30,11 +30,20 @@ const pennant = once(() => ({
 /** Everything that goes up on the wall you face. */
 export function onTheWall(parts: Parts): void {
   const { state } = parts;
+  const { ctx } = parts.stage;
+  // In a window too short for all of it, your own frame is by itself.
+  const rest = 1 - ease.soft(state.alone?.at ?? 0);
+  ctx.save();
+  ctx.globalAlpha *= rest;
   hang(parts, "school", state.school || null, (name) => school(parts, name));
   hang(parts, "plaque", state.plaque, (words) => plaque(parts, words));
   members(parts);
+  ctx.restore();
   yours(parts);
+  ctx.save();
+  ctx.globalAlpha *= rest;
   bunting(parts);
+  ctx.restore();
 }
 
 /** A frame for each member, and empty ones for those to come. */

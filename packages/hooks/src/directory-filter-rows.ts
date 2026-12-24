@@ -1,24 +1,21 @@
 import {
   anyFilterRow,
+  rangeFilterRow,
+  type FilterRange,
   type FilterRow,
   type FilterRowOption,
 } from "./filter-rows";
 
 /**
  * The Directory's filter rows, built once for both apps (#5739): web's
- * `FilterMenu` and the phone's `FilterSheet` list the same rows, in the same
- * order, with the same words. Role, Graduation year, the chapter's pledge
- * class, Major, Status, Phone app, then Sort and, under a standing, Period.
+ * Filter panel and the phone's Filter sheet list the same rows, in the same
+ * order, with the same words. Alumni lead with what people look an alumnus
+ * up by (#8922): the years they graduated, City, Company, Major, then Role.
+ * Everyone else leads with Role.
  *
- * Major was "Group" until #6317: with manual groups gone (#6290) the groups
- * left were the pledge classes, class years and majors, and the first two
- * already have their own rows, so the row became the one fact it added.
- *
- * A filter with nothing to offer is left out: Major while nobody has one,
- * Graduation year while no member has one, the class while the
- * chapter keeps none, Phone app for a viewer without the chapter's reach, and
- * Sort while it has one order. Each app keeps its own state and option lists
- * (web's sorts carry a direction, the phone's don't); this owns the rows.
+ * A filter with nothing to offer is left out: a year while no member has
+ * one, City while no alumnus has given one, the class while the chapter
+ * keeps none, Phone app for a viewer without the chapter's reach.
  */
 
 /** Status's options, the same two on both apps. */
@@ -39,21 +36,23 @@ type AnyFilter = {
 
 export function directoryFilterRows(input: {
   role: AnyFilter;
-  /** The chapter's majors with someone in them (`groupsOfKind`), by group id. */
-  major: AnyFilter;
-  year: AnyFilter;
+  year: {
+    /** "Class year" for alumni, "Graduating" for everyone else. */
+    label: string;
+    /** Oldest first. */
+    options: readonly FilterRowOption[];
+    value: FilterRange;
+    /** "Class of 2018 to 2022". */
+    chip: (says: string) => string;
+    onChange: (patch: Partial<FilterRange>) => void;
+  };
+  /** Where alumni are now and what they studied; `null` off the Alumni list. */
+  alumni: { city: AnyFilter; company: AnyFilter; major: AnyFilter } | null;
   /** The chapter's word for a pledge class ("Pledge class", "Line"). */
   pledgeClass: AnyFilter & { label: string };
   status: Omit<AnyFilter, "options">;
   /** `null` for a viewer the server sends no chapter-wide reach to. */
   phoneReach: (AnyFilter & { label: string }) | null;
-  sort: {
-    options: readonly FilterRowOption[];
-    value: string;
-    /** The order that is no sort at all: the list's default. */
-    defaultValue: string;
-    onChange: (value: string) => void;
-  };
   /** A standing's period (#5950); `null` outside a standing. */
   period: {
     options: readonly FilterRowOption[];
@@ -61,35 +60,61 @@ export function directoryFilterRows(input: {
     onChange: (value: string) => void;
   } | null;
 }): FilterRow[] {
-  const { role, major, year, pledgeClass, status, phoneReach, sort, period } =
-    input;
-  return [
-    anyFilterRow({ key: "role", label: "Role", anyLabel: "Any role", ...role }),
-    ...(year.options.length > 0
-      ? [
+  const { role, year, alumni, pledgeClass, status, phoneReach, period } = input;
+  const offered = (row: FilterRow, options: readonly FilterRowOption[]) =>
+    options.length > 0 ? [row] : [];
+  const roleRow = anyFilterRow({
+    key: "role",
+    label: "Role",
+    anyLabel: "Any role",
+    ...role,
+  });
+  const years = offered(
+    rangeFilterRow({ key: "year", anyLabel: "Any year", ...year }),
+    year.options,
+  );
+  // Separate from the graduating year: one pledge class can span several
+  // (#3939, #3941).
+  const classes = offered(
+    anyFilterRow({ key: "class", anyLabel: "Any", ...pledgeClass }),
+    pledgeClass.options,
+  );
+  const lead = alumni
+    ? [
+        ...years,
+        ...offered(
           anyFilterRow({
-            key: "year",
-            label: "Graduation year",
-            anyLabel: "Any year",
-            ...year,
+            key: "city",
+            label: "City",
+            anyLabel: "Any city",
+            ...alumni.city,
           }),
-        ]
-      : []),
-    // Separate from graduation year: one pledge class can span several
-    // (#3939, #3941).
-    ...(pledgeClass.options.length > 0
-      ? [anyFilterRow({ key: "class", anyLabel: "Any", ...pledgeClass })]
-      : []),
-    ...(major.options.length > 0
-      ? [
+          alumni.city.options,
+        ),
+        ...offered(
+          anyFilterRow({
+            key: "company",
+            label: "Company",
+            anyLabel: "Any company",
+            ...alumni.company,
+          }),
+          alumni.company.options,
+        ),
+        ...offered(
           anyFilterRow({
             key: "major",
             label: "Major",
             anyLabel: "Any major",
-            ...major,
+            ...alumni.major,
           }),
-        ]
-      : []),
+          alumni.major.options,
+        ),
+        roleRow,
+        ...classes,
+      ]
+    : [roleRow, ...classes, ...years];
+  return [
+    ...lead,
     anyFilterRow({
       key: "status",
       label: "Status",
@@ -99,19 +124,6 @@ export function directoryFilterRows(input: {
     }),
     ...(phoneReach
       ? [anyFilterRow({ key: "phone-reach", anyLabel: "Any", ...phoneReach })]
-      : []),
-    ...(sort.options.length > 1
-      ? [
-          {
-            key: "sort",
-            label: "Sort",
-            options: sort.options,
-            value: sort.value,
-            anyValue: sort.defaultValue,
-            onChange: sort.onChange,
-            isSort: true,
-          },
-        ]
       : []),
     // A standing ranks over a period, picked under Sort.
     ...(period

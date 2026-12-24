@@ -42,9 +42,6 @@ describe("/desktop-sign-in in the new look", () => {
     expect(
       screen.getByRole("link", { name: "Open Frapp" }).getAttribute("href"),
     ).toBe(link);
-    expect(
-      screen.getByText("You can close this tab once the app is open."),
-    ).toBeTruthy();
   });
 
   // A member may have both apps: the staging origin opens Frapp Staging and
@@ -69,7 +66,7 @@ describe("/desktop-sign-in in the new look", () => {
     search = "authError=access_denied";
     render(<DesktopSignInPage />);
     expect(
-      screen.getByText("Go back to the Frapp Staging app and try again."),
+      screen.getByText("Try again from the Frapp Staging app."),
     ).toBeTruthy();
   });
 
@@ -81,9 +78,7 @@ describe("/desktop-sign-in in the new look", () => {
     expect(
       screen.getByRole("heading", { name: "Sign-in didn't finish." }),
     ).toBeTruthy();
-    expect(
-      screen.getByText("Go back to the Frapp app and try again."),
-    ).toBeTruthy();
+    expect(screen.getByText("Try again from the Frapp app.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open Frapp" })).toBeNull();
   });
 

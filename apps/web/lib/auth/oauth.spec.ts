@@ -1,32 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  describeOAuthKickoffError,
-  IDENTITY_COLLISION_COPY,
-  OAUTH_UNAVAILABLE_COPY,
-  startWebOAuth,
-} from "./oauth";
-
-describe("describeOAuthKickoffError", () => {
-  it("guides a colliding email back to password or an email code", () => {
-    expect(
-      describeOAuthKickoffError({ code: "identity_already_exists" }),
-    ).toBe(IDENTITY_COLLISION_COPY);
-  });
-
-  it("does not pretend an unconfigured provider is the member's fault", () => {
-    expect(
-      describeOAuthKickoffError({
-        message: "Unsupported provider: provider is not enabled",
-      }),
-    ).toBe(OAUTH_UNAVAILABLE_COPY);
-  });
-
-  it("never shows the provider's own sentence", () => {
-    expect(describeOAuthKickoffError({ message: "Access denied" })).toBe(
-      "Unable to start sign-in. Retry in a moment.",
-    );
-  });
-});
+import { startWebOAuth } from "./oauth";
 
 describe("startWebOAuth inside the desktop app", () => {
   const AUTHORIZE = "https://abcdefgh.supabase.co/auth/v1/authorize?provider=google";

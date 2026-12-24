@@ -15,7 +15,7 @@ export interface Chapter {
   name: string;
   university: string;
   /**
-   * The tenant kind (ADR-27, 20261123194106): a chapter or a council, both
+   * The tenant kind (20261123194106): a chapter or a council, both
    * rows of this table. `not null default 'chapter'`. Optional here only
    * because the narrower projections don't select it. Never derived from
    * `org_archetype`.

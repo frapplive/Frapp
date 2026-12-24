@@ -160,11 +160,11 @@ describe('Analytics identity (e2e)', () => {
     expect(response.body.chapter_group_id).toBeNull();
   });
 
-  // ADR-27 cross-tenant test 8 (#5918): header A with claim B returns A's
-  // group, so each tab's analytics is its own tenant's. It lives here rather
-  // than in `cross-tenant-isolation.e2e-spec.ts` because this file sets the
-  // salt the digest needs.
-  it('prefers the x-chapter-id header over the JWT claim (ADR-27)', async () => {
+  // Case 8 of `cross-tenant-isolation.e2e-spec.ts` (#5918): header A with
+  // claim B returns A's group, so each tab's analytics is its own tenant's. It
+  // lives here rather than there because this file sets the salt the digest
+  // needs.
+  it('prefers the x-chapter-id header over the JWT claim', async () => {
     authGuard.jwtChapterId = CHAPTER_B;
     const response = await request(app.getHttpServer())
       .get('/v1/analytics/identity')

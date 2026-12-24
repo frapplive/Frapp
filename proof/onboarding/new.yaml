@@ -94,11 +94,14 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: 15-school
-- inputText: "Cyprus-Rhodes University"
+- inputText: "cyprus"
+- extendedWaitUntil:
+    visible: "Cyprus-Rhodes University, CRU"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 16-school-typed
-- tapOn: "Next"
+- tapOn: "Cyprus-Rhodes University, CRU"
 - extendedWaitUntil:
     visible: "What kind of organization\\?"
     timeout: 20000
@@ -146,9 +149,9 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 24-named
-- tapOn: "Set up Zeta Beta Zeta"
+- tapOn: "Set up Zeta.Beta.Zeta"
 - extendedWaitUntil:
-    visible: "Zeta Beta Zeta is ready"
+    visible: "Zeta.Beta.Zeta is ready"
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 6000

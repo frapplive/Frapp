@@ -48,7 +48,7 @@ import { START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { space, timing } from "../theme";
+import { size, space, timing } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { AwayProvider, type Away } from "./away";
 import { Aside, FieldRelay, Stage } from "./stage";
@@ -123,6 +123,12 @@ describe("one step over the house", () => {
       expect(house.free).toBeNull();
       tall(200);
       expect(house.free).toMatchObject({ top: 0, bottom: 200 + space[4] });
+    });
+
+    it("tells the house how far the buttons in the corners come", () => {
+      draw();
+      tall(200);
+      expect(house.free).toMatchObject({ corners: space[3] + size.touch });
     });
 
     it("rises by what the keyboard needs, which the house hears as it starts and not on the way", () => {

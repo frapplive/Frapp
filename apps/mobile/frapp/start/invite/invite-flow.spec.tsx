@@ -123,10 +123,10 @@ import {
 } from "@repo/validation";
 import {
   peekInviteTokenFromLink,
-  peekRememberedInviteThen,
   peekRememberedInviteToken,
   rememberInviteToken,
   resetRememberedInviteForTests,
+  wentInAtInvite,
 } from "@/lib/onboarding/invite-token";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
@@ -438,7 +438,7 @@ describe("an invite on the phone", () => {
       open();
       await press(START_WORDS.google);
       expect(state.oauth).toHaveBeenCalledWith("google");
-      expect(peekRememberedInviteThen()).toBe("join");
+      expect(wentInAtInvite(TOKEN)).toBe(true);
       // The app was closed under the sign-in, and this opens it again.
       close();
       expect(peekRememberedInviteToken()).toBe(TOKEN);
@@ -449,14 +449,14 @@ describe("an invite on the phone", () => {
     });
 
     it("offers the ways in again after a sign-in the app was closed on (#8794)", async () => {
-      rememberInviteToken(TOKEN, "join");
+      rememberInviteToken(TOKEN, { wentIn: true });
       open();
       await press(START_WORDS.google);
       expect(state.oauth).toHaveBeenCalledWith("google");
     });
 
     it("lets in whoever signs in where the invite first couldn't be read", async () => {
-      rememberInviteToken(TOKEN, "join");
+      rememberInviteToken(TOKEN, { wentIn: true });
       state.details = read(undefined, new TypeError("Failed to fetch"));
       open();
       state.details = read(card());

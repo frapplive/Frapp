@@ -56,19 +56,18 @@ lost its headline there and was replaced the same day.
 **App Store screenshot size.** 1206 × 2622, the size the console took on 2026-11-05; the
 pipeline renders it directly since 2026-11-12: `frapp-internal/releases/store-screenshots.mdx`.
 
-**The product is Frapp** ([ADR-25](../../../spec/architecture/adr/adr-25.md),
-2026-09-23). The App Store **listing** name is **`Frapp: Chapter Hub`**. The
+**The product is Frapp** (Paul, 2026-09-23; it was Signet). The App Store **listing** name is **`Frapp: Chapter Hub`**. The
 owner claimed it in App Store Connect on 2026-09-23, replacing `Signet: Chapter
 Hub`. The listing needs a suffix because listing names are globally unique, and
 plain `Frapp` is already taken (app id `1540087188`), as plain `Signet` was (app
 id `1483581287`).
 
 **The home screen says Frapp.** Chrome (home screen, iOS Settings) comes from
-`expo.name` in [`apps/mobile/app.json`](../app.json). ADR-25's step 2
+`expo.name` in [`apps/mobile/app.json`](../app.json). The rename
 ([#2577](https://github.com/pdcarlson/Frapp/issues/2577)) moved that string, the
 iOS permission prompts and the in-app copy from Signet to **Frapp**, and the
 listing text below (description, review notes) with them. A build made before
-step 2 merged still says Signet. Before submitting, check that `expo.name` is
+that merged still says Signet. Before submitting, check that `expo.name` is
 `Frapp` in `app.json` at the build's commit, or that the installed TestFlight
 build's home-screen name reads Frapp.
 [`frapp-naming.test.mjs`](../../../scripts/ci/__tests__/frapp-naming.test.mjs)
@@ -76,8 +75,8 @@ fails CI when a line of `apps/mobile`'s source says Signet outside the comment
 the line starts with. It can't see Signet on a line that itself starts like a
 comment (a template or JSX text line beginning `*` or `//`), it reads the
 source rather than the built binary, so look at the build itself too. Text the
-server sends (API messages, the system actor's name) moved in ADR-25's step 3,
-and the same test's API walk keeps it there. The bundle id and Android package (`live.frapp.mobile`), slug,
+server sends (API messages, the system actor's name) moved
+separately, and the same test's API walk keeps it there. The bundle id and Android package (`live.frapp.mobile`), slug,
 scheme, and every public URL are **frapp** permanently; the full list is
 [`brand-identity.md` § 1](../../../spec/ui/brand-identity.md#1-identity). The
 trademark record is on #1901; this file is the listing paste.
@@ -88,7 +87,7 @@ trademark record is on #1901; this file is the listing paste.
 | --- | --- |
 | Name (App Store listing, 30 chars) | Frapp: Chapter Hub (claimed 2026-09-23; was Signet: Chapter Hub) |
 | Name (Google Play listing, 30 chars) | Frapp: Chapter Hub, entered 2026-11-05 to match the App Store ([#2720](https://github.com/pdcarlson/Frapp/issues/2720)). Play names aren't unique, so plain Frapp should have been allowed *(rule unverified)*; the owner chose to match |
-| Display name (home screen, from `expo.name`) | Frapp (Signet until ADR-25 step 2) |
+| Display name (home screen, from `expo.name`) | Frapp (Signet until [#2577](https://github.com/pdcarlson/Frapp/issues/2577)) |
 | Subtitle (iOS, 30 chars) / Short description (Android, 80 chars) | Your chapter, in one place |
 | Bundle id / package | `live.frapp.mobile` |
 | Category | Productivity (primary); Social Networking (secondary, iOS) |
@@ -295,10 +294,10 @@ the work; the detail lives there, not here.
 > subtitle once Ask genuinely ships** — the subtitle is editable on any new version.
 >
 > **The binary now agrees (2026-09-22).** The sign-in screen used to open on the brand
-> tagline, making in the app the claim this listing avoids. It now reads "Your chapter,
-> on this phone." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
-> and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
-> The copy is `SIGN_IN_WORDS` in `packages/hooks/src/sign-in.ts`. When Ask ships, move the listing subtitle and the sign-in line together.
+> tagline, making in the app the claim this listing avoids
+> ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)). Since the house (2026-12-23)
+> it has no line of its own, only the ways in, and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
+> The screen's words are `START_WORDS` in `packages/validation/src/start-words.ts`.
 
 **Paste this** (App Store Connect and Play Console; written 2026-12-18 for the new look,
 [#8191](https://github.com/frapplive/Frapp/issues/8191), not yet entered in either console):
@@ -539,7 +538,7 @@ No in-app purchases.
 
 > **The first line changed again (2026-12-22, #8311).** "Have a password?" moved off the
 > first screen: Continue with email opens the address on a screen of its own, and "Have a
-> password?" is under it (`frapp/onboarding/join/sign-in-ways.tsx`). A build from `main`
+> password?" is under it (`frapp/start/sign-in-steps.tsx`). A build from `main`
 > after that change needs this paste in App Store Connect before it is submitted: with the
 > older line a reviewer looks for a button the first screen no longer has.
 
@@ -550,7 +549,7 @@ No in-app purchases.
 > Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
 > chapter's page, opened by the chapter's name atop Chat; points and hours are Profile's
 > tabs; the sign-in screen offered Continue with Apple, Continue with Google, Email me a code
-> and "Have a password?" (`frapp/onboarding/join/sign-in-ways.tsx`, `SIGN_IN_WORDS`; changed
+> and "Have a password?" (`frapp/start/sign-in-steps.tsx`, `START_WORDS`; changed
 > 2026-12-22, above); the +
 > shows a president with no saved arrangement its first six actions (`QUICK_ACTION_START`:
 > New minutes, Search, New event, New task, Invite, New message), so the paste names no
@@ -639,7 +638,7 @@ Advertising Data, Browsing History, Search History.
 > § **Audio Data: to add in App Store Connect before 0.20.0 is submitted (owner's answer,
 > 2026-12-18, [#8191](https://github.com/frapplive/Frapp/issues/8191)).** Not part of the
 > 2026-09-14 declaration. An officer who records a chapter meeting uploads the recording to be
-> transcribed into its minutes (`lib/minutes/recorder/controller.ts`, `RecorderApi.start` then
+> transcribed into its minutes (`packages/hooks/src/recorder-controller.ts`, `RecorderApi.start` then
 > `confirm`; the phone's Record is `frapp/events/event-recorder.tsx`, offered to
 > `meetings:record`). The privacy policy already names meeting recordings, AssemblyAI and the
 > 30-day limit (https://frapp.live/privacy, Frapp Intelligence). Dictation (the mic in the
@@ -884,7 +883,7 @@ Two of Play's definitions differ from Apple's, and they change answers:
 | App activity → In-app search history | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | The directory and chapter-finder queries (`GET /v1/members/search`, `GET /v1/chapter-directory/search`). Ephemeral only while the App Store table's open question holds: if the API keeps query strings in its access logs, this answer is No |
 | App activity → Other user-generated content | Yes | No | Optional | App functionality | **Kept, anonymised** | Free text a member writes outside chat: service-hour entries, tasks they create, the details of a report they file (kept whole, as moderation history), and a chapter they create |
 | App activity → Other actions | Yes | No | Optional | App functionality | **Mixed**: event check-ins, task completions, poll votes and reactions are kept, anonymised; the Terms acceptance stays on the anonymised account record; study sessions, settings, notification preferences, read markers and the member's own blocks are deleted | Event check-ins (`event_attendance`), study sessions (`study_sessions`), task completions, poll votes, reactions, blocks, settings and notification preferences, read markers, and the Terms acceptance |
-| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | Deleted when the minutes are posted, and never kept longer than 30 days | A meeting recording an officer with `meetings:record` makes for its minutes (`lib/minutes/recorder/controller.ts`), sent to AssemblyAI to transcribe; the transcript is kept with the posted minutes as *Other user-generated content*. Added 2026-12-18 to match the App Store's Audio Data row (owner's answer that day); **not yet entered in Play Console**, whose 2026-11-05 answers declared Audio not collected. Dictation stays on the device and adds nothing |
+| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | Deleted when the minutes are posted, and never kept longer than 30 days | A meeting recording an officer with `meetings:record` makes for its minutes (`packages/hooks/src/recorder-controller.ts`), sent to AssemblyAI to transcribe; the transcript is kept with the posted minutes as *Other user-generated content*. Added 2026-12-18 to match the App Store's Audio Data row (owner's answer that day); **not yet entered in Play Console**, whose 2026-11-05 answers declared Audio not collected. Dictation stays on the device and adds nothing |
 | App info and performance → Crash logs | Yes | No | Required | App functionality | Not deleted with the account; aged out by Sentry's retention | Sentry, when the build has `EXPO_PUBLIC_SENTRY_DSN` (EAS `production` does, per #2415) |
 | App info and performance → Diagnostics | Yes | No | Required | App functionality | As Crash logs | Sentry tracing (`tracesSampleRate` in `lib/sentry/options.ts`; the rate is in [`observability.md` § Sampling](../../../spec/behavior/observability.md#sampling)) |
 | Device or other IDs | Yes | No | Optional | App functionality | Deleted | The Expo push token (`lib/notifications/push.ts`). Optional because it sits behind the notification permission. Since #4563 its row also stores the platform, OS version and model (`lib/notifications/push-device-name.ts`), never the name the member gave the device; that is diagnostics-type data rather than an ID, and whether it changes any answer is Paul's call. *2026-11-16 (#5129):* the privacy policy now names the platform, OS version and model beside the push token. Apple's definition of Device ID is "the device's advertising identifier, or other device-level ID", which a model and OS version are not, so the App Store Device ID row stands; whether Apple's *Other Diagnostic Data* ("any other data collected for the purposes of measuring technical diagnostics") should be declared, and whether this Play answer changes, is the console decision in [#5159](https://github.com/pdcarlson/Frapp/issues/5159) |
@@ -919,7 +918,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 | --- | --- |
 | Is all user data encrypted in transit? | **Yes.** Every endpoint the binary calls is HTTPS: `api.frapp.live`, Supabase, Sentry, PostHog and Expo |
 | Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: You → Settings → Delete account, or Delete account in the join screen's Account menu or on the Terms prompt. On the web dashboard: My Profile → Delete account. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
-| Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since ADR-25 step 5 ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
+| Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since the landing site was renamed ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
 | Independent security review | No |
 | Families policy | Not applicable. The app isn't in the Families program, and its target audience is adults (§ Android-specific) |
 

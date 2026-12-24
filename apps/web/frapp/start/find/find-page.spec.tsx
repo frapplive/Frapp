@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   offers: undefined as unknown,
   search: undefined as unknown,
   asked: vi.fn(),
+  schools: undefined as unknown,
   view: null as unknown,
   replace: vi.fn(),
   push: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-schools", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMySchoolChapters: () => ({ data: [] }),
+  useSchoolSearch: () => state.schools,
 }));
 vi.mock("@repo/hooks/use-chapter-directory", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -160,6 +162,18 @@ const INVITE = {
   invited_by: "Rusty",
 };
 const INVITE_ROW = `${KTG}, ${START_WORDS.inviteFrom("Rusty")}`;
+/** Two of the schools on Frapp's own list. */
+const CRU = {
+  id: "s-cru",
+  name: "Cyprus-Rhodes University",
+  short_name: "CRU",
+};
+const CYPHER = {
+  id: "s-cypher",
+  name: "Cypher College",
+  short_name: "Cypher College",
+};
+const CRU_ROW = "Cyprus-Rhodes University, CRU";
 const TOKEN = "Abc123Abc123Abc123Abc123Abc12345";
 const EMAIL = "casey@cru.edu";
 
@@ -186,8 +200,8 @@ async function look(words: string) {
   await waitFor(() => expect(state.asked).toHaveBeenCalledWith(words));
 }
 /** The line Enter takes, as a screen reader is told of it. */
-const lit = () => {
-  const id = search().getAttribute("aria-activedescendant");
+const lit = (from: HTMLElement = search()) => {
+  const id = from.getAttribute("aria-activedescendant");
   return id ? document.getElementById(id)?.getAttribute("aria-label") : null;
 };
 const windowIs = (width: number, height: number) => {
@@ -218,6 +232,7 @@ beforeEach(() => {
     chapters: read([]),
     offers: read([]),
     search: answer([]),
+    schools: answer([]),
   });
   state.signOut.mockReset().mockResolvedValue(undefined);
   state.deleteAccount.mockReset().mockResolvedValue(undefined);
@@ -455,7 +470,6 @@ describe("finding your chapter on the web", () => {
     await press(ON_ROW);
     expect(state.view).toMatchObject({ place: "street", letters: "KTG" });
     expect(title()).toBe(START_WORDS.alreadyOn(KTG));
-    expect(screen.getByText(START_WORDS.alreadyOnLine)).toBeInTheDocument();
     expect(
       screen.getByText(START_WORDS.alreadyIn(KTG), { exact: false }),
     ).toBeVisible();
@@ -566,6 +580,135 @@ describe("finding your chapter on the web", () => {
       expect(button(START_WORDS.back)).toBeNull();
     });
 
+    describe("its school", () => {
+      const school = () => field(START_WORDS.school);
+      const listed = () => screen.queryByTestId("find-schools");
+      /** At the school, with the two before it answered. */
+      const atSchool = async () => {
+        open();
+        await look("kappa tau gamma");
+        await press(START_WORDS.add(KTG));
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(field(START_WORDS.chapter)).toHaveFocus());
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(school()).toHaveFocus());
+      };
+      /** Types, and waits until its answer is up. */
+      const type = async (words: string) => {
+        await userEvent.type(school(), words);
+        await waitFor(() =>
+          expect(listed()).toHaveAttribute("aria-busy", "false"),
+        );
+      };
+
+      it("is offered while it is typed, and a press goes on with it", async () => {
+        state.schools = answer([CRU, CYPHER]);
+        await atSchool();
+        expect(listed()).toBeNull();
+        await type("Cyp");
+        expect(
+          within(listed()!)
+            .getAllByRole("button")
+            .map((row) => row.getAttribute("aria-label")),
+        ).toEqual([CRU_ROW, "Cypher College"]);
+        expect(screen.getByText(START_WORDS.schoolCount(2))).toBeVisible();
+        expect(school()).toHaveFocus();
+
+        await press(CRU_ROW);
+        await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+        expect(state.view).toMatchObject({
+          school: "Cyprus-Rhodes University",
+        });
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
+      });
+
+      it("lights none on a phone, where Enter is Next", async () => {
+        windowIs(390, 844);
+        state.schools = answer([CYPHER, CRU]);
+        await atSchool();
+        await type("Cyp");
+        expect(lit(school())).toBeNull();
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()).toMatchObject({
+          identity: { university: "Cyp" },
+          schoolId: null,
+        });
+      });
+
+      it("moves by the arrows, and Enter takes the lit line", async () => {
+        state.schools = answer([CYPHER, CRU]);
+        await atSchool();
+        await type("Cyp");
+        expect(lit(school())).toBe("Cypher College");
+        await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+        expect(lit(school())).toBe(CRU_ROW);
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
+      });
+
+      it("is put away by Escape, which leaves what was typed for Next", async () => {
+        state.schools = answer([CYPHER]);
+        await atSchool();
+        await type("Cypher");
+        await userEvent.keyboard("{Escape}");
+        expect(listed()).toBeNull();
+        expect(school()).toHaveValue("Cypher");
+        expect(school()).toHaveFocus();
+        // More typing asks again.
+        await type(" C");
+        await userEvent.keyboard("{Escape}{Enter}");
+        await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()).toMatchObject({
+          identity: { university: "Cypher C" },
+          schoolId: null,
+        });
+      });
+
+      it("is put away on leaving the field, off the Next it lay over", async () => {
+        state.schools = answer([CYPHER]);
+        await atSchool();
+        await type("Cyp");
+        await userEvent.click(document.body);
+        expect(listed()).toBeNull();
+        await userEvent.click(school());
+        expect(listed()).toBeInTheDocument();
+      });
+
+      it("says nothing of none by that name, or of a search that failed", async () => {
+        for (const none of [answer([]), failed()]) {
+          state.schools = none;
+          await atSchool();
+          await userEvent.type(school(), "Zzyzx College");
+          expect(listed()).toBeNull();
+          expect(screen.queryByText(START_WORDS.noMatch)).toBeNull();
+          expect(button(ERROR_CARD_WORDS.retry)).toBeNull();
+          await press(START_WORDS.next);
+          await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+          cleanup();
+          window.sessionStorage.clear();
+        }
+      });
+
+      it("is still the one that was picked after a reload", async () => {
+        state.schools = answer([CRU]);
+        await atSchool();
+        await type("Cyp");
+        await userEvent.keyboard("{Enter}");
+        await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+        cleanup();
+        state.schools = answer([]);
+        open();
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
+      });
+    });
+
     it("a reload in the middle finds the step, and what was typed on the way", async () => {
       const { unmount } = open();
       await toKind();
@@ -663,8 +806,10 @@ describe("finding your chapter on the web", () => {
     open();
     expect(screen.getByText(START_WORDS.relayTitle)).toBeInTheDocument();
     expect(screen.getByText(START_WORDS.relayLine)).toBeInTheDocument();
-    // Said once: not again under the search.
-    expect(screen.queryByText(START_WORDS.usedBefore)).toBeNull();
+    // Offered once: not again under the search.
+    expect(
+      screen.getAllByRole("button", { name: START_WORDS.otherSignIn }),
+    ).toHaveLength(1);
     await press(START_WORDS.otherSignIn);
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });

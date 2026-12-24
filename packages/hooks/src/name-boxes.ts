@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { ActionFailure } from "./use-failure-line";
 import {
   isDisplayNameLocked,
-  JOIN_WORDS,
   NICKNAME_COPY,
   offeredNickname,
   realNamePartLine,
@@ -133,36 +132,4 @@ export function useNameBoxes(
       return true;
     },
   };
-}
-
-/** The member's own class in `useHouse`'s answer, as Your room shows it. */
-export function yourRoomClass(
-  house:
-    | {
-        viewer_member_id?: string | null;
-        members: readonly { id: string; pledge_class_id?: string | null }[];
-        classes: readonly { id: string; name: string }[];
-      }
-    | undefined,
-): string | null {
-  const viewer = house?.viewer_member_id;
-  const mine = viewer
-    ? house?.members.find((member) => member.id === viewer)
-    : undefined;
-  return (
-    house?.classes.find((klass) => klass.id === mine?.pledge_class_id)?.name ??
-    null
-  );
-}
-
-/**
- * The line under your name on Your room: your class, or who sets it until
- * an officer has (Paul, 2026-12-18); nothing while the house is still read,
- * so the room never says "an officer sets it" to someone who has a class.
- */
-export function yourRoomClassLine(
-  house: Parameters<typeof yourRoomClass>[0],
-): string | null {
-  if (!house) return null;
-  return yourRoomClass(house) ?? JOIN_WORDS.classSetBy;
 }

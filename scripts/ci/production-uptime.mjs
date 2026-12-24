@@ -9,9 +9,9 @@
 // script GETs `/health/ready` and treats anything other than HTTP 200 with
 // JSON `status: "ok"` as an outage.
 //
-// It does **not** name GitHub `environment: production`. A `schedule:` job
-// that did would suspend on ADR-19's required-reviewer gate and expire without
-// probing (#1435).
+// It does **not** name GitHub `environment: production`. A scheduled job must
+// never wait for a person: it would expire without probing if that environment
+// had required reviewers again, as it did in #1435.
 //
 // This is the in-repo backup monitor. The Sentry 60s check on the same URL
 // exists since 2026-11-12 (`10936567`, created at the owner's request); it uses

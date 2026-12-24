@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import {
   useActiveChapterId,
@@ -65,14 +66,14 @@ export interface ChapterMembershipSummary {
     branding?: Record<string, unknown>;
     theme_palette?: Record<string, unknown>;
     analytics_opt_out?: boolean;
-    /** The tenant kind (ADR-27); `council` draws the council shell (#5933). */
+    /** The tenant kind; `council` draws the council shell (#5933). */
     kind?: TenantKind;
     /** A council's type; null on a chapter (#5933). */
     council_type?: CouncilType | null;
   };
   /** The tenant's kind, as the row's top level carries it too (#5918). */
   kind?: TenantKind;
-  /** The tenant's current URL slug (ADR-27). */
+  /** The tenant's current URL slug. */
   slug?: string | null;
 }
 
@@ -105,6 +106,20 @@ export function accessibleChaptersQuery(client: FrappClient) {
     },
     staleTime: 60_000,
   });
+}
+
+/**
+ * After joining or founding a chapter. The list read before it says they have
+ * none, and the app sends someone with none to find one, so the old list goes
+ * at once and the app waits for the new one.
+ */
+export function rereadMyChapters(
+  queryClient: QueryClient,
+  client: FrappClient,
+) {
+  const theirs = accessibleChaptersQuery(client);
+  void queryClient.resetQueries({ queryKey: theirs.queryKey, exact: true });
+  void queryClient.prefetchQuery(theirs);
 }
 
 export function useListChapters(options?: { enabled?: boolean }) {
@@ -194,6 +209,7 @@ export function useOnboardChapter() {
       // The wizard's checkbox is also the officer's own acceptance (#2302).
       markLegalAcceptanceRecorded(queryClient);
       queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
+      rereadMyChapters(queryClient, client);
     },
     onError: (error) => {
       // Someone founded this row meanwhile (409, #6562): the cached search

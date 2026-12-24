@@ -64,16 +64,11 @@
   --color-bad-pressed: #f47c7c;
   --color-on-bad: #0b0a0d;
   --color-house-gold: #e7c86b;
-  --color-house-gold-wash: rgba(231, 200, 107, 0.14);
   --color-house-gold-line: rgba(231, 200, 107, 0.34);
   --color-house-gold-private: rgba(231, 200, 107, 0.05);
   --color-house-lit-core: #5a4a36;
   --color-house-lit: #2a241d;
   --color-house-lit-edge: rgba(255, 226, 180, 0.28);
-  --color-house-glow: rgba(255, 196, 120, 0.16);
-  --color-house-door-top: #4a3d2c;
-  --color-house-door-bottom: #2c241b;
-  --color-house-door-edge: rgba(255, 226, 180, 0.22);
   --color-focus: rgba(255, 255, 255, 0.7);
 
   /* Event types */
@@ -182,7 +177,6 @@
   --spacing-tab: 54px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
-  --spacing-step-dash: 24px;
   --spacing-step-dash-height: 4px;
   --spacing-quick-action: 56px;
   --spacing-dialog-phone: 320px;
@@ -237,7 +231,6 @@
   --spacing-photo-alone: 320px;
   --spacing-viewer-side: 120px;
   --spacing-qr-code: 264px;
-  --spacing-qr-code-small: 72px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
   --spacing-day-column: 176px;
@@ -245,6 +238,9 @@
   --spacing-office-column: 208px;
   --spacing-class-column: 144px;
   --spacing-year-column: 96px;
+  --spacing-city-column: 120px;
+  --spacing-company-column: 160px;
+  --spacing-email-column: 208px;
   --spacing-rail: 3px;
   --spacing-month-cell: 128px;
   --spacing-month-dot: 4px;
@@ -367,7 +363,6 @@
   --shadow-sheet: 0 -16px 44px rgba(0, 0, 0, 0.5);
   --shadow-card-waiting: 0 14px 34px rgba(0, 0, 0, 0.55);
   --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
-  --shadow-door-glow: 0 0px 22px rgba(255, 200, 130, 0.14);
   --shadow-lift-on-dim: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);
   --shadow-lift-on-page: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-field-autofill: inset 0 0 0 100vmax rgba(255, 255, 255, 0.09);
@@ -400,6 +395,7 @@
   --default-transition-duration: 120ms;
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-spin: frapp-spin 900ms linear infinite;
+  --animate-breathe: frapp-breathe 900ms ease-in-out infinite alternate;
 }
 
 @theme inline {
@@ -441,6 +437,13 @@
   @keyframes frapp-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  /* One breath out, for `animate-breathe`: a recording's live dot. */
+  @keyframes frapp-breathe {
+    to {
+      opacity: 0.38;
     }
   }
 

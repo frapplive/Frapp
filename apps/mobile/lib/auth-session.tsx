@@ -21,14 +21,14 @@ import { signInWithNativeApple } from "./apple-auth";
 import { signInWithNativeGoogle } from "./google-auth";
 import { onlineManager } from "@tanstack/react-query";
 import { MemberFacingError } from "@repo/hooks/error-copy";
-import { describeEmailCodeError } from "@repo/hooks/auth-error-copy";
 import {
-  describeAuthReturnError,
-  describeOAuthKickoffError,
-  FINISH_FAILED_COPY,
-  START_FAILED_COPY,
-  type OAuthProvider,
-} from "./auth-providers";
+  describeEmailCodeError,
+  describeOAuthReturnError,
+  describeOAuthStartError,
+  OAUTH_RETURN_FAILED_COPY,
+  OAUTH_START_FAILED_COPY,
+} from "@repo/hooks/auth-error-copy";
+import type { OAuthProvider } from "./auth-providers";
 import { deleteOldTokenCopy, setAuthToken } from "./auth-token";
 import { accessTokenPayload } from "./fresh-auth-token";
 import { resetObservabilityOnLogout } from "./observability/reset";
@@ -255,7 +255,7 @@ async function finishLinkReturn(
     if (exchangeError) throw exchangeError;
     return;
   }
-  throw new MemberFacingError(FINISH_FAILED_COPY);
+  throw new MemberFacingError(OAUTH_RETURN_FAILED_COPY);
 }
 
 /**
@@ -293,7 +293,7 @@ async function createSessionFromUrl(
     // `error_code` is GoTrue's, `error` the provider's identifier
     // (`access_denied`); `error_description` is a sentence and never sent.
     reportCallback(undefined, errorCode ?? errorIdentifier ?? undefined);
-    return describeAuthReturnError({
+    return describeOAuthReturnError({
       message: errorDescription ?? errorCode ?? undefined,
       code: errorCode ?? undefined,
     });
@@ -308,17 +308,17 @@ async function createSessionFromUrl(
         refresh_token: refreshToken,
       });
       if (error) reportCallback(error);
-      return error ? describeAuthReturnError(error) : null;
+      return error ? describeOAuthReturnError(error) : null;
     }
     if (code) {
       const { error } = await supabase.auth.exchangeCodeForSession(code);
       if (error) reportCallback(error);
-      return error ? describeAuthReturnError(error) : null;
+      return error ? describeOAuthReturnError(error) : null;
     }
     return null;
   } catch (error) {
     reportCallback(error);
-    return describeAuthReturnError(error);
+    return describeOAuthReturnError(error);
   }
 }
 
@@ -488,14 +488,13 @@ export function AuthSessionProvider({
 
   // Chapter context comes from the token claim, never from a local pick
   // (`chapterId` above). Reading the claim and sending it as `x-chapter-id`
-  // makes the two agree by construction. (Until ADR-27, #5918, the API
-  // rejected a disagreeing header with 403 `chapter.context.mismatch`; it now
-  // serves the header's chapter, and mobile moves to the route's tenant in
-  // step 3.) `null` is
-  // a safe resolution, not a failure: the API resolves a sole membership
-  // server-side when no claim is present (`lib/auth-gate.ts`). Selecting a
-  // chapter goes through `lib/select-chapter.ts`, which activates server-side
-  // and refreshes the session; the new token's claim is the new chapter.
+  // makes the two agree by construction. (Until #5918 the API rejected a
+  // disagreeing header with 403 `chapter.context.mismatch`; it now serves the
+  // header's chapter.) `null` is a safe resolution, not a failure: the API
+  // resolves a sole membership server-side when no claim is present
+  // (`lib/auth-gate.ts`). Selecting a chapter goes through
+  // `lib/select-chapter.ts`, which activates server-side and refreshes the
+  // session; the new token's claim is the new chapter.
 
   // supabase-js refreshes tokens on a timer, and the OS suspends timers in the
   // background. Restart the loop whenever the app is foregrounded, or a session
@@ -712,7 +711,7 @@ export function AuthSessionProvider({
       // would only open on a dead page: keep the retry copy. The reporter
       // drops the report above for the same reason.
       if (nativeSheetFailed && !onlineManager.isOnline()) {
-        throw new MemberFacingError(FINISH_FAILED_COPY);
+        throw new MemberFacingError(OAUTH_RETURN_FAILED_COPY);
       }
 
       const redirectTo = appRedirectTo();
@@ -728,12 +727,12 @@ export function AuthSessionProvider({
       if (error) {
         startFailed(error);
         throw Object.assign(
-          new MemberFacingError(describeOAuthKickoffError(error)),
+          new MemberFacingError(describeOAuthStartError(error)),
           { code: error.code },
         );
       }
       if (!data.url) {
-        throw startFailed(new MemberFacingError(START_FAILED_COPY));
+        throw startFailed(new MemberFacingError(OAUTH_START_FAILED_COPY));
       }
 
       const result = await WebBrowser.openAuthSessionAsync(
@@ -742,7 +741,7 @@ export function AuthSessionProvider({
       );
       if (result.type === "cancel" || result.type === "dismiss") return;
       if (result.type !== "success") {
-        throw startFailed(new MemberFacingError(FINISH_FAILED_COPY));
+        throw startFailed(new MemberFacingError(OAUTH_RETURN_FAILED_COPY));
       }
 
       // `openAuthSessionAsync` returning success and `Linking.useURL`
@@ -781,7 +780,7 @@ export function AuthSessionProvider({
         },
       });
       if (error) throw error;
-      if (!data.url) throw new MemberFacingError(START_FAILED_COPY);
+      if (!data.url) throw new MemberFacingError(OAUTH_START_FAILED_COPY);
 
       linkInFlight.current = true;
       pendingLinkUrl.current = null;

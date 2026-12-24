@@ -2,7 +2,7 @@ import { Linking, Platform } from "react-native";
 import Constants from "expo-constants";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MemberFacingError } from "@repo/hooks/error-copy";
-import { FINISH_FAILED_COPY } from "./auth-providers";
+import { OAUTH_RETURN_FAILED_COPY } from "@repo/hooks/auth-error-copy";
 import { isWebOrExpoGo } from "./expo-go";
 import { requireGoogleSignIn } from "./google-auth-module";
 import type { GoogleSignInModule } from "./google-auth-types";
@@ -162,7 +162,7 @@ export async function signInWithNativeGoogle(
     // ApiException) are not member copy, and the sign-in screen shows what
     // this throws.
     console.warn("Native Google sign-in failed.", error);
-    throw Object.assign(new MemberFacingError(FINISH_FAILED_COPY), {
+    throw Object.assign(new MemberFacingError(OAUTH_RETURN_FAILED_COPY), {
       cause: error,
     });
   }

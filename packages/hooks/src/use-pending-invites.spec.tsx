@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { accessibleChaptersKey } from "./use-chapters";
 import { usePendingInvites, useRedeemInvite } from "./use-invites";
 import { createHookWrapper } from "./test-utils";
 
@@ -43,7 +44,9 @@ describe("usePendingInvites (#3776)", () => {
       wrapper: wrapperFor({ GET }),
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(GET).toHaveBeenCalledWith("/v1/invites/mine", { signal: expect.any(AbortSignal) });
+    expect(GET).toHaveBeenCalledWith("/v1/invites/mine", {
+      signal: expect.any(AbortSignal),
+    });
     expect(result.current.data).toEqual(PENDING);
   });
 
@@ -62,12 +65,10 @@ describe("usePendingInvites (#3776)", () => {
 describe("redeeming drops the offers (#3776)", () => {
   it("re-reads the pending list once a join lands, so a joined chapter's card goes", async () => {
     const GET = vi.fn().mockResolvedValue({ data: PENDING, error: undefined });
-    const POST = vi
-      .fn()
-      .mockResolvedValue({
-        data: { chapterId: "ch-1", memberId: "m-1" },
-        error: undefined,
-      });
+    const POST = vi.fn().mockResolvedValue({
+      data: { chapterId: "ch-1", memberId: "m-1" },
+      error: undefined,
+    });
     const { result } = renderHook(
       () => ({
         pending: usePendingInvites("user-1"),
@@ -80,7 +81,28 @@ describe("redeeming drops the offers (#3776)", () => {
 
     await result.current.redeem.mutateAsync({ token: "token-1" });
 
-    await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+    // Their list once more, and the chapters they are in now.
+    await waitFor(() =>
+      expect(GET.mock.calls.map(([path]) => path).sort()).toEqual([
+        "/v1/chapters",
+        "/v1/invites/mine",
+        "/v1/invites/mine",
+      ]),
+    );
+  });
+
+  it("leaves the app no list from before they were in a chapter", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(accessibleChaptersKey(), []);
+    const client = {
+      GET: vi.fn(() => new Promise(() => undefined)),
+      POST: vi.fn().mockResolvedValue({ data: { chapterId: "ch-1" } }),
+    };
+    const { result } = renderHook(() => useRedeemInvite(), {
+      wrapper: createHookWrapper({ client, queryClient }),
+    });
+    await result.current.mutateAsync({ token: "token-1" });
+    expect(queryClient.getQueryData(accessibleChaptersKey())).toBeUndefined();
   });
 
   it("re-reads the pending list when a join fails, so a dead invite's card goes (#3782)", async () => {

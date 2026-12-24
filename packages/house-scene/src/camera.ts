@@ -1,13 +1,15 @@
-import { clamp, ease, lerp, span, turn } from "./draw/maths";
+import { clamp, ease, lerp, settle, span, turn } from "./draw/maths";
 import type { Stage } from "./draw/stage";
 import {
   EYE,
   GLANCE,
+  LETTERED,
   MIDDLE,
   ROOM,
   SEAT,
   SIDES,
   SWAY,
+  YOU,
   looms,
   type Aside,
 } from "./room/place";
@@ -32,8 +34,10 @@ const HOUSE = { tall: 229, lawn: 184 };
 const PORCH = { tip: 54, tall: 179, step: 233, z: -18, air: 12 };
 /** The top of a chapter's flagpole, how far back it stands, and the air over it in points. */
 const FLAG = { top: 12.5, z: 12, air: 8 };
-/** How big the porch is drawn, in the house's units: at least, with a flag to fit in over it, and at most. */
-const UP_CLOSE = { least: 1.25, flagged: 1.18, most: 1.8 };
+/** From the top of the seal on its gable, with a chapter's letters, down to its step. */
+const SEALED = 159;
+/** How big the porch is drawn, in the house's units: at least, with the seal or a flag to fit in over it, and at most. */
+const UP_CLOSE = { least: 1.25, sealed: 1.1, flagged: 1.18, most: 1.8 };
 
 /**
  * The part of a room's wall that has to fit over the words, and what stands in
@@ -49,9 +53,9 @@ const CLOSEST = 1.72;
 const FURTHEST = 0.9;
 /**
  * When there is too little height for the whole wall, you come up close to
- * the one thing on it that matters. This is how big the wall has to be not to:
- * in full view, with something being written on it, and with your card, which
- * is big as it is.
+ * what is written on it. This is how big the wall has to be not to: in full
+ * view, with something being written on it, and with your card, which is big
+ * as it is.
  */
 const WORTH = { seen: 0.95, typed: 1.2, seat: 1.1 };
 /** Above this line of a council's wall, and up, is its banner: out of the picture when you are at your seat. */
@@ -59,6 +63,8 @@ const UNDER_BANNER = 108;
 
 /** Air at the edges of the screen, in points. */
 const AIR = 6;
+/** The same over what is written on the wall up close, and under it, where the dark over the words has begun. */
+const ROUND = { over: 8, under: 10 };
 /** How far the dark that the words are read on reaches up over them, in points, at the least. */
 export const DUSK = 26;
 
@@ -68,7 +74,7 @@ type Pose = { scale: number; level: number; foot: number };
 /**
  * Where you stand and how big things are, so that what matters fills the part
  * of the screen the words leave free: the whole house, the porch while a code
- * is typed, the wall, or the one thing on it being written.
+ * is typed, the wall, or what is written on it.
  */
 export function aim(parts: Parts): void {
   const { stage, state } = parts;
@@ -138,7 +144,8 @@ function onTheStreet(stage: Stage, frame: HouseFrame): Pose {
  * Up at the porch. The point of its gable is under the clock and the camera of
  * a phone, never behind them, and so is a chapter's flag, or it is struck. On
  * a screen too short for all of the porch it is the door and the lights over
- * it that stay over the words, and the gable goes out at the top.
+ * it that stay over the words, and the gable goes out at the top, with all of
+ * a chapter's letters on it or none.
  */
 function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
   const { unit, elapsed } = stage;
@@ -156,12 +163,17 @@ function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
       foot: level + (PORCH.step - DOOR) * gable,
     };
   };
-  const { least, flagged, most } = UP_CLOSE;
-  const gable = clamp(
+  const { least, sealed, flagged, most } = UP_CLOSE;
+  const seal = clear / SEALED;
+  state.sealed = turn(state.sealed, seal >= sealed * unit, elapsed);
+  const bare = clamp(
     (clear - PORCH.air) / PORCH.tall,
     least * unit,
     most * unit,
   );
+  const gable = state.letters
+    ? lerp(bare, Math.min(bare, seal), state.sealed.at)
+    : bare;
   const plain = pose(gable, PORCH.air + (DOOR - PORCH.tip) * gable);
 
   /** From the top of the pole to your eye, with the porch drawn at `size`. */
@@ -178,8 +190,9 @@ function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
   return between(plain, pose(small, FLAG.air + pole(small)), state.flies.at);
 }
 
-/** Inside: the whole of the wall fills the space, or you come up close to what is being typed. */
-function inTheRoom({ stage, state }: Parts): Pose {
+/** Inside: the whole of the wall fills the space, or you come up close to what is written on it. */
+function inTheRoom(parts: Parts): Pose {
+  const { stage, state } = parts;
   const { unit, half, elapsed } = stage;
   const { top } = state.frame;
   const clear = clearIn(stage, state.frame);
@@ -203,30 +216,85 @@ function inTheRoom({ stage, state }: Parts): Pose {
   };
 
   const worth =
-    state.atSeat > 0.5
-      ? WORTH.seat
-      : state.look > 0.5
-        ? WORTH.typed
-        : WORTH.seen;
+    state.atSeat > 0.5 ? WORTH.seat : state.look ? WORTH.typed : WORTH.seen;
   state.close = turn(state.close, fits < worth * unit, elapsed);
 
-  const near = half / SIDES.gone;
-  const middle = Math.min(state.lookY, state.lookFoot - clear / near / 2);
-  const typed: Pose = {
-    scale: near,
-    level: top + clear / 2 + (WALL - middle) * near,
-    foot: top + clear,
-  };
   // Your card stands nearer than the wall, and by itself: the banner is over the top of the screen.
+  const near = half / SIDES.gone;
   const card = looms(SEAT.z) * near;
   const own: Pose = {
-    ...typed,
+    scale: near,
     level: Math.min(
       top + (clear + state.card * card) / 2 - (SEAT.y - WALL) * card,
       (WALL - UNDER_BANNER) * near,
     ),
+    foot: top + clear,
   };
-  return between(whole, between(typed, own, state.atSeat), state.close.at);
+  return between(
+    whole,
+    between(upClose(parts), own, state.atSeat),
+    state.close.at,
+  );
+}
+
+/**
+ * Up close in a short window. All that is written on the wall is in it, whole,
+ * between the buttons in its corners: nothing with letters on it is cut by the
+ * window's edge. While your name is typed that can come out too small to read,
+ * and then your own frame is what there is to see, and the rest makes way.
+ */
+function upClose({ stage, state }: Parts): Pose {
+  const { unit, half, height, elapsed } = stage;
+  const { top, bottom, corners = 0 } = state.frame;
+  const { over, under } = ROUND;
+  const room = Math.max(40, height - bottom - top - over - under);
+
+  /** From `from` to `to` on the wall, and `out` to each side: as big as there is room for, up to `most`. */
+  const holding = (from: number, to: number, out: number, most: number) => {
+    const scale = Math.min(
+      room / (to - from),
+      (half - corners - AIR) / out,
+      most,
+    );
+    const high = top + over + (room - (to - from) * scale) * 0.45;
+    const level = high + (WALL - from) * scale;
+    return { scale, level, foot: level + (to - WALL) * scale };
+  };
+
+  state.read = settle(state.read, footOf(state), elapsed);
+  const wall = LETTERED[state.room];
+  const all = holding(wall.top, state.read.at, wall.half, wholeWall(stage));
+  state.alone = turn(
+    state.alone,
+    state.look === "you" && all.scale < FURTHEST * unit,
+    elapsed,
+  );
+  // As near as your card is, or as far back as the whole wall: in between, what is at the sides is cut in half.
+  const near = half / SIDES.gone;
+  const yours = holding(YOU.top, YOU.foot, YOU.half, near);
+  return between(
+    all,
+    yours.scale < near
+      ? holding(YOU.top, YOU.foot, YOU.half, wholeWall(stage))
+      : yours,
+    state.alone.at,
+  );
+}
+
+/** How far down the wall there is something to read, or is about to be. */
+function footOf({
+  room,
+  look,
+  school,
+  plaque,
+  you,
+  frames,
+}: Parts["state"]): number {
+  if (room === "council") return LETTERED.council.name;
+  const { name, sides, you: yours, people } = LETTERED.chapter;
+  if (frames > 0) return people;
+  if (you || look === "you") return yours;
+  return school || plaque || look === "wall" ? sides : name;
 }
 
 const between = (from: Pose, to: Pose, t: number): Pose => ({

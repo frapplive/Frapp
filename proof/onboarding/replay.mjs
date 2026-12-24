@@ -67,6 +67,14 @@ function bootstrap(url, signedIn) {
   return json;
 }
 
+/** The school search asks at every pause in the typing, so it is answered by what was typed. */
+function schools(url) {
+  const u = new URL(url, "http://replay");
+  if (u.pathname !== "/v1/schools") return null;
+  const q = (u.searchParams.get("q") ?? "").toLowerCase();
+  return [{ id: "0c3f3a52-5a1e-4c0e-9f0a-3a4d5e6f7a81", name: "Cyprus-Rhodes University", short_name: "CRU", slug: "cru", verifiable: true, email_domains: ["cru.example"] }].filter((s) => s.name.toLowerCase().includes(q));
+}
+
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS" };
 function serve(backend, port) {
   const server = http.createServer((req, res) => {
@@ -78,7 +86,7 @@ function serve(backend, port) {
       const { pathname } = new URL(req.url, "http://replay");
       if (req.method !== "GET" && FORGOTTEN.test(pathname)) return res.writeHead(204, CORS).end();
       const e = answerTo(key, req.method !== "GET");
-      const boot = e ? null : bootstrap(req.url, signedIn);
+      const boot = e ? null : (schools(req.url) ?? bootstrap(req.url, signedIn));
       console.log(`${new Date().toISOString()} ${e?.status ?? (boot ? "200 by section" : 404)} ${key}`);
       if (boot) return res.writeHead(200, { ...CORS, "content-type": "application/json" }).end(JSON.stringify(boot));
       if (!e) return res.writeHead(404, { ...CORS, "content-type": "application/json" }).end(JSON.stringify({ message: "not recorded" }));

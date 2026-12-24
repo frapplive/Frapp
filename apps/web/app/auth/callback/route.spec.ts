@@ -114,8 +114,8 @@ describe("GET /auth/callback", () => {
 
   describe("a sign-in from the sign-in screen", () => {
     // The "New account created" stop (#3786, #3801) is gone: a brand-new
-    // account goes straight on, and s02's "Already in a chapter?" line is the
-    // way back for someone who meant another account.
+    // account goes straight on, and `/join` says which account it is, with Sign
+    // out beside it, for someone who meant another one.
     it("sends a brand-new Google account straight on to `next`", async () => {
       exchangeCodeForSession.mockResolvedValue({
         data: {

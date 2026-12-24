@@ -270,7 +270,7 @@ describe('ChapterService', () => {
         id: 'ch-2',
         name: 'Beta',
         university: 'Tech U',
-        // A council is a tenant in the same table (ADR-27); its kind rides
+        // A council is a tenant in the same table; its kind rides
         // the summary as stored.
         kind: 'council',
         accent_color: '#1D4ED8',

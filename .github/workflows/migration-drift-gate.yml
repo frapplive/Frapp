@@ -3,8 +3,8 @@ name: Migration drift gate
 # Will the migrations this change adds apply to the databases they are headed
 # for? Both jobs are REQUIRED checks:
 #
-#   * `migration-order`: does one of them sort before a version staging or
-#     production has already applied? The CLI refuses that outright.
+#   * `migration-order`: does one of them sort before a version production has
+#     already applied? The CLI refuses that outright.
 #   * `migration-replay`: do they apply to a database rebuilt at production's
 #     state?
 #
@@ -12,7 +12,7 @@ name: Migration drift gate
 # report on whether staging held every migration on `main`. That job was demoted
 # from the required checks after #1373, because a pull request can neither
 # contain nor change its answer, and removed on 2026-12-23 (#2832). The daily
-# `check-migration-drift.yml` asks the same of staging and production and files
+# `check-migration-drift.yml` asks the same of production and files
 # an issue. The name stays: `deploy-on-merge.yml`, `pr-base-sync.yml` and
 # `ci-wake.yml` listen for it.
 #
@@ -295,8 +295,9 @@ jobs:
   # Nothing caught it pre-merge, and the information already existed:
   # `check-migration-replay.mjs` computed exactly this set, called it
   # `backDated`, and discarded it. It also could not have caught this one
-  # anyway — the replay rebuilds PRODUCTION's state, and production had not
-  # applied `20260829002000` yet. Staging had. Hence both environments here.
+  # anyway: the replay rebuilds PRODUCTION's state, and production had not
+  # applied `20260829002000` yet. Staging, which deployed on every merge until
+  # 2026-12-23 (#7643), had.
   #
   # ── Why this can be required where `migration-drift` could not ─────────
   # It reads the migrations the CHANGE introduces (head minus base), not the
@@ -308,8 +309,8 @@ jobs:
   # not: it compared `origin/main` against staging on every run, so the PR
   # fixing the drift was blocked by the drift it was fixing.
   #
-  # No Supabase CLI, no Docker, no disposable stack, and no credential: both
-  # environments' applied state comes from the published migration snapshot.
+  # No Supabase CLI, no Docker, no disposable stack, and no credential:
+  # production's applied state comes from the published migration snapshot.
   #
   # Semantics: scripts/ci/check-migration-order.mjs. Unit tests (including the
   # #1373 replay from a recorded state): scripts/ci/__tests__/.
@@ -352,7 +353,7 @@ jobs:
       # merged before a re-run of an older event) is present in the base and
       # absent from the head, so it reads as REMOVED BY THIS CHANGE. The gate
       # then leaves its zero-network fast path, calls the Management API, finds
-      # the migration applied on staging, and fails a TypeScript-only PR with
+      # the migration applied in production, and fails a TypeScript-only PR with
       # "this change removes a migration a deployed database has already
       # applied" — a required check going red over someone else's merge, which
       # is the repo-wide-freeze shape that got `migration-drift` demoted,
@@ -371,7 +372,7 @@ jobs:
       # A merge queue run takes the merge-base arm too. Its commit is built on
       # main plus the entries ahead of it, so the merge base is main's tip and
       # the introduced set is everything queued up to and including this PR,
-      # each judged against what staging and production have applied.
+      # each judged against what production has applied.
       - name: Resolve the base ref
         id: base
         env:

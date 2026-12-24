@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: onboarding-film-android
+  group: onboarding-film
   cancel-in-progress: true
 
 env:
@@ -28,6 +28,36 @@ env:
   MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
 
 jobs:
+  iphone:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: small, device: "iPhone SE (3rd generation)" }
+          - { name: large, device: "iPhone 17 Pro" }
+    runs-on: macos-26-intel
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
+      - uses: ./.github/actions/node-setup
+        with: { install: ci }
+      - uses: ./.github/actions/turbo-packages-build
+      - run: npm install --no-save --no-audit --no-fund ffmpeg-static ws
+      - name: Build the app for the simulator
+        run: bash proof/onboarding/build-ios.sh
+      - name: Install Maestro
+        run: |
+          set -euo pipefail
+          echo "APP=$(ls -d "$RUNNER_TEMP"/app/*.app | head -n 1)" >> "$GITHUB_ENV"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - run: bash proof/onboarding/ios.sh ${{ matrix.name }} "${{ matrix.device }}"
+      - if: always()
+        run: bash proof/onboarding/print.sh
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 130

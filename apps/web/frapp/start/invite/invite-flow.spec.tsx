@@ -131,7 +131,6 @@ vi.mock("@/lib/app-install", () => ({
 }));
 vi.mock("@/lib/auth/oauth", () => ({
   startWebOAuth: state.oauth,
-  describeOAuthKickoffError: () => "Unable to start sign-in.",
   DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
 }));
 vi.mock("@/lib/auth/email-code", () => ({ requestEmailCode: vi.fn() }));
@@ -181,8 +180,7 @@ function card(over: Record<string, unknown> = {}) {
 
 const page = () => <InviteFlow token={TOKEN} />;
 const open = () => render(page());
-const here = (name: string) =>
-  screen.queryByRole("button", { name }) !== null;
+const here = (name: string) => screen.queryByRole("button", { name }) !== null;
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 const title = () => screen.getByRole("heading").textContent;

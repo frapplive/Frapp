@@ -14,8 +14,8 @@ import { DesktopReleaseStoreError } from '#domain/adapters/desktop-release-store
 import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 /**
- * Where an installed desktop app looks for updates (#4843, ADR-29 decision
- * 8; the `Desktop release` workflow builds this address into each signed
+ * Where an installed desktop app looks for updates (#4843; the
+ * `Desktop release` workflow builds this address into each signed
  * app). Each file a release has published answers with a redirect to a
  * time-limited link into the private releases bucket, so the bucket is never
  * public and the app never holds a Google address.

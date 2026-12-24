@@ -239,8 +239,7 @@ export class AiConsentService implements IAiConsentCheck {
    * Turns switches on or off. Only the chapter's President may (the member
    * holding its `PRESIDENT` role, as for exec-only audit rows), because the
    * switch shares the chapter's records with a provider. Every change is
-   * audited and mirrored to `#chapter-audit`; a request that changes nothing
-   * writes nothing.
+   * audited; a request that changes nothing writes nothing.
    */
   async updateChapterSettings(
     chapterId: string,
@@ -311,8 +310,8 @@ export class AiConsentService implements IAiConsentCheck {
    * Records the person's answer, from Meet Frapp Intelligence (onboarding, an AI
    * entry point) or later from Settings' switch (#4790). The
    * answer is for the version the client showed, which must be the current
-   * one: a Yes given to an older sheet would cover a provider or a kind of
-   * data the person never saw.
+   * one: a Yes given to an older sheet would cover a provider the person was
+   * never told about.
    */
   async answer(
     userId: string,

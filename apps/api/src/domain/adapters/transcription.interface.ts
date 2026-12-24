@@ -1,8 +1,8 @@
 import type { AiProvider } from './language-model.interface';
 
 /**
- * The port a recording is transcribed through (ADR-28 decision 1: "one for
- * transcription"; `spec/behavior/meetings.md` § Workflow, step 2).
+ * The port a recording is transcribed through
+ * (`spec/behavior/meetings.md` § Workflow, step 2).
  *
  * Transcription is its own step behind its own port: a general model is not
  * asked to listen, and the summary is a text call made afterwards from the
@@ -75,7 +75,7 @@ export interface TranscriptionUtterance {
   /**
    * The vendor's label for whoever spoke ("A", "spk_2"), or null when it
    * gave none. It means something inside this one result only: Frapp keeps
-   * no voiceprint and matches no voice to a member (ADR-28 decision 7).
+   * no voiceprint and matches no voice to a member.
    */
   speaker: string | null;
   text: string;

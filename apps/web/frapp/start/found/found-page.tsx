@@ -159,7 +159,6 @@ function Founding({
             named={flow.named}
             photo={photo}
             room={flow.roomWith}
-            line={START_WORDS.asPresident}
             action={START_WORDS.setUpNamed(flow.name)}
             onAction={flow.setUp}
             agrees
@@ -182,7 +181,9 @@ async function share(text: string): Promise<boolean> {
     await navigator.share({ text });
     return true;
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") return false;
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return false;
+    }
     throw error;
   }
 }

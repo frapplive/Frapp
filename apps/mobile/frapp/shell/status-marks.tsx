@@ -21,9 +21,9 @@ import {
   connectionIndicator,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
-import { recordingBarView } from "@/lib/minutes/recorder/row-view";
-import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+import { recorderMeetingId } from "@repo/hooks/recorder-machine";
+import { recordingBarView } from "@repo/hooks/recorder-row-view";
+import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { useRolePreview } from "@/lib/role-preview-store";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, size, space, text } from "../theme";

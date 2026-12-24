@@ -15,6 +15,19 @@ export const SEAT = { y: 184, z: 146 } as const;
 export const MIDDLE = 180;
 const HALF = ROOM.right - MIDDLE;
 
+/**
+ * What there is to read on the wall you face, with its strings and its rods:
+ * from its top down to the foot of each row of it, and how far out it goes. A
+ * chapter's is its name, its school and its own name beside each other under
+ * that, your frame, and everybody's.
+ */
+export const LETTERED = {
+  chapter: { top: 33, name: 93, sides: 118, you: 150, people: 166, half: 93 },
+  council: { top: 41, name: 107, half: 82 },
+} as const;
+/** Your frame on it, by itself. */
+export const YOU = { top: 103.5, foot: 150, half: 19 } as const;
+
 /** How far in you stand. It is always here: what changes is the lens. */
 export const EYE = 9.3;
 

@@ -9,6 +9,7 @@ import {
   pickChapterLogo,
   setPickedChapterLogo,
 } from "@/lib/onboarding/chapter-wizard/chapter-logo";
+import { useFailureToast } from "../../ui/failure-toast";
 import { errorToast } from "../../ui/toast";
 
 /**
@@ -20,6 +21,8 @@ export function useHeldLogo() {
   const requestUrl = useRequestChapterLogoUploadUrl();
   const confirm = useConfirmChapterLogo();
   const [picking, setPicking] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  useFailureToast(refused, { track: "found-flow: logo refused" });
   const [held, setHeld] = useState<PickedImage | null>(null);
 
   return {
@@ -29,11 +32,10 @@ export function useHeldLogo() {
     async pick() {
       if (picking) return;
       setPicking(true);
+      setRefused(null);
       const result = await pickChapterLogo();
       if (result.status === "picked") setHeld(result.image);
-      else if (result.status === "refused") {
-        errorToast({ line: result.reason, track: "found-flow: logo refused" });
-      }
+      else if (result.status === "refused") setRefused(result.reason);
       setPicking(false);
     },
     /**

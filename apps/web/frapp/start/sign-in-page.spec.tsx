@@ -3,7 +3,6 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../proxy";
@@ -37,7 +36,6 @@ vi.mock("@/lib/supabase/client", () => ({
 vi.mock("@/lib/auth/email-code", () => ({ requestEmailCode: state.send }));
 vi.mock("@/lib/auth/oauth", () => ({
   startWebOAuth: state.startOAuth,
-  describeOAuthKickoffError: () => "Unable to start sign-in.",
   DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
 }));
 vi.mock("@/lib/sentry/auth-failures", () => ({ reportAuthFailure: vi.fn() }));
@@ -142,7 +140,7 @@ describe("the web's sign-in", () => {
       open();
       await press(START_WORDS.apple);
       expect(state.toast).toHaveBeenLastCalledWith(
-        expect.objectContaining({ line: "Unable to start sign-in." }),
+        expect.objectContaining({ line: "Couldn't start sign-in." }),
       );
       await press(START_WORDS.apple);
       expect(state.toast).toHaveBeenLastCalledWith(
@@ -259,7 +257,7 @@ describe("the web's sign-in", () => {
     open({ signedOut: "session_ended" });
     await waitFor(() =>
       expect(state.toast).toHaveBeenCalledExactlyOnceWith({
-        line: SIGN_IN_WORDS.sessionEnded,
+        line: START_WORDS.sessionEnded,
       }),
     );
     cleanup();

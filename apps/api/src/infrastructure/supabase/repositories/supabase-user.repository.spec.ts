@@ -117,7 +117,7 @@ describe('SupabaseUserRepository — batched reads', () => {
 
   describe.each([
     ['findDisplayIdentitiesByIds', 'id, display_name, avatar_url'],
-    ['findContactsByIds', 'id, display_name, email'],
+    ['findContactsByIds', 'id, display_name, email, alumni_email'],
   ] as const)('%s', (method, columns) => {
     it('reads a chapter-sized id list in chunks and keeps every row', async () => {
       // One `in (...)` holding a whole chapter overflows the request line and

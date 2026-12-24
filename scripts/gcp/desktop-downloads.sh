@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
-# Where a desktop app's releases are kept (#4843, ADR-29 decision 8): one
-# private bucket in each environment's project, Frapp Staging's in staging and
-# Frapp's in production. The `Desktop release` workflow writes to it, and
+# Where a desktop app's releases are kept (#4843): one private bucket in each
+# environment's project, Frapp Staging's in staging and Frapp's in production. The `Desktop release` workflow writes to it, and
 # installed apps read it only through that environment's API,
 # `GET /v1/desktop/updates/:file`, which redirects to a time-limited link.
 #

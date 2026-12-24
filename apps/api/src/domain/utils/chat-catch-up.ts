@@ -16,8 +16,7 @@ import { AI_A_CHAPTER, AI_PERSON_WORDS_RULE } from './ai-chapter-words';
  *
  * The prompt asks; the checks enforce. A point is kept only when the message
  * it names was one of those sent and the quote it gives is in that message
- * word for word (`isQuoteGrounded`, the rule every citation gets, ADR-28
- * decision 4). Anything else the model wrote is dropped and counted, so a
+ * word for word (`isQuoteGrounded`, the rule every citation gets). Anything else the model wrote is dropped and counted, so a
  * summary never holds a line no message backs.
  *
  * Pure, so the service, its tests and the eval cases run the same code.

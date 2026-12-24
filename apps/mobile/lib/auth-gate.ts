@@ -34,10 +34,10 @@
  * deliberate destination (reached from the chapter menu on Chat home's title)
  * rather than a forced one.
  *
- * ## First-run (s03) and join (s02)
+ * ## Naming yourself (`/welcome`) and no chapter yet (`/join`)
  *
  * `has_completed_onboarding` on the member row is what sends a new member to
- * s03 rather than the tabs. That flag is not on the JWT — it comes from
+ * `/welcome` rather than the tabs. That flag is not on the JWT — it comes from
  * `GET /v1/chapters`. A missing claim must still not be fatal, but an
  * *authenticated* session with zero memberships is join, and a membership whose
  * onboarding flag is false is welcome. See `lib/onboarding/membership.ts`.
@@ -168,7 +168,7 @@ export function toAuthGateInput({
     // Authenticated + not yet answered, retries not yet spent, is pending, not
     // idle. Idle is the frozen tabs layout's "I cannot see memberships"
     // fail-open; here we *can* see the query, and treating a not-yet-started
-    // fetch as idle would paint tabs for a frame and skip s02/s03.
+    // fetch as idle would paint tabs for a frame and skip `/join` and `/welcome`.
     membershipsStatus: gateReadStatus({
       authenticated,
       hasAnswer: chapters.isSuccess,

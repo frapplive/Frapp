@@ -6,19 +6,21 @@
 //
 // Replaces `deploy-vercel-production.mjs` (#1578). That file created a
 // deployment by POSTing `gitSource: {repoId, ref, sha}`, which asks Vercel to
-// fetch the commit from GitHub itself. ADR-21 removed the Git integration, so
-// there is nothing left to fetch it: the argument is inert and the call cannot
-// work. CI now produces the build itself and uploads it — see the header of
-// `lib/vercel-cli.mjs` for the CLI mechanics and why the token travels in the
-// environment rather than in argv.
+// fetch the commit from GitHub itself. Both Vercel projects are disconnected
+// from Git on purpose, so that no dashboard setting decides what a push ships,
+// and there is nothing left to fetch the commit: the argument is inert and the
+// call cannot work. CI now produces the build itself and uploads it — see the
+// header of `lib/vercel-cli.mjs` for the CLI mechanics and why the token
+// travels in the environment rather than in argv.
 //
 // This file is target-parameterised where the old one was production-only,
-// because after ADR-21 *both* channels are CI's job. Staging used to be a
-// side effect of the Git integration (a push to `main` produced a preview);
-// nothing produces one now, so the same build-and-upload path serves both. The
-// only differences are which environment's variables the build compiles
-// against and whether the deployment takes production traffic — both carried by
-// `target`, so the two channels cannot drift apart into two implementations.
+// because without the Git integration *both* channels are CI's job. Staging
+// used to be a side effect of the Git integration (a push to `main` produced a
+// preview); nothing produces one now, so the same build-and-upload path serves
+// both. The only differences are which environment's variables the build
+// compiles against and whether the deployment takes production traffic — both
+// carried by `target`, so the two channels cannot drift apart into two
+// implementations.
 //
 // Where those variables come from is the same for both targets. Each calling
 // job records its env var names, then injects Infisical (`staging` or `prod`),
@@ -75,9 +77,8 @@
 // projects and stashes each `.vercel` directory under `VERCEL_BUILD_STASH_DIR`,
 // and `DEPLOY_PHASE=upload` after the API reports healthy, which restores each
 // stash and uploads it. A build failure then costs nothing; only the upload —
-// a far smaller surface — can still fail after the apply. Staging does the
-// same since #2803 (`deploy-staging.yml`: build, migrate, API, then upload),
-// so every caller runs two phases and there is no single-phase path any more.
+// a far smaller surface — can still fail after the apply. Every
+// caller runs two phases; there is no single-phase path.
 // See `lib/vercel-cli.mjs` for why the whole `.vercel` directory is what
 // moves.
 //
@@ -330,8 +331,8 @@ async function identifyVercelDeployment({
   //     URL to avoid that; this is the assertion that would catch it anyway.
   //   * MISSING metadata. If `--meta` is dropped by a CLI upgrade or `sha`
   //     arrives empty, the deploy still succeeds and everything downstream
-  //     that reads `githubCommitSha` degrades silently — ADR-19's named-commit
-  //     guarantee first among them.
+  //     that reads `githubCommitSha` degrades silently, first of all the
+  //     guarantee that production runs a commit somebody named (#1340).
   if (resolved.sha !== sha) {
     throw new Error(
       `Vercel deployment ${resolved.deploymentId} for ${label} reports ` +

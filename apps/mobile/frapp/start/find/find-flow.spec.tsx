@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   chapters: undefined as unknown,
   offers: undefined as unknown,
   search: undefined as unknown,
+  schools: undefined as unknown,
   /** Whether words are up: the walk into the room is over. */
   arrived: true,
   house: null as unknown,
@@ -39,6 +40,7 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-schools", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMySchoolChapters: () => ({ data: [] }),
+  useSchoolSearch: () => state.schools,
 }));
 vi.mock("@repo/hooks/use-chapter-directory", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -164,6 +166,18 @@ const INVITE = {
   chapter_name: KTG,
   invited_by: "Rusty",
 };
+/** Two of the schools on Frapp's own list. */
+const CRU = {
+  id: "s-cru",
+  name: "Cyprus-Rhodes University",
+  short_name: "CRU",
+};
+const CYPHER = {
+  id: "s-cypher",
+  name: "Cypher College",
+  short_name: "Cypher College",
+};
+const CRU_ROW = "Cyprus-Rhodes University, CRU";
 const TOKEN = "Abc123Abc123Abc123Abc123Abc12345";
 
 /**
@@ -235,6 +249,7 @@ describe("finding your chapter on the phone", () => {
       chapters: read([]),
       offers: read([]),
       search: answer([]),
+      schools: answer([]),
       arrived: true,
       testLab: false,
     });
@@ -305,7 +320,6 @@ describe("finding your chapter on the phone", () => {
       expect(find(way)).not.toHaveLength(0);
     }
     expect(words()).toContain(START_WORDS.signedInAs("casey@cru.edu"));
-    expect(words()).toContain(START_WORDS.usedBefore);
     expect(house().place).toBe("room");
   });
 
@@ -430,7 +444,6 @@ describe("finding your chapter on the phone", () => {
     await press(ON_ROW);
     expect(house()).toMatchObject({ place: "street", letters: "KTG" });
     expect(titles()).toEqual([START_WORDS.alreadyOn(KTG)]);
-    expect(words()).toContain(START_WORDS.alreadyOnLine);
     expect(words()).toContain(START_WORDS.alreadyIn(KTG));
     expect(router.push).not.toHaveBeenCalled();
     await press(START_WORDS.pasteLink);
@@ -505,6 +518,97 @@ describe("finding your chapter on the phone", () => {
         directoryId: null,
       });
       expect(router.push).toHaveBeenCalledWith(FOUND_FLOW_PATH);
+    });
+
+    describe("its school", () => {
+      const listed = () =>
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.testID === "find-schools",
+        );
+      /** At the school, with the two before it answered. */
+      const atSchool = async () => {
+        await draw();
+        await look("Kappa Tau Gamma");
+        await press(START_WORDS.add(KTG));
+        await relayed();
+        await press(START_WORDS.next);
+        await relayed();
+        await press(START_WORDS.next);
+        await relayed();
+      };
+      const typeSchool = async (value: string) => {
+        await type(START_WORDS.school, value);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(timing.searchDebounce);
+        });
+      };
+
+      it("is offered over the panel, and a tap goes on with it", async () => {
+        state.schools = answer([CRU, CYPHER]);
+        await atSchool();
+        expect(listed()).toHaveLength(0);
+        await typeSchool("Cyp");
+        expect(listed()).toHaveLength(1);
+        expect(find("Cypher College")).not.toHaveLength(0);
+        // With the keyboard still up, the first tap is the row's.
+        const lists = tree!.root.findAll(
+          (node) => (node.type as unknown) === "ScrollView",
+        );
+        expect(
+          lists.map((node) => node.props.keyboardShouldPersistTaps),
+        ).toEqual(["handled", "handled"]);
+
+        await press(CRU_ROW);
+        expect(titles()).toEqual([START_WORDS.kindTitle]);
+        expect(listed()).toHaveLength(0);
+        expect(house()).toMatchObject({ school: "Cyprus-Rhodes University" });
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
+      });
+
+      it("dims an answer to what was typed before", async () => {
+        state.schools = answer([CRU]);
+        await atSchool();
+        await typeSchool("Cyp");
+        expect(byTestId("find-schools").props.accessibilityState).toEqual({
+          busy: false,
+        });
+        await type(START_WORDS.school, "Cypr");
+        expect(byTestId("find-schools").props.accessibilityState).toEqual({
+          busy: true,
+        });
+        expect(flatStyle(byTestId("find-schools").props.style).opacity).toBe(
+          opacity.inFlight,
+        );
+      });
+
+      it("says nothing of none by that name, or of a search that failed", async () => {
+        await atSchool();
+        for (const none of [
+          answer([]),
+          {
+            ...FIRST_ASK,
+            isPending: false,
+            isError: true,
+            error: { status: 500 },
+          },
+        ]) {
+          state.schools = none;
+          await typeSchool("Zzyzx College");
+          expect(listed()).toHaveLength(0);
+          expect(words()).not.toContain(START_WORDS.noMatch);
+          expect(find(ERROR_CARD_WORDS.retry)).toHaveLength(0);
+        }
+        await press(START_WORDS.next);
+        expect(titles()).toEqual([START_WORDS.kindTitle]);
+        await press(START_WORDS.kinds.ifc);
+        expect(heldFoundingChoice()).toMatchObject({
+          identity: { university: "Zzyzx College" },
+          schoolId: null,
+        });
+      });
     });
 
     it("Android's back goes one step back, and at the search is the phone's own", async () => {
@@ -588,8 +692,8 @@ describe("finding your chapter on the phone", () => {
     await draw();
     expect(words()).toContain(START_WORDS.relayTitle);
     expect(words()).toContain(START_WORDS.relayLine);
-    // Said once: not again under the search.
-    expect(words()).not.toContain(START_WORDS.usedBefore);
+    // Offered once: not again under the search.
+    expect(find(START_WORDS.otherSignIn)).toHaveLength(1);
     await press(START_WORDS.otherSignIn);
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });

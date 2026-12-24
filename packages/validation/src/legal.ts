@@ -12,7 +12,7 @@ export const MINIMUM_AGE = 17;
 
 /**
  * The youngest anyone may use Frapp Intelligence: Google Cloud's terms bar generative
- * AI in services for people under 18 (ADR-28). Meet Frapp Intelligence's Continue
+ * AI in services for people under 18. Meet Frapp Intelligence's Continue
  * confirms it (`FRAPP_AI_COPY.disclosure`), and nothing the member asks or
  * writes reaches a model without that yes (gate 2 of `spec/behavior/ai.md`
  * § Consent; the chapter's own records stand behind the president's switch,
@@ -44,24 +44,18 @@ export const LEGAL_ACCEPTANCE_REQUIRED_MESSAGE =
 
 /**
  * The join screens' copy when the box isn't ticked, or when the server refused
- * a join for want of it (#2302). Web `/join` and mobile s02 both render it.
+ * a join for want of it (#2302). Web `/join` and the phone's both render it.
  */
 export const JOIN_TERMS_REQUIRED_COPY =
   "Agree to the Terms of Service and Privacy Policy to join.";
 
 /**
- * The Terms prompt's copy (#2302), rendered by mobile `(auth)/terms.tsx` and
- * web's `TermsPrompt`.
+ * What the Terms prompt says when something didn't go through (#2302), on web
+ * and mobile. What it asks is `START_WORDS.termsTitle` and the words under it.
  */
 export const TERMS_PROMPT_COPY = {
-  title: "Agree to the Terms to continue",
-  body: "We've updated the Terms of Service and Privacy Policy. Read them, then agree to keep using Frapp.",
-  cta: "Agree and continue",
-  /** The greyed Agree's hover word while the box is unticked. */
-  untickedWord: "Terms not agreed",
-  deleted: "This account has been deleted. Sign out to continue.",
+  deleted: "This account has been deleted.",
   failed: "Couldn't save your agreement.",
-  signOut: "Sign out",
   signOutFailed: "Couldn't sign out.",
 } as const;
 

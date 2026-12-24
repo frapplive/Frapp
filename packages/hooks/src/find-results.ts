@@ -1,5 +1,9 @@
 import { formatChangedDay, formatDay, formatDayTime } from "@repo/formatting";
-import { backworkCourseCode, plainRecordMentions } from "@repo/validation";
+import {
+  backworkCourseCode,
+  plainRecordMentions,
+  writableEmail,
+} from "@repo/validation";
 import { memberLabel } from "./display-names";
 import { jumpableChannels, rankChannelMatches } from "./channel-jump";
 import type { FileKind } from "./document-library";
@@ -121,7 +125,6 @@ export type FindDocumentRow = {
   placeKey: string | null;
   changedAt: string;
 };
-
 
 /** Per-group cap under "All". The list is a shortlist, not a results page. */
 export const ALL_GROUP_LIMIT = 5;
@@ -271,7 +274,7 @@ export function buildFindResults({
         id: `member-${row.user_id ?? row.display_name ?? out.length}`,
         group: "Members",
         label: memberLabel(row.display_name, row.user_id),
-        hint: row.email ?? undefined,
+        hint: writableEmail(row.email) ?? undefined,
         target: { type: "member", userId: row.user_id ?? null },
       });
     }

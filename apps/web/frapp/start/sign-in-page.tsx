@@ -8,14 +8,11 @@ import {
   isUnderRoute,
   useFrappClient,
 } from "@repo/hooks";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
+import { describeOAuthReturnError } from "@repo/hooks/auth-error-copy";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
-import {
-  AUTH_ERROR_TITLE,
-  describeAuthError,
-  resolveRedirectPath,
-} from "@/lib/auth/redirect";
+import { START_WORDS } from "@repo/validation";
+import { resolveRedirectPath } from "@/lib/auth/redirect";
 import {
   SESSION_ENDED_PARAM,
   SESSION_ENDED_VALUE,
@@ -74,13 +71,13 @@ function useArrival(authError: string | null, sessionEnded: boolean) {
   useEffect(() => {
     if (!authError) return;
     errorToast({
-      line: `${AUTH_ERROR_TITLE}. ${describeAuthError(authError)}`,
+      line: describeOAuthReturnError({ code: authError }),
       track: "sign-in-page: auth error title",
     });
   }, [authError]);
   // Usually an account deleted on another device (`rejected-session.ts`).
   useEffect(() => {
-    if (sessionEnded) toast({ line: SIGN_IN_WORDS.sessionEnded });
+    if (sessionEnded) toast({ line: START_WORDS.sessionEnded });
   }, [sessionEnded]);
 }
 

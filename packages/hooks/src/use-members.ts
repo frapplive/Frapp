@@ -685,7 +685,7 @@ export function useUpdateOnboarding() {
       return data;
     },
     // Returned, so `mutateAsync` resolves once both are fresh: the phone's
-    // s03 gate and web's welcome gate (#5627) read this flag off
+    // and web's welcome gates (#5627) read this flag off
     // `GET /v1/chapters`, and a standing cache would send a member who just
     // finished straight back.
     // The member's own row too: finishing can lock their name (#5801,

@@ -28,7 +28,6 @@ export function NameStep({
   photo,
   room,
   waiting = false,
-  line = null,
   action,
   doing = false,
   onAction,
@@ -41,7 +40,6 @@ export function NameStep({
   room: (you: HouseYou) => HouseView;
   /** An invite's: the chapter is "Waiting on @you", and so is the frame. */
   waiting?: boolean;
-  line?: string | null;
   /** What the button does. */
   action: string;
   /** It is being done. */
@@ -75,10 +73,7 @@ export function NameStep({
       view={{ ...view, look: "you" }}
       back={doing ? null : back}
     >
-      <Says
-        title={waiting ? <WaitingOnYou accent={view.accent} /> : title}
-        line={line}
-      />
+      <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
       {asks ? (
         <View style={styles.boxes}>
           <Box label={REAL_NAME_COPY.firstLabel}>

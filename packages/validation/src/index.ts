@@ -7,6 +7,7 @@ export * from "./ai-copy";
 export * from "./ai-report";
 // Suggested tasks (#4313): the words web and mobile share.
 export * from "./ai-suggestion-copy";
+export * from "./alumni-email";
 export * from "./alumni-permission";
 // ── Analytics payload hygiene (issue #464) ───────────────────────────────────
 export {
@@ -86,7 +87,6 @@ export * from "./chat-view-words";
 export * from "./check-in-link";
 export * from "./check-in-window";
 // The request headers the SDK sets and the API reads (time zone, client version).
-export * from "./choose-chapter-words";
 export * from "./client-headers";
 // What already tracks each Coming up date: its event and its tasks (#5672).
 export * from "./coming-up-tracking";
@@ -118,6 +118,7 @@ export * from "./drive-file-link";
 export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
 export * from "./email-look";
+export * from "./email-reach";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
@@ -175,10 +176,6 @@ export {
 // The bounds a client or a schema here reads. The API-only ones are in
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
-// Find your chapter: signed in with no chapter, web and the phone (#8311).
-export * from "./find-chapter-words";
-export * from "./first-screen-scene";
-export * from "./found-words";
 export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
 // invite card (#6529, #6560). See ./fraternal-order.
@@ -193,7 +190,7 @@ export * from "./invite-emails";
 // The invite card funnel (#5663): steps, closed property sets, shapes.
 export * from "./invite-funnel";
 // Invite paste/URL extraction and https minting, shared so web `/join`,
-// mobile s02, the API email helper, and the landing `/join` redirect cannot
+// the phone's, the API email helper, and the landing `/join` redirect cannot
 // drift on what a copied join link is or whether a public http: origin is
 // allowed. See ./invite-token.
 export * from "./invite-token";
@@ -292,7 +289,6 @@ export * from "./onboarding-you";
 // per-surface copy would drift into dismissal entries that suppress nothing.
 export * from "./ops-nudges";
 // The officer setup checklist, web, the phone and the API (#6563).
-// s02's "Already in a chapter?" line, shared by web `/join` and the phone.
 // The People settings pages' words, web and the phone (#6029).
 export * from "./people-settings-copy";
 // What each system permission is called and which module it belongs to. The
@@ -429,7 +425,7 @@ export * from "./task-nudge";
 export * from "./task-proof";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
-// Tenant kinds and URL slugs (ADR-27 decision 5, #5918).
+// Tenant kinds and URL slugs (#5918).
 export * from "./tenant-slug";
 export * from "./thumbhash";
 // ── Time zones (issue #687) ──────────────────────────────────────────────────
@@ -467,6 +463,5 @@ export * from "./video-embed";
 export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
-export * from "./welcome-card";
 // Point-in-polygon, for event check-in zones.
 export * from "./zone-geometry";

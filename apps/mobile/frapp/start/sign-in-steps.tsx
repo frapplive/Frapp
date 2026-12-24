@@ -11,10 +11,7 @@ import {
 } from "@repo/hooks/use-sign-in-flow";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
-import {
-  describeOAuthKickoffError,
-  signInProviderLayout,
-} from "@/lib/auth-providers";
+import { signInProviderLayout } from "@/lib/auth-providers";
 import { useAuthSession } from "@/lib/auth-session";
 import { space } from "../theme";
 import { Button } from "../ui/button";
@@ -56,7 +53,6 @@ export function usePhoneSignIn({
       withPassword: (email, password) =>
         session.signInWithPassword({ email, password }),
     },
-    describeProviderError: describeOAuthKickoffError,
     // The session has reported it (#3832).
     onProviderFailed: (line) => errorToast({ line, track: PROVIDER_FAILED }),
     onStart,
@@ -279,7 +275,7 @@ function Code({ flow }: { flow: SignInFlow }) {
         checking={doing === "check"}
         wrong={flow.wrongCodes}
       />
-      <Refused>{flow.error ?? flow.notice}</Refused>
+      <Refused>{flow.error}</Refused>
       <Later
         label={
           seconds > 0

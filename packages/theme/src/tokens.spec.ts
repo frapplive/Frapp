@@ -420,12 +420,6 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
     for (const surface of Object.values(SURFACES)) {
       expect(ratio(color.houseGold, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
     }
-    expect(
-      contrastRatio(
-        parse(color.houseGold).rgb,
-        over(color.houseGoldWash, color.pane),
-      ),
-    ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
   it("initials on each face tint", () => {

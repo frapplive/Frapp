@@ -161,7 +161,6 @@ function Founding({
           named={flow.named}
           photo={photo}
           room={flow.roomWith}
-          line={START_WORDS.asPresident}
           action={START_WORDS.setUpNamed(flow.name)}
           onAction={flow.setUp}
           agrees

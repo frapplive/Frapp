@@ -107,7 +107,7 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     },
   };
 });
-vi.mock("@/lib/minutes/recorder/session", () => ({
+vi.mock("@repo/hooks/recorder-session", () => ({
   useMeetingRecorder: () => ({ state: state.recorder, recorder: null }),
 }));
 // The recorder's own parts are `event-recorder.spec.tsx`'s: here, which

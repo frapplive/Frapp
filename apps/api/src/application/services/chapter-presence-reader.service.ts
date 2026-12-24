@@ -43,7 +43,7 @@ export const MAX_CONCURRENT_CHAPTER_READS = 8;
  * they are not reached; the server sees only who is on the topic.
  *
  * **One join per read, released straight after.** The roster lives on the
- * Realtime socket and nowhere else (ADR-02), so the only way to read it is to
+ * Realtime socket and nowhere else, so the only way to read it is to
  * join the topic. Keeping chapters' topics open would spend the per-client
  * channel budget the push worker's presence channels already use
  * (`MAX_PRESENCE_CHANNELS`), for a ping chapters send a few times a day. Reads

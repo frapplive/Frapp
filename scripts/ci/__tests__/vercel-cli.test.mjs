@@ -184,8 +184,8 @@ describe("vercelDeployArgs", () => {
     assert.ok(args.includes("--prod") && args.includes("--skip-domain"), args.join(" "));
   });
 
-  // A --prebuilt upload carries NO git metadata of its own, and ADR-19's
-  // named-commit guarantee reads the sha back.
+  // A --prebuilt upload carries NO git metadata of its own, and the guarantee
+  // that production runs a named commit (#1340) reads the sha back.
   it("stamps the commit sha as deployment metadata", () => {
     const args = vercelDeployArgs({ target: VERCEL_TARGET_PRODUCTION, sha: SHA });
     const metaIndex = args.indexOf(`githubCommitSha=${SHA}`);

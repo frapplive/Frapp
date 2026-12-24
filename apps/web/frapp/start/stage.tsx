@@ -33,6 +33,11 @@ import { useWalkIn } from "./walk-in";
 const COLUMN = { from: space[14], width: size.startColumn } as const;
 /** Between the column and the house, and round the house beside it. */
 const HOUSE_ROOM = { beside: space[8], round: space[10] } as const;
+/** Round it where a phone's keyboard has left little of the window. */
+const ROUND_SHORT = space[3];
+/** How far into the window the buttons in its top corners come, and into the house's room on a computer. */
+const CORNER = space[3] + size.touch;
+const CORNER_BESIDE = space[14] + size.touch - HOUSE_ROOM.round;
 /** The bar's share of the top, which results stop under. */
 const BAR = space[2] + size.touch + space[1];
 /** The same on a computer, where the bar stands lower. */
@@ -255,7 +260,7 @@ const HIDDEN_CLASS = "fr:pointer-events-none fr:opacity-hidden";
  * What the words leave free for the house, once they have been measured, under
  * Frapp's name where that is over a chapter's own house (`named`).
  */
-function useFree({ beside, top, under }: Seen, named: number) {
+function useFree({ beside, keyboard, top, under }: Seen, named: number) {
   const [height, setHeight] = useState<number | null>(null);
   const panel = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -263,17 +268,24 @@ function useFree({ beside, top, under }: Seen, named: number) {
     watch.observe(node);
     return () => watch.disconnect();
   }, []);
-  const { round } = HOUSE_ROOM;
+  const round = keyboard ? ROUND_SHORT : HOUSE_ROOM.round;
   const free: HouseFrame | null = beside
     ? {
-        top: round,
-        right: round,
-        bottom: round,
+        top: top + round,
+        right: HOUSE_ROOM.round,
+        bottom: under + round,
         left: COLUMN.from + COLUMN.width + HOUSE_ROOM.beside,
+        corners: CORNER_BESIDE,
       }
     : height === null
       ? null
-      : { top: top + named, right: 0, bottom: under + height, left: 0 };
+      : {
+          top: top + named,
+          right: 0,
+          bottom: under + height,
+          left: 0,
+          corners: CORNER,
+        };
   return { panel, height, free };
 }
 

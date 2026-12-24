@@ -280,19 +280,13 @@ describe("what it says", () => {
     expect(JSON.stringify(words)).not.toContain("Casey");
   });
 
-  it("asks for a new link only where a new one would work", () => {
+  it("says the link has expired only where a new one would work", () => {
     for (const state of ["expired", "used", "off"] as const) {
       reads(card({ state }));
-      expect(start().result.current.card?.dead).toEqual({
-        title: START_WORDS.deadLink,
-        line: START_WORDS.deadLinkLine,
-      });
+      expect(start().result.current.card?.dead).toBe(START_WORDS.deadLink);
     }
     reads(card({ state: "locked" }));
-    expect(start().result.current.card?.dead).toEqual({
-      title: START_WORDS.lockedLink(KTG),
-      line: null,
-    });
+    expect(start().result.current.card?.dead).toBe(START_WORDS.lockedLink(KTG));
   });
 });
 
@@ -387,10 +381,7 @@ describe("the join", () => {
     api.activeChapter = "ktg";
     now();
     now();
-    expect(did.slice(6)).toEqual([
-      "send photo",
-      "onboarding-profile-answered",
-    ]);
+    expect(did.slice(6)).toEqual(["send photo", "onboarding-profile-answered"]);
     expect(app.track).toHaveBeenCalledWith("onboarding-profile-answered", {
       photo: "added",
       name_step: "added",
@@ -455,11 +446,15 @@ describe("the join", () => {
     reads(card({ state: "used", house: null }));
     now();
     expect(result.current).toMatchObject({ step: "name", back: null });
+    // And while their chapters are being read again.
+    api.chapters = { data: undefined, isPending: true };
+    now();
+    expect(result.current).toMatchObject({ step: "name", back: null });
     await act(async () => land({ chapterId: "ktg" }));
     expect(result.current.step).toBe("joined");
     // Read again, the invite has them on the wall, where their own frame is up.
-    const { house } = card();
-    const you = { id: "m-rusty", initials: "RC", avatar_url: null };
+    const house = card().house!;
+    const you = person("m-rusty", "RC", null);
     reads(card({ house: { ...house, members: [you, ...house.members] } }));
     now();
     expect(

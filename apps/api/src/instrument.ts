@@ -3,7 +3,7 @@
  * load-time module hooks (which instrument modules such as Express as they
  * load) are in place before those modules are required.
  *
- * ADR-22: Sentry owns the API's tracing. Do not install
+ * Sentry owns the API's tracing. Do not install
  * `@opentelemetry/sdk-node` (or any other global tracer) beside this.
  * `enableOpenTelemetrySetup` stays false in `buildSentryOptions`.
  *

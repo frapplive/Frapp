@@ -33,9 +33,8 @@ const SEE_ALL_CLASS =
  * and written the same way.
  *
  * It waits its turn as today's does: nothing is decided until the account
- * and chapter are known, a visit the welcome card owns records the entry
- * without showing it, and it stands down while another dialog or menu is up
- * or on `/whats-new` itself; the account menu's What's new row then
+ * and chapter are known, and it stands down while another dialog or menu is
+ * up or on `/whats-new` itself; the account menu's What's new row then
  * carries the dot until the notes are read.
  *
  * Drawn as the system's dialog: the first few changes under their dates,

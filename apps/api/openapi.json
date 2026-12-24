@@ -368,6 +368,137 @@
         ]
       }
     },
+    "/v1/users/me/alumni-email": {
+      "post": {
+        "description": "Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.",
+        "operationId": "UserController_sendAlumniEmailCode_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendAlumniEmailCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentAlumniEmailCodeDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send a code to an email for after graduation",
+        "tags": [
+          "Users"
+        ]
+      },
+      "delete": {
+        "operationId": "UserController_removeAlumniEmail_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlumniEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove the email for after graduation",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/alumni-email/confirm": {
+      "post": {
+        "description": "Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.",
+        "operationId": "UserController_confirmAlumniEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmAlumniEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlumniEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm an email for after graduation with its code",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
     "/v1/users/me/avatar-url": {
       "post": {
         "operationId": "UserController_requestAvatarUploadUrl_v1",
@@ -973,7 +1104,7 @@
             "bearer": []
           }
         ],
-        "summary": "Update chapter config (writes audit log + posts to #chapter-audit)",
+        "summary": "Update chapter config (writes the audit log)",
         "tags": [
           "Chapter Config"
         ]
@@ -15540,7 +15671,7 @@
         ]
       },
       "patch": {
-        "description": "President only. Each change is recorded in the audit log and mirrored to #chapter-audit; a switch turned off stops that feature’s next call.",
+        "description": "President only. Each change is recorded in the audit log; a switch turned off stops that feature’s next call.",
         "operationId": "AiChapterSettingsController_updateSettings_v1",
         "parameters": [],
         "requestBody": {
@@ -15601,7 +15732,7 @@
             "name": "slug",
             "required": true,
             "in": "query",
-            "description": "The slug from the page's URL (`/c/<slug>/…`). Matched in lower case; anything that is not a slug the caller's own tenant holds or held answers 404.",
+            "description": "The tenant's URL slug. Matched in lower case; anything that is not a slug the caller's own tenant holds or held answers 404.",
             "schema": {
               "maxLength": 64,
               "example": "fiji-rpi",
@@ -28525,7 +28656,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put a draft that waited (`ready`) into the minutes at the version the editor has. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits",
+        "summary": "Put a draft that waited (`ready`) into the minutes at the version the editor has. None waits any more: a finished draft goes in by itself, under what is there. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits",
         "tags": [
           "Meetings"
         ]
@@ -32177,6 +32308,71 @@
           }
         }
       },
+      "SendAlumniEmailCodeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address to add. Not the caller's sign-in email, and not one of Apple's hidden addresses.",
+            "example": "jordan@example.com",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "SentAlumniEmailCodeDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address the code went to, in lower case."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the code stops working."
+          },
+          "resend_after_seconds": {
+            "type": "number",
+            "description": "Seconds before another code can be asked for.",
+            "example": 60
+          }
+        },
+        "required": [
+          "email",
+          "expires_at",
+          "resend_after_seconds"
+        ]
+      },
+      "ConfirmAlumniEmailDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The six-digit code from the email.",
+            "example": "123456",
+            "minLength": 6,
+            "maxLength": 6
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "AlumniEmailDto": {
+        "type": "object",
+        "properties": {
+          "alumni_email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "alumni_email"
+        ]
+      },
       "RequestAvatarUploadUrlDto": {
         "type": "object",
         "properties": {
@@ -32439,7 +32635,7 @@
               "chapter",
               "council"
             ],
-            "description": "The tenant kind (ADR-27): `council` draws the council shell (#5933)."
+            "description": "The tenant kind: `council` draws the council shell (#5933)."
           },
           "council_type": {
             "type": "string",
@@ -32540,7 +32736,7 @@
           "slug": {
             "type": "string",
             "nullable": true,
-            "description": "The tenant's current URL slug (ADR-27), what its pages live under as `/c/<slug>/…`.",
+            "description": "The tenant's current URL slug. No page address uses it yet.",
             "example": "fiji-rpi"
           },
           "kind": {
@@ -32622,7 +32818,7 @@
               "chapter",
               "council"
             ],
-            "description": "The tenant kind (ADR-27): `council` draws the council shell (#5933)."
+            "description": "The tenant kind: `council` draws the council shell (#5933)."
           },
           "council_type": {
             "type": "string",
@@ -32799,7 +32995,7 @@
               "chapter",
               "council"
             ],
-            "description": "The tenant kind (ADR-27): `council` draws the council shell (#5933)."
+            "description": "The tenant kind: `council` draws the council shell (#5933)."
           },
           "council_type": {
             "type": "string",
@@ -33433,7 +33629,7 @@
           "slug": {
             "type": "string",
             "nullable": true,
-            "description": "The school's current URL slug (`/s/<slug>`, ADR-27).",
+            "description": "The school's current URL slug (`/s/<slug>`).",
             "example": "rpi"
           },
           "verifiable": {
@@ -38176,7 +38372,8 @@
             "nullable": true
           },
           "email": {
-            "type": "string"
+            "type": "string",
+            "description": "The sign-in email, or for an alumnus the one they gave for after graduation (#8922)."
           },
           "phone": {
             "type": "string",
@@ -59012,7 +59209,7 @@
           },
           "content": {
             "nullable": true,
-            "description": "The drafted sections, only while `ready`: the minutes changed while the draft was written, so the officer chooses to use it.",
+            "description": "The drafted sections, only while `ready`. A finished draft no longer waits there: it goes into the minutes by itself, under what is there.",
             "type": "object",
             "allOf": [
               {

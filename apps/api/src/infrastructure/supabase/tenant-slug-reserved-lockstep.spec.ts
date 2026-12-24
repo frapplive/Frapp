@@ -3,7 +3,7 @@ import { join } from 'path';
 import { RESERVED_TENANT_SLUGS } from '@repo/validation';
 
 /**
- * The reserved tenant slugs exist twice (ADR-27 decision 5, #5918):
+ * The reserved tenant slugs exist twice (#5918):
  * `RESERVED_TENANT_SLUGS` in `@repo/validation`, which `tenantSlugSchema`
  * checks (today `GET /v1/tenants/resolve`; the slug rename and the founder's
  * choice when they land), and `public.is_reserved_tenant_slug`

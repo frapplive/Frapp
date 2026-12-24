@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-
 import {
   useQuery,
   useMutation,
@@ -15,6 +13,7 @@ import {
 } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { inviteLongDate } from "./invite-card";
+import { rereadMyChapters } from "./use-chapters";
 import { rushPipelineKeys } from "./use-rush-pipeline";
 import type { components } from "@repo/api-sdk";
 
@@ -268,34 +267,6 @@ export function useCreateChapterLink() {
 }
 
 /**
- * The founder's own copy of the chapter link, for Bring them in (Cutover 4.4,
- * #6562), both apps alike. A chapter that has just opened has no chapter
- * link yet, and only an officer makes one, which the founder is: so the
- * first time the copy comes back empty, it makes the chapter's link for its
- * default role, and the copy follows (the write refreshes every invite
- * read). Each app builds the join address from `token` itself.
- */
-export function useFounderChapterLink(enabled: boolean): {
-  token: string | null;
-  state: "ready" | "waiting" | "failed";
-} {
-  const mine = useMyChapterLinkShare({ enabled });
-  const make = useCreateChapterLink();
-  const asked = useRef(false);
-  const missing = enabled && mine.isSuccess && mine.data === null;
-  const { mutate } = make;
-  useEffect(() => {
-    if (!missing || asked.current) return;
-    asked.current = true;
-    mutate(undefined);
-  }, [missing, mutate]);
-  const token = mine.data?.token ?? null;
-  if (token) return { token, state: "ready" };
-  if (mine.isError || make.isError) return { token: null, state: "failed" };
-  return { token: null, state: "waiting" };
-}
-
-/**
  * When a chapter link stops working, in words, for the line under it:
  * "Works until Wednesday, November 26". Written out, as dates are across the
  * apps.
@@ -426,6 +397,7 @@ export function useRedeemInvite() {
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
       queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
       queryClient.invalidateQueries({ queryKey: ["chapters"] });
+      rereadMyChapters(queryClient, client);
     },
     // On failure too: an offered invite the redeem finds dead (410) or
     // already joined (409) must leave the offers, not stay on as a card
@@ -522,31 +494,6 @@ export function useMyChapterLinkShare(options?: { enabled?: boolean }) {
     },
     enabled: (options?.enabled ?? true) && !!chapterId,
     staleTime: 60_000,
-  });
-}
-
-/**
- * "Ask Paul for a new link" on a dead invite's card (#5625): tells whoever
- * sent it, by name, that the signed-in caller wants a new one. A 409 means
- * the link works after all, or the caller is already in the chapter.
- */
-export function useAskForNewLink() {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: ["invites", "ask-for-new-link"],
-    mutationFn: async (token: string) => {
-      const { error } = await client.POST("/v1/invites/ask-for-new-link", {
-        body: { token },
-      });
-      if (error) throw error;
-    },
-    onError: (_error, token) => {
-      // The link's state may have changed under the card: read it again.
-      void queryClient.invalidateQueries({
-        queryKey: ["invite-details", token],
-      });
-    },
   });
 }
 

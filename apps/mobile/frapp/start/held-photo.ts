@@ -7,6 +7,7 @@ import {
   pickProfilePhoto,
   setPickedProfilePhoto,
 } from "@/lib/more/profile-photo";
+import { useFailureToast } from "../ui/failure-toast";
 import { errorToast } from "../ui/toast";
 
 /** As wide as the largest frame on the wall is drawn, on the sharpest phone. */
@@ -21,6 +22,8 @@ export function useHeldPhoto() {
   const requestUrl = useRequestAvatarUploadUrl();
   const confirm = useConfirmAvatar();
   const [picking, setPicking] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  useFailureToast(refused, { track: "start: photo refused" });
   const [held, setHeld] = useState<{
     image: PickedImage;
     print: string | null;
@@ -34,12 +37,11 @@ export function useHeldPhoto() {
     async pick() {
       if (picking) return;
       setPicking(true);
+      setRefused(null);
       const result = await pickProfilePhoto();
       if (result.status === "picked") {
         setHeld({ image: result.image, print: await printOf(result.image) });
-      } else if (result.status === "refused") {
-        errorToast({ line: result.reason, track: "start: photo refused" });
-      }
+      } else if (result.status === "refused") setRefused(result.reason);
       setPicking(false);
     },
     /**

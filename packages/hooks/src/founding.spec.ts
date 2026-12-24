@@ -4,15 +4,10 @@ import {
   choiceByHand,
   choiceFromDirectoryRow,
   directoryRowName,
-  directoryRowTitle,
   foundingChannelNames,
   foundingMarkChapter,
   isAlreadyOnFrapp,
   foundChapterBody,
-  founderClassName,
-  foundingArrival,
-  foundingChannelChips,
-  foundingChapterName,
   foundingChoiceIsComplete,
   foundingShareText,
   heldFoundingChoice,
@@ -97,7 +92,6 @@ describe("the founder's choice", () => {
     expect(choice.directoryId).toBe("dir-1");
     expect(choice.matchedOrgName).toBe("Phi Gamma Delta");
     expect(choice.archetype).toBe("ifc");
-    expect(foundingChapterName(choice.identity)).toBe("Tau Nu");
   });
 
   it("by hand has no row, and an unknown type falls back to IFC", () => {
@@ -111,7 +105,6 @@ describe("the founder's choice", () => {
     expect(choice.archetype).toBe("ifc");
     expect(choice.identity.name).toBe("Northfield");
     expect(choice.identity.university).toBe("Ridge State");
-    expect(foundingChapterName(choice.identity)).toBe("Northfield");
     expect(foundingChoiceIsComplete(choice)).toBe(true);
     expect(
       foundingChoiceIsComplete({
@@ -163,85 +156,6 @@ describe("the founder's choice", () => {
   });
 });
 
-describe("foundingChannelChips", () => {
-  it("shows three, then a count", () => {
-    expect(foundingChannelChips(["a", "b", "c", "d", "e", "f"])).toEqual({
-      chips: ["a", "b", "c"],
-      more: 3,
-    });
-    expect(foundingChannelChips(["a"])).toEqual({ chips: ["a"], more: 0 });
-  });
-});
-
-const HOUSE = {
-  classes: [
-    { id: "k-24", name: "Fall 2024" },
-    { id: "k-25", name: "Spring 2025" },
-  ],
-  viewer_member_id: "m-founder",
-  members: [
-    {
-      id: "m-founder",
-      display_name: "Marcus Hill",
-      pledge_class_id: "k-25",
-      joined_at: "2026-12-13T20:00:00.000Z",
-    },
-    {
-      id: "m-dev",
-      display_name: "Dev Patel",
-      pledge_class_id: null,
-      joined_at: "2026-12-13T20:05:00.000Z",
-    },
-    {
-      id: "m-chris",
-      display_name: "Chris Okafor",
-      pledge_class_id: "k-24",
-      joined_at: "2026-12-13T20:09:00.000Z",
-    },
-  ],
-};
-
-describe("foundingArrival", () => {
-  it("counts everyone home and names the newest brother, never the founder", () => {
-    expect(foundingArrival(HOUSE, "2026-12-13T20:01:00.000Z")).toEqual({
-      home: 3,
-      newest: {
-        memberId: "m-chris",
-        name: "Chris Okafor",
-        className: "Fall 2024",
-      },
-      arrivedIds: ["m-dev", "m-chris"],
-    });
-  });
-
-  it("only rings who arrived since the screen opened", () => {
-    expect(
-      foundingArrival(HOUSE, "2026-12-13T20:06:00.000Z").arrivedIds,
-    ).toEqual(["m-chris"]);
-  });
-
-  it("has nobody to name before anyone joins", () => {
-    const alone = { ...HOUSE, members: HOUSE.members.slice(0, 1) };
-    expect(foundingArrival(alone, null)).toEqual({
-      home: 1,
-      newest: null,
-      arrivedIds: [],
-    });
-  });
-});
-
-describe("founderClassName", () => {
-  it("names the founder's class, or none for the ground floor", () => {
-    expect(founderClassName(HOUSE)).toBe("Spring 2025");
-    expect(
-      founderClassName({
-        ...HOUSE,
-        members: [{ ...HOUSE.members[0]!, pledge_class_id: null }],
-      }),
-    ).toBeNull();
-  });
-});
-
 describe("foundingShareText", () => {
   it("puts the message before the link", () => {
     expect(
@@ -262,20 +176,6 @@ describe("the pieces both apps share (#6562 review)", () => {
         chapter_designation: null,
       }),
     ).toBe("ΣΧ");
-  });
-
-  it("draws a row's name so it only breaks before the chapter, which stays whole", () => {
-    const title = directoryRowTitle({
-      ...ROW,
-      org_name: "Kappa Kappa Gamma",
-      chapter_designation: "Eta Tau",
-    });
-    expect(title).toBe("Kappa Kappa Gamma\u00A0· Eta\u00A0Tau");
-    // The same words as the name, whatever the spaces.
-    expect(title.replace(/\u00A0/g, " ")).toBe("Kappa Kappa Gamma · Eta Tau");
-    expect(directoryRowTitle({ ...ROW, chapter_designation: null })).toBe(
-      "Phi Gamma Delta",
-    );
   });
 
   it("tells the 409 that sends the founder back to Find", () => {

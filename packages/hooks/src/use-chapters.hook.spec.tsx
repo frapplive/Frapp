@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import { CHAPTER_DIRECTORY_KEY } from "./use-chapter-directory";
-import { useOnboardChapter } from "./use-chapters";
+import { accessibleChaptersKey, useOnboardChapter } from "./use-chapters";
 
 /*
  * Founding a chapter someone founded a moment earlier is refused (409,
@@ -14,6 +14,28 @@ describe("useOnboardChapter", () => {
   const body = {} as Parameters<
     ReturnType<typeof useOnboardChapter>["mutateAsync"]
   >[0];
+
+  it("drops the list from before they had a chapter, and reads theirs", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(accessibleChaptersKey(), []);
+    let answer: (read: { data: unknown }) => void = () => undefined;
+    const client = {
+      POST: vi.fn().mockResolvedValue({ data: { id: "ktg" } }),
+      GET: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+    };
+    const { result } = renderHook(() => useOnboardChapter(), {
+      wrapper: createHookWrapper({ client, queryClient }),
+    });
+    await result.current.mutateAsync(body);
+    expect(queryClient.getQueryData(accessibleChaptersKey())).toBeUndefined();
+    answer({ data: [{ chapter_id: "ktg" }] });
+    await vi.waitFor(() =>
+      expect(queryClient.getQueryData(accessibleChaptersKey())).toEqual([
+        { chapter_id: "ktg" },
+      ]),
+    );
+    expect(client.GET).toHaveBeenCalledOnce();
+  });
 
   it("reads the directory again when the chapter is already on Frapp", async () => {
     const queryClient = createTestQueryClient();

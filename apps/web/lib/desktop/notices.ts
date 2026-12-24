@@ -2,7 +2,7 @@ import { notificationSourceKey, notificationTitle } from "@repo/hooks/notificati
 
 /**
  * Which in-app notification rows the desktop app raises as system
- * notifications (#4842, ADR-29 decision 6).
+ * notifications (#4842).
  *
  * There is no server push to a desktop. The app is the web app with its
  * realtime connection open, so it raises a notification for each new unread

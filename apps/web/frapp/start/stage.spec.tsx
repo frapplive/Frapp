@@ -6,8 +6,12 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FRAPP_HOUSE, type HouseView } from "@repo/house-scene/view";
-import { timing } from "@repo/theme/tokens";
+import {
+  FRAPP_HOUSE,
+  type HouseFrame,
+  type HouseView,
+} from "@repo/house-scene/view";
+import { size, space, timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { AwayProvider } from "./away";
 import { FieldRelay, Stage } from "./stage";
@@ -18,11 +22,12 @@ const house = vi.hoisted(() => ({
   arrived: true,
   hurry: vi.fn(),
   view: null as HouseView | null,
+  free: null as HouseFrame | null,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => null }));
 vi.mock("../house/house", () => ({
-  useHouse: (view: HouseView) => {
-    house.view = view;
+  useHouse: (view: HouseView, free: HouseFrame | null) => {
+    Object.assign(house, { view, free });
     return { arrived: house.arrived, hurry: house.hurry };
   },
   useHouseStage: () => "up",
@@ -103,6 +108,17 @@ describe("a step over the house on the web", () => {
       </Stage>,
     );
     expect(away()).toBe(false);
+  });
+
+  it("tells the house beside it how far the buttons in the corners come", () => {
+    windowIs(1160, 740);
+    render(
+      <Stage step="ways" label="Sign in" view={FRAPP_HOUSE}>
+        <p>Words</p>
+      </Stage>,
+    );
+    const { right, corners } = house.free!;
+    expect(right + corners!).toBe(space[14] + size.touch);
   });
 
   it("walks in from the street, back from Apple or Google", () => {
@@ -209,6 +225,32 @@ describe("the browser's Back", () => {
     rerender(step("two", back));
     await goBack();
     expect(back).toHaveBeenCalledTimes(2);
+  });
+
+  it("does nothing where there is no going back, however often", async () => {
+    const { rerender } = render(
+      <Stage step="making" label="making" view={FRAPP_HOUSE} browserBack="stay">
+        Words
+      </Stage>,
+    );
+    const page = window.history.length;
+    for (let presses = 0; presses < 2; presses += 1) {
+      act(() => window.history.back());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(window.history.length).toBe(page);
+      expect(window.history.state).toMatchObject({ frappStep: true });
+    }
+    // Then a step that has one, by the browser's Back alone.
+    const back = vi.fn();
+    rerender(
+      <Stage step="made" label="made" view={FRAPP_HOUSE} browserBack={back}>
+        Words
+      </Stage>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => window.history.back());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(back).toHaveBeenCalledOnce();
   });
 });
 

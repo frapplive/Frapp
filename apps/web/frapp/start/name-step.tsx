@@ -31,7 +31,6 @@ export function NameStep({
   photo,
   room,
   waiting = false,
-  line = null,
   action,
   doing = false,
   onAction,
@@ -46,7 +45,6 @@ export function NameStep({
   room: (you: HouseYou) => HouseView;
   /** An invite's: the chapter is "Waiting on @you", and so is the frame. */
   waiting?: boolean;
-  line?: string | null;
   /** What the button does. */
   action: string;
   /** It is being done. */
@@ -81,10 +79,7 @@ export function NameStep({
       browserBack={browserBack}
       layers={layers}
     >
-      <Says
-        title={waiting ? <WaitingOnYou accent={view.accent} /> : title}
-        line={line}
-      />
+      <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
       <StepForm
         onSubmit={() => {
           if (ready && !doing) onAction();
