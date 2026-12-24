@@ -12,6 +12,14 @@ export function firstChargeAt(midnight: string): Date {
   return new Date(new Date(midnight).getTime() + 6 * 60 * 60_000);
 }
 
+/** The same day and time some months on, or that month's last day. */
+export function addMonths(at: Date, months: number): Date {
+  const next = new Date(at);
+  next.setUTCMonth(next.getUTCMonth() + months);
+  if (next.getUTCDate() !== at.getUTCDate()) next.setUTCDate(0);
+  return next;
+}
+
 /** The day before the one `at` falls on: the last whole day before a charge. */
 export function lastBillingDay(at: string | null | undefined): string | null {
   const day = billingDay(at);

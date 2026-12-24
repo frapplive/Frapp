@@ -96,6 +96,8 @@ export type ChapterBillingStatus = Pick<
     state: SummerOffState;
     from: string;
     back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after: boolean;
   } | null;
   /** What the cancel screen offers instead. */
   offer: PlanOffer | null;
@@ -299,6 +301,7 @@ export class BillingService {
         state: summer.state,
         from: dayOf(summer.from),
         back_on: dayOf(summer.ends),
+        free_after: summer.free_months > 0,
       },
       offer: planOffer(chapter, now),
       cancel_ends_on: lastBillingDay(

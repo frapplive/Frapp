@@ -293,6 +293,9 @@ describe('BillingService', () => {
       cancelSubscription: jest.fn(),
       keepSubscription: jest.fn(),
       voidOpenBills: jest.fn(),
+      addFreeMonths: jest.fn(),
+      restartSubscription: jest.fn(),
+      retireSubscription: jest.fn(),
       moveCardToCustomer: jest.fn((subscription) =>
         Promise.resolve(subscription),
       ),
@@ -313,6 +316,7 @@ describe('BillingService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      replaceSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn().mockResolvedValue([]),
       findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),

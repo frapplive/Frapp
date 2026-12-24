@@ -15,6 +15,7 @@ import {
   FOUNDING_CHAPTER_COUNT,
   PLAN_CANCEL_COMMENT_MAX_LENGTH,
   PLAN_CANCEL_REASONS,
+  PLAN_CREDIT_REASONS,
   PLAN_OFFERS,
   SUBSCRIPTION_STATUSES,
   SUMMER_OFF_STATES,
@@ -23,6 +24,7 @@ import {
   type BillingPortalFlow,
   type ChapterBillingStart,
   type PlanCancelReason,
+  type PlanCreditReason,
   type PlanOffer,
   type SubscriptionStatus,
   type SummerOffState,
@@ -162,9 +164,80 @@ export class SummerOffDto {
 
   @ApiProperty({
     format: 'date',
-    description: 'The day of the next charge, when everything is back.',
+    description: 'The day everything is back.',
   })
   back_on: string;
+
+  @ApiProperty({
+    description:
+      'Whether free months follow it, so coming back early charges nothing.',
+  })
+  free_after: boolean;
+}
+
+export class BroughtChapterDto {
+  @ApiProperty({ format: 'uuid' })
+  chapter_id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ description: 'Whether it is up and running.' })
+  up_and_running: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'The free months this chapter got for it, if any.',
+  })
+  months: number | null;
+}
+
+export class PlanCreditDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({
+    enum: PLAN_CREDIT_REASONS,
+    description:
+      'Whether this chapter brought the other in, or was brought in.',
+  })
+  reason: PlanCreditReason;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "The other chapter's name.",
+  })
+  chapter: string | null;
+
+  @ApiProperty()
+  months: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      "The plan's last day once they were added (US Eastern). Null until they are.",
+  })
+  active_through: string | null;
+}
+
+/** `GET /v1/billing/free-months`, for `billing:view`. */
+export class FreeMonthsDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The link this chapter shares.',
+  })
+  link: string | null;
+
+  @ApiProperty({ type: [BroughtChapterDto] })
+  brought: BroughtChapterDto[];
+
+  @ApiProperty({ type: [PlanCreditDto] })
+  credits: PlanCreditDto[];
 }
 
 /** `GET /v1/billing/status`: what the chapter's plan is, for `billing:view`. */

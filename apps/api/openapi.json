@@ -12209,6 +12209,43 @@
         ]
       }
     },
+    "/v1/billing/free-months": {
+      "get": {
+        "operationId": "BillingController_getFreeMonths_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeMonthsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The link that brings a chapter in, and the free months it earned",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/billing/checkout": {
       "post": {
         "operationId": "BillingController_createCheckout_v1",
@@ -33820,6 +33857,11 @@
           "branding": {
             "$ref": "#/components/schemas/BrandingDto"
           },
+          "brought_by": {
+            "type": "string",
+            "description": "The address in the link another chapter shared. One that names no chapter is ignored.",
+            "maxLength": 80
+          },
           "accept_terms_privacy": {
             "type": "boolean",
             "description": "The admin accepted the Terms of Service and Privacy Policy, for the chapter and for themselves. Must be true (spec/behavior/legal.md). The acceptance timestamp and policy version are recorded server-side from the session — never from this payload."
@@ -44793,13 +44835,18 @@
           "back_on": {
             "type": "string",
             "format": "date",
-            "description": "The day of the next charge, when everything is back."
+            "description": "The day everything is back."
+          },
+          "free_after": {
+            "type": "boolean",
+            "description": "Whether free months follow it, so coming back early charges nothing."
           }
         },
         "required": [
           "state",
           "from",
-          "back_on"
+          "back_on",
+          "free_after"
         ]
       },
       "BillingContactDto": {
@@ -44848,6 +44895,7 @@
             "enum": [
               "founding",
               "new",
+              "council",
               "on_us"
             ],
             "nullable": true,
@@ -44857,6 +44905,14 @@
             "type": "number",
             "nullable": true,
             "description": "Which founding chapter this is, 1 to 25. Null on every other chapter."
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "pro",
+              "council"
+            ],
+            "description": "Which plan the chapter or council is on, and so its price."
           },
           "active_through": {
             "type": "string",
@@ -44945,6 +45001,7 @@
           "subscription_id",
           "billing_start",
           "founding_number",
+          "plan",
           "active_through",
           "billing_interval",
           "card_on_file",
@@ -44957,6 +45014,98 @@
           "offer",
           "cancel_ends_on",
           "contact"
+        ]
+      },
+      "BroughtChapterDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "up_and_running": {
+            "type": "boolean",
+            "description": "Whether it is up and running."
+          },
+          "months": {
+            "type": "number",
+            "nullable": true,
+            "description": "The free months this chapter got for it, if any."
+          }
+        },
+        "required": [
+          "chapter_id",
+          "name",
+          "up_and_running",
+          "months"
+        ]
+      },
+      "PlanCreditDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "brought",
+              "was_brought"
+            ],
+            "description": "Whether this chapter brought the other in, or was brought in."
+          },
+          "chapter": {
+            "type": "string",
+            "nullable": true,
+            "description": "The other chapter's name."
+          },
+          "months": {
+            "type": "number"
+          },
+          "active_through": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The plan's last day once they were added (US Eastern). Null until they are."
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "chapter",
+          "months",
+          "active_through"
+        ]
+      },
+      "FreeMonthsDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "The link this chapter shares."
+          },
+          "brought": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BroughtChapterDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCreditDto"
+            }
+          }
+        },
+        "required": [
+          "link",
+          "brought",
+          "credits"
         ]
       },
       "CreateCheckoutDto": {

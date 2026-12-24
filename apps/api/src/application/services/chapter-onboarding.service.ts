@@ -35,6 +35,10 @@ import {
   type ICustomFieldRepository,
 } from '#domain/repositories/custom-field.repository.interface';
 import {
+  PLAN_CREDIT_REPOSITORY,
+  type IPlanCreditRepository,
+} from '#domain/repositories/plan-credit.repository.interface';
+import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
@@ -150,6 +154,8 @@ export interface ChapterOnboardingInput {
   /** The school picked for a chapter added by hand; a directory row wins. */
   school_id?: string;
   branding?: ChapterBrandingInput;
+  /** The slug in the link that brought them here (`broughtByPath`). */
+  brought_by?: string;
   /** The admin accepted the Terms of Service and Privacy Policy. See above. */
   accept_terms_privacy: boolean;
 }
@@ -187,6 +193,8 @@ export class ChapterOnboardingService {
     private readonly schools: SchoolService,
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
+    @Inject(PLAN_CREDIT_REPOSITORY)
+    private readonly planCredits: IPlanCreditRepository,
   ) {}
 
   async onboard(
@@ -396,6 +404,19 @@ export class ChapterOnboardingService {
           error: err,
         }),
     );
+    if (dto.brought_by) {
+      await this.planCredits
+        .recordReferral(chapter.id, dto.brought_by)
+        .catch((err) =>
+          // `error`: nothing retries it, and both chapters lose their months.
+          reportCaughtFailure(this.logger, {
+            level: 'error',
+            site: 'onboarding-brought-by',
+            message: `Failed to record who brought chapter ${chapter.id} in`,
+            error: err,
+          }),
+        );
+    }
     if (!dto.directory_id) {
       await this.recordDirectoryRequest(
         chapter.id,

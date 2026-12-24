@@ -263,6 +263,22 @@ export class SupabaseChapterRepository implements IChapterRepository {
     return Array.isArray(data) && data.length > 0 ? data[0] : null;
   }
 
+  async replaceSubscriptionId(
+    chapterId: string,
+    subscriptionId: string,
+    replaced: string,
+  ): Promise<Chapter | null> {
+    const { data, error } = await this.supabase
+      .from('chapters')
+      .update({ subscription_id: subscriptionId })
+      .eq('id', chapterId)
+      .eq('subscription_id', replaced)
+      .select('*')
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
   async applySubscriptionWebhook(
     chapterId: string,
     eventAt: string,

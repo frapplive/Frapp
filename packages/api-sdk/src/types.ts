@@ -3801,6 +3801,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/free-months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The link that brings a chapter in, and the free months it earned */
+        get: operations["BillingController_getFreeMonths_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/checkout": {
         parameters: {
             query?: never;
@@ -10640,6 +10657,8 @@ export interface components {
              */
             school_id?: string;
             branding?: components["schemas"]["BrandingDto"];
+            /** @description The address in the link another chapter shared. One that names no chapter is ignored. */
+            brought_by?: string;
             /** @description The admin accepted the Terms of Service and Privacy Policy, for the chapter and for themselves. Must be true (spec/behavior/legal.md). The acceptance timestamp and policy version are recorded server-side from the session — never from this payload. */
             accept_terms_privacy: boolean;
         };
@@ -14627,9 +14646,11 @@ export interface components {
             from: string;
             /**
              * Format: date
-             * @description The day of the next charge, when everything is back.
+             * @description The day everything is back.
              */
             back_on: string;
+            /** @description Whether free months follow it, so coming back early charges nothing. */
+            free_after: boolean;
         };
         BillingContactDto: {
             /** Format: uuid */
@@ -14647,9 +14668,14 @@ export interface components {
              * @description The terms the chapter started on: one of the first chapters, a later one, or never charged.
              * @enum {string|null}
              */
-            billing_start: "founding" | "new" | "on_us" | null;
+            billing_start: "founding" | "new" | "council" | "on_us" | null;
             /** @description Which founding chapter this is, 1 to 25. Null on every other chapter. */
             founding_number: number | null;
+            /**
+             * @description Which plan the chapter or council is on, and so its price.
+             * @enum {string}
+             */
+            plan: "pro" | "council";
             /**
              * Format: date
              * @description The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.
@@ -14695,6 +14721,38 @@ export interface components {
             cancel_ends_on: string | null;
             /** @description Who hears about the plan first: the treasurer, or the president while the chapter has none. */
             contact: components["schemas"]["BillingContactDto"] | null;
+        };
+        BroughtChapterDto: {
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            /** @description Whether it is up and running. */
+            up_and_running: boolean;
+            /** @description The free months this chapter got for it, if any. */
+            months: number | null;
+        };
+        PlanCreditDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Whether this chapter brought the other in, or was brought in.
+             * @enum {string}
+             */
+            reason: "brought" | "was_brought";
+            /** @description The other chapter's name. */
+            chapter: string | null;
+            months: number;
+            /**
+             * Format: date
+             * @description The plan's last day once they were added (US Eastern). Null until they are.
+             */
+            active_through: string | null;
+        };
+        FreeMonthsDto: {
+            /** @description The link this chapter shares. */
+            link: string | null;
+            brought: components["schemas"]["BroughtChapterDto"][];
+            credits: components["schemas"]["PlanCreditDto"][];
         };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */
@@ -30208,6 +30266,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_getFreeMonths_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeMonthsDto"];
                 };
             };
             /** @description Error */

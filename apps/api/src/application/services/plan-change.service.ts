@@ -32,6 +32,7 @@ import {
 } from '#domain/repositories/plan-cancellation.repository.interface';
 import {
   cancelTakesEffect,
+  chargedWithoutSummerOff,
   planOffer,
   summerOff,
 } from '#domain/utils/plan-offers';
@@ -88,7 +89,7 @@ export class PlanChangeService {
       const after = await this.provider.cancelSubscription(live, {
         at: !paidThrough
           ? 'now'
-          : summer?.state === 'taken'
+          : summer && summer.state !== 'open'
             ? { paidThrough }
             : 'period_end',
         reason: said.reason,
@@ -151,7 +152,8 @@ export class PlanChangeService {
 
   /**
    * Gives a summer off up. One that hasn't begun costs nothing. One that has
-   * is charged that day, so the caller has to have said so (`payToday`).
+   * is charged that day, so the caller has to have said so (`payToday`),
+   * unless the chapter has free months to use first.
    */
   async endSummerOff(
     chapterId: string,
@@ -160,14 +162,14 @@ export class PlanChangeService {
     await this.change(chapterId, async ({ chapter, live, now }) => {
       const summer = summerOff(chapter, now);
       if (!summer || summer.state === 'open') return null;
-      const on = summer.state === 'on';
-      if (on && !payToday) {
+      const charged = chargedWithoutSummerOff(summer, now);
+      if (!charged && !payToday) {
         throw new InvalidInputError(
           'The summer off has begun, so coming back is charged today.',
         );
       }
       return this.provider.setSummerOff(live, {
-        giveUp: on ? 'now' : summer.from,
+        giveUp: charged ?? 'now',
       });
     });
     return this.billing.getChapterBillingStatus(chapterId);

@@ -111,6 +111,20 @@ export const planPrice = (
 export const halfOffMonthCents = (plan: BillingPlan): number =>
   BILLING_PLANS[plan].prices.month.cents / 2;
 
+/** What each side gets when one chapter brings another in. */
+export const FREE_MONTHS_EACH = 2;
+
+/** Why a chapter has free months: it brought one in, or was brought in. */
+export const PLAN_CREDIT_REASONS = ["brought", "was_brought"] as const;
+
+export type PlanCreditReason = (typeof PLAN_CREDIT_REASONS)[number];
+
+/**
+ * The link a chapter shares, by its slug. The web app keeps who it names in
+ * a cookie and goes on to starting a chapter.
+ */
+export const broughtByPath = (slug: string): string => `/from/${slug}`;
+
 /** The one thing the cancel screen offers instead, when it offers one. */
 export const PLAN_OFFERS = ["half_off", "summer_off"] as const;
 

@@ -2,6 +2,7 @@ import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { BillingController } from './billing.controller';
 import { BillingService } from '../../application/services/billing.service';
+import { FreeMonthsService } from '../../application/services/free-months.service';
 import { PlanChangeService } from '../../application/services/plan-change.service';
 import { CreateCheckoutDto, CreatePortalDto } from '../dtos/billing.dto';
 
@@ -28,6 +29,7 @@ describe('BillingController', () => {
       providers: [
         { provide: BillingService, useValue: billingService },
         { provide: PlanChangeService, useValue: plan },
+        { provide: FreeMonthsService, useValue: {} },
       ],
     }).compile();
 

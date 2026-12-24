@@ -20,6 +20,8 @@ import {
   type CreateCustomerParams,
   type CreateCustomerPortalParams,
   type CreatePaymentIntentParams,
+  type FreeMonthsParams,
+  type RestartSubscriptionParams,
   type StartSubscriptionParams,
   type PaymentIntentResult,
   type SubscriptionWebhookObject,
@@ -227,6 +229,78 @@ export class StripeBillingService implements IBillingProvider {
       if (!(error instanceof Stripe.errors.StripeCardError)) throw error;
       throw new InvalidInputError(CARD_DECLINED_MESSAGE);
     }
+  }
+
+  async addFreeMonths(
+    subscription: SubscriptionWebhookObject,
+    { creditId, until }: FreeMonthsParams,
+  ): Promise<SubscriptionWebhookObject> {
+    if (subscription.metadata?.[SUBSCRIPTION_NOTES.lastCredit] === creditId) {
+      return subscription;
+    }
+    const { id, cancel_at, cancel_at_period_end } = subscription;
+    return this.stripe.subscriptions.update(id, {
+      // Stripe's name for "charge nothing before this date".
+      trial_end: seconds(until),
+      proration_behavior: 'none',
+      // One canceled for the end of its period moves by itself.
+      ...(cancel_at && !cancel_at_period_end
+        ? { cancel_at: seconds(until) }
+        : {}),
+      metadata: {
+        [SUBSCRIPTION_NOTES.lastCredit]: creditId,
+        [SUBSCRIPTION_NOTES.replaces]: '',
+      },
+      expand: ['customer'],
+    });
+  }
+
+  async restartSubscription({
+    chapterId,
+    customerId,
+    plan,
+    interval,
+    creditId,
+    until,
+    endsThen,
+    replaces,
+  }: RestartSubscriptionParams): Promise<SubscriptionWebhookObject> {
+    const { data } = await this.stripe.subscriptions.list({
+      customer: customerId,
+      limit: 100,
+    });
+    const opened = data.find(
+      ({ status, metadata }) =>
+        isLive(status) && metadata[SUBSCRIPTION_NOTES.lastCredit] === creditId,
+    );
+    if (opened) return this.withCustomer(opened.id);
+    // One an officer left open would start a second plan beside this one.
+    await this.closeOpenCheckouts(customerId);
+    const price = await this.price(plan, interval);
+    return this.stripe.subscriptions.create(
+      {
+        customer: customerId,
+        items: [{ price: price.id }],
+        trial_end: seconds(until),
+        trial_settings: { end_behavior: { missing_payment_method: 'pause' } },
+        cancel_at_period_end: endsThen,
+        metadata: {
+          chapter_id: chapterId,
+          [SUBSCRIPTION_NOTES.lastCredit]: creditId,
+          [SUBSCRIPTION_NOTES.replaces]: replaces,
+        },
+        expand: ['customer'],
+      },
+      { idempotencyKey: `credit-${creditId}` },
+    );
+  }
+
+  async retireSubscription(subscriptionId: string): Promise<void> {
+    const { status } = await this.stripe.subscriptions.retrieve(subscriptionId);
+    if (!isEndedSubscription(status)) {
+      await this.stripe.subscriptions.cancel(subscriptionId);
+    }
+    await this.voidOpenBills(subscriptionId);
   }
 
   async cancelSubscription(

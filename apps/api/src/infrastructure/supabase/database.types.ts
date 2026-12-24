@@ -2,6 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
 import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
 import type {
+  ChapterReferral,
+  PlanCredit,
+} from '#domain/repositories/plan-credit.repository.interface';
+import type {
   ActivityCardReads,
   ActivityItemRead,
   ActivityItemSnooze,
@@ -282,6 +286,16 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** `20261224043326` (#8877): who brought whom in. */
+export type ChapterReferralRow = ChapterReferral & {
+  from_chapter_id: string;
+};
+
+export type PlanCreditRow = PlanCredit & {
+  claimed_at: string | null;
+  told_at: string | null;
+};
+
 /** What an officer said on the cancel screen. */
 export type PlanCancellationRow = PlanCancellation & {
   created_at: string;
@@ -340,6 +354,8 @@ export interface Database {
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
+      /** `20261224043326` (#8877): which chapter brought which in. */
+      chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapters: TableDefinition<Chapter>;
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
       chat_channels: TableDefinition<ChatChannel>;
@@ -418,6 +434,8 @@ export interface Database {
       photo_albums: TableDefinition<PhotoAlbum>;
       /** `20261224035629` (#8877): what officers said when canceling. */
       plan_cancellations: TableDefinition<PlanCancellationRow>;
+      /** `20261224043326` (#8877): free months given, and why. */
+      plan_credits: TableDefinition<PlanCreditRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -637,6 +655,20 @@ export interface Database {
        * than `last_stripe_webhook_at` (lost CAS / stale). Replaced
        * `20260909050000`'s `setof chapters`.
        */
+      /** `20261224043326` (#8877). */
+      record_chapter_referral: {
+        Args: { p_new_chapter: string; p_slug: string };
+        Returns: boolean;
+      };
+      settle_chapter_referrals: {
+        Args: {
+          p_members: number;
+          p_weeks: number;
+          p_months: number;
+          p_yearly: number;
+        };
+        Returns: number;
+      };
       apply_subscription_webhook: {
         Args: {
           p_chapter_id: string;

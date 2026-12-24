@@ -921,6 +921,29 @@ describe('StripeBillingService', () => {
       );
     });
 
+    it('moves the date for free months, once a credit', async () => {
+      const until = new Date('2028-10-01T10:00:00.000Z');
+      const given = { creditId: 'credit-1', until };
+      await service.addFreeMonths({ ...live, cancel_at: 5 }, given);
+      await service.addFreeMonths(
+        { ...live, metadata: { last_credit: 'credit-1' } },
+        given,
+      );
+      expect(update.mock.calls).toEqual([
+        [
+          'sub_1',
+          {
+            trial_end: until.getTime() / 1000,
+            proration_behavior: 'none',
+            // A cancel set for a day moves with it.
+            cancel_at: until.getTime() / 1000,
+            metadata: { last_credit: 'credit-1', replaces: '' },
+            expand,
+          },
+        ],
+      ]);
+    });
+
     it('voids what an ended plan still owes', async () => {
       stripeMock.invoices = {
         list: jest.fn().mockResolvedValue({ data: [{ id: 'in_1' }] }),

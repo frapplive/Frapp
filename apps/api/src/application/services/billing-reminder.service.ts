@@ -130,6 +130,20 @@ export class BillingReminderService {
     }
   }
 
+  /** Tells the president and the treasurer something good about the plan. */
+  async pushOfficers(
+    chapterId: string,
+    words: { title: string; body: string },
+  ): Promise<void> {
+    const officers = await this.officersOf(chapterId, false);
+    await this.notifications.notifyMembers(chapterId, officers, {
+      ...words,
+      priority: 'NORMAL',
+      category: 'billing',
+      data: { target: { screen: 'billing' } },
+    });
+  }
+
   /** The treasurer, or the president while nobody holds that role. */
   async contactOf(chapterId: string): Promise<BillingContact | null> {
     const roles = await this.roles.findByChapter(chapterId);
