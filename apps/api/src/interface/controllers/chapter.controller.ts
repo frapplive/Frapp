@@ -37,6 +37,7 @@ import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import {
   CurrentUser,
   CurrentChapterId,
+  CurrentVerifiedEmail,
 } from '../decorators/current-user.decorator';
 import {
   UpdateChapterDto,
@@ -141,9 +142,10 @@ export class ChapterController {
   )
   async onboard(
     @CurrentUser('id') userId: string,
+    @CurrentVerifiedEmail() verifiedEmail: string | null,
     @Body() dto: ChapterOnboardingDto,
   ) {
-    return this.chapterOnboardingService.onboard(userId, dto);
+    return this.chapterOnboardingService.onboard(userId, dto, verifiedEmail);
   }
 
   @Get()

@@ -16,14 +16,16 @@
 -- 5. `accept_council_chapter_invites` turns the founder's own invite into a
 --    council link that waits on their answer. Deleting an account clears its
 --    address here too.
+-- 6. The team's check of a council counts these invites among those approving
+--    it sends.
 --
 -- Promotion: before the API that reads it. Writes no rows, and the live API
 -- calls the replaced functions unchanged.
 -- Rollback: a forward migration that restores users_clear_contact_copies from
 -- 20261223011019, council_interest_form_state,
 -- council_interest_form_picks, submit_council_interest_form and
--- withdraw_interest_form from 20261223045600 and council_master_list_data
--- from 20261223051536, then drops triggers council_chapters_settle_invite and
+-- withdraw_interest_form from 20261223045600, council_master_list_data
+-- from 20261223051536 and council_review_facts from 20261224030340, then drops triggers council_chapters_settle_invite and
 -- pnms_move_invite_picks with their functions, the functions made here
 -- and both tables, once no deployed API reads them.
 
@@ -823,7 +825,8 @@ as $$
        and i.notice_due_at is not null
        and i.notice_attempts < 6
        and council.council_verified_at is not null
-       and not exists (select 1 from public.chapters c where c.directory_id = i.directory_id)
+       and not exists (select 1 from public.chapters c
+                        where c.directory_id = i.directory_id and not c.synthetic)
        and case
              when p_invite_id is null then i.notice_due_at <= now()
              else i.id = p_invite_id and i.notice_sent = 0 and i.notice_attempts = 0
@@ -847,3 +850,65 @@ $$;
 revoke all on function public.claim_council_chapter_invites(integer, uuid)
   from public, anon, authenticated;
 grant execute on function public.claim_council_chapter_invites(integer, uuid) to service_role;
+
+-- 7. What approving sends ------------------------------------------------------
+
+-- As 20261224030340 wrote it, with these invites in the count.
+create or replace function public.council_review_facts(p_council_id uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select jsonb_build_object(
+    'council_id', c.id,
+    'council_name', c.name,
+    'council_type', c.council_type,
+    'school_name', s.name,
+    'status', r.status,
+    'started_at', r.created_at,
+    'started_by_name', u.display_name,
+    'started_by_email', sm.verified_email,
+    'adds_domain', public.school_domain_to_add(s.id, sm.verified_email),
+    'started_title', r.started_title,
+    'reference', r.reference,
+    'proof', r.proof,
+    'decided_at', r.decided_at,
+    'decided_by_name', d.display_name,
+    'chapters_on_frapp', (
+      select count(distinct sc.chapter_id)
+        from public.school_chapters sc
+        join public.chapters ch on ch.id = sc.chapter_id and ch.kind = 'chapter'
+       where sc.school_id = c.council_school_id and sc.status = 'active'
+    ),
+    'invites_waiting', (
+      select count(*) from public.council_chapter_invites i
+       where i.council_id = c.id and i.email is not null
+    ) + (
+      select count(*)
+        from public.council_chapters cc
+       where cc.council_id = c.id
+         and cc.status = 'proposed' and cc.proposed_by_side = 'council'
+    ),
+    'other_councils', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'name', o.name, 'approved', o.council_verified_at is not null
+             ) order by o.name), '[]'::jsonb)
+        from public.chapters o
+       where o.council_school_id = c.council_school_id
+         and o.kind = 'council' and o.id <> c.id
+    )
+  )
+  from public.council_reviews r
+  join public.chapters c on c.id = r.council_id
+  join public.schools s on s.id = c.council_school_id
+  left join public.users u on u.id = r.started_by and u.deleted_at is null
+  left join public.users d on d.id = r.decided_by and d.deleted_at is null
+  left join public.school_members sm
+    on sm.user_id = u.id and sm.school_id = c.council_school_id and sm.left_at is null
+  where r.council_id = p_council_id;
+$$;
+
+revoke all on function public.council_review_facts(uuid) from public, anon, authenticated;
+grant execute on function public.council_review_facts(uuid) to service_role;

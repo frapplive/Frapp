@@ -1255,6 +1255,8 @@ describe('Cross-tenant isolation (e2e)', () => {
       for (const path of [
         '/council/chapters',
         '/council/chapters/candidates',
+        '/council/chapters/invites',
+        '/council/chapters/invites/candidates',
         '/council/recruitment/pnms',
         `/council/recruitment/pnms/${PNM_B}/phone`,
         '/council/recruitment/duplicates',

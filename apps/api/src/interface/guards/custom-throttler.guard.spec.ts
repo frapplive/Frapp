@@ -1281,6 +1281,13 @@ describe('CustomThrottlerGuard', () => {
         60 * 60_000,
       ),
       route(
+        'POST /council/chapters/invites',
+        CouncilChaptersController,
+        CouncilChaptersController.prototype.inviteByEmail,
+        60,
+        60 * 60_000,
+      ),
+      route(
         'POST /chapter/affiliations/councils',
         ChapterAffiliationController,
         ChapterAffiliationController.prototype.requestCouncil,

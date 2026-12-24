@@ -19,6 +19,7 @@ import {
 } from './chapter-member-view';
 import { CHAPTER_SEED, ChapterService } from './chapter.service';
 import { ActivationService } from './activation.service';
+import { AnalyticsService } from './analytics.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { SchoolService } from './affiliation/school.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -42,6 +43,10 @@ import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
+import {
+  COUNCIL_CHAPTER_INVITE_REPOSITORY,
+  type ICouncilChapterInviteRepository,
+} from '#domain/repositories/council-chapter-invite.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
@@ -195,11 +200,15 @@ export class ChapterOnboardingService {
     private readonly memberRepo: IMemberRepository,
     @Inject(PLAN_CREDIT_REPOSITORY)
     private readonly planCredits: IPlanCreditRepository,
+    @Inject(COUNCIL_CHAPTER_INVITE_REPOSITORY)
+    private readonly councilInvites: ICouncilChapterInviteRepository,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   async onboard(
     userId: string,
     dto: ChapterOnboardingInput,
+    verifiedEmail: string | null = null,
   ): Promise<OnboardedChapter> {
     const choices = this.choicesOf(dto);
     // Before the daily ceiling, so a founder's second try at a chapter that
@@ -237,8 +246,12 @@ export class ChapterOnboardingService {
         { name: dto.name, university: dto.university, config },
         {
           ...CHAPTER_SEED,
-          beforeFounder: (made) =>
-            this.furnish(made.id, userId, dto, choices.customFields),
+          beforeFounder: async (made) => {
+            await this.furnish(made.id, userId, dto, choices.customFields);
+            if (dto.directory_id && verifiedEmail) {
+              await this.claimCouncilInvites(made.id, verifiedEmail);
+            }
+          },
         },
       );
     } catch (error) {
@@ -367,6 +380,37 @@ export class ChapterOnboardingService {
             error: err,
           }),
         );
+    }
+  }
+
+  /**
+   * A council's invite to this chapter, sent to the founder's own verified
+   * address, becomes a link that waits on their answer (#9071). Best-effort:
+   * without it the council invites the chapter like any other.
+   */
+  private async claimCouncilInvites(
+    chapterId: string,
+    verifiedEmail: string,
+  ): Promise<void> {
+    try {
+      const links = await this.councilInvites.acceptForFounder(
+        chapterId,
+        verifiedEmail,
+      );
+      for (const link of links) {
+        void this.analytics.trackForChapter(
+          'council_link_changed',
+          link.council_id,
+          { side: 'council', status: 'proposed', asked_by: 'council' },
+        );
+      }
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'onboarding-council-invite',
+        message: "Failed to claim the founder's council invite",
+        error,
+      });
     }
   }
 

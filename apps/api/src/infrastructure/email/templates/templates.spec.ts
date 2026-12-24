@@ -1,5 +1,6 @@
 import type { CouncilReviewFacts } from '#domain/entities/council-review.entity';
 import { councilAskEmail } from './council-ask.email';
+import { councilChapterInviteEmail } from './council-chapter-invite.email';
 import {
   councilDecisionEmail,
   councilWaitingEmail,
@@ -66,6 +67,14 @@ const councilAsk = {
   recruits: true,
   reminder: false,
   answerUrl: 'https://app.frapp.live',
+};
+
+const councilChapterInvite = {
+  to,
+  councilName: 'Interfraternity Council',
+  chapterName: 'Beta Theta Omega',
+  reminder: false,
+  setUpUrl: 'https://app.frapp.live/join',
 };
 
 const emails = [
@@ -164,6 +173,11 @@ const emails = [
   ],
   ['council approved', councilDecisionEmail(decision), null],
   ['council invite', councilAskEmail(councilAsk), null],
+  [
+    'council invite to a chapter not on Frapp',
+    councilChapterInviteEmail(councilChapterInvite),
+    'Interfraternity Council',
+  ],
   ['council school share', councilSchoolShareEmail(schoolShare), null],
 ] as const;
 
@@ -462,4 +476,18 @@ describe('the onboarding emails in the new look (#6566)', () => {
     );
     expect(text).toContain('Open: https://app.frapp.live/school');
   });
+});
+
+it('names the council, the chapter and the address an invite works for', () => {
+  const first = councilChapterInviteEmail(councilChapterInvite);
+  expect(first.subject).toBe(
+    'Interfraternity Council invited Beta Theta Omega to join it on Frapp',
+  );
+  const { text } = renderEmail(first);
+  expect(text).toContain(`Sign in with this address, ${to}.`);
+  expect(text).toContain('https://app.frapp.live/join');
+  expect(
+    councilChapterInviteEmail({ ...councilChapterInvite, reminder: true })
+      .subject,
+  ).toBe('Interfraternity Council is waiting on Beta Theta Omega');
 });

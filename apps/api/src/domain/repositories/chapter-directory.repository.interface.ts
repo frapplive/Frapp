@@ -59,6 +59,10 @@ export interface IChapterDirectoryRepository {
     university: string | undefined,
     limit: number,
   ): Promise<ChapterDirectorySearchResult[]>;
+  /** A school's chapters by its exact name here, without the retired rows. */
+  findAtUniversity(university: string): Promise<ChapterDirectorySearchResult[]>;
+  /** These rows, in no order. */
+  findByIds(ids: readonly string[]): Promise<ChapterDirectorySearchResult[]>;
   createRequest(request: NewChapterDirectoryRequest): Promise<void>;
   /**
    * The organization name of one directory row (`org_name`), or null when no
@@ -79,6 +83,11 @@ export interface IChapterDirectoryRepository {
    */
   findLinkedIds(
     ids: readonly string[],
-    except: { startedBy: string; since: Date },
+    except?: { startedBy: string; since: Date },
   ): Promise<Set<string>>;
+  /**
+   * The chapter that links each of these rows, by row id: for a council's own
+   * invites (#9071), which may then ask the chapter itself.
+   */
+  findLinkedChapters(ids: readonly string[]): Promise<Map<string, string>>;
 }

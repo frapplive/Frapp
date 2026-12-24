@@ -270,6 +270,15 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
     );
   });
 
+  it("counts the caller's own without an exception, and names the chapter", async () => {
+    const { repo } = linkingClient([chapter(own)], null);
+    await expect(repo.findLinkedIds(['dir-2'])).resolves.toEqual(
+      new Set(['dir-2']),
+    );
+    const linked = await repo.findLinkedChapters(['dir-2']);
+    expect([...linked.keys()]).toEqual(['dir-2']);
+  });
+
   it('reads nothing for no ids', async () => {
     const { from, repo } = linkingClient([]);
 

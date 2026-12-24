@@ -70,18 +70,58 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
     return data?.org_name ?? null;
   }
 
-  /**
-   * One read of `chapters` by `directory_id`, through the service client: the
-   * question crosses chapters by design (is anyone already here?), and only
-   * the directory ids leave here, never which chapter it is. Synthetic
-   * chapters don't count.
-   */
+  async findAtUniversity(
+    university: string,
+  ): Promise<ChapterDirectorySearchResult[]> {
+    const { data, error } = await this.supabase
+      .from('chapter_directory')
+      .select(SEARCH_COLUMNS)
+      .eq('university', university)
+      .neq('source', 'retired');
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findByIds(
+    ids: readonly string[],
+  ): Promise<ChapterDirectorySearchResult[]> {
+    if (!ids.length) return [];
+    const { data, error } = await this.supabase
+      .from('chapter_directory')
+      .select(SEARCH_COLUMNS)
+      .in('id', [...ids]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findLinkedIds(
     ids: readonly string[],
-    except: { startedBy: string; since: Date },
+    except?: { startedBy: string; since: Date },
   ): Promise<Set<string>> {
+    const chapters = await this.linkedChapters(ids, except);
+    return new Set(chapters.map((chapter) => chapter.directory_id));
+  }
+
+  async findLinkedChapters(
+    ids: readonly string[],
+  ): Promise<Map<string, string>> {
+    const chapters = await this.linkedChapters(ids);
+    return new Map(
+      chapters.map((chapter) => [chapter.directory_id, chapter.id]),
+    );
+  }
+
+  /**
+   * One read of `chapters` by `directory_id`, through the service client: the
+   * question crosses chapters by design (is anyone already here?). Synthetic
+   * chapters don't count.
+   */
+  private async linkedChapters(
+    ids: readonly string[],
+    except?: { startedBy: string; since: Date },
+  ): Promise<LinkingChapter[]> {
     const wanted = [...new Set(ids)].filter(Boolean);
-    if (wanted.length === 0) return new Set();
+    if (wanted.length === 0) return [];
     const { data, error } = await this.supabase
       .from('chapters')
       .select(
@@ -102,6 +142,7 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
         // does a chapter whose last member deleted their account (#8873).
         if (!first) return chapterWasUsed(this.supabase, chapter.id);
         const theirsToOpenAgain =
+          !!except &&
           !second &&
           first.user_id === except.startedBy &&
           chapter.legal_accepted_by === except.startedBy &&
@@ -109,11 +150,7 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
         return !theirsToOpenAgain;
       }),
     );
-    return new Set(
-      chapters
-        .filter((_, index) => linked[index])
-        .map((chapter) => chapter.directory_id),
-    );
+    return chapters.filter((_, index) => linked[index]);
   }
 
   async createRequest(
