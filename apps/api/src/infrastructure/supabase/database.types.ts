@@ -779,7 +779,7 @@ export interface Database {
         };
         Returns: ChapterCouncilEvent[];
       };
-      /** `20261224051506` (#8921). A chapter's answers to each job, and its roles. */
+      /** `20261224072024` (#8921). A chapter's answers to each job, and its roles. */
       chapter_council_matches: {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: ChapterCouncilMatches;
@@ -1112,7 +1112,7 @@ export interface Database {
         Args: { p_council_id: string };
         Returns: Json;
       };
-      /** `20261224051506` (#8921). Which of these chapters' roles do each job. */
+      /** `20261224072024` (#8921). Which of these chapters' roles do each job. */
       council_job_roles: {
         Args: { p_chapter_ids: string[]; p_labels: string[] };
         Returns: CouncilJobRole[];
@@ -1125,12 +1125,12 @@ export interface Database {
         };
         Returns: Json;
       };
-      /** `20261224051506` (#8921). Whether someone does one of these jobs. */
+      /** `20261224072024` (#8921). Whether someone does one of these jobs. */
       council_officer_self: {
         Args: { p_chapter_id: string; p_user_id: string; p_labels: string[] };
         Returns: { officer: boolean; email_shared: boolean }[];
       };
-      /** `20261224051506` (#8921). Who does each job in an approved council's chapters. */
+      /** `20261224072024` (#8921). Who does each job in an approved council's chapters. */
       council_officers: {
         Args: { p_council_id: string; p_labels: string[] };
         Returns: CouncilOfficerRow[];
@@ -1686,7 +1686,7 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261224051506` (#8921). Matches a council's job to the chapter's roles, or
+       * `20261224072024` (#8921). Matches a council's job to the chapter's roles, or
        * says it has none; neither clears the answer.
        */
       match_chapter_council_role: {
