@@ -202,7 +202,7 @@ Until #1951 is fixed, this run loads `Login – Vercel`. Even after that, an una
 measures no dashboard route:
 
 - With an external base URL, `SUPABASE_AUTH_BYPASS` is never applied.
-- Every route in `PROTECTED_ROUTE_PREFIXES` redirects to `/sign-in?redirectTo=%2F…`.
+- Signed out, every address outside `OPEN_PAGES` (`apps/web/lib/auth/open-pages.ts`) redirects to `/sign-in?redirectTo=%2F…`.
 - `toHaveURL` is the first assertion in `responsive-floor.spec.ts`, so every floor test fails
   there.
 - The pre-auth tests still pass. A partly green run doesn't show that any dashboard route was

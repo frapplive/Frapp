@@ -194,6 +194,7 @@ Each row also names the new-look phone screen (`frapp`, under `/x`) its record a
 - While the module read is in flight nothing is gated, so no row flashes out; once it has failed, module rows hide.
 - A module toggle writes the new `enabled_modules` into the cached chapter payload as well as the config cache, so the sidebar, the slash commands and the Vote on poll cards change at once.
 - A member is sent to `/no-access` only once the permissions read has answered with an empty set, never while it loads or after it failed with nothing cached, and only when this is their only chapter, because `/no-access` has no chapter switcher.
+- Signed out, every address goes to `/sign-in` with itself in `redirectTo`, one the app has no page for included, except the pages that open signed out (`apps/web/lib/auth/open-pages.ts`). A page the browser draws from its own cache goes there too.
 - A `redirectTo` or `next` must start with `/` or it falls back. This open-redirect guard is applied in the proxy, again in `resolveRedirectPath`, and again in the OAuth callback.
 - A refused or failed account link returns to Account with `linkError`, never to `/sign-in`, which would bounce a signed-in member straight back without saying why.
 
