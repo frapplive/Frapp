@@ -61,7 +61,6 @@ describe('ChatSendService', () => {
   const ALUMNI_ROLE = '00000000-0000-4000-8000-0000000a1a11';
   const ALUMNUS: ChannelAccessHolder = {
     ...holderOf(`role:${ALUMNI_ROLE}`),
-    alumniEntries: new Set([`role:${ALUMNI_ROLE}`]),
   };
   // The chapter's announcements channel (`isAnnouncementChannel`), postable by
   // the officers on its who-can-post list: the only place an announcement

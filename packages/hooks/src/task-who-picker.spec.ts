@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  NO_BASE_ROLE_ENTRY,
   TASK_AUDIENCE_COPY,
+  taskWhoChapter,
   taskWhoRequest,
   type TaskWho,
+  type TaskWhoTarget,
 } from "@repo/validation";
 import { memberFallbackLabel } from "./display-names";
 import {
@@ -14,6 +17,7 @@ import {
   pickerMode,
   ROLES_HEADING,
   setTick,
+  tickedIds,
   toggleChapter,
   togglePerson,
   toggleSet,
@@ -32,17 +36,28 @@ import {
 const directory = buildWhoDirectory({
   viewerUserId: "u-viewer",
   members: [
-    { user_id: "u-sam", display_name: "Sam Lee", role_ids: ["recruit"] },
-    { user_id: "u-viewer", display_name: "Paul Carlson", role_ids: ["exec"] },
-    { user_id: "u-alex", display_name: "Alex Kim", role_ids: ["recruit"] },
-    // Alumni never get a task.
+    {
+      user_id: "u-sam",
+      display_name: "Sam Lee",
+      role_ids: ["actives", "recruit"],
+    },
+    {
+      user_id: "u-viewer",
+      display_name: "Pat Rivers",
+      role_ids: ["actives", "exec"],
+    },
+    {
+      user_id: "u-alex",
+      display_name: "Alex Kim",
+      role_ids: ["actives", "recruit"],
+    },
+    // Everyone leaves Alumni out; their role and their name still reach them.
     {
       user_id: "u-old",
       display_name: "Old Timer",
-      role_ids: ["recruit"],
-      is_alumni: true,
+      role_ids: ["alumni", "loose"],
     },
-    { user_id: "u-blank", display_name: "  ", role_ids: [] },
+    { user_id: "u-blank", display_name: "  ", role_ids: ["actives"] },
   ],
   roles: [
     {
@@ -51,7 +66,14 @@ const directory = buildWhoDirectory({
       system_key: "EVERYONE",
       display_order: 0,
     },
-    { id: "alumni", name: "Alumni", system_key: "ALUMNI", display_order: 1 },
+    {
+      id: "alumni",
+      name: "Alumni",
+      system_key: "ALUMNI",
+      display_order: 1,
+      included_in_tasks: false,
+    },
+    { id: "actives", name: "Actives", system_key: "MEMBER", display_order: 6 },
     { id: "exec", name: "President", tier_id: "t-exec", display_order: 2 },
     {
       id: "recruit",
@@ -90,16 +112,22 @@ const CHAPTER: TaskWho = { kind: "each", target: { kind: "chapter" } };
 const ROLE: TaskWho = { kind: "each", target: { kind: "role", id: "recruit" } };
 
 describe("buildWhoDirectory", () => {
-  it("lists active members only, the viewer first, then by name", () => {
+  it("lists every member, the viewer first, then by name", () => {
     expect(directory.people.map((person) => person.userId)).toEqual([
+      "u-viewer",
+      "u-alex",
+      "u-blank",
+      "u-old",
+      "u-sam",
+    ]);
+    expect(directory.byId.get("u-viewer")!.isViewer).toBe(true);
+    // Everyone is whom Tasks includes, so the alum isn't in it.
+    expect(directory.everyoneIds).toEqual([
       "u-viewer",
       "u-alex",
       "u-blank",
       "u-sam",
     ]);
-    expect(directory.byId.get("u-viewer")!.isViewer).toBe(true);
-    expect(directory.byId.has("u-old")).toBe(false);
-    expect(directory.activeIds).toEqual(directory.people.map((p) => p.userId));
   });
 
   it("names a member with no name by the shared fallback", () => {
@@ -111,7 +139,7 @@ describe("buildWhoDirectory", () => {
     expect(personName("u-gone", directory)).toBe(memberFallbackLabel("u-gone"));
   });
 
-  it("leaves Everyone and Alumni out, and orders the tiers, loose roles last", () => {
+  it("leaves the Everyone role out, lists Alumni, and orders the tiers, loose roles last", () => {
     expect(directory.tiers.map((tier) => tier.name)).toEqual([
       "Executive Board",
       "Committees",
@@ -122,7 +150,11 @@ describe("buildWhoDirectory", () => {
       "Scholarship",
     ]);
     expect(directory.sets.has("everyone")).toBe(false);
-    expect(directory.sets.has("alumni")).toBe(false);
+    expect(directory.tiers[2]!.roles.map((role) => role.name)).toEqual([
+      "Alumni",
+      "Historian",
+      "Actives",
+    ]);
   });
 
   it("calls the roles plain Roles when the chapter has no tiers", () => {
@@ -137,14 +169,15 @@ describe("buildWhoDirectory", () => {
     ]);
   });
 
-  it("keeps only a set's active members, in roster order", () => {
-    // An alum holds Recruitment Committee too, and isn't counted.
+  it("counts everyone holding a role, and a class less whom Tasks leaves out", () => {
+    // An alum holds Historian, and is in Philanthropy.
+    expect(directory.sets.get("loose")!.memberIds).toEqual(["u-old"]);
     expect(RECRUIT.memberIds).toEqual(["u-alex", "u-sam"]);
     expect(PHIL.memberIds).toEqual(["u-sam"]);
     expect(EMPTY_ROLE.memberIds).toEqual([]);
   });
 
-  it("drops a group nobody active is in", () => {
+  it("drops a group that reaches nobody", () => {
     expect(directory.groups.map((group) => group.id)).toEqual(["g-phil"]);
   });
 
@@ -416,11 +449,9 @@ describe("words", () => {
     ).toBe(TASK_AUDIENCE_COPY.peopleNames(["Sam", "Alex"]));
   });
 
-  it("hints each copy, or Up for grabs", () => {
+  it("says how many it goes to", () => {
     expect(whoHint(ROLE, directory)).toBe(TASK_AUDIENCE_COPY.eachHint(2));
-    expect(whoHint(CHAPTER, directory)).toBe(
-      TASK_AUDIENCE_COPY.everyoneHint(4),
-    );
+    expect(whoHint(CHAPTER, directory)).toBe(TASK_AUDIENCE_COPY.eachHint(4));
     expect(whoHint({ ...ROLE, kind: "someone" }, directory)).toBe(
       TASK_AUDIENCE_COPY.someoneHint(2),
     );
@@ -492,22 +523,168 @@ describe("a tier as a pick (#5473)", () => {
   });
 });
 
-describe("buildWhoDirectory's alumni (#6190)", () => {
-  const rows = [
-    { user_id: "u-sam", display_name: "Sam Lee" },
-    { user_id: "u-old", display_name: "Old Timer", is_alumni: true },
+describe("whom Everyone leaves out (#8816)", () => {
+  const roles = [
+    { id: "everyone", name: "Everyone", system_key: "EVERYONE" },
+    {
+      id: "new",
+      name: "New Member",
+      system_key: "NEW_MEMBER",
+      display_order: 1,
+    },
+    { id: "actives", name: "Actives", system_key: "MEMBER", display_order: 2 },
+    {
+      id: "alumni",
+      name: "Alumni",
+      system_key: "ALUMNI",
+      display_order: 3,
+      included_in_tasks: false,
+    },
+    {
+      id: "abroad",
+      name: "Studying abroad",
+      display_order: 4,
+      included_in_tasks: false,
+    },
+    // Off too, and nobody holds it.
+    {
+      id: "leave",
+      name: "On leave",
+      display_order: 5,
+      included_in_tasks: false,
+    },
+    {
+      id: "house",
+      name: "House Manager",
+      tier_id: "t-exec",
+      display_order: 6,
+    },
+    { id: "social", name: "Social Chair", tier_id: "t-exec", display_order: 7 },
   ];
+  const members = [
+    { user_id: "u-ann", display_name: "Ann", role_ids: ["actives", "house"] },
+    { user_id: "u-ben", display_name: "Ben", role_ids: ["new"] },
+    // A custom role with Tasks off wins over the base role beside it.
+    {
+      user_id: "u-cam",
+      display_name: "Cam",
+      role_ids: ["actives", "abroad", "social"],
+    },
+    { user_id: "u-dee", display_name: "Dee", role_ids: ["alumni", "house"] },
+    { user_id: "u-eli", display_name: "Eli", role_ids: ["alumni"] },
+    // No base role: a role in a tier is what this one holds.
+    { user_id: "u-fay", display_name: "Fay", role_ids: ["social"] },
+  ];
+  const chapter = buildWhoDirectory({
+    viewerUserId: null,
+    members,
+    roles,
+    tiers: [{ id: "t-exec", name: "Exec board", position: 1 }],
+    groups: [
+      {
+        id: "g-29",
+        name: "Class of 2029",
+        member_ids: ["u-ben", "u-cam", "u-eli", "u-fay"],
+      },
+    ],
+  });
+  const each = (target: TaskWhoTarget): TaskWho => ({ kind: "each", target });
 
-  it("leaves alumni out for a task", () => {
+  it("lists each left-out role with its holders, then those with no base role", () => {
+    expect(chapter.everyoneKnown).toBe(true);
+    expect(chapter.everyoneIds).toEqual(["u-ann", "u-ben"]);
     expect(
-      buildWhoDirectory({ roster: rows, viewerUserId: null }).activeIds,
-    ).toEqual(["u-sam"]);
+      chapter.leftOut.map((entry) => [
+        entry.entry,
+        entry.name,
+        entry.memberIds,
+      ]),
+    ).toEqual([
+      ["alumni", "Alumni", ["u-dee", "u-eli"]],
+      ["abroad", "Studying abroad", ["u-cam"]],
+      // Nobody is on leave, so it isn't listed.
+      [NO_BASE_ROLE_ENTRY, "No base role", ["u-fay"]],
+    ]);
   });
 
-  it("keeps them for New message, which may message an alumnus", () => {
+  it("reaches everyone holding a role picked by name, its switch off or not", () => {
+    const reach = (id: string) =>
+      tickedIds(each({ kind: "role", id }), chapter);
+    expect(reach("alumni")).toEqual(["u-dee", "u-eli"]);
+    expect(reach("house")).toEqual(["u-ann", "u-dee"]);
+    expect(reach("social")).toEqual(["u-cam", "u-fay"]);
+  });
+
+  it("skips a Tasks-off role's holders in a tier and a class, and keeps those with no base role", () => {
+    expect(tickedIds(each({ kind: "tier", id: "t-exec" }), chapter)).toEqual([
+      "u-ann",
+      "u-fay",
+    ]);
+    expect(tickedIds(each({ kind: "group", id: "g-29" }), chapter)).toEqual([
+      "u-ben",
+      "u-fay",
+    ]);
+  });
+
+  it("adds a role or those with no base role to the chapter, and counts them", () => {
+    const withAlumni = each(taskWhoChapter(["alumni"]));
+    expect(tickedIds(withAlumni, chapter)).toEqual([
+      "u-ann",
+      "u-ben",
+      "u-dee",
+      "u-eli",
+    ]);
+    expect(whoHint(withAlumni, chapter)).toBe(TASK_AUDIENCE_COPY.eachHint(4));
     expect(
-      buildWhoDirectory({ roster: rows, viewerUserId: null, alumni: true })
-        .activeIds,
-    ).toEqual(["u-old", "u-sam"]);
+      whoHint(
+        {
+          kind: "someone",
+          target: taskWhoChapter(["alumni", NO_BASE_ROLE_ENTRY]),
+        },
+        chapter,
+      ),
+    ).toBe(TASK_AUDIENCE_COPY.someoneHint(5));
+  });
+
+  it("is the chapter once those it means are ticked, and a named alum is a person", () => {
+    expect(whoFromIds(["u-ann", "u-ben"], "each", chapter)).toEqual(
+      each({ kind: "chapter" }),
+    );
+    expect(whoFromIds(["u-ann", "u-ben", "u-eli"], "each", chapter)).toEqual(
+      each({ kind: "people", userIds: ["u-ann", "u-ben", "u-eli"] }),
+    );
+    expect(togglePerson(null, "u-eli", "each", chapter)).toEqual({
+      kind: "person",
+      userId: "u-eli",
+    });
+  });
+
+  it("leaves nobody out where every switch is on and everyone has a base role", () => {
+    const open = buildWhoDirectory({
+      viewerUserId: null,
+      members: [
+        { user_id: "u-a", display_name: "A", role_ids: ["actives"] },
+        { user_id: "u-b", display_name: "B", role_ids: ["alumni"] },
+      ],
+      roles: roles.map((role) => ({ ...role, included_in_tasks: true })),
+    });
+    expect(open.leftOut).toEqual([]);
+    expect(open.everyoneIds).toEqual(["u-a", "u-b"]);
+  });
+
+  it("says no number for Everyone when only the roster is there", () => {
+    const roster = buildWhoDirectory({
+      viewerUserId: null,
+      roster: members,
+      roles,
+    });
+    expect(roster.everyoneKnown).toBe(false);
+    expect(roster.people).toHaveLength(6);
+    expect(roster.leftOut).toEqual([]);
+    expect(whoHint(each({ kind: "chapter" }), roster)).toBeNull();
+    // Roles that didn't load say nothing either.
+    expect(
+      buildWhoDirectory({ viewerUserId: null, members }).everyoneKnown,
+    ).toBe(false);
   });
 });

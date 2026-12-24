@@ -79,7 +79,7 @@ export interface ArrangeSidebarInput<C extends SidebarChannelLike> {
   quietsPlainUnread?: (channelId: string) => boolean;
 }
 
-export interface ArrangedSidebarSection<C extends SidebarChannelLike> {
+interface ArrangedSidebarSection<C extends SidebarChannelLike> {
   key: SidebarSectionKey;
   label: string;
   /**
@@ -367,7 +367,7 @@ export function chatTabCounts(
 }
 
 /** `isAddressed` for a caller that knows only whether the row is a DM. */
-export function countsAddressMember(
+function countsAddressMember(
   isDirect: boolean,
   counts: SidebarUnreadCounts,
 ): boolean {
@@ -630,8 +630,8 @@ export const FILTER_CHANNELS_ON_LABEL = "Filter channels, filters on";
 
 export const NO_MATCHING_CHANNELS = "No channels match your filters.";
 
-export const SIDEBAR_SAVE_FAILED_TITLE = "Couldn't save your channel list";
-export const SIDEBAR_SAVE_FAILED_BODY = "Nothing changed.";
+const SIDEBAR_SAVE_FAILED_TITLE = "Couldn't save your channel list";
+const SIDEBAR_SAVE_FAILED_BODY = "Nothing changed.";
 
 /**
  * The two as one line, for a toast: what the new tree on web and on the

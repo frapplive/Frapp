@@ -58,7 +58,7 @@ export interface PnmSharedView {
 }
 
 /** One form a candidate filled out. */
-export interface CandidateFormView {
+interface CandidateFormView {
   /** The chapter whose form it was, or null for the council's own. */
   chapter_id: string | null;
   /** The QR code's label it came from, or null. */
@@ -66,7 +66,7 @@ export interface CandidateFormView {
   filled_at: string;
 }
 
-export interface CouncilCandidateView extends Omit<PnmSharedView, 'source'> {
+interface CouncilCandidateView extends Omit<PnmSharedView, 'source'> {
   registered_at: string;
   /** Whether a phone is on file, so a `recruitment_manage` holder knows to reveal it. */
   has_phone: boolean;
@@ -78,7 +78,7 @@ export interface CouncilCandidateView extends Omit<PnmSharedView, 'source'> {
   joined_chapter_ids: string[];
 }
 
-export interface CouncilChapterCountsView {
+interface CouncilChapterCountsView {
   chapter_id: string;
   name: string;
   /** Its short name, else the Greek letters it shows, else null. */

@@ -283,7 +283,7 @@ export async function newTodayUnfiled(db: Db, now: Date): Promise<SentryError[]>
   return rows.map(rowOf).filter((error) => dayIn(error.seenNewAt) === today);
 }
 
-export async function errorOf(db: Db, sentryId: string): Promise<SentryError | null> {
+async function errorOf(db: Db, sentryId: string): Promise<SentryError | null> {
   if (!/^[0-9]{1,20}$/.test(sentryId)) return null;
   const { rows } = await db.query<Row>(`select ${COLUMNS} from console.sentry_errors where sentry_id = $1`, [sentryId]);
   return rows[0] ? rowOf(rows[0]) : null;
@@ -559,7 +559,7 @@ export function briefOf(error: SentryError): { title: string; text: string } {
  * first, else one closed since the error was last new (it already answered this time). One closed
  * before the error came back does not hold it: that error is filed anew.
  */
-export async function issueNaming(db: Db, shortId: string, newAt: Date): Promise<number | null> {
+async function issueNaming(db: Db, shortId: string, newAt: Date): Promise<number | null> {
   if (!/^[A-Za-z0-9-]{1,60}$/.test(shortId)) return null;
   const word = `(^|[^A-Za-z0-9-])${shortId}($|[^A-Za-z0-9-])`;
   const { rows } = await db.query<{ number: number }>(
@@ -570,7 +570,7 @@ export async function issueNaming(db: Db, shortId: string, newAt: Date): Promise
 }
 
 /** Records the issue that names an unlinked error, when the copy holds one. True when it did. */
-export async function linkNamed(db: Db, sentryId: string): Promise<boolean> {
+async function linkNamed(db: Db, sentryId: string): Promise<boolean> {
   const error = await errorOf(db, sentryId);
   if (!error || error.githubIssue !== null) return false;
   const named = await issueNaming(db, error.shortId, error.seenNewAt);

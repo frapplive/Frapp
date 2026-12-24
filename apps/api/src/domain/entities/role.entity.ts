@@ -35,6 +35,16 @@ export interface Role {
    * `@repo/validation`); the database clears it otherwise.
    */
   self_assignable: boolean;
+  /**
+   * What the role's holders are included in (#8816, `role-inclusion.ts` in
+   * `@repo/validation`): off leaves them out of new events and tasks for
+   * everyone, of study hours, or of the points board. The database gives
+   * every new role all four on, and keeps them on for a self-assignable one.
+   */
+  included_in_events: boolean;
+  included_in_tasks: boolean;
+  included_in_study_hours: boolean;
+  included_in_points: boolean;
   created_at: string;
 }
 

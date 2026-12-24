@@ -18,7 +18,7 @@ import { reportSwallowed } from '../../infrastructure/observability/report-swall
 export const WORKER_SUBSCRIPTION_DOWN_AFTER_MS = 60_000;
 
 /** Every worker channel's options: see the `channel()` call in `open()`. */
-export const WORKER_CHANNEL_CONFIG = {
+const WORKER_CHANNEL_CONFIG = {
   config: { postgres_changes_options: { wait: true } },
 } as const;
 

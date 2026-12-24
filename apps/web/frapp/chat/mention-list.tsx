@@ -104,7 +104,7 @@ export interface MentionRoleRow {
 }
 
 /** A person as the list offers them: a subset of the roster's row. */
-export interface MentionMember extends MentionCandidate {
+interface MentionMember extends MentionCandidate {
   avatar_url?: string | null;
 }
 

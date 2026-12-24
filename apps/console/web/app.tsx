@@ -24,7 +24,7 @@ import { Shell, ShellSkeleton } from "./shell/shell.js";
 const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, work: WorkPage, metrics: MetricsPage, health: HealthPage, "health-access": AccessPage, "health-uptime": UptimePage, "health-agents": AgentsPage, "health-speed": SpeedPage, "health-errors": ErrorsPage, "health-deploys": DeploysPage, roadmap: RoadmapPage, agents: AgentsAtWorkPage, agent: AgentPage, playbook: PlaybookPage, "lesson-new": NewLessonPage, lesson: LessonPage, "lesson-edit": LessonEditPage, settings: SettingsPage, accounts: AccountsPage, "accounts-replace": AccountsReplacePage, "accounts-remove": AccountsRemovePage, "health-connect": HealthConnectPage, "health-disconnect": HealthDisconnectPage, gateway: GatewayPage, call: CallPage };
 
 /** How long a click waits for its page's read before it draws the page with a skeleton in the read's place (#7665). */
-export const SKELETON_AFTER_MS = 150;
+const SKELETON_AFTER_MS = 150;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 

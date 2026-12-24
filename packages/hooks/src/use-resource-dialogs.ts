@@ -54,7 +54,7 @@ export type ResourceToasts = {
 };
 
 /** The thing's name as the member sees it. */
-export function resourceTargetName(target: ResourceTarget): string {
+function resourceTargetName(target: ResourceTarget): string {
   return target.type === "file" ? target.doc.title : target.place.label;
 }
 

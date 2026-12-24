@@ -18,7 +18,7 @@ import { reopenCard } from "./queue-rows.js";
 import { SESSION_OF } from "./session-ties.js";
 
 /** How far up a step's parents a go is looked for: an epic's step's step is still under the epic's go. */
-export const GO_DEPTH = 5;
+const GO_DEPTH = 5;
 
 /** One go, as the console keeps it. */
 export interface Go {
@@ -170,7 +170,7 @@ export const HOLD_REFUSED = {
 export type HoldRefused = keyof typeof HOLD_REFUSED;
 
 /** What the session a Hold stopped is told on its next console call. */
-export const heldMessage = (login: string) => `Held by ${login}: stop, push nothing, and check in as blocked. The plan waits for a person's yes again.`;
+const heldMessage = (login: string) => `Held by ${login}: stop, push nothing, and check in as blocked. The plan waits for a person's yes again.`;
 
 /**
  * Hold on a step started on a go (#7017). In line: its row is cancelled through the queue (queue.ts `cancel`), which

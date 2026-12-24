@@ -1,9 +1,9 @@
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
-export const TASKS_TASK_PARAM = WEB_ADDRESS_PARAMS.activity.task;
+const TASKS_TASK_PARAM = WEB_ADDRESS_PARAMS.activity.task;
 
 /** `?view=everyone`: Activity opens on Everyone's (`activity-page.tsx`). */
-export const ACTIVITY_VIEW_PARAM = WEB_ADDRESS_PARAMS.activity.view;
-export const EVERYONES_VIEW = "everyone";
+const ACTIVITY_VIEW_PARAM = WEB_ADDRESS_PARAMS.activity.view;
+const EVERYONES_VIEW = "everyone";
 
 /** `/activity?task=<id>`: that task (or its group) open in the task panel. */
 export function tasksTaskLink(taskId: string): string {

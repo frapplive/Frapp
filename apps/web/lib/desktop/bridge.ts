@@ -88,7 +88,7 @@ export const DESKTOP_AUTH_ERROR_PARAM = "authError";
  * table's values). Each claims only its own scheme, so with both installed a
  * staging sign-in can't open the production app.
  */
-export const DESKTOP_AUTH_SCHEMES = {
+const DESKTOP_AUTH_SCHEMES = {
   production: "frapp-desktop",
   staging: "frapp-desktop-staging",
 } as const;

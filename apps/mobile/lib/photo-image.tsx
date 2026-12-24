@@ -17,7 +17,7 @@ export interface PhotoSource {
  * The fade of a photo over its blur: long enough to read as the blur
  * sharpening, short enough that a photo from the disk cache simply appears.
  */
-export const PHOTO_FADE_MS = 150;
+const PHOTO_FADE_MS = 150;
 
 type PhotoStyle = StyleProp<ViewStyle> | StyleProp<ImageStyle>;
 

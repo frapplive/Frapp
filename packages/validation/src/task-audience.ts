@@ -1,10 +1,12 @@
+import { NO_BASE_ROLE_ENTRY } from "./role-inclusion";
+
 /**
  * Who a task is for when it isn't one person (#4295 step 3; Paul, 2026-11-17:
  * "can we make tasks assignable to everyone?", and he picked "one group task,
  * a copy each"). `spec/behavior/tasks.md` § Tasks for everyone.
  *
- * `everyone` is the chapter's active members, alumni left out
- * (`spec/behavior/alumni.md`): each gets their own copy of the task, with its
+ * `everyone` is the chapter less whoever its Tasks switches leave out
+ * (`role-inclusion.ts`, #8816): each gets their own copy of the task, with its
  * own progress, proof and points, and the board shows the group as one tile,
  * "14 of 20 done". Sent as `audience` on `POST /v1/tasks` in place of
  * `assignee_id`, and on a suggested task's payload beside it.
@@ -77,6 +79,10 @@ export const TASK_AUDIENCE_COPY = {
   someoneIn: (name: string) => `Someone in ${name}`,
   /** A task up for grabs for anyone in the chapter. */
   anyone: "Anyone in the chapter",
+  /** The row under Who: whom Everyone leaves out, each with Add (#8816). */
+  leftOut: "Left out",
+  /** Adds one of them to the task. */
+  addLeftOut: "Add",
   /** A task up for grabs for one of several people. */
   someoneAmong: (names: readonly string[]) => `One of ${listNames(names)}`,
   /** The board section and the picker's word for open tasks. */
@@ -98,24 +104,16 @@ export const TASK_AUDIENCE_COPY = {
   nobodyInRole: "Nobody holds that role yet",
   nobodyInGroup: "Nobody is in that class or major yet",
   nobodyInTier: "Nobody holds a role in that tier yet",
-  nobodyInChapter: "This chapter has no active members yet",
-  /** Under the picker once Everyone is chosen. */
-  everyoneHint: (count: number | null) =>
-    count === null
-      ? "Each active member gets their own copy."
-      : count === 1
-        ? "1 active member gets their own copy."
-        : `Each of ${count} active members gets their own copy.`,
-  /** Under the picker for a copy each to a role, group or several people. */
-  eachHint: (count: number) =>
-    count === 1
-      ? "1 member gets their own copy."
-      : `Each of ${count} members gets their own copy.`,
-  /** Under the picker for a task up for grabs. */
+  nobodyInChapter: "Everyone is left out of tasks right now",
+  /**
+   * Under the picker: how many it goes to, and no more. What a copy or Up for
+   * grabs means is left unsaid (Paul, 2026-12-23: "Let some stuff be left to
+   * assumption").
+   */
+  eachHint: (count: number) => (count === 1 ? "1 member" : `${count} members`),
+  /** The same for a task up for grabs. */
   someoneHint: (count: number) =>
-    count === 1
-      ? "1 member can take it. It goes on Up for grabs."
-      : `One of ${count} members takes it. It goes on Up for grabs.`,
+    count === 1 ? "1 member" : `One of ${count} members`,
   /** A group tile's progress line: "14 of 20 done". */
   progress: (done: number, total: number) => `${done} of ${total} done`,
   /**
@@ -176,14 +174,26 @@ export interface TaskGroupProgress {
  * copy each for everyone in a target; or one task up for grabs that someone
  * in a target claims. A target is the chapter, a role's holders, a chapter
  * group's members, everyone holding a role in a tier (#5473), or people
- * picked one by one. Alumni are never in one.
+ * picked one by one.
+ *
+ * The chapter, a chapter group and a tier leave out whoever holds a role
+ * whose Tasks switch is off, and the chapter leaves out members with no base
+ * role (#8816); a role or a person named reaches them. The chapter can add
+ * some of those it leaves out: `alsoRoleIds`, and `alsoNoBaseRole`.
  */
 export type TaskWhoTarget =
-  | { kind: "chapter" }
+  | TaskWhoChapter
   | { kind: "role"; id: string }
   | { kind: "group"; id: string }
   | { kind: "tier"; id: string }
   | { kind: "people"; userIds: string[] };
+
+/** The whole chapter, and whom an officer added of those it leaves out. */
+export interface TaskWhoChapter {
+  kind: "chapter";
+  alsoRoleIds?: string[];
+  alsoNoBaseRole?: boolean;
+}
 
 /**
  * A target that is a set rather than people picked one by one: the chapter,
@@ -207,6 +217,8 @@ export type TaskWhoTaskFields =
       audience_role_id?: string;
       audience_group_id?: string;
       audience_tier_id?: string;
+      audience_also_role_ids?: string[];
+      audience_also_no_base_role?: boolean;
     };
 
 /** The fields `POST /v1/open-tasks` takes for who may claim it. */
@@ -215,6 +227,8 @@ export interface TaskWhoOpenTaskFields {
   group_id?: string;
   tier_id?: string;
   user_ids?: string[];
+  also_role_ids?: string[];
+  also_no_base_role?: boolean;
 }
 
 /**
@@ -228,6 +242,35 @@ export type TaskWhoRequest =
 /** Trimmed, blanks dropped, each once, in the order picked. */
 function distinctIds(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => id.trim()).filter(Boolean))];
+}
+
+/** Whom a chapter target adds, or null when nobody. */
+function chapterAlso(
+  target: TaskWhoChapter,
+): { roleIds: string[]; noBaseRole: boolean } | null {
+  const roleIds = distinctIds(target.alsoRoleIds ?? []);
+  const noBaseRole = target.alsoNoBaseRole === true;
+  return roleIds.length > 0 || noBaseRole ? { roleIds, noBaseRole } : null;
+}
+
+/**
+ * A chapter target with the Left out entries an officer added
+ * ({@link leftOutEntries}'s role ids and {@link NO_BASE_ROLE_ENTRY}).
+ */
+export function taskWhoChapter(added: readonly string[] = []): TaskWhoChapter {
+  const roleIds = distinctIds(added.filter((id) => id !== NO_BASE_ROLE_ENTRY));
+  return {
+    kind: "chapter",
+    ...(roleIds.length > 0 ? { alsoRoleIds: roleIds } : {}),
+    ...(added.includes(NO_BASE_ROLE_ENTRY) ? { alsoNoBaseRole: true } : {}),
+  };
+}
+
+/** The Left out entries a chapter target adds, as {@link taskWhoChapter} takes them. */
+export function taskWhoAdded(target: TaskWhoChapter): string[] {
+  const also = chapterAlso(target);
+  if (!also) return [];
+  return [...also.roleIds, ...(also.noBaseRole ? [NO_BASE_ROLE_ENTRY] : [])];
 }
 
 /**
@@ -263,8 +306,19 @@ export function taskWhoRequest(who: TaskWho): TaskWhoRequest | null {
   const { target } = picked;
   if (picked.kind === "each") {
     switch (target.kind) {
-      case "chapter":
-        return { endpoint: "/v1/tasks", fields: { audience: "everyone" } };
+      case "chapter": {
+        const also = chapterAlso(target);
+        return {
+          endpoint: "/v1/tasks",
+          fields: {
+            audience: "everyone",
+            ...(also && also.roleIds.length > 0
+              ? { audience_also_role_ids: also.roleIds }
+              : {}),
+            ...(also?.noBaseRole ? { audience_also_no_base_role: true } : {}),
+          },
+        };
+      }
       case "role":
         return {
           endpoint: "/v1/tasks",
@@ -288,8 +342,18 @@ export function taskWhoRequest(who: TaskWho): TaskWhoRequest | null {
     }
   }
   switch (target.kind) {
-    case "chapter":
-      return { endpoint: "/v1/open-tasks", fields: {} };
+    case "chapter": {
+      const also = chapterAlso(target);
+      return {
+        endpoint: "/v1/open-tasks",
+        fields: {
+          ...(also && also.roleIds.length > 0
+            ? { also_role_ids: also.roleIds }
+            : {}),
+          ...(also?.noBaseRole ? { also_no_base_role: true } : {}),
+        },
+      };
+    }
     case "role":
       return { endpoint: "/v1/open-tasks", fields: { role_id: target.id } };
     case "group":
@@ -329,7 +393,9 @@ const NO_SUGGESTION_WHO: TaskWhoSuggestionFields = {
 
 /**
  * A {@link TaskWho} as a suggested task's fields. Accepting it makes what
- * {@link taskWhoRequest} would send. Nobody picked clears them all.
+ * {@link taskWhoRequest} would send. Nobody picked clears them all. A
+ * suggestion is for everyone or for whoever it names: whom Everyone leaves
+ * out is added on the New task form, not here.
  */
 export function taskWhoSuggestionFields(
   who: TaskWho | null,
@@ -370,7 +436,7 @@ export function sameTaskWho(a: TaskWho | null, b: TaskWho | null): boolean {
       target.kind === "people"
         ? [...target.userIds].sort().join(",")
         : target.kind === "chapter"
-          ? ""
+          ? taskWhoAdded(target).sort().join(",")
           : target.id;
     return `${picked.kind}:${target.kind}:${on}`;
   };
@@ -413,6 +479,8 @@ export interface TaskWhoOpenTaskSource {
   scope: string;
   scope_id?: string | null;
   scope_user_ids?: string[] | null;
+  also_role_ids?: string[] | null;
+  also_no_base_role?: boolean | null;
 }
 
 /** A task, as the task reads carry it. */
@@ -462,7 +530,10 @@ export function taskWhoOf(
       kind: "someone",
       target:
         source.scope === "chapter"
-          ? { kind: "chapter" }
+          ? taskWhoChapter([
+              ...(source.also_role_ids ?? []),
+              ...(source.also_no_base_role ? [NO_BASE_ROLE_ENTRY] : []),
+            ])
           : targetOf({
               roleId: source.scope === "role" ? source.scope_id : null,
               groupId: source.scope === "group" ? source.scope_id : null,
@@ -541,6 +612,8 @@ export function taskGroupLabel(group: {
  * Who may claim a task up for grabs, in words: "Anyone in the chapter",
  * "Someone in Philanthropy Chair", "One of Sam, Alex and 3 others" (with
  * `names`, the listed people's names), or "One of 5 people" without them.
+ * Whom the chapter adds of those it leaves out (`added`, their names) come
+ * after it: "Anyone in the chapter, Alumni".
  */
 export function openTaskScopeLabel(
   posting: {
@@ -549,6 +622,7 @@ export function openTaskScopeLabel(
     scope_user_ids?: string[] | null;
   },
   names?: readonly string[],
+  added: readonly string[] = [],
 ): string {
   if (
     (posting.scope === "role" ||
@@ -563,5 +637,5 @@ export function openTaskScopeLabel(
       ? TASK_AUDIENCE_COPY.someoneAmong(names)
       : `One of ${TASK_AUDIENCE_COPY.people(posting.scope_user_ids?.length ?? 0)}`;
   }
-  return TASK_AUDIENCE_COPY.anyone;
+  return [TASK_AUDIENCE_COPY.anyone, ...added].join(", ");
 }

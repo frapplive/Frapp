@@ -1,5 +1,6 @@
 import { Task, TaskStatus } from '#domain/entities/task.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import { BASE_ROLE, chapterInclusions } from '#test/helpers/inclusions.fixture';
 import type { CreateTaskInput } from './task-inputs';
 import {
   baseMember,
@@ -40,7 +41,7 @@ describe('TaskGroupService', () => {
   });
 
   describe('tasks for everyone (#4295 step 3)', () => {
-    const member = (userId: string, roleIds: string[] = ['role-1']) =>
+    const member = (userId: string, roleIds: string[] = [BASE_ROLE.actives]) =>
       memberFixture({ ...baseMember, user_id: userId, role_ids: roleIds });
     const copyOf = (assigneeId: string, over: Partial<Task> = {}): Task => ({
       ...baseTask,
@@ -66,9 +67,9 @@ describe('TaskGroupService', () => {
         member('admin-1'),
         member('user-1'),
         member('user-2'),
-        member('alum-1', ['role-alumni']),
+        member('alum-1', [BASE_ROLE.alumni]),
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
+      mockRbac.inclusions.mockResolvedValue(chapterInclusions());
       mockTaskRepo.createGroup.mockResolvedValue([
         copyOf('user-1'),
         copyOf('admin-1'),
@@ -76,7 +77,7 @@ describe('TaskGroupService', () => {
       ]);
     });
 
-    it('gives each active member a copy, alumni left out, in one write', async () => {
+    it('gives each member everyone includes a copy, alumni left out, in one write', async () => {
       const result = await createForEveryone();
 
       expect(mockTaskRepo.createGroup).toHaveBeenCalledWith({
@@ -144,13 +145,13 @@ describe('TaskGroupService', () => {
       expect(mockTaskRepo.createGroup).not.toHaveBeenCalled();
     });
 
-    it('refuses a chapter with nobody active', async () => {
+    it('refuses a chapter where everyone includes nobody', async () => {
       mockMemberRepo.findByChapter.mockResolvedValue([
-        member('alum-1', ['role-alumni']),
+        member('alum-1', [BASE_ROLE.alumni]),
       ]);
 
       await expect(createForEveryone()).rejects.toThrow(
-        'This chapter has no active members yet',
+        'Everyone is left out of tasks right now',
       );
       expect(mockTaskRepo.createGroup).not.toHaveBeenCalled();
     });
@@ -216,11 +217,12 @@ describe('TaskGroupService', () => {
       };
       beforeEach(() => {
         mockMemberRepo.findByChapter.mockResolvedValue([
-          member('admin-1', ['role-1']),
-          member('user-1', ['role-1', 'role-rush']),
-          member('user-2', ['role-rush']),
-          // An alum who still holds the committee role gets no copy.
-          member('alum-1', ['role-alumni', 'role-rush']),
+          member('admin-1'),
+          member('user-1', [BASE_ROLE.actives, 'role-rush']),
+          member('user-2', [BASE_ROLE.actives, 'role-rush']),
+          // An alum who still holds the committee role: "everyone" leaves
+          // them out, and naming a role of theirs reaches them (#8816).
+          member('alum-1', [BASE_ROLE.alumni, 'role-rush']),
         ]);
         mockRoleRepo.findByChapter.mockResolvedValue([
           ROLE,
@@ -231,7 +233,7 @@ describe('TaskGroupService', () => {
             system_key: 'EVERYONE',
           },
           {
-            id: 'role-alumni',
+            id: BASE_ROLE.alumni,
             chapter_id: 'ch-1',
             name: 'Alumni',
             system_key: 'ALUMNI',
@@ -252,7 +254,7 @@ describe('TaskGroupService', () => {
         );
       });
 
-      it("gives each of a role's holders a copy, alumni left out, naming the role", async () => {
+      it("gives each of a role's holders a copy, alumni too, naming the role", async () => {
         const result = await createForEveryone({
           audience_role_id: 'role-rush',
         });
@@ -262,7 +264,7 @@ describe('TaskGroupService', () => {
             audience: 'role',
             target_id: 'role-rush',
             target_name: 'Recruitment Committee',
-            assignee_ids: ['user-1', 'user-2'],
+            assignee_ids: ['user-1', 'user-2', 'alum-1'],
           }),
         );
         expect(result.group).toMatchObject({
@@ -272,7 +274,7 @@ describe('TaskGroupService', () => {
         });
       });
 
-      it("gives each of a group's active members a copy", async () => {
+      it("gives each of a group's members a copy, less a holder of a role with Tasks off", async () => {
         await createForEveryone({ audience_group_id: 'grp-1' });
 
         expect(mockTaskRepo.createGroup).toHaveBeenCalledWith(
@@ -281,6 +283,18 @@ describe('TaskGroupService', () => {
             target_id: 'grp-1',
             target_name: 'Fall 2026',
             assignee_ids: ['user-2'],
+          }),
+        );
+      });
+
+      it('gives the Alumni role a task that names it', async () => {
+        await createForEveryone({ audience_role_id: BASE_ROLE.alumni });
+
+        expect(mockTaskRepo.createGroup).toHaveBeenCalledWith(
+          expect.objectContaining({
+            audience: 'role',
+            target_id: BASE_ROLE.alumni,
+            assignee_ids: ['alum-1'],
           }),
         );
       });
@@ -307,11 +321,6 @@ describe('TaskGroupService', () => {
           'an empty group',
           { audience_group_id: 'grp-empty' },
           'Nobody is in that class or major yet',
-        ],
-        [
-          'the Alumni role',
-          { audience_role_id: 'role-alumni' },
-          "Alumni don't get chapter tasks",
         ],
         [
           'a role of another chapter',
@@ -366,13 +375,23 @@ describe('TaskGroupService', () => {
         );
       });
 
+      it('gives an alum named beside others a copy', async () => {
+        await forPeople(['user-1', 'alum-1']);
+
+        expect(mockTaskRepo.createGroup).toHaveBeenCalledWith(
+          expect.objectContaining({
+            audience: 'people',
+            assignee_ids: ['user-1', 'alum-1'],
+          }),
+        );
+      });
+
       it.each([
-        ['an alum', ['user-1', 'alum-1']],
         ['someone outside the chapter', ['user-1', 'stranger']],
-        ['only an alum', ['alum-1']],
+        ['only someone outside it', ['stranger']],
       ])('refuses a list with %s', async (_label, ids) => {
         await expect(forPeople(ids)).rejects.toThrow(
-          'Everyone you pick must be an active member of the chapter',
+          'Everyone you pick must be a member of the chapter',
         );
         expect(mockTaskRepo.createGroup).not.toHaveBeenCalled();
       });
@@ -942,7 +961,7 @@ describe('TaskGroupService', () => {
   });
 
   describe('addToGroup (#5905)', () => {
-    const member = (userId: string, roleIds: string[] = ['role-1']) =>
+    const member = (userId: string, roleIds: string[] = [BASE_ROLE.actives]) =>
       memberFixture({ ...baseMember, user_id: userId, role_ids: roleIds });
     const copyOf = (assigneeId: string, over: Partial<Task> = {}): Task => ({
       ...baseTask,
@@ -967,9 +986,9 @@ describe('TaskGroupService', () => {
         member('user-1'),
         member('user-2'),
         member('user-3'),
-        member('alum-1', ['role-alumni']),
+        member('alum-1', [BASE_ROLE.alumni]),
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
+      mockRbac.inclusions.mockResolvedValue(chapterInclusions());
       mockTaskRepo.findById.mockResolvedValue(copyOf('user-1'));
       mockTaskRepo.findGroups.mockResolvedValue([group]);
     });
@@ -1124,15 +1143,26 @@ describe('TaskGroupService', () => {
       );
     });
 
-    it.each([
-      ['an alum', ['user-3', 'alum-1']],
-      ['someone outside the chapter', ['stranger']],
-    ])('refuses a list with %s, writing nothing', async (_label, ids) => {
-      await expect(
-        taskGroups.addToGroup('copy-user-1', 'ch-1', 'admin-1', ids),
-      ).rejects.toThrow(
-        'Everyone you pick must be an active member of the chapter',
+    it('gives an alum named a copy, as naming them on a new task does', async () => {
+      mockTaskRepo.findGroupCopies.mockResolvedValue([copyOf('user-1')]);
+
+      await taskGroups.addToGroup('copy-user-1', 'ch-1', 'admin-1', ['alum-1']);
+
+      expect(mockTaskRepo.addGroupCopies).toHaveBeenCalledWith(
+        'ch-1',
+        'group-1',
+        'copy-user-1',
+        ['alum-1'],
       );
+    });
+
+    it('refuses a list with someone outside the chapter, writing nothing', async () => {
+      await expect(
+        taskGroups.addToGroup('copy-user-1', 'ch-1', 'admin-1', [
+          'user-3',
+          'stranger',
+        ]),
+      ).rejects.toThrow('Everyone you pick must be a member of the chapter');
       expect(mockTaskRepo.addGroupCopies).not.toHaveBeenCalled();
     });
 

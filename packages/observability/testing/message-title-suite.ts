@@ -23,7 +23,7 @@ export type SentEvent = {
 };
 
 /** What a spec needs from one client built from an app's options. */
-export interface TitleClient {
+interface TitleClient {
   /**
    * The shape the apps' stall reporters send: `captureMessage` at `error`
    * with the report's fingerprint and tags, and the synthetic error

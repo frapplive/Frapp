@@ -187,7 +187,7 @@ const NOTIFIED_FAILURES: ReadonlySet<MeetingDraftFailure> = new Set([
  * answers a job they started, so it has no switch. NORMAL, so quiet hours
  * hold. It opens the minutes, as "Minutes posted" does.
  */
-export function draftFinishedNotification(
+function draftFinishedNotification(
   meeting: Pick<Meeting, 'id' | 'event_id' | 'event_name'>,
   outcome: 'drafted' | 'stopped',
 ): NotifyPayload {

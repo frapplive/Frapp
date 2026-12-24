@@ -340,11 +340,6 @@ interface FailedReplyHold {
  */
 const failedReplyHold = new Map<string, FailedReplyHold>();
 
-/** Test seam: drops held metadata for failed thread replies. */
-export function resetFailedReplyHoldForTests(): void {
-  failedReplyHold.clear();
-}
-
 export interface SendThreadReplyArgs {
   channelId: string;
   rootId: string;

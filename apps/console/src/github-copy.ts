@@ -43,7 +43,7 @@ const DELIVERY_DAYS = 7;
  * delivery of a burst at once, the rest together when it ends. CI sends ~30 check deliveries for one push, and each
  * read was a write and an announce that made every open page and the saved state read the database again.
  */
-export const DETAILS_EVERY_MS = 15_000;
+const DETAILS_EVERY_MS = 15_000;
 /** `github_sync.last_delivery_at` is written at most this often (#7776): every delivery queued on that one row in a CI burst. */
 const DELIVERY_NOTED_EVERY = "30 seconds";
 /**

@@ -183,7 +183,7 @@ export function CitationMarker({
  * and when it is from. What kind of source it is goes in its accessible
  * name, so a long thread stays short.
  */
-export function SourceChip({
+function SourceChip({
   number,
   source,
   row = false,

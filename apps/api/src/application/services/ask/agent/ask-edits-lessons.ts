@@ -92,6 +92,7 @@ export const FIELD_LABEL: Readonly<Record<string, string>> = {
   optional_user_ids: 'who is invited',
   excluded_user_ids: 'who is invited',
   others_invited: 'who is invited',
+  no_base_role: 'who is invited',
   assignee_ids: 'who it is for',
   audience: 'who it is for',
   audience_role_id: 'who it is for',

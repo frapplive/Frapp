@@ -6,6 +6,18 @@ import {
 import { NewEventSuggestionKind } from './ai-suggestion-new-event-kind';
 import type { EventService } from './event.service';
 import type { EventTypeService } from './event-type.service';
+import type { RbacService } from './rbac.service';
+import { memberAttendance } from './event-role-targeting';
+import type { Event } from '#domain/entities/event.entity';
+import {
+  eventInclusions,
+  LEFT_OUT_OF_EVENTS,
+} from '#test/helpers/event-audience.fixture';
+import {
+  baseEvent,
+  createEventServiceFixture,
+} from '#test/helpers/event-service.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const OFFICER = '22222222-2222-4222-8222-222222222222';
@@ -33,6 +45,7 @@ function build(
     kind: new NewEventSuggestionKind(
       events as unknown as EventService,
       eventTypes as unknown as EventTypeService,
+      { inclusions: jest.fn() } as unknown as RbacService,
     ),
     events,
   };
@@ -241,6 +254,78 @@ describe('NewEventSuggestionKind', () => {
       >;
       expect(sent.is_mandatory).toBe(true);
       expect(sent).not.toHaveProperty('required_role_ids');
+    });
+  });
+
+  // Every suggestion that makes an event (Frapp Intelligence, a chat message,
+  // a meeting's plans) makes it here, through the real event service.
+  describe('whom an event for everyone leaves out (#8816)', () => {
+    const JAMIE = '66666666-6666-4666-8666-666666666666';
+
+    async function made(payload: Record<string, unknown>): Promise<Event> {
+      const { service, mockEventRepo, mockMemberRepo, mockRbacService } =
+        await createEventServiceFixture();
+      mockMemberRepo.findByChapter.mockResolvedValue([{ user_id: JAMIE }]);
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbacService.inclusions.mockResolvedValue(eventInclusions());
+      mockEventRepo.create.mockImplementation(async (row) =>
+        Promise.resolve({ ...baseEvent, ...row }),
+      );
+      const kind = new NewEventSuggestionKind(
+        service,
+        { list: async () => Promise.resolve([]) } as never,
+        mockRbacService as never,
+      );
+      await kind.commit({
+        chapterId: CHAPTER,
+        userId: OFFICER,
+        payload: proposal({ is_mandatory: true, point_value: 5, ...payload }),
+      });
+      const [[row]] = mockEventRepo.create.mock.calls;
+      return { ...baseEvent, ...row };
+    }
+
+    it.each([
+      ['a card with no invite list', {}],
+      [
+        'a card whose list is everyone',
+        { attendance: { everyone: 'required', roles: {}, people: {} } },
+      ],
+    ])('leaves them out of the event %s makes', async (_card, payload) => {
+      const event = await made(payload);
+      for (const [, roleIds] of LEFT_OUT_OF_EVENTS) {
+        expect(memberAttendance(event, roleIds, 'user-1')).toBe('not_invited');
+      }
+      expect(memberAttendance(event, [BASE_ROLE.actives], 'user-1')).toBe(
+        'required',
+      );
+    });
+
+    it('makes the event for someone the card names', async () => {
+      const event = await made({
+        attendance: {
+          everyone: 'optional',
+          roles: {},
+          people: { [JAMIE]: 'required' },
+        },
+      });
+      for (const [, roleIds] of LEFT_OUT_OF_EVENTS) {
+        expect(memberAttendance(event, roleIds, JAMIE)).toBe('required');
+      }
+    });
+
+    it('keeps an invitation to a role everyone leaves out, though it matches everyone', () => {
+      const ALUMNI = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+      const attendance = {
+        everyone: 'optional',
+        off: [ALUMNI],
+        roles: { [ALUMNI]: 'optional' },
+        people: {},
+      };
+      const { kind } = build();
+      expect(kind.normalizeProposal(proposal({ attendance }))).toMatchObject({
+        attendance,
+      });
     });
   });
 

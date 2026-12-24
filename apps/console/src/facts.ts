@@ -363,7 +363,7 @@ export function standingOf(record: StandingRecord): PlanStanding {
   return { kind: "waits" };
 }
 
-export const WAITS: PlanStanding = { kind: "waits" };
+const WAITS: PlanStanding = { kind: "waits" };
 
 /** True when the plan waits on a person: nobody has said yes, or the yes has to be given again. */
 export const waitsForYes = (standing: PlanStanding | null | undefined) => (standing ?? WAITS).kind === "waits";
@@ -767,7 +767,7 @@ export const QUEUE_TILE_WORD: Record<QueueTile, string> = {
 export const STUCK_TILES: readonly QueueTile[] = ["not_picked_up", "no_activity", "did_not_check_in"];
 
 /** What a stuck tile offers. Nudge is step 2 of #7353. */
-export type TileAction = "release";
+type TileAction = "release";
 
 /** What `queueTileOf` reads of a start that holds a slot. */
 export interface TileFacts {
@@ -1059,7 +1059,7 @@ export function accountFlag(account: Omit<AccountFacts, "limitUntil">): AccountF
 export const outOfUsage = (account: Pick<AccountFacts, "limitUntil">, now: Date) => account.limitUntil !== null && account.limitUntil.getTime() > now.getTime();
 
 /** Near full: the account's own usage meter, read lately, says its 5-hour or weekly window is nearly used up, and that has not reset (#7467, meter.ts). */
-export const meterFull = (account: Pick<AccountFacts, "meterFullUntil">, now: Date) => account.meterFullUntil != null && account.meterFullUntil.getTime() > now.getTime();
+const meterFull = (account: Pick<AccountFacts, "meterFullUntil">, now: Date) => account.meterFullUntil != null && account.meterFullUntil.getTime() > now.getTime();
 
 /** No new agent goes to the account: someone said it is at its limit, or its own meter says it is near full. */
 export const startsHeld = (account: Pick<AccountFacts, "limitUntil" | "meterFullUntil">, now: Date) => outOfUsage(account, now) || meterFull(account, now);

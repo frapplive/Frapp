@@ -1,4 +1,4 @@
-import { chatPushPreview } from './chat-push-preview';
+import { chatPushPreview, withMentionsRead } from './chat-push-preview';
 
 const TOKEN =
   'https://app.frapp.live/activity?task=0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
@@ -23,6 +23,49 @@ describe('chatPushPreview', () => {
     expect(
       chatPushPreview({ content: '', forwarded_from: { content: TOKEN } }),
     ).toBe('Forwarded: a task');
+  });
+});
+
+describe('chatPushPreview for a reader who may see the event (#8816)', () => {
+  const seen = '0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
+  const other = '11111111-2222-4333-8444-555555555555';
+  const at = (id: string) => `https://app.frapp.live/events?event=${id}`;
+  const line = '"#1 Chapter" — Nov 9, 2026, 8:00 PM UTC';
+  const events = new Map([[seen, { name: '#1 Chapter', line }]]);
+
+  it('names it inside other words, and only it', () => {
+    expect(
+      chatPushPreview(
+        { content: `bring snacks to ${at(seen)}, not ${at(other)}` },
+        { events },
+      ),
+    ).toBe('bring snacks to #1 Chapter, not an event');
+  });
+
+  it("says the event's line when the mention is the whole message", () => {
+    expect(chatPushPreview({ content: ` ${at(seen)} ` }, { events })).toBe(
+      line,
+    );
+    expect(chatPushPreview({ content: at(other) }, { events })).toBe(
+      'an event',
+    );
+  });
+
+  it('reads a forward’s copy the same way, and a withheld one not at all', () => {
+    const row = { content: '', forwarded_from: { content: at(seen) } };
+    expect(chatPushPreview(row, { events })).toBe(`Forwarded: ${line}`);
+    expect(chatPushPreview(row, { events, withholdForwarded: true })).toBe(
+      'Forwarded a message',
+    );
+  });
+
+  it('never names a task that shares its id with an event', () => {
+    expect(
+      withMentionsRead(
+        `do https://app.frapp.live/activity?task=${seen}`,
+        events,
+      ),
+    ).toBe('do a task');
   });
 });
 

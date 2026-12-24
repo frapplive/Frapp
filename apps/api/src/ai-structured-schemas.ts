@@ -53,7 +53,7 @@ export const AI_STRUCTURED_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
 };
 
 /** The schema exactly as the Anthropic adapter sends it (`ai-gateway` → adapter). */
-export function providerSchemaOf(schema: z.ZodType): Record<string, unknown> {
+function providerSchemaOf(schema: z.ZodType): Record<string, unknown> {
   return toProviderSchema(z.toJSONSchema(schema));
 }
 

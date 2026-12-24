@@ -18,7 +18,10 @@ import {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { chunkIds } from '#domain/utils/chunk-ids';
-import { eventRequiresAnyone } from '@repo/validation';
+import {
+  eventRequiresAnyone,
+  type EventAttendanceStatus,
+} from '@repo/validation';
 import type { Task, TaskSeries } from '#domain/entities';
 import type {
   IScheduledJobsRepository,
@@ -68,6 +71,8 @@ interface EventCandidateRow {
   required_role_ids: string[] | null;
   required_user_ids?: string[];
   others_invited: boolean | null;
+  no_base_role?: EventAttendanceStatus | null;
+  base_role_ids?: string[] | null;
 }
 
 interface PollCandidateRow {
@@ -129,13 +134,13 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited',
+            'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited, no_base_role, base_role_ids',
             withCount ? { count: 'exact' } : undefined,
           )
           .gte('end_time', endedAfter.toISOString())
           .lte('end_time', endedBefore.toISOString())
           .or(
-            'is_mandatory.eq.true,required_role_ids.not.is.null,required_user_ids.neq.{}',
+            'is_mandatory.eq.true,required_role_ids.not.is.null,required_user_ids.neq.{},no_base_role.eq.required',
           )
           // Nobody is held to an event that takes no attendance: one on the
           // calendar only, or one whose time isn't set (#6098).
@@ -179,13 +184,13 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('events')
           .select(
-            'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited',
+            'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited, no_base_role, base_role_ids, unheld_role_ids',
             withCount ? { count: 'exact' } : undefined,
           )
           .gt('start_time', startAfter.toISOString())
           .lte('start_time', startOnOrBefore.toISOString())
           .or(
-            'is_mandatory.eq.true,required_role_ids.not.is.null,required_user_ids.neq.{}',
+            'is_mandatory.eq.true,required_role_ids.not.is.null,required_user_ids.neq.{},no_base_role.eq.required',
           )
           // "Starts in 30 minutes" only means something with a real start
           // time: a dated event's start is a midnight bound (#6098).

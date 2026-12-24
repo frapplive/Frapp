@@ -434,7 +434,7 @@ async function writeDesk(deskId: string): Promise<void> {
  * (`useViewerUserId`), never the sign-in's auth uid, which is another id:
  * a line queued under one is never read under the other.
  */
-export function noteDeskId(userId: string, meetingId: string): string {
+function noteDeskId(userId: string, meetingId: string): string {
   return `${userId} ${meetingId}`;
 }
 

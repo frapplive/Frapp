@@ -46,7 +46,7 @@ export interface ReactorTab {
   rows: ReactorRow[];
 }
 
-export interface ReactorRow {
+interface ReactorRow {
   userId: string;
   /** The emoji this member reacted with, in chip order (All lists several). */
   emojis: string[];
@@ -95,7 +95,7 @@ function viewerFirst(userIds: string[], viewerId: string | null): string[] {
 }
 
 /** How many names a reaction's hover line lists before "and N others". */
-export const REACTED_BY_NAMED_MAX = 12;
+const REACTED_BY_NAMED_MAX = 12;
 
 /**
  * The line a reaction chip shows on hover and keyboard focus on web and the

@@ -68,16 +68,13 @@ export function eventPagePhase(
 export interface EventInviteCandidate {
   user_id: string;
   role_ids?: readonly string[] | null;
-  /** An alumnus is held to an event only when one of their roles is named. */
-  is_alumni?: boolean | null;
 }
 
 /**
  * The members an event invites (required or optional by the role rule,
- * `eventAttendanceFor`), in the order given, with the server's alumni rule
- * (`holdsTo` in the API's attendance service): an alumnus counts only when a
- * role of theirs is set apart, since the event's default doesn't reach them
- * (they can't check in, and the sweep never marks them). The page's Who's
+ * `eventAttendanceFor`), in the order given, less whoever it shows but holds
+ * to nothing (`held`: they can't check in, and the sweep never marks them),
+ * as the API's roster counts them (`AttendanceMarkService`). The page's Who's
  * coming list and headcount, and the roster's rows, read this one list, so
  * "15 people" on the page and the roster under it never disagree.
  */
@@ -91,8 +88,7 @@ export function eventInvitees<T extends EventInviteCandidate>(
       member.role_ids ?? [],
       member.user_id,
     );
-    if (attendance.status === "not_invited") return false;
-    return attendance.byRole || member.is_alumni !== true;
+    return attendance.status !== "not_invited" && attendance.held;
   });
 }
 

@@ -42,11 +42,19 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
 }));
+// The roles and roster Everyone is counted from (#8816).
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: [] }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMembers: () => ({ data: [], isError: false }),
+}));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
   useWhoChoices: () => ({
     choices: [{ kind: "role", id: "r1", name: "Treasurer" }],
-    memberCount: 48,
     nameOf: () => "Treasurer",
     loading: false,
     failed: false,

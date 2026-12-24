@@ -1,8 +1,9 @@
 import type { Event } from '../entities/event.entity';
 import { isSameMeetingKind, nextMeetingOf } from './next-meeting';
 
-const audience = (event: Event) =>
-  `${(event.required_role_ids ?? []).join(',')}|${String(event.others_invited)}`;
+/** Stands in for `audienceCarries`, which the minutes' context tests. */
+const audience = (source: Event, target: Event) =>
+  source.others_invited === target.others_invited;
 
 const event = (id: string, over: Partial<Event> = {}): Event =>
   ({

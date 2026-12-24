@@ -38,7 +38,7 @@ export function currentCorpusFingerprint(): string {
  * that introduced it and the one Supabase's hybrid search uses; it keeps the
  * top of one list from drowning out a passage both lists agree on.
  */
-export const RRF_K = 60;
+const RRF_K = 60;
 
 /**
  * Reciprocal rank fusion: a passage's score is the sum, over the lists it
@@ -58,7 +58,7 @@ export function reciprocalRankFusion(
 }
 
 /** Minutes lose half their recency bonus every half a year. */
-export const CORPUS_DECAY_HALF_LIFE_DAYS = 180;
+const CORPUS_DECAY_HALF_LIFE_DAYS = 180;
 
 /**
  * The recency weight of a source that decays: 1 when new, falling toward 0.5

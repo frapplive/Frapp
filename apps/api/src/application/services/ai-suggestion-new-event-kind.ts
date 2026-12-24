@@ -31,6 +31,7 @@ import type {
 } from './ai-suggestion-kinds';
 import { EventService } from './event.service';
 import { EventTypeService } from './event-type.service';
+import { RbacService } from './rbac.service';
 import { validTimeZone } from '#domain/utils/zoned-time';
 import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
@@ -164,14 +165,27 @@ function attendanceOrNull(value: unknown): EventAttendanceDraft | null {
   const raw = value as Record<string, unknown>;
   const everyone = statusOrNull(raw.everyone);
   if (!everyone) return null;
+  // Roles invited though everyone leaves them out (#8816): each keeps its
+  // answer even when it matches everyone's.
+  const off = Array.isArray(raw.off)
+    ? raw.off
+        .slice(0, ATTENDANCE_ENTRIES_MAX)
+        .filter((id): id is string => typeof id === 'string' && UUID.test(id))
+        .map((id) => id.toLowerCase())
+    : [];
   const roles: Record<string, EventAttendanceStatus> = {};
   if (raw.roles && typeof raw.roles === 'object' && !Array.isArray(raw.roles)) {
     for (const [key, status] of Object.entries(
       raw.roles as Record<string, unknown>,
     ).slice(0, ATTENDANCE_ENTRIES_MAX)) {
       const read = statusOrNull(status);
-      if (read && read !== everyone && ATTENDANCE_KEY.test(key)) {
-        roles[key.toLowerCase()] = read;
+      const id = key.toLowerCase();
+      if (
+        read &&
+        (read !== everyone || off.includes(id)) &&
+        ATTENDANCE_KEY.test(key)
+      ) {
+        roles[id] = read;
       }
     }
   }
@@ -189,11 +203,14 @@ function attendanceOrNull(value: unknown): EventAttendanceDraft | null {
       if (read && PERSON_KEY.test(key)) people[key.toLowerCase()] = read;
     }
   }
+  const draft: EventAttendanceDraft = {
+    everyone,
+    ...(off.length > 0 ? { off } : {}),
+    roles,
+    people,
+  };
   // On the calendar only (#6099): nobody attends, so only Not invited holds.
-  if (raw.calendarOnly === true) {
-    return attendanceOnCalendarOnly({ everyone, roles, people });
-  }
-  return { everyone, roles, people };
+  return raw.calendarOnly === true ? attendanceOnCalendarOnly(draft) : draft;
 }
 
 function idOrNull(value: unknown): string | null {
@@ -331,6 +348,8 @@ export const NEW_EVENT_CHANGE_FIELDS: ChangeFieldSpec = {
   // Whether a member holding none of those roles is invited: "only these
   // roles" and "everyone, these roles required" list the same ids.
   others_invited: 'boolean',
+  // Members with no base role, when an officer set them apart (#8816).
+  no_base_role: 'text',
 };
 
 function lengthMinutes(start: string, end: string): number | null {
@@ -359,6 +378,7 @@ export function newEventChangeView(payload: AiSuggestionPayload): ChangeView {
       optional_user_ids: wire.optional_user_ids,
       excluded_user_ids: wire.excluded_user_ids,
       others_invited: wire.others_invited,
+      no_base_role: null,
     };
   }
   return {
@@ -377,6 +397,7 @@ export function newEventChangeView(payload: AiSuggestionPayload): ChangeView {
           ? payload.others_invited
           : null,
     }),
+    no_base_role: null,
   };
 }
 
@@ -386,8 +407,15 @@ function idsOrNull(value: unknown): string[] | null {
     : null;
 }
 
-/** An event as saved, as the change log's fields. */
-export function savedEventChangeView(event: Event): ChangeView {
+/**
+ * An event as saved, as the change log's fields. `off` is the roles every
+ * event for everyone leaves out (#8816): the server did that, and so it did
+ * members with no base role, so neither reads as the member narrowing it.
+ */
+export function savedEventChangeView(
+  event: Event,
+  off: readonly string[] = [],
+): ChangeView {
   return {
     name: event.name,
     description: event.description,
@@ -406,11 +434,16 @@ export function savedEventChangeView(event: Event): ChangeView {
     calendar_only: event.calendar_only,
     required_role_ids: event.required_role_ids,
     optional_role_ids: event.optional_role_ids,
-    excluded_role_ids: event.excluded_role_ids,
+    excluded_role_ids:
+      event.excluded_role_ids?.filter((id) => !off.includes(id)) ?? null,
     required_user_ids: event.required_user_ids ?? [],
     optional_user_ids: event.optional_user_ids ?? [],
     excluded_user_ids: event.excluded_user_ids ?? [],
     others_invited: eventOthersInvited(event),
+    no_base_role:
+      event.no_base_role === 'not_invited'
+        ? null
+        : (event.no_base_role ?? null),
   };
 }
 
@@ -444,13 +477,19 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
     fields: NEW_EVENT_CHANGE_FIELDS,
     view: newEventChangeView,
     madeInForm: (payload) => madeEventIdOf(payload) !== null,
-    readSaved: async ({ chapterId, resultId }) =>
-      savedEventChangeView(await this.events.findById(resultId, chapterId)),
+    readSaved: async ({ chapterId, resultId }) => {
+      const [event, inclusions] = await Promise.all([
+        this.events.findById(resultId, chapterId),
+        this.rbac.inclusions(chapterId),
+      ]);
+      return savedEventChangeView(event, inclusions.offRoleIds('events'));
+    },
   };
 
   constructor(
     private readonly events: EventService,
     private readonly eventTypes: EventTypeService,
+    private readonly rbac: RbacService,
   ) {}
 
   describeBatch(count: number): string {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_BASE_ROLE_ENTRY } from "./role-inclusion";
 import {
   attendanceEntryName,
   attendanceFieldsOf,
@@ -13,6 +14,7 @@ import {
   attendanceChoices,
   attendanceOfRole,
   attendanceRows,
+  attendanceSetApart,
   describeAttendance,
   eventAttendanceFor,
   eventLimitsAudience,
@@ -24,6 +26,10 @@ import {
   everyoneAnswer,
   roleAnswer,
   withEveryoneAnswer,
+  attendanceOffEntries,
+  eventSetsRolesApart,
+  withAttendanceOff,
+  withEveryone,
   withRoleAnswer,
   withPerson,
   personAnswerChoices,
@@ -35,10 +41,12 @@ describe("eventAttendanceFor", () => {
     expect(eventAttendanceFor({ is_mandatory: true }, ["r"])).toEqual({
       status: "required",
       byRole: false,
+      held: true,
     });
     expect(eventAttendanceFor({ is_mandatory: false }, [])).toEqual({
       status: "optional",
       byRole: false,
+      held: true,
     });
   });
 
@@ -64,10 +72,12 @@ describe("eventAttendanceFor", () => {
     expect(eventAttendanceFor(event, ["new"])).toEqual({
       status: "not_invited",
       byRole: true,
+      held: true,
     });
     expect(eventAttendanceFor(event, ["alumni"])).toEqual({
       status: "not_invited",
       byRole: false,
+      held: true,
     });
   });
 
@@ -182,6 +192,28 @@ describe("describeAttendance", () => {
         name,
       ),
     ).toBe("A, B +1 required, New Members not invited, everyone else optional");
+  });
+
+  // Whoever everyone leaves out is named only once invited (#8816).
+  it.each([
+    [{}, "Optional for everyone"],
+    [{ a: "optional" }, "Optional for everyone and A"],
+    [{ exec: "required" }, "Executive Board required, everyone else optional"],
+    [
+      { exec: "required", a: "optional" },
+      "Executive Board required, everyone else and A optional",
+    ],
+  ] as const)("names a role invited beside everyone: %o", (roles, line) => {
+    expect(
+      describeAttendance(
+        {
+          everyone: "optional",
+          off: ["a", "b"],
+          roles: { a: "not_invited", b: "not_invited", ...roles },
+        },
+        name,
+      ),
+    ).toBe(line);
   });
 
   it("says nobody else is invited for an invite-only audience", () => {
@@ -579,6 +611,7 @@ describe("people one by one (#6304)", () => {
     expect(eventAttendanceFor(event, ["cabinet"], "alex")).toEqual({
       status: "required",
       byRole: true,
+      held: true,
     });
     expect(eventAttendanceFor(event, ["cabinet"], "kim").status).toBe(
       "optional",
@@ -717,5 +750,240 @@ describe("peopleForCreate (#6304)", () => {
     expect(peopleForCreate(attendanceToWire(emptyAttendanceDraft()))).toEqual(
       {},
     );
+  });
+});
+
+describe("whom Everyone leaves out (#8816)", () => {
+  const roles = [
+    { id: "actives", system_key: "MEMBER" },
+    { id: "grads", system_key: "ALUMNI", included_in_events: false },
+    { id: "abroad", included_in_events: false },
+    { id: "cabinet" },
+  ];
+  const off = attendanceOffEntries(roles);
+  /** A new event for everyone as the API stores it. */
+  const stored = {
+    is_mandatory: true,
+    others_invited: true,
+    excluded_role_ids: ["grads", "abroad"],
+    no_base_role: "not_invited",
+    base_role_ids: ["actives", "grads"],
+    unheld_role_ids: [],
+  };
+
+  it("reads who is left out off the event alone", () => {
+    const status = (held: string[]) =>
+      eventAttendanceFor(stored, held, null).status;
+    expect(status(["actives"])).toBe("required");
+    expect(status(["grads"])).toBe("not_invited");
+    expect(status(["actives", "abroad"])).toBe("not_invited");
+    expect(status(["cabinet"])).toBe("not_invited");
+    expect(status([])).toBe("not_invited");
+    expect(eventLimitsAudience(stored)).toBe(true);
+  });
+
+  it("reaches them when the event names their role or them", () => {
+    const named = {
+      ...stored,
+      required_role_ids: ["cabinet"],
+      optional_user_ids: ["sam"],
+    };
+    expect(eventAttendanceFor(named, ["grads", "cabinet"], null).status).toBe(
+      "required",
+    );
+    expect(eventAttendanceFor(named, ["cabinet"], null).status).toBe(
+      "required",
+    );
+    expect(eventAttendanceFor(named, ["grads"], "sam").status).toBe("optional");
+  });
+
+  it("shows an older event to Alumni and holds them to nothing", () => {
+    const older = {
+      is_mandatory: true,
+      others_invited: true,
+      unheld_role_ids: ["grads"],
+    };
+    expect(eventAttendanceFor(older, ["grads"], null)).toEqual({
+      status: "optional",
+      byRole: false,
+      held: false,
+    });
+    // With another role that isn't named, too; and named, they are held.
+    expect(eventAttendanceFor(older, ["grads", "cabinet"], null).held).toBe(
+      false,
+    );
+    expect(
+      eventAttendanceFor(
+        { ...older, required_role_ids: ["cabinet"] },
+        ["grads", "cabinet"],
+        null,
+      ),
+    ).toEqual({ status: "required", byRole: true, held: true });
+    // No base role asks nothing new of an older event.
+    expect(eventAttendanceFor(older, [], null).status).toBe("required");
+    expect(eventLimitsAudience(older)).toBe(false);
+  });
+
+  it("starts a new event with them not invited", () => {
+    const draft = emptyAttendanceDraft(off);
+    expect(draft.roles).toEqual({
+      grads: "not_invited",
+      abroad: "not_invited",
+      "no-base-role": "not_invited",
+    });
+    expect(attendanceToWire(draft)).toEqual({
+      is_mandatory: false,
+      others_invited: true,
+      required_role_ids: [],
+      optional_role_ids: [],
+      excluded_role_ids: ["grads", "abroad"],
+      required_user_ids: [],
+      optional_user_ids: [],
+      excluded_user_ids: [],
+      no_base_role: "not_invited",
+    });
+    expect(describeAttendance(draft, (id) => id)).toBe("Optional for everyone");
+  });
+
+  it("sends an invitation that matches everyone's answer", () => {
+    let draft = withRole(emptyAttendanceDraft(off), "grads", "optional");
+    draft = withRole(draft, NO_BASE_ROLE_ENTRY, "optional");
+    const wire = attendanceToWire(draft);
+    expect(wire.optional_role_ids).toEqual(["grads"]);
+    expect(wire.excluded_role_ids).toEqual(["abroad"]);
+    expect(wire.no_base_role).toBe("optional");
+    expect(
+      describeAttendance(draft, (id) => (id === "grads" ? "Alumni" : id)),
+    ).toBe("Optional for everyone, Alumni +1");
+    // Required for everyone leaves them optional, and back again.
+    const required = withEveryone(draft, "required");
+    expect(required.roles.grads).toBe("optional");
+    expect(withEveryone(required, "optional").roles.grads).toBe("optional");
+    // Taken off again, they are left out rather than following everyone.
+    expect(withRole(draft, "grads", null).roles.grads).toBe("not_invited");
+  });
+
+  it("drops them while only some are invited, and leaves them out again after", () => {
+    const draft = emptyAttendanceDraft(off);
+    const narrowed = withEveryone(draft, "not_invited");
+    expect(narrowed.roles).toEqual({});
+    expect(attendanceInvitesNobody(attendanceToWire(narrowed))).toBe(true);
+    expect(withEveryone(narrowed, "optional").roles).toEqual(draft.roles);
+  });
+
+  it("keeps an invitation on the calendar only", () => {
+    const draft = withEveryoneAnswer(
+      withRole(emptyAttendanceDraft(off), "grads", "required"),
+      "calendar_only",
+    );
+    const wire = attendanceToWire(draft);
+    expect(wire.optional_role_ids).toEqual(["grads"]);
+    expect(wire.excluded_role_ids).toEqual(["abroad"]);
+    const back = attendanceFromEvent(
+      { ...wire, calendar_only: true, base_role_ids: ["actives"] },
+      off,
+    );
+    expect(attendanceToWire(back)).toEqual(wire);
+  });
+
+  it("keeps someone invited by name on the calendar only, since Everyone may leave them out", () => {
+    const draft = withEveryoneAnswer(
+      withPerson(
+        withPerson(emptyAttendanceDraft(off), "alex", "required"),
+        "sam",
+        "not_invited",
+      ),
+      "calendar_only",
+    );
+    const wire = attendanceToWire(draft);
+    expect(wire).toMatchObject({
+      required_user_ids: [],
+      optional_user_ids: ["alex"],
+      excluded_user_ids: ["sam"],
+    });
+    const event = { ...wire, calendar_only: true, base_role_ids: ["actives"] };
+    expect(eventAttendanceFor(event, ["grads"], "alex").status).toBe(
+      "optional",
+    );
+    expect(attendanceToWire(attendanceFromEvent(event, off))).toEqual(wire);
+    expect(
+      describeAttendance(
+        withPerson(draft, "sam", null),
+        () => undefined,
+        () => "Alex Kim",
+      ),
+    ).toBe("On the calendar only for everyone and Alex Kim");
+  });
+
+  it("reads a stored event back, keeping an invitation", () => {
+    const event = {
+      ...stored,
+      is_mandatory: false,
+      optional_role_ids: ["grads"],
+      excluded_role_ids: ["abroad"],
+    };
+    const draft = attendanceFromEvent(event, off);
+    expect(draft.roles).toEqual({
+      grads: "optional",
+      abroad: "not_invited",
+      "no-base-role": "not_invited",
+    });
+    expect(draft.off).toEqual(off);
+  });
+
+  it("leaves an older event for everyone alone", () => {
+    const older = { others_invited: true, unheld_role_ids: ["grads"] };
+    const draft = attendanceFromEvent(older, off);
+    expect(draft.roles).toEqual({});
+    expect(draft.off).toBeUndefined();
+    expect(attendanceToWire(draft).no_base_role).toBeUndefined();
+  });
+
+  it("follows the switches while the form is open, keeping what was picked", () => {
+    const picked = withRole(emptyAttendanceDraft(off), "grads", "required");
+    const later = withAttendanceOff(picked, ["grads", "cabinet"]);
+    expect(later.roles).toEqual({
+      grads: "required",
+      cabinet: "not_invited",
+    });
+  });
+
+  it("doesn't call an ordinary event set apart", () => {
+    expect(eventSetsRolesApart(stored)).toBe(true);
+    expect(eventSetsRolesApart(stored, off)).toBe(false);
+    expect(
+      eventSetsRolesApart({ ...stored, optional_role_ids: ["grads"] }, off),
+    ).toBe(true);
+  });
+});
+
+describe("attendanceSetApart (#8816)", () => {
+  const off = ["grads", "abroad", NO_BASE_ROLE_ENTRY];
+
+  it("drops whom Everyone leaves out anyway", () => {
+    const draft = emptyAttendanceDraft(off);
+    expect(attendanceSetApart(draft)).toEqual({
+      ...draft,
+      off: undefined,
+      roles: {},
+    });
+  });
+
+  it("keeps one invited anyway, and says it was", () => {
+    const draft = withRole(emptyAttendanceDraft(off), "grads", "optional");
+    const apart = attendanceSetApart(draft);
+    expect(apart.off).toEqual(["grads"]);
+    expect(apart.roles).toEqual({ grads: "optional" });
+    // The form that opens it leaves out whom the switches say then.
+    expect(withAttendanceOff(apart, off).roles).toEqual({
+      grads: "optional",
+      abroad: "not_invited",
+      [NO_BASE_ROLE_ENTRY]: "not_invited",
+    });
+  });
+
+  it("keeps a role left out by hand", () => {
+    const draft = withRole(emptyAttendanceDraft(off), "exec", "not_invited");
+    expect(attendanceSetApart(draft).roles).toEqual({ exec: "not_invited" });
   });
 });

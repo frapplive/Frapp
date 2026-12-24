@@ -62,9 +62,9 @@ export const DEFAULT_USE: Readonly<Record<PaceKind, Expected>> = {
 /** How many finished starts of a kind its learned figure needs before it replaces the default. */
 export const LEARN_LEAST = 5;
 /** How far back the history is read to learn the figures. */
-export const LEARN_DAYS = 7;
+const LEARN_DAYS = 7;
 /** A learned figure is worked out again this often: the history moves slowly. */
-export const LEARN_EVERY_MS = 10 * 60_000;
+const LEARN_EVERY_MS = 10 * 60_000;
 /** A running start is given at least this long still to run: one past its kind's usual length is not about to stop using. */
 const LEAST_LEFT_MINUTES = 10;
 /** A start still running is taken to have at least this share of its kind's usual run left: past it, it is still working. */

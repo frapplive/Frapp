@@ -111,7 +111,7 @@ function constsOf(source: ts.SourceFile): Consts {
 }
 
 /** Whether an expression is fixed wording written in code. */
-export function isFixed(
+function isFixed(
   node: ts.Node | undefined,
   consts: Consts = new Map(),
   seen: Set<string> = new Set(),
@@ -234,7 +234,7 @@ function valueOf(property: NamedProperty): ts.Node {
 }
 
 /** Every file under `dir` the scan reads: source, not specs. */
-export function sourceFiles(dir: string): string[] {
+function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);

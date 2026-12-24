@@ -65,7 +65,7 @@ function subscribe(listener: () => void) {
  * by every message of the burst, so it stays down when the burst grows or
  * one of its messages is deleted.
  */
-export function retirePhotoBurstOffer(burst: PhotoBurst): void {
+function retirePhotoBurstOffer(burst: PhotoBurst): void {
   for (const id of burst.messageIds) retired.add(id);
   version += 1;
   for (const listener of listeners) listener();
@@ -99,7 +99,7 @@ export function forgetAlbumForBurst(key: string): void {
   madeFor.delete(key);
 }
 
-export function usePhotoBurstOffer({
+function usePhotoBurstOffer({
   channelId,
   messages,
   viewerId,

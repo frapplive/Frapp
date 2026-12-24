@@ -53,7 +53,7 @@ export function keepTokenForReturn(key: string, token: string | null) {
 }
 
 /** The token a sign-in left aside, taken once. */
-export function takeKeptToken(key: string): string | null {
+function takeKeptToken(key: string): string | null {
   try {
     const token = window.sessionStorage.getItem(key);
     window.sessionStorage.removeItem(key);

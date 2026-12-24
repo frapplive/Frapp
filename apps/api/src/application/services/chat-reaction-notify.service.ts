@@ -34,6 +34,7 @@ import { readShownNicknames } from './shown-nicknames';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
+import { ChatEventNamesService } from './chat-event-names.service';
 import { chatPushPreview, chatPushThreadId } from './chat-push-preview';
 import { NotificationService } from './notification.service';
 import { resolveLevel } from './push-rules';
@@ -121,6 +122,7 @@ export class ChatReactionNotifyService {
     private readonly memberRepo: IMemberRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly chatBlocks: ChatBlockService,
+    private readonly eventNames: ChatEventNamesService,
     private readonly notifications: NotificationService,
   ) {}
 
@@ -224,7 +226,10 @@ export class ChatReactionNotifyService {
     emoji: string | null,
     authorBlocks: readonly string[],
   ): Promise<void> {
-    const [reactorName] = await this.namesOf(chapterId, [reactorId]);
+    const [[reactorName], events] = await Promise.all([
+      this.namesOf(chapterId, [reactorId]),
+      this.eventNames.forMember([message], chapterId, authorId),
+    ]);
     const target = message.thread_root_id
       ? {
           screen: 'chat',
@@ -243,6 +248,7 @@ export class ChatReactionNotifyService {
         body: chatPushPreview(message, {
           withholdForwarded:
             !!originalAuthor && authorBlocks.includes(originalAuthor),
+          events,
         }),
         category: REACTION_NOTIFICATION_CATEGORY,
         priority: 'NORMAL',

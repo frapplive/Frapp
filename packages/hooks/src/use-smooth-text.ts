@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from "react";
 export const MIN_CHARS_PER_SECOND = 90;
 
 /** The share of the waiting text revealed per 16ms frame. */
-export const CATCH_UP_PER_FRAME = 0.18;
+const CATCH_UP_PER_FRAME = 0.18;
 
 /**
  * At most this often the shown text changes, in milliseconds. Each change
  * re-parses the preview's Markdown, so drawing every 60 or 120 Hz frame would
  * make the parse, not the pacing, what a slow phone notices.
  */
-export const REVEAL_EVERY_MS = 33;
+const REVEAL_EVERY_MS = 33;
 
 /**
  * How many characters of `target` to show after `elapsedMs`, from `shown`.

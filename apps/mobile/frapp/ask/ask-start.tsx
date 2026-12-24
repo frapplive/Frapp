@@ -17,7 +17,7 @@ import { AskQuestionBubble } from "./ask-answer";
  * under the member's eyes. No paragraph about how it works (Paul,
  * 2026-11-17).
  */
-export function AskGreeting({
+function AskGreeting({
   displayName,
   hidden = false,
 }: {

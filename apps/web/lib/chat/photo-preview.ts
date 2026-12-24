@@ -81,7 +81,7 @@ export async function describeChatPhoto(
   }
 }
 
-export function fitted(
+function fitted(
   width: number,
   height: number,
   edge: number,

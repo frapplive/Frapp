@@ -40,10 +40,7 @@ export const SIGNUP_ACTION_TYPE = 'signup';
 /** The longest slot id a card may carry. Clients make 8-character ids. */
 const SLOT_ID_MAX_LENGTH = 32;
 
-/** A headcount's format and two slots, shared with the clients. */
-export { SIGNUP_HEADCOUNT_FORMAT };
-
-export interface SignupSlot {
+interface SignupSlot {
   id: string;
   label: string;
   /** How many members the slot holds, or `null` for no limit. */

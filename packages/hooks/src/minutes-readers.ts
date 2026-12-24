@@ -33,10 +33,10 @@ import {
  */
 
 export type MinutesReadersDto = components["schemas"]["MinutesReadersDto"];
-export type MinutesReaderGroup = components["schemas"]["MinutesReaderGroupDto"];
+type MinutesReaderGroup = components["schemas"]["MinutesReaderGroupDto"];
 
 /** How one group reads in the Readers list. */
-export type MinutesReaderRowKind =
+type MinutesReaderRowKind =
   /** On the folder's list: ticked; changed from the folder. */
   | "folder"
   /** Kept on the folder for the caller's rank: ticked, fixed. */
@@ -195,7 +195,7 @@ const readersKey = (chapterId: string | null | undefined, id: string) =>
   ["minutes-readers", chapterId, id] as const;
 
 /** `GET /v1/meetings/:id/readers`. */
-export function useMinutesReaders(
+function useMinutesReaders(
   meetingId: string | null | undefined,
   options?: { enabled?: boolean },
 ) {

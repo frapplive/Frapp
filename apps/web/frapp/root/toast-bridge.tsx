@@ -19,9 +19,6 @@ export { toastLine };
  * nothing. This reads the same store and shows each new toast through the
  * new tree's own `toast`: one line, a title and its description joined. One
  * that says something failed (`destructive`) is an error toast (#8544).
- *
- * A toast's action (an Undo element built for today's look) is not carried
- * over; none of the plumbing the new tree opens sends one.
  */
 export function ToastBridge() {
   const { toasts } = useToast();

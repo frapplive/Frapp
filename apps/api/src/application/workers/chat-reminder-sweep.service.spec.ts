@@ -7,6 +7,13 @@ import {
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
+import {
+  SPRING_LINE,
+  SPRING_TOKEN,
+  buildEventNames,
+  spring,
+} from '#test/helpers/chat-event-names.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-11-14T12:00:00.000Z');
@@ -44,7 +51,10 @@ const reminder = (
   ...overrides,
 });
 
-function build(due: StoredChatMessageReminder[] = [reminder()]) {
+function build(
+  due: StoredChatMessageReminder[] = [reminder()],
+  eventNames = buildEventNames().eventNames,
+) {
   const reminderRepo = {
     upsert: jest.fn(),
     delete: jest.fn(),
@@ -62,6 +72,7 @@ function build(due: StoredChatMessageReminder[] = [reminder()]) {
     reminderRepo,
     channelAccess as never,
     chatBlocks as never,
+    eventNames,
     notificationService as never,
     workDue(),
   );
@@ -102,6 +113,35 @@ describe('ChatReminderSweepService', () => {
         },
         chatMessageId: 'msg-1',
       },
+    );
+  });
+
+  it.each([
+    ['names an event that invites its member', BASE_ROLE.actives, SPRING_LINE],
+    [
+      'says "an event" of one that leaves them out',
+      BASE_ROLE.alumni,
+      'an event',
+    ],
+  ])('%s', async (_label, role, body) => {
+    const { sweep, notificationService } = build(
+      [reminder({ message: message({ content: SPRING_TOKEN }) })],
+      buildEventNames({ events: [spring()], roles: [role] }).eventNames,
+    );
+    await sweep.sweep(NOW);
+    expect(notificationService.notifyUser.mock.calls[0][2].body).toBe(body);
+  });
+
+  it('still pushes, with "an event", when the events can’t be read', async () => {
+    const events = buildEventNames({ roles: [BASE_ROLE.actives] });
+    events.eventRepo.findByIds.mockRejectedValue(new Error('down'));
+    const { sweep, notificationService } = build(
+      [reminder({ message: message({ content: SPRING_TOKEN }) })],
+      events.eventNames,
+    );
+    expect(await sweep.sweep(NOW)).toEqual({ fired: 1, pushed: 1 });
+    expect(notificationService.notifyUser.mock.calls[0][2].body).toBe(
+      'an event',
     );
   });
 

@@ -35,6 +35,12 @@ export interface CreateTaskInput {
   /** With `audience`: only those holding a role in this tier (#5473). */
   audience_tier_id?: string | null;
   /**
+   * With `audience` for the whole chapter: roles it leaves out whose holders
+   * get a copy too, and whether members with no base role do (#8816).
+   */
+  audience_also_role_ids?: string[] | null;
+  audience_also_no_base_role?: boolean | null;
+  /**
    * The tier, role or group the task is from (#5473), `tier:<id>`,
    * `role:<id>` or `group:<id>`; the creator must be in it.
    */
