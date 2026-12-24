@@ -36,6 +36,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - Android's predictive back animation is off (`predictiveBackGestureEnabled: false`, Expo's default): the back gesture works, but the preview of the screen underneath doesn't draw.
 
 ## Launch
+- The screens before the app and the app take each other's place in a fade; neither slides in over the other.
 - The jump to the last channel happens once per app process and only at launch: a list that answers late, or a member who has already left chat home, gets no jump, and a notification tap that launched the app wins.
 - The jump lands rather than slides, and chat home holds its list behind the skeleton while the jump may still happen, so the list never flashes first.
 - A push for a channel while a channel is open replaces it instead of stacking a second, so back still reaches chat home. Over a thread it is pushed, so back returns to the thread, then its channel.
