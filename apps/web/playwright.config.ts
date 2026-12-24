@@ -9,8 +9,8 @@ const isCi = Boolean(process.env.CI);
  * credentials available. These placeholders let Next.js finish its boot
  * handshake (the shape is a valid HTTP URL and a well-formed JWT-ish string) so
  * pages render and can be measured. `SUPABASE_AUTH_BYPASS` tells the proxy
- * (`apps/web/proxy.ts`) to skip auth redirects entirely, so protected routes
- * render their actual content instead of redirecting to `/sign-in`. Real
+ * (`apps/web/proxy.ts`) to skip auth redirects entirely; a page that needs a
+ * session still leaves for `/sign-in` in the browser (`signInFirst`). Real
  * deployments always provide the production values via Vercel + Infisical and
  * never set the bypass flag.
  */

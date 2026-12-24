@@ -7,8 +7,8 @@ import { InterestFormPage } from "@/frapp/recruitment/public/interest-form-page"
 /**
  * A chapter's interest form in the new look (3G9, #7422), served at
  * `/f/<slug>`. `?src=` carries the QR
- * code's source label. Signed out: `/f` is not one of `proxy.ts`'s gated
- * prefixes.
+ * code's source label. It opens signed out
+ * (`lib/auth/open-pages.ts`).
  */
 function InterestFormRoute() {
   const params = useParams<{ slug: string }>();
