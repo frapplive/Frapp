@@ -31,6 +31,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ### What goes
 
+- Their asks to join a council are deleted.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
   - their own study timer sessions, and the study hours they were set to owe

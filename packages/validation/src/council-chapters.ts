@@ -49,7 +49,7 @@ export type CouncilLinkSide = (typeof COUNCIL_LINK_SIDES)[number];
  * accept any chapter at its school that asks; the map only decides which
  * chapters it's offered and which councils a chapter is offered.
  */
-export const COUNCIL_LINK_OFFERS: Readonly<
+const COUNCIL_LINK_OFFERS: Readonly<
   Record<CouncilType, readonly string[] | null>
 > = {
   ifc: ["ifc", "colony"],
