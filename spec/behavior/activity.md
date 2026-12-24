@@ -16,8 +16,8 @@ The Activity page is gone: since 2026-12-17 its addresses open Calendar's Tasks 
 - The row offers no Check in, because taking attendance is the organizer's job (Paul, 2026-12-21).
 
 ## Needs you
-- `GET /v1/activity/needs-you` serves what chat asks, the council invites waiting on the chapter, and the running vote on bids while the member has names in it to answer (#7674). Tasks are left out, because both apps already hold them.
-- A council's invite shows only to members who can answer it (`chapter-config:manage`), since it is the chapter's to answer. It has no Hide, so it stays until someone joins or declines. A council pending approval's doesn't show.
+- `GET /v1/activity/needs-you` serves what chat asks, the council invites waiting on the chapter, the requests waiting on a council, and the running vote on bids while the member has names in it to answer (#7674). Tasks are left out, because both apps already hold them.
+- A council's invite shows only to members who can answer it (`chapter-config:manage`), since it is the chapter's to answer. It has no Hide, so it stays until someone joins or declines. A council pending approval's doesn't show. In a council, a chapter's request to join shows the same way to members with `council:chapters_manage`. Either row opens the question itself, and Not now leaves it waiting.
 - The apps add a council event that asks for a role nobody fills, from the events they already hold, for members who can choose someone ([`council-events.md` § In a chapter](council-events.md#in-a-chapter)). It has no Hide either, and leaves when the role is filled or the event is over.
 - A card with no closing time asks for 14 days. Nothing ends such a card, so every old poll a member skipped would stay for good.
 - Hide is a snooze of 90 days. The card stays open in its channel, so hiding answers nothing. The vote has no Hide: it leaves once the member has answered or voting closes.

@@ -339,8 +339,15 @@ create unique index council_chapters_live_pair
   - `council_id` is a council;
   - `chapter_id` is a chapter;
   - the two share an active `school_chapters` row for the same school.
+- **Asking takes a school email** _(Paul, 2026-12-23, #8916)._ An officer who asks their council to take the chapter in first confirms their own address at that school, with the same code as [§ 2.2](#22-school-membership) (`POST /v1/chapter/affiliations/councils` answers 403 until they have). The council sees that address, their name and their office. Answering an invite needs no school email, and neither does anything in chapter setup.
 - **Suspending and ending.** Only the council can suspend a link, for example over standing. Either side can end it.
 - **A council sees nothing of a chapter until the link is `accepted`.** "Nothing" means no interest, no announcement path, and no listing beyond what the chapter's public school listing shows.
+
+**Telling the other side** _(built, #8916)_. Every officer who can answer an invite or a request gets a notification and an email when it is made, and again 3 and 10 days on while it waits. It also stays in their Needs you ([`activity.md` § Needs you](../behavior/activity.md#needs-you)) until someone answers; it never expires.
+- Whoever asked hears the answer, either way. Cancelling tells nobody.
+- An invite from a council that isn't approved yet waits, and goes out when the council is approved.
+- What is owed sits on the link's own row (`notice_due_at`, `notice_sent`, `notice_attempts`), set by a trigger, so a link that changes owes only what its new state calls for. The API sends right after the step, and a sweep every 10 minutes sends what is still due.
+- One home: `apps/api/src/application/services/affiliation/` holds linking a school, confirming a school email, invites, requests and their notices.
 
 **A chapter may sit in more than one council**, for example a Panhellenic chapter at a campus that also has a multicultural council. Each council still sees only its own registrations ([§ 2.5](#25-pnms-and-interest)).
 
