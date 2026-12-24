@@ -45,7 +45,6 @@ export const COUNCIL_FORM_WORDS = {
   notCounted: "The count didn't load",
   removeCode: "Remove code",
   removeCodeTitle: (place: string) => `Remove ${place}?`,
-  removeCodeLine: "Its printed QR codes still open the form.",
   // Stopping it
   stop: "Stop sign-ups",
   start: "Take sign-ups",
@@ -54,7 +53,7 @@ export const COUNCIL_FORM_WORDS = {
   replaceLine: "Every printed QR code and shared link stops working.",
   // Where it stands
   stopped: "Sign-ups are stopped",
-  waiting: "Opens once Frapp approves the council",
+  waiting: "Waiting for Frapp to approve the council",
   noSeason: "No season is open",
   noChapters: "No chapters on it yet",
   failed: {

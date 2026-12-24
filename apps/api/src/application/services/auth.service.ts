@@ -1,28 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   DISPLAY_NAME_MAX_LENGTH,
+  isApplePrivateRelay,
+  isPlaceholderEmail,
   namePartsTooLong,
   PLACEHOLDER_DISPLAY_NAME,
+  PLACEHOLDER_EMAIL_HOST,
 } from '@repo/validation';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 
-const PLACEHOLDER_EMAIL_HOST = 'users.invalid';
-const APPLE_PRIVATE_RELAY_HOST = 'privaterelay.appleid.com';
-
 function stringField(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-function isPlaceholderAuthEmail(email: string): boolean {
-  return email.split('@')[1]?.toLowerCase() === PLACEHOLDER_EMAIL_HOST;
-}
-
-function isApplePrivateRelayEmail(email: string): boolean {
-  return email.split('@')[1]?.toLowerCase() === APPLE_PRIVATE_RELAY_HOST;
 }
 
 /**
@@ -45,11 +37,9 @@ function emailForSync(supabaseAuthId: string, email: string): string {
  */
 function shouldAdoptSyncedEmail(current: string, incoming: string): boolean {
   if (current === incoming) return false;
-  if (isPlaceholderAuthEmail(incoming)) return false;
-  if (isPlaceholderAuthEmail(current)) return true;
-  return (
-    isApplePrivateRelayEmail(current) && !isApplePrivateRelayEmail(incoming)
-  );
+  if (isPlaceholderEmail(incoming)) return false;
+  if (isPlaceholderEmail(current)) return true;
+  return isApplePrivateRelay(current) && !isApplePrivateRelay(incoming);
 }
 
 function displayNameFromMetadata(
@@ -113,7 +103,7 @@ function unclampedDisplayName(
 ): string {
   const fromMeta = displayNameFromMetadata(metadata);
   if (fromMeta) return fromMeta;
-  if (isPlaceholderAuthEmail(email) || isApplePrivateRelayEmail(email)) {
+  if (isPlaceholderEmail(email) || isApplePrivateRelay(email)) {
     return PLACEHOLDER_DISPLAY_NAME;
   }
   const local = email.split('@')[0] ?? '';

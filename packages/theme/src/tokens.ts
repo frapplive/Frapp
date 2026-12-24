@@ -701,12 +701,15 @@ export const size = {
   timeColumn: 72,
   /**
    * The Directory's columns on a wide list (Paul picked columns, 12-17):
-   * the office, the pledge class (an alumnus's city), and the graduation
-   * year. The name takes what's left.
+   * the office, the pledge class, and the graduation year. The name takes
+   * what's left. Alumni have the year, their city, company and email (#8922).
    */
   officeColumn: 208,
   classColumn: 144,
   yearColumn: 96,
+  cityColumn: 120,
+  companyColumn: 160,
+  emailColumn: 208,
   /** The event type's colour down an event row's edge, and a month chip's. */
   rail: 3,
   /** One day of web's Month (R2Month), at its shortest. */
@@ -1380,6 +1383,11 @@ export const timing = {
    * box, and Send with it, once its screen has gone (#8182).
    */
   pickHeldAfterLeaving: 60_000,
+  /**
+   * How long a council's check-in code stays good for someone who scanned it
+   * and went to sign in: a little short of the server's ten minutes (#8909).
+   */
+  scanKept: 480_000,
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**

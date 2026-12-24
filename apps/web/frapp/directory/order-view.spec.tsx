@@ -64,6 +64,7 @@ function row(userId: string, name: string, rank: number | null): DirectoryRow {
     name,
     line: null,
     columns: { office: null, className: null, year: null },
+    emailLocked: false,
     missingBase: false,
     lineReady: true,
     pending: false,

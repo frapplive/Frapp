@@ -109,7 +109,7 @@ export const COUNCIL_REVIEW_WORDS = {
   signIn: "Sign in",
   signInLine: "Sign in to review this council.",
   goneTitle: "This link doesn't work any more",
-  goneLine: "The newest email about this council has the one that does.",
+  goneLine: "Open the newest email about this council.",
   ownTitle: "You're in this council",
   ownLine: "Someone outside it has to approve it.",
   failed: "Couldn't save your answer.",

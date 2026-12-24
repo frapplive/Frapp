@@ -57,6 +57,7 @@ import { errorToast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { eventFullPagePath } from "./event-menu";
 import { EventPage } from "./event-page";
+import { CouncilVisitPage } from "./council-visit-page";
 import { MeetingMinutesPage } from "./meeting-minutes-page";
 import { MinutesPartPage } from "./minutes-part";
 
@@ -71,7 +72,8 @@ import { MinutesPartPage } from "./minutes-part";
  * page with `&full=1`), New event (`?new=1`, with `&day=` for its
  * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
  * #7003, Tasks #7004). New event or New task with `&suggestion=<id>` is
- * This time last year's Add to calendar or Create task (#7811).
+ * This time last year's Add to calendar or Create task (#7811). A council's
+ * event (`?council=<id>`, #8909) opens beside the list too.
  */
 export function EventsPlace() {
   const router = useRouter();
@@ -140,6 +142,13 @@ export function EventsPlace() {
       );
     }
     if (page) return page;
+  }
+  const visitId = params.get(WEB_ADDRESS_PARAMS.events.council);
+  if (visitId) {
+    return beside(
+      { kind: "council", id: visitId },
+      <CouncilVisitPage key={visitId} eventId={visitId} narrow={narrow} />,
+    );
   }
   const openWho = params.get(WEB_ADDRESS_PARAMS.events.who) !== null;
   // `&full=1` is the task on its own page (#8003, the panel's expand).

@@ -99,6 +99,12 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'What a "Withdraw or delete my info" link is for (#5977); the single-purpose emailed token is the credential, and it answers only the chapter\'s name.',
   'PublicInterestFormController.withdraw':
     'Withdraws from a chapter or deletes the recruitment information (#5977); the single-purpose emailed token is the credential, spent by the call.',
+  'CouncilScreenController.get':
+    "A council event's code on the big screen (#8909), opened from a link on a slide on whatever computer is presenting; the unguessable key names one event, and it answers the event's name, the code while check-in is open, and which chapters are here.",
+  'CouncilCheckInController.start':
+    "A scan at a council event (#8909), before anyone signs in; the signed code is the credential, checked in the service, and it answers a ten-minute pass and the event's chapters by name.",
+  'CouncilCheckInController.typed':
+    'The short form at a council event for someone not on Frapp (#8909); the pass a scanned code turned into is the credential, and it adds one name to the sign-in sheet.',
   'WaitlistController.join':
     "Puts a chapter's address on the marketing site's waitlist (#7520), from frapp.live with no account; it answers the same way, as fast, whether or not the address was on the list, and only a new address is mailed.",
   'WaitlistController.saveDetails':
@@ -114,6 +120,12 @@ const USER_ROUTES: Record<string, string> = {
   'AnalyticsController.getIdentity':
     'Analytics identity for the caller; a chapter is optional (OptionalChapterId).',
   'AnalyticsController.track': 'Events the caller sends about themselves.',
+  'UserController.sendAlumniEmailCode':
+    "Emails a code to the caller's own second address (#8922); it stores nothing on the account.",
+  'UserController.confirmAlumniEmail':
+    "Stores that address on the caller's own account once its code matches (#8922).",
+  'UserController.removeAlumniEmail':
+    "Clears the caller's own second address (#8922).",
   'MemberDeviceController.list':
     "The caller's own signed-in devices (#6564); the SQL reads only their own Auth sessions.",
   'MemberDeviceController.signOut':
@@ -131,6 +143,8 @@ const USER_ROUTES: Record<string, string> = {
     'Approves a council or asks it for more (#8756); the same token is the credential, and decide_council_review refuses someone in the council and records who answered.',
   'SchoolPagesController.mine':
     "What councils share with the caller's own address (#8827), read by the address Auth verified for this sign-in; someone at a school belongs to no council.",
+  'CouncilCheckInController.mine':
+    "Checks the caller in at a council event (#8909); a scan names no chapter, so the service finds the caller's own among the event's, and the pass from the scanned code is the credential.",
   'ChapterController.listForCurrentUser': "The caller's own chapters.",
   'ChapterController.activate':
     'Activates a chapter the caller is creating; the service checks ownership.',

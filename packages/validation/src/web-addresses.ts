@@ -1,5 +1,6 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
 import {
+  COUNCIL_VISIT_PARAM,
   DOCUMENT_LINK_PARAM,
   EVENT_LINK_PARAM,
   MEETING_MINUTES_PARAM,
@@ -90,6 +91,9 @@ export const WEB_ADDRESS_PARAMS = {
     // A task's page on its own, not beside Calendar's list (#8003):
     // `?task=<id>&full=1`.
     full: "full",
+    // An event of the chapter's council, beside Calendar's list (#8909):
+    // `?council=<id>`.
+    council: COUNCIL_VISIT_PARAM,
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
@@ -112,6 +116,15 @@ export const WEB_ADDRESS_PARAMS = {
     chapter: "chapter",
     season: "season",
     form: "form",
+  },
+  // A council's Calendar (#8909): an event in the page's place, one
+  // chapter's people beside it, and the event's Edit (`edit=1`). Its event is
+  // not `event`, which opens beside a chapter's Calendar
+  // (`place-address.ts` goes by the name).
+  councilEvents: {
+    event: "council-event",
+    chapter: "chapter",
+    edit: "edit",
   },
   // Photos (#6263): the album open in place of the grid, and its Add photos
   // view in the album's panel (`panel=add`, `DOCKED_PANELS.photos`).
@@ -314,6 +327,40 @@ const COUNCIL_RECRUITMENT_SCREENS: readonly FrappAddress[] = [
   },
 ];
 
+/** A council's event as one of its chapters sees it (#8909). */
+const COUNCIL_VISIT_SCREEN: FrappAddress = {
+  when: [P.events.council],
+  pathname: "/chapter-council-event",
+  params: { [P.events.council]: "event" },
+  implied: [P.events.view, P.events.whose, P.events.day],
+};
+
+/**
+ * A council's event, one chapter at it and its Edit (#8909), which only the
+ * new look has.
+ */
+const COUNCIL_EVENT_SCREENS: readonly FrappAddress[] = [
+  {
+    when: [P.councilEvents.event, P.councilEvents.edit],
+    pathname: "/council-event-new",
+    params: { [P.councilEvents.event]: "event" },
+    implied: [P.councilEvents.edit],
+  },
+  {
+    when: [P.councilEvents.event, P.councilEvents.chapter],
+    pathname: "/council-event-chapter",
+    params: {
+      [P.councilEvents.event]: "event",
+      [P.councilEvents.chapter]: "chapter",
+    },
+  },
+  {
+    when: [P.councilEvents.event],
+    pathname: "/council-event",
+    params: { [P.councilEvents.event]: "event" },
+  },
+];
+
 /**
  * A conversation's new-look screens (#6851, #6979), for `/chat` and
  * `/messages` alike: a thread pushed on its own, or the conversation, going
@@ -444,6 +491,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.events.duplicate,
       P.events.meeting,
       P.events.suggestion,
+      P.events.council,
     ],
     // A suggestion is opened from Calendar's Tasks, where the phone hands
     // the form what it holds; a link names only the web's (#7811).
@@ -452,6 +500,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         "This time last year's forms open from Calendar's Tasks, which lists the suggestion (#7811)",
     },
     frapp: [
+      COUNCIL_VISIT_SCREEN,
       // A part of posted minutes with no event, and the minutes themselves,
       // on their own screen (#7809).
       {
@@ -501,6 +550,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       },
     ],
     phone: [
+      COUNCIL_VISIT_SCREEN,
       {
         when: [P.events.event],
         pathname: "/event-details",
@@ -769,6 +819,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   { path: "/backwork/upload", params: [], phone: null },
   { path: "/affiliations", params: [], phone: null },
   { path: "/chapters", params: [], phone: null },
+  {
+    path: "/council-events",
+    params: Object.values(P.councilEvents),
+    ids: [P.councilEvents.event, P.councilEvents.chapter],
+    frapp: COUNCIL_EVENT_SCREENS,
+    phone: [...COUNCIL_EVENT_SCREENS, { pathname: "/council-calendar" }],
+  },
   {
     path: "/recruitment",
     params: Object.values(P.councilRecruitment),

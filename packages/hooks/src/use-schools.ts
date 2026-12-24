@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { SCHOOL_SEARCH_MIN_LENGTH } from "@repo/validation";
-import { errorCopy } from "./error-copy";
+import { errorCopy, sentRefusalOf } from "./error-copy";
 import { useFrappClient } from "./use-frapp-client";
 
 /** A school as search and the caller's own list show it (#5929). */
@@ -137,16 +137,5 @@ export function useConfirmSchoolVerification() {
  * `fallback` for what that map leaves to the screen.
  */
 export function schoolStepErrorCopy(error: unknown, fallback: string): string {
-  if (error && typeof error === "object") {
-    const { code, message } = error as { code?: unknown; message?: unknown };
-    if (
-      typeof code === "string" &&
-      code.startsWith("school.") &&
-      typeof message === "string" &&
-      message.trim()
-    ) {
-      return message;
-    }
-  }
-  return errorCopy(error, fallback);
+  return sentRefusalOf(error, "school.") ?? errorCopy(error, fallback);
 }

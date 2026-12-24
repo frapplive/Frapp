@@ -143,7 +143,6 @@ export function SchoolSection() {
         open={stop.asking}
         onOpenChange={(open) => !open && stop.cancel()}
         title={stop.title}
-        line={WORDS.stopLine}
         busy={stop.pending}
         actions={
           <>

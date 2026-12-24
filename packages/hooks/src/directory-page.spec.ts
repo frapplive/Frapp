@@ -269,6 +269,15 @@ describe("memberFacts", () => {
     expect(facts.map((f) => f.key)).toEqual(["company", "city", "email"]);
   });
 
+  it("says an address is hidden by Apple, and leaves out a stand-in (#8922)", () => {
+    const of = (email: string) =>
+      memberFacts({ member: { email }, className: null, classWord: "Line" });
+    expect(of("k7q2@privaterelay.appleid.com")).toEqual([
+      { key: "emailHidden", label: "Email", value: "Hidden by Apple" },
+    ]);
+    expect(of("abc@users.invalid")).toEqual([]);
+  });
+
   it("keeps the raw number to call or text", () => {
     const phone = memberFacts({
       member: { phone: "+15185550142" },
@@ -282,7 +291,12 @@ describe("memberFacts", () => {
 });
 
 describe("directoryHeader (#7898 row 13)", () => {
-  const base = { canInvite: true, canGiveRole: true, hasMyLink: true };
+  const base = {
+    canInvite: true,
+    canGiveRole: true,
+    canCopyEmails: false,
+    hasMyLink: true,
+  };
   it("keeps Invite as the one button on Actives", () => {
     expect(directoryHeader({ ...base, list: "actives" })).toEqual({
       button: "invite",
@@ -302,12 +316,23 @@ describe("directoryHeader (#7898 row 13)", () => {
       lone: null,
     });
   });
+  it("leads Alumni with Copy emails for the exec board, Invite still in ... (#8922)", () => {
+    const exec = { ...base, canCopyEmails: true };
+    expect(directoryHeader({ ...exec, list: "alumni" })).toEqual({
+      button: "copyEmails",
+      more: ["myLink", "giveRoleToSeveral", "invite"],
+      lone: null,
+    });
+    expect(directoryHeader({ ...exec, list: "actives" }).button).toBe("invite");
+    expect(directoryHeader({ ...exec, list: "invited" }).button).toBeNull();
+  });
   it("draws a one-item ... as that item's icon button", () => {
     expect(
       directoryHeader({
         list: "actives",
         canInvite: false,
         canGiveRole: false,
+        canCopyEmails: false,
         hasMyLink: true,
       }),
     ).toEqual({ button: null, more: [], lone: "myLink" });
@@ -316,6 +341,7 @@ describe("directoryHeader (#7898 row 13)", () => {
         list: "alumni",
         canInvite: false,
         canGiveRole: false,
+        canCopyEmails: false,
         hasMyLink: false,
       }),
     ).toEqual({ button: null, more: [], lone: null });

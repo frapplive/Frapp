@@ -4,7 +4,6 @@ import { useIsFocused, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   ACCOUNT_PAGE_WORDS,
-  isApplePrivateRelay,
   joinFirstName,
   SIGN_IN_WORDS,
   useCurrentUser,
@@ -15,6 +14,7 @@ import {
   useStartStepReached,
 } from "@repo/hooks";
 import {
+  isApplePrivateRelay,
   JOIN_WORDS,
   SHELL_WORDS,
   START_COUNCIL_ENTRY,
