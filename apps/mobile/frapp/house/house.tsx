@@ -228,7 +228,7 @@ function Still({
     >
       {dark ? null : (
         <Image
-          source={houseStill(inside)}
+          source={houseStill(box ?? window, inside)}
           style={stillPlace(box ?? window, lot, inside)}
           fadeDuration={0}
         />
