@@ -1,1 +1,1 @@
-On Android, photos you pick for a chat message no longer go missing.
+On Android, photos you pick for a chat message arrive more reliably.
