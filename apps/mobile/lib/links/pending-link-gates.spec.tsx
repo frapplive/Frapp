@@ -118,12 +118,17 @@ describe("a link opened while signed out (#4767, #6050)", () => {
     act(() => tree.unmount());
   });
 
-  it("keeps nothing for the app opened from its icon", () => {
-    const tree = drawApp("/chat");
-    expect(redirectTarget(tree)).toBe("/sign-in");
-    expect(peekPendingLink()).toBeNull();
-    act(() => tree.unmount());
-  });
+  // A phone's first draw is at "/", before the redirect to Chat has landed. Kept
+  // as a link, it opened the app twice over, and on the list (#8984).
+  it.each(["/", "/chat"])(
+    "keeps nothing for the app opened from its icon, at %s",
+    (pathname) => {
+      const tree = drawApp(pathname);
+      expect(redirectTarget(tree)).toBe("/sign-in");
+      expect(peekPendingLink()).toBeNull();
+      act(() => tree.unmount());
+    },
+  );
 
   it("isn't replaced by sign-in, should this layout outlive the way there", () => {
     const tree = drawApp("/event", { id: "event-1" });
