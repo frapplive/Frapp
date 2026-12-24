@@ -11,12 +11,22 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - Every chapter carries its own terms from the moment it starts: `billing_start`, its `founding_number` and the date it is active until, `current_period_end`. Stripe holds that date and Frapp keeps a copy (Paul, 2026-12-23): credit moves it out, and nothing else in Frapp decides it. No switch in the code decides billing for every chapter at once, and who gets updates first (the beta ring) has nothing to do with it.
 - The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
 - The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
-- A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council's own price isn't built yet (#8877).
+- The App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up.
 - Before the first paid invoice, or a public pricing page, Vercel moves to its paid plan: the free plan is for non-commercial use only. That purchase is Paul's.
 - Every chapter that isn't `on_us` has a real Stripe subscription from the start, with no card, active until its date (Paul, 2026-12-23). With a card, Stripe charges on that date. With none it pauses, and no bill builds up.
 - Credit moves the subscription's date, whether the chapter has paid yet or not. Stripe takes a date up to two years from today, and refuses to move one that is paused.
 - Members never see Stripe's word for free days, `trialing`. It is stored as `active`: every gate and every shipped app reads that as "everything works".
-- Not built yet (#8877): a council's own price and free months.
+- Not built yet (#8877): free months.
+
+## What a council pays
+
+Paul's picks of 2026-12-23 (#8877). The price is in [`positioning.md` § Paid tier](../product/positioning.md#paid-tier-frapp-pro).
+
+- A council that runs recruitment is on Frapp Council. One that doesn't is on Frapp Pro, at a chapter's price.
+- Its 30 days start when Frapp approves it, not when it signs up, so the wait costs it none of them. The first council, at RPI, is free through August 31, 2027.
+- It uses up no founding number.
+- When it isn't paying it is chat only too, as below. Its recruitment, events and school page can be read and not changed. Its approval and its chapters stay open, so a chapter is never left waiting on it.
+- Its Treasurer or VP Finance can see and pay for the plan, and hears about it first.
 
 ## When a chapter isn't paying
 

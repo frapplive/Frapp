@@ -28,7 +28,6 @@ import { PermissionsGuard } from '../guards/permissions.guard';
 import { clientAddress } from '../guards/custom-throttler.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
-import { FreeTier } from '../decorators/subscription.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   CurrentChapterId,
@@ -241,7 +240,6 @@ export class InterestFormController {
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @TenantKinds('council')
-@FreeTier()
 @Controller('council/recruitment/form')
 export class CouncilFormController {
   constructor(private readonly forms: InterestFormService) {}

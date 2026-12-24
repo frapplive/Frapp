@@ -136,7 +136,8 @@ export const PLAN_BILLING_WORDS = {
   contactValue: (name: string, role: string) => `${name} · ${role}`,
   more: "More",
   modules: (count: number) => `${count} modules`,
-  closeBefore: "To close the chapter for good, write to",
+  closeBefore: (council: boolean) =>
+    `To close the ${council ? "council" : "chapter"} for good, write to`,
   /** The phone's one row in place of every Stripe control. */
   manageOnWebMeta: "Plan changes are made on the web dashboard.",
 } as const;
@@ -313,7 +314,9 @@ export function planLines(
       name:
         terms.billing_start === "founding" && terms.founding_number
           ? PLAN_BILLING_WORDS.founding(terms.founding_number)
-          : PLAN_BILLING_WORDS.firstDays,
+          : terms.billing_start === "council"
+            ? BILLING_PLANS[plan].name
+            : PLAN_BILLING_WORDS.firstDays,
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
@@ -647,6 +650,7 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
         subscription_status?: unknown;
         chat_only?: boolean;
         chat_only_since?: string | null;
+        kind?: string;
       }
     | undefined;
   const status = isSubscriptionStatus(data?.subscription_status)
@@ -695,6 +699,8 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
     chapterName: data?.name ?? null,
+    /** Its plan has no table of modules: those are a chapter's. */
+    council: data?.kind === "council",
     name: lines?.name ?? planName(status, planOf(terms)),
     meta: lines ? lines.meta : subscriptionStatusLabel(shownStatus),
     contact: contact

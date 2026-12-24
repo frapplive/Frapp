@@ -210,9 +210,9 @@ export type SettingEntry = {
   /**
    * A council has it too, in the new Settings on web (3H step 3, #7695):
    * the few Chapter settings a council's routes serve, its name, logo and
-   * accent (`PATCH /v1/chapters/current` and the logo routes), its Logs and
-   * its Roles. Every other Chapter setting reads the chapter's config,
-   * semesters, billing or pledge classes, which a council is refused, so a
+   * accent (`PATCH /v1/chapters/current` and the logo routes), its plan, its
+   * Logs and its Roles. Every other Chapter setting reads the chapter's config,
+   * semesters or pledge classes, which a council is refused, so a
    * council's list leaves it out (`settingsPagesFor`).
    */
   council?: true;
@@ -813,6 +813,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Plan",
     area: "chapter",
     section: "Plan and billing",
+    council: true,
     home: { page: "billing" },
     keywords: [
       "subscription",

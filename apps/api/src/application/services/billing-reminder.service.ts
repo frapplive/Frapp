@@ -7,7 +7,10 @@ import {
 } from '#domain/adapters/email.interface';
 import { ServerError } from '#domain/errors/domain-error';
 import { billingReminderWords } from '#domain/constants/billing-reminder-words';
-import { SystemRoleKeys } from '#domain/constants/permissions';
+import {
+  SystemPermissions,
+  SystemRoleKeys,
+} from '#domain/constants/permissions';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import {
   BILLING_REMINDER_REPOSITORY,
@@ -40,6 +43,13 @@ export interface BillingContact {
   name: string;
   role: string;
 }
+
+/**
+ * Given billing by name. A council's treasurer has no key of its own, and a
+ * chapter can hand billing to another role.
+ */
+const managesBilling = (role: { permissions: string[] }) =>
+  role.permissions.includes(SystemPermissions.BILLING_MANAGE);
 
 /**
  * Tells a chapter's officers what is coming on its plan (#8877): one push and
@@ -124,8 +134,12 @@ export class BillingReminderService {
   async contactOf(chapterId: string): Promise<BillingContact | null> {
     const roles = await this.roles.findByChapter(chapterId);
     const members = await this.members.findByChapter(chapterId);
-    for (const key of [SystemRoleKeys.TREASURER, SystemRoleKeys.PRESIDENT]) {
-      const role = roles.find((one) => one.system_key === key);
+    const keyed = (key: string) => roles.find((one) => one.system_key === key);
+    for (const role of [
+      keyed(SystemRoleKeys.TREASURER),
+      ...roles.filter(managesBilling),
+      keyed(SystemRoleKeys.PRESIDENT),
+    ]) {
       const holder =
         role && members.find((member) => member.role_ids.includes(role.id));
       if (!role || !holder) continue;
@@ -165,6 +179,7 @@ export class BillingReminderService {
         .filter(
           (role) =>
             keys.includes(role.system_key) ||
+            managesBilling(role) ||
             (wholeExec &&
               role.tier_id !== null &&
               role.tier_id === president?.tier_id),

@@ -27,7 +27,6 @@ import {
   ThrottleExpensiveRead,
   ThrottleSchoolShare,
 } from '../decorators/throttle-profiles.decorator';
-import { FreeTier } from '../decorators/subscription.decorator';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import {
   CurrentChapterId,
@@ -52,7 +51,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @TenantKinds('council')
-@FreeTier()
 @Controller('council/school-shares')
 export class CouncilSchoolSharesController {
   constructor(private readonly school: CouncilSchoolService) {}

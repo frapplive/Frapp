@@ -6,11 +6,13 @@
 -- The first council, at rpi.edu, is free through 2027-08-31, the founding
 -- chapters' own last day (Paul, 2026-12-23).
 --
--- What it pays follows `recruitment_model` and is the API's to know.
+-- What it pays follows `recruitment_model` and is the API's to know. Its
+-- treasurer, seeded with no permissions, can now read and pay for its plan.
 --
 -- Promotion: safe before the API that reads it: an older API opens a
 -- subscription only for `founding` and `new`. It writes data: every council's
--- terms, and a date for each approved one. `alter table` locks `chapters`
+-- terms, a date for each approved one, and two permissions on its seeded
+-- Treasurer or VP Finance role. `alter table` locks `chapters`
 -- briefly.
 -- Check:
 --   select billing_start, council_verified_at is not null as approved,
@@ -156,6 +158,18 @@ update public.chapters
  where kind = 'council'
    and billing_start = 'on_us'
    and not synthetic;
+
+update public.roles r
+   set permissions = array(
+         select distinct p
+           from unnest(r.permissions || array['billing:view', 'billing:manage']) as p
+       )
+  from public.chapters c
+ where c.id = r.chapter_id
+   and c.kind = 'council'
+   and r.system_key is null
+   and r.name in ('Treasurer', 'VP Finance')
+   and not r.permissions @> array['billing:view', 'billing:manage'];
 
 revoke execute on function public.council_active_until(uuid) from public;
 revoke execute on function public.chapters_start_council_billing() from public;

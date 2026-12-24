@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
           chat_only?: boolean;
           chat_only_since?: string | null;
           name?: string;
+          kind?: string;
         }
       | undefined,
     isPending: false,
@@ -640,6 +641,21 @@ describe("Plan and billing", () => {
     );
     expect(
       screen.getByText(/To close the chapter for good/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a council no table of a chapter's modules", () => {
+    state.chapter.data = {
+      subscription_status: "active",
+      past_due_since: null,
+      kind: "council",
+    };
+    render(<BillingPage />);
+    expect(
+      screen.queryByRole("button", { name: "What your plan includes" }),
+    ).toBeNull();
+    expect(
+      screen.getByText(/To close the council for good/),
     ).toBeInTheDocument();
   });
 

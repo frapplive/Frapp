@@ -110,6 +110,19 @@ describe("Plan and billing's rules", () => {
         "Free until January 22, 2027 · no card added",
       ],
       [
+        "a council, once it is approved",
+        {
+          ...founding,
+          plan: "council",
+          billing_start: "council",
+          founding_number: null,
+        },
+        "Frapp Council",
+        "Free until August 31, 2027",
+        "Frapp Council",
+        "Free until August 31, 2027 · no card added",
+      ],
+      [
         "founding, with a card",
         carded,
         "Founding chapter, 7 of 25",

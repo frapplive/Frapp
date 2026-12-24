@@ -21,6 +21,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { CurrentChapterId } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -43,6 +44,7 @@ import { assertDashboardReturnUrl } from '../http/dashboard-return-url';
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.BILLING_VIEW)
 @FreeTier()
+@TenantKinds('chapter', 'council')
 @Controller('billing')
 export class BillingController {
   constructor(

@@ -100,17 +100,19 @@ export function BillingPage() {
       >
         <SectionHeader title={WORDS.more} />
         <Group>
-          <Row
-            size="compact"
-            title={planMatrixTitle(plan.onPaidPlan)}
-            onOpen={() => setView("plan")}
-            trailing={
-              <>
-                <RowValue>{WORDS.modules(planMatrixModuleCount())}</RowValue>
-                {opens}
-              </>
-            }
-          />
+          {plan.council ? null : (
+            <Row
+              size="compact"
+              title={planMatrixTitle(plan.onPaidPlan)}
+              onOpen={() => setView("plan")}
+              trailing={
+                <>
+                  <RowValue>{WORDS.modules(planMatrixModuleCount())}</RowValue>
+                  {opens}
+                </>
+              }
+            />
+          )}
           {plan.canManage && plan.hasReceipts ? (
             <Row
               size="compact"
@@ -129,7 +131,7 @@ export function BillingPage() {
           ) : null}
         </Group>
         <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
-          {WORDS.closeBefore} {email}.
+          {WORDS.closeBefore(plan.council)} {email}.
         </p>
       </section>
       {canceling ? (
