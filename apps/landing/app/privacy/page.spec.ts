@@ -30,13 +30,19 @@ describe("landing privacy copy", () => {
 
   it("says what the analytics never record", () => {
     expect(source).toContain(
-      "never what you type, a picture of your screen, or what's in your messages, documents or photos",
+      "never includes what you type, a picture of your screen, or what's in your messages, documents or photos",
     );
   });
 
   it("dates AssemblyAI's no-training promise, which doesn't reach recordings sent before it", () => {
     expect(source).toContain(
-      "They aren't allowed to train their models on it, which for AssemblyAI covers recordings sent since December 23, 2026.",
+      "They aren't allowed to train their models on it. For AssemblyAI, that began on December 23, 2026.",
+    );
+  });
+
+  it("says when the web uses the microphone, in the owner's words (#8011)", () => {
+    expect(source).toContain(
+      "On the web, the microphone is used only when an officer records a meeting, after they press Record.",
     );
   });
 

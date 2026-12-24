@@ -35,8 +35,8 @@ const TOOL_ROWS: Record<string, readonly Row[]> = {
   MyHoursAgentTool: ['roster'],
   ServiceHoursAgentTool: ['roster'],
   // The backwork catalog (#5209): a file's course, type, term and professor,
-  // never its contents. Counted with the chapter's documents, as the
-  // privacy policy's "your chapter's documents" reads.
+  // never its contents. Counted with the chapter's records here; the privacy
+  // policy names the file names on their own.
   FindBackworkAgentTool: ['chapter_records'],
   // Conversations and records (`agent/tools-conversations`).
   SearchMessagesTool: ['channel_messages'],

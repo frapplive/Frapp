@@ -589,7 +589,8 @@ disagrees with the paste above, the paste wins.
 
 ## Privacy questionnaire answers
 
-Same facts as https://frapp.live/privacy. The photo-library row was the one place the
+Same facts as https://frapp.live/privacy, which since December 2026 says them in fewer words, so a
+row here can be more exact than the page. The photo-library row was the one place the
 two agreed *and were both wrong* — the policy described collection the binary could not
 perform after #2296 removed the picker. #2464 rebuilt that capability for real (chat
 photo upload), so the table's row is correct again and its strike is gone. The policy
@@ -670,6 +671,10 @@ Advertising Data, Browsing History.
 > (`lib/chat/attachment-upload.ts`) — so the app now genuinely does read the photo
 > library and upload what the member picks. The declaration is accurate again and the
 > strike is removed.
+>
+> **The notes below say the privacy policy's permissions clause names each photo use.** The
+> December 2026 policy doesn't list them any more: it says the app asks for photos only when
+> the member uses something that needs them. The uses and this row's values are unchanged.
 >
 > **What this means in practice.** If nobody cleared the answer, the console is now
 > correct by accident and no change is needed — confirm it reads as above and move on.

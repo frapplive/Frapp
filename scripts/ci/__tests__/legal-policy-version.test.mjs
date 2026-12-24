@@ -133,7 +133,12 @@
 //   owner's material change, picked on his decision card ("Yes, and everyone
 //   agrees again"): Privacy moves to December 2026, and the constant to 2026-12
 //   once the page is live. It settles every ruling still pending above, because
-//   everyone is asked to agree to all of it (#8469).
+//   everyone is asked to agree to all of it (#8469). Paul then picked a shorter
+//   version of the same page the same day ("Yes, use the shorter page"), before
+//   any of it was live, so it is part of that one change.
+//   Naming the web's microphone, used only when an officer records a meeting
+//   (2026-12-23, #8011), was ruled non-material by the owner on his decision
+//   card ("Add it, nobody accepts again").
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -185,7 +190,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "cd16af764e29bcb3",
+    fingerprint: "7bcfba598c356e54",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",
