@@ -22,7 +22,6 @@ export type NumberRuleCopy = {
 
 /** Points → Rules: the two limits on points added or taken by hand. */
 export const POINTS_RULES_COPY = {
-  lead: "Limits on points added or taken by hand.",
   rate: {
     label: "Adjustments per officer each hour",
     suffix: "an hour",
@@ -33,7 +32,6 @@ export const POINTS_RULES_COPY = {
     suffix: "points",
   },
 } as const satisfies {
-  lead: string;
   rate: NumberRuleCopy;
   flag: NumberRuleCopy;
 };
@@ -56,13 +54,11 @@ export const GOAL_METRIC_COPY: Readonly<
 > = {
   points: {
     label: "Points goal",
-    hint: "Points for each member this semester.",
     suffix: "points",
     saved: "Points goal saved",
   },
   service: {
     label: "Service hours goal",
-    hint: "Approved service hours for each member this semester.",
     suffix: "hours",
     saved: "Service hours goal saved",
   },

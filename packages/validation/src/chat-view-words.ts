@@ -340,8 +340,7 @@ export const COMPOSER_CARD_WORDS = {
   privateEvent: "Private event",
   notInvited: "You aren't invited to this one",
   /**
-   * Over a waiting event that leaves someone here out (#8279): who, then
-   * what they'll see. One person is named; more are counted.
+   * Over a waiting event that leaves someone here out (#8279). One person is named; more are counted.
    */
   personNotInvited: (name: string) => `${name} isn't invited.`,
   someNotInvited: (count: number, of: number) =>

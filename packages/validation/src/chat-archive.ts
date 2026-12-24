@@ -13,10 +13,14 @@
  * The API's refusal for a write in an archived conversation the caller can
  * still read: a post, a thread reply, a card's answer or its Close. Its own
  * words rather than the generic "no access", since the member is reading the
- * conversation. Shared so the member copy (`SERVER_MESSAGE_COPY`) keys on the
- * sentence the API throws.
+ * conversation. Members read {@link ARCHIVED_CHANNEL_LINE} instead: phone
+ * builds in the stores look this sentence up, so its words don't change.
  */
 export const ARCHIVED_CHANNEL_REFUSAL =
+  "This conversation is archived because everyone else left. You can still read it, but nothing can be posted or answered in it.";
+
+/** What a member reads for it: the refusal's toast, and in place of the composer. */
+export const ARCHIVED_CHANNEL_LINE =
   "Everyone else left, so this conversation is archived.";
 
 /**

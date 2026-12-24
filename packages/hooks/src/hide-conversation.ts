@@ -19,16 +19,7 @@ export function hideConversationConfirmTitle(name: string): string {
   return `Hide your conversation with ${name}?`;
 }
 
-/**
- * Says what does not happen as well as what does, because both are what a
- * member hiding a thread they are uneasy about will wonder: nothing is
- * deleted, the other member is not told, and it is not a block (it comes back
- * when there is something new in it).
- *
- * It names Hidden conversations, not "message them", as the way back: the
- * group sits at the end of the same list the member is hiding from, while
- * messaging them means finding them in the directory first.
- */
+/** Hiding is not a block: the conversation returns with its next message. */
 export const HIDE_CONVERSATION_CONFIRM_BODY =
   "It comes back when there's a new message.";
 

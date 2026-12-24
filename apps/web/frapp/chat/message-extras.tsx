@@ -13,7 +13,6 @@ import {
   type MessageFlagView,
 } from "@repo/chat-core/flags";
 import type {
-  MemberLookup,
   MessageActions,
 } from "@repo/chat-core/message-actions";
 import {
@@ -84,8 +83,6 @@ export function useMessageExtras(input: {
   permissions: readonly string[] | undefined;
   canManage: boolean;
   nameFor: (userId: string) => string | null;
-  /** Who the roster lists, for Block's question. */
-  isMember: MemberLookup;
   /** A Block the API refused as "not a member": stop offering it for them. */
   onNotAMember: (userId: string) => void;
   /** `useChatChannel().flag`: a thread's reply writes to its thread's rows. */
@@ -112,7 +109,6 @@ export function useMessageExtras(input: {
     permissions,
     canManage,
     nameFor,
-    isMember,
     onNotAMember,
     flag,
     removePreview,
@@ -193,7 +189,6 @@ export function useMessageExtras(input: {
     [
       viewerId,
       nameFor,
-      isMember,
       gifsOn,
       gifProvider,
       blockState,
