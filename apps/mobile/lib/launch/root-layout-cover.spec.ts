@@ -21,3 +21,10 @@ describe("the root layout mounts the launch logo (#5449)", () => {
     );
   });
 });
+
+describe("the app and the screens before it", () => {
+  it("take each other's place in a fade: an iPhone would slide one over the other", () => {
+    expect(layout).toMatch(/const ROOT_SCREEN = \{[^}]*animation: "fade"/);
+    expect(layout).toMatch(/<Stack screenOptions=\{ROOT_SCREEN\}>/);
+  });
+});
