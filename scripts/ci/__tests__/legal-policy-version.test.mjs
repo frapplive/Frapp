@@ -190,7 +190,7 @@ export const PINNED_PAGES = {
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
     lastUpdated: "December 2026",
-    fingerprint: "39c99e35a1085bba",
+    fingerprint: "eb0a7865642c436c",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",

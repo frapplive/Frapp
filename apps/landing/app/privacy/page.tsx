@@ -21,7 +21,7 @@ const sections = [
     paragraphs: [
       {
         lead: "Your account and profile.",
-        text: "Frapp is for people 17 and older. It keeps your name and email, and what you add to your profile, such as a photo, phone number, birthday, pronouns, major, city and anything else your chapter asks for. Members of your chapter can see your email and phone number. Your birthday stays hidden unless you share it.",
+        text: "Frapp is for people 17 and older. It keeps your name and email, and what you add to your profile, such as a photo, phone number, birthday, pronouns, major, city and anything else your chapter asks for. Members of your chapter can see your email and phone number. You can choose to share multiple emails and set a preferred contact address. Your birthday stays hidden unless you share it.",
       },
       {
         lead: "What you do in your chapter.",
