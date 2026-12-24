@@ -6,15 +6,24 @@ import {
   type NeedsYouBillingKind,
 } from '@repo/validation';
 import type { Chapter } from '../entities/chapter.entity';
-import { billingDay, lastBillingDay } from './billing-day';
+import { FRAPP_POSTAL_ADDRESS } from '../constants/postal-address';
+import { billingDay, dayOf, lastBillingDay } from './billing-day';
+import { summerOff } from './plan-offers';
 
 /**
- * Ones that wait on an officer, which also stand in Needs you, and three that
- * only say something: the first charge, a year's renewal, and that a canceled
- * plan is over.
+ * Ones that wait on an officer, which also stand in Needs you, and the ones
+ * that only say something: the first charge, a year's renewal, that a monthly
+ * chapter can take the summer off, that its summer off is nearly over, that a
+ * canceled plan is over, and, once in August, that it can come back.
  */
 export type BillingReminderKind =
-  NeedsYouBillingKind | 'first_charge' | 'renewal' | 'plan_ended';
+  | NeedsYouBillingKind
+  | 'first_charge'
+  | 'renewal'
+  | 'summer_open'
+  | 'summer_ending'
+  | 'plan_ended'
+  | 'come_back';
 
 export interface BillingReminder {
   kind: BillingReminderKind;
@@ -27,10 +36,16 @@ export interface BillingReminder {
   /** Nothing about the same thing comes after it. */
   last: boolean;
   interval: BillingInterval;
+  /** The charge it is about is the half price one. */
+  half_off: boolean;
 }
 
 /** Before finals, while the officers who add the card are still around. */
 const FOUNDING_FIRST_REMINDER = '2027-04-12';
+
+/** Before the fall semester, and not to a chapter that only just left. */
+const COME_BACK_DAY = '08-15';
+const COME_BACK_AFTER_DAYS = 30;
 
 /** How late a reminder may still go out, after an outage. */
 const LATE_DAYS = 2;
@@ -45,11 +60,14 @@ type Step = { day: string; exec: boolean };
 export function billingReminder(
   chapter: Chapter,
   now: Date,
+  /** An email that advertises has to carry one, so without it none is due. */
+  postalAddress = FRAPP_POSTAL_ADDRESS,
 ): BillingReminder | null {
   if (chapter.synthetic || chapter.billing_start === 'on_us') return null;
   const today = billingDay(now.toISOString());
   const plan = planSteps(chapter, now);
   if (!today || !plan) return null;
+  if (plan.kind === 'come_back' && !postalAddress) return null;
   const due = plan.steps.filter((step) => step.day <= today).at(-1);
   if (!due) return null;
   return {
@@ -59,6 +77,7 @@ export function billingReminder(
     whole_exec: due.exec,
     last: due === plan.steps.at(-1),
     interval: chapter.billing_interval ?? 'month',
+    half_off: chapter.half_off_next ?? false,
   };
 }
 
@@ -74,6 +93,14 @@ export function isFreshReminder(reminder: BillingReminder, now: Date): boolean {
     today <= addIsoDays(reminder.due_on, LATE_DAYS) ||
     (reminder.last && today <= reminder.on)
   );
+}
+
+/** The first August 15 at least a month after the plan ended. */
+function comeBackDay(endsOn: string): string {
+  const earliest = addIsoDays(endsOn, COME_BACK_AFTER_DAYS);
+  const year = Number(earliest.slice(0, 4));
+  const thisYear = `${year}-${COME_BACK_DAY}`;
+  return earliest <= thisYear ? thisYear : `${year + 1}-${COME_BACK_DAY}`;
 }
 
 function planSteps(
@@ -95,6 +122,14 @@ function planSteps(
   }
   const endsOn = billingDay(chapter.subscription_ends_at);
   if (chapter.subscription_status === 'canceled' && endsOn) {
+    const comeBack = comeBackDay(endsOn);
+    if (dayOf(now) >= comeBack) {
+      return {
+        kind: 'come_back',
+        on: comeBack,
+        steps: [{ day: comeBack, exec: false }],
+      };
+    }
     return {
       kind: 'plan_ended',
       on: addIsoDays(endsOn, -1),
@@ -108,6 +143,16 @@ function planSteps(
       kind: 'plan_ending',
       on: addIsoDays(endsOn, -1),
       steps: [{ day: addIsoDays(endsOn, -7), exec: true }],
+    };
+  }
+
+  const summer = summerOff(chapter, now);
+  if (summer && summer.state !== 'open') {
+    const back = dayOf(summer.ends);
+    return {
+      kind: 'summer_ending',
+      on: back,
+      steps: [{ day: addIsoDays(back, -7), exec: true }],
     };
   }
 
@@ -138,6 +183,16 @@ function planSteps(
               aWeekBefore,
             ]
           : [aWeekBefore, { day: lastDay, exec: true }],
+    };
+  }
+  // Asked once a year: a chapter that let June's charge go has answered.
+  if (summer && chargeOn.slice(5, 7) === '06') {
+    const year = chargeOn.slice(0, 4);
+    return {
+      kind: 'summer_open',
+      on: chargeOn,
+      // The day May was paid for.
+      steps: [{ day: `${year}-05-${chargeOn.slice(8)}`, exec: false }],
     };
   }
   if (chapter.billing_interval !== 'year') return null;

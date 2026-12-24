@@ -1,12 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
-import { FRAPP_PRO_PRICES, type BillingInterval } from '@repo/validation';
+import {
+  FRAPP_PRO_PRICES,
+  HALF_OFF_MONTH_CENTS,
+  type BillingInterval,
+  type PlanCancelReason,
+} from '@repo/validation';
 import { createStripeClient } from './stripe-client';
 import {
   chargeIdFromLatestCharge,
   customerIdFrom,
   isEndedSubscription,
+  SUBSCRIPTION_NOTES,
   type IBillingProvider,
   type CreateCheckoutParams,
   type CreateCustomerParams,
@@ -22,6 +28,25 @@ import {
 function isLive(status: string): boolean {
   return status !== 'incomplete' && !isEndedSubscription(status);
 }
+
+/**
+ * The half price month, as Stripe holds it. An amount and not a percent, so a
+ * chapter that then goes yearly saves the same $19.50 and not half a year.
+ */
+const HALF_OFF_COUPON = 'frapp_half_off_month';
+
+/** Stripe's words for why, which its own reports group by. */
+const CANCEL_FEEDBACK = {
+  too_expensive: 'too_expensive',
+  not_using: 'unused',
+  missing_something: 'missing_features',
+  switching: 'switched_service',
+} as const satisfies Record<
+  PlanCancelReason,
+  Stripe.SubscriptionUpdateParams.CancellationDetails['feedback']
+>;
+
+const seconds = (at: Date) => Math.floor(at.getTime() / 1000);
 
 function isMissing(error: unknown): boolean {
   return (
@@ -129,6 +154,109 @@ export class StripeBillingService implements IBillingProvider {
       }
     }
     return this.withCustomer(subscriptionId);
+  }
+
+  async takeHalfOff({
+    id,
+  }: SubscriptionWebhookObject): Promise<SubscriptionWebhookObject> {
+    await this.ensureHalfOffCoupon();
+    return this.stripe.subscriptions.update(id, {
+      discounts: [{ coupon: HALF_OFF_COUPON }],
+      metadata: { [SUBSCRIPTION_NOTES.halfOffAt]: seconds(new Date()) },
+      expand: ['customer'],
+    });
+  }
+
+  private async ensureHalfOffCoupon(): Promise<void> {
+    try {
+      await this.stripe.coupons.retrieve(HALF_OFF_COUPON);
+    } catch (error) {
+      if (!isMissing(error)) throw error;
+      await this.stripe.coupons.create(
+        {
+          id: HALF_OFF_COUPON,
+          name: 'Half off one month',
+          amount_off: HALF_OFF_MONTH_CENTS,
+          currency: 'usd',
+          duration: 'once',
+        },
+        // Two officers can be the first at once.
+        { idempotencyKey: HALF_OFF_COUPON },
+      );
+    }
+  }
+
+  async setSummerOff(
+    { id }: SubscriptionWebhookObject,
+    change: { from: Date; until: Date } | { giveUp: Date | 'now' },
+  ): Promise<SubscriptionWebhookObject> {
+    const [next, note] =
+      'from' in change
+        ? [change.until, seconds(change.from)]
+        : [change.giveUp, ''];
+    return this.stripe.subscriptions.update(id, {
+      // Stripe's name for "charge nothing before this date".
+      trial_end: next === 'now' ? next : seconds(next),
+      proration_behavior: 'none',
+      metadata: { [SUBSCRIPTION_NOTES.summerOffFrom]: note },
+      expand: ['customer'],
+    });
+  }
+
+  async cancelSubscription(
+    { id }: SubscriptionWebhookObject,
+    {
+      at,
+      reason,
+    }: {
+      at: 'now' | 'period_end' | { paidThrough: Date };
+      reason?: PlanCancelReason;
+    },
+  ): Promise<SubscriptionWebhookObject> {
+    const cancellation_details = reason
+      ? { feedback: CANCEL_FEEDBACK[reason] }
+      : undefined;
+    if (at === 'now') {
+      return this.stripe.subscriptions.cancel(id, {
+        cancellation_details,
+        expand: ['customer'],
+      });
+    }
+    return this.stripe.subscriptions.update(id, {
+      cancel_at_period_end: true,
+      cancellation_details,
+      ...(at === 'period_end'
+        ? {}
+        : {
+            trial_end: seconds(at.paidThrough),
+            proration_behavior: 'none',
+            metadata: { [SUBSCRIPTION_NOTES.summerOffFrom]: '' },
+          }),
+      expand: ['customer'],
+    });
+  }
+
+  async keepSubscription({
+    id,
+    cancel_at_period_end,
+  }: SubscriptionWebhookObject): Promise<SubscriptionWebhookObject> {
+    return this.stripe.subscriptions.update(id, {
+      ...(cancel_at_period_end
+        ? { cancel_at_period_end: false }
+        : { cancel_at: '' }),
+      expand: ['customer'],
+    });
+  }
+
+  async voidOpenBills(subscriptionId: string): Promise<void> {
+    const { data } = await this.stripe.invoices.list({
+      subscription: subscriptionId,
+      status: 'open',
+      limit: 100,
+    });
+    for (const { id } of data) {
+      if (id) await this.stripe.invoices.voidInvoice(id);
+    }
   }
 
   async moveCardToCustomer(

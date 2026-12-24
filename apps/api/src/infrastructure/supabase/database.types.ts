@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
+import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
 import type {
   ActivityCardReads,
   ActivityItemRead,
@@ -270,6 +271,12 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** Why a chapter canceled its plan. */
+export type PlanCancellationRow = PlanCancellation & {
+  created_at: string;
+  emailed_at: string | null;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -393,6 +400,8 @@ export interface Database {
       open_tasks: TableDefinition<OpenTask>;
       photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
       photo_albums: TableDefinition<PhotoAlbum>;
+      /** `20261224021623` (#8877): why chapters canceled their plans. */
+      plan_cancellations: TableDefinition<PlanCancellationRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;

@@ -2,11 +2,19 @@ import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { BillingController } from './billing.controller';
 import { BillingService } from '../../application/services/billing.service';
+import { PlanChangeService } from '../../application/services/plan-change.service';
 import { CreateCheckoutDto, CreatePortalDto } from '../dtos/billing.dto';
 
 describe('BillingController', () => {
   let controller: BillingController;
   let billingService: jest.Mocked<BillingService>;
+  const plan = {
+    cancel: jest.fn(),
+    keep: jest.fn(),
+    takeHalfOff: jest.fn(),
+    takeSummerOff: jest.fn(),
+    endSummerOff: jest.fn(),
+  };
 
   beforeEach(async () => {
     billingService = {
@@ -18,7 +26,10 @@ describe('BillingController', () => {
 
     const module: TestingModule = await createUnguardedTestingModule({
       controllers: [BillingController],
-      providers: [{ provide: BillingService, useValue: billingService }],
+      providers: [
+        { provide: BillingService, useValue: billingService },
+        { provide: PlanChangeService, useValue: plan },
+      ],
     }).compile();
 
     controller = module.get<BillingController>(BillingController);
@@ -200,5 +211,26 @@ describe('BillingController', () => {
       }),
     ).rejects.toThrow('cancel_url must be a Frapp dashboard address.');
     expect(billingService.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('sends each offer to its own change', async () => {
+    plan.takeHalfOff.mockResolvedValue('half');
+    plan.takeSummerOff.mockResolvedValue('summer');
+
+    expect(await controller.takeOffer('ch-1', { offer: 'half_off' })).toBe(
+      'half',
+    );
+    expect(await controller.takeOffer('ch-1', { offer: 'summer_off' })).toBe(
+      'summer',
+    );
+  });
+
+  it('pays today only when the officer said so', async () => {
+    await controller.endSummerOff('ch-1', {});
+    await controller.endSummerOff('ch-1', { pay_today: true });
+    expect(plan.endSummerOff.mock.calls).toEqual([
+      ['ch-1', false],
+      ['ch-1', true],
+    ]);
   });
 });

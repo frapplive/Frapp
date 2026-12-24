@@ -107,6 +107,12 @@ export interface SendSuggestionEmailParams {
   url: string;
 }
 
+/** What an officer said was missing when canceling (#8877), to the team. */
+export interface SendPlanCanceledEmailParams {
+  chapterName: string | null;
+  comment: string | null;
+}
+
 /** What a council started sharing, to the school address it added (#8827). */
 export interface SendCouncilSchoolShareEmailParams {
   to: string;
@@ -185,6 +191,8 @@ export interface IEmailProvider {
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,
   ): Promise<boolean>;
+  /** To Frapp's team: a chapter canceled over something missing (#8877). */
+  sendPlanCanceledEmail(params: SendPlanCanceledEmailParams): Promise<boolean>;
   /** The chapter's plan needs its officers to know something (#8877). */
   sendBillingReminderEmail(
     params: SendBillingReminderEmailParams,

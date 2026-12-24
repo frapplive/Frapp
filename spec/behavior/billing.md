@@ -16,7 +16,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - Every chapter that isn't `on_us` has a real Stripe subscription from the start, with no card, active until its date (Paul, 2026-12-23). With a card, Stripe charges on that date. With none it pauses, and no bill builds up.
 - Credit moves the subscription's date, whether the chapter has paid yet or not. Stripe takes a date up to two years from today, and refuses to move one that is paused.
 - Members never see Stripe's word for free days, `trialing`. It is stored as `active`: every gate and every shipped app reads that as "everything works".
-- Not built yet (#8877): the cancel offer, summer off, a council's own price and free months. What was picked: $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
+- Not built yet (#8877): a council's own price and free months.
 
 ## When a chapter isn't paying
 
@@ -27,6 +27,21 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - A declined card gets three days (Paul, 2026-12-23), and so does a founding chapter whose free time ends with no card. A later chapter had 30 days with the end in sight, so it gets none.
 - The API decides with its own clock and tells the apps (`chat_only`), so a phone with a wrong clock can't lock a chapter or unlock one.
 - Recording and Frapp Intelligence cost money for each use, so they stop with the rest. Indexing for Ask keeps up, because a chapter that comes back would otherwise find its answers out of date.
+
+## Canceling, half off and summer off
+
+Paul's picks of 2026-12-23 (#8877). $390 a year covers all twelve months. A monthly chapter pays all year, or takes the summer off.
+
+- Canceling is one screen in Frapp, and it ends in one press. The reason is optional, and there is at most one offer, beside a cancel button of the same size. New York and California allow an offer there only while it neither blocks nor slows the cancel, so never add a step before it.
+- A canceled plan runs until what is paid for, or free, runs out, and until then one press keeps it. One with nothing left paid for ends at once: a chapter that owes, or one on its summer off. What it owed is voided, because Stripe would go on trying the card.
+- The offer is half off the next month, for a monthly chapter that has paid before, once every 12 months. While the summer off is open, that is the offer instead.
+- Half off is an amount in Stripe and not a percent, so a chapter that then goes yearly saves $19.50 and not half a year.
+- A summer off runs from the first charge in June to August 1. It opens once May is paid for, so taking it only moves the next charge and never refunds one. It is chat only from that June day, not from when it is taken.
+- It is Stripe's own next charge date, moved to August 1, and not Stripe's Pause. A paused subscription can't take credit, waits for somebody to resume it, and is what an unpaid chapter looks like. Stripe has no word for the June day, so it is a note on the subscription (`summer_off_from`).
+- Undoing it before it begins costs nothing. Coming back during it is charged that day, so the officer agrees to the amount first.
+- Each change is decided on what Stripe says at that moment, not on the copy, so two officers pressing at once can't take an offer twice.
+- "Missing something" is emailed to the team with what the officer typed. The sweep tries again for a week if the email fails, and a failure never stops the cancel.
+- The president and the treasurer hear once in May that the summer off is open, and the whole exec board a week before August 1. A chapter that left hears once, on August 15, by email only: Apple allows no push that advertises. The law wants a postal address in an email like that, so it isn't sent until `FRAPP_POSTAL_ADDRESS` is set.
 
 ## Reminders
 

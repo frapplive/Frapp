@@ -67,6 +67,7 @@ const emails = [
         whole_exec: false,
         last: false,
         interval: 'month',
+        half_off: false,
       },
       billingUrl: 'https://app.frapp.live/settings?tab=billing',
     }),
