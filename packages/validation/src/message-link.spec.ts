@@ -41,7 +41,7 @@ describe("message links (#3723)", () => {
     });
   });
 
-  it("are not a path the app claims yet (#6185)", () => {
-    expect(APP_LINK_PATHS as readonly string[]).not.toContain(CHAT_LINK_PATH);
+  it("are on a path the app claims, so one sent in a text opens the app (#6050)", () => {
+    expect(APP_LINK_PATHS).toContain(CHAT_LINK_PATH);
   });
 });

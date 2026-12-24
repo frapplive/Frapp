@@ -207,9 +207,7 @@ describe("every old route lands on a screen", () => {
     expect(at("/member", { member: "u-1" })).toBe("/directory?member=u-1");
     expect(at("/directory")).toBe("/directory");
     expect(at("/invite")).toBe("/directory?list=invited");
-    expect(at("/check-in", { event: "e-1", t: "tok" })).toBe(
-      "/event?id=e-1&t=tok",
-    );
+    expect(at("/check-in", { event: "e-1", t: "tok" })).toBe("/event?id=e-1");
     expect(at("/chat", { channel: "c-1" })).toMatch(/^\/channel\?.*c-1/);
     expect(at("/chat")).toBe("/chat");
     expect(at("/join-another", { token: "tok" })).toMatch(/^\/join\b.*tok/);
@@ -376,7 +374,7 @@ describe("old links the system opens the app with", () => {
     [
       "a check-in code",
       "https://app.frapp.live/check-in?event=e-1&t=tok",
-      "/event?id=e-1&t=tok",
+      "/event?id=e-1",
     ],
     ["a bare check-in path", "/check-in?event=e-1", "/event?id=e-1"],
     ["a directory link", "frapp://directory", "/directory"],

@@ -59,3 +59,13 @@ export function joinFlowPath(token?: string | null): string {
 export function isJoinFlowPath(pathname: string): boolean {
   return pathname === JOIN_FLOW_PATH || pathname === WELCOME_FLOW_PATH;
 }
+
+/** Whether `pathname` is one of `app/(auth)`'s own screens, outside the app. */
+export function isBeforeAppPath(pathname: string): boolean {
+  return (
+    pathname === SIGN_IN_FLOW_PATH ||
+    pathname === TERMS_FLOW_PATH ||
+    isJoinFlowPath(pathname) ||
+    DELIBERATE_NEW_FRAPP_PATHS.includes(pathname)
+  );
+}

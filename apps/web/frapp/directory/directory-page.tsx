@@ -10,6 +10,7 @@ import {
   useDirectory,
   type Directory,
   type DirectoryHeaderItem,
+  directoryListAsked,
   type DirectoryList,
   type DirectoryRow,
 } from "@repo/hooks";
@@ -111,10 +112,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const page = shellPage(PLACE_PATHS.directory);
   const modules = useChapterModules();
   const tab = params.get(P.tab);
-  const asked: DirectoryList =
-    tab === "alumni" || tab === "invited" || tab === "new" || tab === "all"
-      ? tab
-      : "actives";
+  const asked = directoryListAsked(tab) ?? "actives";
   // A link to a list or an order shows it whole: no search or filter left
   // from before stands over it.
   const cameBack = useCameBack();

@@ -399,7 +399,7 @@ export function albumPath(albumId: string, { add = false } = {}): string {
   return add ? `${path}&${ALBUM_ADD_PARAM}=1` : path;
 }
 
-/** The Directory's name for the list it opens on: `invited`. */
+/** The Directory's name for the list it opens on (`directoryListAsked`). */
 export const DIRECTORY_LIST_PARAM = "list";
 
 /**
@@ -441,6 +441,9 @@ export function resourcesPath(key: string | null): string {
  * the Minutes folder (`placeFromAddress`).
  */
 export const RESOURCES_TYPE_PARAM = DOCUMENTS_TYPE_PARAM;
+
+/** Resources' name for the view it opens on: `backwork`, as web's `?view=`. */
+export const RESOURCES_VIEW_PARAM = WEB_ADDRESS_PARAMS.documents.view;
 
 /** Resources standing in the Minutes folder, for a hand-off from today's routes. */
 export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
@@ -491,14 +494,6 @@ export function eventPath(
   if (options?.tab) path += `&${EVENT_TAB_PARAM}=${options.tab}`;
   return path;
 }
-
-/**
- * A check-in code's token, carried on the event's address when a check-in
- * link opens it (`/event?id=…&t=…`, the flip map), so the sign-in gate keeps
- * one scanned while signed out (#4767). The event screen doesn't read it:
- * member check-in is cut (Paul, 2026-11-30).
- */
-export const CHECK_IN_TOKEN_PARAM = "t";
 
 /** The minutes part screen's name for which part, beside the event's `id`. */
 export const MINUTES_PART_PARAM = "part";
