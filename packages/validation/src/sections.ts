@@ -97,7 +97,16 @@ export type NewActionAccess = {
    * chapter route and refuses a council.
    */
   council?: boolean;
+  /** Everything outside chat is read only (#8877). */
+  chatOnly?: boolean;
 };
+
+/** What a chat only chapter can still start: chat, inviting and looking. */
+const CHAT_ONLY_ACTIONS: ReadonlySet<NewActionKey> = new Set([
+  "search",
+  "invite",
+  "message",
+]);
 
 /**
  * The actions this member can use in this chapter, in the shared order:
@@ -109,6 +118,7 @@ export function availableNewActions({
   permissions,
   enabledModules,
   council = false,
+  chatOnly = false,
 }: NewActionAccess): NewActionKey[] {
   const on = (key: string) => isModuleEnabled(enabledModules, key);
   const allowed: Record<NewActionKey, boolean> = {
@@ -136,5 +146,7 @@ export function availableNewActions({
     study: on("hours") && can("members:view", permissions),
     upload: on("documents") && can("chapter_docs:upload", permissions),
   };
-  return NEW_ACTION_ORDER.filter((key) => allowed[key]);
+  return NEW_ACTION_ORDER.filter(
+    (key) => allowed[key] && (!chatOnly || CHAT_ONLY_ACTIONS.has(key)),
+  );
 }

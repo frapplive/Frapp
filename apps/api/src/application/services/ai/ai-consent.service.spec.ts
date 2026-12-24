@@ -8,6 +8,8 @@ import type {
   ChapterAiSettingsPatch,
   IAiConsentRepository,
 } from '#domain/repositories/ai-consent.repository.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import { chapterFixture } from '#test/helpers/entity-fixtures';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { ChapterAuditLogService } from '../chapter-audit-log.service';
 import { AiConsentService } from './ai-consent.service';
@@ -122,6 +124,7 @@ const call = (overrides: Partial<AiCallDescriptor> = {}): AiCallDescriptor => ({
 describe('AiConsentService', () => {
   let repo: FakeAiConsentRepository;
   let record: jest.Mock;
+  let findById: jest.Mock;
   let service: AiConsentService;
 
   const turnOn = (chapterId: string, patch: ChapterAiSettingsPatch) =>
@@ -148,12 +151,34 @@ describe('AiConsentService', () => {
         ),
       ),
     } as unknown as IRoleRepository;
-    service = new AiConsentService(repo, roles, {
-      record,
-    } as unknown as ChapterAuditLogService);
+    findById = jest
+      .fn()
+      .mockResolvedValue(chapterFixture({ subscription_status: 'active' }));
+    service = new AiConsentService(
+      repo,
+      roles,
+      { record } as unknown as ChapterAuditLogService,
+      { findById } as unknown as IChapterRepository,
+    );
   });
 
   describe('check (the gateway seam)', () => {
+    it('is off in a chat only chapter, except the index that keeps up', async () => {
+      await sayYes(MEMBER);
+      findById.mockResolvedValue(
+        chapterFixture({ subscription_status: 'canceled' }),
+      );
+      for (const family of ['ask', 'meetings', 'backwork'] as const) {
+        await expect(service.check(call({ family }))).resolves.toEqual({
+          allowed: false,
+          reason: 'chapter_off',
+        });
+      }
+      await expect(
+        service.check(call({ family: 'corpus' })),
+      ).resolves.toMatchObject({ allowed: true });
+    });
+
     it('refuses every family once the president turned every switch off', async () => {
       await sayYes(MEMBER);
       await onlyOn(CHAPTER);

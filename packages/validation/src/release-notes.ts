@@ -82,11 +82,13 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "If starting your chapter fails partway, you can try again.",
       "A council's invite now shows in Needs you, where your chapter's officers can join or decline.",
       "Alumni can be filtered by a range of graduation years, and the exec board can copy their emails.",
+      "Meeting minutes are drafted on their own once a recording ends.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",
       "New now opens beside your chat or page instead of taking its place.",
       "Billing says what your chapter pays and when, and lets it add a card or pay by the year.",
+      "Record a meeting from your browser, and take notes while it records.",
     ],
   },
   {

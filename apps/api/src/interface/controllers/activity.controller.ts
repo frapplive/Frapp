@@ -277,6 +277,7 @@ export class ActivityController {
   }
 
   @Put('unread-since')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary:
@@ -293,6 +294,7 @@ export class ActivityController {
   }
 
   @Post('reads')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Record that the caller opened these items from Activity',
@@ -374,6 +376,7 @@ export class ActivityController {
   }
 
   @Put('links/:id/state')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Mark a link on Activity Done or Hidden for the caller',
@@ -391,6 +394,7 @@ export class ActivityController {
   }
 
   @Delete('links/:id/state')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Clear the caller’s Done or Hidden on a link, so it shows again',

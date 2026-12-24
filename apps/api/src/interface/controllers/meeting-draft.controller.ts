@@ -26,6 +26,7 @@ import { AiEnabledGuard } from '../guards/ai-enabled.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import { FeatureEvent } from '../decorators/feature-event.decorator';
@@ -124,6 +125,7 @@ export class MeetingDraftController {
     return this.drafts.choose(chapterId, id, userId, dto);
   }
 
+  @FreeTier()
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({

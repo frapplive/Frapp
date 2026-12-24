@@ -134,6 +134,7 @@ describe('SchoolService', () => {
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
+      sendBillingReminderEmail: jest.fn(),
     };
     affiliations = {
       proposeSchoolLink: jest.fn().mockResolvedValue(true),

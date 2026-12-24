@@ -86,7 +86,6 @@ export function BillingPage() {
         className="fr:flex fr:flex-col fr:gap-2"
       >
         <SectionHeader title={WORDS.title} />
-        {plan.banner ? <LapseBanner line={plan.banner} /> : null}
         <PlanRow plan={plan} stripeReturn={stripeReturn} handoff={handoff} />
       </section>
       <section
@@ -125,7 +124,7 @@ export function BillingPage() {
           ) : null}
         </Group>
         <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
-          {WORDS.closeBefore} {email}. {WORDS.closeAfter}
+          {WORDS.closeBefore} {email}.
         </p>
       </section>
     </div>
@@ -179,18 +178,6 @@ function useHandoff() {
 }
 
 type Handoff = ReturnType<typeof useHandoff>;
-
-/** One line at the top of this page only, while the chapter is lapsed. */
-function LapseBanner({ line }: { line: string }) {
-  // Not a live region: it is present whenever the chapter is lapsed, and
-  // never announces a change.
-  return (
-    <p className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3 fr:text-label fr:text-bad">
-      <S.problem aria-hidden="true" className="fr:size-icon fr:shrink-0" />
-      {line}
-    </p>
-  );
-}
 
 /**
  * The plan: its name (the heading Search lands on), its status, the facts
@@ -286,6 +273,12 @@ function PlanRow({
                   }))}
                 />
               }
+            />
+          ) : null}
+          {plan.contact ? (
+            <Row
+              title={WORDS.contact}
+              trailing={<RowValue>{plan.contact}</RowValue>}
             />
           ) : null}
         </Group>

@@ -6,30 +6,28 @@ import {
   usePathname,
   type ErrorBoundaryProps,
 } from "expo-router";
-import { checkInTargetFrom } from "@repo/validation";
 import { useTrackCurrentPathname } from "@/lib/current-pathname";
-import {
-  clearPendingCheckIn,
-  rememberPendingCheckIn,
-} from "@/lib/events/pending-check-in";
 import { resolveAuthGate } from "@/lib/auth-gate";
 import { useAuthSession } from "@/lib/auth-session";
+import {
+  clearPendingLink,
+  peekPendingLink,
+  rememberPendingLink,
+  screenAddress,
+} from "@/lib/links/pending-link";
 import { FrappFonts } from "@/frapp/fonts";
 import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { AppGate } from "@/frapp/gate/app-gate";
-import { SIGN_IN_FLOW_PATH } from "@/frapp/onboarding/join/join-paths";
+import {
+  SIGN_IN_FLOW_PATH,
+  isBeforeAppPath,
+} from "@/frapp/onboarding/join/join-paths";
 import {
   FrappLayoutError,
   frappStackScreenLayout,
 } from "@/frapp/root/frapp-error";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
-import {
-  CHECK_IN_TOKEN_PARAM,
-  EVENT_ID_PARAM,
-  RESOURCES_FOLDER_PARAM,
-  SHELL_PATHS,
-  TABS,
-} from "@/frapp/shell/places";
+import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
 import { LANDING_THEN_PARAM } from "@/frapp/shell/land-in-app";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
@@ -62,9 +60,8 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
  *
  * The auth gate is here, so it covers the pushed screens too: a signed-out
  * member who follows a link to one is sent to sign-in like one who opens
- * the app. Only a check-in link opened while signed out (#4767) is kept
- * across the sign-in, as its event (`pending-check-in.ts`); the `(auth)`
- * gate opens it after.
+ * the app. The link is kept across the sign-in (`lib/links/pending-link.ts`),
+ * and the `(auth)` gate opens it after.
  *
  * `FrappUi` is the new tree's provider: the chapter's colour, the member's
  * accessibility settings, the new tree's own face paint, and the layer its
@@ -83,40 +80,9 @@ export default function AppLayout() {
   useTrackCurrentPathname();
   const { status, chapterId, isChapterResolving } = useAuthSession();
   const pathname = usePathname();
-  const params = useGlobalSearchParams<{
-    [EVENT_ID_PARAM]?: string | string[];
-    [CHECK_IN_TOKEN_PARAM]?: string | string[];
-    [LANDING_THEN_PARAM]?: string | string[];
-  }>();
-  const onEvent = pathname === SHELL_PATHS.event;
-  // A kept check-in lands on Chat home carrying its event (`landInApp`):
-  // delivered as surely as on the event itself, so a detour the gate takes
-  // first (Welcome back, Terms) never leaves it kept.
-  const then = params[LANDING_THEN_PARAM];
-  const landingOnEvent =
-    pathname === TABS.chat.path &&
-    typeof then === "string" &&
-    then.startsWith(`${SHELL_PATHS.event}?`);
-
-  // A member signed out here (a sign-out, or a session the server ended)
-  // leaves nothing for whoever signs in next: only a link opened while signed
-  // out is kept across sign-in (#4767). The sign-in branch below keeps the
-  // link as it renders; this runs after it and drops one kept by a sign-out.
-  const wasSignedIn = useRef(false);
-  useEffect(() => {
-    if (status === "authenticated") {
-      wasSignedIn.current = true;
-    } else if (status === "unauthenticated" && wasSignedIn.current) {
-      wasSignedIn.current = false;
-      clearPendingCheckIn();
-    }
-  }, [status]);
-  // Once its event is open signed in, a kept check-in has been delivered.
-  useEffect(() => {
-    if (status === "authenticated" && (onEvent || landingOnEvent)) {
-      clearPendingCheckIn();
-    }
-  }, [status, onEvent, landingOnEvent]);
+  const params = useGlobalSearchParams<Record<string, string | string[]>>();
+  const address = screenAddress(pathname, params);
+  const landingOn = params[LANDING_THEN_PARAM];
 
   const destination = resolveAuthGate({
     status,
@@ -124,17 +90,31 @@ export default function AppLayout() {
     isChapterResolving,
   });
 
+  // A link opened while signed out waits for the sign-in. A member signed out
+  // here (a sign-out, or a session the server ended) leaves nothing for
+  // whoever signs in next: not the screen they were on, nor a link kept before.
+  const signedInHere = useRef(false);
+  useEffect(() => {
+    if (status === "authenticated") signedInHere.current = true;
+    if (destination !== "sign-in") return;
+    if (signedInHere.current) clearPendingLink();
+    else if (!isBeforeAppPath(pathname)) rememberPendingLink(address);
+  }, [status, destination, pathname, address]);
+  // Once it is open signed in, a kept link has been delivered. One that lands
+  // on Chat home carrying its page (`landInApp`) is delivered as surely as on
+  // the page itself, so a detour the gate takes first (Welcome back, Terms)
+  // never leaves it kept.
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    const kept = peekPendingLink();
+    if (kept && (kept === address || kept === landingOn)) clearPendingLink();
+  }, [status, address, landingOn]);
+
   if (destination === "hold") {
     return null;
   }
 
   if (destination === "sign-in") {
-    // A check-in link scanned while signed out (`/event?id=…&t=…`, as
-    // `+native-intent` opens one) waits for the sign-in. Nothing else is kept.
-    const checkIn = onEvent
-      ? checkInTargetFrom(params[EVENT_ID_PARAM], params[CHECK_IN_TOKEN_PARAM])
-      : null;
-    if (checkIn) rememberPendingCheckIn(checkIn);
     return <Redirect href={SIGN_IN_FLOW_PATH} />;
   }
 

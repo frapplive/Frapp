@@ -22,7 +22,6 @@ import {
 } from "./onboarding/join/join-paths";
 import {
   CALENDAR_TASKS_PATH,
-  CHECK_IN_TOKEN_PARAM,
   PLACE_PATHS,
   RESOURCES_MINUTES_PATH,
   SHELL_PATHS,
@@ -264,15 +263,10 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     );
   },
   // Member check-in and its codes are cut: the organizer takes attendance
-  // on the event's page (Paul, 2026-11-30). The code rides along, so the
-  // sign-in gate keeps a link scanned while signed out (#4767).
+  // on the event's page (Paul, 2026-11-30).
   "/check-in": (params) => {
     const event = one(params, "event") ?? one(params, "eventId");
-    if (!event) return TABS.calendar.path;
-    const token = one(params, "t");
-    return token
-      ? `${eventPath(event)}&${CHECK_IN_TOKEN_PARAM}=${encodeURIComponent(token)}`
-      : eventPath(event);
+    return event ? eventPath(event) : TABS.calendar.path;
   },
   // Take attendance is the event's People (Paul, 2026-12-14).
   "/host-check-in": (params) => {

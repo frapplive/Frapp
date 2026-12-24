@@ -143,7 +143,6 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "chapter.subscription.required",
   "chapter.subscription.canceled",
   "chapter.subscription.write_locked",
-  "chapter.subscription.invite_blocked",
   // The officer picked a birthday post channel another officer archived or
   // made private meanwhile (#4959).
   "chapter.config.invalid_birthday_channel",

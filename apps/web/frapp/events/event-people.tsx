@@ -50,6 +50,8 @@ export function EventPeople({ page }: { page: Ready }) {
       <SectionHeader
         title={list.title}
         count={list.count}
+        // The switch goes under the title where the pane is narrow.
+        className={list.roster ? "fr:flex-wrap" : undefined}
         action={
           list.roster ? (
             <Choice

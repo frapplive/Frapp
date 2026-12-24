@@ -25,6 +25,7 @@ export function useNewActionKeys(): PlusSheetActionKey[] {
       permissions: access.permissions,
       enabledModules: access.enabledModules,
       council: access.kind === "council",
+      chatOnly: access.chatOnly,
     }),
   );
 }

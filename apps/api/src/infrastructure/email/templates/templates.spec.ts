@@ -3,6 +3,7 @@ import {
   councilDecisionEmail,
   councilWaitingEmail,
 } from './council-review.email';
+import { billingReminderEmail } from './billing-reminder.email';
 import { renderEmail } from '../layout/email-layout';
 import { interestFormCodeEmail } from './interest-form-code.email';
 import { interestFormPushedUpEmail } from './interest-form-pushed-up.email';
@@ -54,6 +55,23 @@ const decision = {
 };
 
 const emails = [
+  [
+    'billing reminder',
+    billingReminderEmail({
+      to,
+      chapterName: 'Northfield Alpha',
+      reminder: {
+        kind: 'free_ending',
+        on: '2027-08-31',
+        due_on: '2027-08-18',
+        whole_exec: false,
+        last: false,
+        interval: 'month',
+      },
+      billingUrl: 'https://app.frapp.live/settings?tab=billing',
+    }),
+    'Northfield Alpha',
+  ],
   [
     'invite',
     inviteEmail({

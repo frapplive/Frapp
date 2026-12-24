@@ -42,6 +42,7 @@ import { PledgeClassesView } from "./members-classes";
 import { MemberFieldsView } from "./members-fields";
 import { opens, useRefuseOffline } from "./members-parts";
 import { RowValue } from "./notifications-page";
+import { PageLock } from "./page-lock";
 
 const say = tellAs("members-page: line");
 
@@ -84,21 +85,25 @@ export function MembersPage({
   const rows = membersPageRows(context);
   if (view === "fields") {
     return (
-      <MemberFieldsView
-        allowed={rows.fields}
-        item={opened === "fields" ? addressItem : undefined}
-        onBack={back}
-      />
+      <PageLock page="members" view="fields">
+        <MemberFieldsView
+          allowed={rows.fields}
+          item={opened === "fields" ? addressItem : undefined}
+          onBack={back}
+        />
+      </PageLock>
     );
   }
   if (view === "classes") {
     return (
-      <PledgeClassesView
-        allowed={rows.classes}
-        mayMention={can("roles:manage", context.permissions)}
-        item={opened === "classes" ? addressItem : undefined}
-        onBack={back}
-      />
+      <PageLock page="members" view="classes">
+        <PledgeClassesView
+          allowed={rows.classes}
+          mayMention={can("roles:manage", context.permissions)}
+          item={opened === "classes" ? addressItem : undefined}
+          onBack={back}
+        />
+      </PageLock>
     );
   }
   return (

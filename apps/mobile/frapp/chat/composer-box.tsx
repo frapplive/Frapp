@@ -133,7 +133,7 @@ export function ComposerRefusal({ line }: { line: string }) {
  * where they are (#8299, `composerHold`): the composer's glass box, with
  * what holds it and how long is left, and no plus or Send. The draft stays
  * with the screen, so it is back in the box when this goes. Web's is
- * `ComposerHeld` in its composer.
+ * `ComposerHeld` in its `composer-held.tsx`.
  */
 export function ComposerHeld({ hold }: { hold: ComposerHold }) {
   return (

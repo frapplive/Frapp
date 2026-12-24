@@ -263,6 +263,14 @@ type TableDefinition<Row> = {
   }[];
 };
 
+/** One billing reminder a chapter's officers were sent. */
+export type BillingReminderRow = {
+  chapter_id: string;
+  kind: string;
+  due_on: string;
+  claimed_at: string;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -287,6 +295,8 @@ export interface Database {
       backwork_departments: TableDefinition<BackworkDepartment>;
       backwork_professors: TableDefinition<BackworkProfessor>;
       backwork_resources: TableDefinition<BackworkResource>;
+      /** `20261224011701` (#8877): the billing reminders already sent. */
+      billing_reminders: TableDefinition<BillingReminderRow>;
       birthday_posts: TableDefinition<BirthdayPost>;
       calendar_feeds: TableDefinition<CalendarFeed>;
       channel_read_receipts: TableDefinition<ChannelReadReceipt>;

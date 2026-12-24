@@ -38,6 +38,10 @@ vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
   useDocumentFolders: () => ({ data: state.folders }),
   useDocumentTypes: () => ({ data: [] }),
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChatOnly: () => false,
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
