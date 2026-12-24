@@ -4,6 +4,7 @@ import {
   accessHoldFor,
   endAccessHold,
   isAccessRefusal,
+  startAccessCheck,
   startAccessHold,
 } from "./access-hold";
 
@@ -68,6 +69,20 @@ describe("the access hold", () => {
       expect(accessHoldFor("/v1/channels/{id}/open")!.answer()).toBeNull();
     },
   );
+
+  // A first visit, or a copy that has gone: the gate draws nothing over it.
+  it("holds only that answer while nothing is drawn, and everything once the copy is", () => {
+    startAccessCheck();
+    const tapped = accessHoldFor("/v1/channels/{id}/open")!;
+    expect(tapped.answer()).not.toBeNull();
+    expect(accessHold()).toBeNull();
+    expect(accessHoldFor("/v1/push-tokens")!.send).toBeNull();
+    const waiting = tapped.answer();
+    startAccessHold();
+    expect(accessHoldFor("/v1/push-tokens")!.send).not.toBeNull();
+    // The one check goes on: what waited on it still does.
+    expect(tapped.answer()).toBe(waiting);
+  });
 
   it.each([
     "/v1/channels/{id}",

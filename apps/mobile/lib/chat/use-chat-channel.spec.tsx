@@ -2746,6 +2746,26 @@ describe("a channel a tapped notification opened (#8982)", () => {
     },
   );
 
+  // What a jump to the tapped message waits for, but not through retries.
+  it("stops saying its newest page is being read once that read has failed, its retry still to come", async () => {
+    const queryClient = newQueryClient();
+    queryClient.setDefaultOptions({
+      queries: { retry: 1, retryDelay: 60_000 },
+    });
+    const first = deferred<unknown>();
+    const { result } = renderHook(() => useChatChannel(CHANNEL), {
+      wrapper: createWrapper(
+        createClient(vi.fn(() => first.promise)),
+        queryClient,
+      ),
+    });
+    await waitFor(() => expect(result.current.isReadingNewest).toBe(true));
+    await act(async () => first.reject(new TypeError("Failed to fetch")));
+    await waitFor(() => expect(result.current.isReadingNewest).toBe(false));
+    expect(result.current.isReloading).toBe(true);
+    queryClient.clear();
+  });
+
   // The open reads more than the page, so it can fail where the page would not.
   it("shows the messages when the open it joined fails, by the page's own route", async () => {
     const { result, answer, reads } = tapThenOpen(null, [

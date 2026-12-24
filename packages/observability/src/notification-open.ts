@@ -9,7 +9,8 @@
 /**
  * - `shown`: the message was drawn.
  * - `unreachable`: the chat said why it couldn't show it.
- * - `left`: the member moved on, or left the app, before either.
+ * - `left`: the member moved on, or left the app, before either. A chat that
+ *   isn't there anymore ends this way too.
  */
 export type NotificationOpenOutcome = "shown" | "unreachable" | "left";
 

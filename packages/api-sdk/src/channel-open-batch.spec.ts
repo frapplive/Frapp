@@ -365,33 +365,55 @@ describe("channel open batching (#7465)", () => {
         params: { path: { id: "c-1" } },
       });
 
-    // The tap marks its notification read as the open goes out.
-    it("goes out at once, and answers the screen's other reads while it is out and after", async () => {
-      let land!: (response: Response) => void;
-      const fetchMock = stubFetch(
-        () => new Promise<Response>((resolve) => (land = resolve)),
-      );
-      const api = client();
-      const opening = named(api);
-      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-      const receipt = api.PATCH("/v1/notifications/{id}/read", {
-        params: { path: { id: "n-1" } },
-      });
-      const during = members(api);
-      await receipt;
-      land(json(OPEN));
-
-      expect((await opening).data).toEqual(OPEN);
-      expect((await during).data).toEqual(OPEN.members);
-      const files = await api.GET("/v1/channels/{id}/messages/attachments", {
-        params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
-      });
-      expect(files.data).toEqual({ "m-2": [{ id: "f-1" }] });
-      expect(urlsOf(fetchMock)).toEqual([
-        "/v1/channels/c-1/open",
+    // What a launch and a tap write while the open is out.
+    const writes: [
+      string,
+      string,
+      (api: ReturnType<typeof client>) => Promise<unknown>,
+    ][] = [
+      [
+        "the receipt that marks the notification read",
         "/v1/notifications/n-1/read",
-      ]);
-    });
+        (api) =>
+          api.PATCH("/v1/notifications/{id}/read", {
+            params: { path: { id: "n-1" } },
+          }),
+      ],
+      [
+        "the phone's push token",
+        "/v1/push-tokens",
+        (api) => api.POST("/v1/push-tokens", { body: {} as never }),
+      ],
+      [
+        "what the member pressed",
+        "/v1/analytics/events",
+        (api) => api.POST("/v1/analytics/events", { body: {} as never }),
+      ],
+    ];
+    it.each(writes)(
+      "goes out at once, and answers the screen's other reads while it is out and after, through %s",
+      async (_what, url, write) => {
+        let land!: (response: Response) => void;
+        const fetchMock = stubFetch(
+          () => new Promise<Response>((resolve) => (land = resolve)),
+        );
+        const api = client();
+        const opening = named(api);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        const written = write(api);
+        const during = members(api);
+        await written;
+        land(json(OPEN));
+
+        expect((await opening).data).toEqual(OPEN);
+        expect((await during).data).toEqual(OPEN.members);
+        const files = await api.GET("/v1/channels/{id}/messages/attachments", {
+          params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
+        });
+        expect(files.data).toEqual({ "m-2": [{ id: "f-1" }] });
+        expect(urlsOf(fetchMock)).toEqual(["/v1/channels/c-1/open", url]);
+      },
+    );
 
     it("hands back its own failure, once, and leaves the others to their routes", async () => {
       const fetchMock = stubFetch(() => json({ message: "no" }, 500));

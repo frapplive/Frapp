@@ -106,7 +106,6 @@ export function useScreenChannel(channelId: string) {
 export function ChannelMissing({
   channels,
   channelId,
-  onGone,
 }: {
   channels: ReturnType<typeof useChannels>;
   /**
@@ -116,8 +115,6 @@ export function ChannelMissing({
    * which a direct conversation would flash.
    */
   channelId?: string;
-  /** Told once the channel turns out not to be one the member can open. */
-  onGone?: () => void;
 }) {
   const loaded = channels.data !== undefined;
   const { refetch } = channels;
@@ -132,10 +129,6 @@ export function ChannelMissing({
       live = false;
     };
   }, [loaded, checked, refetch]);
-  const gone = loaded && checked;
-  useEffect(() => {
-    if (gone) onGone?.();
-  }, [gone, onGone]);
   if (loaded && !checked) return <WaitingOn channelId={channelId} />;
   return channels.data === undefined ? (
     channels.isError ? (

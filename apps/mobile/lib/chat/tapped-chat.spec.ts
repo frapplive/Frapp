@@ -18,6 +18,7 @@ import type { FrappClient } from "@repo/hooks";
 import {
   accessHoldFor,
   endAccessHold,
+  startAccessCheck,
   startAccessHold,
 } from "@repo/hooks/access-hold";
 import { readTappedChat } from "./tapped-chat";
@@ -62,8 +63,9 @@ function keep(rows: RawChatMessage[], age: number) {
 }
 
 beforeEach(() => {
+  // The app's own `staleTime`, under which a minute-old copy isn't read again.
   queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: { queries: { retry: false, staleTime: 60_000 } },
   });
   GET.mockReset();
   GET.mockResolvedValue({ data: { messages: newest, actions: [reaction] } });
@@ -107,7 +109,7 @@ describe("readTappedChat", () => {
   });
 
   it("reads over a copy that lacks the message, however fresh, and keeps a queued send", async () => {
-    keep([row("m1", 1)], MINUTE);
+    keep([row("m1", 1)], 0);
     queryClient.setQueryData<ChannelCache>(KEY, (current) =>
       upsertOptimistic(current!, {
         id: "queued",
@@ -126,7 +128,7 @@ describe("readTappedChat", () => {
   });
 
   it("reads for a push that names no message", async () => {
-    keep(newest, MINUTE);
+    keep(newest, 0);
     readTappedChat(queryClient, api, { channelId: CHANNEL, messageId: null });
     await settle();
     expect(GET).toHaveBeenCalledTimes(1);
@@ -164,13 +166,19 @@ describe("readTappedChat", () => {
 
   // The whole path: the client, the access hold and the read.
   describe("while the access check is out", () => {
-    const answers: ((response: Response) => void)[] = [];
+    const out: {
+      resolve: (response: Response) => void;
+      reject: (error: Error) => void;
+    }[] = [];
     const sent = vi.fn<(request: Request) => Promise<Response>>(
-      () => new Promise<Response>((resolve) => answers.push(resolve)),
+      () =>
+        new Promise<Response>((resolve, reject) =>
+          out.push({ resolve, reject }),
+        ),
     );
-    const tapDuringCheck = async () => {
+    const tapDuringCheck = async (start = startAccessHold) => {
       vi.stubGlobal("fetch", sent);
-      startAccessHold();
+      start();
       const client = createFrappClient({
         baseUrl: "https://api.test",
         getAuthToken: () => "token",
@@ -186,9 +194,16 @@ describe("readTappedChat", () => {
         `/v1/channels/${CHANNEL}/open`,
       );
     };
+    const landed = () => new Promise((resolve) => setTimeout(resolve, 5));
     const answer = async () => {
-      answers.at(-1)!(Response.json({ messages: newest, actions: [reaction] }));
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      out
+        .at(-1)!
+        .resolve(Response.json({ messages: newest, actions: [reaction] }));
+      await landed();
+    };
+    const lose = async () => {
+      out.at(-1)!.reject(new TypeError("Failed to fetch"));
+      await landed();
     };
     afterEach(() => {
       endAccessHold(true);
@@ -196,27 +211,39 @@ describe("readTappedChat", () => {
       vi.unstubAllGlobals();
     });
 
-    it("is sent, and shows nothing until the check passes", async () => {
-      await tapDuringCheck();
-      await answer();
-      expect(cached()).toBeUndefined();
-      endAccessHold(true);
-      await settle();
-      expect(cached()?.byId.m2?.actions).toHaveLength(1);
-    });
+    it.each([
+      ["over the kept app", startAccessHold],
+      ["with nothing kept to draw", startAccessCheck],
+    ])(
+      "is sent, and shows nothing until the check passes, %s",
+      async (_where, start) => {
+        await tapDuringCheck(start);
+        await answer();
+        expect(cached()).toBeUndefined();
+        endAccessHold(true);
+        await settle();
+        expect(cached()?.byId.m2?.actions).toHaveLength(1);
+      },
+    );
 
-    it.each(["before", "after"])(
-      "is dropped when the check refuses %s it is answered",
-      async (when) => {
+    it.each([
+      ["before it is answered", "before", answer, startAccessHold],
+      ["after it is answered", "after", answer, startAccessHold],
+      ["before it fails", "before", lose, startAccessHold],
+      ["after it fails", "after", lose, startAccessHold],
+      ["with nothing kept to draw", "after", answer, startAccessCheck],
+    ] as const)(
+      "is dropped when the check refuses %s",
+      async (_when, when, end, start) => {
         const complete = vi.fn();
         vi.spyOn(chatRealtime, "beginNewestRead").mockReturnValue({
           complete,
           fail: vi.fn(),
         });
-        await tapDuringCheck();
-        if (when === "after") await answer();
+        await tapDuringCheck(start);
+        if (when === "after") await end();
         endAccessHold(false);
-        if (when === "before") await answer();
+        if (when === "before") await end();
         await settle();
         expect(cached()).toBeUndefined();
         expect(complete).not.toHaveBeenCalled();

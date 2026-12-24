@@ -849,6 +849,30 @@ describe("createFrappClient holdFor (#8691)", () => {
     await expect(read).rejects.toThrow("refused");
   });
 
+  // The tapped chat's reader asks another route when its open fails (#8982).
+  it.each([
+    ["waits with a failure as with an answer", null, "Failed to fetch"],
+    ["hands over the refusal, not the failure", "refused", "refused"],
+  ])("%s", async (_what, refusal, said) => {
+    let settle = () => undefined as void;
+    const hold = new Promise<void>((resolve, reject) => {
+      settle = () => (refusal ? reject(new Error(refusal)) : resolve());
+    });
+    const client = setup(() => ({ send: null, answer: () => hold }));
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    let failed = false;
+    const read = client
+      .GET("/v1/channels/{id}/open", { params: { path: { id: "c1" } } })
+      .catch((error: unknown) => {
+        failed = true;
+        return error;
+      });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(failed).toBe(false);
+    settle();
+    expect(await read).toMatchObject({ message: said });
+  });
+
   it("fails a call the hold refuses, unsent", async () => {
     const client = setup(both(() => Promise.reject(new Error("refused"))));
     await expect(client.GET("/v1/channels")).rejects.toThrow("refused");

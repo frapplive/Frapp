@@ -89,11 +89,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { blockListNotice } from "@repo/chat-core/block-copy";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { asRoute } from "@/lib/href";
-import {
-  endTapTiming,
-  useTapLeft,
-  useTapTiming,
-} from "@/lib/notifications/tap-timing";
+import { useTapLeft, useTapTiming } from "@/lib/notifications/tap-timing";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
   albumPath,
@@ -230,11 +226,7 @@ export function ChannelScreen({
 }) {
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
-  // How long a tapped notification's member waited (#8982).
   useTapLeft(messageId);
-  const endUnreachable = useCallback(() => {
-    if (messageId) endTapTiming("unreachable", messageId);
-  }, [messageId]);
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();
   const { byId } = names;
@@ -336,11 +328,7 @@ export function ChannelScreen({
           resume={resume}
         />
       ) : (
-        <ChannelMissing
-          channels={channels}
-          channelId={channelId}
-          onGone={endUnreachable}
-        />
+        <ChannelMissing channels={channels} channelId={channelId} />
       )}
     </ConversationFrame>
   );

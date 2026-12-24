@@ -100,10 +100,11 @@ export interface FrappClientConfig {
   onFailedRequest?: (failure: FailedRequest) => void;
   /**
    * What a call to `route` waits for, asked as it is made: `send` before it
-   * goes out, and `answer` once its answer is in, before that is handed over
-   * (null: nothing). The apps hold everything but the access check's own
-   * reads while they draw a saved copy (`access-hold.ts` in `@repo/hooks`,
-   * #8691). A call that waits longer than its own limit fails as timed out.
+   * goes out, and `answer` once it has answered or failed, before that is
+   * handed over (null: nothing). The apps hold everything but the access
+   * check's own reads while they draw a saved copy (`access-hold.ts` in
+   * `@repo/hooks`, #8691). A call that waits longer than its own limit fails
+   * as timed out.
    */
   holdFor?: (route: string) => {
     send: Promise<void> | null;
@@ -415,9 +416,19 @@ export const createFrappClient = (config: FrappClientConfig) => {
       try {
         const hold = config.holdFor?.(route);
         if (hold?.send) await held(route, hold.send);
-        result = await call(...args);
-        const after = hold?.answer();
-        if (after) await held(route, after);
+        const passed = async () => {
+          const after = hold?.answer();
+          if (after) await held(route, after);
+        };
+        try {
+          result = await call(...args);
+        } catch (error) {
+          // Once the check has refused, the caller hears that and not this
+          // failure, which it would answer by trying another way.
+          await passed();
+          throw error;
+        }
+        await passed();
       } catch (error) {
         // openapi-fetch parses only a 2xx body without a guard (an error
         // body's parse is caught), so this is an answer that arrived cut off.

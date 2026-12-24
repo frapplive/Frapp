@@ -4359,7 +4359,7 @@ describe("a channel on the phone", () => {
       expect(state.chat.loadOlder).not.toHaveBeenCalled();
     });
 
-    it("ends a tapped notification's timing at its message, a channel that is gone, or the way out (#8982)", async () => {
+    it("ends a tapped notification's timing at its message, or as the screen closes without it (#8982)", async () => {
       const spans = vi.mocked(Sentry.startInactiveSpan);
       spans.mockClear();
       const outcomes = () =>
@@ -4374,9 +4374,8 @@ describe("a channel on the phone", () => {
       // A channel the member can't open never draws a conversation to end it.
       startTapTiming("m3", false);
       await draw({ channelId: "not-theirs", messageId: "m3" });
-      expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
-      expect(outcomes()).toEqual(["shown", "unreachable"]);
       act(() => tree!.unmount());
+      expect(outcomes()).toEqual(["shown", "left"]);
 
       startTapTiming("elsewhere", false);
       (state.chat as { loadNewer: () => Promise<number> }).loadNewer = vi.fn(
@@ -4384,7 +4383,7 @@ describe("a channel on the phone", () => {
       );
       await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
       act(() => tree!.unmount());
-      expect(outcomes()).toEqual(["shown", "unreachable", "left"]);
+      expect(outcomes()).toEqual(["shown", "left", "left"]);
     });
 
     it("says it is looking while it reads for a message that isn't loaded", async () => {

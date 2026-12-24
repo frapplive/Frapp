@@ -3977,6 +3977,34 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     },
   );
 
+  test("a read begun on a live thread that is left and joined again catches up once when it fails", async () => {
+    inbox().trigger("SUBSCRIBED");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    const opening = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    opening.complete("m3");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+    fetchMessages.mockClear();
+
+    const tapped = chatRealtime.beginNewestRead("c1");
+    chatRealtime.unsubscribe("c1");
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMessages).not.toHaveBeenCalled();
+
+    fetchMessages.mockResolvedValueOnce([msg(4)]);
+    tapped.fail();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+
   test("quiet warm switch skips backfill (0 requests) when clean-exit witness matches", async () => {
     inbox().trigger("SUBSCRIBED");
 

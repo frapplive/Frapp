@@ -5,6 +5,7 @@
  * no reordering, down to the channel's first row.
  */
 
+import { RequestTimeoutError } from "@repo/api-sdk";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -553,18 +554,23 @@ describe("createOpenPageFetcher (#8982)", () => {
 
   test.each([
     ["is refused", async () => ({ error: { statusCode: 500 } })],
-    ["never answers", () => Promise.reject(new Error("timed out"))],
+    ["never answers", () => Promise.reject(new TypeError("Failed to fetch"))],
   ])("reads the page's own route when the open %s", async (_how, open) => {
     const { read, GET } = reading(open);
     await expect(read).resolves.toEqual({ rows: rows(1, 2), actions: [] });
     expect(routes(GET as never)).toEqual(["/v1/channels/{id}/open", PAGE]);
   });
 
-  // What the access check refused must not go out again behind it.
-  test("sends nothing more once the app called the open off", async () => {
-    const cancelled = Object.assign(new Error("no"), { name: "AbortError" });
-    const { read, GET } = reading(() => Promise.reject(cancelled));
-    await expect(read).rejects.toBe(cancelled);
+  // What the access check refused, or still holds, must not go out another way.
+  test.each([
+    [
+      "the app called the open off",
+      Object.assign(new Error("no"), { name: "AbortError" }),
+    ],
+    ["the open timed out", new RequestTimeoutError()],
+  ])("sends nothing more once %s", async (_when, error) => {
+    const { read, GET } = reading(() => Promise.reject(error));
+    await expect(read).rejects.toBe(error);
     expect(GET).toHaveBeenCalledTimes(1);
   });
 });

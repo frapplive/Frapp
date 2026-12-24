@@ -19,6 +19,7 @@ import {
   CHANNEL_OPEN_HEADER,
   CHANNEL_OPEN_PAGE_LIMIT,
   codeOf,
+  isRequestTimeout,
   takeChannelOpenActions,
 } from "@repo/api-sdk";
 import { CHAT_SINCE_NOT_FOUND_CODE } from "@repo/validation";
@@ -238,8 +239,10 @@ export function createHistoryPageFetcher(
  *
  * An open that fails falls back to the page's own route, as the SDK's batch
  * does: it reads more than the page (files, members, the background), so it
- * can fail where the page would not. One the app called off (the access check
- * refused it) does not.
+ * can fail where the page would not. Two do not. One the app called off (the
+ * access check refused it) is not asked for again, and one that timed out may
+ * still be waiting on that check, so the query's own retry sends the open
+ * again rather than a read nothing holds.
  */
 export function createOpenPageFetcher(
   apiClient: FrappApiClient,
@@ -258,6 +261,7 @@ export function createOpenPageFetcher(
         };
       }
     } catch (error) {
+      if (isRequestTimeout(error)) throw error;
       if (error instanceof Error && error.name === "AbortError") throw error;
     }
     return fetchPage(channelId, query);
