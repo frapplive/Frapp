@@ -20,11 +20,7 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
-import {
-  replyTarget,
-  type ComposerTarget,
-  editTargetFor,
-} from "@repo/chat-core/composer-target";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   channelAllowsReplies,
   channelAllowsThreads,
@@ -40,9 +36,7 @@ import { useMovedIn } from "@repo/hooks/use-moved-in";
 import { useRosterLookups } from "@repo/hooks/use-roster-lookups";
 import {
   conversationTitle,
-  useAskPostInComposer,
   useAskPostStage,
-  resolveAuthorLabel,
   useConversationOpenMark,
   useConversationReadCursor,
   otherMemberId,
@@ -73,7 +67,6 @@ import {
   can,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
-  NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
@@ -122,6 +115,7 @@ import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
+import { useComposerTarget } from "./use-composer-target";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -148,12 +142,6 @@ import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
 import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
 import { JumpLine, Timeline } from "./timeline";
-
-/**
- * What this screen stages itself: a reply or an edit. A forward is
- * `useForward`'s.
- */
-type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
 
 /**
  * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
@@ -197,11 +185,11 @@ type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
  * by web's rules (`useMessageJump`).
  *
  * Forward in a message's sheet asks only where (#7028), and the message
- * then waits above the composer of the conversation picked: this one, or
+ * then waits in the composer of the conversation picked: this one, or
  * one pushed over it (`useForward`). A task, event, document or posted
  * minutes sent here with Send in chat waits in the box as a card (#8187).
  *
- * Reply and Edit in the sheet (#6990) stage the message above the composer,
+ * Reply and Edit in the sheet (#6990) put the message in the composer,
  * as web's conversation does: a reply goes with the next send, and an edit
  * saves through the channel's own `edit`. One thing waits at a time, so a
  * reply or an edit gives up a waiting forward, and a forward arriving
@@ -493,22 +481,6 @@ function Conversation({
   const [follow, setFollow] = useState(0);
   // A GIF from the plus, and a forward that landed, go to the newest too.
   const followSend = useCallback(() => setFollow((count) => count + 1), []);
-  // Forward (#7028): a message waits above the composer, where there is one.
-  const forward = useForward({
-    channelId: channel.id,
-    focused,
-    canWait: !refusal,
-    onLanded: followSend,
-  });
-  // Reply and Edit (#6990): what waits above the composer, besides a
-  // forward. A forward arriving takes the strip.
-  const [staged, setStaged] = useState<StagedHere | null>(null);
-  const forwardWaiting = forward.target;
-  const [forwardSeen, setForwardSeen] = useState(forwardWaiting);
-  if (forwardWaiting !== forwardSeen) {
-    setForwardSeen(forwardWaiting);
-    if (forwardWaiting) setStaged(null);
-  }
   const { nameFor, isMember, markDeparted } = useRosterLookups();
   // What New message or Send in chat left for this box goes in once chat can
   // send on this phone, and Mention adds to its draft.
@@ -524,7 +496,6 @@ function Conversation({
     tellFirstMessage: tellAs("channel-screen: line"),
     toast,
   });
-  const { cancel: cancelForward } = forward;
   // `@Frapp` from this channel's composer (#4713, #7370): asked, not sent,
   // and drawn here for this member alone under the message newest now.
   const channelAsk = useChannelAsk(
@@ -549,8 +520,7 @@ function Conversation({
     [channelAsk.access, channelAsk.busy, askSend, newestKey, followSend],
   );
   // "Post for everyone here": checked from the turn, then waiting in the
-  // strip (over a reply, an edit or a forward, which it takes the place
-  // of) until Send posts it, with what was written going after it.
+  // box until Send posts it, with what was written going after it.
   const askPostStage = useAskPostStage({
     channelId: channel.id,
     store: channelAsk.store,
@@ -560,77 +530,23 @@ function Conversation({
     track: "Post an Ask answer: failed",
     retry: askPostStage.flow.start,
   });
-  const [askTarget, setAskTarget] = useState<ComposerTarget | null>(null);
-  const {
-    send: sendNote,
-    setDraft: setNoteDraft,
-    setDraftPicks: setNotePicks,
-  } = chat;
-  const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
+  // The one thing waiting in the box: a reply, an edit, a forward or an
+  // answer to post.
+  const waits = useComposerTarget({
+    chat,
     stage: askPostStage,
-    target: askTarget,
-    setTarget: setAskTarget,
-    // Its own message: no photo the strip hid goes with it, and the box
-    // empties (`clearDraft`) only once the answer has posted.
-    sendNote: (note, mentionPicks) =>
-      void sendNote(note, { mentionPicks, keepDraft: true }).catch(
-        (error: unknown) =>
-          errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
-      ),
-    clearDraft: () => {
-      setNoteDraft("");
-      setNotePicks(() => NO_DRAFT_PICKS);
-    },
+    nameFor,
+    authorOf: people.authorOf,
   });
-  const [askSeen, setAskSeen] = useState(askTarget);
-  if (askTarget !== askSeen) {
-    setAskSeen(askTarget);
-    if (askTarget) setStaged(null);
-  }
-  // The answer arriving in the strip takes it from a forward waiting, and a
-  // forward arriving takes it from the answer: each only as it arrives.
-  const askWas = useRef(askTarget);
-  useEffect(() => {
-    const was = askWas.current;
-    askWas.current = askTarget;
-    if (askTarget && !was) cancelForward();
-  }, [askTarget, cancelForward]);
-  const forwardWas = useRef(forwardWaiting);
-  useEffect(() => {
-    const was = forwardWas.current;
-    forwardWas.current = forwardWaiting;
-    if (forwardWaiting && forwardWaiting !== was) cancelAskPost();
-  }, [forwardWaiting, cancelAskPost]);
-  const startReply = useCallback(
-    (message: ChatMessage) => {
-      cancelAskPost();
-      cancelForward();
-      setStaged(
-        replyTarget(
-          message,
-          resolveAuthorLabel(message, nameFor, null),
-          people.authorOf(message),
-        ),
-      );
-    },
-    [cancelAskPost, cancelForward, nameFor, people],
-  );
-  const startEdit = useCallback(
-    (message: ChatMessage) => {
-      cancelAskPost();
-      cancelForward();
-      setStaged(editTargetFor(message));
-    },
-    [cancelAskPost, cancelForward],
-  );
-  // A staged message deleted underneath it takes the strip with it.
-  const stagedGone =
-    staged !== null &&
-    chat.messages.some(
-      (message) => message.id === staged.messageId && message.is_deleted,
-    );
-  if (stagedGone) setStaged(null);
-  const target = askTarget ?? forward.target ?? staged;
+  const { target, isOut, takeReply, giveBack, isWaiting, whileOut } = waits;
+  // Forward (#7028): the message waits in the box, where there is one.
+  const forward = useForward({
+    channelId: channel.id,
+    focused,
+    canWait: !refusal,
+    putInBox: waits.replace,
+    onLanded: followSend,
+  });
   // Scheduling is a write with no outbox: offline, Send later says so.
   const { isOffline } = useConnection();
   // The card from the plus, or one sent here from its own menu, waits in the
@@ -651,50 +567,24 @@ function Conversation({
   const { card: waitingCard, setCard: setWaitingCard } = waiting;
   const composerTarget: ComposerTarget | null =
     target ?? (waitingCard ? { kind: "card", card: waitingCard } : null);
-  const targetRef = useRef(target);
-  useEffect(() => {
-    targetRef.current = target;
-  }, [target]);
   const stageGif = useCallback(
     (gif: Parameters<typeof gifComposerCard>[0]) => {
-      if (targetRef.current) return false;
+      if (isWaiting()) return false;
       setWaitingCard(gifComposerCard(gif));
       return true;
     },
-    [setWaitingCard],
+    [isWaiting, setWaitingCard],
   );
-  // The reply a send carries, which is the message the member answered
-  // (#8205), and the strip it closes.
-  const stagedRef = useRef(staged);
-  useEffect(() => {
-    stagedRef.current = staged;
-  }, [staged]);
-  const takeReply = useCallback((): StagedHere | null => {
-    const waiting = stagedRef.current;
-    if (waiting?.kind !== "reply") return null;
-    stagedRef.current = null;
-    setStaged(null);
-    return waiting;
-  }, []);
   // A GIF goes as the staged reply; one that couldn't queue gives it back.
   const takeGifReply = useCallback(() => {
     const waiting = takeReply();
     return waiting
       ? {
           replyToId: waiting.messageId,
-          giveBack: () => setStaged((now) => now ?? waiting),
+          giveBack: () => giveBack(waiting),
         }
       : null;
-  }, [takeReply]);
-  // While a forward or an edit is on its way, its strip waits for the
-  // answer: nothing else can be staged over it, so a remove never looks
-  // like a cancel the request didn't hear, and its answer lands on its own
-  // strip.
-  const [out, setOut] = useState(0);
-  const whileOut = useCallback(<T,>(work: Promise<T>) => {
-    setOut((count) => count + 1);
-    return work.finally(() => setOut((count) => count - 1));
-  }, []);
+  }, [takeReply, giveBack]);
   const { send: forwardSend } = forward;
   const sendForward = useCallback(
     (messageId: string, note: string, mentionPicks: MentionPick[]) =>
@@ -725,7 +615,7 @@ function Conversation({
     can_post: canPost,
     is_read_only: channel.is_read_only,
   });
-  const replyStarts = out > 0 ? null : startReply;
+  const replyStarts = isOut ? null : waits.startReply;
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -741,9 +631,9 @@ function Conversation({
     remove: chat.remove,
     markUnread,
     openThread: threads ? openThread : null,
-    forwardTo: out > 0 ? null : forward.forwardTo,
+    forwardTo: isOut ? null : forward.forwardTo,
     startReply: replyStarts,
-    startEdit: out > 0 ? null : startEdit,
+    startEdit: isOut ? null : waits.startEdit,
     channel,
     permissions,
     isMember,
@@ -753,7 +643,7 @@ function Conversation({
     removePreview: chat.removePreview,
     // An edit open in the composer holds its field, so Mention would land
     // in the draft hidden under it: it waits until the edit closes.
-    mention: canPost && out === 0 && staged?.kind !== "edit" ? mention : null,
+    mention: canPost && !isOut && target?.kind !== "edit" ? mention : null,
     meeting,
     // Closing a card early is a card write: nothing in the audit log or an
     // archived conversation (#5388), as its answers.
@@ -870,8 +760,8 @@ function Conversation({
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
-  // A staged reply goes with it and its strip closes; if the outbox
-  // refuses the send, the reply goes back up with the words.
+  // A reply goes with it, out of the box; if the outbox refuses the send,
+  // the reply goes back with the words.
   const { send, edit } = chat;
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {
@@ -883,12 +773,10 @@ function Conversation({
         rolePicks: rolePicks.length > 0 ? rolePicks : null,
         restoreText,
       }).then((queued) => {
-        if (!queued && reply) {
-          setStaged((now) => now ?? reply);
-        }
+        if (!queued && reply) giveBack(reply);
       });
     },
-    [send, takeReply],
+    [send, takeReply, giveBack],
   );
   const saveEdit = useCallback(
     (
@@ -899,11 +787,6 @@ function Conversation({
     ) => whileOut(edit(messageId, text, mentionPicks, rolePicks)),
     [edit, whileOut],
   );
-  const cancelTarget = useCallback(() => {
-    if (askTarget) cancelAskPost();
-    else if (forward.target) forward.cancel();
-    else setStaged(null);
-  }, [askTarget, cancelAskPost, forward]);
   const composerMentions = useComposerMentions(channel.id);
   const sendLater = useComposerSendLater(channel.id, isOffline);
   // The plus's Poll (#7037) opens its form pushed over the conversation.
@@ -1038,7 +921,7 @@ function Conversation({
           onDraftPicksChange={chat.setDraftPicks}
           attach={attach}
           target={composerTarget}
-          onCancelTarget={cancelTarget}
+          onCancelTarget={waits.cancel}
           card={{
             // Pressing a made poll, task or event opens its form again,
             // filled, as "Edit poll" with Update (#8187).
@@ -1068,12 +951,17 @@ function Conversation({
           }}
           onForward={sendForward}
           onSaveEdit={saveEdit}
-          hold={forward.hold ?? waiting.hold}
+          // A forward, like a task or a shared card, has no outbox to wait in.
+          hold={
+            isOffline && target?.kind === "forward"
+              ? COMPOSER_WORDS.forwardOffline
+              : waiting.hold
+          }
           // Tidied only where Frapp Intelligence may read the words: never
           // a direct conversation's (#5826).
           dictation={{ key: channel.id, tidy: !direct }}
           ask={composerAsk}
-          askPost={askPost}
+          askPost={waits.askPost}
           sendLater={sendLater}
         />
       )}
