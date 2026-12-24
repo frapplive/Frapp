@@ -81,6 +81,10 @@ describe("New minutes on the phone (#8191)", () => {
     await draw();
     const words = screenText(tree!);
     expect(words).toContain(NEW_MINUTES_WORDS.heading);
+    // The name has a line of its own, after the button (#8866).
+    expect(words.indexOf(NEW_MINUTES_WORDS.heading)).toBeGreaterThan(
+      words.indexOf(NEW_MINUTES_WORDS.write),
+    );
     expect(words).toContain("Chapter meeting");
     expect(words).toContain(NEW_MINUTES_WORDS.noMeeting);
   });
