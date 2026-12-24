@@ -87,6 +87,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In Resources, the Google Drive symbol now carries a check, a clock or an exclamation mark.",
       "An invite opens on your chapter's own house, and you go up on its wall as you join.",
       "Start a council on the web or your phone.",
+      "Councils can invite a chapter that isn't on Frapp yet, by an officer's email.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
