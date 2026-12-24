@@ -40,7 +40,7 @@ function openTask(id: string) {
 }
 
 /** One row of a day, the phone's half of web's `ScheduleView` rows. */
-export function ScheduleRowView({
+function ScheduleRowView({
   row,
   menu,
 }: {

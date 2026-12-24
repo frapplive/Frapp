@@ -768,6 +768,14 @@ export class NewEventAttendanceDto {
       'Each role (by id) set apart from `everyone`, with its status. A tier is listed as its roles.',
   })
   roles: Record<string, EventAttendanceStatus>;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Roles in `roles` that an event for everyone leaves out (`included_in_events` off, #8816), so each is invited even where its answer matches `everyone`. Absent reads as none.',
+  })
+  off?: readonly string[];
+
   @ApiPropertyOptional({
     description:
       'On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`.',

@@ -89,7 +89,7 @@ const tally = (lesson: Pick<Lesson, "confirmed" | "disputed">) =>
     : "Not tested yet";
 
 /** The list a view asks for. */
-export async function playbookData(db: Db, view: PlaybookView, now: Date): Promise<PlaybookData> {
+async function playbookData(db: Db, view: PlaybookView, now: Date): Promise<PlaybookData> {
   const [lessons, shelved] = await Promise.all([findLessons(db, view, ROWS), shelves(db)]);
   const filtered = Boolean(view.text || view.area || view.tool);
   const total = shelved.counts[view.shelf];
@@ -136,7 +136,7 @@ function actsOf(standing: Standing): LessonAct[] {
   return ["rewrite", "mark-moved", "retire"];
 }
 
-export const fieldsOf = (lesson: Lesson): LessonFields => ({
+const fieldsOf = (lesson: Lesson): LessonFields => ({
   doNext: lesson.doNext,
   whatHappened: lesson.whatHappened,
   area: lesson.area ?? "",
@@ -144,7 +144,7 @@ export const fieldsOf = (lesson: Lesson): LessonFields => ({
   issue: lesson.issue === null ? "" : String(lesson.issue),
 });
 
-export function lessonData(lesson: Lesson, said: readonly Verdict[], from: FromIssue | null, now: Date): LessonData {
+function lessonData(lesson: Lesson, said: readonly Verdict[], from: FromIssue | null, now: Date): LessonData {
   const dated = (label: string, at: Date | null, by = "") => (at ? [{ label, value: `${writtenDate(at)}${by ? `, by ${by}` : ""}` }] : []);
   return {
     id: lesson.id,

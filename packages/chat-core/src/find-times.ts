@@ -6,8 +6,6 @@ import {
 } from "@repo/formatting";
 import {
   FIND_TIME_ANSWERS,
-  FIND_TIME_DURATION_MAX_MINUTES,
-  FIND_TIME_DURATION_MIN_MINUTES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
@@ -50,8 +48,6 @@ export const FIND_TIME_ACTION_TYPE = "availability";
 
 export {
   FIND_TIME_ANSWERS,
-  FIND_TIME_DURATION_MAX_MINUTES,
-  FIND_TIME_DURATION_MIN_MINUTES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
@@ -296,7 +292,7 @@ export function findTimeDraftErrors(
 // ── Reading one ─────────────────────────────────────────────────────────
 
 /** When an option ends, from its start and the card's length. */
-export function findTimeOptionEnd(
+function findTimeOptionEnd(
   option: FindTimeOption,
   payload: Pick<FindTimePayload, "duration_minutes">,
 ): string {
@@ -327,7 +323,7 @@ export function findTimeOptionLabel(
  * An option in a few words, for the leading line, in full words as every
  * date is: "Thursday, December 4 · 7 PM".
  */
-export function findTimeOptionShort(
+function findTimeOptionShort(
   option: FindTimeOption,
   now: number = Date.now(),
 ): string {

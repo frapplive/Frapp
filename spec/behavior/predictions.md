@@ -12,7 +12,7 @@ What someone changing predictions has to know and can't get from the code or the
 ## Who can stake, and how much
 - Neither the creator nor the settler may stake. Barring only the settler would let a creator have a friend settle.
 - A member the question names can't stake on it, because the outcome is theirs.
-- Alumni can't stake, because a payout earns points with no officer signing off.
+- Someone left out of points can't stake ([`rbac.md` § Included in](rbac.md#included-in)), because a payout earns points with no officer signing off.
 - The default stake limit is small next to a usual event award, because points carry standing in the chapter.
 - Stakes are final, because withdrawing one would let a member move the chance and then pull out.
 - A market nobody has staked on has no chance to show, not even the creator's guess, because no points stand behind it.

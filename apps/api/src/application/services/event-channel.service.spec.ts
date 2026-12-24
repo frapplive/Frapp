@@ -1,5 +1,10 @@
 import type { EventAgendaItem } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
+import {
+  BASE_ROLE,
+  chapterInclusions,
+  inclusionRole,
+} from '#test/helpers/inclusions.fixture';
 import { EventChannelService } from './event-channel.service';
 import {
   ConflictError,
@@ -69,6 +74,7 @@ function build(event: Event = meeting(), canEdit = false) {
   const rbac = {
     memberHasAnyPermission: jest.fn(async () => canEdit),
     findByChapter: jest.fn(async () => [{ id: ROLE, tier_id: null }]),
+    inclusions: jest.fn(async () => chapterInclusions([inclusionRole(ROLE)])),
   };
   const links = {
     checked: jest.fn(async (_chapter: string, list: unknown[]) => list),
@@ -81,7 +87,11 @@ function build(event: Event = meeting(), canEdit = false) {
     })),
     channelReaders: jest.fn(async () => [
       { user_id: ME, permissions: new Set<string>(), role_ids: [ROLE] },
-      { user_id: OTHER, permissions: new Set<string>(), role_ids: [] },
+      {
+        user_id: OTHER,
+        permissions: new Set<string>(),
+        role_ids: [BASE_ROLE.actives],
+      },
     ]),
   };
   Object.assign(events, {
@@ -146,6 +156,91 @@ describe('EventChannelService (#7689)', () => {
       expect(
         (events as unknown as { inviteRights: jest.Mock }).inviteRights,
       ).not.toHaveBeenCalled();
+    });
+
+    describe('who counts as left out (#8816)', () => {
+      const readers = (rolesByUser: Record<string, string[]>) =>
+        Object.entries({ [ME]: [ROLE], ...rolesByUser }).map(
+          ([user_id, role_ids]) => ({
+            user_id,
+            role_ids,
+            permissions: new Set<string>(),
+          }),
+        );
+      const leftOut = async (
+        event: Event,
+        rolesByUser: Record<string, string[]>,
+      ) => {
+        const { service, channelAccess } = build(event);
+        channelAccess.channelReaders.mockResolvedValue(readers(rolesByUser));
+        return (await service.reach(CHAPTER, ME, EVENT, CHANNEL)).left_out;
+      };
+      /** An event for everyone the switches include. */
+      const forEveryone = (over: Partial<Event> = {}) =>
+        meeting({
+          required_role_ids: [],
+          others_invited: true,
+          excluded_role_ids: [BASE_ROLE.alumni],
+          ...over,
+        });
+
+      it('is not someone the Events switches leave out of every event', async () => {
+        await expect(
+          leftOut(forEveryone(), {
+            alum: [BASE_ROLE.alumni],
+            active: [BASE_ROLE.actives],
+          }),
+        ).resolves.toEqual([]);
+      });
+
+      it('is not someone with no base role', async () => {
+        await expect(leftOut(meeting(), { nobody: [] })).resolves.toEqual([]);
+      });
+
+      it('is someone the event left out by choice, beside those the switches do', async () => {
+        await expect(
+          leftOut(
+            forEveryone({
+              excluded_role_ids: [BASE_ROLE.alumni, BASE_ROLE.newMember],
+            }),
+            {
+              alum: [BASE_ROLE.alumni],
+              nobody: [],
+              pledge: [BASE_ROLE.newMember],
+              active: [BASE_ROLE.actives],
+            },
+          ),
+        ).resolves.toEqual(['pledge']);
+      });
+
+      it('is anyone the event leaves out by name, whatever the switches say', async () => {
+        await expect(
+          leftOut(forEveryone({ excluded_user_ids: ['alum'] }), {
+            alum: [BASE_ROLE.alumni],
+            other: [BASE_ROLE.alumni],
+          }),
+        ).resolves.toEqual(['alum']);
+      });
+
+      it('reads the switches once, and only when someone can’t see it', async () => {
+        const open = build(meeting({ others_invited: true }));
+        await open.service.reach(CHAPTER, ME, EVENT, CHANNEL);
+        expect(open.rbac.inclusions).not.toHaveBeenCalled();
+
+        const limited = build(forEveryone());
+        limited.channelAccess.channelReaders.mockResolvedValue(
+          readers(
+            Object.fromEntries(
+              Array.from({ length: 50 }, (_, i) => [
+                `alum-${i}`,
+                [BASE_ROLE.alumni],
+              ]),
+            ),
+          ),
+        );
+        await limited.service.reach(CHAPTER, ME, EVENT, CHANNEL);
+        expect(limited.rbac.inclusions).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('counts a reader who manages events as seeing it', async () => {

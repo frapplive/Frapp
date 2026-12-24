@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,6 +13,8 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { SavedField } from "@/frapp/settings/saved-field";
+import { size } from "@/frapp/theme";
+import { EdgeTaken } from "@/frapp/ui/edge";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -64,6 +67,31 @@ describe("the phone's SavedField", () => {
     // Until the stored value catches up, the field keeps what it stored.
     expect(input().props.value).toBe("Beta");
   });
+
+  it.each([false, true])(
+    "stands at the screen's inset as a group does, and at a sheet's own edge (locked: %s)",
+    async (locked) => {
+      const field = (
+        <SavedField
+          label="Name"
+          value="Alpha"
+          locked={locked}
+          onSave={async () => true as const}
+        />
+      );
+      const insets = () =>
+        tree!.root
+          .findAll((node) => typeof node.type === "string")
+          .map((node) => StyleSheet.flatten(node.props.style))
+          .filter((style) => style?.paddingHorizontal === size.screenInset);
+      await draw(field);
+      expect(insets()).not.toHaveLength(0);
+      const alone = insets().length;
+      act(() => tree?.unmount());
+      await draw(<EdgeTaken.Provider value>{field}</EdgeTaken.Provider>);
+      expect(insets()).toHaveLength(alone - 1);
+    },
+  );
 
   it("puts the stored text back and says why when a save fails", async () => {
     const onSave = vi.fn(async () => "Couldn't save.");

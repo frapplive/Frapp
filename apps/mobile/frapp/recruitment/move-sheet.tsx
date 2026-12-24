@@ -60,7 +60,7 @@ export function MoveQuestion({
  *
  * Keyed by its question by the caller, so a new one opens on no answer.
  */
-export function ClosedReasonSheet({
+function ClosedReasonSheet({
   asking,
   onCancel,
   onConfirm,

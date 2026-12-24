@@ -10,7 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import type { TaskRowModel } from "@repo/hooks/task-page";
-import { AI_SUGGESTION_COPY, TASK_SERIES_SCOPE_COPY } from "@repo/validation";
+import {
+  AI_SUGGESTION_COPY,
+  TASK_AUDIENCE_COPY,
+  TASK_SERIES_SCOPE_COPY,
+} from "@repo/validation";
+import { EVERYONE_IN_CHAPTER } from "@repo/hooks/task-who-picker";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import type { OpenTask } from "@repo/hooks";
 import {
@@ -98,10 +103,52 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
   const directory = buildWhoDirectory({
     viewerUserId: null,
     members: [
-      { user_id: "u2", display_name: "Maya Kim", role_ids: ["r-pres"] },
-      { user_id: "u3", display_name: "Sam Lee", role_ids: ["r-treas"] },
+      {
+        user_id: "u2",
+        display_name: "Maya Kim",
+        role_ids: ["r-act", "r-pres"],
+      },
+      {
+        user_id: "u3",
+        display_name: "Sam Lee",
+        role_ids: ["r-act", "r-treas"],
+      },
+      // Everyone leaves these four out (#8816).
+      { user_id: "u4", display_name: "Theo Grant", role_ids: ["r-alum"] },
+      { user_id: "u5", display_name: "Nina Hart", role_ids: ["r-alum"] },
+      {
+        user_id: "u6",
+        display_name: "Omar Reed",
+        role_ids: ["r-act", "r-abroad"],
+      },
+      { user_id: "u7", display_name: "Quinn Ash", role_ids: [] },
     ],
     roles: [
+      {
+        id: "r-act",
+        name: "Actives",
+        system_key: "MEMBER",
+        display_order: 3,
+      },
+      {
+        id: "r-alum",
+        name: "Alumni",
+        system_key: "ALUMNI",
+        display_order: 4,
+        included_in_tasks: false,
+      },
+      {
+        id: "r-abroad",
+        name: "Studying abroad",
+        display_order: 5,
+        included_in_tasks: false,
+      },
+      {
+        id: "r-leave",
+        name: "On leave",
+        display_order: 6,
+        included_in_tasks: false,
+      },
       { id: "r-pres", name: "President", tier_id: "t-exec", display_order: 1 },
       { id: "r-treas", name: "Treasurer", tier_id: "t-exec", display_order: 2 },
     ],
@@ -388,7 +435,7 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
     await user.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByText("Everyone in Exec board")).toBeTruthy();
     // How many copies go out shows before Give task sends them.
-    expect(screen.getByText(/gets their own copy/)).toBeTruthy();
+    expect(screen.getByText(TASK_AUDIENCE_COPY.eachHint(2))).toBeTruthy();
     // The tier replaced Maya, who was picked before.
     expect(
       screen.queryByRole("button", {
@@ -462,6 +509,189 @@ describe("New task's Steps, From and Up for grabs (#7897)", () => {
         line: TASK_FORM_LABELS.given("Sweep the porch"),
         track: "task-form: given no card",
       }),
+    );
+  });
+});
+
+describe("whom Everyone leaves out (#8816)", () => {
+  const day = () => {
+    const at = new Date();
+    at.setDate(at.getDate() + 3);
+    return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+  };
+  const open = (assigneeIds: string[] = []) => {
+    render(
+      <NewTaskPane
+        duplicate={{
+          taskId: "t9",
+          seed: {
+            title: "House dues",
+            description: null,
+            assigneeIds,
+            due: day(),
+          },
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    return userEvent.setup();
+  };
+  const pick = async (
+    user: ReturnType<typeof userEvent.setup>,
+    name: RegExp | string,
+  ) => {
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }),
+    );
+    await user.click(screen.getByRole("checkbox", { name }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+  };
+  const everyone = new RegExp(`^${EVERYONE_IN_CHAPTER}`);
+  const add = (label: string) =>
+    screen.getByRole("button", { name: `${label} Add` });
+  const give = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.give }));
+
+  it("lists each left-out role with its count, and none that nobody holds", async () => {
+    const user = open();
+    expect(screen.queryByText(TASK_AUDIENCE_COPY.leftOut)).toBeNull();
+    await pick(user, everyone);
+    expect(screen.getByText(TASK_AUDIENCE_COPY.leftOut)).toBeTruthy();
+    expect(add("Alumni 2")).toBeTruthy();
+    expect(add("Studying abroad 1")).toBeTruthy();
+    expect(add("No base role 1")).toBeTruthy();
+    expect(screen.queryByText(/On leave/)).toBeNull();
+    expect(screen.getByText(TASK_AUDIENCE_COPY.eachHint(2))).toBeTruthy();
+    await give(user);
+    await waitFor(() =>
+      expect(state.createTask).toHaveBeenCalledWith({
+        title: "House dues",
+        audience: "everyone",
+        due_date: day(),
+      }),
+    );
+  });
+
+  it("adds Alumni beside Everyone, counts them, and puts them back with ×", async () => {
+    const user = open();
+    await pick(user, everyone);
+    await user.click(add("Alumni 2"));
+    expect(screen.queryByRole("button", { name: "Alumni 2 Add" })).toBeNull();
+    expect(screen.getByText("Alumni").parentElement).toHaveTextContent(
+      /^Alumni 2$/,
+    );
+    expect(screen.getByText(TASK_AUDIENCE_COPY.eachHint(4))).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", {
+        name: TASK_FORM_LABELS.removePerson("Alumni"),
+      }),
+    );
+    expect(add("Alumni 2")).toBeTruthy();
+    expect(screen.getByText(TASK_AUDIENCE_COPY.eachHint(2))).toBeTruthy();
+    await user.click(add("Alumni 2"));
+    await user.click(add("No base role 1"));
+    await give(user);
+    await waitFor(() =>
+      expect(state.createTask).toHaveBeenCalledWith({
+        title: "House dues",
+        audience: "everyone",
+        audience_also_role_ids: ["r-alum"],
+        audience_also_no_base_role: true,
+        due_date: day(),
+      }),
+    );
+  });
+
+  it("puts the row away once everyone left out was added", async () => {
+    const user = open();
+    await pick(user, everyone);
+    for (const each of ["Alumni 2", "Studying abroad 1", "No base role 1"]) {
+      await user.click(add(each));
+    }
+    expect(screen.queryByText(TASK_AUDIENCE_COPY.leftOut)).toBeNull();
+    expect(screen.getByText(TASK_AUDIENCE_COPY.eachHint(6))).toBeTruthy();
+  });
+
+  it("is up for grabs to anyone in the chapter, with the same row", async () => {
+    const user = open();
+    await user.click(
+      screen.getByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
+    );
+    expect(screen.getByText(TASK_AUDIENCE_COPY.anyone)).toBeTruthy();
+    // Nobody picked is what the chapter is here, so there is nothing to take
+    // off, whether or not someone was added to it.
+    expect(
+      screen.queryByRole("button", {
+        name: TASK_FORM_LABELS.removePerson(TASK_AUDIENCE_COPY.anyone),
+      }),
+    ).toBeNull();
+    expect(screen.getByText(TASK_AUDIENCE_COPY.someoneHint(2))).toBeTruthy();
+    await user.click(add("Alumni 2"));
+    expect(screen.getByText(TASK_AUDIENCE_COPY.someoneHint(4))).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: TASK_FORM_LABELS.removePerson(TASK_AUDIENCE_COPY.anyone),
+      }),
+    ).toBeNull();
+    // Off and on again, nobody was picked.
+    const grabs = screen.getByRole("switch", {
+      name: TASK_FORM_LABELS.upForGrabs,
+    });
+    await user.click(grabs);
+    expect(screen.queryByText(/^(Everyone|Alumni)/)).toBeNull();
+    await user.click(grabs);
+    await user.click(add("Alumni 2"));
+    await give(user);
+    await waitFor(() =>
+      expect(state.createOpenTask).toHaveBeenCalledWith({
+        title: "House dues",
+        due_date: day(),
+        also_role_ids: ["r-alum"],
+      }),
+    );
+  });
+
+  it("isn't drawn for a tier or a person, and a named alum gets their task", async () => {
+    const user = open();
+    await pick(user, /Exec board/);
+    expect(screen.queryByText(TASK_AUDIENCE_COPY.leftOut)).toBeNull();
+    await pick(user, "Theo Grant");
+    expect(screen.queryByText(TASK_AUDIENCE_COPY.leftOut)).toBeNull();
+    await give(user);
+    await waitFor(() =>
+      expect(state.createTask).toHaveBeenCalledWith({
+        title: "House dues",
+        assignee_id: "u4",
+        due_date: day(),
+      }),
+    );
+  });
+
+  it("gives Alumni picked alone a copy each", async () => {
+    const user = open();
+    await pick(user, /^Alumni/);
+    expect(screen.getByText(TASK_AUDIENCE_COPY.eachHint(2))).toBeTruthy();
+    await give(user);
+    await waitFor(() =>
+      expect(state.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({ audience_role_id: "r-alum" }),
+      ),
+    );
+  });
+
+  it("says why the server refused who it was for", async () => {
+    toast.mockClear();
+    state.createTask.mockRejectedValueOnce({
+      statusCode: 400,
+      message: "Everyone is left out of tasks right now",
+    });
+    const user = open();
+    await pick(user, everyone);
+    await give(user);
+    await waitFor(() =>
+      expect(JSON.stringify(toast.mock.calls)).toContain(
+        "Everyone is left out of tasks right now.",
+      ),
     );
   });
 });

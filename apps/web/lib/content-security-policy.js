@@ -28,15 +28,13 @@ export const VIDEO_PLAYER_ORIGINS = Object.freeze([
   "https://www.tiktok.com",
 ]);
 
-export const STRIPE_FRAME_ORIGINS = Object.freeze([
+const STRIPE_FRAME_ORIGINS = Object.freeze([
   "https://js.stripe.com",
   "https://*.js.stripe.com",
   "https://hooks.stripe.com",
 ]);
 
-export const GOOGLE_PICKER_FRAME_ORIGINS = Object.freeze([
-  "https://docs.google.com",
-]);
+const GOOGLE_PICKER_FRAME_ORIGINS = Object.freeze(["https://docs.google.com"]);
 
 export const CONTENT_SECURITY_POLICY = `frame-src 'self' ${[
   ...VIDEO_PLAYER_ORIGINS,

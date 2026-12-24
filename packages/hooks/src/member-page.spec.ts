@@ -359,16 +359,19 @@ describe("memberContactCopy and memberHistoryAsked, one home for both apps", () 
     ).toBeNull();
   });
 
-  it("asks for an active's history in a chapter that keeps points, never your own", () => {
-    const dir = { modules: { points: true }, viewerId: "me" } as never;
-    expect(memberHistoryAsked({ user_id: "u1", is_alumni: false }, dir)).toBe(
-      true,
-    );
-    expect(memberHistoryAsked({ user_id: "u1", is_alumni: true }, dir)).toBe(
-      false,
-    );
-    expect(memberHistoryAsked({ user_id: "me", is_alumni: false }, dir)).toBe(
-      false,
-    );
+  it("asks for the history of a member points include, where the chapter keeps them, never your own", () => {
+    const dir = (points = true) =>
+      ({
+        modules: { points },
+        viewerId: "me",
+        includes: (area: string, roleIds: readonly string[]) =>
+          area !== "points" || !roleIds.includes("no-points"),
+      }) as never;
+    const asked = (user_id: string, role_ids: string[], points?: boolean) =>
+      memberHistoryAsked({ user_id, role_ids }, dir(points));
+    expect(asked("u1", ["active"])).toBe(true);
+    expect(asked("u1", ["active", "no-points"])).toBe(false);
+    expect(asked("me", ["active"])).toBe(false);
+    expect(asked("u1", ["active"], false)).toBe(false);
   });
 });

@@ -33,15 +33,15 @@ export interface WhoDirectoryRead {
 
 /**
  * The chapter as the Who picker draws it (`./task-who-picker`), one hook for
- * web and the phone (#5502): active members with their roles
- * (`GET /v1/members`, which says who is alumni and who holds what; the
- * display-only roster can't), the roles in their tiers, and the chapter's
+ * web and the phone (#5502): every member with their roles
+ * (`GET /v1/members`, which says who holds what; the display-only roster
+ * can't), the roles in their tiers, and the chapter's
  * groups. A task officer holds `members:view`, which these reads need.
  *
  * The roster stands in for the people only once the members read has
  * failed, so one person can still be picked. Not before: the roster is
- * nearly always cached, and drawn first it would offer alumni (it can't
- * tell them apart) and show every role as empty until the members land.
+ * nearly always cached, and drawn first it would show every role as empty
+ * until the members land.
  *
  * `groups` is off for a picker of one person, which never shows roles or
  * groups. `enabled` is off where nothing is drawn yet (a closed picker with

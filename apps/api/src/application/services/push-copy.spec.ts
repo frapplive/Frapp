@@ -1,4 +1,5 @@
 import {
+  eventLine,
   formatClosesAt,
   formatDueDate,
   formatEventDays,
@@ -134,6 +135,38 @@ describe('formatEventWhen', () => {
     expect(
       formatEventWhen('2026-11-10T05:00:00Z', '2026-11-10T17:00:00Z', NY),
     ).toBe('Tuesday, November 10, 12 AM–12 PM');
+  });
+});
+
+describe('eventLine', () => {
+  const event = {
+    name: 'Chapter',
+    location: 'The Lodge',
+    start_time: '2026-11-09T20:00:00.000Z',
+    timing: 'timed' as const,
+    start_date: null,
+    end_date: null,
+    is_tentative: false,
+  };
+
+  it('says what, when and where, in a zone it names', () => {
+    expect(eventLine(event)).toBe(
+      '"Chapter" — Nov 9, 2026, 8:00 PM UTC at The Lodge',
+    );
+    expect(eventLine({ ...event, location: null })).toBe(
+      '"Chapter" — Nov 9, 2026, 8:00 PM UTC',
+    );
+  });
+
+  it('names a dated event’s day, never a time', () => {
+    expect(
+      eventLine({
+        ...event,
+        timing: 'all_day',
+        start_date: '2026-11-09',
+        end_date: '2026-11-09',
+      }),
+    ).toBe('"Chapter" — Monday, November 9 · All day at The Lodge');
   });
 });
 

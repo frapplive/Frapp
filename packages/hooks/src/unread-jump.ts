@@ -111,7 +111,7 @@ export function unreadJumpEdgeOf(
 }
 
 /** One edge's pill: where it goes next, and whether it is red. */
-export interface UnreadJumpSide {
+interface UnreadJumpSide {
   /** The nearest target out of view on this side. */
   next: UnreadJumpTarget;
   /** Any target out of view on this side addresses the member. */

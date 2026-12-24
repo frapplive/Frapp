@@ -50,7 +50,7 @@ export const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (f
  * again (main moved and it conflicts, or its checks failed). The press is then history, and the row draws what the pull
  * request needs now, never a green "Pushed".
  */
-export const pushOutdated = (press: Pick<PressNow, "pushedAt">, pull: FixPull): boolean =>
+const pushOutdated = (press: Pick<PressNow, "pushedAt">, pull: FixPull): boolean =>
   press.pushedAt !== undefined && pull.facts !== null && pull.facts.readAt.getTime() > press.pushedAt.getTime() && jobOf(pull) !== null;
 
 /**
@@ -183,7 +183,7 @@ export async function fixRefusal(db: Db, target: (FixPull & PullKey) | null, num
  * who pressed opened it. Not from "Asked by", which the pull request's own
  * body writes (AGENTS.md: a session never queues anyone else's).
  */
-export const mayQueue = (target: Pick<PullKey, "author">, presser: string): boolean => target.author.toLowerCase() === presser.toLowerCase();
+const mayQueue = (target: Pick<PullKey, "author">, presser: string): boolean => target.author.toLowerCase() === presser.toLowerCase();
 
 /**
  * The account a fix goes to first: the one whose agent was last on this
@@ -191,7 +191,7 @@ export const mayQueue = (target: Pick<PullKey, "author">, presser: string): bool
  * leaves the choice to `choose` (starts.ts). A preference, never a refusal:
  * an account with no room, or whose task runs an older prompt, is passed over there.
  */
-export async function builderOf(db: Db, target: Pick<PullKey, "headRef" | "closes">): Promise<{ githubId: number; label: string } | null> {
+async function builderOf(db: Db, target: Pick<PullKey, "headRef" | "closes">): Promise<{ githubId: number; label: string } | null> {
   if (target.headRef) {
     const { rows } = await db.query<{ github_id: string | number; label: string }>(
       "select c.github_id, c.label from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where s.branch = $1 order by s.last_seen_at desc limit 1",

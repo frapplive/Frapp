@@ -77,7 +77,7 @@ export function useMyAttendance(
 }
 
 /** The statuses the server stores on an `event_attendance` row, per the SDK. */
-export type AttendanceRowStatus =
+type AttendanceRowStatus =
   components["schemas"]["EventAttendanceDto"]["status"];
 
 // A `Record` over the SDK's union, so a status the API adds fails the

@@ -46,7 +46,7 @@ const GOOGLE_CALENDAR_CALLBACK_PATH = '/v1/google-calendar/callback';
  * only from Linked apps. `events` stays accepted, so a sign-in today's
  * Events menu starts (it names `events`) still comes back to it.
  */
-export const GOOGLE_CALENDAR_WEB_RETURNS = {
+const GOOGLE_CALENDAR_WEB_RETURNS = {
   events: '/events',
   linked_apps: '/preferences?section=apps',
   calendar: '/preferences?section=calendar',

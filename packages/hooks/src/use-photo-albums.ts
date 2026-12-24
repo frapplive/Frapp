@@ -37,7 +37,7 @@ export type AlbumUploadFile = components["schemas"]["AlbumUploadFileDto"];
 export type AddAlbumPhotosInput = components["schemas"]["AddAlbumPhotosDto"];
 
 /** Photos (#6263, `spec/behavior/photos.md`): every album read and write. */
-export const photoAlbumKeys = createChapterQueryKeys("photo-albums");
+const photoAlbumKeys = createChapterQueryKeys("photo-albums");
 
 const channelsKey = (chapterId: string) =>
   ["photo-albums", chapterId, "channels"] as const;

@@ -119,19 +119,19 @@ export interface SuggestedTaskGuess {
 export type SuggestionKind = "task" | "event";
 
 /** An event the chapter has, as Coming up reads it: what the match row shows. */
-export type ExistingEvent = ComingUpEventCandidate;
+type ExistingEvent = ComingUpEventCandidate;
 
 /**
  * What the suggestion reads like (#5562, #8159): an open task on the Task
  * side, or that day's event on the Event side. The card shows it as one
  * quiet row with Same task or Same event.
  */
-export type SuggestionMatch =
+type SuggestionMatch =
   | { kind: "task"; task: ExistingTask }
   | { kind: "event"; event: ExistingEvent };
 
 /** What the officer picked on the Event side; absent while untouched. */
-export interface SuggestedEventPick {
+interface SuggestedEventPick {
   day?: string;
   /** `HH:MM`, the start the Time chip picked. */
   time?: string;
@@ -141,7 +141,7 @@ export interface SuggestedEventPick {
  * Which side a suggestion's card starts on: Event when the minutes wrote its
  * item as an event to create (`event` on the payload), else Task.
  */
-export function suggestionStartKind(
+function suggestionStartKind(
   task: WaitingTaskSuggestion["task"],
 ): SuggestionKind {
   return task.event ? "event" : "task";
@@ -152,7 +152,7 @@ export function suggestionStartKind(
  * as an event (the day then dashed, since Frapp read it), else the line with
  * its ask taken off and the task's day, and the officer's pick over both.
  */
-export function suggestedEventValues(
+function suggestedEventValues(
   task: WaitingTaskSuggestion["task"],
   pick: SuggestedEventPick | undefined,
 ): {
@@ -180,7 +180,7 @@ export function suggestedEventValues(
  * so Cancel and coming back keeps what was typed, and a new pick on the card
  * opens on that pick rather than on the kept draft.
  */
-export function suggestedEventSeed(
+function suggestedEventSeed(
   suggestionId: string,
   values: { name: string; day: string | null; time: string | null },
   context: string | null,
@@ -306,7 +306,7 @@ export function suggestedTaskAccept(
  * What the card guessed, as an accept reports it for the change log
  * (2026-12-01), so an overridden guess is told apart from a kept one.
  */
-export function suggestedTaskGuessed(
+function suggestedTaskGuessed(
   guess: SuggestedTaskGuess,
 ): AiSuggestionGuess | undefined {
   const guessed: AiSuggestionGuess = {
@@ -390,7 +390,7 @@ export type SuggestedTaskOutcome =
   | { ok: false; line: string; detail: string };
 
 /** Add to next meeting's agenda's outcome, with its Undo. */
-export type SuggestedTaskAgendaOutcome =
+type SuggestedTaskAgendaOutcome =
   | {
       ok: true;
       line: string;

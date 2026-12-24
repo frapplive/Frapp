@@ -103,7 +103,7 @@ export function RepeatRow({
 }
 
 /** The whole panel, under Custom, in web's order. */
-export function RepeatPanel({
+function RepeatPanel({
   owner,
   draft,
   start,

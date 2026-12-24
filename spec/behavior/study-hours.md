@@ -26,7 +26,7 @@ What someone changing study hours has to know and can't get from the code or its
 - A running timer counts nothing until it stops. A member has one at a time, and Start while one runs answers with that one.
 - Nobody approves these hours. Instead a `geofences:manage` holder sees them and can take a session off, and a member can take off their own. The row stays, marked removed.
 - A session that earned points under the old timer can't be taken off, because its points would stay behind. No screen offers it.
-- Alumni can't start one. They can stop one that was running when they became alumni.
+- Someone left out of study hours ([`rbac.md` § Included in](rbac.md#included-in)) can't start one. They can stop one that was already running, so it counts what they studied and not the full 3 hours.
 
 ## Who owes hours
 - Whoever holds Manage study hours sets how many hours each person owes: any amount, every week or once by a day (Paul, 2026-12-22). There is no goal by role and no chapter default.
@@ -44,8 +44,8 @@ What someone changing study hours has to know and can't get from the code or its
 ## Who sees what
 - What someone owes and how much of it they've done is for that member and `geofences:manage` holders, and no other officer (Paul, 2026-12-22). The table has no policy, so only the API can read it, and every read that names another member asks for the permission.
 - A host without the permission marks a session without seeing who owes hours.
-- Someone who leaves the chapter or becomes an alumnus owes nothing and drops off the list. Their amount is kept in case they come back, and goes when they delete their account.
-- Everyone's semester still lists them when they studied in it, and opens their weeks. An alumnus or someone who has left can't be set hours.
+- Someone who leaves the chapter, or whose roles come to leave them out of study hours, owes nothing and drops off the list from then on. Their amount is kept in case they come back, and goes when they delete their account.
+- Everyone's semester still lists them when they studied in it, and opens their weeks. Someone left out, or who has left, can't be set hours.
 
 ## From before
 - No saved session was deleted. Each still counts in its member's hours, and its points stay in the ledger. One left running when this landed was closed with the minutes it had.

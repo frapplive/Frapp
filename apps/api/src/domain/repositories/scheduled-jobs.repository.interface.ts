@@ -1,3 +1,4 @@
+import type { EventAttendanceStatus } from '@repo/validation';
 import type {
   DispatchEntityType,
   DispatchThreshold,
@@ -34,6 +35,10 @@ export interface SweepUpcomingEventRow {
   optional_user_ids?: string[];
   excluded_user_ids?: string[];
   others_invited: boolean | null;
+  /** Whom everyone leaves out (#8816); optional as the people lists are. */
+  no_base_role?: EventAttendanceStatus | null;
+  base_role_ids?: string[] | null;
+  unheld_role_ids?: string[] | null;
 }
 
 export interface SweepTaskRow {

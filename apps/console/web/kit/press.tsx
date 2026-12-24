@@ -326,7 +326,7 @@ type Said = { notice?: string | null; problem?: string | null } | null;
  * A console write's answer as an outcome, the one rule every press reads its answer by: not done when it was refused
  * or said a problem, with that problem (or the status when it sent none); otherwise done, with its notice.
  */
-export function outcomeOf(response: Response, body: Said): Outcome {
+function outcomeOf(response: Response, body: Said): Outcome {
   if (response.ok && !body?.problem) return { ok: true, words: body?.notice ?? null };
   return { ok: false, words: body?.problem ?? `The console answered ${response.status}.` };
 }

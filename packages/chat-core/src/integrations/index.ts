@@ -65,7 +65,7 @@ export interface SlashCommand {
  * holds all of (#4084, `rushSubcommandsFor`), and this table is the one
  * source of the `/rush` row's usage and description.
  */
-export const RUSH_SUBCOMMANDS = [
+const RUSH_SUBCOMMANDS = [
   {
     name: "add",
     phrase: "add a candidate",

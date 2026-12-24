@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
-import { openTaskWhoEdit } from "@repo/validation";
+import {
+  NO_BASE_ROLE_ENTRY,
+  NO_BASE_ROLE_LABEL,
+  openTaskWhoEdit,
+  taskWhoChapter,
+} from "@repo/validation";
 import type { WhoChoice } from "./event-who-choices";
 import type { OpenTask } from "./use-open-tasks";
 import {
   POSTING_PAGE_WORDS,
   postingPageOf,
+  postingWhoKeep,
   postingWhoPicked,
   postingWhoToggle,
 } from "./posting-page";
@@ -89,6 +95,25 @@ describe("postingPageOf", () => {
     expect(page.facts.map((fact) => fact.kind)).toEqual(["photo", "points"]);
   });
 
+  it("names whom the posting adds to the chapter (#8816)", () => {
+    const page = postingPageOf(
+      read([
+        posting({
+          also_role_ids: ["alumni", "gone"],
+          also_no_base_role: true,
+        }),
+      ]),
+      "open-1",
+      {
+        ...parts,
+        roleNameOf: (id) => (id === "alumni" ? "Alumni" : null),
+      },
+    );
+    expect(page).toMatchObject({
+      who: `Anyone in the chapter, Alumni, ${NO_BASE_ROLE_LABEL}`,
+    });
+  });
+
   it("marks a posting past its due day urgent", () => {
     const page = postingPageOf(
       read([posting({ due_date: "2026-12-10" })]),
@@ -140,6 +165,59 @@ describe("the Who can claim finder", () => {
         false,
       ),
     ).toEqual(chapter);
+  });
+
+  it("goes back to the chapter with whom the posting adds to it (#8816)", () => {
+    const withAlumni = { kind: "chapter", alsoRoleIds: ["alumni"] } as const;
+    const target = { ...withAlumni, alsoRoleIds: ["alumni"] };
+    const was = { kind: "someone", target } as const;
+    const toRole = postingWhoToggle(was, role, true, target);
+    expect(postingWhoToggle(toRole, role, false, target)).toEqual(was);
+    const toSam = postingWhoToggle(was, sam, true, target);
+    expect(postingWhoToggle(toSam, sam, false, target)).toEqual(was);
+  });
+
+  it("ticks whom the posting adds to the chapter, and lets them go (#8816)", () => {
+    const alumni: WhoChoice = { kind: "role", id: "alumni", name: "Alumni" };
+    const none: WhoChoice = {
+      kind: "role",
+      id: NO_BASE_ROLE_ENTRY,
+      name: NO_BASE_ROLE_LABEL,
+    };
+    const open = posting({
+      also_role_ids: ["alumni"],
+      also_no_base_role: true,
+    });
+    const target = taskWhoChapter(["alumni", NO_BASE_ROLE_ENTRY]);
+    const was = { kind: "someone", target } as const;
+    expect(postingWhoKeep(was).sets).toContainEqual({
+      kind: "role",
+      id: "alumni",
+    });
+    expect(postingWhoPicked(was, alumni)).toBe(true);
+    expect(postingWhoPicked(was, none)).toBe(true);
+    expect(postingWhoPicked(was, role)).toBe(false);
+
+    const without = postingWhoToggle(was, alumni, false, target);
+    expect(postingWhoPicked(without, alumni)).toBe(false);
+    expect(openTaskWhoEdit(open, without)).toEqual({
+      kind: "scope",
+      claimScope: { also_no_base_role: true },
+    });
+    expect(
+      openTaskWhoEdit(open, postingWhoToggle(without, none, false, target)),
+    ).toEqual({ kind: "scope", claimScope: {} });
+    // Ticked again before Done, nothing changed.
+    expect(
+      openTaskWhoEdit(open, postingWhoToggle(without, alumni, true, target)),
+    ).toBeNull();
+    // No base role is no set of its own: from a role, it is the chapter's.
+    const toRole = postingWhoToggle(was, role, true, target);
+    expect(postingWhoToggle(toRole, none, true, target)).toEqual(was);
+    expect(postingWhoToggle(toRole, alumni, true, target)).toEqual({
+      kind: "someone",
+      target: { kind: "role", id: "alumni" },
+    });
   });
 
   it("saves as today's panel does: a scope, or one person handed it", () => {

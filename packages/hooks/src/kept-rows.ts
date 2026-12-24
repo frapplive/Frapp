@@ -20,7 +20,7 @@ export const KEPT_ROW_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 export const KEPT_ROW_MAX_CHARS = 500_000;
 
 /** How long an unchanged answer goes before its row is written again. */
-export const KEPT_ROW_REWRITE_AFTER_MS = 60 * 60 * 1000;
+const KEPT_ROW_REWRITE_AFTER_MS = 60 * 60 * 1000;
 
 /** How far ahead of this device's clock a row's time may be (clock skew). */
 const KEPT_ROW_FUTURE_SLACK_MS = 60_000;

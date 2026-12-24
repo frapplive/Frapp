@@ -84,7 +84,7 @@ const VOTE_PARAM = WEB_ADDRESS_PARAMS.rush.vote;
  * page spells it the same (`components/rush/rush-page.tsx`), and goes with
  * it at the sweep.
  */
-export const RUSH_FOLLOW_UP_VIEW = "follow-up";
+const RUSH_FOLLOW_UP_VIEW = "follow-up";
 
 type View = "board" | "list" | "summary" | "signups";
 

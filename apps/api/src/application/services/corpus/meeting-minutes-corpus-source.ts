@@ -103,7 +103,7 @@ export function minutesSections(content: MeetingContent): CorpusSection[] {
  * 2026-11-17: "we should be able to query that transcript with the AI").
  * Speakers are numbered as the transcript numbers them.
  */
-export function transcriptSection(
+function transcriptSection(
   transcript: string | null | undefined,
 ): CorpusSection[] {
   return transcript?.trim()

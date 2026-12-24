@@ -14,11 +14,13 @@ import {
   splitAttendancePicks,
   type EventAgendaItem,
   type EventAttendancePicks,
+  type EventAttendanceStatus,
   type EventTiming,
   type MentionPick,
 } from '@repo/validation';
 import type { FrappLinkInput } from './frapp-link/frapp-link-input';
 import { InvalidInputError } from '#domain/errors/domain-error';
+import type { RoleInclusions } from '#domain/utils/role-inclusions';
 
 export interface CreateEventInput {
   chapter_id: string;
@@ -47,6 +49,8 @@ export interface CreateEventInput {
   optional_user_ids?: string[];
   excluded_user_ids?: string[];
   others_invited?: boolean;
+  /** What it asks of members with no base role (#8816). */
+  no_base_role?: EventAttendanceStatus;
   notes?: string | null;
   /** This meeting's agenda, whole (#4934); omitted leaves it. */
   agenda?: EventAgendaItem[];
@@ -133,6 +137,14 @@ export interface UpdateEventInput {
   optional_user_ids?: string[];
   excluded_user_ids?: string[];
   others_invited?: boolean;
+  /** What it asks of members with no base role (#8816). */
+  no_base_role?: EventAttendanceStatus | null;
+  /**
+   * Never from a request: {@link audienceUpdate} writes them beside
+   * `no_base_role`, so a series edit carries them to every meeting too.
+   */
+  base_role_ids?: string[] | null;
+  unheld_role_ids?: string[];
   /**
    * Never from a request: {@link attendanceUpdate} derives it from the role
    * lists, so a series edit carries it to every meeting it rewrites.
@@ -197,6 +209,114 @@ type AttendanceColumns = Partial<AttendanceLists> & {
   attendance_picks?: EventAttendancePicks | null;
   others_invited?: boolean | null;
 };
+
+/** Who an event is for, as {@link audienceOfEveryone} reads it. */
+type AudienceInput = Partial<AttendanceLists> & {
+  others_invited?: boolean | null;
+  no_base_role?: EventAttendanceStatus | null;
+};
+
+/** The columns that say whom "everyone" leaves out of an event (#8816). */
+type AudienceColumns = {
+  excluded_role_ids: string[] | null;
+  no_base_role: EventAttendanceStatus | null;
+  base_role_ids: string[] | null;
+  unheld_role_ids: string[];
+};
+
+/**
+ * Whom an event for everyone leaves out, written on the event (#8816,
+ * `spec/behavior/events.md` § Who everyone leaves out): every role whose
+ * Events switch is off joins `excluded_role_ids`, and members with no base
+ * role are not invited. A role the request names in any list keeps the answer
+ * it gave, and `no_base_role` sent wins, so an officer's Invite holds.
+ *
+ * This is the one place the switches reach an event, whichever screen, chat
+ * command, suggestion or older app made it: every later check reads the
+ * event, and flipping a switch changes only events made after.
+ */
+export function audienceOfEveryone(
+  input: AudienceInput,
+  inclusions: RoleInclusions,
+): AudienceColumns {
+  const lists = [
+    input.required_role_ids,
+    input.optional_role_ids,
+    input.excluded_role_ids,
+  ];
+  const everyone = eventOthersInvited({
+    others_invited: input.others_invited,
+    required_role_ids: input.required_role_ids,
+  });
+  const named = new Set(
+    lists.flatMap((list) => (list ?? []).map((id) => id.toLowerCase())),
+  );
+  const leftOut = everyone
+    ? inclusions
+        .offRoleIds('events')
+        .filter((id) => !named.has(id.toLowerCase()))
+    : [];
+  const baseRoleIds = inclusions.baseRoleIds;
+  const noBaseRole =
+    baseRoleIds.length === 0
+      ? null
+      : (input.no_base_role ?? (everyone ? 'not_invited' : null));
+  return {
+    excluded_role_ids:
+      leftOut.length > 0
+        ? [...(input.excluded_role_ids ?? []), ...leftOut]
+        : (input.excluded_role_ids ?? null),
+    no_base_role: noBaseRole,
+    base_role_ids: noBaseRole === null ? null : baseRoleIds,
+    unheld_role_ids: [],
+  };
+}
+
+/**
+ * What an edit changes about whom everyone leaves out, or `{}`. An event that
+ * wasn't for everyone and now is counts as new, so it leaves out whom the
+ * switches do today; one that already was keeps who it was for, and only an
+ * answer for members with no base role is written.
+ */
+export function audienceUpdate(
+  input: AudienceInput,
+  existing: Pick<
+    Event,
+    | keyof AttendanceLists
+    | 'attendance_picks'
+    | 'others_invited'
+    | 'no_base_role'
+  >,
+  inclusions: RoleInclusions,
+): Partial<AudienceColumns> {
+  const picks = existing.attendance_picks;
+  const after: AudienceInput = {
+    required_role_ids:
+      input.required_role_ids !== undefined
+        ? input.required_role_ids
+        : (picks?.required ?? existing.required_role_ids),
+    optional_role_ids:
+      input.optional_role_ids !== undefined
+        ? input.optional_role_ids
+        : (picks?.optional ?? existing.optional_role_ids),
+    excluded_role_ids:
+      input.excluded_role_ids !== undefined
+        ? input.excluded_role_ids
+        : (picks?.not_invited ?? existing.excluded_role_ids),
+    others_invited: input.others_invited ?? existing.others_invited,
+    no_base_role: input.no_base_role ?? existing.no_base_role,
+  };
+  if (!eventOthersInvited(existing) && eventOthersInvited(after)) {
+    return audienceOfEveryone(after, inclusions);
+  }
+  if (input.no_base_role === undefined || input.no_base_role === null) {
+    return {};
+  }
+  const baseRoleIds = inclusions.baseRoleIds;
+  return baseRoleIds.length === 0
+    ? { no_base_role: null, base_role_ids: null }
+    : { no_base_role: input.no_base_role, base_role_ids: baseRoleIds };
+}
 
 /**
  * A create's attendance columns (`spec/behavior/events.md` § Attendance by
@@ -486,24 +606,23 @@ function assertUniqueIds(
 /**
  * Why an event can't be on the calendar only, or null when it can
  * (`spec/behavior/events.md` § Dates, tentative and on the calendar only,
- * #6098). Nobody attends a calendar-only event, so no role can be Required
- * or Optional at it; Not invited still hides it from a role.
+ * #6098). Nobody attends a calendar-only event, so no role or person can be
+ * Required at it; Not invited still hides it from one, and Optional shows it
+ * to one that everyone leaves out (#8816).
  */
 export function calendarOnlyRolesProblem(lists: {
   required_role_ids?: readonly string[] | null;
-  optional_role_ids?: readonly string[] | null;
+  no_base_role?: EventAttendanceStatus | null;
   required_user_ids?: readonly string[] | null;
-  optional_user_ids?: readonly string[] | null;
 }): string | null {
   if (
     (lists.required_role_ids?.length ?? 0) > 0 ||
-    (lists.optional_role_ids?.length ?? 0) > 0
+    lists.no_base_role === 'required'
   ) {
-    return 'An event on the calendar only has no Required or Optional roles; send them empty, or turn calendar_only off.';
+    return 'An event on the calendar only requires no role; send required_role_ids empty, or turn calendar_only off.';
   }
-  return (lists.required_user_ids?.length ?? 0) > 0 ||
-    (lists.optional_user_ids?.length ?? 0) > 0
-    ? 'An event on the calendar only has no Required or Optional people; send them empty, or turn calendar_only off.'
+  return (lists.required_user_ids?.length ?? 0) > 0
+    ? 'An event on the calendar only has no Required people; send required_user_ids empty, or turn calendar_only off.'
     : null;
 }
 
@@ -578,8 +697,8 @@ export function peopleNamed(lists: PeopleLists): string[] {
 
 /**
  * A calendar-only create as stored: no points and nobody required, whatever
- * the form still held, and no role made Required or Optional (a 400, since
- * that is a choice the member made, not a leftover default).
+ * the form still held, and no role made Required (a 400, since that is a
+ * choice the member made, not a leftover default).
  */
 export function calendarOnlyShape(input: CreateEventInput): CreateEventInput {
   if (!input.calendar_only) return input;
@@ -590,8 +709,6 @@ export function calendarOnlyShape(input: CreateEventInput): CreateEventInput {
     point_value: 0,
     is_mandatory: false,
     required_role_ids: null,
-    optional_role_ids: null,
     required_user_ids: [],
-    optional_user_ids: [],
   };
 }

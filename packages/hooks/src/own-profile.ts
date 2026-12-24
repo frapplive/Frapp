@@ -381,7 +381,7 @@ export type OwnProfile = {
  * `apps/mobile/lib/more/profile.ts`) builds on it, with its own initials. A
  * blank string reads as unset, like a missing one. `null` for no record.
  */
-export function ownProfileFields(data: unknown): Omit<OwnProfile, "id"> | null {
+function ownProfileFields(data: unknown): Omit<OwnProfile, "id"> | null {
   if (!isRecord(data)) return null;
   const emails = ownEmailsOf(data);
   return {

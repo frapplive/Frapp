@@ -33,7 +33,7 @@ import { ReadOnlyLine } from "./chapter-profile-field";
 export type ListedType = { id: string; name: string };
 
 /** What a kind's list query exposes to the screen. */
-export type TypesListQuery = {
+type TypesListQuery = {
   isPending: boolean;
   isError: boolean;
   error: unknown;
@@ -60,7 +60,7 @@ export type TypesListWords = {
 };
 
 /** One type's form, as a kind's form hook hands it to the screen. */
-export type TypeFormView = {
+type TypeFormView = {
   name: string;
   setName: (name: string) => void;
   nameMax: number;

@@ -24,7 +24,7 @@ import {
 import type { ArchetypeKey } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { size, space } from "../theme";
+import { space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
@@ -219,5 +219,5 @@ export function VocabularyScreen({
 }
 
 const styles = StyleSheet.create({
-  fields: { gap: space[3], paddingHorizontal: size.screenInset },
+  fields: { gap: space[3] },
 });

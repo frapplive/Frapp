@@ -237,7 +237,7 @@ export type DateFilter =
  */
 export type DocumentMarkFilter = { pinned: boolean; starred: boolean };
 
-export const NO_MARK_FILTER: DocumentMarkFilter = {
+const NO_MARK_FILTER: DocumentMarkFilter = {
   pinned: false,
   starred: false,
 };

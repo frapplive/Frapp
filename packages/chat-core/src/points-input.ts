@@ -23,7 +23,7 @@ export function pointsFromInput(input: string): number | null {
  * What a points field says when {@link pointsFromInput} refuses it, in the
  * chapter's word (#7551): "Merits must be a whole number, up to 100,000".
  */
-export function pointsInputProblem(words: PointWords): string {
+function pointsInputProblem(words: PointWords): string {
   return `${raised(words.points)} must be a whole number, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}`;
 }
 

@@ -1,7 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   STANDARDS_MEETING_TYPE,
+  eventLimitsAudience,
   eventNamesPeople,
+  eventNoBaseRoleAttendance,
   eventOthersInvited,
   agendaSectionOf,
   normalizeAgendaOutline,
@@ -101,9 +103,10 @@ export interface MeetingDraftContext {
  * - only posted minutes of the same type (and, for "other", the same label;
  *   with no label, only tonight's own series, of any type), never Standards;
  * - only meetings with the same audience as tonight's (the same roles
- *   required, invited and left out, and the same rule for everyone else), so
- *   nothing from an officers-only meeting reaches minutes the whole chapter
- *   reads once they are posted;
+ *   required, invited and left out, and the same rule for everyone else), or
+ *   one everyone could see before a role was switched out (`audienceCarries`),
+ *   so nothing from an officers-only meeting reaches minutes the whole
+ *   chapter reads once they are posted;
  * - earlier meetings of tonight's series first, then the rest, each newest
  *   first; at most three. The first is "last meeting".
  *
@@ -368,8 +371,8 @@ export class MeetingDraftContextService {
 
 /**
  * Posted minutes held before `tonight` that `userId` may read, of events
- * they can still see that invite the same people by the same rule
- * (`sameAudience`), newest first, with each one's event. At most
+ * they can still see whose audience carries over to tonight's
+ * (`audienceCarries`), newest first, with each one's event. At most
  * `EARLIER_MINUTES_READ` are read. Of one type (and, for "other", the same
  * label), or of every type but Standards when `meetingType` is null. Other
  * with no label says nothing about what kind of meeting it is, so it reads
@@ -427,7 +430,7 @@ export async function sameAudienceMinutes(
   return rows.flatMap((row) => {
     const event = visible.get(row.event_id as string);
     return event &&
-      sameAudience(event, tonight) &&
+      audienceCarries(event, tonight) &&
       (!seriesOnly || seriesOf(event) === seriesOf(tonight))
       ? [{ row, event }]
       : [];
@@ -541,10 +544,8 @@ function roleSet(ids: readonly string[] | null): string {
 /**
  * Who an event invites, as one string: the roles required, invited and
  * left out, the people named one by one (#6304), and the answer for members
- * holding none of them. Two events with the same key invite the same people
- * by the same rule, and show to the same members, so one that leaves a
- * member out never shares minutes or agenda items with one that invites
- * them. Stored on a suggestion (#5534), so a row is only ever read for an
+ * holding none of them, or no base role (#8816). Two events with the same key
+ * invite the same people by the same rule, and show to the same members. Stored on a suggestion (#5534), so a row is only ever read for an
  * event that invites the same people as when it was written. The people
  * parts are added only when the event names someone, so an event that names
  * nobody keeps the key it had before people existed.
@@ -556,6 +557,10 @@ export function audienceKey(event: Event): string {
     `x:${roleSet(event.excluded_role_ids)}`,
     `e:${eventOthersInvited(event) ? 1 : 0}`,
   ];
+  // Only where the event sets members with no base role apart (#8816), so one
+  // from before that keeps the key it had.
+  const noBaseRole = eventNoBaseRoleAttendance(event);
+  if (noBaseRole) parts.push(`n:${noBaseRole}`);
   if (eventNamesPeople(event)) {
     parts.push(
       `pr:${roleSet(event.required_user_ids ?? null)}`,
@@ -567,10 +572,20 @@ export function audienceKey(event: Event): string {
 }
 
 /**
- * Whether two events invite the same people by the same rule: the same
- * roles required, invited and left out, the same people named, and the same
- * answer for members holding none of them.
+ * Whether what was said at `source` may be carried to `target`: into its
+ * minutes' background, its agenda and its suggestions. Either both invite
+ * the same people by the same rule (`audienceKey`), or everyone could see
+ * `source` and `target` is the same meeting for everyone, with the same roles
+ * required, less whom it leaves out (#8816): nobody reads there what they
+ * couldn't read before, so a chapter's first meeting after a role is switched
+ * out still follows the last one. Never the other way round, which would show
+ * a meeting to someone it left out.
  */
-export function sameAudience(a: Event, b: Event): boolean {
-  return audienceKey(a) === audienceKey(b);
+export function audienceCarries(source: Event, target: Event): boolean {
+  if (audienceKey(source) === audienceKey(target)) return true;
+  return (
+    !eventLimitsAudience(source) &&
+    eventOthersInvited(target) &&
+    roleSet(source.required_role_ids) === roleSet(target.required_role_ids)
+  );
 }

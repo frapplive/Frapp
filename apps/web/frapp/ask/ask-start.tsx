@@ -18,7 +18,7 @@ import { AskQuestionBubble } from "./ask-answer";
  * (R11Start, R10New). Read once, so it doesn't change under the member's
  * eyes. No paragraph about how it works (Paul, 2026-11-17).
  */
-export function AskGreeting({
+function AskGreeting({
   displayName,
   hidden = false,
 }: {

@@ -46,7 +46,7 @@ export type GlassMode = "system" | "blur" | "tinted" | "solid";
  * this line. `Screen` and `ConversationFrame` give the blur its target
  * ({@link GlassBackdrop}).
  */
-export const ANDROID_GLASS_BLURS = true;
+const ANDROID_GLASS_BLURS = true;
 
 export function resolveGlassMode({
   os,
@@ -74,7 +74,7 @@ function systemGlassAvailable(): boolean {
 }
 
 /** The mode glass draws in here, following Reduce Transparency live. */
-export function useGlassMode(): GlassMode {
+function useGlassMode(): GlassMode {
   const { reduceTransparency } = useUi();
   return resolveGlassMode({
     os: Platform.OS,

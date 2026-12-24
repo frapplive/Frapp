@@ -32,7 +32,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export interface EventChannelReach {
   /** Everyone who reads the conversation, the caller included. */
   members: number;
-  /** The readers the event doesn't show itself to, by user id. */
+  /**
+   * The readers someone chose to leave out of the event, by user id: not those
+   * the Events switches leave out of every event for everyone (#8816).
+   */
   left_out: string[];
   /** Whether the caller may invite them as optional. */
   can_invite: boolean;
@@ -67,6 +70,11 @@ export class EventChannelService {
    * Nothing here tells the caller more than the event's own page does: who
    * it invites is on it.
    *
+   * A reader the chapter's Events switches leave out of every event for
+   * everyone, or who has no base role yet, isn't counted (#8816): nobody left
+   * them out of this one, and most events would warn about them. One the
+   * event names Not invited by name was left out by choice, and is.
+   *
    * One chapter-wide resolve however many read the channel
    * (`channelReaders`), and the event's own read gate
    * (`isEventVisibleWith`) on each.
@@ -84,10 +92,17 @@ export class EventChannelService {
       userId,
     );
     const readers = await this.channelAccess.channelReaders(channel, chapterId);
-    const leftOut = readers
+    const unseen = readers.filter(
+      (reader) =>
+        reader.user_id !== userId && !isEventVisibleWith(event, reader),
+    );
+    const inclusions =
+      unseen.length > 0 ? await this.rbac.inclusions(chapterId) : null;
+    const leftOut = unseen
       .filter(
         (reader) =>
-          reader.user_id !== userId && !isEventVisibleWith(event, reader),
+          inclusions?.includes('events', reader.role_ids) ||
+          event.excluded_user_ids?.includes(reader.user_id),
       )
       .map((reader) => reader.user_id);
     const rights =

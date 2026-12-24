@@ -120,7 +120,7 @@ export async function fetchFormResponses(
 }
 
 /** "3 responses", the view's count. */
-export function formResponsesCountLine(count: number): string {
+function formResponsesCountLine(count: number): string {
   return `${count} ${count === 1 ? "response" : "responses"}`;
 }
 

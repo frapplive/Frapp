@@ -35,7 +35,7 @@ function isSearchSource(value: string): value is SearchSource {
 }
 
 /** What a message can carry, as `GET /v1/search`'s `has` names it. */
-export type SearchHasTrait = "file" | "image" | "link" | "poll";
+type SearchHasTrait = "file" | "image" | "link" | "poll";
 
 /**
  * Narrowing for the `messages` source (spec/behavior/search.md § Single-channel
@@ -55,7 +55,7 @@ export interface SearchFilters {
 }
 
 /** True when a sender, date or content filter is set. A channel alone is not one. */
-export function hasMessageFilter(filters: SearchFilters | undefined): boolean {
+function hasMessageFilter(filters: SearchFilters | undefined): boolean {
   return Boolean(
     filters &&
     (filters.fromUserId ||

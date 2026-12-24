@@ -43,14 +43,14 @@ const cardOf = (card: Card, context: ToolContext) => ({
 });
 
 /** What answering an `ask` card did, in a sentence: kept for the asker, or a resume started or queued because it had stopped (#6887 step 2b). */
-export function resumedWords(resumed: Resumed | null): string {
+function resumedWords(resumed: Resumed | null): string {
   if (resumed?.state === "started") return `The answer is kept on the card. The session that asked had stopped, so a resume started in ${resumed.account} picks its work up with this answer.`;
   if (resumed?.state === "queued") return `The answer is kept on the card. The session that asked had stopped, so a resume waits in the start queue, ${inLine(resumed.place)}, and picks its work up with this answer.`;
   return "The answer is kept on the card.";
 }
 
 /** What the session that asked is told to do meanwhile: stop, or carry on with its recommended option. */
-export const meanwhile = (card: Pick<Card, "carryOn" | "options">) => {
+const meanwhile = (card: Pick<Card, "carryOn" | "options">) => {
   const recommended = recommendedOf(card);
   return card.carryOn
     ? `Carry on with option ${recommended + 1} ("${card.options[recommended]?.label ?? ""}") meanwhile, and say so in your pull request. The answer comes on your next check_in; if a person picks otherwise, undo it.`

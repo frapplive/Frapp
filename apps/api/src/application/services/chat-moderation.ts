@@ -21,7 +21,7 @@ import { NotFoundError } from '#domain/errors/domain-error';
  * it: a member is always told they can't post, and when they can again.
  * Quiet hours still hold it to a silent push.
  */
-export const CHAT_MODERATION_NOTIFICATION_CATEGORY = 'moderation';
+const CHAT_MODERATION_NOTIFICATION_CATEGORY = 'moderation';
 
 /** A feature's refusals, one per answer of the rank rule. */
 export interface ModerationRefusals {

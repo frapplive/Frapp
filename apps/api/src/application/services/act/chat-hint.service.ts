@@ -62,7 +62,7 @@ const READ_KINDS = new Set<string | null | undefined>([
 ]);
 
 /** An event already on the calendar, as the hint names it. */
-export interface ChatHintEvent {
+interface ChatHintEvent {
   id: string;
   name: string;
   start_time: string;
@@ -603,7 +603,7 @@ function namesOf(events: readonly Event[]): string[] {
  * {@link WEEKLY_HABIT_MEETINGS} before `start` fell a week apart, on
  * `start`'s weekday in the member's zone, the last of them lately.
  */
-export function weeklyHabit(
+function weeklyHabit(
   events: readonly Event[],
   name: string,
   start: Date,
@@ -654,7 +654,7 @@ export interface MentionedEntry {
  * them, read with the same tokenizer the send used (a spaced name is one
  * mention). A member's name is not one: a hint invites by role.
  */
-export function mentionedAudience(
+function mentionedAudience(
   content: string,
   options: AudienceOptions,
 ): MentionedEntry[] {
@@ -689,7 +689,7 @@ export function mentionedAudience(
  * message or left out: no points, no "required", no description, a place
  * only when the message says it, and a repeat only when it says one.
  */
-export function fromTheMessage(plan: ActPlan, message: string): ActPlan {
+function fromTheMessage(plan: ActPlan, message: string): ActPlan {
   const said = plainName(message);
   const location =
     plan.location && said.includes(plainName(plan.location))
@@ -712,7 +712,7 @@ export function fromTheMessage(plan: ActPlan, message: string): ActPlan {
  * A to-do's plan with only what the reading may say: its title and when it
  * is due. Who it is for is never the reading's: {@link taskWhoOf} sets it.
  */
-export function taskFromTheMessage(plan: ActPlan): ActPlan {
+function taskFromTheMessage(plan: ActPlan): ActPlan {
   return {
     ...plan,
     action: 'create_task',
@@ -746,7 +746,7 @@ const BROAD_MENTIONS = new Set(['here', 'channel', 'everyone', 'all']);
  *   whose mentions also hold the quoted author's ping, which no token names.
  * - Two sets, a set and people, `@here`-like mentions, or none: "Who?".
  */
-export function taskWhoOf(
+function taskWhoOf(
   message: ChatMessage,
   senderId: string,
   options: AudienceOptions,

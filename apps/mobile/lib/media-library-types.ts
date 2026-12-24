@@ -3,7 +3,7 @@
  * structurally: a `typeof import("expo-media-library")` here would put the
  * package back in the web graph (`spec/ui/mobile/README.md` § Run paths).
  */
-export interface MediaLibraryPermission {
+interface MediaLibraryPermission {
   granted: boolean;
   /** False once the member has said no and the OS won't ask again. */
   canAskAgain: boolean;

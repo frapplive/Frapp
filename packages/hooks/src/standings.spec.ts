@@ -147,6 +147,18 @@ describe("useStandings", () => {
       ]);
       expect(result.current.windowOptions.at(-1)?.label).toBe("Spring 2026");
     });
+
+    it("tells a member the board leaves out from one on it at 0", () => {
+      reads.pointsAnswer.data = [
+        { user_id: "u1", total: 5 },
+        { user_id: "u2", total: 0 },
+      ];
+      const { result } = renderHook(() => useStandings("points", "semester"));
+
+      expect(result.current.onBoard("u2")).toBe(true);
+      expect(result.current.onBoard("u3")).toBe(false);
+      expect(result.current.size).toBe(2);
+    });
   });
 
   describe("service", () => {

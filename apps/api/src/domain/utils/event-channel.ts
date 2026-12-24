@@ -34,6 +34,7 @@ type EventAudience = Pick<
   | 'optional_user_ids'
   | 'excluded_user_ids'
   | 'others_invited'
+  | 'no_base_role'
 >;
 
 type ChannelAudience = Pick<
@@ -54,6 +55,8 @@ const key = (ids: Iterable<string>): string =>
 export function eventAudienceKey(event: EventAudience): string | null {
   // Open to everyone else: no one channel is "its" channel.
   if (eventOthersInvited(event)) return null;
+  // Members with no base role are no role a channel's list can name (#8816).
+  if ((event.no_base_role ?? 'not_invited') !== 'not_invited') return null;
   const roles = [
     ...(event.required_role_ids ?? []),
     ...(event.optional_role_ids ?? []),

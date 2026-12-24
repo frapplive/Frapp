@@ -346,8 +346,8 @@ export const COMPOSER_CARD_WORDS = {
   someNotInvited: (count: number, of: number) =>
     `${count} of ${of} here aren't invited.`,
   /**
-   * Over an event made here that leaves people out: it doesn't exist yet,
-   * so who isn't known, only that some may see it as private.
+   * Over an event made here that someone was left out of: it doesn't exist
+   * yet, so who isn't known, only that some may see it as private.
    */
   madeNotInvited: "Anyone here it doesn't invite will see a private event.",
   /** The line's button for a member who may add people to the event. */

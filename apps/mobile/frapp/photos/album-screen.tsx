@@ -45,7 +45,7 @@ import {
 import { albumPhotoCacheKey, gridRows, PhotoSquare } from "./photo-square";
 
 /** Photos a line in an album (P3HPhoneAlbum), as Google Photos and Apple Photos draw them. */
-export const PHOTO_COLUMNS = 3;
+const PHOTO_COLUMNS = 3;
 
 /** "Photo 3 of 21": a photo's name to a screen reader, the same words as web's. */
 function photoName(index: number, total: number): string {

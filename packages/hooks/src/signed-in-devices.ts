@@ -17,7 +17,7 @@ import { useFrappClient, type FrappClient } from "./use-frapp-client";
 export type SignedInDevice = components["schemas"]["MemberDeviceDto"];
 
 /** Under the viewer's `["user", "me"]`, so signing out clears it with the rest. */
-export const signedInDevicesQueryKey = () => ["user", "me", "devices"] as const;
+const signedInDevicesQueryKey = () => ["user", "me", "devices"] as const;
 
 /** The read `useSignedInDevices` makes. */
 export function signedInDevicesQuery(client: FrappClient) {

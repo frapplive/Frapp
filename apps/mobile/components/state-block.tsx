@@ -82,7 +82,7 @@ const PULSE_HALF_MS = 600;
  *   its skeleton up for as long as the device is offline, so without this a
  *   blurred tab's skeleton animated on the UI thread with nobody watching.
  */
-export function SkeletonPulse({ children }: { children: ReactNode }) {
+function SkeletonPulse({ children }: { children: ReactNode }) {
   const reduceMotion = useReduceMotion();
   const inView = useScreenInView();
   const still = reduceMotion || !inView;
@@ -257,7 +257,7 @@ export function ErrorState({
  * anatomy, so the geometry lives here once: sized to its label,
  * the 44pt minimum, a neutral input-step edge.
  */
-export function StateActionButton({
+function StateActionButton({
   label,
   text = label,
   hint,

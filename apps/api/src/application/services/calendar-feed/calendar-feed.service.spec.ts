@@ -1,3 +1,10 @@
+import {
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import { createEventServiceFixture } from '#test/helpers/event-service.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 import { sha256Hex } from '#domain/utils/token-hash';
 import type { ConfigService } from '@nestjs/config';
 import { CalendarFeedService } from './calendar-feed.service';
@@ -122,15 +129,20 @@ function task(overrides: Partial<TaskView> = {}): TaskView {
   };
 }
 
+/** Long lines folded back whole, so a word can't hide across a fold. */
+const unfold = (ics: string) => ics.replace(/\r\n /g, '');
+
 interface SetupOptions {
   apiUrl?: string;
   key?: string;
   feed?: CalendarFeed | null;
-  member?: { role_ids: string[] } | null;
+  member?: { role_ids: string[]; user_id?: string } | null;
   canRead?: boolean;
   enabledModules?: Record<string, boolean> | null;
   events?: Event[];
   tasks?: TaskView[];
+  /** The event service itself, for a test of who it answers. */
+  calendar?: EventService;
 }
 
 function setup({
@@ -142,6 +154,7 @@ function setup({
   enabledModules = null,
   events = [event()],
   tasks = [task()],
+  calendar,
 }: SetupOptions = {}) {
   const feeds: jest.Mocked<ICalendarFeedRepository> = {
     findByTokenHash: jest.fn().mockResolvedValue(feed),
@@ -167,7 +180,6 @@ function setup({
   };
   const rbac = {
     memberHasAnyPermission: jest.fn().mockResolvedValue(canRead),
-    getAlumniRoleId: jest.fn().mockResolvedValue('alumni'),
   };
   const eventService = {
     findByChapter: jest.fn().mockResolvedValue(events),
@@ -187,7 +199,7 @@ function setup({
     chapters as never,
     members as never,
     rbac as unknown as RbacService,
-    eventService as unknown as EventService,
+    calendar ?? (eventService as unknown as EventService),
     taskService as unknown as TaskReadService,
     config,
   );
@@ -399,7 +411,7 @@ describe('CalendarFeedService.fetch', () => {
     expect(ics).toContain('X-WR-CALNAME:Phi Gamma Delta (Frapp)');
     expect(ics).toContain('UID:event-event-1@frapp.live');
     expect(ics).toContain('URL:https://app.frapp.live/events?event=event-1');
-    const unfolded = ics.replace(/\r\n /g, '');
+    const unfolded = unfold(ics);
     expect(unfolded).toContain(
       'DESCRIPTION:Open in Frapp: https://app.frapp.live/events?event=event-1\\n\\nRequired\\n\\nBring your dues form',
     );
@@ -423,8 +435,58 @@ describe('CalendarFeedService.fetch', () => {
 
   it('does not mark an optional event Required', async () => {
     const { service } = setup({ events: [event({ is_mandatory: false })] });
-    const ics = await service.fetch(TOKEN, NOW);
+    const ics = unfold(await service.fetch(TOKEN, NOW));
     expect(ics).not.toContain('Required');
+  });
+
+  describe('who an event for everyone leaves out (#8816)', () => {
+    /** The feed of a member holding `roleIds`, through the real event rules. */
+    const feedOf = async (roleIds: string[], ...events: Event[]) => {
+      const fixture = await createEventServiceFixture();
+      fixture.mockEventRepo.findByChapter.mockResolvedValue(events);
+      fixture.mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: USER,
+        role_ids: roleIds,
+      });
+      const ics = await setup({
+        member: { role_ids: roleIds, user_id: USER },
+        calendar: fixture.service,
+        tasks: [],
+      }).service.fetch(TOKEN, NOW);
+      return unfold(ics);
+    };
+    const made = event({ others_invited: true, ...newEventAudience() });
+
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'keeps it off the calendar of %s',
+      async (_who, roleIds) => {
+        const ics = await feedOf(roleIds, made);
+        expect(ics).toContain('BEGIN:VCALENDAR');
+        expect(ics).not.toContain('SUMMARY:Chapter meeting');
+        // One that names them is theirs, and Required.
+        const named = await feedOf(roleIds, {
+          ...made,
+          required_user_ids: [USER],
+        });
+        expect(named).toContain('SUMMARY:Chapter meeting');
+        expect(named).toContain('Required');
+      },
+    );
+
+    it('keeps it on the calendar of everyone else', async () => {
+      const ics = await feedOf([BASE_ROLE.actives], made);
+      expect(ics).toContain('SUMMARY:Chapter meeting');
+      expect(ics).toContain('Required');
+    });
+
+    it('keeps an event made before the switches on an alum’s, never Required', async () => {
+      const ics = await feedOf(
+        [BASE_ROLE.alumni],
+        event({ others_invited: true, ...olderEventAudience() }),
+      );
+      expect(ics).toContain('SUMMARY:Chapter meeting');
+      expect(ics).not.toContain('Required');
+    });
   });
 
   describe('dated, tentative and calendar-only events (#6098)', () => {
@@ -433,7 +495,6 @@ describe('CalendarFeedService.fetch', () => {
       start_time: '2027-01-11T05:00:00.000Z',
       end_time: '2027-01-12T05:00:00.000Z',
     };
-    const unfolded = (ics: string) => ics.replace(/\r\n /g, '');
 
     it('serves a one-day all-day event on its day, not its instants', async () => {
       const { service } = setup({
@@ -484,7 +545,7 @@ describe('CalendarFeedService.fetch', () => {
           }),
         ],
       });
-      const ics = unfolded(await service.fetch(TOKEN, NOW));
+      const ics = unfold(await service.fetch(TOKEN, NOW));
       expect(ics).toContain('DTSTART;VALUE=DATE:20270114');
       expect(ics).toContain('DTEND;VALUE=DATE:20270115');
       expect(ics).toContain(
@@ -508,7 +569,7 @@ describe('CalendarFeedService.fetch', () => {
         tasks: [],
         events: [event({ is_mandatory: true, calendar_only: true })],
       });
-      expect(await service.fetch(TOKEN, NOW)).not.toContain('Required');
+      expect(unfold(await service.fetch(TOKEN, NOW))).not.toContain('Required');
     });
   });
 

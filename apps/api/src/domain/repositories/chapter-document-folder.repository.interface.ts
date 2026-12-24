@@ -13,7 +13,7 @@ export const CHAPTER_DOCUMENT_FOLDER_REPOSITORY =
  * the three lists through `setAccess`, which writes them under the folder's
  * lock (#6449), so neither is a field here.
  */
-export interface ChapterDocumentFolderUpdate {
+interface ChapterDocumentFolderUpdate {
   sort_order?: number;
 }
 

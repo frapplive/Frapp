@@ -209,7 +209,7 @@ export class MyStudyHoursDto implements MyStudyHours {
 
   @ApiProperty({
     description:
-      'Whether the caller can start the timer. Alumni keep no study hours.',
+      'Whether the caller can start the timer: false when one of their roles has Study hours off, or they hold no base role.',
   })
   can_start: boolean;
 
@@ -310,7 +310,7 @@ export class StudySemesterDto implements StudySemester {
   @ApiProperty({
     type: [StudySemesterMemberDto],
     description:
-      'Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name.',
+      'Everyone whose roles count in study hours, and anyone else who studied that semester, most time first, then by name.',
   })
   members: StudySemesterMemberDto[];
 
@@ -342,7 +342,7 @@ export class StudyPersonWeekDto implements StudyPersonWeek {
 export class StudyPersonDto extends StudyMemberDto implements StudyPerson {
   @ApiProperty({
     description:
-      'Whether hours can be set for them. False for alumni and for someone who has left.',
+      'Whether hours can be set for them. False when their roles leave them out of study hours, and for someone who has left.',
   })
   can_owe: boolean;
 

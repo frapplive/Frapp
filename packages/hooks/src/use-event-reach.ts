@@ -6,13 +6,12 @@ import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   COMPOSER_CARD_WORDS,
   EVENT_INVITE_WORDS,
-  eventLimitsAudience,
   joinNamesCapped,
 } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { eventsQueryKey } from "./use-events";
 
-/** Who in a conversation an event leaves out (`GET /v1/events/{id}/channel-reach`). */
+/** Who in a conversation was left out of an event (`GET /v1/events/{id}/channel-reach`). */
 export type EventChannelReach = components["schemas"]["EventChannelReachDto"];
 
 /**
@@ -98,8 +97,9 @@ export interface EventReachNotice {
 }
 
 /**
- * What the box says over a waiting event (#8279): nothing when everyone here
- * is invited; one person by name; more counted against everyone here.
+ * What the box says over a waiting event (#8279): nothing when nobody here
+ * was left out of it, whomever the Events switches leave out (#8816); one
+ * person by name; more counted against everyone here.
  * Sending is never held: those left out see a private event.
  */
 export function eventReachNotice(
@@ -198,8 +198,8 @@ export type WaitingCardWarn = {
 /**
  * What a waiting card's foot says, on both apps: an event's "Zach isn't
  * invited…" with Invite or See who (#8279); for an event made here that
- * leaves people out, that some may see it as private (it doesn't exist yet,
- * so who isn't known); else a document's "2 of 30 here can't open this"
+ * someone was left out of, that some may see it as private (it doesn't exist
+ * yet, so who isn't known); else a document's "2 of 30 here can't open this"
  * (#8187); else nothing.
  */
 export function waitingCardWarn(input: {
@@ -224,7 +224,7 @@ export function waitingCardWarn(input: {
         : null,
     };
   }
-  if (card?.send.via === "event" && eventLimitsAudience(card.send.input)) {
+  if (card?.send.via === "event" && card.send.leavesOut) {
     return { line: COMPOSER_CARD_WORDS.madeNotInvited };
   }
   if (document && document.cant_open > 0) {

@@ -1,4 +1,9 @@
 import {
+  eventInclusions,
+  newEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import { everyoneIncluded } from '#test/helpers/inclusions.fixture';
+import {
   changeFieldsAreCodes,
   compareSuggestion,
 } from '#domain/utils/ai-suggestion-changes';
@@ -221,9 +226,16 @@ describe('AiSuggestionChangeLogService with an event card made in its form', () 
     calendar_only: false,
   } as unknown as Event;
 
-  function build(row: Partial<AiSuggestion> = {}) {
-    const events = { findById: jest.fn(async () => savedEvent) };
-    const handler = new NewEventSuggestionKind(events as never, {} as never);
+  function build(
+    row: Partial<AiSuggestion> = {},
+    { saved = savedEvent, inclusions = everyoneIncluded() } = {},
+  ) {
+    const events = { findById: jest.fn(async () => saved) };
+    const handler = new NewEventSuggestionKind(
+      events as never,
+      {} as never,
+      { inclusions: async () => Promise.resolve(inclusions) } as never,
+    );
     const recordChanges = jest.fn(async () => undefined);
     const log = new AiSuggestionChangeLogService(
       { recordChanges } as never,
@@ -289,6 +301,54 @@ describe('AiSuggestionChangeLogService with an event card made in its form', () 
     ];
     expect(rows[0].words_sealed).toBeNull();
     expect(rows[0].fields).toHaveProperty('others_invited');
+  });
+
+  describe('whom an event for everyone leaves out (#8816)', () => {
+    const forEveryone = {
+      ...savedEvent,
+      description: null,
+      optional_role_ids: null,
+      others_invited: true,
+      ...newEventAudience(),
+    } as Event;
+
+    it('is not a change the member made', async () => {
+      const { log, decided } = build(
+        {},
+        { saved: forEveryone, inclusions: eventInclusions() },
+      );
+      expect((await log.compare(decided))?.changed).toEqual([]);
+    });
+
+    it('still logs a role the member left out themselves', async () => {
+      const { log, decided } = build(
+        {},
+        {
+          saved: {
+            ...forEveryone,
+            excluded_role_ids: [
+              ...(forEveryone.excluded_role_ids ?? []),
+              CHAIRS,
+            ],
+          },
+          inclusions: eventInclusions(),
+        },
+      );
+      expect((await log.compare(decided))?.changed).toEqual([
+        'excluded_role_ids',
+      ]);
+    });
+
+    it('logs members with no base role when the member invited them', async () => {
+      const { log, decided } = build(
+        {},
+        {
+          saved: { ...forEveryone, no_base_role: 'optional' },
+          inclusions: eventInclusions(),
+        },
+      );
+      expect((await log.compare(decided))?.changed).toEqual(['no_base_role']);
+    });
   });
 });
 

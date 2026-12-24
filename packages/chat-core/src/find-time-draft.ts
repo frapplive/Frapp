@@ -25,7 +25,7 @@ export interface FindTimeFormDraft {
   closes: FindTimeCloseChoice;
 }
 
-export interface FindTimeDraftRow {
+interface FindTimeDraftRow {
   /** The row's own key, so removing one keeps the caret in the others. */
   key: string;
   /** `YYYY-MM-DD`, or empty. */
@@ -42,7 +42,7 @@ function rowAt(at: Date): FindTimeDraftRow {
 }
 
 /** A row's start as an instant, or `null` while its date or time is unreadable. */
-export function findTimeRowInstant(row: FindTimeDraftRow): string | null {
+function findTimeRowInstant(row: FindTimeDraftRow): string | null {
   return localDateTimeToIso(row.date, row.time);
 }
 

@@ -29,6 +29,8 @@ import { NewTaskPane } from "../tasks/task-form";
  */
 const toast = vi.hoisted(() => vi.fn());
 const state = vi.hoisted(() => ({
+  roles: undefined as unknown,
+  members: undefined as unknown,
   createEvent: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
     id: "e-new",
   })),
@@ -125,8 +127,15 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   useCreateTask: () => ({ mutateAsync: state.createTask }),
   useUpdateTask: () => ({ mutateAsync: vi.fn() }),
 }));
+// The chapter's roles and roster (#8816): Alumni are left out of events for
+// everyone, and one member has no base role yet.
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: state.roles }),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMembers: () => ({ data: state.members, isError: false }),
   useMemberDisplayNames: () => ({
     byId: {},
     avatarFor: () => null,
@@ -159,11 +168,15 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
       { kind: "person", id: "u1", name: "Devin Okafor" },
       { kind: "person", id: "u2", name: "Maya Kim" },
     ],
-    memberCount: 47,
     nameOf: (_kind: string, id: string) =>
-      ({ "r-exec": "Executive Board", u1: "Devin Okafor", u2: "Maya Kim" })[
-        id
-      ] ?? id,
+      ({
+        "r-exec": "Executive Board",
+        alum: "Alumni",
+        leave: "On leave",
+        "no-base-role": "No base role",
+        u1: "Devin Okafor",
+        u2: "Maya Kim",
+      })[id] ?? id,
     loading: false,
     failed: false,
   }),
@@ -185,6 +198,25 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
+const ROLES = [
+  { id: "act", name: "Actives", system_key: "MEMBER" },
+  {
+    id: "alum",
+    name: "Alumni",
+    system_key: "ALUMNI",
+    included_in_events: false,
+  },
+  { id: "leave", name: "On leave", included_in_events: false },
+];
+const MEMBERS = [
+  { user_id: "m1", role_ids: ["act"] },
+  { user_id: "m2", role_ids: ["act"] },
+  { user_id: "m3", role_ids: ["alum"] },
+  { user_id: "m4", role_ids: ["alum"] },
+  { user_id: "m5", role_ids: ["alum"] },
+  { user_id: "m6", role_ids: [] },
+];
+
 function main(name: string) {
   return screen.getByRole("button", { name });
 }
@@ -194,6 +226,8 @@ beforeEach(() => {
   // one, so a test that crossed it had its start pass before Create.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date().setMinutes(10, 0, 0) });
   forgetCreateDrafts();
+  state.roles = ROLES;
+  state.members = MEMBERS;
   state.createEvent.mockClear();
   state.updateEvent.mockClear();
   state.createTask.mockClear();
@@ -226,11 +260,11 @@ describe("New event", () => {
         .getAttribute("aria-pressed"),
     ).toBe("true");
     // Who: Executive Board from the finder narrows it from Everyone.
-    expect(screen.getByText("Everyone 47")).toBeTruthy();
+    expect(chip("Everyone 2")).toBeTruthy();
     await user.click(main(EVENT_FORM_LABELS.addWho));
     await user.click(screen.getByRole("checkbox", { name: /Executive Board/ }));
     await user.click(main("Done"));
-    expect(screen.queryByText("Everyone 47")).toBeNull();
+    expect(chip("Everyone 2")).toBeNull();
     await user.click(main(EVENT_FORM_LABELS.create));
     await waitFor(() =>
       expect(onCreated).toHaveBeenCalledWith("e-new", "Alumni dinner"),
@@ -572,6 +606,165 @@ describe("Edit keeps what today's editor set (#7897)", () => {
     expect(
       screen.getByRole("switch", { name: EVENT_FORM_LABELS.required }),
     ).toBeTruthy();
+  });
+});
+
+/** Who's pill by its words and count, "Everyone 49". */
+const chip = (words: string) =>
+  screen.queryByText(
+    (_, node) =>
+      node?.textContent === words && node.className.includes("fr:h-chip"),
+  );
+
+describe("whom Everyone leaves out (#8816)", () => {
+  /** The Not invited row's pills, in its order. */
+  const pills = () => {
+    const label = screen.queryByText(EVENT_FORM_LABELS.notInvited);
+    return label
+      ? Array.from(label.nextElementSibling!.children, (pill) =>
+          pill.textContent?.replace(EVENT_FORM_LABELS.invite, "").trim(),
+        )
+      : null;
+  };
+  const invite = (name: string) =>
+    screen.getByRole("button", {
+      name: new RegExp(`^${name} \\d+ ${EVENT_FORM_LABELS.invite}$`),
+    });
+
+  it("lists each with its count, once the roles are in, but no role nobody holds", () => {
+    state.roles = undefined;
+    const { rerender } = render(<NewEventPane onClose={vi.fn()} />);
+    expect(screen.getByText("Everyone")).toBeTruthy();
+    expect(pills()).toBeNull();
+    state.roles = ROLES;
+    rerender(<NewEventPane onClose={vi.fn()} />);
+    expect(chip("Everyone 2")).toBeTruthy();
+    expect(pills()).toEqual(["Alumni 3", "No base role 1"]);
+  });
+
+  it("Invite brings Alumni in, optional on a required event, and × puts them back", async () => {
+    const user = userEvent.setup();
+    render(<NewEventPane onClose={vi.fn()} />);
+    await user.type(
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
+      "Highway cleanup",
+    );
+    await user.click(
+      screen.getByRole("switch", { name: EVENT_FORM_LABELS.required }),
+    );
+    await user.click(invite("Alumni"));
+    expect(chip("Everyone 2")).toBeTruthy();
+    expect(chip("Alumni 3")).toBeTruthy();
+    expect(pills()).toEqual(["No base role 1"]);
+    // Required is Everyone's, and the chooser says who else must come; the
+    // switch pressed stays, to undo it.
+    expect(
+      screen.getByText(EVENT_FORM_LABELS.requiredSome("Everyone")),
+    ).toBeTruthy();
+    expect(main(EVENT_FORM_LABELS.chooseRequired)).toBeTruthy();
+    expect(
+      screen.getByRole("switch", {
+        name: EVENT_FORM_LABELS.required,
+        checked: true,
+      }),
+    ).toBeTruthy();
+
+    await user.click(main(EVENT_FORM_LABELS.removeWho("Alumni")));
+    expect(pills()).toEqual(["Alumni 3", "No base role 1"]);
+    expect(
+      screen
+        .getByRole("switch", { name: EVENT_FORM_LABELS.required })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+
+    await user.click(invite("Alumni"));
+    await user.click(invite("No base role"));
+    expect(pills()).toBeNull();
+    await user.click(main(EVENT_FORM_LABELS.create));
+    await waitFor(() => expect(state.createEvent).toHaveBeenCalled());
+    expect(state.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        is_mandatory: true,
+        optional_role_ids: ["alum"],
+        excluded_role_ids: ["leave"],
+        no_base_role: "optional",
+      }),
+    );
+  });
+
+  it("moves the keyboard to the next control when a pill leaves its row", async () => {
+    const user = userEvent.setup();
+    render(<NewEventPane onClose={vi.fn()} />);
+    invite("Alumni").focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(invite("No base role")).toHaveFocus());
+  });
+
+  it("keeps the keyboard's place when Add everyone goes", async () => {
+    const user = userEvent.setup();
+    render(<NewEventPane onClose={vi.fn()} />);
+    await user.click(main(EVENT_FORM_LABELS.removeWho("Everyone")));
+    main(EVENT_FORM_LABELS.addEveryone).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(main(EVENT_FORM_LABELS.addWho)).toHaveFocus());
+  });
+
+  it("records the press without the role's name", () => {
+    render(<NewEventPane onClose={vi.fn()} />);
+    expect(invite("Alumni").outerHTML).toContain("event-form: invite");
+  });
+
+  it("isn't drawn once the event is only for who is named, or on the calendar only", async () => {
+    const user = userEvent.setup();
+    render(<NewEventPane onClose={vi.fn()} />);
+    await user.click(main(EVENT_FORM_LABELS.moreOptions));
+    const calendarOnly = screen.getByRole("switch", {
+      name: EVENT_FORM_LABELS.calendarOnly,
+    });
+    await user.click(calendarOnly);
+    expect(pills()).toBeNull();
+    await user.click(calendarOnly);
+    expect(pills()).toEqual(["Alumni 3", "No base role 1"]);
+    await user.click(main(EVENT_FORM_LABELS.removeWho("Everyone")));
+    expect(pills()).toBeNull();
+  });
+
+  it("isn't drawn in a chapter that leaves nobody out", () => {
+    state.roles = [{ id: "exec", name: "Executive Board" }];
+    render(<NewEventPane onClose={vi.fn()} />);
+    expect(chip("Everyone 6")).toBeTruthy();
+    expect(pills()).toBeNull();
+  });
+
+  it("an event from before the switches is still for everyone, and saves nothing untouched", async () => {
+    const user = userEvent.setup();
+    const at = new Date();
+    at.setDate(at.getDate() + 7);
+    state.target = {
+      event: {
+        id: "e3",
+        name: "Chapter",
+        start_time: at.toISOString(),
+        end_time: new Date(at.getTime() + 60 * 60_000).toISOString(),
+        parent_event_id: null,
+        recurrence_rule: null,
+        location: null,
+        description: null,
+        point_value: 10,
+        event_type_id: null,
+        attendance: { is_mandatory: true, others_invited: true },
+      },
+      seriesRule: null,
+      parent: null,
+      seriesStarts: [],
+    };
+    const onClose = vi.fn();
+    render(<EditEventPane eventId="e3" onClose={onClose} onSaved={vi.fn()} />);
+    expect(chip("Everyone 6")).toBeTruthy();
+    expect(pills()).toBeNull();
+    await user.click(main(EVENT_FORM_LABELS.save));
+    expect(onClose).toHaveBeenCalled();
+    expect(state.updateEvent).not.toHaveBeenCalled();
   });
 });
 

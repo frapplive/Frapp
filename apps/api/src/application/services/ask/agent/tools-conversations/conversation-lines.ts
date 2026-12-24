@@ -29,7 +29,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * a channel is longer, and a message cut there loses the part that was asked
  * about.
  */
-export const MESSAGE_TEXT_MAX = 1000;
+const MESSAGE_TEXT_MAX = 1000;
 
 /** The most messages one read or search returns: one source each. */
 export const MESSAGES_PER_RESULT = AGENT_RESULT_MAX_SOURCES;

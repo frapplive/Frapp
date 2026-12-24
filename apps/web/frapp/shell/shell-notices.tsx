@@ -66,7 +66,7 @@ export function ShellNotices() {
   );
 }
 
-export const SHELL_NOTICE_WORDS = {
+const SHELL_NOTICE_WORDS = {
   desktopLabel: "Get the desktop app",
   download: "Download",
   downloadFor: (computer: string) => `Download for ${computer}`,

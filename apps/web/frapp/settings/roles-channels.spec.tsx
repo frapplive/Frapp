@@ -151,6 +151,15 @@ describe("a role's Channels", () => {
   const section = () =>
     screen.getByRole("heading", { name: "Channels" }).closest("section")!;
 
+  it("sits under Included in (#8816)", () => {
+    render(<RolesPage context={context()} view="role" item="r-rec" />);
+    const headings = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(headings).toContain("Included in");
+    expect(headings[headings.indexOf("Included in") + 1]).toBe("Channels");
+  });
+
   it("lists the channels the role sees, with Remove, and Add for restricted ones", async () => {
     render(<RolesPage context={context()} view="role" item="r-rec" />);
     const channels = within(section());

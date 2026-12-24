@@ -15,6 +15,8 @@ import { REPEAT_DAY_NAMES } from "@repo/validation";
  * pin what the screen draws from it and what it sends.
  */
 const state = vi.hoisted(() => ({
+  roles: undefined as unknown,
+  members: undefined as unknown,
   permissions: ["events:create", "events:update", "members:view"] as string[],
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
@@ -90,6 +92,9 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
     await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
   const names: Record<string, string> = {
     r1: "Officers",
+    alum: "Alumni",
+    leave: "On leave",
+    "no-base-role": "No base role",
     u2: "Sam Ortiz",
     u1: "Alex Rivera",
   };
@@ -101,13 +106,22 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
         { kind: "person", id: "u1", name: "Alex Rivera" },
         { kind: "person", id: "u2", name: "Sam Ortiz" },
       ],
-      memberCount: 2,
       nameOf: (_kind: string, id: string) => names[id] ?? id,
       loading: false,
       failed: false,
     }),
   };
 });
+// The chapter's roles and roster (#8816): Alumni are left out of events for
+// everyone, and one member has no base role yet.
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: state.roles }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMembers: () => ({ data: state.members, isError: false }),
+}));
 vi.mock("@repo/hooks/event-edit-target", () => ({
   useEventEditTarget: () => ({
     target: state.target,
@@ -138,6 +152,25 @@ import {
 } from "@/frapp/events/event-form-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+
+const ROLES = [
+  { id: "act", name: "Actives", system_key: "MEMBER" },
+  {
+    id: "alum",
+    name: "Alumni",
+    system_key: "ALUMNI",
+    included_in_events: false,
+  },
+  { id: "leave", name: "On leave", included_in_events: false },
+];
+const MEMBERS = [
+  { user_id: "m1", role_ids: ["act"] },
+  { user_id: "m2", role_ids: ["act"] },
+  { user_id: "m3", role_ids: ["alum"] },
+  { user_id: "m4", role_ids: ["alum"] },
+  { user_id: "m5", role_ids: ["alum"] },
+  { user_id: "m6", role_ids: [] },
+];
 
 /** A Saturday a few years on, from local parts, so it holds in any zone. */
 const START = new Date(2030, 11, 14, 18, 30);
@@ -189,6 +222,8 @@ describe("New event and Edit on the phone", () => {
     state.updateEvent.mockImplementation(async () => ({ id: "e1" }));
     state.toasts = [];
     state.target = null;
+    state.roles = ROLES;
+    state.members = MEMBERS;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -423,9 +458,10 @@ describe("New event and Edit on the phone", () => {
     );
     await pressRow(EVENT_FORM_LABELS.who);
     await press("Officers");
-    // Naming a role narrows the event to it, as a guest list does.
+    // Naming a role narrows the event to it, as a guest list does, and says
+    // how many that is.
     expect(row(EVENT_FORM_LABELS.who)?.props.accessibilityLabel).toBe(
-      `${EVENT_FORM_LABELS.who}, Officers`,
+      `${EVENT_FORM_LABELS.who}, ${EVENT_FORM_LABELS.whoCount("Officers", 0)}`,
     );
     await press(EVENT_FORM_LABELS.create);
     expect(state.createEvent).toHaveBeenCalledTimes(1);
@@ -439,6 +475,98 @@ describe("New event and Edit on the phone", () => {
       }),
     ]);
     expect(onCreated).toHaveBeenCalledWith("e7", "Officers dinner");
+  });
+
+  describe("whom Everyone leaves out (#8816)", () => {
+    const heard = (start: string) =>
+      row(start)?.props.accessibilityLabel as string | undefined;
+
+    it("names them on a row under Who, once the roles are in, but no role nobody holds", async () => {
+      state.roles = undefined;
+      await drawNew();
+      expect(heard(EVENT_FORM_LABELS.who)).toBe("Who, Everyone");
+      expect(row(EVENT_FORM_LABELS.notInvited)).toBeUndefined();
+      state.roles = ROLES;
+      await act(async () =>
+        tree!.update(
+          <FrappUi>
+            <NewEventScreen onClose={onClose} onCreated={onCreated} />
+          </FrappUi>,
+        ),
+      );
+      expect(heard(EVENT_FORM_LABELS.who)).toBe("Who, Everyone 2");
+      expect(heard(EVENT_FORM_LABELS.notInvited)).toBe(
+        "Not invited, Alumni, No base role",
+      );
+    });
+
+    it("its bubble's Invite brings them in, optional on a required event", async () => {
+      await drawNew();
+      await type(EVENT_FORM_LABELS.name, "Highway cleanup");
+      await act(async () =>
+        tree!.root
+          .find(
+            (node) =>
+              node.props.label === EVENT_FORM_LABELS.required &&
+              typeof node.props.onCheckedChange === "function",
+          )
+          .props.onCheckedChange(true),
+      );
+      await pressRow(EVENT_FORM_LABELS.notInvited);
+      expect(screenText(tree!)).toMatch(/Alumni\s+3/);
+      expect(screenText(tree!)).toMatch(/No base role\s+1/);
+      await press(EVENT_FORM_LABELS.inviteWho("Alumni"));
+      expect(heard(EVENT_FORM_LABELS.who)).toBe("Who, Everyone 2, Alumni 3");
+      expect(heard(EVENT_FORM_LABELS.notInvited)).toBe(
+        "Not invited, No base role",
+      );
+      expect(screenText(tree!)).toContain(EVENT_FORM_LABELS.invited);
+      // Required stays a switch, to undo it, and the chooser says who.
+      const required = () =>
+        tree!.root.find(
+          (node) =>
+            node.props.label === EVENT_FORM_LABELS.required &&
+            typeof node.props.onCheckedChange === "function",
+        );
+      expect(required().props.checked).toBe(true);
+      expect(heard(EVENT_FORM_LABELS.chooseRequired)).toBe(
+        `${EVENT_FORM_LABELS.chooseRequired}, Everyone`,
+      );
+
+      // The × in the same bubble leaves one out again, No base role too,
+      // which Who's finder has no line for.
+      await press(EVENT_FORM_LABELS.inviteWho("No base role"));
+      expect(heard(EVENT_FORM_LABELS.notInvited)).toBe("Not invited, None");
+      await press(EVENT_FORM_LABELS.removeWho("No base role"));
+      expect(heard(EVENT_FORM_LABELS.notInvited)).toBe(
+        "Not invited, No base role",
+      );
+      await press(EVENT_FORM_LABELS.inviteWho("No base role"));
+      await press(EVENT_FORM_LABELS.create);
+      expect(state.createEvent.mock.calls[0]![0]).toMatchObject({
+        is_mandatory: true,
+        optional_role_ids: ["alum"],
+        excluded_role_ids: ["leave"],
+        no_base_role: "optional",
+      });
+    });
+
+    it("isn't drawn once the event is only for who is named", async () => {
+      await drawNew();
+      await pressRow(EVENT_FORM_LABELS.who);
+      await press("Officers");
+      expect(row(EVENT_FORM_LABELS.notInvited)).toBeUndefined();
+    });
+
+    it("an event from before the switches is still for everyone, and saves nothing untouched", async () => {
+      state.target = targetOf(stored());
+      await drawEdit();
+      expect(heard(EVENT_FORM_LABELS.who)).toBe("Who, Everyone 6");
+      expect(row(EVENT_FORM_LABELS.notInvited)).toBeUndefined();
+      await press(EVENT_FORM_LABELS.save);
+      expect(state.updateEvent).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalled();
+    });
   });
 
   it("opens filled in from a Find a time's Schedule, and posts the event's card in its conversation (#7590)", async () => {
