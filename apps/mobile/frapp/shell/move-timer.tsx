@@ -25,17 +25,6 @@ import { moveScreenFor } from "./move-screen";
  * switcher) the stall watch pauses and resumes when it is active (#8162).
  */
 export function MoveTiming({ children }: { children: ReactNode }) {
-  const segments = useSegments();
-  const pathname = usePathname();
-  const params = useGlobalSearchParams();
-  const { screen, of } = moveScreenFor(segments, pathname, params);
-  useContentReady(screen, of);
-  const shown = useRef(of);
-  useEffect(() => {
-    if (shown.current === of) return;
-    shown.current = of;
-    nextFrame(() => phoneMoveTimer.responded());
-  }, [of]);
   useEffect(() => setApiReadListener(() => phoneMoveTimer.apiRead()), []);
   useEffect(() => {
     const state = AppState.addEventListener("change", (next) => {
@@ -61,9 +50,26 @@ export function MoveTiming({ children }: { children: ReactNode }) {
         return false;
       }}
     >
+      {/* Before the screens, so what one records as it first draws is its own. */}
+      <RouteMarker />
       {children}
     </View>
   );
+}
+
+function RouteMarker() {
+  const segments = useSegments();
+  const pathname = usePathname();
+  const params = useGlobalSearchParams();
+  const { screen, of } = moveScreenFor(segments, pathname, params);
+  useContentReady(screen, of);
+  const shown = useRef(of);
+  useEffect(() => {
+    if (shown.current === of) return;
+    shown.current = of;
+    nextFrame(() => phoneMoveTimer.responded());
+  }, [of]);
+  return null;
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });

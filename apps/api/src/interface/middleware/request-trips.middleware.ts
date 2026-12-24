@@ -1,8 +1,20 @@
 import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import type { NextFunction, Request, Response } from 'express';
-import { CLIENT_BUILD_HEADER, CLIENT_HIDDEN_HEADER } from '@repo/validation';
-import { isQuietRequest } from '#domain/constants/quiet-features';
+import {
+  isQuietRequest,
+  QUIET_VISIT,
+  SLOW_READ_MS,
+  UNRECORDED_ROUTES,
+  updateOf,
+  visitOf,
+} from '@repo/observability';
+import {
+  CLIENT_BUILD_HEADER,
+  CLIENT_HIDDEN_HEADER,
+  CLIENT_UPDATE_HEADER,
+  CLIENT_VISIT_HEADER,
+} from '@repo/validation';
 import type { AppSeen } from '#domain/entities';
 import {
   callWallAt,
@@ -22,20 +34,6 @@ import {
 } from '../types/request-context.types';
 
 const logger = new Logger('RequestTrips');
-
-const SLOW_READ_MS = 1_000;
-
-/**
- * Routes that leave no row: probes, the events that become rows of their own,
- * and the waitlist, which the privacy page keeps out of our analytics.
- */
-export const UNRECORDED_ROUTES: ReadonlySet<string> = new Set([
-  '/health',
-  '/health/ready',
-  '/v1/analytics/events',
-  '/v1/waitlist',
-  '/v1/waitlist/details',
-]);
 
 /**
  * Opens the request's trip count (`request-trips.ts`, #7606) before the Nest
@@ -68,7 +66,9 @@ export function requestTripsMiddleware(
       trips.row.about = () => ({
         userId: request.appUser?.id,
         chapterId: request.chapterId,
-        quiet: isQuiet(request),
+        quiet:
+          isQuiet(request) ||
+          request.headers[CLIENT_VISIT_HEADER] === QUIET_VISIT,
       });
       // A request whose caller went away first (a closed tab, a phone that
       // lost signal, Cloud Run's timeout) ends in `close` with no `finish`;
@@ -175,6 +175,8 @@ function writeRequestRow(
       app: seen?.app,
       platform: seen?.platform ?? undefined,
       version: versionOf(request, seen),
+      update_id: updateOf(request.headers[CLIENT_UPDATE_HEADER]),
+      visit: visitOf(request.headers[CLIENT_VISIT_HEADER]),
       request_id: request.requestId,
       sentry_id: row.sentryId,
       facts: row.facts,

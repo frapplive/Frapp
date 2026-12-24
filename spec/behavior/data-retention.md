@@ -112,12 +112,14 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Our own rows
 
-- The API's rows ([`observability.md` § Records](observability.md#records)) are lines in Google's log, which keeps them for 30 days. Every hour they are copied to BigQuery ([the lake](../../lake/README.md)), which keeps the lines for 14 days and the records for 720.
+- Every row ([`observability.md` § Records](observability.md#records)) is a line in Google's log, which keeps it for 30 days. Every hour the lines are copied to BigQuery ([the lake](../../lake/README.md)), which keeps them for 14 days and the records for 720.
+- What an app recorded waits on the device until the API has it: at most 500 rows (in a browser, 500 for each tab), under the account that made them, sent only with that account's sign-in and never once seven days old. What an account left is removed when it, or anyone else after those seven days, next signs in there.
+- Signing out sends what is left, for a second at most, and removes it from the device; a quiet feature's rows are only removed. Deleting the account removes what waits on that device. A session that ended any other way leaves its rows for the account's next sign-in, because they say how it ended.
 - Deleting an account deletes the rows that carry its code from BigQuery the next night, and none with that code is let in again. Only the code stays, with how many rows it had. Every other copy of those rows is gone within 30 days: the log's, the one Google makes in BigQuery (14 days) and what BigQuery keeps of deleted rows (nine). No real account's deletion has been followed through yet *(untested)*.
 - A row with no code can't be found by account, so it stays until it ages out: every row of a quiet feature, and every member's written while `MEMBERS_CARRY_A_PERSON` is off.
 - A chapter's opt-out covers all of them but its one nightly row, by the same rule as events: a row that names no chapter is dropped only when every chapter the person is in has opted out. The API holds the list in memory, and reads it again every minute and before it answers a chapter's save, so the choice holds from then on. What was written before stays until it ages out, the nightly rows with the chapter's name too.
 - What people do counts again only from the moment recording is turned back on. The nightly count reads the database, which still holds what they did while it was off.
-- While the API can't tell who opted out (it has just started, or the list couldn't be read after a save), a row names no chapter and nobody.
+- While the API can't tell who opted out (it has just started, or the list couldn't be read after a save), a row of its own names no chapter and nobody, and it asks the apps to send theirs again later.
 - While a deploy swaps one copy of the API for the next, the other copy can take up to a minute to hear of a save.
 - The deploy test's own chapter is opted out by a database rule and leaves rows all the same, because they are how a deploy check proves that rows arrive.
 

@@ -2,9 +2,11 @@ import { Logger, Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AnalyticsService } from '../../application/services/analytics.service';
+import { ClientRowsService } from '../../application/services/client-rows.service';
 import { LakeStateService } from '../../application/workers/lake-state.service';
 import { RecordingRulesService } from '../../application/workers/recording-rules.service';
 import { AnalyticsController } from '../../interface/controllers/analytics.controller';
+import { RowController } from '../../interface/controllers/row.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { FeatureEventInterceptor } from '../../interface/interceptors/feature-event.interceptor';
 import {
@@ -114,10 +116,11 @@ export function selectAnalyticsProvider(
   // these Supabase repositories are stateless wrappers over the shared client,
   // so a second instance costs nothing.
   imports: [AuthModule],
-  controllers: [AnalyticsController],
+  controllers: [AnalyticsController, RowController],
   providers: [
     AuthSyncInterceptor,
     AnalyticsService,
+    ClientRowsService,
     RecordingRulesService,
     {
       provide: RECORDING_RULES_REPOSITORY,

@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { AppState, Text, View } from "react-native";
 import { usePathname, useGlobalSearchParams, useSegments } from "expo-router";
@@ -115,6 +117,30 @@ describe("click to content on the phone (#7604)", () => {
       pageRequests: 0,
     });
     expect(movesSent()[0]!.contentMs).toBeGreaterThanOrEqual(30);
+  });
+
+  it("tells the recorder of a screen before the screen records anything", async () => {
+    const heard: string[] = [];
+    setRecorder({
+      screenOpened: (name: string) => heard.push(name),
+      screenShown: () => heard.push("content"),
+    } as never);
+    vi.mocked(useSegments).mockReturnValue(["(app)", "rush"] as never);
+    vi.mocked(usePathname).mockReturnValue("/rush");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({});
+    function FailsAtOnce() {
+      useEffect(() => void heard.push("an error card"), []);
+      return null;
+    }
+    await act(async () => {
+      tree = create(
+        <MoveTiming>
+          <FailsAtOnce />
+        </MoveTiming>,
+      );
+    });
+    setRecorder(null);
+    expect(heard).toEqual(["rush", "an error card"]);
   });
 
   // #8053: on 2026-12-15 channels sat on their skeleton for 5 to 45 s and

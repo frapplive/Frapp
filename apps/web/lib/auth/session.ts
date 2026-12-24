@@ -1,5 +1,6 @@
 "use client";
 
+import { getRecorder } from "@repo/observability/identified-posthog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resetObservabilityOnLogout } from "@/lib/observability/reset";
 import {
@@ -36,6 +37,8 @@ export async function signOutCurrentSession(
   closeShellCache();
   // The same race for the chat backgrounds this browser keeps (#8037).
   clearKeptChatBackgrounds();
+  // While the session still works: what it recorded last goes with it.
+  await getRecorder()?.signOut();
   try {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut(

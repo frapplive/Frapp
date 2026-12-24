@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   MOVE_ABANDON_MS,
   MOVE_SLOW_LIMIT_MS,
@@ -12,6 +12,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "./move-timer";
+import { type Recorder, setRecorder } from "./recorder";
 import { createNoPseudonymScrubHooks } from "./sentry-scrub-hooks";
 
 function timer() {
@@ -380,6 +381,39 @@ describe("the stall watch (#8053)", () => {
     };
     return { t, g, moves, stalls, frame, tick, starve, open };
   }
+
+  describe("the app's recorder", () => {
+    afterEach(() => setRecorder(null));
+
+    it("hears each screen open, and its content", () => {
+      const heard: unknown[][] = [];
+      const hears =
+        (what: string) =>
+        (...args: unknown[]) =>
+          void heard.push([what, ...args]);
+      setRecorder({
+        screenOpened: hears("opened"),
+        screenShown: hears("shown"),
+      } as unknown as Recorder);
+      const { g, t, tick, frame } = app();
+      // The app opening: nobody pressed anything.
+      g.arm("chat", "/chat");
+      frame();
+      t.press();
+      tick(120);
+      const release = g.hold();
+      g.arm("chat/channel", "/chat/a");
+      tick(300);
+      release();
+      frame();
+      // Its marker drawing again is no new screen.
+      g.arm("chat/channel", "/chat/a");
+      frame();
+      expect(heard.map(([what, ...args]) => [what, ...args].join(" "))).toEqual(
+        ["opened chat 0", "shown", "opened chat/channel 120", "shown", "shown"],
+      );
+    });
+  });
 
   it("says nothing about a screen that shows its content in time", () => {
     const { stalls, moves, open, tick, frame } = app();

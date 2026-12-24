@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   chapter: vi.fn(),
   activeChapter: "chap-mobile" as string | null,
   optOut: vi.fn(),
+  records: vi.fn(),
   testLab: false,
 }));
 
@@ -24,6 +25,10 @@ vi.mock("@repo/hooks", () => ({
   useFrappClient: () => ({ POST: harness.post }),
   useActiveChapterId: () => harness.activeChapter,
   useCurrentChapter: () => harness.chapter(),
+}));
+
+vi.mock("@repo/hooks/use-recorder", () => ({
+  useRecorder: harness.records,
 }));
 
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
@@ -73,6 +78,7 @@ describe("mobile AnalyticsProvider", () => {
     harness.post.mockResolvedValue({ data: {}, error: undefined });
     harness.chapter.mockReset();
     harness.optOut.mockReset();
+    harness.records.mockReset();
     harness.testLab = false;
   });
 
@@ -91,6 +97,7 @@ describe("mobile AnalyticsProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "send" }));
     expect(harness.post).not.toHaveBeenCalled();
     expect(harness.optOut).toHaveBeenCalledWith(true);
+    expect(harness.records).toHaveBeenLastCalledWith(true);
   });
 
   it("posts nothing from a Firebase Test Lab device, even opted in (#6384)", () => {
@@ -139,6 +146,8 @@ describe("mobile AnalyticsProvider", () => {
       </AnalyticsProvider>,
     );
     expect(harness.optOut).toHaveBeenLastCalledWith(true);
+    // Our own records wait on the phone meanwhile, and begin at once.
+    expect(harness.records).toHaveBeenLastCalledWith(false);
 
     harness.chapter.mockReturnValue({ data: { analytics_opt_out: false } });
     view.rerender(

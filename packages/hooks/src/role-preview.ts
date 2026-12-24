@@ -36,7 +36,8 @@ export function activePreview(
  * Writes a preview still lets through: the bookkeeping the app does on its
  * own while the officer reads (marking a channel, a thread, Activity, a
  * nudge or a notification read or seen, registering this device for
- * pushes, the What's new marker, product analytics), the officer's own
+ * pushes, the What's new marker, product analytics, what the app recorded
+ * about its own use), the officer's own
  * work that keeps running underneath the preview (a minutes recording's
  * live marker), and leaving the new Frapp's preview switch. They change
  * nothing a preview is meant to show, and refusing them would leave unread
@@ -52,6 +53,7 @@ const BOOKKEEPING_WRITES = [
   /\/v1\/push-tokens(\/[^/]+)?$/,
   /\/v1\/users\/me\/(whats-new|new-frapp)$/,
   /\/v1\/analytics\/events$/,
+  /\/v1\/rows$/,
   /\/v1\/meetings\/[^/]+\/live-recording$/,
 ];
 

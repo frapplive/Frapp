@@ -6,14 +6,22 @@ import {
   REQUEST_ID_HEADER,
   REQUEST_TIMEOUT_MS,
   createFrappClient,
+  type ApiCall,
+  type ApiCallEnd,
   type FrappClientConfig,
   ResponseCutOffError,
   isRequestTimeout,
   mintRequestId,
   withRequestIdInit,
 } from "./client";
+import { abortReason } from "./abort";
 import { statusOf } from "./api-error";
-import { CLIENT_BUILD_HEADER, CLIENT_HIDDEN_HEADER } from "@repo/validation";
+import {
+  CLIENT_BUILD_HEADER,
+  CLIENT_HIDDEN_HEADER,
+  CLIENT_UPDATE_HEADER,
+  CLIENT_VISIT_HEADER,
+} from "@repo/validation";
 
 function sentRequest(): Request {
   const [input, init] = vi.mocked(fetch).mock.calls[0] as [
@@ -240,6 +248,32 @@ describe("createFrappClient client version", () => {
     expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("1");
   });
 
+  it("sends the update, and the visit as it stands when each call is made", async () => {
+    stubFetch();
+    let visit = "v0123456789abcdef";
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      // A sign-in read between the call being made and its going.
+      getAuthToken: () => new Promise((ok) => setTimeout(ok, 0, "token")),
+      clientVisit: () => visit,
+      clientUpdate: "0a1b2c3d",
+    });
+
+    const saved = client.POST("/v1/tasks", { body: {} as never });
+    visit = "quiet";
+    await saved;
+    await client.GET("/v1/client-policy");
+
+    const sent = vi
+      .mocked(fetch)
+      .mock.calls.map(([request]) => (request as Request).headers);
+    expect(sent.map((headers) => headers.get(CLIENT_VISIT_HEADER))).toEqual([
+      "v0123456789abcdef",
+      "quiet",
+    ]);
+    expect(sent[0].get(CLIENT_UPDATE_HEADER)).toBe("0a1b2c3d");
+  });
+
   it("marks a visible tab 0, so the cached preflight covers both", async () => {
     stubFetch();
     const client = createFrappClient({ baseUrl: "http://api.test" });
@@ -338,6 +372,22 @@ describe("createFrappClient onUnauthorized", () => {
 
     await expect(client.GET("/v1/client-policy")).rejects.toBe(held);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("leaves it to the app's own reads: its records never sign anyone out", async () => {
+    stubStatus(401);
+    const onUnauthorized = vi.fn();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      getAuthToken: () => "token",
+      onUnauthorized,
+    });
+
+    await client.POST("/v1/rows", {
+      body: { account: "a", sent_at: "2026-12-24T12:00:00.000Z", rows: [] },
+    });
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it("does not report a 403, which is a refusal, not a dead session", async () => {
@@ -682,92 +732,203 @@ describe("createFrappClient request timeout (#3433)", () => {
   });
 });
 
-describe("createFrappClient onFailedRequest (#8313)", () => {
+describe("createFrappClient onCall", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("tells the route pattern, method, status and code of a refused call", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify({ statusCode: 409, code: "invite.expired" }),
-            { status: 409, headers: { "content-type": "application/json" } },
-          ),
-      ),
-    );
-    const onFailedRequest = vi.fn();
+  /** A client whose calls are answered by `respond`, and what it was told of them. */
+  function setup(
+    respond: (request: Request) => Promise<Response>,
+    config: Partial<FrappClientConfig> = {},
+  ) {
+    vi.stubGlobal("fetch", vi.fn(respond));
+    const heard: { call: ApiCall; ended: ApiCallEnd[] }[] = [];
     const client = createFrappClient({
       baseUrl: "http://api.test",
-      onFailedRequest,
+      onCall: (call) => {
+        const one = { call, ended: [] as ApiCallEnd[] };
+        heard.push(one);
+        return (end) => one.ended.push(end);
+      },
+      ...config,
     });
-    await client.GET("/health");
-    expect(onFailedRequest).toHaveBeenCalledWith({
-      route: "/health",
-      method: "GET",
-      status: 409,
-      code: "invite.expired",
+    return { client, heard };
+  }
+  const refusal = async () =>
+    Response.json({ statusCode: 409, code: "invite.expired" }, { status: 409 });
+  /** Never answers; gives up only when its own signal does. */
+  const hangs = (request: Request) =>
+    new Promise<Response>((_, reject) => {
+      const stop = () => reject(abortReason(request.signal) as Error);
+      if (request.signal.aborted) stop();
+      request.signal.addEventListener("abort", stop);
     });
+
+  it("tells a write as it is made, with the id it goes with, and how it ended", async () => {
+    const { client, heard } = setup(refusal, { getChapterId: () => "c1" });
+    const params = { path: { id: "t1" } };
+    await client.PATCH("/v1/tasks/{id}", { params, body: { title: "x" } });
+    expect(heard).toEqual([
+      {
+        call: {
+          method: "PATCH",
+          route: "/v1/tasks/{id}",
+          requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
+          chapterId: "c1",
+          waitedMs: expect.any(Number) as number,
+          path: { id: "t1" },
+          body: { title: "x" },
+          batch: false,
+        },
+        ended: [{ outcome: "refused", status: 409, code: "invite.expired" }],
+      },
+    ]);
+    expect(heard[0].call.requestId).toMatch(/^req_/);
   });
 
-  it("tells a call that never got an answer, with no status", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
+  it("names the chapter a call names itself, through the generic request() too", async () => {
+    const { client, heard } = setup(async () => Response.json([]), {
+      getChapterId: () => "c1",
+    });
+    await client.request("get", "/v1/events", {
+      headers: { "x-chapter-id": "c2" },
+    });
+    expect(heard[0].call).toMatchObject({
+      method: "GET",
+      route: "/v1/events",
+      chapterId: "c2",
+    });
+    expect(heard[0].ended).toEqual([
+      { outcome: "ok", status: 200, code: null },
+    ]);
+  });
+
+  it.each([
+    [
+      "a server that failed",
+      async () => new Response("", { status: 502 }),
+      { outcome: "failed", status: 502, code: null },
+    ],
+    [
+      "no answer",
+      async () => {
         throw new TypeError("Network request failed");
-      }),
-    );
-    const onFailedRequest = vi.fn();
-    const client = createFrappClient({
-      baseUrl: "http://api.test",
-      onFailedRequest,
-    });
-    await expect(client.GET("/health")).rejects.toThrow();
-    expect(onFailedRequest).toHaveBeenCalledWith({
-      route: "/health",
-      method: "GET",
-      status: null,
-      code: "TypeError",
-    });
+      },
+      { outcome: "failed", status: null, code: "TypeError" },
+    ],
+    [
+      "an answer that arrived cut off",
+      async () => new Response('[{"id"', { status: 200 }),
+      { outcome: "failed", status: null, code: "response-cut-off" },
+    ],
+  ])("tells %s", async (_what, respond, end) => {
+    const { client, heard } = setup(respond);
+    await client.GET("/v1/events").catch(() => undefined);
+    expect(heard.map(({ ended }) => ended)).toEqual([[end]]);
   });
 
-  it("says nothing for a call the app cancelled itself", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new DOMException("The operation was aborted.", "AbortError");
-      }),
-    );
-    const onFailedRequest = vi.fn();
-    const client = createFrappClient({
-      baseUrl: "http://api.test",
-      onFailedRequest,
-    });
-    await expect(client.GET("/health")).rejects.toThrow();
-    expect(onFailedRequest).not.toHaveBeenCalled();
+  it("tells a call it gave up on", async () => {
+    vi.useFakeTimers();
+    const { client, heard } = setup(hangs);
+    const call = client.POST("/v1/tasks", { body: {} as never });
+    const settled = call.catch(() => undefined);
+    expect(heard[0].ended).toEqual([]);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS.write);
+    await settled;
+    expect(heard[0].ended).toEqual([
+      { outcome: "timed_out", status: null, code: "timeout" },
+    ]);
   });
 
-  it("says nothing for a call that worked", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ status: "ok" }), {
-            status: 200,
-            headers: { "content-type": "application/json" },
-          }),
-      ),
-    );
-    const onFailedRequest = vi.fn();
-    const client = createFrappClient({
-      baseUrl: "http://api.test",
-      onFailedRequest,
+  it("knows a call its caller stopped, whatever reason the caller gave", async () => {
+    const { client, heard } = setup(hangs);
+    const stop = new AbortController();
+    const call = client.GET("/v1/events", { signal: stop.signal });
+    await vi.waitFor(() => expect(heard).toHaveLength(1));
+    stop.abort(new Error("the screen went away"));
+    await expect(call).rejects.toThrow();
+    expect(heard[0].ended).toEqual([
+      { outcome: "abandoned", status: null, code: null },
+    ]);
+  });
+
+  it("says nothing of a read its caller stopped before it could go", async () => {
+    const { client, heard } = setup(hangs, {
+      getAuthToken: () => new Promise((ok) => setTimeout(ok, 0, "token")),
     });
-    await client.GET("/health");
-    expect(onFailedRequest).not.toHaveBeenCalled();
+    const stop = new AbortController();
+    const call = client.GET("/v1/events", { signal: stop.signal });
+    stop.abort();
+    await expect(call).rejects.toThrow();
+    expect(heard).toEqual([]);
+  });
+
+  it("counts what a read waited before it went, and tells of one that never could", async () => {
+    vi.useFakeTimers();
+    let signIn = () => new Promise<string>((ok) => setTimeout(ok, 700, "t"));
+    const { client, heard } = setup(async () => Response.json([]), {
+      getAuthToken: () => signIn(),
+    });
+    const read = client.GET("/v1/events");
+    await vi.advanceTimersByTimeAsync(699);
+    expect(heard).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect(heard[0].call.waitedMs).toBeGreaterThanOrEqual(700);
+
+    signIn = () => Promise.reject(new Error("no session"));
+    await expect(client.GET("/v1/events")).rejects.toThrow();
+    expect(heard[1].ended).toEqual([
+      { outcome: "failed", status: null, code: "Error" },
+    ]);
+  });
+
+  // It goes out through the channel-open batch (#8982), which tells of its own trips.
+  it.each([
+    [
+      "answered",
+      async () => Response.json({ messages: [] }),
+      { outcome: "ok", status: 200, code: null },
+    ],
+    [
+      "that got no answer",
+      async () => {
+        throw new TypeError("Network request failed");
+      },
+      { outcome: "failed", status: null, code: "TypeError" },
+    ],
+  ])("tells an open asked for by name once: one %s", async (_what, respond, end) => {
+    const { client, heard } = setup(respond, { batchFirstScreenReads: true });
+    await client
+      .GET("/v1/channels/{id}/open", { params: { path: { id: "c1" } } })
+      .catch(() => undefined);
+    expect(heard).toHaveLength(1);
+    expect(heard[0].call).toMatchObject({
+      route: "/v1/channels/{id}/open",
+      requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
+      batch: false,
+    });
+    expect(heard[0].ended).toEqual([end]);
+  });
+
+  it("goes on when it throws, at the start or at the end", async () => {
+    const broken = () => {
+      throw new Error("the recorder broke");
+    };
+    for (const more of [
+      { onCall: broken },
+      { onCall: () => broken },
+      { clientVisit: broken },
+    ]) {
+      const { client } = setup(async () => Response.json([]), more);
+      const { data } = await client.GET("/v1/events");
+      expect(data).toEqual([]);
+      const saved = await client.POST("/v1/tasks", { body: {} as never });
+      expect(saved.response.status).toBe(200);
+    }
   });
 });
 
