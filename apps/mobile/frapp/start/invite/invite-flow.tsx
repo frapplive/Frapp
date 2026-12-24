@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Redirect, useRouter } from "expo-router";
 import { yourFrame } from "@repo/hooks/start-house";
+import { searchAgain } from "@repo/hooks/use-find-flow";
 import {
   type InviteCardWords,
   type InviteFlow as Flow,
@@ -80,7 +81,10 @@ export function InviteFlow({ token }: { token: string }) {
         if (router.canGoBack()) router.back();
         else router.replace(HOME_PATH);
       },
-      find: () => router.replace(signedIn ? JOIN_FLOW_PATH : SIGN_IN_FLOW_PATH),
+      find: () => {
+        searchAgain();
+        router.replace(signedIn ? JOIN_FLOW_PATH : SIGN_IN_FLOW_PATH);
+      },
       toInvite: (other) => router.replace(joinFlowPath(other)),
     },
   });

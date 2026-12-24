@@ -3,6 +3,7 @@
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { yourFrame } from "@repo/hooks/start-house";
+import { searchAgain } from "@repo/hooks/use-find-flow";
 import {
   type InviteCardWords,
   type InviteFlow as Flow,
@@ -24,6 +25,7 @@ import { CHAT_PATH } from "../../shell/pages";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AwayProvider } from "../away";
+import { placeInThisTab } from "../find/kept-place";
 import { useHeldPhoto } from "../held-photo";
 import { NameStep } from "../name-step";
 import { SignInSteps, useWebSignIn } from "../sign-in-steps";
@@ -96,7 +98,10 @@ export function InviteFlow({ token }: { token: string }) {
     go: {
       home: () => enter(HOME_PATH),
       back: () => enter(HOME_PATH),
-      find: () => router.push(signedIn ? JOIN_PATH : SIGN_IN_PATH),
+      find: () => {
+        searchAgain(placeInThisTab);
+        router.push(signedIn ? JOIN_PATH : SIGN_IN_PATH);
+      },
       toInvite: (other) =>
         router.replace(`${JOIN_PATH}?token=${encodeURIComponent(other)}`),
     },
