@@ -4,7 +4,9 @@ import {
   AFFILIATION_INVALID_TRANSITION_CODE,
   AFFILIATION_NO_SHARED_SCHOOL_CODE,
   AFFILIATION_NOT_FOUND_CODE,
+  AFFILIATION_SCHOOL_UNVERIFIED_CODE,
   councilOffersArchetype,
+  type CouncilAsker,
   type CouncilLinkDecision,
   type CouncilType,
   type SchoolLinkDecision,
@@ -30,10 +32,20 @@ import type {
   CouncilChapterStatus,
 } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapterStatus } from '#domain/entities/school.entity';
-import { InterestFormService } from './interest-form.service';
-import { heldInvite } from './council-invites';
+import { InterestFormService } from '../interest-form.service';
+import { AnalyticsService } from '../analytics.service';
+import {
+  CouncilAskService,
+  answeringSide,
+  heldInvite,
+} from './council-ask.service';
+import { CouncilLinkNoticeService } from './council-link-notice.service';
 import { linkSchoolAsOfficer } from './school-link';
-import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 export interface AffiliationSchoolView {
   link_id: string;
@@ -48,6 +60,8 @@ export interface CouncilLinkView {
   proposed_by_side: AffiliationSide;
   created_at: string;
   decided_at: string | null;
+  /** Who asked, on a proposal this side answers; else null. */
+  asked_by: CouncilAsker | null;
 }
 
 export interface ChapterCouncilView {
@@ -111,6 +125,9 @@ export class AffiliationService {
     @Inject(SCHOOL_REPOSITORY)
     private readonly schools: ISchoolRepository,
     private readonly interestForms: InterestFormService,
+    private readonly asks: CouncilAskService,
+    private readonly notices: CouncilLinkNoticeService,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   // The chapter's side ---------------------------------------------------------
@@ -139,8 +156,19 @@ export class AffiliationService {
       ...atSchools,
       ...(await this.affiliations.findListings(missing)),
     ].filter((listing) => listing.kind === 'council');
+    // A council the Frapp team hasn't approved invites nobody yet (#8756):
+    // the chapter sees the council as it would with no invite.
+    const listings = new Map(councils.map((council) => [council.id, council]));
+    const shownLinks = councilLinks.filter((link) => {
+      const council = listings.get(link.council_id);
+      return council && !heldInvite(link, council);
+    });
     const linkByCouncil = new Map(
-      councilLinks.map((link) => [link.council_id, link]),
+      shownLinks.map((link) => [link.council_id, link]),
+    );
+    const askers = await this.asks.askersOf(
+      shownLinks.filter((link) => waitsOn('chapter', link)),
+      listings,
     );
 
     return {
@@ -162,9 +190,6 @@ export class AffiliationService {
       }),
       councils: councils.map((council) => {
         const link = linkByCouncil.get(council.id);
-        // A council the Frapp team hasn't approved invites nobody yet (#8756):
-        // the chapter sees the council as it would with no invite.
-        const shown = link && !heldInvite(link, council) ? link : null;
         return {
           council: {
             id: council.id,
@@ -173,7 +198,7 @@ export class AffiliationService {
             verified: council.council_verified_at !== null,
             school_id: council.council_school_id,
           },
-          link: shown ? linkView(shown) : null,
+          link: link ? linkView(link, askers.get(link.id)) : null,
           offered: council.council_type
             ? councilOffersArchetype(
                 council.council_type,
@@ -230,7 +255,9 @@ export class AffiliationService {
   }
 
   /**
-   * Asks a council to take the chapter in. When that council has already
+   * Asks a council to take the chapter in. The officer asking has confirmed
+   * their own email at its school, which the council sees with the request
+   * (Paul, 2026-12-23). When that council has already
    * invited it and the invite is held (`heldInvite`), both have asked, so
    * the chapter joins.
    */
@@ -239,9 +266,21 @@ export class AffiliationService {
     actor: string,
     councilId: string,
   ): Promise<CouncilLinkView> {
+    const [council] = await this.affiliations.findListings([councilId]);
+    if (council?.kind !== 'council' || !council.council_school_id) {
+      throw notFound();
+    }
+    if (
+      !(await this.schools.findLiveMembership(council.council_school_id, actor))
+    ) {
+      throw new NotAllowedError({
+        code: AFFILIATION_SCHOOL_UNVERIFIED_CODE,
+        message: 'Confirm your school email first.',
+      });
+    }
     const links = await this.affiliations.findLiveLinksForChapter(chapterId);
     const link = links.find((row) => row.council_id === councilId);
-    if (link && (await this.isHeld(link))) {
+    if (link && heldInvite(link, council)) {
       return this.write(
         councilId,
         chapterId,
@@ -288,10 +327,27 @@ export class AffiliationService {
       links.map((link) => link.chapter_id),
     );
     const byId = new Map(listings.map((row) => [row.id, row]));
+    const asking = links.filter((link) => waitsOn('council', link));
+    const askers = await this.asks.askersOf(
+      asking,
+      asking.length
+        ? new Map(
+            (await this.affiliations.findListings([councilId])).map((row) => [
+              row.id,
+              row,
+            ]),
+          )
+        : new Map(),
+    );
     return links.flatMap((link) => {
       const chapter = byId.get(link.chapter_id);
       if (!chapter) return [];
-      return [{ link: linkView(link), chapter: chapterListing(chapter) }];
+      return [
+        {
+          link: linkView(link, askers.get(link.id)),
+          chapter: chapterListing(chapter),
+        },
+      ];
     });
   }
 
@@ -374,17 +430,32 @@ export class AffiliationService {
     if (result.link.status === 'accepted') {
       void this.interestForms.pushUpChapter(chapterId);
     }
+    void this.analytics.trackForChapter(
+      'council_link_changed',
+      side === 'council' ? councilId : chapterId,
+      { side, status, asked_by: result.link.proposed_by_side },
+    );
+    void this.notices.tell(result.link.id);
     return linkView(result.link);
   }
 }
 
-function linkView(link: CouncilChapter): CouncilLinkView {
+/** Whether this side has to answer the link. */
+function waitsOn(side: AffiliationSide, link: CouncilChapter): boolean {
+  return link.status === 'proposed' && answeringSide(link) === side;
+}
+
+function linkView(
+  link: CouncilChapter,
+  askedBy: CouncilAsker | null = null,
+): CouncilLinkView {
   return {
     id: link.id,
     status: link.status,
     proposed_by_side: link.proposed_by_side,
     created_at: link.created_at,
     decided_at: link.decided_at,
+    asked_by: askedBy,
   };
 }
 

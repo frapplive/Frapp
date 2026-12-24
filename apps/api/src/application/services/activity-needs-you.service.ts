@@ -1,8 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { can, isModuleEnabled } from '@repo/validation';
-import { SystemPermissions } from '#domain/constants/permissions';
-import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
-import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
+import { isModuleEnabled } from '@repo/validation';
 import { ACTIVITY_ITEM_READ_REPOSITORY } from '#domain/repositories/activity-item-read.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityItemKind } from '#domain/entities/activity-item-read.entity';
@@ -23,8 +20,11 @@ import {
 } from './activity-chat-cards';
 import type { ActivityCard } from './activity-chat-cards';
 import { itemKey, snoozesAt } from './activity-snoozes';
-import { openCouncilInvites } from './council-invites';
-import type { CouncilInvite } from './council-invites';
+import { CouncilAskService } from './affiliation/council-ask.service';
+import type {
+  CouncilInvite,
+  CouncilRequest,
+} from './affiliation/council-ask.service';
 import { ChatBlockService } from './chat-block.service';
 import { ChatChannelListService } from './chat-channel-list.service';
 import {
@@ -33,7 +33,6 @@ import {
 } from './chat-reminder.service';
 import type { ActivityReminder } from './chat-reminder.service';
 import type { EnabledModules } from './module-gate';
-import { RbacService } from './rbac.service';
 import { RushBidVoteService } from './rush-bid-vote.service';
 
 /** The most asks one read serves: a chapter's pile, not a page of history. */
@@ -65,6 +64,8 @@ export interface NeedsYouAsk {
 export interface NeedsYou {
   asks: NeedsYouAsk[];
   council_invites: CouncilInvite[];
+  /** Chapters asking to join, in a council's own Needs you (#8916). */
+  council_requests: CouncilRequest[];
   reminders: ActivityReminder[];
   /** The running vote on bids (#7674) while names in it wait on them, else null. */
   bid_vote: RushBidVoteWaiting | null;
@@ -72,8 +73,8 @@ export interface NeedsYou {
 
 /**
  * What waits on the caller in chat (#8301, `spec/behavior/activity.md` § Needs
- * you): the cards they haven't answered, the council invites they can answer
- * for the chapter, the vote on bids they haven't finished and the reminders
+ * you): the cards they haven't answered, the council invites (or, in a
+ * council, the requests to join) they can answer, the vote on bids they haven't finished and the reminders
  * they set. Their tasks are not here; both apps already hold those.
  *
  * Its own small read, so the first screen of the app doesn't read the whole
@@ -94,9 +95,7 @@ export class ActivityNeedsYouService {
     @Inject(ACTIVITY_ITEM_READ_REPOSITORY)
     private readonly readRepo: IActivityItemReadRepository,
     private readonly reminderService: ChatReminderService,
-    @Inject(AFFILIATION_REPOSITORY)
-    private readonly affiliations: IAffiliationRepository,
-    private readonly rbac: RbacService,
+    private readonly councilAsks: CouncilAskService,
     private readonly bidVotes: RushBidVoteService,
   ) {}
 
@@ -106,7 +105,7 @@ export class ActivityNeedsYouService {
     enabledModules: EnabledModules,
     now: Date,
   ): Promise<NeedsYou> {
-    const [channels, blockedUserIds, cards, member, invites, bidVote] =
+    const [channels, blockedUserIds, cards, member, councils, bidVote] =
       await Promise.all([
         this.chatChannelLists.getChannels(chapterId, userId),
         this.chatBlocks.listBlockedUserIds(chapterId, userId),
@@ -121,7 +120,7 @@ export class ActivityNeedsYouService {
           snoozesEndedAfter: now.toISOString(),
           reminderLimit: REMINDER_LIST_LIMIT,
         }),
-        this.councilInvites(chapterId, userId),
+        this.councilAsks.waitingOn(chapterId, userId),
         this.bidVote(chapterId, userId, enabledModules),
       ]);
     const reads = { channels, blockedUserIds };
@@ -159,7 +158,8 @@ export class ActivityNeedsYouService {
 
     return {
       asks,
-      council_invites: invites,
+      council_invites: councils.invites,
+      council_requests: councils.requests,
       reminders: await this.reminderService.listFor(
         member.reminders,
         now.getTime(),
@@ -167,27 +167,6 @@ export class ActivityNeedsYouService {
       ),
       bid_vote: bidVote,
     };
-  }
-
-  /**
-   * A council's invite is the chapter's to answer, so only whoever can
-   * answer it sees it (`chapter-config:manage`, the answering route's key).
-   * Permissions are read only when an invite waits: this read runs every two
-   * minutes for every member, and an invite is rare.
-   */
-  private async councilInvites(
-    chapterId: string,
-    userId: string,
-  ): Promise<CouncilInvite[]> {
-    const invites = await openCouncilInvites(this.affiliations, chapterId);
-    if (!invites.length) return [];
-    const permissions = await this.rbac.getEffectivePermissions(
-      chapterId,
-      userId,
-    );
-    return can(SystemPermissions.CHAPTER_CONFIG_MANAGE, permissions)
-      ? invites
-      : [];
   }
 
   /** Null too when Recruitment is off, and for a council, which runs no votes. */

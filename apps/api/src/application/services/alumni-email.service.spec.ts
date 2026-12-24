@@ -7,7 +7,7 @@ import type { IAlumniEmailRepository } from '#domain/repositories/alumni-email.r
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { DomainError } from '#domain/errors/domain-error';
 import { AlumniEmailService } from './alumni-email.service';
-import { hashSchoolCode } from './school.service';
+import { hashSchoolCode } from './affiliation/school.service';
 
 const USER_ID = 'user-1';
 

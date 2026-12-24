@@ -213,3 +213,19 @@ describe("SupabaseAffiliationRepository — a school's chapters", () => {
     expect(harness.ops).toHaveLength(0);
   });
 });
+
+describe('SupabaseAffiliationRepository — what waits on a tenant (#8916)', () => {
+  it('claims notices through the function, one link or a batch', async () => {
+    const harness = createTenantHarness({ tables: {} });
+    const repo = new SupabaseAffiliationRepository(harness.client);
+    await repo.claimNotices(20);
+    await repo.claimNotices(1, 'cl-1');
+    expect(harness.rpcCalls).toEqual([
+      { fn: 'claim_council_link_notices', args: { p_limit: 20 } },
+      {
+        fn: 'claim_council_link_notices',
+        args: { p_limit: 1, p_link_id: 'cl-1' },
+      },
+    ]);
+  });
+});

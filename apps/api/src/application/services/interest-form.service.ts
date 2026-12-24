@@ -78,7 +78,7 @@ import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { NotificationService } from './notification.service';
-import { hashCodeIp, hashSchoolCode } from './school.service';
+import { hashCodeIp, hashSchoolCode } from './affiliation/school.service';
 import { RbacService } from './rbac.service';
 import { RushSignupsCardService } from './rush-signups-card.service';
 import {

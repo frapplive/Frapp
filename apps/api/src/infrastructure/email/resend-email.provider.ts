@@ -6,6 +6,7 @@ import type {
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
+  SendCouncilAskEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
@@ -23,6 +24,7 @@ import {
   councilDecisionEmail,
   councilWaitingEmail,
 } from './templates/council-review.email';
+import { councilAskEmail } from './templates/council-ask.email';
 import { councilSchoolShareEmail } from './templates/council-school-share.email';
 import { interestFormCodeEmail } from './templates/interest-form-code.email';
 import { interestFormPushedUpEmail } from './templates/interest-form-pushed-up.email';
@@ -163,6 +165,12 @@ export class ResendEmailProvider implements IEmailProvider {
       ...message(params.to, councilDecisionEmail(params)),
       reply_to: FRAPP_TEAM_EMAIL,
     }));
+  }
+
+  sendCouncilAskEmail(params: SendCouncilAskEmailParams): Promise<boolean> {
+    return this.send('council ask', () =>
+      message(params.to, councilAskEmail(params)),
+    );
   }
 
   sendCouncilSchoolShareEmail(

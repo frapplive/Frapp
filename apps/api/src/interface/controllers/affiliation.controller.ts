@@ -15,7 +15,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { AffiliationService } from '../../application/services/affiliation.service';
+import { AffiliationService } from '../../application/services/affiliation/affiliation.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -109,7 +109,7 @@ export class ChapterAffiliationController {
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
     summary: 'Ask to join a council',
-    description: `The council at the chapter's confirmed school accepts or declines. ${LINK_REFUSALS}`,
+    description: `The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 403 \`affiliation.school_unverified\`. ${LINK_REFUSALS}`,
   })
   @ApiCreatedResponse({ type: CouncilLinkDto })
   requestCouncil(

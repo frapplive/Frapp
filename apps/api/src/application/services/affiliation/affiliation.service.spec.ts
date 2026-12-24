@@ -1,11 +1,18 @@
-import type { InterestFormService } from './interest-form.service';
+import type { InterestFormService } from '../interest-form.service';
+import type { AnalyticsService } from '../analytics.service';
 import { AffiliationService } from './affiliation.service';
+import type { CouncilAskService } from './council-ask.service';
+import type { CouncilLinkNoticeService } from './council-link-notice.service';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { CouncilChapter } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapter } from '#domain/entities/school.entity';
-import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
+import {
+  ConflictError,
+  NotAllowedError,
+  NotFoundError,
+} from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const COUNCIL = 'council-1';
@@ -84,9 +91,16 @@ function setup() {
     findCouncilLink: jest.fn(),
     findChapterLink: jest.fn(),
     setCouncilLinkStatus: jest.fn(),
+    findAsksOf: jest.fn(),
+    claimNotices: jest.fn(),
+    settleNotice: jest.fn(),
     findActiveChapterIdsAtSchool: jest.fn().mockResolvedValue([]),
     findCouncilsAtSchools: jest.fn().mockResolvedValue([ifcListing]),
-    findListings: jest.fn().mockResolvedValue([]),
+    findListings: jest
+      .fn()
+      .mockImplementation((ids: string[]) =>
+        Promise.resolve(ids.includes(COUNCIL) ? [ifcListing] : []),
+      ),
   };
   const chapters = {
     findById: jest.fn().mockResolvedValue({
@@ -98,6 +112,12 @@ function setup() {
   const schools = {
     findById: jest.fn().mockResolvedValue(school),
     findByIds: jest.fn().mockResolvedValue([school]),
+    findLiveMembership: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+  };
+  const asks = { askersOf: jest.fn().mockResolvedValue(new Map()) };
+  const notices = { tell: jest.fn().mockResolvedValue(undefined) };
+  const analytics = {
+    trackForChapter: jest.fn().mockResolvedValue(undefined),
   };
   const interestForms = { pushUpChapter: jest.fn().mockResolvedValue(0) };
   const service = new AffiliationService(
@@ -105,8 +125,20 @@ function setup() {
     chapters as unknown as IChapterRepository,
     schools as unknown as ISchoolRepository,
     interestForms as unknown as InterestFormService,
+    asks as unknown as CouncilAskService,
+    notices as unknown as CouncilLinkNoticeService,
+    analytics as unknown as AnalyticsService,
   );
-  return { service, repo, chapters, schools, interestForms };
+  return {
+    service,
+    repo,
+    chapters,
+    schools,
+    interestForms,
+    asks,
+    notices,
+    analytics,
+  };
 }
 
 describe('AffiliationService — the chapter side', () => {
@@ -275,6 +307,55 @@ describe('AffiliationService — the chapter side', () => {
       null,
     );
     expect(link.proposed_by_side).toBe('chapter');
+  });
+
+  it('asks only for an officer who confirmed their email at its school (#8916)', async () => {
+    const { service, repo, schools } = setup();
+    schools.findLiveMembership.mockResolvedValue(null);
+    const error = await service
+      .requestCouncil(CHAPTER, ACTOR, COUNCIL)
+      .catch((e: unknown) => e);
+    expect(schools.findLiveMembership).toHaveBeenCalledWith(SCHOOL, ACTOR);
+    expect(error).toBeInstanceOf(NotAllowedError);
+    expect(error).toMatchObject({
+      body: { code: 'affiliation.school_unverified' },
+    });
+    expect(repo.setCouncilLinkStatus).not.toHaveBeenCalled();
+  });
+
+  it('says yes to an invite with no email check, and tells whoever asked', async () => {
+    const { service, repo, schools, notices } = setup();
+    schools.findLiveMembership.mockResolvedValue(null);
+    repo.findListings.mockResolvedValue([
+      { ...ifcListing, council_verified_at: '2026-11-25T00:00:00Z' },
+    ]);
+    repo.findChapterLink.mockResolvedValue(councilLink());
+    repo.setCouncilLinkStatus.mockResolvedValue({
+      ok: true,
+      link: councilLink({ status: 'accepted' }),
+    });
+    await service.decideForChapter(CHAPTER, ACTOR, 'cl-1', 'accepted');
+    expect(schools.findLiveMembership).not.toHaveBeenCalled();
+    expect(notices.tell).toHaveBeenCalledWith('cl-1');
+  });
+
+  it('names who asked on an ask the reader answers, and on no other', async () => {
+    const { service, repo, asks } = setup();
+    const theirs = councilLink({ id: 'cl-1' });
+    repo.findCouncilsAtSchools.mockResolvedValue([
+      { ...ifcListing, council_verified_at: '2026-11-25T00:00:00Z' },
+    ]);
+    repo.findLiveLinksForChapter.mockResolvedValue([theirs]);
+    const jordan = { name: 'Jordan', title: null, school_email: null };
+    asks.askersOf.mockResolvedValue(new Map([['cl-1', jordan]]));
+    const view = await service.getForChapter(CHAPTER);
+    expect(view.councils[0].link?.asked_by).toEqual(jordan);
+
+    repo.findLiveLinksForChapter.mockResolvedValue([
+      councilLink({ proposed_by_side: 'chapter' }),
+    ]);
+    await service.getForChapter(CHAPTER);
+    expect(asks.askersOf).toHaveBeenLastCalledWith([], expect.any(Map));
   });
 
   it("answers only its own chapter's link: another chapter's link id is 404", async () => {
