@@ -646,6 +646,20 @@ describe("a section header", () => {
     });
     expect(inkOf("Mark all read")).toBe(color.textOff);
   });
+
+  it("greys a link whose requirement isn't met, and a press doesn't act", async () => {
+    const onPress = vi.fn();
+    await draw(
+      <LinkButton label="Add email" unmet="5 emails added" onPress={onPress} />,
+    );
+    const link = pressable("Add email").props;
+    expect(link.disabled).toBe(false);
+    expect(link.accessibilityState).toEqual({ disabled: true });
+    expect(link.accessibilityHint).toBe("5 emails added");
+    expect(inkOf("Add email")).toBe(color.textOff);
+    await act(async () => link.onPress());
+    expect(onPress).not.toHaveBeenCalled();
+  });
 });
 
 describe("a row with something under its words (#7674)", () => {

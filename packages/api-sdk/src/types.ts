@@ -128,7 +128,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/alumni-email": {
+    "/v1/users/me/contact-emails": {
         parameters: {
             query?: never;
             header?: never;
@@ -138,18 +138,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a code to an email for after graduation
-         * @description Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.
+         * Send a code to an email to add
+         * @description Emails a six-digit code to the address (#8944). 400 `contact_email.invalid` for one Frapp can't write to, `contact_email.already_added`, or `contact_email.limit` at five added; 429 `contact_email.code.cooldown` within a minute of the last code, or `contact_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `contact_email.code.send_failed`.
          */
-        post: operations["UserController_sendAlumniEmailCode_v1"];
-        /** Remove the email for after graduation */
-        delete: operations["UserController_removeAlumniEmail_v1"];
+        post: operations["UserController_sendContactEmailCode_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/alumni-email/confirm": {
+    "/v1/users/me/contact-emails/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -159,10 +158,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Confirm an email for after graduation with its code
-         * @description Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.
+         * Add an email with its code
+         * @description Adds the address the newest code went to. The caller's chapters see it with their sign-in email; it never signs anyone in. 400 `contact_email.code.wrong`, `contact_email.code.expired`, `contact_email.code.missing` or `contact_email.limit`; 429 `contact_email.code.too_many_attempts` after five wrong tries.
          */
-        post: operations["UserController_confirmAlumniEmail_v1"];
+        post: operations["UserController_confirmContactEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/contact-emails/preferred": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the preferred contact address
+         * @description One of the emails the caller added, or their sign-in email. 400 `contact_email.not_added` for any other.
+         */
+        put: operations["UserController_preferContactEmail_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/contact-emails/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an email the caller added
+         * @description Removing the preferred one leaves the sign-in email preferred. Repeating it changes nothing.
+         */
+        post: operations["UserController_removeContactEmail_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10090,14 +10129,14 @@ export interface components {
              */
             birthday_visibility?: "chapter" | "nobody";
         };
-        SendAlumniEmailCodeDto: {
+        SendContactEmailCodeDto: {
             /**
-             * @description The address to add. Not the caller's sign-in email, and not one of Apple's hidden addresses.
+             * @description The address to add. Not one the account already has, and not one of Apple's hidden addresses.
              * @example jordan@example.com
              */
             email: string;
         };
-        SentAlumniEmailCodeDto: {
+        SentContactEmailCodeDto: {
             /** @description The address the code went to, in lower case. */
             email: string;
             /**
@@ -10111,15 +10150,22 @@ export interface components {
              */
             resend_after_seconds: number;
         };
-        ConfirmAlumniEmailDto: {
+        ConfirmContactEmailDto: {
             /**
              * @description The six-digit code from the email.
              * @example 123456
              */
             code: string;
         };
-        AlumniEmailDto: {
-            alumni_email: string | null;
+        ContactEmailsDto: {
+            /** @description The one of `contact_emails` they prefer to be reached at; null is their sign-in email. */
+            contact_email: string | null;
+            /** @description The emails they added beside the one they sign in with. */
+            contact_emails: string[];
+        };
+        PickContactEmailDto: {
+            /** @example jordan@example.com */
+            email: string;
         };
         RequestAvatarUploadUrlDto: {
             /** @description Original filename for the avatar image */
@@ -12344,8 +12390,10 @@ export interface components {
             pronouns: string | null;
             current_city: string | null;
             current_company: string | null;
-            /** @description The sign-in email, or for an alumnus the one they gave for after graduation (#8922). */
+            /** @description The preferred contact address (#8944): one they added, else their sign-in email. */
             email: string;
+            /** @description The other emails they share, sign-in email first. */
+            other_emails: string[];
             /** @description The member's own phone number (#3711), stored E.164 when it is a valid number (#5798), else as typed, or null. Clients show it with `formatPhone` (`@repo/formatting`). Only they set it. */
             phone: string | null;
             /** @description The member's birthday month, 1-12, when they share it with their chapter (#4959); null when they don't or set none. */
@@ -21537,7 +21585,7 @@ export interface operations {
             };
         };
     };
-    UserController_sendAlumniEmailCode_v1: {
+    UserController_sendContactEmailCode_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -21546,7 +21594,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SendAlumniEmailCodeDto"];
+                "application/json": components["schemas"]["SendContactEmailCodeDto"];
             };
         };
         responses: {
@@ -21555,7 +21603,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SentAlumniEmailCodeDto"];
+                    "application/json": components["schemas"]["SentContactEmailCodeDto"];
                 };
             };
             /** @description Error */
@@ -21569,21 +21617,25 @@ export interface operations {
             };
         };
     };
-    UserController_removeAlumniEmail_v1: {
+    UserController_confirmContactEmail_v1: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmContactEmailDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlumniEmailDto"];
+                    "application/json": components["schemas"]["ContactEmailsDto"];
                 };
             };
             /** @description Error */
@@ -21597,7 +21649,7 @@ export interface operations {
             };
         };
     };
-    UserController_confirmAlumniEmail_v1: {
+    UserController_preferContactEmail_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -21606,7 +21658,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConfirmAlumniEmailDto"];
+                "application/json": components["schemas"]["PickContactEmailDto"];
             };
         };
         responses: {
@@ -21615,7 +21667,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlumniEmailDto"];
+                    "application/json": components["schemas"]["ContactEmailsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_removeContactEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickContactEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactEmailsDto"];
                 };
             };
             /** @description Error */

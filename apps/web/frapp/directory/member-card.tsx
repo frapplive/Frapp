@@ -503,7 +503,7 @@ function MemberBody({
           <div role="list" aria-label={name} className="fr:flex fr:flex-col">
             {body.facts.map((fact) => (
               <FactRow
-                key={fact.key}
+                key={`${fact.key} ${fact.value}`}
                 label={fact.label}
                 value={fact.value}
                 copy={memberFactCopy(fact, false)}
@@ -699,6 +699,22 @@ function Section({
 }
 
 /**
+ * An address whole, on two lines when it needs them, broken before its "@":
+ * two of one person's can differ only at the end.
+ */
+function Address({ value }: { value: string }) {
+  const at = value.lastIndexOf("@");
+  if (at < 1) return value;
+  return (
+    <>
+      {value.slice(0, at)}
+      <wbr />
+      {value.slice(at)}
+    </>
+  );
+}
+
+/**
  * One fact as a short line: its label, its value, and Copy for an email or
  * number. No rule between lines, so the card reads as a contact's few
  * lines rather than a settings table (Paul, 2026-12-17: "could we make
@@ -731,11 +747,11 @@ function FactRow({
         <a
           href={href}
           className={cn(
-            "fr:min-w-0 fr:flex-1 fr:truncate fr:rounded-control fr:text-label fr:text-text fr:underline fr:decoration-line-strong fr:underline-offset-4 fr:hover:decoration-text",
+            "fr:min-w-0 fr:flex-1 fr:break-words fr:rounded-control fr:text-label fr:text-text fr:underline fr:decoration-line-strong fr:underline-offset-4 fr:hover:decoration-text",
             FOCUS_CLASS,
           )}
         >
-          {value}
+          {typeof value === "string" ? <Address value={value} /> : value}
         </a>
       ) : (
         <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
