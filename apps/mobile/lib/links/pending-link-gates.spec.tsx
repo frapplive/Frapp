@@ -130,6 +130,15 @@ describe("a link opened while signed out (#4767, #6050)", () => {
     act(() => tree.unmount());
   });
 
+  it("isn't replaced by a council's scan either, which keeps its own return", () => {
+    const tree = drawApp("/event", { id: "event-1" });
+    vi.mocked(usePathname).mockReturnValue("/council-check-in");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ council: "e-1" });
+    act(() => tree.update(<AppLayout />));
+    expect(peekPendingLink()).toBe(EVENT);
+    act(() => tree.unmount());
+  });
+
   it("leaves nothing of a signed-in member's for whoever signs in next", () => {
     gate.app = "tabs";
     gate.status = "authenticated";

@@ -1,5 +1,6 @@
 import { auditLogAllowsChange, isAskAnswerPostedBy } from "@repo/validation";
 import { isBlockableSender } from "./blocks";
+import { cardNote } from "./card-note";
 import type { ChatMessage, MessageGif } from "./types";
 
 /**
@@ -537,10 +538,7 @@ export function copyableText(
   // A minutes card (#7285) copies the note its sender typed, and nothing
   // when its words are the server's one line for older builds.
   if (message.kind === "minutes") {
-    const label =
-      (message.payload as { content_is_label?: unknown } | null | undefined)
-        ?.content_is_label === true;
-    return !label && message.content.trim() ? message.content : null;
+    return cardNote({ ...message, payload: message.payload ?? null });
   }
   // The day's sign-ups (#5985): its words are always the server's line.
   if (message.kind === "rush_signups") return null;

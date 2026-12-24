@@ -80,7 +80,8 @@ export function PlusSheet({
     onClose();
     onOpen(path);
   };
-  const openAction = (key: PlusSheetActionKey) => go(newActionPath(key));
+  const openAction = (key: PlusSheetActionKey) =>
+    go(newActionPath(key, council));
 
   return (
     // The grid pads itself to the sheet's edge, so the sheet adds none; the

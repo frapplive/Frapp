@@ -57,9 +57,8 @@ export const FEATURE_PAGE_WORDS = {
   alwaysOn: MODULE_ALWAYS_ON,
   /** The lock's word on the switch, for a viewer who can't turn it. */
   cantSwitch: LOCKED_WORDS.why,
-  /** Under a switch that is off: what turning it on brings back. */
-  offLine: (offNote: string) =>
-    `${offNote} Turning it on brings everything back; nothing was deleted.`,
+  /** Under a switch that is off. */
+  offLine: "Nothing was deleted.",
   switchFailed: (label: string, on: boolean) =>
     `Couldn't turn ${label} ${on ? "on" : "off"}.`,
   back: "Back",
@@ -121,16 +120,16 @@ export function featurePage(id: SettingsPageId): SettingsPage {
  * sentence here.
  */
 export function featureSwitchLine(
-  module: Pick<ModuleSettings, "alwaysOn" | "offNote">,
+  module: Pick<ModuleSettings, "alwaysOn">,
   on: boolean,
 ): string | undefined {
   if (module.alwaysOn || on) return undefined;
-  return FEATURE_PAGE_WORDS.offLine(module.offNote);
+  return FEATURE_PAGE_WORDS.offLine;
 }
 
 /**
  * Whether a tab draws the sections past its switch: a module that is off
- * shows only its switch and what turning it on adds (#7167's rule).
+ * shows only its switch (#7167's rule).
  */
 export function featureTabOpen(tab: FeatureTab, on: boolean): boolean {
   return !tab.module || tab.module.alwaysOn || on;

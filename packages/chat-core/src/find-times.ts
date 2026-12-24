@@ -618,8 +618,7 @@ export function canAnswerFindTime(
 // ── Scheduling ──────────────────────────────────────────────────────────
 
 export const CLOSE_FIND_TIME_CONFIRM_TITLE = "Close Find a time?";
-export const CLOSE_FIND_TIME_CONFIRM_BODY =
-  "No one can answer or change their answers after it closes, and it can't be reopened. You can still schedule a time.";
+export const CLOSE_FIND_TIME_CONFIRM_BODY = "It can't be reopened.";
 export const CLOSE_FIND_TIME_CONFIRM_LABEL = "Close";
 /**
  * Close's row in a message's menu (#7590): the card's name goes with it

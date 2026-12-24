@@ -978,8 +978,7 @@ export const TASK_SERIES_SCOPE_COPY = {
   saveMessage:
     "Save your changes to this task only, or to every upcoming task?",
   deleteTitle: "Delete a repeating task",
-  deleteMessage:
-    "Delete this task only, or stop it repeating? Tasks that are done or overdue stay.",
+  deleteMessage: "Delete this task only, or stop it repeating?",
   /** A Repeat change from a copy that isn't the one still to come. */
   repeatFromNext:
     "Change how it repeats from its next task, the one still to come.",

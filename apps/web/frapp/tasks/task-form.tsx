@@ -494,7 +494,7 @@ function TaskFormFrame({
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
               {set
                 ? taskWhoSetHint(set, who.directory, true)
-                : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+                : TASK_FORM_LABELS.upForGrabsHint}
             </p>
           ) : null}
         </PropertyRow>

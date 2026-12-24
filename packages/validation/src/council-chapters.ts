@@ -140,13 +140,8 @@ export const COUNCIL_CHAPTERS_COPY = {
   /** The same list while the council is pending approval (#8756). */
   invitedHeld: "Waiting to go out",
   invite: "Invite a chapter",
-  inviteHint:
-    "Chapters that confirmed your school. A chapter joins once its officers accept.",
-  noCandidates:
-    "No other chapter at your school has confirmed its school on Frapp yet.",
+  noCandidates: "No other chapters at your school yet.",
   empty: "No chapters yet",
-  emptyBody:
-    "Invite your school's chapters, or ask them to request to join from their own Frapp.",
   accept: "Accept",
   decline: "Decline",
   suspend: "Suspend",
@@ -164,14 +159,9 @@ export const COUNCIL_CHAPTERS_COPY = {
   others: "Other chapters at your school",
   rowActions: (name: string) => `Actions for ${name}`,
   suspendTitle: (name: string) => `Suspend ${name}?`,
-  suspendBody:
-    "It stays listed as suspended until you reinstate it or remove it.",
   removeTitle: (name: string) => `Remove ${name} from the council?`,
-  removeBody: "It stops being a member chapter, and can ask to join again.",
   declineTitle: (name: string) => `Decline ${name}?`,
-  declineBody: "It isn't added. It can ask to join again.",
   cancelInviteTitle: (name: string) => `Cancel the invite to ${name}?`,
-  cancelInviteBody: "You can invite it again.",
 } as const;
 
 /** The chapter's School and council page. */
@@ -180,14 +170,13 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   school: "School",
   noSchool: "Your chapter isn't linked to a school yet.",
   pickSchool: "Pick your school",
-  proposedSchool:
-    "Confirm this is your school. Your chapter's data stays your chapter's; councils at the school can invite you once it's confirmed.",
+  proposedSchool: "Is this your school?",
   confirm: "Confirm",
   notOurSchool: "Not our school",
   leaveSchool: "Unlink school",
   councils: "Councils",
   councilsHint:
-    "A council sees nothing of your chapter until you join. One that runs recruitment then sees who fills out your interest form, how many bids you give and who joins. It never sees your chat, notes or votes.",
+    "A council you join can see who fills out your interest form, how many bids you give and who joins.",
   noCouncils: "No council at your school is on Frapp yet.",
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
@@ -205,14 +194,12 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   unlinkBody: (school: string) =>
     `This also ends your chapter's council memberships at ${school}.`,
   leaveTitle: (council: string) => `Leave ${council}?`,
-  leaveBody: "Your chapter stops being a member. You can ask to join again.",
 } as const;
 
 /**
  * A council's invite in the chapter's Needs you, and the question it opens
- * (#8875). `sees` is what the officer agrees to, so it names only what a
- * council reads of a member chapter; a council that doesn't recruit reads no
- * more than the membership.
+ * (#8875). `sees` is what the officer agrees to; a council that doesn't
+ * recruit reads no more than the membership, so there is nothing to say.
  */
 export const COUNCIL_INVITE_WORDS = {
   row: "Council invite",
@@ -221,8 +208,8 @@ export const COUNCIL_INVITE_WORDS = {
   title: (council: string) => `Join ${council}?`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council sees everyone on your interest form, past sign-ups included, how many bids you give and who joins. It can share that with your school. It never sees your chat, notes or votes."
-      : "The council sees that your chapter is a member. It never sees your chat, notes or votes.",
+      ? "The council, and your school if it shares with them, will see everyone on your interest form, how many bids you give and who joins."
+      : undefined,
   later: "Not now",
   join: "Join",
   decline: "Decline",

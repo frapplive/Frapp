@@ -93,7 +93,6 @@ function SectionsView() {
           <Row
             key={row.key}
             title={row.label}
-            meta={row.hint}
             trailing={
               row.always ? (
                 <RowValue>{FEATURE_PAGE_WORDS.alwaysOn}</RowValue>

@@ -334,7 +334,7 @@ export function chapterListingLine(chapter: {
 export type CouncilChapterAsk = "suspend" | "remove" | "decline" | "cancel";
 
 /**
- * What each asked step sends, its question, its line and its button:
+ * What each asked step sends, its question and its button:
  * suspend or remove a member, decline a request, cancel an invite. Every one
  * is the danger button of a confirm.
  */
@@ -344,7 +344,6 @@ export const COUNCIL_CHAPTER_ASKS: Readonly<
     {
       to: CouncilLinkDecision;
       title: (name: string) => string;
-      line: string;
       confirm: string;
     }
   >
@@ -352,25 +351,21 @@ export const COUNCIL_CHAPTER_ASKS: Readonly<
   suspend: {
     to: "suspended",
     title: COUNCIL_CHAPTERS_COPY.suspendTitle,
-    line: COUNCIL_CHAPTERS_COPY.suspendBody,
     confirm: COUNCIL_CHAPTERS_COPY.suspend,
   },
   remove: {
     to: "ended",
     title: COUNCIL_CHAPTERS_COPY.removeTitle,
-    line: COUNCIL_CHAPTERS_COPY.removeBody,
     confirm: COUNCIL_CHAPTERS_COPY.remove,
   },
   decline: {
     to: "declined",
     title: COUNCIL_CHAPTERS_COPY.declineTitle,
-    line: COUNCIL_CHAPTERS_COPY.declineBody,
     confirm: COUNCIL_CHAPTERS_COPY.decline,
   },
   cancel: {
     to: "ended",
     title: COUNCIL_CHAPTERS_COPY.cancelInviteTitle,
-    line: COUNCIL_CHAPTERS_COPY.cancelInviteBody,
     confirm: COUNCIL_CHAPTERS_COPY.cancelInvite,
   },
 };
@@ -436,22 +431,6 @@ export function councilChapterStanding(row: CouncilChapterRow): string | null {
   return row.link.status === "suspended"
     ? councilLinkLabel(row.link.status, row.link.proposed_by_side)
     : null;
-}
-
-/**
- * Whether the council has nothing at all on its list, for the empty line's
- * second sentence (how to get chapters on it), said only to whoever can.
- * A delegate (no `council:chapters_manage`) sees members alone.
- */
-export function councilChaptersEmpty(
-  groups: CouncilChapterGroups,
-  canManage: boolean,
-): boolean {
-  return (
-    groups.members.length === 0 &&
-    (!canManage ||
-      (groups.requests.length === 0 && groups.invited.length === 0))
-  );
 }
 
 /**

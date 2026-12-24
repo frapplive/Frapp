@@ -24,7 +24,8 @@ export type FreeTierMark = true | readonly string[];
  *   chat, and turning Frapp Intelligence off. An officer taking away what
  *   someone else added is a change like any other, so a route only they can
  *   use doesn't belong.
- * - **A council's** invites, which a chapter can always answer.
+ * - **A council's** own pages, and its invites and events, which a chapter can
+ *   always answer.
  * - **A read sent as a POST**, which would otherwise count as a write.
  *
  * A route that saves many settings at once names the ones that stay open:

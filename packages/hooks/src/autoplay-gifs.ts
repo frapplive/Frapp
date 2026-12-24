@@ -10,8 +10,7 @@ import { useUserSettingSwitch, useUserSettings } from "./use-notifications";
  */
 export const AUTOPLAY_GIFS_COPY = {
   label: "Play GIFs automatically",
-  description:
-    "GIFs in chat and the GIF picker play as soon as you see them. Turned off, a GIF stays still until you play it.",
+  description: "GIFs play as soon as you see them.",
   saveFailed: "Couldn't change Play GIFs automatically.",
 } as const;
 

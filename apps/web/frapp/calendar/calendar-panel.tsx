@@ -31,7 +31,7 @@ import { isTextEntry } from "../ui/text-entry";
  * stepped past), and Escape closes it.
  */
 export type PanelItem = {
-  kind: "task" | "event" | "posting" | "day";
+  kind: "task" | "event" | "posting" | "council" | "day";
   id: string;
   /** A posting's Edit beside the list (#7840). */
   edit?: boolean;
@@ -49,6 +49,7 @@ const PARAM_OF = {
   task: P.task,
   event: P.event,
   posting: CALENDAR_POSTING_PARAM,
+  council: P.council,
   day: P.day,
 } as const;
 
@@ -96,6 +97,7 @@ export function panelAddress(
     const hasInner =
       params.get(P.task) !== null ||
       params.get(P.event) !== null ||
+      params.get(P.council) !== null ||
       params.get(CALENDAR_POSTING_PARAM) !== null;
     if (!hasInner) next.delete(P.day);
   } else {
@@ -133,13 +135,15 @@ function itemOfLink(link: Element): PanelItem | null {
   if (task) return { kind: "task", id: task };
   const event = params.get(P.event);
   if (event) return { kind: "event", id: event };
+  const council = params.get(P.council);
+  if (council) return { kind: "council", id: council };
   const posting = params.get(CALENDAR_POSTING_PARAM);
   return posting ? { kind: "posting", id: posting } : null;
 }
 
 /** The list's row links, top to bottom as drawn. */
 function listLinks(): HTMLElement[] {
-  const kinds = [P.task, P.event, CALENDAR_POSTING_PARAM];
+  const kinds = [P.task, P.event, P.council, CALENDAR_POSTING_PARAM];
   return Array.from(
     document.querySelectorAll<HTMLElement>(
       kinds.map((key) => `[${PANEL_LIST_MARK}] a[href*="${key}="]`).join(", "),
@@ -209,12 +213,9 @@ export function CalendarPanelHost({
   const settle = useEffectEvent(useSettleHere());
   const openKey = open ? keyOf(open) : null;
   const dayOrderRef = useRef<readonly PanelItem[] | null>(null);
-  const registerDayOrder = useCallback(
-    (items: readonly PanelItem[] | null) => {
-      dayOrderRef.current = items;
-    },
-    [],
-  );
+  const registerDayOrder = useCallback((items: readonly PanelItem[] | null) => {
+    dayOrderRef.current = items;
+  }, []);
 
   useEffect(() => {
     if (!open || !keys) return;
@@ -313,8 +314,7 @@ export function useDayPanelHref(): (day: string) => string {
  * from a day (`?day=`), whose press steps back to that day.
  */
 export function usePanelDayBack():
-  | { to: string; onBack: () => void }
-  | undefined {
+  { to: string; onBack: () => void } | undefined {
   const router = useRouter();
   const params = useSearchParams();
   const day = validDayParam(params.get(P.day));
@@ -335,10 +335,10 @@ export function useTaskPanel(): string | null {
   return open?.kind === "task" ? open.id : null;
 }
 
-/** The event open beside the list, which the list holds grey, or `null`. */
+/** The event open beside the list, the chapter's or its council's, or `null`. */
 export function useEventPanel(): string | null {
   const open = useContext(PanelContext);
-  return open?.kind === "event" ? open.id : null;
+  return open?.kind === "event" || open?.kind === "council" ? open.id : null;
 }
 
 /**
@@ -382,10 +382,14 @@ export function usePostingPanelHref(): (postingId: string) => string {
 }
 
 /** Where a row in the list opens its event: beside the list, as a task. */
-export function useEventPanelHref(): (eventId: string) => string {
+export function useEventPanelHref(): (event: {
+  id: string;
+  council?: unknown;
+}) => string {
   const params = useSearchParams();
   return useCallback(
-    (eventId) => panelAddress(params, { kind: "event", id: eventId }),
+    ({ id, council }) =>
+      panelAddress(params, { kind: council ? "council" : "event", id }),
     [params],
   );
 }

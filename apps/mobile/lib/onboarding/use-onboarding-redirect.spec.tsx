@@ -42,6 +42,10 @@ describe("useOnboardingRedirect and founding", () => {
     ["join", "/chapters"],
     // The new Terms prompt (#6564): `/terms` hands to it, so no loop.
     ["terms", "/terms"],
+    // Whoever scans a council's code checks in first (#8909).
+    ["join", "/council-check-in"],
+    ["terms", "/council-check-in"],
+    ["welcome", "/council-check-in"],
   ])("leaves %s alone on %s", (destination, path) => {
     gate.destination = destination;
     visit(path);

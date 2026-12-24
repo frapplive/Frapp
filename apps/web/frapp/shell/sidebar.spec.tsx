@@ -150,7 +150,11 @@ describe("the sidebar's places", () => {
     data.chapter = { enabled_modules: {}, kind: "council" };
     data.permissions = ["members:view"];
     draw("full", "chapters");
-    expect(places()).toEqual(["Messages", "Chapters"]);
+    expect(places()).toEqual(["Messages", "Calendar", "Chapters"]);
+    expect(screen.getByRole("link", { name: /Calendar/ })).toHaveAttribute(
+      "href",
+      "/council-events",
+    );
     expect(screen.getByRole("link", { name: /Chapters/ })).toHaveAttribute(
       "href",
       "/chapters",
@@ -306,7 +310,7 @@ describe("the connection mark", () => {
     data.network = "OFFLINE";
     const user = userEvent.setup();
     draw();
-    const sentence = "You're offline. Showing cached data.";
+    const sentence = "You're offline.";
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
     await user.click(screen.getByRole("button", { name: sentence }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(sentence);
