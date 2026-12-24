@@ -1434,8 +1434,8 @@ export class InviteService {
    * `users.email`, so Apple Hide My Email / `privaterelay.appleid.com` still
    * joins when the member opens the invite after signing in.
    *
-   * `acceptTerms` is the join screen's Terms checkbox (#2302). A user who has
-   * not accepted the current Terms must tick it, or the join is refused with
+   * `acceptTerms` is the join screen's Terms line (#2302). A user who has
+   * not accepted the current Terms must send it, or the join is refused with
    * `legal.acceptance_required` and the token is left unconsumed. A user who
    * already accepted this version joins without it.
    *

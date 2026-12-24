@@ -3,13 +3,10 @@ import {
   type ReactNode,
   type Ref,
   useContext,
-  useEffect,
   useId,
-  useRef,
   useState,
 } from "react";
 import {
-  AccessibilityInfo,
   Platform,
   Pressable,
   StyleSheet,
@@ -33,6 +30,7 @@ import type { ControlSize } from "./control-size";
 import { useOnHouse } from "./on-house";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
+import { useSays } from "./says";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
@@ -68,15 +66,13 @@ export function useFieldControl(): FieldControl | null {
  * form's commit: an error never shows while they are still typing.
  *
  * A screen reader hears an error once, as it appears or changes its words
- * (#6682). It is announced by hand because iOS has no live region, and the
- * Android one is left off so TalkBack doesn't say it twice. An error already
- * standing when the screen opens isn't read out unasked: the control says it
- * when a screen reader lands there (`useControl`).
+ * (`useSays`), and again when it lands on the control (`useControl`).
  */
 export function Field({
   label,
   labelHidden = false,
   error,
+  wrong = null,
   children,
 }: {
   label: string;
@@ -86,27 +82,21 @@ export function Field({
    */
   labelHidden?: boolean;
   error?: string | null;
+  /**
+   * What is wrong with it, where a line of the screen's own shows it and says
+   * it (`Refused`): the control is marked, and carries it in its name.
+   */
+  wrong?: string | null;
   children: ReactNode;
 }) {
   const labelId = useId();
   const onHouse = useOnHouse();
   const standing = error || null;
-  const announced = useRef(standing);
-  useEffect(() => {
-    if (standing === announced.current) return;
-    announced.current = standing;
-    // Queued, so the errors one submit shows are each heard: on iPhone a
-    // plain announcement cuts off the one before it. Android has no such
-    // option and takes it as a plain announcement.
-    if (standing) {
-      AccessibilityInfo.announceForAccessibilityWithOptions(standing, {
-        queue: true,
-      });
-    }
-  }, [standing]);
+  useSays(standing);
+  const carried = standing ?? wrong;
   return (
     <FieldContext
-      value={{ labelId, label, error: standing, invalid: standing !== null }}
+      value={{ labelId, label, error: carried, invalid: carried !== null }}
     >
       <View style={styles.field}>
         {labelHidden ? null : (

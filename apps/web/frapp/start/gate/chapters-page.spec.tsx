@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HouseView } from "@repo/house-scene/view";
-import { START_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, START_WORDS } from "@repo/validation";
 import type { SelectChapterOptions } from "@/lib/auth/select-chapter";
 
 const state = vi.hoisted(() => ({
@@ -42,10 +42,17 @@ vi.mock("../../gate/use-leave-account", () => ({
   }),
 }));
 vi.mock("./own-email", () => ({ useOwnEmail: () => "casey@example.com" }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
-}));
+// The real toasts, each heard as it is raised.
+vi.mock("../../ui/toast", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../ui/toast")>();
+  return {
+    ...real,
+    errorToast: (message: Parameters<typeof real.errorToast>[0]) => {
+      state.toast(message);
+      return real.errorToast(message);
+    },
+  };
+});
 vi.mock("../../house/house", () => ({
   useHouse: (view: HouseView) => {
     state.view = view;
@@ -55,6 +62,8 @@ vi.mock("../../house/house", () => ({
 }));
 
 const { ChaptersPage } = await import("./chapters-page");
+const { dismissToast } = await import("../../ui/toast");
+const { Window } = await import("../../ui/window");
 
 const member = (id: string, name: string, university: string) => ({
   chapter_id: id,
@@ -87,6 +96,7 @@ describe("your chapters, on the web", () => {
   });
   afterEach(() => {
     cleanup();
+    dismissToast();
     vi.unstubAllGlobals();
   });
 
@@ -118,22 +128,26 @@ describe("your chapters, on the web", () => {
     expect(state.view).toMatchObject({ place: "through", letters: "OC" });
   });
 
-  it("stays, and reads them again, when one refuses them", async () => {
+  it("reads them again when one refuses them, and still says so in the one left", async () => {
     state.select.mockImplementation(async (_id, options) => {
       options?.onRefused?.();
       return false;
     });
-    render(<ChaptersPage />);
+    const { rerender } = render(<ChaptersPage />);
     await press(KTG);
-    await waitFor(() => expect(state.toast).toHaveBeenCalledTimes(1));
-    const [message] = state.toast.mock.calls[0]!;
-    expect(message).toMatchObject({
-      tone: "error",
-      line: START_WORDS.chapterRefused,
-    });
-    expect(message.retry).toBeUndefined();
+    const line = START_WORDS.chapterRefused;
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(START_WORDS.tryAgain)).toBeNull();
     expect(state.chapters.refetch).toHaveBeenCalledTimes(1);
     expect(state.view).toMatchObject({ place: "street", letters: null });
+    // The gate opens the only one left by itself (`AppGate`).
+    rerender(<Window key="app">The app</Window>);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    // Closed, it doesn't come back with the page.
+    await press(CONTROL_WORDS.dismiss);
+    rerender(<ChaptersPage />);
+    expect(screen.queryByText(line)).toBeNull();
   });
 
   it("says that one couldn't be opened, and tries it again", async () => {

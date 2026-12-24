@@ -145,21 +145,16 @@ export function Invites({ flow }: { flow: FindFlow }) {
 }
 
 /**
- * Signed in with an address Apple made up (#5775): why their chapter may not
- * find them, and the way to come in as themselves.
+ * Signed in with an address Apple made up (#5775): a chapter that has them by
+ * their own can't find them, so the way to come in as themselves is beside it.
  */
 export function RelayCard({ leaving }: { leaving: Leaving }) {
   return (
     <Card>
       <div className="fr:flex fr:flex-col fr:items-start fr:gap-2 fr:p-3.5">
-        <div className="fr:flex fr:flex-col fr:gap-0.5">
-          <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-            {START_WORDS.relayTitle}
-          </p>
-          <p className="fr:m-0 fr:text-label fr:text-text-muted">
-            {START_WORDS.relayLine}
-          </p>
-        </div>
+        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+          {START_WORDS.relay}
+        </p>
         <LinkWords held={leaving.busy} onClick={leaving.out}>
           {START_WORDS.otherSignIn}
         </LinkWords>

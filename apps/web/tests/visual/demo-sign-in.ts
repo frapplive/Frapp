@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
 /*
  * The local demo seed's login and chapter, for the signed-in floors
@@ -38,7 +38,7 @@ export async function signInAsDemoPresident(page: Page) {
     page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
       timeout: 60_000,
     }),
-    page.click('button[type="submit"]'),
+    page.getByRole("button", { name: "Sign in", exact: true }).click(),
   ]);
   // The active chapter lives in a persisted store only the chapter picker
   // writes, so a fresh sign-in leaves every chapter query disabled
@@ -55,35 +55,47 @@ export async function signInAsDemoPresident(page: Page) {
     },
     { chapterId: DEMO_CHAPTER_ID },
   );
-  // Seeded logins have accepted no Terms (#2302). The prompt is the
-  // dashboard's, so it mounts on a dashboard route, not on the sign-in redirect.
-  // An account previewing the new Frapp is sent on from here as the page
+  // Seeded logins have accepted no Terms (#2302), and the page that asks stands
+  // in front of the app's own routes, not the sign-in redirect. An account previewing the new Frapp is sent on from here as the page
   // loads, which aborts this navigation; the page it lands on is fine. Any
   // other failure is real.
   await page.goto("/members", { waitUntil: "networkidle" }).catch((error) => {
     if (!SENT_ON.test(String(error))) throw error;
     return page.waitForLoadState("networkidle");
   });
-  const terms = page.locator("#terms-prompt-accept");
-  if (await terms.isVisible().catch(() => false)) {
-    await terms.check();
-    await page
-      .locator('form:has(#terms-prompt-accept) button[type="submit"]')
-      .click();
-    await terms.waitFor({ state: "detached" });
-  }
+  // One or the other: a Terms page this no longer knows by its button fails
+  // here, not in whatever is looked for behind it.
+  await expect
+    .poll(
+      async () =>
+        (await termsButton(page).isVisible()) ||
+        (await page.evaluate(() => Boolean(window.__frappScreen))),
+      {
+        message: "neither the Terms nor the Directory came up after signing in",
+        timeout: 20_000,
+      },
+    )
+    .toBe(true);
+  await agreeToTermsIfAsked(page);
+}
+
+/** The Terms page's one button (`START_WORDS.agree`). */
+export const termsButton = (page: Page) =>
+  page.getByRole("button", { name: "Agree and continue" });
+
+async function agreeToTermsIfAsked(page: Page) {
+  const agree = termsButton(page);
+  if (!(await agree.isVisible())) return;
+  await agree.click();
+  await agree.waitFor({ state: "detached" });
 }
 
 /**
- * Clears what the new app raises over a page on its own: its Terms prompt
- * (agreed to, as above) and What's new.
+ * Clears what the new app raises over a page on its own: the Terms (agreed
+ * to, as above) and What's new.
  */
 export async function dismissNewAppDialogs(page: Page) {
-  const agree = page.getByRole("button", { name: "Agree and continue" });
-  if (await agree.isVisible().catch(() => false)) {
-    await agree.click();
-    await agree.waitFor({ state: "detached" });
-  }
+  await agreeToTermsIfAsked(page);
   const gotIt = page.getByRole("button", { name: "Got it" });
   if (await gotIt.isVisible().catch(() => false)) await gotIt.click();
   for (let tries = 0; tries < 3; tries += 1) {

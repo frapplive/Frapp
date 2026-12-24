@@ -38,9 +38,10 @@ import {
   rememberInviteToken,
   resetRememberedInviteForTests,
 } from "@/lib/onboarding/invite-token";
+import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { timing } from "../theme";
+import { color, timing } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { SignInScreen } from "./sign-in-screen";
 
@@ -252,6 +253,14 @@ describe("the phone's sign-in", () => {
       await type(START_WORDS.codeLabel, "000000");
       expect(house.view).toMatchObject({ knocks: 1, digits: 0 });
       expect(screenText(tree!)).toContain(EMAIL_CODE_COPY.wrongCode);
+      expect(
+        flatStyle(tree!.root.findByProps({ testID: "code-box-0" }).props.style)
+          .borderColor,
+      ).toBe(color.badEdge);
+      // Heard again by a screen reader that lands back in the boxes.
+      expect(
+        field(`${START_WORDS.codeLabel}, ${EMAIL_CODE_COPY.wrongCode}`),
+      ).toBeTruthy();
     });
 
     it("sends another only once a minute is up", async () => {
@@ -277,6 +286,8 @@ describe("the phone's sign-in", () => {
       settled();
       expect(screenText(tree!)).toContain(START_WORDS.passwordTitle);
       expect(field(START_WORDS.emailLabel).props.value).toBe(EMAIL);
+      await press(START_WORDS.signIn);
+      expect(state.signInWithPassword).not.toHaveBeenCalled();
       expect(field(START_WORDS.passwordLabel).props).toMatchObject({
         autoFocus: true,
         secureTextEntry: true,

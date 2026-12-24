@@ -42,6 +42,7 @@ vi.mock("@/lib/keyboard", () => ({
   }),
 }));
 
+import { NavigationContext } from "expo-router/react-navigation";
 import { BARE_ROOM } from "@repo/hooks/start-house";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
@@ -293,6 +294,29 @@ describe("one step over the house", () => {
       expect(event).toBe("hardwareBackPress");
       expect(heard({} as never)).toBe(true);
       expect(back).toHaveBeenCalledTimes(2);
+    });
+
+    it("is the screen's in front, while this one is under it", () => {
+      const back = vi.fn();
+      let front = false;
+      const under = { isFocused: () => front } as never;
+      act(() => {
+        tree = create(
+          <FrappUi>
+            <NavigationContext.Provider value={under}>
+              <Stage step="one" label="One" view={FRAPP_HOUSE} back={back}>
+                <Text>Words</Text>
+              </Stage>
+            </NavigationContext.Provider>
+          </FrappUi>,
+        );
+      });
+      const [, heard] = vi.mocked(BackHandler.addEventListener).mock.lastCall!;
+      expect(heard({} as never)).toBe(false);
+      expect(back).not.toHaveBeenCalled();
+      front = true;
+      expect(heard({} as never)).toBe(true);
+      expect(back).toHaveBeenCalledOnce();
     });
 
     it("isn't there where there is none, and Android's Back is the phone's", () => {

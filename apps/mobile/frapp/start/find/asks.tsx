@@ -37,7 +37,7 @@ export function LinkField({
 }) {
   return (
     <>
-      <Field label={START_WORDS.linkLabel}>
+      <Field label={START_WORDS.linkLabel} wrong={flow.linkError}>
         <TextField
           value={flow.link}
           // A member lands here, with their invites over it: nothing is typed

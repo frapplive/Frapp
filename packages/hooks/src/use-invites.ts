@@ -396,7 +396,6 @@ export function useRedeemInvite() {
       if (body.accept_terms_privacy) markLegalAcceptanceRecorded(queryClient);
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
       queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
-      queryClient.invalidateQueries({ queryKey: ["chapters"] });
       rereadMyChapters(queryClient, client);
     },
     // On failure too: an offered invite the redeem finds dead (410) or

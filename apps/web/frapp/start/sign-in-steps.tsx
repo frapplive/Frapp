@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { RecordInviteStep } from "@repo/hooks";
 import {
   describeEmailCodeError,
+  EMAIL_CODE_COPY,
   EMAIL_CODE_LENGTH,
 } from "@repo/hooks/auth-error-copy";
 import { countdownClock } from "@repo/hooks/sign-in";
@@ -11,6 +12,7 @@ import { houseAtSignIn } from "@repo/hooks/start-house";
 import {
   type SignInFlow,
   type SignInProvider,
+  signInSays,
   useSignInFlow,
 } from "@repo/hooks/use-sign-in-flow";
 import type { HouseView } from "@repo/house-scene/view";
@@ -171,7 +173,7 @@ export function SignInSteps({
   back?: (() => void) | null;
 }) {
   const { stage } = flow;
-  const says = stepSays(flow);
+  const says = signInSays(flow);
   return (
     <Stage
       step={stage}
@@ -195,23 +197,6 @@ export function SignInSteps({
       </FieldRelay>
     </Stage>
   );
-}
-
-function stepSays({ stage, sent }: SignInFlow) {
-  switch (stage) {
-    case "ways":
-      return null;
-    case "email":
-      return { title: START_WORDS.emailTitle, line: null };
-    case "password":
-      return { title: START_WORDS.passwordTitle, line: null };
-    case "code": {
-      const to = sent?.to ?? "";
-      return sent?.confirm
-        ? { title: START_WORDS.confirmTitle, line: START_WORDS.confirmLine(to) }
-        : { title: START_WORDS.codeTitle, line: START_WORDS.codeLine(to) };
-    }
-  }
 }
 
 const PROVIDERS = [
@@ -257,12 +242,15 @@ function Address({
 }) {
   // An address typed for a code is still there: the password is what is left.
   const [toPassword] = useState(withPassword && flow.email !== "");
-  const { doing } = flow;
+  const { doing, error } = flow;
   const pending = doing === "email" || doing === "password";
+  const noPassword = withPassword && flow.password === "";
+  const passwordField = useRef<HTMLInputElement>(null);
+  const why = useId();
   return (
     <>
       <StepForm onSubmit={flow.submit}>
-        <Field label={START_WORDS.emailLabel}>
+        <Field label={START_WORDS.emailLabel} wrong={error && why}>
           <TextField
             type="email"
             name="email"
@@ -275,11 +263,20 @@ function Address({
             // Never disabled during the send: a phone's keyboard stays up for
             // the code.
             onChange={(event) => flow.typeEmail(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !noPassword) return;
+              event.preventDefault();
+              passwordField.current?.focus();
+            }}
           />
         </Field>
         {withPassword ? (
-          <Field label={START_WORDS.passwordLabel}>
+          <Field
+            label={START_WORDS.passwordLabel}
+            wrong={error === EMAIL_CODE_COPY.invalidEmail ? null : error && why}
+          >
             <TextField
+              ref={passwordField}
               type="password"
               name="password"
               value={flow.password}
@@ -290,12 +287,15 @@ function Address({
             />
           </Field>
         ) : null}
-        <Refused>{flow.error}</Refused>
+        <Refused id={why}>{error}</Refused>
         <Button
           type="submit"
           variant="main"
           className="fr:w-full"
           pending={pending}
+          unmet={
+            noPassword ? START_WORDS.needed(START_WORDS.passwordLabel) : null
+          }
         >
           {withPassword ? START_WORDS.signIn : START_WORDS.sendCode}
         </Button>
@@ -341,9 +341,12 @@ export function StepForm({
 /** The six digits, checked as the last one goes in, and another email. */
 function Code({ flow }: { flow: SignInFlow }) {
   const { seconds, doing } = flow;
+  const field = useRef<HTMLInputElement>(null);
+  const why = useId();
   return (
     <>
       <CodeBoxes
+        ref={field}
         autoFocus
         value={flow.code}
         onChange={flow.typeCode}
@@ -352,8 +355,9 @@ function Code({ flow }: { flow: SignInFlow }) {
         checking={doing === "check"}
         wrong={flow.wrongCodes}
         invalid={flow.error !== null}
+        describedBy={flow.error === null ? undefined : why}
       />
-      <Refused>{flow.error}</Refused>
+      <Refused id={why}>{flow.error}</Refused>
       <Later
         label={
           seconds > 0
@@ -362,7 +366,11 @@ function Code({ flow }: { flow: SignInFlow }) {
         }
         track={START_WORDS.sendAgain}
         held={seconds > 0 || doing !== null}
-        onClick={flow.sendAgain}
+        onClick={() => {
+          // The press holds this button, which would drop the keyboard's place.
+          field.current?.focus();
+          flow.sendAgain();
+        }}
       />
     </>
   );

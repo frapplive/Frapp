@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   isOutsideSpace,
   isUnderRoute,
+  membershipsRead,
   NAME_ONLY_PARAM,
   NAME_ONLY_VALUE,
   resolveAppGate,
@@ -90,7 +91,8 @@ export function AppGate({ children }: { children: ReactNode }) {
   const me = useCurrentUser();
   const selectChapter = useSelectChapter();
 
-  const memberships = Array.isArray(chapters.data) ? chapters.data : undefined;
+  const read = membershipsRead(chapters);
+  const memberships = read.data;
   // A member of one chapter is never asked which: it is opened for them.
   const onlyChapterId =
     !activeChapterId && storeRead && memberships?.length === 1
@@ -126,7 +128,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     });
 
   const verdict = resolveAppGate({
-    memberships: { data: memberships, failed: chapters.isError },
+    memberships: read,
     activeChapterId,
     chapterSettling: !storeRead || openingOnlyChapter,
     legal: { data: legal.data, failed: legal.isError },

@@ -10,16 +10,16 @@ import type { ActionFailure } from "./use-failure-line";
 
 /**
  * An account in several chapters with none chosen, on web and the phone alike:
- * its chapters, and opening one through the app's own chapter switch (`open`).
+ * its chapters, and opening one through the app's own chapter switch (`select`).
  * The street shows Frapp's house until one is pressed, then that chapter's.
  *
  * A chapter the server refuses is one they were removed from: it goes from the
- * list, which is read again, and there is nothing to retry.
+ * list, which is read again, and there is nothing to retry. With one left the
+ * app may open that one, so it is said (`say`) and not kept in this screen's
+ * state, which would take the line away with the screen.
  *
  * A subpath export (`@repo/hooks/use-your-chapters`), like `./founding`.
  */
-export type ChapterOpened = "opened" | "refused" | "failed";
-
 export type YourChapter = {
   id: string;
   name: string;
@@ -31,10 +31,17 @@ export type YourChapter = {
 };
 
 export function useYourChapters({
-  open,
+  select,
+  say,
   enabled = true,
 }: {
-  open: (chapterId: string) => Promise<ChapterOpened>;
+  /** False: it isn't open. `onRefused` first, where the server said no. */
+  select: (
+    chapterId: string,
+    options: { onRefused: () => void },
+  ) => Promise<boolean>;
+  /** An error line that outlives this screen. */
+  say: (line: string) => void;
   enabled?: boolean;
 }) {
   const list = useListChapters({ enabled });
@@ -53,19 +60,22 @@ export function useYourChapters({
     opening.current = true;
     setFailure(null);
     setPicked({ id, open: false });
-    const answer = await open(id);
-    if (answer === "opened") {
+    let refused = false;
+    const opened = await select(id, {
+      onRefused: () => {
+        refused = true;
+      },
+    });
+    if (opened) {
       setPicked({ id, open: true });
       return;
     }
     opening.current = false;
     setPicked(null);
-    if (answer === "refused") void list.refetch();
-    setFailure(
-      answer === "refused"
-        ? { line: START_WORDS.chapterRefused, retry: false, id }
-        : { line: START_WORDS.chapterFailed, retry: true, id },
-    );
+    if (refused) {
+      say(START_WORDS.chapterRefused);
+      void list.refetch();
+    } else setFailure({ line: START_WORDS.chapterFailed, retry: true, id });
   }
 
   const row = rows?.find(({ chapter_id }) => chapter_id === picked?.id);
@@ -90,7 +100,7 @@ export function useYourChapters({
     pick: (id: string) => void pick(id),
     failure,
     tryAgain: () => {
-      if (failure?.retry) void pick(failure.id);
+      if (failure) void pick(failure.id);
     },
   };
 }

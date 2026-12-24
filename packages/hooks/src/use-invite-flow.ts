@@ -14,7 +14,7 @@
  * A subpath export (`@repo/hooks/use-invite-flow`), like `./founding`.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import {
   FRAPP_HOUSE,
@@ -42,7 +42,11 @@ import {
   roomOfAChapter,
   type RoomSoFar,
 } from "./start-house";
-import { useCurrentChapter, useListChapters } from "./use-chapters";
+import {
+  type ChapterMembershipSummary,
+  useCurrentChapter,
+  useListChapters,
+} from "./use-chapters";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useInviteCardViewed, useInviteFunnel } from "./use-invite-funnel";
@@ -98,7 +102,11 @@ export type InviteFlowApp = {
   signOut: () => Promise<unknown>;
   /** Asked before the chapter switches. False stays here. */
   confirmSwitch?: () => Promise<boolean>;
-  selectChapter: (chapterId: string) => Promise<unknown>;
+  /** False: it isn't open. `onRefused` first, where the server said no. */
+  selectChapter: (
+    chapterId: string,
+    options: { onRefused: () => void },
+  ) => Promise<boolean>;
   /** The invite is done with: joined, declined, or its chapter opened. */
   forget: () => void;
   /** The join has landed, before the chapter opens. */
@@ -106,14 +114,22 @@ export type InviteFlowApp = {
   /** Records an event, once the chapter has said that it may. */
   track: (event: string, properties: AnalyticsProperties) => void;
   go: {
-    /** The app. */
+    /** The app, in the chapter just opened. */
     home: () => void;
+    /** Where a member was in the app, before the invite. */
+    back: () => void;
     /** Find your chapter; signing in, for someone who hasn't. */
     find: () => void;
     /** Another invite's own house. */
     toInvite: (token: string) => void;
   };
 };
+
+/**
+ * A chapter that has them: this invite's own join put them in, or they were in
+ * already.
+ */
+type Theirs = { chapterId: string; joined: boolean };
 
 export type InviteFlow = ReturnType<typeof useInviteFlow>;
 
@@ -148,6 +164,10 @@ export function useInviteFlow(input: InviteFlowApp) {
   // neither may turn the room into another screen under them.
   const [held, setHeld] = useState<InviteDetails | null>(null);
   const [joined, setJoined] = useState(false);
+  // Theirs, and not open yet. Join opens it, and joins nothing twice.
+  const [theirs, setTheirs] = useState<Theirs | null>(null);
+  // The last join was never answered, so it may have landed.
+  const [unanswered, setUnanswered] = useState(false);
   // An app drops what it has read as the account changes. The house stays the
   // invite's while that is read again.
   const [read, setRead] = useState<InviteDetails | null>(null);
@@ -160,16 +180,20 @@ export function useInviteFlow(input: InviteFlowApp) {
 
   if (session === "out") {
     if (!wasOut) setWasOut(true);
-    // What was asked and refused was the last account's.
+    // What was asked, refused and left half done was the last account's.
     if (existing !== null) setExisting(null);
     if (failure !== null) setFailure(null);
+    if (unanswered) setUnanswered(false);
+    if (theirs && !joined) {
+      setTheirs(null);
+      setHeld(null);
+    }
   }
 
   const invite = held ?? details.data ?? read;
   const memberships =
     signedIn && Array.isArray(chapters.data) ? chapters.data : [];
-  const isMember =
-    !held && memberships.some((each) => each.chapter_id === invite?.chapter_id);
+  const isMember = !held && hasChapter(memberships, invite?.chapter_id);
   // A member of another chapter can go back to it, and has none to find.
   const elsewhere = memberships.length > 0;
 
@@ -201,14 +225,41 @@ export function useInviteFlow(input: InviteFlowApp) {
       app.current.track(ONBOARDING_PROFILE_ANSWERED_EVENT, answered);
   }, [mayTell]);
 
-  const enter = useCallback(async (chapterId: string) => {
-    app.current.forget();
-    await app.current.selectChapter(chapterId);
-    app.current.go.home();
-  }, []);
-
   const maySwitch = async () =>
     !app.current.confirmSwitch || (await app.current.confirmSwitch());
+
+  /**
+   * Into a chapter that has them. One that wouldn't open is said, and keeps
+   * the invite, so nobody goes on in the chapter they were in before it.
+   */
+  async function goInto(chapter: Theirs) {
+    let refused = false;
+    const opened = await app.current.selectChapter(chapter.chapterId, {
+      onRefused: () => {
+        refused = true;
+      },
+    });
+    if (opened) {
+      app.current.forget();
+      if (!chapter.joined) return app.current.go.home();
+      setJoined(true);
+    } else {
+      // Not theirs any more: their chapters say so, read again.
+      if (refused) {
+        setTheirs(null);
+        setHeld(null);
+        void chapters.refetch();
+      }
+      setExisting(null);
+      setFailure({
+        line: refused ? START_WORDS.chapterRefused : START_WORDS.chapterFailed,
+        retry: !refused,
+        asNew: false,
+      });
+      joining.current = false;
+    }
+    setDoing(false);
+  }
 
   async function join(
     { named, photo }: Joiner,
@@ -225,17 +276,25 @@ export function useInviteFlow(input: InviteFlowApp) {
       setDoing(false);
     };
     const answered = named.answered(photo.picked);
+    joiner.current = { photo, answered };
+    if (theirs) return goInto(theirs);
+    const failed = (error: unknown) =>
+      record({
+        step: "join-failed",
+        reason: inviteJoinFailureReason(statusOf(error), app.current.offline),
+      });
     // The name was saved by the press that asked about it.
-    if (!(await maySwitch()) || !(asNew || (await named.save()))) {
+    if (!(await maySwitch()) || !(asNew || (await named.save(failed)))) {
       return stay();
     }
     const card = invite;
     setHeld(card);
-    let result: unknown;
+    const landed = { chapterId: card.chapter_id, joined: true };
     try {
-      result = await redeem.mutateAsync(
+      const result = await redeem.mutateAsync(
         joinRedeemBody(token, { checkExistingMember: !asNew }),
       );
+      landed.chapterId = redeemChapterId(result) ?? card.chapter_id;
     } catch (error) {
       const someone = possibleExistingMemberLine(error);
       if (someone) {
@@ -243,39 +302,52 @@ export function useInviteFlow(input: InviteFlowApp) {
         return stay();
       }
       const status = statusOf(error);
-      // Already in, from another tab, device or an earlier visit: open it.
-      if (status === 409) return enter(card.chapter_id);
-      record({
-        step: "join-failed",
-        reason: inviteJoinFailureReason(status, app.current.offline),
-      });
-      // A link that died since it was read says so itself, where a deleted
-      // account, refused the same way, finds it alive.
-      const now = status === 410 ? await details.refetch() : null;
-      if (!now?.data || now.data.state === "live") {
-        setFailure({ ...actionFailure(error, joinErrorCopy(error)), asNew });
+      setUnanswered(status === undefined || status >= 500);
+      if (status === 409) {
+        // Already in: by the last press, whose answer was lost, or from
+        // another tab, device or an earlier visit.
+        landed.joined = unanswered;
+      } else {
+        const dead = status === 410;
+        // A link for one person is used up by the join whose answer was lost.
+        const [now, mine] = dead
+          ? await Promise.all([details.refetch(), chapters.refetch()])
+          : [null, null];
+        if (!hasChapter(mine?.data, card.chapter_id)) {
+          failed(error);
+          // A link that died since it was read says so itself, where a deleted
+          // account, refused the same way, finds it alive.
+          if (!now?.data || now.data.state === "live") {
+            setFailure({
+              ...actionFailure(error, joinErrorCopy(error)),
+              asNew,
+            });
+          }
+          return stay();
+        }
       }
-      return stay();
     }
-    record({ step: "joined" });
-    app.current.forget();
-    app.current.onJoined?.();
-    joiner.current = { photo, answered };
-    await app.current.selectChapter(redeemChapterId(result) ?? card.chapter_id);
-    setJoined(true);
-    setDoing(false);
+    if (landed.joined) {
+      record({ step: "joined" });
+      app.current.onJoined?.();
+    }
+    setTheirs(landed);
+    await goInto(landed);
   }
 
   async function open() {
     if (doing || !invite) return;
     setDoing(true);
-    if (await maySwitch()) await enter(invite.chapter_id);
-    else setDoing(false);
+    setFailure(null);
+    if (await maySwitch()) {
+      await goInto({ chapterId: invite.chapter_id, joined: false });
+    } else setDoing(false);
   }
 
   async function signInAnotherWay() {
     if (doing) return;
     setDoing(true);
+    setFailure(null);
     try {
       await app.current.signOut();
     } catch (error) {
@@ -312,7 +384,7 @@ export function useInviteFlow(input: InviteFlowApp) {
   const outside = known
     ? chapterOnTheStreet(known.room, invite.mark_text)
     : FRAPP_HOUSE;
-  const leave = (to: "home" | "find") => () => {
+  const leave = (to: "back" | "find") => () => {
     app.current.forget();
     app.current.go[to]();
   };
@@ -345,6 +417,7 @@ export function useInviteFlow(input: InviteFlowApp) {
 
     /** A way in was used, or Continue: whoever is signed in is in the room. */
     goIn: () => {
+      if (doing) return;
       input.door.open();
       setOpened(true);
     },
@@ -363,7 +436,7 @@ export function useInviteFlow(input: InviteFlowApp) {
     open: () => void open(),
 
     /** One step back, or null where nothing is behind or one is on its way. */
-    back: doing ? null : before(),
+    back: doing || theirs ? null : before(),
     /** The quiet way out, for someone in no chapter. */
     findAnother: elsewhere ? null : leave("find"),
 
@@ -384,7 +457,7 @@ export function useInviteFlow(input: InviteFlowApp) {
     openLink: () => {
       const pasted = extractInviteToken(link);
       setWrongLink(!pasted);
-      if (!pasted) return;
+      if (!pasted) return record({ step: "join-failed", reason: "wrong_link" });
       if (pasted !== token) return app.current.go.toInvite(pasted);
       // The same one again: what it says now is the answer.
       setPasting(false);
@@ -413,7 +486,7 @@ export function useInviteFlow(input: InviteFlowApp) {
       case "joined":
         return null;
       default:
-        return elsewhere ? leave("home") : null;
+        return elsewhere ? leave("back") : null;
     }
   }
 
@@ -423,6 +496,19 @@ export function useInviteFlow(input: InviteFlowApp) {
     const inside = signedIn && (opened || (!chaptersPending && !elsewhere));
     return inside ? BARE_ROOM : outside;
   }
+}
+
+/** Whether a read of someone's chapters has this one in it. */
+function hasChapter(
+  read: unknown,
+  chapterId: string | null | undefined,
+): boolean {
+  return (
+    Array.isArray(read) &&
+    (read as readonly ChapterMembershipSummary[]).some(
+      (each) => each.chapter_id === chapterId,
+    )
+  );
 }
 
 /** What hangs in the chapter's room: only what the invite itself tells. */

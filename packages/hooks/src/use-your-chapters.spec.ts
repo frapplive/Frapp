@@ -15,7 +15,9 @@ vi.mock("./use-chapters", async (importOriginal) => ({
   useListChapters: () => list,
 }));
 
-import { useYourChapters, type ChapterOpened } from "./use-your-chapters";
+import { useYourChapters } from "./use-your-chapters";
+
+type Select = Parameters<typeof useYourChapters>[0]["select"];
 
 const member = (id: string, name: string, over: object = {}) => ({
   chapter_id: id,
@@ -28,14 +30,15 @@ const member = (id: string, name: string, over: object = {}) => ({
   },
 });
 
-const openChapter = vi.fn<(id: string) => Promise<ChapterOpened>>();
-const open = () =>
-  renderHook(() => useYourChapters({ open: openChapter })).result;
+const select = vi.fn<Select>();
+const say = vi.fn();
+const open = () => renderHook(() => useYourChapters({ select, say })).result;
 const pick = (yours: ReturnType<typeof open>, id: string) =>
   act(async () => yours.current.pick(id));
 
 beforeEach(() => {
-  openChapter.mockReset().mockResolvedValue("opened");
+  select.mockReset().mockResolvedValue(true);
+  say.mockReset();
   list.refetch.mockReset();
   Object.assign(list, {
     data: [
@@ -61,10 +64,8 @@ describe("an account in several chapters", () => {
   });
 
   it("stands at Frapp's house until one is pressed, then at that one's", async () => {
-    let answer!: (opened: ChapterOpened) => void;
-    openChapter.mockReturnValueOnce(
-      new Promise((resolve) => (answer = resolve)),
-    );
+    let answer!: (opened: boolean) => void;
+    select.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const yours = open();
     expect(yours.current.house).toEqual(FRAPP_HOUSE);
     await pick(yours, "ocd");
@@ -73,46 +74,51 @@ describe("an account in several chapters", () => {
       opened: false,
       house: { place: "street", accent: "#2e7d32", letters: "OC" },
     });
-    await act(async () => answer("opened"));
+    await act(async () => answer(true));
     expect(yours.current).toMatchObject({ picked: "ocd", opened: true });
   });
 
   it("opens one at a time", async () => {
-    openChapter.mockReturnValueOnce(new Promise(() => undefined));
+    select.mockReturnValueOnce(new Promise(() => undefined));
     const yours = open();
     await act(async () => {
       yours.current.pick("ktg");
       yours.current.pick("ocd");
     });
-    expect(openChapter).toHaveBeenCalledExactlyOnceWith("ktg");
+    expect(select).toHaveBeenCalledExactlyOnceWith("ktg", expect.anything());
   });
 
-  it("reads the list again when one refuses them, with nothing to retry", async () => {
-    openChapter.mockResolvedValueOnce("refused");
+  it("says that one refuses them and reads the list again, with nothing kept to retry", async () => {
+    select.mockImplementationOnce(async (_id, { onRefused }) => {
+      onRefused();
+      return false;
+    });
     const yours = open();
     await pick(yours, "ktg");
+    expect(say).toHaveBeenCalledExactlyOnceWith(START_WORDS.chapterRefused);
     expect(list.refetch).toHaveBeenCalledTimes(1);
     expect(yours.current).toMatchObject({
       picked: null,
       opened: false,
       house: FRAPP_HOUSE,
-      failure: { line: START_WORDS.chapterRefused, retry: false },
+      failure: null,
     });
     await act(async () => yours.current.tryAgain());
-    expect(openChapter).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledTimes(1);
   });
 
   it("tries the same one again when it couldn't be opened", async () => {
-    openChapter.mockResolvedValueOnce("failed");
+    select.mockResolvedValueOnce(false);
     const yours = open();
     await pick(yours, "ocd");
     expect(list.refetch).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
     expect(yours.current.failure).toMatchObject({
       line: START_WORDS.chapterFailed,
       retry: true,
     });
     await act(async () => yours.current.tryAgain());
-    expect(openChapter).toHaveBeenLastCalledWith("ocd");
+    expect(select).toHaveBeenLastCalledWith("ocd", expect.anything());
     expect(yours.current).toMatchObject({ opened: true, failure: null });
   });
 

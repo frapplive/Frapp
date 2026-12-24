@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
@@ -43,10 +44,17 @@ vi.mock("../../house/house", () => ({
     };
   },
 }));
-vi.mock("../../ui/toast", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
-}));
+// The real toasts, each heard as it is raised.
+vi.mock("../../ui/toast", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../ui/toast")>();
+  return {
+    ...real,
+    errorToast: (message: Parameters<typeof real.errorToast>[0]) => {
+      said.toast(message);
+      return real.errorToast(message);
+    },
+  };
+});
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
@@ -65,6 +73,7 @@ import { HOME_PATH } from "../../shell/places";
 import { timing } from "../../theme";
 import { MoreMenu } from "../../ui/menu";
 import { FrappUi } from "../../ui/provider";
+import { Toaster } from "../../ui/toast";
 import { ChaptersStep } from "./chapters-step";
 
 const member = (id: string, name: string, university: string) => ({
@@ -89,6 +98,7 @@ describe("your chapters", () => {
       tree = create(
         <FrappUi>
           <ChaptersStep />
+          <Toaster />
         </FrappUi>,
       );
     });
@@ -123,6 +133,15 @@ describe("your chapters", () => {
     expect(state.house).toMatchObject({ place: "street", letters: null });
   });
 
+  it("gives a school the two lines its chapter has", () => {
+    open();
+    const school = tree!.root.find(
+      ({ type, props }) =>
+        String(type) === "Text" && props.children === "Westfield University",
+    );
+    expect(school.props.numberOfLines).toBe(2);
+  });
+
   it("opens the one pressed through its own door, then the app", async () => {
     state.arrived = false;
     open();
@@ -150,7 +169,7 @@ describe("your chapters", () => {
   });
 
   it("stays, and reads them again, when one refuses them", async () => {
-    state.select.mockImplementation(async (_id, options) => {
+    state.select.mockImplementationOnce(async (_id, options) => {
       options?.onRefused?.();
       return false;
     });
@@ -158,12 +177,32 @@ describe("your chapters", () => {
     await press(KTG);
     expect(router.replace).not.toHaveBeenCalled();
     expect(state.chapters.refetch).toHaveBeenCalledTimes(1);
-    expect(said.toast).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        tone: "error",
-        line: START_WORDS.chapterRefused,
-      }),
-    );
+    expect(screenText(tree!)).toContain(START_WORDS.chapterRefused);
+  });
+
+  it("still says why in the app that opens over it, once", async () => {
+    state.select.mockImplementationOnce(async (_id, options) => {
+      options?.onRefused?.();
+      return false;
+    });
+    open();
+    await press(KTG);
+    await press(OCD);
+    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+    // The app draws its own toasts, and so do the screens after a sign-out.
+    const moveTo = (place: string) =>
+      act(() =>
+        tree!.update(
+          <FrappUi key={place}>
+            <Toaster />
+          </FrappUi>,
+        ),
+      );
+    moveTo("app");
+    expect(screenText(tree!)).toBe(START_WORDS.chapterRefused);
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledTimes(1);
+    moveTo("signed out");
+    expect(screenText(tree!)).toBe("");
   });
 
   it("says that one couldn't be opened, and tries it again", async () => {

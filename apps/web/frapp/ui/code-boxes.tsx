@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { motion } from "@repo/theme/tokens";
 import { cn } from "./cn";
 import { FIELD_BOX_CLASS } from "./filled-field";
@@ -41,6 +41,7 @@ export function CodeBoxes({
   describedBy,
   autoFocus = false,
   onComplete,
+  ref,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -56,6 +57,8 @@ export function CodeBoxes({
   autoFocus?: boolean;
   /** Called with the code once the last box is filled. */
   onComplete?: (code: string) => void;
+  /** The field, for a page that puts the caret back in it. */
+  ref?: Ref<HTMLInputElement>;
 }) {
   const onHouse = useOnHouse();
   const reduced = usePrefersReducedMotion();
@@ -100,6 +103,7 @@ export function CodeBoxes({
         ))}
       </div>
       <input
+        ref={ref}
         aria-label={label}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
@@ -108,6 +112,7 @@ export function CodeBoxes({
         inputMode="numeric"
         autoComplete="one-time-code"
         autoFocus={autoFocus}
+        data-autofocus={autoFocus ? "" : undefined}
         value={value}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}

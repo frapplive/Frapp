@@ -91,7 +91,7 @@ describe("redeeming drops the offers (#3776)", () => {
     );
   });
 
-  it("leaves the app no list from before they were in a chapter", async () => {
+  it("reads their chapters again under the list from before the join", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(accessibleChaptersKey(), []);
     const client = {
@@ -102,7 +102,10 @@ describe("redeeming drops the offers (#3776)", () => {
       wrapper: createHookWrapper({ client, queryClient }),
     });
     await result.current.mutateAsync({ token: "token-1" });
-    expect(queryClient.getQueryData(accessibleChaptersKey())).toBeUndefined();
+    expect(queryClient.getQueryState(accessibleChaptersKey())).toMatchObject({
+      data: [],
+      fetchStatus: "fetching",
+    });
   });
 
   it("re-reads the pending list when a join fails, so a dead invite's card goes (#3782)", async () => {

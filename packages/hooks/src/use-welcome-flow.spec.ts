@@ -164,16 +164,29 @@ describe("the room they are in", () => {
 });
 
 describe("the end of joining", () => {
+  const done = () => renderHook(() => useFinishJoining());
+
   it("is marked once, however often it is reached", async () => {
-    const { result } = renderHook(() => useFinishJoining());
-    await Promise.all([result.current(), result.current()]);
+    const { result } = done();
+    await act(async () => {
+      await Promise.all([result.current.finish(), result.current.finish()]);
+    });
     expect(api.finish).toHaveBeenCalledTimes(1);
     expect(api.finish).toHaveBeenCalledWith({ has_completed_onboarding: true });
+    expect(result.current).toMatchObject({ finished: true, failed: false });
   });
 
-  it("never holds anyone up when it doesn't land", async () => {
-    api.finish.mockRejectedValueOnce(new Error("offline"));
-    const { result } = renderHook(() => useFinishJoining());
-    await expect(result.current()).resolves.toBeUndefined();
+  // The app's gate would send them straight back, for as long as it lasts.
+  it("isn't over until it lands, and is said and tried again", async () => {
+    api.finish.mockRejectedValueOnce({ statusCode: 503 });
+    const { result } = done();
+    await act(async () => expect(await result.current.finish()).toBe(false));
+    expect(result.current).toMatchObject({
+      finished: false,
+      failed: true,
+      failure: { retry: true },
+    });
+    await act(async () => expect(await result.current.finish()).toBe(true));
+    expect(result.current).toMatchObject({ finished: true, failure: null });
   });
 });

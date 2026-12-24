@@ -1,4 +1,4 @@
-import { chapterPlaque } from './chapter-plaque';
+import { chapterPlaque, PLAQUE_TEXT_MAX_LENGTH } from './chapter-plaque';
 
 describe('chapterPlaque', () => {
   it('reads the three facts from the branding, trimmed', () => {
@@ -14,6 +14,17 @@ describe('chapterPlaque', () => {
       founded_year: 1919,
       school_short: 'RPI',
     });
+  });
+
+  it('cuts a name longer than any real one, never through a character', () => {
+    const plaque = chapterPlaque({
+      designation: 'a'.repeat(20_000),
+      school_short: '\u{1F3DB}'.repeat(20_000),
+    });
+    expect(plaque.designation).toBe('a'.repeat(PLAQUE_TEXT_MAX_LENGTH));
+    expect(plaque.school_short).toBe(
+      '\u{1F3DB}'.repeat(PLAQUE_TEXT_MAX_LENGTH),
+    );
   });
 
   it.each([

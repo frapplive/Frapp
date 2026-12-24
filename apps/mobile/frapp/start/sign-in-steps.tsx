@@ -1,12 +1,16 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Platform, StyleSheet, type TextInput, View } from "react-native";
 import type { RecordInviteStep } from "@repo/hooks";
-import { EMAIL_CODE_LENGTH } from "@repo/hooks/auth-error-copy";
+import {
+  EMAIL_CODE_COPY,
+  EMAIL_CODE_LENGTH,
+} from "@repo/hooks/auth-error-copy";
 import { countdownClock } from "@repo/hooks/sign-in";
 import { houseAtSignIn } from "@repo/hooks/start-house";
 import {
   type SignInFlow,
   type SignInProvider,
+  signInSays,
   useSignInFlow,
 } from "@repo/hooks/use-sign-in-flow";
 import type { HouseView } from "@repo/house-scene/view";
@@ -95,7 +99,7 @@ export function SignInSteps({
   back?: (() => void) | null;
 }) {
   const { stage } = flow;
-  const says = stepSays(flow);
+  const says = signInSays(flow);
   return (
     <Stage
       step={stage}
@@ -119,23 +123,6 @@ export function SignInSteps({
       </FieldRelay>
     </Stage>
   );
-}
-
-function stepSays({ stage, sent }: SignInFlow) {
-  switch (stage) {
-    case "ways":
-      return null;
-    case "email":
-      return { title: START_WORDS.emailTitle, line: null };
-    case "password":
-      return { title: START_WORDS.passwordTitle, line: null };
-    case "code": {
-      const to = sent?.to ?? "";
-      return sent?.confirm
-        ? { title: START_WORDS.confirmTitle, line: START_WORDS.confirmLine(to) }
-        : { title: START_WORDS.codeTitle, line: START_WORDS.codeLine(to) };
-    }
-  }
 }
 
 /**
@@ -203,11 +190,12 @@ function Address({
   const passwordField = useRef<TextInput>(null);
   // An address typed for a code is still there: the password is what is left.
   const [toPassword] = useState(withPassword && flow.email !== "");
-  const { doing } = flow;
+  const { doing, error } = flow;
   const pending = doing === "email" || doing === "password";
+  const noPassword = withPassword && flow.password === "";
   return (
     <>
-      <Field label={START_WORDS.emailLabel}>
+      <Field label={START_WORDS.emailLabel} wrong={error}>
         <TextField
           value={flow.email}
           autoFocus={!toPassword}
@@ -226,7 +214,10 @@ function Address({
         />
       </Field>
       {withPassword ? (
-        <Field label={START_WORDS.passwordLabel}>
+        <Field
+          label={START_WORDS.passwordLabel}
+          wrong={error === EMAIL_CODE_COPY.invalidEmail ? null : error}
+        >
           <TextField
             ref={passwordField}
             value={flow.password}
@@ -242,12 +233,15 @@ function Address({
           />
         </Field>
       ) : null}
-      <Refused>{flow.error}</Refused>
+      <Refused>{error}</Refused>
       <Button
         wide
         variant="main"
         label={withPassword ? START_WORDS.signIn : START_WORDS.sendCode}
         pending={pending}
+        unmet={
+          noPassword ? START_WORDS.needed(START_WORDS.passwordLabel) : null
+        }
         onPress={flow.submit}
       />
       {withPassword ? null : (
@@ -274,6 +268,8 @@ function Code({ flow }: { flow: SignInFlow }) {
         label={START_WORDS.codeLabel}
         checking={doing === "check"}
         wrong={flow.wrongCodes}
+        invalid={flow.error !== null}
+        error={flow.error}
       />
       <Refused>{flow.error}</Refused>
       <Later

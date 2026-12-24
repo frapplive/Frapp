@@ -186,6 +186,8 @@ export const START_WORDS = {
   join: "Join",
   getFrapp: "Get Frapp",
   openInFrapp: "Open in Frapp",
+  /** On an invite's door, for the account it would let in. */
+  notYou: (email: string) => `Not ${email}?`,
   findAnother: "Find another chapter",
   /** A name too long for the button is in the title over it. */
   openChapter: (name: string) =>
@@ -204,6 +206,8 @@ export const START_WORDS = {
     line.replace(name, together(name)),
   anotherSignIn: "Sign in another way",
   joinAsNew: "Join with this account",
+  /** They are in, and the app still takes them for someone joining. */
+  finishFailed: "Your chapter didn't open.",
 
   /* Notifications. */
   notifyTitle: "Turn on notifications?",
@@ -223,9 +227,8 @@ export const START_WORDS = {
   termsTitle: "Frapp's Terms have changed",
   agree: "Agree and continue",
 
-  /* Signed in with an address Apple made up, which no chapter knows. */
-  relayTitle: "Apple hid your email",
-  relayLine: "Your chapter knows you by another address.",
+  /* Signed in with an address Apple made up. */
+  relay: "Apple hid your email.",
 
   signOut: "Sign out",
   deleteAccount: "Delete account",

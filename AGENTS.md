@@ -84,7 +84,7 @@ The whole UI was rebuilt in a new look in a fenced new tree and switched over on
 
 ## Project overview
 
-Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture: `spec/`. Developer guides: [`docs/guides/`](docs/guides/README.md). Documentation map: [`docs/README.md`](docs/README.md).
+Turborepo + npm workspaces: 6 apps, 14 shared packages. Product and architecture: `spec/`. Developer guides: [`docs/guides/`](docs/guides/README.md). Documentation map: [`docs/README.md`](docs/README.md).
 
 ## Branch model
 

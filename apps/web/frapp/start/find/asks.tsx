@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   FIND_KINDS,
   type FindFlow,
@@ -28,9 +28,10 @@ export function LinkField({
   >;
 }) {
   const { beside } = useAround();
+  const why = useId();
   return (
     <StepForm onSubmit={flow.openLink}>
-      <Field label={START_WORDS.linkLabel}>
+      <Field label={START_WORDS.linkLabel} wrong={flow.linkError && why}>
         <TextField
           value={flow.link}
           // A member lands here, with their invites over it: a phone's
@@ -46,7 +47,7 @@ export function LinkField({
           onChange={(event) => flow.typeLink(event.target.value)}
         />
       </Field>
-      <Refused>{flow.linkError}</Refused>
+      <Refused id={why}>{flow.linkError}</Refused>
       <Button type="submit" variant="main" className="fr:w-full">
         {START_WORDS.openLink}
       </Button>
@@ -70,8 +71,8 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
   const [away, setAway] = useState(false);
   const schools = here && !away ? flow.schools : null;
   const line = useLitLine({
+    // None until it is moved to: Enter is Next, and keeps what was typed.
     lines: schools?.rows.length ?? 0,
-    first: beside && !schools?.behind,
     take: (index) => {
       const school = schools?.rows[index];
       if (school) flow.pickSchool(school);

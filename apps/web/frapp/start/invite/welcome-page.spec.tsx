@@ -44,6 +44,13 @@ vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHouse: () => ({ data: undefined }),
 }));
+vi.mock("../leaving", () => ({
+  useLeaving: () => ({
+    menu: [{ label: "Sign out", onSelect: vi.fn() }],
+    dialog: null,
+  }),
+}));
+vi.mock("../gate/own-email", () => ({ useOwnEmail: () => null }));
 vi.mock("../held-photo", () => ({
   useHeldPhoto: () => ({
     picking: false,
@@ -140,6 +147,27 @@ describe("the web's welcome for a member who hasn't finished joining", () => {
     expect(state.updateUser).not.toHaveBeenCalled();
   });
 
+  it("stays when that can't be marked, and says so, with a way on", async () => {
+    account({ display_name_locked: true });
+    state.finish.mockRejectedValueOnce({ statusCode: 503 });
+    open();
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ tone: "error" }),
+      ),
+    );
+    expect(state.replace).not.toHaveBeenCalled();
+    await press(START_WORDS.continue);
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
+  });
+
+  it("has the account's menu, since nothing else here leads out of it", () => {
+    open();
+    expect(
+      screen.getByRole("button", { name: START_WORDS.menu }),
+    ).toBeInTheDocument();
+  });
+
   it("finishes nothing for a member who only owes their name (#8209)", async () => {
     open("only=name");
     await press(START_WORDS.continue);
@@ -151,7 +179,7 @@ describe("the web's welcome for a member who hasn't finished joining", () => {
   it("offers to keep an old name as the nickname, where the chapter shows them (#8231)", async () => {
     account({ display_name: "Spitter" });
     open();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(NICKNAME_COPY.keepOld("Spitter"))).toBeNull();
     cleanup();
     state.nicknames = { enabled: true, nickname: null };
     open();

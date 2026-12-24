@@ -9,9 +9,9 @@
  * A subpath export (`@repo/hooks/use-sign-in-flow`), like `./founding`.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
-import { toastLine } from "@repo/validation";
+import { START_WORDS, toastLine } from "@repo/validation";
 import {
   describeEmailCodeError,
   describeEmailSendError,
@@ -22,6 +22,7 @@ import {
   EMAIL_RESEND_COOLDOWN_SECONDS,
   emailCooldownSeconds,
   isEmailNotConfirmed,
+  refusedWhatWasTyped,
   SIGN_IN_FAILED,
 } from "./auth-error-copy";
 import { canTryAgain } from "./error-copy";
@@ -60,6 +61,24 @@ type Failed = ActionFailure & { again: "submit" | "check" | "send" };
 
 export type SignInFlow = ReturnType<typeof useSignInFlow>;
 
+/** A step's title and the line under it. The ways in have neither. */
+export function signInSays({ stage, sent }: SignInFlow) {
+  switch (stage) {
+    case "ways":
+      return null;
+    case "email":
+      return { title: START_WORDS.emailTitle, line: null };
+    case "password":
+      return { title: START_WORDS.passwordTitle, line: null };
+    case "code": {
+      const to = sent?.to ?? "";
+      return sent?.confirm
+        ? { title: START_WORDS.confirmTitle, line: START_WORDS.confirmLine(to) }
+        : { title: START_WORDS.codeTitle, line: START_WORDS.codeLine(to) };
+    }
+  }
+}
+
 export function useSignInFlow({
   calls,
   onProviderFailed,
@@ -84,7 +103,13 @@ export function useSignInFlow({
   const [sent, setSent] = useState<{ to: string; confirm: boolean } | null>(
     null,
   );
-  const [code, setCode] = useState("");
+  const [code, setCodeShown] = useState("");
+  /** The code as it is now, for what has been waiting while it was typed. */
+  const typed = useRef("");
+  const setCode = (next: string) => {
+    typed.current = next;
+    setCodeShown(next);
+  };
   /** Codes that were wrong, which the house's door answers. */
   const [wrongCodes, setWrongCodes] = useState(0);
   const [doing, setDoing] = useState<Doing>(null);
@@ -123,13 +148,14 @@ export function useSignInFlow({
 
   /** Beside the field when what was typed was refused; else a toast. */
   const refuse = (caught: unknown, reason: string, what: string) => {
-    if (canTryAgain(caught)) {
+    if (refusedWhatWasTyped(caught)) setError(reason);
+    else {
       setFailure({
         line: toastLine(what, reason),
-        retry: true,
+        retry: canTryAgain(caught),
         again: "submit",
       });
-    } else setError(reason);
+    }
   };
 
   async function submit() {
@@ -140,11 +166,13 @@ export function useSignInFlow({
       return;
     }
     const withPassword = stage === "password";
+    if (withPassword && password === "") return;
     setDoing(withPassword ? "password" : "email");
     forget();
     onStart?.();
     try {
       if (withPassword) {
+        record?.({ step: "sign-in-started", method: "password" });
         await calls.withPassword(address, password);
         onSignedIn?.();
       } else {
@@ -211,8 +239,10 @@ export function useSignInFlow({
     if (doing || !sent) return;
     setDoing("send");
     forget();
+    let another = false;
     try {
       await (sent.confirm ? calls.sendConfirmation : calls.sendCode)(sent.to);
+      another = true;
       setCode("");
       wait.restart(EMAIL_RESEND_COOLDOWN_SECONDS);
     } catch (caught) {
@@ -230,6 +260,10 @@ export function useSignInFlow({
       }
     } finally {
       setDoing(null);
+    }
+    // The last email's code, typed while no other was on its way after all.
+    if (!another && typed.current.length === EMAIL_CODE_LENGTH) {
+      await check(typed.current);
     }
   }
 

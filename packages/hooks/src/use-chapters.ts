@@ -109,17 +109,18 @@ export function accessibleChaptersQuery(client: FrappClient) {
 }
 
 /**
- * After joining or founding a chapter. The list read before it says they have
- * none, and the app sends someone with none to find one, so the old list goes
- * at once and the app waits for the new one.
+ * After joining or founding a chapter: every read about chapters is out of
+ * date. The list of theirs stays while it is read again, or the screens before
+ * the app would cover the step they are on. It may say that they have none,
+ * which the app's gate doesn't take from a list being read
+ * (`membershipsRead`), so it is read again here even with nothing showing it.
  */
 export function rereadMyChapters(
   queryClient: QueryClient,
   client: FrappClient,
 ) {
-  const theirs = accessibleChaptersQuery(client);
-  void queryClient.resetQueries({ queryKey: theirs.queryKey, exact: true });
-  void queryClient.prefetchQuery(theirs);
+  void queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
+  void queryClient.prefetchQuery(accessibleChaptersQuery(client));
 }
 
 export function useListChapters(options?: { enabled?: boolean }) {
@@ -208,7 +209,6 @@ export function useOnboardChapter() {
     onSuccess: () => {
       // The wizard's checkbox is also the officer's own acceptance (#2302).
       markLegalAcceptanceRecorded(queryClient);
-      queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
       rereadMyChapters(queryClient, client);
     },
     onError: (error) => {

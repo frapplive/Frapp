@@ -1,5 +1,9 @@
 import { expect, type Page } from "@playwright/test";
-import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
+import {
+  dismissNewAppDialogs,
+  signInAsDemoPresident,
+  termsButton,
+} from "./demo-sign-in";
 
 /**
  * What the two signed-in walks of the new look share: `app-walk.spec.ts`
@@ -157,17 +161,15 @@ export async function signInToNewLook(page: Page): Promise<void> {
 }
 
 /**
- * Signs in and leaves the page on the new look with nothing over it: its own
- * dialogs (its Terms prompt, What's new) sit over the
- * sidebar on a fresh seed. What's new opens once the bootstrap read is in,
+ * Signs in and leaves the page on the new look with nothing over it: the Terms
+ * and What's new sit over the sidebar on a fresh seed. What's new opens once the bootstrap read is in,
  * so the page settles first. Returns the sidebar.
  */
 export async function openNewLook(page: Page) {
   await signInToNewLook(page);
   await page.waitForLoadState("networkidle");
   const sidebar = page.getByRole("navigation").first();
-  const terms = page.getByRole("button", { name: "Agree and continue" });
-  await expect(sidebar.or(terms)).toBeVisible({ timeout: 15_000 });
+  await expect(sidebar.or(termsButton(page))).toBeVisible({ timeout: 15_000 });
   await dismissNewAppDialogs(page);
   await expect(sidebar).toBeVisible({ timeout: 15_000 });
   await settled(page, /./);

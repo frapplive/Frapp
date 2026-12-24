@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import {
   isUnderRoute,
+  membershipsRead,
   NAME_ONLY_PARAM,
   NAME_ONLY_VALUE,
   resolveAppGate,
@@ -113,11 +114,9 @@ export function AppGate({ children }: { children: ReactNode }) {
     (space === "chapter" &&
       COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)));
 
+  const memberships = membershipsRead(chapters);
   const verdict = resolveAppGate({
-    memberships: {
-      data: Array.isArray(chapters.data) ? chapters.data : undefined,
-      failed: chapters.isError,
-    },
+    memberships,
     activeChapterId: chapterId,
     chapterSettling: isChapterResolving,
     legal: { data: legal.data, failed: legal.isError },
@@ -149,7 +148,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     previewingRole,
     lost: lostTheChapter({
       verdict,
-      memberships: Array.isArray(chapters.data) ? chapters.data : undefined,
+      memberships: memberships.data,
       activeChapterId: chapterId,
       permissionsError: permissions.error,
     }),

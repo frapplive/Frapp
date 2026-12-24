@@ -2,7 +2,6 @@ import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { Redirect, useRouter } from "expo-router";
 import {
-  type ChapterOpened,
   useYourChapters,
   type YourChapter,
 } from "@repo/hooks/use-your-chapters";
@@ -18,12 +17,15 @@ import { useFailureToast } from "../../ui/failure-toast";
 import { AccentPreview } from "../../ui/provider";
 import { Skeleton, SkeletonRow } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
+import { errorToast } from "../../ui/toast";
 import { AwayProvider, useAway } from "../away";
 import { Card, CardRow } from "../find/over-panel";
 import { useLeaving } from "../leaving";
 import { JOIN_FLOW_PATH, SIGN_IN_FLOW_PATH } from "../paths";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
+
+const OPEN_FAILED = "your-chapters: open failed";
 
 /**
  * Which chapter to open, for an account in several with none chosen
@@ -34,12 +36,13 @@ export function ChaptersStep() {
   const router = useRouter();
   const { status } = useAuthSession();
   const yours = useYourChapters({
-    open: useOpenChapter(),
+    select: useSelectChapter(),
+    say: (line) => errorToast({ line, track: OPEN_FAILED, intoApp: true }),
     enabled: status === "authenticated",
   });
   const leaving = useLeaving();
   useFailureToast(yours.failure, {
-    track: "your-chapters: open failed",
+    track: OPEN_FAILED,
     retry: yours.tryAgain,
   });
 
@@ -149,27 +152,13 @@ function ChapterRow({
         <Text style={styles.name} numberOfLines={2}>
           {name}
         </Text>
-        <Text style={styles.school} numberOfLines={1}>
+        <Text style={styles.school} numberOfLines={2}>
           {school}
         </Text>
       </View>
       <Symbol name="open" tint={color.textMuted} />
     </CardRow>
   );
-}
-
-/** This phone's chapter switch, and whether the server refused it. */
-function useOpenChapter(): (chapterId: string) => Promise<ChapterOpened> {
-  const select = useSelectChapter();
-  return async (chapterId) => {
-    let refused = false;
-    const opened = await select(chapterId, {
-      onRefused: () => {
-        refused = true;
-      },
-    });
-    return opened ? "opened" : refused ? "refused" : "failed";
-  };
 }
 
 const styles = StyleSheet.create({

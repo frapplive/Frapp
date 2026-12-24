@@ -10,6 +10,7 @@ walk, on that job's real stack (`signed-in.ts`), and skip in `test:floor`:
 | --- | --- |
 | `pre-auth-floor.spec.ts` | every `PRE_AUTH_ROUTES` entry at 375px, plus one guard. `test:floor` |
 | `pre-auth-fit.spec.ts` | `/sign-in` fits a 1280×650 window without scrolling. `test:floor` |
+| `pre-auth-still.spec.ts` | a refusal on `/sign-in` moves nothing as it comes and goes, at three sizes. `test:floor` |
 | `responsive-floor.spec.ts` | every `DASHBOARD_ROUTES` entry at 375px, and a page header keeps its title at 375 and 390: the conversation, Recruitment and the Directory each show at least 64px of title (or all of it) and no header item overlaps another or runs past the edge (#6763). Signed in, `web-app-walk` |
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document, or the window that holds the shell, at 1280×420 (#4000). Signed in, `web-app-walk` |
 | `nav-fit.spec.ts` | the sidebar's channel list keeps room for eight rows at 1024×768 (#5946). Signed in, `web-app-walk` |
@@ -41,24 +42,9 @@ same on every route, and `composer-width.spec.ts` measures one channel. Run the 
 of the sign-in card. For a pre-auth route that assertion is backwards, so those
 carry a per-route expected URL instead.
 
-**Two things here are not covered**, and both are worth naming rather than
-leaving to be discovered.
-
-`/join` is the first. It sits in `proxy.ts`'s
-protected prefixes *and* calls `getLiveSessionUser()` itself, redirecting a
-sessionless harness to `/sign-in?redirectTo=/join` — so nothing here can
-measure it. That needs a seeded session, which is the same piece of work the
-last section of this file scopes. Measured by hand at 375px meanwhile: the
-column measures 375 with a widest child of 327, the same as `/sign-in`, which
-is expected — every pre-auth route, `/join` included, composes one column.
-
-The **onboarding wizard** is the second, and it is the harder one. It is never
-a route: `ChapterWizardGate` mounts it as a full-screen overlay when
-`GET /v1/chapters` comes back empty and `GET /v1/invites/mine` finds no invite
-waiting (one that does sends the account to `/join` instead, #5077, so a
-seeded run needs an account with neither), so no `page.goto` reaches it and neither
-suite can. `spec/ui/web-dashboard/README.md` asserted it held the floor for
-some time on nothing at all; that claim now says what is true instead.
+**Not covered:** the other pages before the app, `/join`, `/found` and `/welcome`. Signed out, the
+first shows an invite only with a live link in the address, and each otherwise redirects to
+sign-in, so measuring them needs a seeded session.
 
 **The second suite pays for itself in a guard.** With more than one spec in
 this directory, deleting or renaming the floor spec lets the run pass on the

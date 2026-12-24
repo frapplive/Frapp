@@ -1925,7 +1925,7 @@ describe('InviteService', () => {
           code: 'legal.acceptance_required',
         }),
       });
-      // The same link works once they tick the box.
+      // The same link works once they agree.
       expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });

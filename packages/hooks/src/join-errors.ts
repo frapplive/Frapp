@@ -33,8 +33,7 @@ export function joinErrorCopy(error: unknown): string {
   if (isTermsRequiredError(error)) return JOIN_TERMS_REQUIRED_COPY;
   const status = statusOf(error);
   if (status === 410 && serverMessageOf(error) === ACCOUNT_DELETED_MESSAGE) {
-    // Names no control: web `/join` and the phone's both show their own
-    // `Signed in as … · Sign out` line beside it.
+    // Names no control: this is a toast's line, over whatever is on the screen.
     return "This account has been deleted.";
   }
   if (status === 410) {

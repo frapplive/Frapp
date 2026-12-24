@@ -9,7 +9,7 @@ import {
   useInviteFlow,
 } from "@repo/hooks/use-invite-flow";
 import { useNameStep } from "@repo/hooks/use-name-step";
-import { useFinishJoining } from "@repo/hooks/use-welcome-flow";
+import type { HouseView } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { inviteVisitId } from "@/lib/auth/join-visit";
@@ -30,8 +30,9 @@ import { SignInSteps, useWebSignIn } from "../sign-in-steps";
 import { Stage } from "../stage";
 import { useStartSession } from "../use-start-session";
 import { justLeft } from "../walk-in";
-import { Later, Says } from "../words";
+import { Later, Says, TermsLine } from "../words";
 import { forgetDoor, rememberDoor, wentIn } from "./door-mark";
+import { FinishStep } from "./finish-step";
 import {
   AppStep,
   DoorStep,
@@ -94,6 +95,7 @@ export function InviteFlow({ token }: { token: string }) {
     track: (event, properties) => track?.(event, properties),
     go: {
       home: () => enter(HOME_PATH),
+      back: () => enter(HOME_PATH),
       find: () => router.push(signedIn ? JOIN_PATH : SIGN_IN_PATH),
       toInvite: (other) =>
         router.replace(`${JOIN_PATH}?token=${encodeURIComponent(other)}`),
@@ -164,25 +166,7 @@ export function InviteFlow({ token }: { token: string }) {
           );
         }
         if (flow.step === "member") {
-          return (
-            <InviteAnswer
-              flow={flow}
-              step="member"
-              brand={false}
-              title={START_WORDS.alreadyMember(card.chapter)}
-              layers={dialog}
-            >
-              <Button
-                variant="main"
-                className="fr:w-full"
-                track="invite-flow: open"
-                pending={flow.doing}
-                onClick={flow.open}
-              >
-                {START_WORDS.openChapter(card.chapter)}
-              </Button>
-            </InviteAnswer>
-          );
+          return <MemberStep flow={flow} card={card} layers={dialog} />;
         }
         if (phone && (flow.step === "invite" || flow.step === "door")) {
           return (
@@ -202,6 +186,7 @@ export function InviteFlow({ token }: { token: string }) {
             key={session.userId}
             flow={flow}
             card={card}
+            email={session.email}
             layers={dialog}
             onIn={() => enter(CHAT_PATH)}
           />
@@ -256,11 +241,14 @@ function WaysIn({
 function LetIn({
   flow,
   card,
+  email,
   layers,
   onIn,
 }: {
   flow: Flow;
   card: InviteCardWords;
+  /** The account that would join. */
+  email: string | null;
   layers: ReactNode;
   /** They are in, and the app can open. */
   onIn: () => void;
@@ -282,16 +270,7 @@ function LetIn({
 
   switch (flow.step) {
     case "joined":
-      return (
-        <Stage
-          step="joined"
-          label={START_WORDS.brand}
-          view={mine(false)}
-          browserBack="stay"
-        >
-          <Landed told={flow.told} onIn={onIn} />
-        </Stage>
-      );
+      return <Landed told={flow.told} view={mine(false)} onIn={onIn} />;
     case "existing":
       return (
         <Stage
@@ -322,6 +301,7 @@ function LetIn({
             held={flow.doing}
             onClick={() => join({ asNew: true })}
           />
+          <TermsLine />
         </Stage>
       );
     case "name":
@@ -334,43 +314,71 @@ function LetIn({
           action={START_WORDS.join}
           doing={flow.doing}
           onAction={() => join()}
+          agrees
           back={flow.back}
           browserBack={browserBack}
           layers={layers}
         />
       );
     default:
-      return <DoorStep flow={flow} card={card} />;
+      return <DoorStep flow={flow} card={card} email={email} />;
   }
 }
 
 /**
- * On the wall. The web asks nothing more of anyone, so the app opens as soon
- * as joining is marked done and what came of it is told. A photo goes on being
- * sent behind it, and is never waited for.
+ * On the wall. The app opens once what came of it is told, or that is late. A
+ * photo goes on being sent behind it, and is never waited for.
  */
-function Landed({ told, onIn }: { told: boolean; onIn: () => void }) {
-  const finish = useFinishJoining();
-  const [finished, setFinished] = useState(false);
+function Landed({
+  told,
+  view,
+  onIn,
+}: {
+  told: boolean;
+  view: HouseView;
+  onIn: () => void;
+}) {
   const [late, setLate] = useState(false);
   useEffect(() => {
-    let live = true;
-    void finish().then(() => {
-      if (live) setFinished(true);
-    });
     const timer = setTimeout(() => setLate(true), timing.chapterKnown);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [finish]);
-  const opens = finished && (told || late);
-  useEffect(() => {
-    if (opens) onIn();
-    // Once, as it opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [opens]);
-  return null;
+    return () => clearTimeout(timer);
+  }, []);
+  return <FinishStep view={view} ready={told || late} onIn={onIn} />;
+}
+
+/** In this chapter already: it opens, and says so when it won't. */
+function MemberStep({
+  flow,
+  card,
+  layers,
+}: {
+  flow: Flow;
+  card: InviteCardWords;
+  layers: ReactNode;
+}) {
+  useFailureToast(flow.failure, {
+    track: "invite-flow: open failed",
+    retry: flow.open,
+  });
+  return (
+    <InviteAnswer
+      flow={flow}
+      step="member"
+      brand={false}
+      title={START_WORDS.alreadyMember(card.chapter)}
+      layers={layers}
+    >
+      <Button
+        variant="main"
+        className="fr:w-full"
+        track="invite-flow: open"
+        pending={flow.doing}
+        onClick={flow.open}
+      >
+        {START_WORDS.openChapter(card.chapter)}
+      </Button>
+    </InviteAnswer>
+  );
 }
 
 function TryAgain({

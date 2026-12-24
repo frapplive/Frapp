@@ -38,7 +38,7 @@ export type AppGateVerdict =
   | "welcome"
   /**
    * Joined and set up, but the member has never confirmed a real first and
-   * last name (#8209): Your room once, filled in (`owesRealName`).
+   * last name (#8209): the name step once, filled in (`owesRealName`).
    */
   | "real-name"
   /** This space (a council's, or a chapter's) does not serve this page. */
@@ -52,6 +52,25 @@ export type AppGateRead<T> = {
   /** The read is in error. With `data` still held, the answer stands. */
   failed: boolean;
 };
+
+/**
+ * The account's chapters as the gate reads them. A list with none on it is no
+ * answer while it is read again, or once that has failed: it may be from
+ * before they started or joined one, and "none" sends them away to find one.
+ */
+export function membershipsRead<T extends AppGateMembership>(list: {
+  data: readonly T[] | undefined;
+  isError: boolean;
+  /** `"idle"` once nothing is being read, or waiting for a connection to. */
+  fetchStatus: "fetching" | "paused" | "idle";
+}): AppGateRead<readonly T[]> {
+  const rows = Array.isArray(list.data)
+    ? (list.data as readonly T[])
+    : undefined;
+  const outdated =
+    rows?.length === 0 && (list.isError || list.fetchStatus !== "idle");
+  return { data: outdated ? undefined : rows, failed: list.isError };
+}
 
 export type AppGateInput = {
   memberships: AppGateRead<readonly AppGateMembership[]>;
@@ -206,7 +225,7 @@ export function resolveAppGate(input: AppGateInput): AppGateVerdict {
   }
 
   // A member who joined before setup asked for a real name answers it once
-  // (#8209), on the same Your room, before anything else of the app.
+  // (#8209), on the same name step, before anything else of the app.
   const realName = input.realNameOwed;
   if (!input.welcomeQuiet && realName) {
     if (realName.data === undefined && !realName.failed) return "hold";

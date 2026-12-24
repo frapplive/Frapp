@@ -125,12 +125,11 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * `automaticallyAdjustKeyboardInsets` already gets the keyboard inset, and
  * the focused field scrolled into view, on iOS; a padding view around it would
  * count the keyboard twice. With this set the area is a plain `View` on iOS
- * and still avoids on Android, where that prop does nothing (sign-in).
+ * and still avoids on Android, where that prop does nothing.
  *
  * **`atScreenBottom`** (#4010). For a screen whose area runs to the bottom of
  * the window, inside a `SafeAreaView` that pads the bottom inset (the chat
- * thread, a message thread, and the auth screens with a field: sign-in,
- * welcome, join and create-chapter, #4080). On Android store builds the area pads by
+ * thread and a message thread). On Android store builds the area pads by
  * `keyboardLift`: the keyboard's current height, as the library last reported
  * it, less that inset. In steady state that is the same number the library's
  * view below computes, but the library's view takes the keyboard's height from

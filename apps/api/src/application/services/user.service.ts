@@ -158,10 +158,10 @@ export class UserService {
   }
 
   /**
-   * The lock as Profile and Your room show it. An unconfirmed name shows
+   * The lock as Profile and the name step show it. An unconfirmed name shows
    * editable even where `isLocked` holds: its one allowed save is the one
-   * that confirms it, and a read-only box would leave Your room nothing to
-   * send. A failed read shows the name editable rather than failing a route
+   * that confirms it, and a read-only box would leave the name step nothing
+   * to send. A failed read shows the name editable rather than failing a route
    * whose write already landed; the rename itself is still checked when it
    * is sent.
    */
@@ -389,7 +389,7 @@ function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
 
 /**
  * Whether this save confirms the member's real name (#8209): the account has
- * never confirmed one, and the save sends both parts, as setup's Your room
+ * never confirmed one, and the save sends both parts, as the name step
  * always does (Profile's form does too). A confirmation needs a last name;
  * the DTO has already held each part to the real-name rule
  * (`REAL_NAME_PART_PATTERN`). A save sending one part confirms nothing.

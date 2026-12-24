@@ -32187,7 +32187,7 @@
         "properties": {
           "accept_terms_privacy": {
             "type": "boolean",
-            "description": "The user ticked \"I'm 17 or older and agree to the Terms of Service and Privacy Policy.\" Must be true. The timestamp and version are recorded server-side, never from this payload."
+            "description": "The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload."
           }
         },
         "required": [
@@ -39719,6 +39719,7 @@
               "rate_limited",
               "offline",
               "server",
+              "wrong_link",
               "other"
             ],
             "description": "Why the join failed, for `join-failed`."

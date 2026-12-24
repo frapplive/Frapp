@@ -46,9 +46,8 @@ describe("isSessionOver", () => {
 
 describe("isSessionOver, not a verdict", () => {
   it("does not treat an unreadable Auth answer or a missing local session as over", async () => {
-    const { AuthUnknownError, AuthSessionMissingError } = await import(
-      "@supabase/supabase-js"
-    );
+    const { AuthUnknownError, AuthSessionMissingError } =
+      await import("@supabase/supabase-js");
     expect(
       isSessionOver({
         data: { user: null },
@@ -56,7 +55,10 @@ describe("isSessionOver, not a verdict", () => {
       }),
     ).toBe(false);
     expect(
-      isSessionOver({ data: { user: null }, error: new AuthSessionMissingError() }),
+      isSessionOver({
+        data: { user: null },
+        error: new AuthSessionMissingError(),
+      }),
     ).toBe(false);
   });
 });
@@ -71,6 +73,8 @@ describe("leaveWhenSignedOutElsewhere", () => {
       ["/join", 0],
       ["/no-access", 0],
       ["/check-in", 0],
+      ["/school", 0],
+      ["/council-review", 0],
     ] as const) {
       assign.mockClear();
       vi.stubGlobal("location", { pathname: path, assign });

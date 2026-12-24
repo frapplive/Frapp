@@ -15,7 +15,7 @@ describe("useOnboardChapter", () => {
     ReturnType<typeof useOnboardChapter>["mutateAsync"]
   >[0];
 
-  it("drops the list from before they had a chapter, and reads theirs", async () => {
+  it("keeps their list while it is read again, so nothing covers the step they are on", async () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(accessibleChaptersKey(), []);
     let answer: (read: { data: unknown }) => void = () => undefined;
@@ -27,7 +27,11 @@ describe("useOnboardChapter", () => {
       wrapper: createHookWrapper({ client, queryClient }),
     });
     await result.current.mutateAsync(body);
-    expect(queryClient.getQueryData(accessibleChaptersKey())).toBeUndefined();
+    expect(queryClient.getQueryState(accessibleChaptersKey())).toMatchObject({
+      data: [],
+      status: "success",
+      fetchStatus: "fetching",
+    });
     answer({ data: [{ chapter_id: "ktg" }] });
     await vi.waitFor(() =>
       expect(queryClient.getQueryData(accessibleChaptersKey())).toEqual([

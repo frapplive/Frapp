@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -14,6 +14,7 @@ import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { resolveRedirectPath } from "@/lib/auth/redirect";
 import {
+  getLiveSessionUser,
   SESSION_ENDED_PARAM,
   SESSION_ENDED_VALUE,
 } from "@/lib/auth/rejected-session";
@@ -84,38 +85,70 @@ function useArrival(authError: string | null, sessionEnded: boolean) {
 /** The pages the same house is behind, which are walked to. */
 const HOUSE_PATHS = [JOIN_PATH, FOUND_PATH, WELCOME_PATH, START_COUNCIL_PATH];
 
+/** The answer, or null once it has been waited for long enough. */
+const soon = <T,>(answer: Promise<T>) =>
+  Promise.race([
+    answer.catch(() => null),
+    new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), timing.chapterKnown),
+    ),
+  ]);
+
 /**
  * Where a code or a password leads: into the room for an account with no
  * chapter, and through the door for everyone else. The app starts loading as
  * the door opens, so nobody waits on a picture; it is a whole page load, which
  * is how the app starts with the session.
+ *
+ * Whoever is signed in already is sent the same way, before the ways in show.
+ * The proxy does it for a page load, and never sees the browser's Back, which
+ * can also bring this page back as it was left, its words put away.
  */
 function useWayIn(redirectTo: string) {
   const router = useRouter();
   const client = useFrappClient();
   const queries = useQueryClient();
-  const [away, setAway] = useState<Away>("no");
+  const [away, setAway] = useState<Away>("leaving");
 
-  async function leave() {
+  const arrive = useEffectEvent((signedIn: boolean) => {
+    if (signedIn) void leave((path) => window.location.replace(path));
+    else setAway("no");
+  });
+  useEffect(() => {
+    let here = true;
+    // Auth's word and not the cookie's, as on `/join` (#3776).
+    const ask = () =>
+      void soon(getLiveSessionUser("/sign-in")).then((user) => {
+        if (here) arrive(user !== null);
+      });
+    ask();
+    const cameBack = ({ persisted }: PageTransitionEvent) => {
+      if (persisted) ask();
+    };
+    window.addEventListener("pageshow", cameBack);
+    return () => {
+      here = false;
+      window.removeEventListener("pageshow", cameBack);
+    };
+  }, []);
+
+  async function leave(open = (path: string) => window.location.assign(path)) {
     setAway("leaving");
     const { pathname } = new URL(redirectTo, window.location.origin);
     if (HOUSE_PATHS.some((path) => isUnderRoute(pathname, path))) {
       router.replace(redirectTo);
       return;
     }
-    const chapters = await Promise.race([
-      queries.fetchQuery(accessibleChaptersQuery(client)).catch(() => null),
-      new Promise<null>((resolve) =>
-        setTimeout(() => resolve(null), timing.chapterKnown),
-      ),
-    ]);
+    const chapters = await soon(
+      queries.fetchQuery(accessibleChaptersQuery(client)),
+    );
     if (chapters?.length === 0) {
       router.replace(JOIN_PATH);
       return;
     }
     // Not known in time: the app's own gate sends them on.
     setAway("through");
-    window.location.assign(redirectTo);
+    open(redirectTo);
   }
   return { away, leave };
 }

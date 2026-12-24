@@ -1,12 +1,17 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { START_WORDS } from "@repo/validation";
 import {
   EMAIL_CODE_COPY,
   EMAIL_CODES_OFF_COPY,
   OAUTH_START_FAILED_COPY,
   WRONG_CREDENTIALS_COPY,
 } from "./auth-error-copy";
-import { useSignInFlow, type SignInCalls } from "./use-sign-in-flow";
+import {
+  signInSays,
+  useSignInFlow,
+  type SignInCalls,
+} from "./use-sign-in-flow";
 
 const EMAIL = "casey@example.com";
 
@@ -150,14 +155,23 @@ describe("a code by email", () => {
     expect(flow.now()).toMatchObject({ stage: "code", seconds: 44 });
   });
 
-  it("says a refusal beside the field, and an outage in a toast to try again", async () => {
-    calls.sendCode.mockRejectedValueOnce(refused(422, "otp_disabled"));
+  it("says a refused address beside it, and anything else in a toast", async () => {
+    calls.sendCode.mockRejectedValueOnce(refused(400, "email_address_invalid"));
     const flow = await atTheCode();
     expect(flow.now()).toMatchObject({
       stage: "email",
-      error: EMAIL_CODES_OFF_COPY,
+      error: EMAIL_CODE_COPY.invalidEmail,
       failure: null,
     });
+
+    // Nothing is wrong with the address.
+    calls.sendCode.mockRejectedValueOnce(refused(422, "otp_disabled"));
+    await flow.does(({ submit }) => submit());
+    expect(flow.now()).toMatchObject({
+      error: null,
+      failure: { retry: false },
+    });
+    expect(flow.now().failure?.line).toContain(EMAIL_CODES_OFF_COPY);
 
     calls.sendCode.mockRejectedValueOnce(outage());
     await flow.does(({ submit }) => submit());
@@ -226,6 +240,25 @@ describe("a code by email", () => {
     expect(flow.now()).toMatchObject({ code: "", seconds: 60 });
   });
 
+  it.each([
+    ["is too soon", tooSoon(12)],
+    ["fails", outage()],
+  ])(
+    "checks the last email's code, typed while another was asked for, when that %s",
+    async (_, why) => {
+      const flow = await atTheCode();
+      const another = waiting();
+      calls.sendCode.mockReturnValueOnce(another.call);
+      await flow.does(({ sendAgain }) => sendAgain());
+      await flow.does(({ typeCode }) => typeCode("123456"));
+      expect(calls.checkCode).not.toHaveBeenCalled();
+      await act(async () => another.refuse(why));
+      expect(calls.checkCode).toHaveBeenCalledExactlyOnceWith(EMAIL, "123456");
+      expect(flow.now()).toMatchObject({ doing: null, failure: null });
+      expect(said.onSignedIn).toHaveBeenCalledOnce();
+    },
+  );
+
   it("takes the wait it is told of, and offers another where one can help", async () => {
     const flow = await atTheCode();
     calls.sendCode.mockRejectedValueOnce(tooSoon(12));
@@ -248,9 +281,21 @@ describe("a password", () => {
     return flow;
   }
 
-  it("signs in", async () => {
+  it("is never sent empty", async () => {
+    const flow = open("password");
+    await flow.does(({ typeEmail }) => typeEmail(EMAIL));
+    await flow.does(({ submit }) => submit());
+    expect(calls.withPassword).not.toHaveBeenCalled();
+    expect(flow.now()).toMatchObject({ doing: null, error: null });
+  });
+
+  it("signs in, and is noted as the way in that was tried", async () => {
     await withPassword();
     expect(calls.withPassword).toHaveBeenCalledWith(EMAIL, "correct horse");
+    expect(said.record).toHaveBeenCalledWith({
+      step: "sign-in-started",
+      method: "password",
+    });
     expect(said.onSignedIn).toHaveBeenCalledTimes(1);
   });
 
@@ -289,6 +334,22 @@ describe("a password", () => {
     await flow.does(({ sendAgain }) => sendAgain());
     expect(calls.sendConfirmation).toHaveBeenCalledWith(EMAIL);
     expect(calls.sendCode).not.toHaveBeenCalled();
+  });
+});
+
+it("says what each step asks, and nothing over the ways in", async () => {
+  const flow = open();
+  expect(signInSays(flow.now())).toBeNull();
+  await flow.does(({ withEmail }) => withEmail());
+  expect(signInSays(flow.now())?.title).toBe(START_WORDS.emailTitle);
+  await flow.does(({ withPassword }) => withPassword());
+  expect(signInSays(flow.now())?.title).toBe(START_WORDS.passwordTitle);
+  await flow.does(({ back }) => back?.());
+  await flow.does(({ typeEmail }) => typeEmail(EMAIL));
+  await flow.does(({ submit }) => submit());
+  expect(signInSays(flow.now())).toEqual({
+    title: START_WORDS.codeTitle,
+    line: START_WORDS.codeLine(EMAIL),
   });
 });
 

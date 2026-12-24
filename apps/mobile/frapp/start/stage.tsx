@@ -12,7 +12,6 @@ import {
 } from "react";
 import {
   AccessibilityInfo,
-  BackHandler,
   Keyboard,
   type LayoutChangeEvent,
   Pressable,
@@ -28,6 +27,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
+import { useBackToClose } from "@/lib/back-to-close";
 import { useKeyboardRoom } from "@/lib/keyboard";
 import { FrappLockup } from "./frapp-lockup";
 import { useHouse } from "../house/house";
@@ -46,6 +46,7 @@ const GAP = space[3.5];
 const BAR = size.touch + space[2];
 /** How far into the screen the buttons in its top corners come. */
 const CORNER = space[3] + size.touch;
+const STAY = () => undefined;
 
 type Typing = {
   /** How far up the keyboard is, 0 to 1. */
@@ -143,14 +144,7 @@ export function Stage({
     if (away.words) Keyboard.dismiss();
   }, [away.words]);
 
-  useEffect(() => {
-    if (!back) return;
-    const heard = BackHandler.addEventListener("hardwareBackPress", () => {
-      back();
-      return true;
-    });
-    return () => heard.remove();
-  }, [back]);
+  useBackToClose(back !== null, back ?? STAY);
 
   const rise = useAnimatedStyle(() => ({
     paddingBottom: Math.max(
@@ -293,8 +287,8 @@ function usePanel(up: boolean) {
 
 /**
  * Part of the panel that isn't needed to type: a title over a field that says
- * the same, a way out, the Terms. It gives its room to the keyboard as that
- * comes, and has it back as the keyboard goes.
+ * the same, a way out. It gives its room to the keyboard as that comes, and
+ * has it back as the keyboard goes.
  */
 export function Aside({ children }: { children: ReactNode }) {
   const typing = useContext(TypingContext);

@@ -44,6 +44,12 @@ vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHouse: () => ({ data: undefined }),
 }));
+vi.mock("../leaving", () => ({
+  useLeaving: () => ({
+    menu: [{ label: "Sign out", onSelect: vi.fn() }],
+    dialog: null,
+  }),
+}));
 vi.mock("../held-photo", () => ({
   useHeldPhoto: () => ({
     picking: false,
@@ -173,6 +179,31 @@ describe("the phone's welcome for a member who hasn't finished joining", () => {
     expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
   });
 
+  it("stays when joining can't be marked as over, and says so, with a way on", async () => {
+    account({ display_name_locked: true });
+    state.finish.mockRejectedValueOnce({ statusCode: 503 });
+    open();
+    await press(START_WORDS.notNow);
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(here(START_WORDS.notNow)).toBe(false);
+    await press(START_WORDS.continue);
+    expect(state.finish).toHaveBeenCalledTimes(2);
+    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+  });
+
+  it("has the account's menu on both steps, since nothing else leads out", () => {
+    open();
+    expect(here(START_WORDS.menu)).toBe(true);
+    act(() => tree!.unmount());
+    account({ display_name_locked: true });
+    open();
+    expect(here(START_WORDS.notifyOn)).toBe(true);
+    expect(here(START_WORDS.menu)).toBe(true);
+  });
+
   it("goes home after the name alone, for a member who only owes that (#8209)", async () => {
     open(true);
     await press(START_WORDS.continue);
@@ -185,7 +216,7 @@ describe("the phone's welcome for a member who hasn't finished joining", () => {
   it("offers to keep an old name as the nickname, where the chapter shows them (#8231)", async () => {
     account({ display_name: "Spitter" });
     open();
-    expect(here(NICKNAME_COPY.keepOld("Spitter"))).toBe(false);
+    expect(screenText(tree!)).not.toContain(NICKNAME_COPY.keepOld("Spitter"));
     act(() => tree!.unmount());
     state.nicknames = { enabled: true, nickname: null };
     open();

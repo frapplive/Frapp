@@ -78,9 +78,8 @@ export type ButtonProps = {
   /** A request is in flight: dimmed in place, and a press does nothing. */
   pending?: boolean;
   /**
-   * Fills its column. Only for a single-column sign-in's stacked ways in,
-   * as the picked join boards draw them (`M-Join`, `N-InviteStates`) and
-   * web's join does: the one exception to sized buttons.
+   * Fills its column, as the main button of each step before the app does
+   * (`frapp/start/stage.tsx`).
    */
   wide?: boolean;
 };

@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-import * as ExpoLinking from "expo-linking";
-import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Redirect, useRouter } from "expo-router";
 import { yourFrame } from "@repo/hooks/start-house";
 import {
   type InviteCardWords,
@@ -10,20 +9,19 @@ import {
 import { useNameStep } from "@repo/hooks/use-name-step";
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { useHoldSwipeBack } from "@/lib/back-target";
+import { useBackToClose } from "@/lib/back-to-close";
 import { useConnection } from "@/lib/connection/use-connection";
 import { successHaptic } from "@/lib/haptics";
 import { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import {
   consumeRememberedInviteToken,
-  inviteKeptThroughSignOut,
   keepInviteThroughSignOut,
-  peekInviteTokenFromLink,
-  peekRememberedInviteToken,
   rememberInviteToken,
-  takeInviteTokenFromLink,
   wentInAtInvite,
 } from "@/lib/onboarding/invite-token";
 import { inviteVisitId } from "@/lib/onboarding/invite-visit";
+import { useInviteInHand } from "@/lib/onboarding/use-invite-in-hand";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { HOME_PATH } from "../../shell/places";
@@ -34,9 +32,13 @@ import { NameStep } from "../name-step";
 import { JOIN_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";
 import { SignInSteps, usePhoneSignIn } from "../sign-in-steps";
 import { Stage } from "../stage";
-import { Later, Says } from "../words";
+import { Later, Says, TermsLine } from "../words";
 import { DoorStep, Invited, InviteAnswer, PasteStep } from "./invite-steps";
 import { NotificationsStep } from "./notifications-step";
+
+/** The steps an iPhone's swipe would leave with what is on them. */
+const HELD: readonly Flow["step"][] = ["paste", "name", "existing", "joined"];
+const stay = () => {};
 
 /**
  * `/join` with an invite: that chapter's own house, through its door, and into
@@ -74,12 +76,19 @@ export function InviteFlow({ token }: { token: string }) {
     track,
     go: {
       home: () => router.replace(HOME_PATH),
+      back: () => {
+        if (router.canGoBack()) router.back();
+        else router.replace(HOME_PATH);
+      },
       find: () => router.replace(signedIn ? JOIN_FLOW_PATH : SIGN_IN_FLOW_PATH),
       toInvite: (other) => router.replace(joinFlowPath(other)),
     },
   });
-  useLaunchLinkHandled(token);
-  useForgottenOnLeaving(token);
+  useInviteInHand(token);
+  // Leaving would not stop what is on its way, and would lose what follows it.
+  useBackToClose(flow.doing, stay);
+  // An iPhone's swipe would leave the whole flow, and not go back a step.
+  useHoldSwipeBack(flow.doing || HELD.includes(flow.step));
   // A Google or Apple return that couldn't become a session, as sign-in says it.
   useFailureToast(callbackError, { track: "invite-flow: return failed" });
 
@@ -134,23 +143,7 @@ export function InviteFlow({ token }: { token: string }) {
         );
       }
       if (flow.step === "member") {
-        return (
-          <InviteAnswer
-            flow={flow}
-            step="member"
-            brand={false}
-            title={START_WORDS.alreadyMember(card.chapter)}
-          >
-            <Button
-              wide
-              variant="main"
-              label={START_WORDS.openChapter(card.chapter)}
-              track="invite-flow: open"
-              pending={flow.doing}
-              onPress={flow.open}
-            />
-          </InviteAnswer>
-        );
+        return <MemberStep flow={flow} card={card} />;
       }
       return flow.step === "invite" ? (
         <WaysIn flow={flow} card={card} />
@@ -190,6 +183,7 @@ function WaysIn({ flow, card }: { flow: Flow; card: InviteCardWords }) {
  */
 function LetIn({ flow, card }: { flow: Flow; card: InviteCardWords }) {
   const router = useRouter();
+  const { status, email } = useAuthSession();
   const named = useNameStep();
   const photo = useHeldPhoto();
   const primer = usePushPrimer();
@@ -206,7 +200,9 @@ function LetIn({ flow, card }: { flow: Flow; card: InviteCardWords }) {
 
   switch (flow.step) {
     case "joined":
-      return (
+      return status === "unauthenticated" ? (
+        <Redirect href={SIGN_IN_FLOW_PATH} />
+      ) : (
         <NotificationsStep
           primer={primer}
           view={mine(false)}
@@ -240,6 +236,7 @@ function LetIn({ flow, card }: { flow: Flow; card: InviteCardWords }) {
             held={flow.doing}
             onPress={() => join({ asNew: true })}
           />
+          <TermsLine />
         </Stage>
       );
     case "name":
@@ -252,11 +249,12 @@ function LetIn({ flow, card }: { flow: Flow; card: InviteCardWords }) {
           action={START_WORDS.join}
           doing={flow.doing}
           onAction={() => join()}
+          agrees
           back={flow.back}
         />
       );
     default:
-      return <DoorStep flow={flow} card={card} />;
+      return <DoorStep flow={flow} card={card} email={email} />;
   }
 }
 
@@ -281,37 +279,27 @@ function FindAnother({ flow }: { flow: Flow }) {
   ) : null;
 }
 
-/**
- * The link that opened the app is handled once it has landed here: `useURL`
- * keeps answering with it for as long as the app runs, and would bring this
- * invite back after it is joined or declined.
- */
-function useLaunchLinkHandled(token: string) {
-  const launchUrl = ExpoLinking.useURL();
-  useEffect(() => {
-    if (peekInviteTokenFromLink(launchUrl) === token) {
-      takeInviteTokenFromLink(launchUrl);
-    }
-  }, [launchUrl, token]);
-}
-
-/**
- * However this closes, the invite is done with, and nothing opens it again now
- * or on the next launch. Except one that someone has gone into, whose sign-in
- * may have left the app, and one kept through a sign-out to come back to
- * (#5775).
- */
-function useForgottenOnLeaving(token: string) {
-  useEffect(
-    () => () => {
-      if (
-        peekRememberedInviteToken() === token &&
-        !wentInAtInvite(token) &&
-        !inviteKeptThroughSignOut()
-      ) {
-        consumeRememberedInviteToken();
-      }
-    },
-    [token],
+/** In this chapter already: it opens, and says so when it won't. */
+function MemberStep({ flow, card }: { flow: Flow; card: InviteCardWords }) {
+  useFailureToast(flow.failure, {
+    track: "invite-flow: open failed",
+    retry: flow.open,
+  });
+  return (
+    <InviteAnswer
+      flow={flow}
+      step="member"
+      brand={false}
+      title={START_WORDS.alreadyMember(card.chapter)}
+    >
+      <Button
+        wide
+        variant="main"
+        label={START_WORDS.openChapter(card.chapter)}
+        track="invite-flow: open"
+        pending={flow.doing}
+        onPress={flow.open}
+      />
+    </InviteAnswer>
   );
 }

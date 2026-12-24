@@ -26,7 +26,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A chapter added by hand is typed one thing at a time, each going up on the wall. Its school is offered from Frapp's own list, so a council there can find it, and what was typed is kept when it isn't on that list.
 - The examples in empty fields are made up, from the TV show Greek (Kappa Tau Gamma, Cyprus-Rhodes University), never a real chapter or school (Paul, 2026-12-19).
 - Start a council is a page of the web app, so on the phone it opens the browser.
-- Sign out and Delete account are in the corner menu. They are here at all because an account with no chapter can't reach Settings ([`data-retention.md` § Where it is offered](data-retention.md#where-it-is-offered)).
+- Sign out and Delete account are in the corner menu, here, on Your chapters and on `/welcome`, because an account that isn't in the app yet can't reach Settings ([`data-retention.md` § Where it is offered](data-retention.md#where-it-is-offered)).
 - The chapter picked to start and the search are kept only while the page is, and every sign-out lets them go, because the next account on the device would found that chapter under its own name.
 - `?chapter=` starts the search with that name, through the sign-in too. The website's "Start your chapter" uses it.
 - A member here for a second chapter gets no search, because founding is for an account with no chapter.
@@ -72,12 +72,13 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Invites offered without a link go only to an address Supabase Auth has verified for the account, never one the client sends. The match is decided in the API and not by SQL `like`, because PostgREST reads `*` as a wildcard.
 - The invite card is readable with no account, because whoever holds a live link could join and see the same. A dead link still names the chapter and the sender for 30 days, without the member count or the role.
 - Signing in never joins by itself, so no crafted link can join a signed-in member to a chapter they never chose. It is always a press on Join, on the step that asks for a name, and the name is saved first because it is what the chapter reads. Someone whose name is already theirs only presses Join.
+- Someone who was signed in before they opened an invite is asked at its door whether it is the right account, by its address, because Join puts that one in the chapter. Signing out from there keeps the invite.
 - An invite is that chapter's own house: its letters, its color, and a room its people already live in. The room shows only what the invite card may (faces, a count, who sent it).
 - A locked chapter's link says the chapter isn't taking new members, not that the link has expired, because a new link wouldn't work either.
 - On a phone, an invite link leads only to the app (Paul, 2026-11-21), because a new member once went through both and signed in twice.
 - An invite is never carried through an app install by a third-party link service, because those send device data to someone else (Paul, 2026-11-19).
 - When someone joining looks like a member already there, the app asks before adding a second account. The answer names the member and never an address. Joining anyway is always possible, because two people can share a name.
-- The chapter hears that someone joined only after they finish the last step, so the notice has their real name. Finishing is one-way, because going back would announce them twice.
+- The chapter hears that someone joined only after they finish the last step, so the notice has their real name. Finishing is one-way, because going back would announce them twice. If it can't be saved they stay there with a way to try again, because the app would only send them back.
 - "Ask for a new link", which phones on a version from before the house still show, tells the caller it was sent even when the sender has left the chapter and hears nothing. This is on purpose. The house doesn't offer it.
 - Join links are `https` only, because the token is the credential.
 

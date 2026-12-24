@@ -16,12 +16,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import type { HouseView, HouseYou } from "@repo/house-scene/view";
 import {
+  OFFLINE_COPY,
   resolveChapterMark,
   START_WORDS,
+  toastLine,
   type ClientAnalyticsApp,
 } from "@repo/validation";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
@@ -79,6 +81,7 @@ export type FoundStep =
 const DOTS = 8;
 /** How many things a new chapter gets: a row each, and a tick each. */
 const GOTTEN = 3;
+const SET_UP_FAILED = "found-flow: set up failed";
 
 /** One thing the new chapter gets, said while it is being made. */
 export type FoundRow = {
@@ -344,13 +347,16 @@ export function useFoundFlow({
 
   /**
    * Whether they got a chapter while this page was open, in another tab or on
-   * another phone: that one is theirs, and this would be a second.
+   * another phone: that one is theirs, and this would be a second. Asked once:
+   * a browser asks again only when the connection is back, and until then the
+   * founder would be on a step with nothing to press.
    */
   async function hasOneNow() {
     try {
       const chapters = await queryClient.fetchQuery({
         ...accessibleChaptersQuery(client),
         staleTime: 0,
+        retry: false,
       });
       return chapters.length > 0;
     } catch {
@@ -369,12 +375,22 @@ export function useFoundFlow({
     if (making.current) return;
     making.current = true;
     setFailed(null);
-    setStep("setting-up");
-    // After a try that failed, the chapter may be this very one: the API says
-    // so, and it goes on from there.
+    record({ step: "open-chapter", outcome: "reached" });
     try {
+      // Nothing can be sent, so they are told so where they are.
+      if (!onlineManager.isOnline()) {
+        record({ step: "open-chapter", outcome: "failed", reason: "offline" });
+        say(toastLine(START_WORDS.setUpFailed, OFFLINE_COPY), SET_UP_FAILED);
+        return;
+      }
+      setStep("setting-up");
+      let cause: unknown;
+      // After a try that failed, the chapter may be this very one: the API says
+      // so, and it goes on from there.
       const [saved, hasOne] = await Promise.all([
-        named.save(),
+        named.save((caught) => {
+          cause = caught;
+        }),
         tried.current ? false : hasOneNow(),
       ]);
       if (hasOne) {
@@ -383,11 +399,12 @@ export function useFoundFlow({
         return;
       }
       if (!saved) {
+        // The name step says why, under its own name.
+        recordFailed(cause);
         setStep("name");
         return;
       }
       tried.current = true;
-      record({ step: "open-chapter", outcome: "reached" });
       let id: string | null;
       try {
         id = idOf(await onboard.mutateAsync(foundChapterBody(choice)));
@@ -418,12 +435,18 @@ export function useFoundFlow({
     }
   }
 
-  function refused(caught: unknown) {
+  function recordFailed(cause: unknown) {
+    // `offline` is from the press, and the connection may have gone since.
+    const lost = offline || !onlineManager.isOnline();
     record({
       step: "open-chapter",
       outcome: "failed",
-      reason: startFailureOf(caught, offline),
+      reason: startFailureOf(cause, lost),
     });
+  }
+
+  function refused(caught: unknown) {
+    recordFailed(caught);
     if (isAlreadyOnFrapp(caught)) {
       // Someone else started it meanwhile: on Find, its row now says so.
       holdFoundingChoice(null);
@@ -482,7 +505,7 @@ export function useFoundFlow({
   // What a toast says for as long as it is so. Only sharing waits for the link.
   const saying = ((): { failure: ActionFailure | null; track: string } => {
     if (step !== "share") {
-      return { failure: failed, track: "found-flow: set up failed" };
+      return { failure: failed, track: SET_UP_FAILED };
     }
     if (link.state === "failed") {
       return {

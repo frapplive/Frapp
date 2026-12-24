@@ -27,7 +27,10 @@ export function useHeldPhoto() {
     const photo = photoToSend(file);
     if (!photo) return;
     setPicking(true);
-    setHeld({ photo, print: await printOf(file) });
+    // Held before it is drawn: it is theirs to send from this moment.
+    setHeld({ photo, print: null });
+    const print = await printOf(file);
+    setHeld((now) => (now?.photo === photo ? { photo, print } : now));
     setPicking(false);
   }
 

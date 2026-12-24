@@ -7,6 +7,7 @@ type Read<T> = {
   data: T | undefined;
   isError: boolean;
   isFetching: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
   error: unknown;
   refetch: () => Promise<unknown>;
 };
@@ -14,6 +15,7 @@ const read = <T,>(data: T | undefined, isError = false): Read<T> => ({
   data,
   isError,
   isFetching: false,
+  fetchStatus: "idle",
   // A request that got no answer: the failure a retry can fix.
   error: isError ? { statusCode: 503, message: "down" } : null,
   refetch: vi.fn(async () => undefined),
@@ -243,7 +245,7 @@ describe("AppGate", () => {
     expect(replace).toHaveBeenCalledWith("/welcome");
   });
 
-  it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
+  it("sends a set-up member who never confirmed their real name to the name step alone (#8209)", () => {
     state.me = read({ id: "u1", name_confirmed_at: null });
     drawGate();
     expect(pageShows()).toBe(false);
@@ -276,6 +278,13 @@ describe("AppGate", () => {
     drawGate();
     expect(pageShows()).toBe(false);
     expect(replace).toHaveBeenCalledWith("/join");
+  });
+
+  it("waits for a list of none that is being read again: they may have just got one", () => {
+    state.chapters = { ...read([]), fetchStatus: "fetching" };
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("opens a member's only chapter for them, without asking", async () => {

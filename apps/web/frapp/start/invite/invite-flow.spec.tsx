@@ -85,6 +85,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateOnboarding: () => ({ mutateAsync: state.finish }),
 }));
+vi.mock("../leaving", () => ({
+  useLeaving: () => ({
+    menu: [{ label: "Sign out", onSelect: vi.fn() }],
+    dialog: null,
+  }),
+}));
+vi.mock("../gate/own-email", () => ({ useOwnEmail: () => null }));
 vi.mock("../use-start-session", () => ({
   useStartSession: () => ({ ...state.session, recheck: state.recheck }),
 }));
@@ -180,12 +187,18 @@ function card(over: Record<string, unknown> = {}) {
 
 const page = () => <InviteFlow token={TOKEN} />;
 const open = () => render(page());
+const EMAIL = "rusty@example.com";
 const here = (name: string) => screen.queryByRole("button", { name }) !== null;
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 const title = () => screen.getByRole("heading").textContent;
 const signIn = (...chapterIds: string[]) => {
-  state.session = { state: "signed-in", userId: "u-rusty", asking: false };
+  state.session = {
+    state: "signed-in",
+    userId: "u-rusty",
+    email: EMAIL,
+    asking: false,
+  };
   state.chapters = read(chapterIds.map((chapter_id) => ({ chapter_id })));
 };
 const inTheRoom = async () => {
@@ -265,6 +278,30 @@ describe("an invite on the web", () => {
     expect(ways.some(here)).toBe(false);
   });
 
+  it("says whose account would go in, and out of it with the invite kept", async () => {
+    signIn();
+    const { rerender } = open();
+    // Nothing is agreed to at this door.
+    expect(screen.queryByRole("link", { name: "Terms" })).toBeNull();
+    await press(START_WORDS.notYou(EMAIL));
+    expect(state.signOut).toHaveBeenCalledTimes(1);
+    expect(state.redeem).not.toHaveBeenCalled();
+    state.session = { state: "signed-out", userId: null, asking: false };
+    rerender(page());
+    expect(title()).toBe(TITLE);
+    expect(ways.every(here)).toBe(true);
+  });
+
+  it("has the Terms beside both buttons that join", async () => {
+    state.redeem.mockRejectedValueOnce(SAME_NAME);
+    const terms = () => screen.queryByRole("link", { name: "Terms" });
+    await inTheRoom();
+    expect(terms()).toBeVisible();
+    await press(START_WORDS.join);
+    await screen.findByRole("heading", { name: START_WORDS.maybeMember });
+    expect(terms()).toBeVisible();
+  });
+
   it("joins at Join with the name first, and opens the app", async () => {
     await inTheRoom();
     expect(state.redeem).not.toHaveBeenCalled();
@@ -275,7 +312,7 @@ describe("an invite on the web", () => {
     });
     await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
     expect(state.redeem).toHaveBeenCalledTimes(1);
-    expect(state.select).toHaveBeenCalledWith("ktg");
+    expect(state.select).toHaveBeenCalledWith("ktg", expect.anything());
     expect(state.finish).toHaveBeenCalledWith({
       has_completed_onboarding: true,
     });
@@ -332,7 +369,40 @@ describe("an invite on the web", () => {
     );
     expect(state.select).not.toHaveBeenCalled();
     await act(async () => state.toast.mock.calls[0]![0].retry());
-    await waitFor(() => expect(state.select).toHaveBeenCalledWith("ktg"));
+    await waitFor(() => expect(state.select).toHaveBeenCalledTimes(1));
+  });
+
+  it("stays on the wall while joining can't be marked as over, and says so", async () => {
+    state.finish.mockRejectedValueOnce({ statusCode: 503 });
+    await inTheRoom();
+    await press(START_WORDS.join);
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ track: "finish-step: failed" }),
+      ),
+    );
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(here(START_WORDS.menu)).toBe(true);
+    await press(START_WORDS.continue);
+    await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
+    expect(state.redeem).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a member's chapter that wouldn't open, and stays", async () => {
+    signIn("ktg");
+    state.select.mockResolvedValueOnce(false);
+    open();
+    await press(START_WORDS.openChapter(KTG));
+    await waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: START_WORDS.chapterFailed }),
+      ),
+    );
+    expect(state.replace).not.toHaveBeenCalled();
+    await act(async () => state.toast.mock.calls[0]![0].retry());
+    await waitFor(() =>
+      expect(state.replace).toHaveBeenCalledWith("/messages"),
+    );
   });
 
   it("a member opens their chapter, unless this tab's uploads are kept", async () => {
@@ -347,7 +417,7 @@ describe("an invite on the web", () => {
     await waitFor(() =>
       expect(state.replace).toHaveBeenCalledWith("/messages"),
     );
-    expect(state.select).toHaveBeenCalledWith("ktg");
+    expect(state.select).toHaveBeenCalledWith("ktg", expect.anything());
     expect(state.redeem).not.toHaveBeenCalled();
   });
 

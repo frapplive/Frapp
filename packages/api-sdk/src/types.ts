@@ -10038,7 +10038,7 @@ export interface components {
             required: boolean;
         };
         AcceptLegalTermsDto: {
-            /** @description The user ticked "I'm 17 or older and agree to the Terms of Service and Privacy Policy." Must be true. The timestamp and version are recorded server-side, never from this payload. */
+            /** @description The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload. */
             accept_terms_privacy: boolean;
         };
         WhatsNewSeenDto: {
@@ -12816,7 +12816,7 @@ export interface components {
              * @description Why the join failed, for `join-failed`.
              * @enum {string}
              */
-            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "wrong_link" | "other";
         };
         HouseMemberDto: {
             /**

@@ -23,9 +23,12 @@ import { useCurrentUser, useUpdateUser } from "./use-user";
 export function useNameStep() {
   const account = useCurrentUser();
   const me = account.data as NamedAccount | undefined;
+  const nicknames = useOwnNickname({ enabled: me !== undefined });
+  // One that fails is waited for no longer: nothing is offered from it.
+  const unsettled = nicknames.isLoading && nicknames.failureCount === 0;
   const boxes = useNameBoxes(
     me,
-    useOwnNickname({ enabled: me !== undefined }).data,
+    unsettled ? undefined : (nicknames.data ?? null),
   );
   const updateUser = useUpdateUser();
   const keepNickname = useSetOwnNickname();
@@ -48,8 +51,8 @@ export function useNameStep() {
   const unread = account.isError && !me;
   return {
     ...boxes,
-    /** Whether the account has been read. */
-    known: me !== undefined,
+    /** Whether the account has been read, and what the step asks is settled. */
+    known: me !== undefined && !unsettled,
     /** Whether the name is asked for, or already theirs. */
     asks: opened?.asks ?? true,
     ready: me !== undefined && boxes.ready,
@@ -63,7 +66,8 @@ export function useNameStep() {
       : boxes.failure,
     /** Reads the account again, when that is what failed. */
     readAgain: unread ? () => void account.refetch() : null,
-    save: () => boxes.save(updateUser.mutateAsync, keepNickname.mutateAsync),
+    save: (onFailed?: (cause: unknown) => void) =>
+      boxes.save(updateUser.mutateAsync, keepNickname.mutateAsync, onFailed),
     /** What the member funnel is told once they are in: never the name. */
     answered: (hasPhoto: boolean) =>
       onboardingProfileAnsweredProperties({
