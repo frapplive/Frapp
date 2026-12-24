@@ -280,7 +280,7 @@ labels alone (the winner wants `in-progress` on), skip that issue for this run, 
 for the next candidate of your lane walk.
 
 **0.7 — Sweep leaked claims (after your own claim is verified).** Over `in-progress` issues only;
-`in-review` is never swept.
+the weekly Board Sweep returns a stale `in-review` one.
 
 - Live claim: leave it alone.
 - A `routine-state` or `incident` issue is never reclaimed or stale-flagged, because it is never
@@ -489,7 +489,7 @@ Release every `Part of` member now, at PR open, not after the merge:
 - While the PR is open, §0.2 condition 4 keeps other sessions off the issue. Once it merges, the
   same condition lets the next slice be claimed. Nothing waits on a session being alive at merge.
 - Waiting doesn't work. Sessions stop at merge-ready and Paul merges later, so a post-merge step
-  runs in no session, and nothing sweeps `in-review`. A `Part of` parent left `in-review`, or left
+  runs in no session, and only the weekly Board Sweep looks at `in-review`. A `Part of` parent left `in-review`, or left
   under a claim that only a prose "back to Backlog" note ended, drops out of the backlog (#2663).
 
 Babysit the PR to merge-ready per [`AGENTS.md`](../../AGENTS.md) § Autonomous PR lifecycle. On merge, GitHub closes

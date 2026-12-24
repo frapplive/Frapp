@@ -207,7 +207,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | Variable | Set by | Used for |
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
-| `K_SERVICE`, `K_REVISION` | Cloud Run | Knowing it runs on Cloud Run, and labelling speed data |
+| `K_SERVICE` | Cloud Run | Knowing it runs on Cloud Run |
 
 ### apps/web (Next.js — Vercel)
 

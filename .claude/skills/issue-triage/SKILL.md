@@ -37,8 +37,8 @@ whole inbox, whoever filed it, but destroys only what agents own.
   ([`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)). One that only
   lacks an Agent brief isn't held: an absent brief reads as `depth:deep`.
 - Label writes are read-modify-write ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)).
-- Leave `in-progress` and `in-review` issues alone (claims and sweeps belong to `/next`), and
-  `routine-state` issues too (routine infrastructure, never work). Leave `incident` issues'
+- Leave `in-progress` and `in-review` issues alone (claims belong to `/next`) except for Pass B's
+  stale claims, and `routine-state` issues too (routine infrastructure, never work). Leave `incident` issues'
   labels and priority alone, since the watchdog that filed one also closes it (what agents may do
   with one: `frapp-internal/alerts/who-gets-paged.mdx`).
 - Secrets by name and presence only ([`AGENTS.md` § Credentials and secrets](../../../AGENTS.md#credentials-and-secrets)).
@@ -149,6 +149,14 @@ owner's.
   or dedup only `suggestion`-owned issues, and only with proof. Never mark a `scope:production`
   issue `stale` or raise its priority for age; those are held by owner decision (the roster's
   `scope:production` entry in routines.md). Unlike `parked` issues, they are still groomed.
+- **Stale claims:** an `in-progress` or `in-review` issue with no open pull request that names it, no
+  push to a branch that names it and no activity for 7 days goes back to the Backlog, with a comment
+  saying so and "reclaim with /next" (Paul, 2026-12-10, #7651; `/next` sweeps only
+  `in-progress`). When a merged pull request names it, check first whether the work is done: close a
+  done `suggestion`, and list a done person-filed one in the report. A pull request merged into
+  another pull request's branch hasn't reached `main`, so treat it as open.
+- **Blocked by:** where `#N` in a `Blocked by #N` line has closed, say so in a comment, or remove the
+  line from a `suggestion`-owned body.
 - **Ownership:** on human and planning issues in the Backlog, only fill an absent priority. Don't
   re-prioritize, close, or re-body them. Epic structure and an epic's body are the exception
   (the Epics bullet above), and a human-filed epic is still never closed by this routine.
