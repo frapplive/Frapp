@@ -1,4 +1,5 @@
 import { MEETING_TRANSCRIPT_COPY } from "@repo/validation";
+import { pickFailed } from "@/lib/chat/attachment-upload";
 import { errorToast } from "../ui/toast";
 import { pickMeetingTranscript } from "./transcript-file";
 
@@ -9,9 +10,9 @@ import { pickMeetingTranscript } from "./transcript-file";
  * says (the web's `useTranscriptPicker` does the same).
  */
 export async function pickTranscriptText(): Promise<string | null> {
-  const picked = await pickMeetingTranscript().catch(() => ({
+  const picked = await pickMeetingTranscript().catch((error: unknown) => ({
     ok: false as const,
-    problem: MEETING_TRANSCRIPT_COPY.unreadable,
+    problem: pickFailed(error, MEETING_TRANSCRIPT_COPY.unreadable).reason,
   }));
   if (!picked) return null;
   if (!picked.ok) {
