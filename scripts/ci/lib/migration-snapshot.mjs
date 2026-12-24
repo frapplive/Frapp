@@ -43,8 +43,8 @@ export const SNAPSHOT_WORKFLOW = ".github/workflows/migration-snapshot.yml";
  * main freshness rule.
  *
  * The main rule lives in `.github/actions/download-migration-snapshot`: the
- * snapshot must have been read after the latest finished `Deploy production` run
- * on `main`, which triggers a publish. Off `main` the download action waits for
+ * snapshot must have been read after the `deploy` job of the latest finished
+ * `Deploy production` run on `main`, and that run starts a publish. Off `main` the download action waits for
  * a lagging one (its header sets the budget), then fails the gates, naming the
  * publisher. Runs on `main` take the newest snapshot as it is.
  *

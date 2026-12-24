@@ -38,7 +38,7 @@
 //   1 — a project could not be read, or answered with an empty history;
 //       nothing is written. Consumers keep using the last good snapshot until
 //       a Deploy production run outdates it for the gates off main (the
-//       download action waits, then refuses one read before that run finished)
+//       download action waits, then refuses one read before that run deployed)
 //       or it ages out
 //   2 — the invocation itself is wrong (a project with no token, no --out,
 //       unreadable config)

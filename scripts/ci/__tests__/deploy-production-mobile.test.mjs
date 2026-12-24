@@ -29,6 +29,7 @@ import {
   workflowJobs,
   workflowSteps,
 } from "./helpers/workflow-yaml.mjs";
+import { LAST_JOB } from "../deploy-on-merge.mjs";
 import { FAILED_RESULTS } from "../lib/alert-issue.mjs";
 import { latestReleaseTag } from "../lib/release-tag.mjs";
 import { parseEasCliPin } from "../../eas.mjs";
@@ -74,7 +75,8 @@ describe("the expression reader", () => {
     assert.equal(evaluate("${{ inputs.a == 'IOS' && !inputs.b }}", ctx), true);
     assert.equal(evaluate("${{ inputs.a != 'ios' || needs.x-y.result == 'failure' }}", ctx), false);
     assert.equal(evaluate("${{ !(inputs.a == 'ios') }}", ctx), false);
-    assert.throws(() => evaluate("${{ always() }}", ctx), /not supported/);
+    assert.equal(evaluate("${{ always() && inputs.b }}", ctx), false);
+    assert.throws(() => evaluate("${{ success() }}", ctx), /not supported/);
     assert.throws(() => evaluate("${{ inputs.nope == 'x' }}", ctx), /unknown context path/);
     assert.throws(() => evaluate("${{ inputs.b == 'false' }}", ctx), /comparing boolean with string/);
     assert.equal(evaluate("${{ contains(needs.*.result, 'success') }}", ctx), true);
@@ -198,7 +200,7 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
     assert.equal(job.keys.has("secrets"), false);
     assert.deepEqual([...job.keys.get("permissions")], [["contents", "read"]]);
     const waits = workflowJobs(CALLER).filter((j) => /\bwalk\b/.test(String(j.keys.get("needs") ?? ""))).map((j) => j.jobId);
-    assert.deepEqual(waits, ["ota", "mobile-outcome"]);
+    assert.deepEqual(waits, ["ota", "mobile-outcome", "next-deploy"]);
     for (const file of ["roll-back.yml", "promote.yml", "_move-ring.yml"]) {
       const text = readFileSync(join(REPO_ROOT, ".github", "workflows", file), "utf8");
       assert.doesNotMatch(text, /mobile-emulator-proof/, `${file} moves an update that already passed its walk`);
@@ -401,29 +403,39 @@ describe("unticked, a run is what it was", () => {
   });
 });
 
-// The run stays in flight while the builds and Expo's queue take their time, and migration-snapshot.yml
-// publishes only when a Deploy production run completes. Without this job the
-// required PR migration gates would judge production against the pre-ship
-// snapshot for hours (download-migration-snapshot's header).
-describe("the migration snapshot is published as the store build starts", () => {
-  it("dispatches the publisher on main, beside the build, holding only actions: write", () => {
-    const job = jobOf(CALLED, "snapshot");
-    assert.equal(job.keys.has("needs"), false, "it must not wait for the store build");
-    assert.equal(job.if, null);
+// Deploy on merge starts this run with GITHUB_TOKEN, and nothing listens to the end of such a
+// run: on 2026-12-23 four deploys left every PR's migration gates waiting for a snapshot nobody took.
+describe("what a deploy starts itself", () => {
+  const dispatches = (id, workflow) => {
+    const job = jobOf(CALLER, id);
     assert.deepEqual([...job.keys.get("permissions")], [["actions", "write"]]);
-    const [step] = stepsOf(CALLED, "snapshot");
-    assert.equal(scriptOf(step), 'gh workflow run migration-snapshot.yml --repo "$REPO" --ref main');
-    assert.equal(step.env.get("GH_TOKEN"), "${{ github.token }}");
-    assert.match(readFileSync(join(REPO_ROOT, ".github", "workflows", "migration-snapshot.yml"), "utf8"), /^ {2}workflow_dispatch:/m);
+    const steps = stepsOf(CALLER, id);
+    assert.equal(steps.length, 1);
+    assert.equal(scriptOf(steps[0]), `gh workflow run ${workflow} --repo "$REPO" --ref main`);
+    assert.equal(steps[0].env.get("GH_TOKEN"), "${{ github.token }}");
+    assert.match(readFileSync(join(REPO_ROOT, ".github", "workflows", workflow), "utf8"), /^ {2}workflow_dispatch:/m);
+    return job;
+  };
+
+  it("the migration snapshot, right after any deploy job that ran, failed ones included", () => {
+    const job = dispatches("snapshot", "migration-snapshot.yml");
+    assert.equal(job.keys.get("needs"), "deploy");
+    for (const [result, starts] of [["success", true], ["failure", true], ["cancelled", true], ["skipped", false]]) {
+      assert.equal(evaluate(job.if, { cancelled: result === "cancelled", needs: { deploy: { result } } }), starts, result);
+    }
   });
 
-  it("gets actions: write from the call, and the jobs that run eas or open the PR don't", () => {
-    assert.deepEqual([...jobOf(CALLER, "mobile").keys.get("permissions")], [
-      ["contents", "read"],
-      ["actions", "write"],
-    ]);
-    for (const id of ["ios", "android", "record", "confirm"]) {
-      assert.deepEqual([...jobOf(CALLED, id).keys.get("permissions")], [["contents", "read"]], id);
+  it("the next merge's deploy, after every other job, whatever became of them", () => {
+    const job = dispatches("next-deploy", "deploy-on-merge.yml");
+    assert.equal(job.keys.get("name"), LAST_JOB);
+    const others = workflowJobs(CALLER).map((j) => j.jobId).filter((id) => id !== "next-deploy");
+    assert.deepEqual(String(job.keys.get("needs")).match(/[\w-]+/g).sort(), others.sort());
+    assert.equal(job.if, "${{ always() && vars.PRODUCTION_AUTO_DEPLOY == 'on' }}");
+  });
+
+  it("and neither listens for this run to end, which would start it twice after a person's deploy", () => {
+    for (const file of ["migration-snapshot.yml", "deploy-on-merge.yml"]) {
+      assert.doesNotMatch(readFileSync(join(REPO_ROOT, ".github", "workflows", file), "utf8"), /workflows: \[.*"Deploy production"/, file);
     }
   });
 });
