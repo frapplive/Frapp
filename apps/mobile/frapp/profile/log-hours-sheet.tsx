@@ -70,6 +70,7 @@ function LogHoursSheet({
       // The draft lives in `useLogHoursForm` and survives a close, so a
       // close loses nothing and asks nothing.
       changed={false}
+      busy={sending}
       commit={{
         label: WORDS.send,
         unmet: form.unmet,
