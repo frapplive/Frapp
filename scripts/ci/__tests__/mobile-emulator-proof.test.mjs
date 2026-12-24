@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
+import { logLines } from "../emulator-log-lines.mjs";
 import { bundleHash, repack } from "../emulator-repack.mjs";
 import { screenText } from "../emulator-screen-text.mjs";
 import { evaluate, stepRunScript, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
@@ -288,6 +289,37 @@ describe("emulator-screen-text (#9010)", () => {
     const run = spawnSync(process.execPath, [script, file], { encoding: "utf8" });
     assert.equal(run.status, 0);
     assert.equal(run.stdout, "Maestro read nothing of the app on screen.\n");
+  });
+});
+
+describe("emulator-log-lines", () => {
+  const log = [
+    "--------- beginning of main",
+    "12-24 06:48:53.392 W/ReactNativeJS(15061): Deprecated: prop 'getId'",
+    "12-24 06:49:01.000 I/ReactNativeJS(15061): opened general",
+    "12-24 06:49:02.000 E/MediaProvider( 1202): openFile failed: ENOENT",
+    "12-24 06:49:02.100 E/BatteryStats(  544): not ours",
+    "12-24 06:49:03.000 W/ReactNativeJS(16456): Deprecated: prop 'getId'",
+    "12-24 06:49:04.000 E/AndroidRuntime(16456): FATAL EXCEPTION: main",
+  ].join("\r\n");
+
+  it("keeps the app's console, a crash and the pids it is given, a repeat once with its count", () => {
+    assert.deepEqual(logLines(log, ["1202"]), [
+      "12-24 06:49:02.000 E/MediaProvider: openFile failed: ENOENT",
+      "12-24 06:49:03.000 W/ReactNativeJS: Deprecated: prop 'getId' (2 times)",
+      "12-24 06:49:04.000 E/AndroidRuntime: FATAL EXCEPTION: main",
+    ]);
+  });
+
+  it("starts after the lines it is told to skip, and says so when there is nothing", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "log-lines-")), "logcat.txt");
+    writeFileSync(file, log);
+    const script = join(dirname(fileURLToPath(import.meta.url)), "../emulator-log-lines.mjs");
+    const run = (...args) => spawnSync(process.execPath, [script, file, ...args], { encoding: "utf8" });
+    assert.equal(run("6", "1202").stdout, "12-24 06:49:04.000 E/AndroidRuntime: FATAL EXCEPTION: main\n");
+    const none = run("7");
+    assert.equal(none.status, 0);
+    assert.equal(none.stdout, "No warnings or errors.\n");
   });
 });
 

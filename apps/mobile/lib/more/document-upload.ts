@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import {
   byteSizeOf,
+  pickFailed,
   pickImage,
   resolveUploadable,
   safeBasename,
@@ -284,8 +285,8 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
         byteSize: size,
       },
     };
-  } catch {
-    return { status: "refused", reason: FILE_PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error, FILE_PICK_FAILED);
   }
 }
 

@@ -12,6 +12,9 @@ const putFailures = new WeakSet<object>();
  * picks failed before any request went out, and PostHog held only that photos
  * were picked.
  *
+ * The phone also records here a photo or file it lost before there was
+ * anything to send: the picker, or the re-encode, threw (#9010).
+ *
  * An upload its member stopped is not a failure. The error's message is never
  * sent: a platform's can hold a file's path.
  */

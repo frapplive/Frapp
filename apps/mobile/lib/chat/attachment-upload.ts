@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { codeOf } from "@repo/api-sdk";
 import { abortable } from "@repo/api-sdk/abort";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
@@ -499,6 +500,23 @@ const UPLOAD_FAILED = "Couldn't upload that photo. Try again in a moment.";
 const PICK_FAILED = "Couldn't add that photo. Try again in a moment.";
 
 /**
+ * A photo or file lost to a native call that threw, in the picker or while its
+ * bytes were made ready: recorded with the call's own code, since the member
+ * reads one sentence for all of them (#9010). The console line is what the
+ * emulator walk's log shows; like the record, it leaves out the error's
+ * message, which can hold a file's path.
+ */
+export function pickFailed(
+  error: unknown,
+  reason: string = PICK_FAILED,
+): { status: "refused"; reason: string } {
+  recordUploadFailure(error);
+  const name = error instanceof Error ? error.name : typeof error;
+  console.warn(`A picked file couldn't be read: ${codeOf(error) ?? name}`);
+  return { status: "refused", reason };
+}
+
+/**
  * The sentence to show for a failed request.
  *
  * `@repo/hooks` mutations throw the API's error body, a plain object carrying
@@ -647,8 +665,8 @@ async function preparePickedAsset(
             safeBasename(asset.fileName ?? asset.uri, "photo.jpg"),
           )
         : await resolveUploadable(asset, kind);
-  } catch {
-    return { status: "refused", reason: copy.type };
+  } catch (error) {
+    return pickFailed(error, copy.type);
   }
 
   // `asset.fileSize` describes what the member picked. If `resolveUploadable`
@@ -718,8 +736,8 @@ export async function pickImage(
 ): Promise<ImagePickResult> {
   try {
     return await pickImageUnguarded(options);
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -739,8 +757,8 @@ export async function takeImage(
     const launched = await launchCamera(options.cropSquare === true);
     if (launched.status !== "picked") return launched;
     return await preparePickedAsset(launched.asset, options);
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -780,8 +798,8 @@ export async function pickImages(
       return { status: "refused", reason: refused ?? options.copy.type };
     }
     return { status: "picked", images, refused };
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -1031,8 +1049,8 @@ export async function pickPhotos(
       status: "picked",
       photos: launched.assets.map((asset) => chatPhotoOf(asset)),
     };
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -1050,8 +1068,8 @@ export async function preparePickedPhoto(
 > {
   try {
     return await preparePickedAsset(photo.asset, options);
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -1077,8 +1095,8 @@ export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
     const launched = await launchCamera();
     if (launched.status !== "picked") return launched;
     return { status: "picked", photos: [chatPhotoOf(launched.asset)] };
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 

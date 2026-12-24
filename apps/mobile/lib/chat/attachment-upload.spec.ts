@@ -17,6 +17,7 @@ import {
   pickUploadAndConfirmImage,
   uploadPickedImage,
   uploadChatPhoto,
+  prepareChatPhoto,
   uploadChatPick,
   type RequestUploadUrls,
   safeBasename,
@@ -989,6 +990,49 @@ describe("pickChatPhotos", () => {
     picker.launchImageLibraryAsync.mockRejectedValue(new Error("busy"));
     const result = await pickChatPhotos();
     expect(result.status).toBe("refused");
+  });
+
+  it("records why the picker threw, by the platform's own code (#9010)", async () => {
+    grantedLibrary();
+    vi.mocked(captureUiEvent).mockClear();
+    picker.launchImageLibraryAsync.mockRejectedValue(
+      Object.assign(
+        new Error("Failed to write a file 'file:///cache/a.jpeg'"),
+        {
+          code: "ERR_FAILED_TO_WRITE_FILE",
+        },
+      ),
+    );
+
+    await pickChatPhotos();
+
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
+      [
+        "upload-failed",
+        { kind: "error", status: "none", code: "ERR_FAILED_TO_WRITE_FILE" },
+      ],
+    ]);
+  });
+
+  it("records a photo whose re-encode threw (#9010)", async () => {
+    grantedLibrary();
+    picked({ uri: "file:///a.jpg", fileName: "a.jpg", mimeType: "image/jpeg" });
+    const result = await pickChatPhotos();
+    if (result.status !== "picked") throw new Error(result.status);
+    vi.mocked(captureUiEvent).mockClear();
+    manipulator.manipulate.mockImplementationOnce(() => {
+      throw Object.assign(new Error("gone"), { code: "ERR_IMAGE_LOADING" });
+    });
+
+    const prepared = await prepareChatPhoto(result.photos[0]!);
+
+    expect(prepared).toMatchObject({ status: "refused" });
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
+      [
+        "upload-failed",
+        { kind: "error", status: "none", code: "ERR_IMAGE_LOADING" },
+      ],
+    ]);
   });
 });
 
