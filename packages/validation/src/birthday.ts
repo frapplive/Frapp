@@ -25,6 +25,21 @@ export function parseBirthdayVisibility(value: unknown): BirthdayVisibility {
 export const BIRTH_YEAR_MIN = 1900;
 export const BIRTH_YEAR_MAX = 2100;
 
+export const BIRTHDAY_MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
 function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
 }
