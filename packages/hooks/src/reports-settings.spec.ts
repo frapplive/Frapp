@@ -75,6 +75,16 @@ describe("Chapter › Reports and data (3F10, #7452)", () => {
         { user_id: "u1", display_name: "Alex Kim", email: "alex@example.com" },
       ] as never),
     ).toEqual([{ value: "u1", label: "Alex Kim (alex@example.com)" }]);
+    // Apple's hidden address says nothing to the officer reading it (#8922).
+    expect(
+      reportMemberOptions([
+        {
+          user_id: "u1",
+          display_name: "Alex Kim",
+          email: "x1@privaterelay.appleid.com",
+        },
+      ] as never),
+    ).toEqual([{ value: "u1", label: "Alex Kim" }]);
   });
 
   it("copies rows for a sheet with formulas made inert", () => {

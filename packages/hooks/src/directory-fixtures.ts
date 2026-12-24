@@ -19,6 +19,7 @@ export function directoryRowFixture(
     name,
     line: null,
     columns: { office: null, className: null, year: null },
+    emailLocked: false,
     missingBase: false,
     lineReady: true,
     pending: false,
@@ -88,6 +89,7 @@ export function directoryFixture(
       giveRole: false,
       order: false,
       seesPhoneReach: false,
+      copyEmails: false,
     },
     order: {
       can: false,
@@ -115,6 +117,7 @@ export function directoryFixture(
     showRole,
     shown: rows.length,
     total: rows.length,
+    emails: { text: "", count: 0, hidden: 0, missing: 0, coming: false },
     rows,
     offices: [],
     classSections: [],

@@ -7,6 +7,7 @@ import { RbacService } from './rbac.service';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedMessages, type MaskedChatMessage } from './chat-block-mask';
 import { filterVisibleEvents } from './event-role-targeting';
+import { memberEmail } from '#domain/utils/member-email';
 import { SEARCH_QUERY_MAX_LENGTH } from '#domain/constants/field-limits';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { BackworkResource } from '#domain/entities/backwork.entity';
@@ -24,7 +25,10 @@ import {
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /** A member search hit; the shape is the repository's. */
-export type SearchMemberResult = SearchMemberHit;
+export type SearchMemberResult = Omit<
+  SearchMemberHit,
+  'alumni_email' | 'role_ids'
+>;
 
 export interface SearchResult {
   backwork: BackworkResource[];
@@ -390,13 +394,24 @@ export class SearchService {
 
   /**
    * Member hits in the chapter. The match is on display name only, so this
-   * path can never become an address lookup (see the repository).
+   * path can never become an address lookup (see the repository). An alumnus
+   * comes with the email their chapter sees, as in the Directory (#8922).
    */
   private async searchMembers(
     chapterId: string,
     query: string,
   ): Promise<SearchMemberResult[]> {
-    return this.repo.searchMembers(chapterId, query, SEARCH_LIMIT);
+    const [hits, alumniRoleId] = await Promise.all([
+      this.repo.searchMembers(chapterId, query, SEARCH_LIMIT),
+      this.rbacService.getAlumniRoleId(chapterId),
+    ]);
+    return hits.map(({ alumni_email, role_ids, email, ...hit }) => ({
+      ...hit,
+      email: memberEmail(
+        { email, alumni_email },
+        alumniRoleId !== null && role_ids.includes(alumniRoleId),
+      ),
+    }));
   }
 
   /**

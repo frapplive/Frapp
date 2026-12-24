@@ -8,6 +8,7 @@ import {
 } from "@repo/hooks/filter-rows";
 import { FILTER_CHIP_WORDS } from "@repo/validation";
 import { Chip } from "./chip";
+import { Field } from "./field";
 import { Picker } from "./picker";
 import { LinkButton } from "./section-header";
 
@@ -17,8 +18,9 @@ import { LinkButton } from "./section-header";
  * `@repo/hooks/filter-rows`, built once per screen for web and the phone.
  *
  * `FilterRowsBody` is what the header's `FilterButton` opens: a row per
- * filter, its name then a `Picker` of its options (a search line past eight).
- * A pick is the commit, as every picker is.
+ * filter, its name then a `Picker` of its options (a search line past eight),
+ * or two side by side for a range's From and To. A pick is the commit, as
+ * every picker is.
  *
  * `ActiveFilterChips` is the line under the header while a filter is on: one
  * picked chip per filter, saying its row and its value, whose X puts it back
@@ -36,23 +38,50 @@ export function FilterRowsBody({ filters }: { filters: readonly FilterRow[] }) {
 }
 
 function FilterRowLine({ filter }: { filter: FilterRow }) {
+  if (filter.ends) {
+    return (
+      <div
+        role="group"
+        aria-label={filter.label}
+        className="fr:flex fr:flex-col fr:gap-2 fr:border-b fr:border-line fr:pb-3"
+      >
+        <span className="fr:text-label fr:text-text-muted">{filter.label}</span>
+        <div className="fr:grid fr:grid-cols-2 fr:gap-2.5">
+          {filter.ends.map((end) => (
+            <Field key={end.key} label={end.label}>
+              <FilterPicker
+                filter={end}
+                label={`${filter.label}, ${end.label}`}
+              />
+            </Field>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
       <span className="fr:text-label fr:text-text-muted">{filter.label}</span>
-      <Picker
-        label={filter.label}
-        value={filter.value}
-        onChange={filter.onChange}
-        options={filter.options.map((option) => ({
-          value: option.value,
-          label: option.label,
-        }))}
-        says={(option) =>
-          filter.options.find((o) => o.value === option.value)?.short ??
-          option.label
-        }
-      />
+      <FilterPicker filter={filter} label={filter.label} />
     </div>
+  );
+}
+
+function FilterPicker({ filter, label }: { filter: FilterRow; label: string }) {
+  return (
+    <Picker
+      label={label}
+      value={filter.value}
+      onChange={filter.onChange}
+      options={filter.options.map((option) => ({
+        value: option.value,
+        label: option.label,
+      }))}
+      says={(option) =>
+        filter.options.find((o) => o.value === option.value)?.short ??
+        option.label
+      }
+    />
   );
 }
 
@@ -77,10 +106,14 @@ export function ActiveFilterChips({
             onRemove={() => filter.onChange(filter.anyValue)}
             removeLabel={FILTER_CHIP_WORDS.remove(filter.label, value)}
           >
-            <span className="fr:font-regular fr:text-text-muted">
-              {filter.label}
-            </span>
-            {value}
+            {filter.chip ?? (
+              <>
+                <span className="fr:font-regular fr:text-text-muted">
+                  {filter.label}
+                </span>
+                {value}
+              </>
+            )}
           </Chip>
         );
       })}

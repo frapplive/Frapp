@@ -300,12 +300,12 @@ try {
     begin;
     insert into chapters (id, name, university)
       values ('ad1e7e00-0000-4000-8000-000000000002', 'Coverage', 'RPI');
-    insert into users (id, supabase_auth_id, email, display_name, first_name, last_name, avatar_url,
+    insert into users (id, supabase_auth_id, email, alumni_email, display_name, first_name, last_name, avatar_url,
                        bio, graduation_year, current_city, current_company, major, pronouns, phone,
                        birthday_month, birthday_day, birthday_year, birthday_visibility,
                        active_chapter_id, legal_accepted_at, legal_policy_version,
                        whats_new_seen_version, front_door_seen_at, name_confirmed_at)
-      values ('${U}', gen_random_uuid(), 'coverage@example.com', 'Cover Age', 'Cover', 'Age', 'a.jpg',
+      values ('${U}', gen_random_uuid(), 'coverage@example.com', 'later@example.com', 'Cover Age', 'Cover', 'Age', 'a.jpg',
               'bio', 2027, 'Troy', 'Acme', 'Physics', 'they/them', '+15185550100',
               3, 4, 2005, 'chapter',
               'ad1e7e00-0000-4000-8000-000000000002', now(), '1', '0.1.0', now(), now());
