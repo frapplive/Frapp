@@ -66,7 +66,7 @@ export const BACKWORK_WORDS = {
   noFiles: "No backwork yet",
   /** Who may upload is told what goes here; anyone else, who puts it here. */
   noFilesUploader:
-    "Old exams, quizzes, notes and keys go here, so the chapter can study from them.",
+    "Old exams, quizzes, notes and keys go here.",
   noFilesMember: "Members who upload put old exams, quizzes and notes here.",
   noMatch: "No files match",
   clearAll: "Clear search and filters",
@@ -96,8 +96,6 @@ export const BACKWORK_WORDS = {
    */
   cleanUp: "Clean up courses, professors and departments",
   cleanUpTitle: "Clean up",
-  cleanUpLine:
-    "Rename or delete course names, and rename, merge or delete the departments and professors uploads made. A department or professor a file still uses can only be merged into another.",
   backToBackwork: "Backwork",
   courses: "Courses",
   departments: "Departments",
@@ -167,7 +165,6 @@ export const BACKWORK_WORDS = {
   /** An admin's rename and merge (§ Taxonomy Admin). */
   renameProfessor: (name: string) => `Rename ${name}`,
   nameDepartment: (code: string) => `Name the ${code} department`,
-  renameLine: "Every file filed under it shows the new name.",
   fullName: "Full name",
   name: "Name",
   departmentHint: "Computer Science",
@@ -176,7 +173,7 @@ export const BACKWORK_WORDS = {
   cantRename: "Couldn't rename it",
   mergeTitle: (label: string) => `Merge ${label}`,
   mergeLine:
-    "Every file filed under it moves to the one you pick, then it's deleted. This can't be undone.",
+    "Its files move to the one you pick. This can't be undone.",
   mergeInto: "Merge into",
   mergeIntoHint: "Pick one",
   merge: "Merge",

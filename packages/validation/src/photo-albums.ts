@@ -116,7 +116,7 @@ export function deleteAlbumConfirm(title: string): {
 } {
   return {
     title: `Delete ${title}?`,
-    body: "Photos uploaded to it are deleted too. Photos from chat stay in chat.",
+    body: "Photos uploaded to it are deleted too.",
     action: "Delete album",
   };
 }
@@ -129,9 +129,7 @@ export function removeAlbumPhotoConfirm(fromChat: boolean): {
 } {
   return {
     title: "Remove this photo?",
-    body: fromChat
-      ? "It stays in chat."
-      : "It was uploaded to this album, so it's deleted.",
+    body: fromChat ? "It stays in chat." : "This deletes the photo.",
     action: "Remove",
   };
 }

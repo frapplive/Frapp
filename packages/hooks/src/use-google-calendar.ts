@@ -78,20 +78,11 @@ export const GOOGLE_CALENDAR_RETURN_COPY: Record<
   failed: GOOGLE_CALENDAR_SIGN_IN_COPY.failed,
 };
 
-/** The Disconnect confirm, naming the account when it's known. */
-export function googleCalendarDisconnectCopy(
-  account: string | null | undefined,
-): {
-  title: string;
-  description: string;
-} {
-  return {
-    title: "Disconnect Google Calendar?",
-    description: `Frapp's calendar is removed from ${
-      account ? `your Google account (${account})` : "your Google account"
-    }. Your other calendars aren't touched.`,
-  };
-}
+/** The Disconnect confirm. */
+export const GOOGLE_CALENDAR_DISCONNECT_COPY = {
+  title: "Disconnect Google Calendar?",
+  description: "Your other calendars aren't touched.",
+} as const;
 
 /** The read useGoogleCalendarStatus makes, for a screen that loads it ahead (#7605). */
 export function googleCalendarStatusQuery(
