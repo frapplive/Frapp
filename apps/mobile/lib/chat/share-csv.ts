@@ -1,7 +1,6 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { exportFileName, rowsToCsv } from "@repo/formatting";
-import { openShareSheet } from "@/lib/system-screens";
 
 /**
  * Hands rows to the system share sheet as a `.csv` file (#3926 step 4): the
@@ -43,7 +42,7 @@ export async function shareCsv(
     );
     file.create({ intermediates: true });
     file.write(rowsToCsv(rows));
-    await openShareSheet(file.uri, {
+    await Sharing.shareAsync(file.uri, {
       dialogTitle,
       mimeType: "text/csv",
       UTI: "public.comma-separated-values-text",

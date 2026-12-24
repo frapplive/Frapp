@@ -2,11 +2,11 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { useGlobalSearchParams, usePathname, useSegments } from "expo-router";
 import { setApiReadListener } from "@repo/api-sdk";
-import { nextFrame } from "@/lib/next-frame";
 import {
   contentAway,
   contentCovered,
   contentUncovered,
+  nextFrame,
   phoneMoveTimer,
   useContentReady,
 } from "../ui/content-ready";

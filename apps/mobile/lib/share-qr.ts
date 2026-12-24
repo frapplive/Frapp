@@ -1,7 +1,6 @@
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { exportFileName } from "@repo/formatting";
-import { openShareSheet } from "@/lib/system-screens";
 
 /** What `react-native-qrcode-svg`'s `getRef` hands back. */
 export interface QrDrawing {
@@ -37,7 +36,7 @@ export async function shareQrPicture(
     );
     file.create({ intermediates: true });
     file.write(base64.replace(/\s/g, ""), { encoding: "base64" });
-    await openShareSheet(file.uri, {
+    await Sharing.shareAsync(file.uri, {
       dialogTitle: name,
       mimeType: "image/png",
       UTI: "public.png",
