@@ -34,6 +34,9 @@ export function picture(parts: Parts): void {
   }
   shade(parts, inside);
 
+  // No darker at its edges than in its middle once the light of the house fills it.
+  const { flood: lights } = state;
+  const filled = lights && lights * span(stage.scaleAt(0) / stage.unit, 4, 14);
   const edges = ctx.createRadialGradient(
     stage.centre,
     height * 0.4,
@@ -43,7 +46,7 @@ export function picture(parts: Parts): void {
     height * 0.72,
   );
   edges.addColorStop(0, "rgba(8,4,16,0)");
-  edges.addColorStop(1, "rgba(8,4,16,.5)");
+  edges.addColorStop(1, fade("#080410", 0.5 * (1 - filled)));
   ctx.fillStyle = edges;
   ctx.fillRect(0, 0, width, height);
 

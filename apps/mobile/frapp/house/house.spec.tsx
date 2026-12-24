@@ -28,7 +28,10 @@ const report = vi.hoisted(() => ({
   reportHousePace: vi.fn(),
 }));
 vi.mock("./house-report", () => report);
-vi.mock("./house-still", () => ({ houseStill: () => 1 }));
+vi.mock("./house-still", async (actual) => ({
+  ...(await actual<object>()),
+  houseStill: () => 1,
+}));
 
 import * as router from "expo-router";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";

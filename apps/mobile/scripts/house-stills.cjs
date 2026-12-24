@@ -15,17 +15,19 @@ const { FRAPP_HOUSE } = require("@repo/house-scene/view");
 const MOBILE = join(__dirname, "..");
 /** A middling phone. Others show it cropped. */
 const PHONE = { width: 402, height: 874 };
+/** What the words take of it at the foot. `frapp/house/house-still.ts` has the same. */
+const WORDS = 320;
 const STILLS = [
-  { file: "house-street.webp", view: FRAPP_HOUSE, bottom: 320 },
+  { file: "house-street.webp", view: FRAPP_HOUSE, bottom: WORDS },
   {
     file: "house-room.webp",
     view: { ...FRAPP_HOUSE, place: "room", light: 0.25 },
-    bottom: 320,
+    bottom: WORDS,
   },
   {
     file: "house-council.webp",
     view: { ...FRAPP_HOUSE, place: "room", room: "council", light: 0.2 },
-    bottom: 320,
+    bottom: WORDS,
   },
 ];
 
@@ -84,6 +86,9 @@ async function drawAll() {
   );
 }
 
-module.exports = { stamp };
+module.exports = {
+  stamp,
+  still: { wide: PHONE.width, high: PHONE.height, words: WORDS },
+};
 
 if (require.main === module) void drawAll();

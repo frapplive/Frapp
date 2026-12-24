@@ -26,7 +26,7 @@ export function furniture(parts: Parts): void {
   if (state.rug > 0.01) rug(parts);
   // Up close to the wall they would be a chair's back and half a lampshade: they are moved aside.
   const aside = 1 - ease.soft(state.close?.at ?? 0);
-  if (state.lamp * aside > 0.01) lamp(parts, 226, state.lamp * aside);
+  if (state.lamp * aside > 0.01) lamp(parts, 226, aside);
   hang(parts, "council", state.council, (name) =>
     councilFlag(parts, name, aside),
   );
@@ -70,11 +70,13 @@ function rug({ stage, state }: Parts): void {
 }
 
 /** On a small table, below the pictures and beside the fire. */
-function lamp({ stage, state }: Parts, x: number, there: number): void {
+/** It comes up where it stands: from the side it would go through the armchair. */
+function lamp({ stage, state }: Parts, x: number, aside: number): void {
   const { ctx } = stage;
   const { light } = state;
   stage.plane(282, () => {
-    ctx.translate((1 - ease.out(there)) * 110, 0);
+    ctx.globalAlpha *= clamp(state.lamp * 2.5);
+    ctx.translate((1 - ease.out(aside)) * 110, (1 - ease.out(state.lamp)) * 12);
     sheet(stage, box(x - 6, 201, 1.8, 21), POLE, 0.6);
     sheet(stage, box(x + 4.2, 201, 1.8, 21), POLE, 0.6);
     sheet(stage, box(x - 9, 198.5, 18, 3.2, 1), "#5a3a45", 1, 0.2);

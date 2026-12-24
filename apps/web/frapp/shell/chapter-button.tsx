@@ -30,10 +30,12 @@ import { START_COUNCIL_PATH } from "../routes";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
 
-const CHAPTER_NAME_CLASS = "fr:truncate fr:text-body-large fr:font-semibold";
+/** On a second line when it doesn't fit on one: most organizations' names don't. */
+const CHAPTER_NAME_CLASS =
+  "fr:line-clamp-2 fr:text-left fr:text-body-large fr:font-semibold fr:wrap-anywhere";
 
 const CHAPTER_BUTTON_CLASS =
-  "fr:-ml-1 fr:flex fr:h-control fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:py-0 fr:pr-2.5 fr:pl-1 fr:text-text fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
+  "fr:-ml-1 fr:flex fr:min-h-control fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:py-0 fr:pr-2.5 fr:pl-1 fr:text-text fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
 
 /** A chapter the member is in, as the menu lists it. */
 type OtherChapter = { id: string; name: string; university: string | null };
