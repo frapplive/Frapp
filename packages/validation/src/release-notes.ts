@@ -91,6 +91,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Billing says what your chapter pays and when, and lets it add a card or pay by the year.",
       "Record a meeting from your browser, and take notes while it records.",
     ],
+    phone: [
+      "On iPhone, a Frapp link you tap in a text or an email opens the app.",
+    ],
   },
   {
     date: "2026-12-22",
