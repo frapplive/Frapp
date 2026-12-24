@@ -59,8 +59,8 @@ export class SceneState {
   /** A member signing back in: 0 to 1 toward the door, then into its light. */
   dash = 0;
   flood = 0;
-  /** 1 while the scene is changed behind a blank sheet. */
-  veil = 0;
+  /** How much there still is of the last picture (`Stage.before`), over this one. */
+  before = 0;
   /** The rattle of a door that stays shut, dying away. */
   knock = 0;
   /** The six lights over the door: how far up, and how many are lit. */

@@ -2,21 +2,25 @@
 
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
+import { pushAddressHref } from "@/lib/address/address";
 import { PLACE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack, useSettleHere } from "../shell/place-address";
 import { CALENDAR_POSTING_PARAM } from "../tasks/task-paths";
 import { scrollWithin } from "../ui/scroll-within";
 import { isTextEntry } from "../ui/text-entry";
+import { useCalendarMoves } from "./calendar-moves";
 
 /**
  * A task or an event open beside Calendar's list, one at a time, as Linear,
@@ -141,6 +145,30 @@ function itemOfLink(link: Element): PanelItem | null {
   return posting ? { kind: "posting", id: posting } : null;
 }
 
+/**
+ * Opens what a pressed link in Calendar's list, or in a day's pane, names:
+ * in place, marked as opened over what is showing, so closing it goes Back
+ * and the browser's Back doesn't open it again (#8673). For the list's
+ * `onClickCapture`: a link the member opens in a new tab, or one that leads
+ * out of Calendar, is left to itself.
+ */
+export function openFromList(event: ReactMouseEvent<HTMLElement>): void {
+  if (event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link =
+    event.target instanceof Element
+      ? event.target.closest<HTMLAnchorElement>("a[href]")
+      : null;
+  if (!link || window.location.pathname !== PLACE_PATHS.calendar) return;
+  const to = new URL(link.href, window.location.href);
+  if (to.origin !== window.location.origin) return;
+  if (to.pathname !== PLACE_PATHS.calendar) return;
+  if (!itemOfLink(link) && !validDayParam(to.searchParams.get(P.day))) return;
+  // The link's own handler leaves a prevented press alone.
+  event.preventDefault();
+  pushAddressHref(to.pathname + to.search);
+}
+
 /** The list's row links, top to bottom as drawn. */
 function listLinks(): HTMLElement[] {
   const kinds = [P.task, P.event, P.council, CALENDAR_POSTING_PARAM];
@@ -205,7 +233,7 @@ export function CalendarPanelHost({
   keys?: boolean;
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const go = useCalendarMoves();
   const params = useSearchParams();
   // Read as the key is pressed: where the panel closes to changes while it
   // is open, with the same address, once the list beside it is used.
@@ -251,18 +279,19 @@ export function CalendarPanelHost({
       event.preventDefault();
       settle();
       // A step replaces the address, so Back leaves the panel in one press.
-      router.replace(panelAddress(params, next));
+      go.step(panelAddress(params, next));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // `openKey` stands for `open`, which is a new object each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openKey, keys, router, params]);
+  }, [openKey, keys, go, params]);
 
   // The open row stays in sight as Up and Down move through the list; on
-  // close, focus goes back to the row it was opened from when it fell off.
+  // close, focus goes to the row last open when it fell off, ahead of what
+  // opened the panel (`useFocusBack`).
   const lastOpen = useRef<PanelItem | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       scrollWithin(rowOf(open));
     } else if (lastOpen.current) {
@@ -315,7 +344,7 @@ export function useDayPanelHref(): (day: string) => string {
  */
 export function usePanelDayBack():
   { to: string; onBack: () => void } | undefined {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const params = useSearchParams();
   const day = validDayParam(params.get(P.day));
   if (!day) return undefined;
@@ -325,7 +354,7 @@ export function usePanelDayBack():
     }) ?? day;
   return {
     to: weekday,
-    onBack: () => router.push(panelAddress(params, null)),
+    onBack: () => close(panelAddress(params, null)),
   };
 }
 
@@ -404,10 +433,10 @@ export function usePanelBack(home?: () => string): {
   to: string;
   onBack: () => void;
 } {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const params = useSearchParams();
   return useRecordBack({
     to: shellPage(PLACE_PATHS.calendar).title,
-    onBack: () => router.push(home ? home() : panelAddress(params, null)),
+    onBack: () => close(home ? home() : panelAddress(params, null)),
   });
 }

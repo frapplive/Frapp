@@ -31,11 +31,12 @@ import { SupabaseMemberRepository } from '../../infrastructure/supabase/reposito
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
 import { SupabaseRoleTierRepository } from '../../infrastructure/supabase/repositories/supabase-role-tier.repository';
 import { ActivationModule } from '../activation/activation.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
 
 @Module({
-  imports: [ActivationModule],
+  imports: [ActivationModule, AnalyticsModule],
   controllers: [
     ChapterConfigController,
     CustomRoleController,

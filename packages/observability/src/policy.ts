@@ -76,10 +76,3 @@ export function pickSentryErrorCorrelatedProperties(
   }
   return sanitized;
 }
-
-/**
- * Default sample rate for sanitized PostHog logs (request log,
- * `security_event`, `push_delivery`). Override with `POSTHOG_LOGS_SAMPLE_RATE`.
- * This is not a pipe from Render stdout.
- */
-export const DEFAULT_POSTHOG_LOGS_SAMPLE_RATE = 1;

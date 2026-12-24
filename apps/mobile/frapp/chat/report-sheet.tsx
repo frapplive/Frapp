@@ -1,9 +1,10 @@
 import { messageReportProblem } from "@repo/hooks/moderation-forms";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
+  REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
   REPORT_REASON_NEEDED,
@@ -14,13 +15,18 @@ import {
 } from "@repo/chat-core/report-copy";
 import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
-import { color, size, space, text } from "../theme";
-import { TextArea } from "../ui/field";
+import { color, space, text } from "../theme";
+import { Field, TextArea } from "../ui/field";
+import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
 import { errorToast, toast, toastLine } from "../ui/toast";
 
 type ReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
+
+const REASONS = REPORT_REASON_OPTIONS.map(({ reason, label }) => ({
+  value: reason,
+  label,
+}));
 
 /**
  * Report a message on the phone (#6978), web's `ReportDialog` as a sheet
@@ -112,32 +118,20 @@ export function ReportForm({
     >
       <View style={styles.body}>
         <Text style={styles.prompt}>{REPORT_FORM_PROMPT}</Text>
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={REPORT_FORM_PROMPT}
-        >
-          {REPORT_REASON_OPTIONS.map((option) => {
-            const chosen = option.reason === reason;
-            return (
-              <Pressable
-                key={option.reason}
-                accessibilityRole="radio"
-                accessibilityLabel={option.label}
-                accessibilityState={{ checked: chosen }}
-                onPress={() => setReason(option.reason)}
-                style={({ pressed }) => [styles.reason, pressed && styles.held]}
-              >
-                <Text style={styles.reasonLabel}>{option.label}</Text>
-                {chosen ? <Symbol name="check" size="small" /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
-        <TextArea
-          value={details}
-          maxLength={REPORT_DETAILS_MAX_LENGTH}
-          onChangeText={setDetails}
+        <PickerList
+          inline
+          label={REPORT_FORM_PROMPT}
+          value={reason}
+          options={REASONS}
+          onPick={setReason}
         />
+        <Field label={REPORT_DETAILS_LABEL}>
+          <TextArea
+            value={details}
+            maxLength={REPORT_DETAILS_MAX_LENGTH}
+            onChangeText={setDetails}
+          />
+        </Field>
       </View>
     </Sheet>
   );
@@ -146,12 +140,4 @@ export function ReportForm({
 const styles = StyleSheet.create({
   body: { gap: space[3], paddingBottom: space[2] },
   prompt: { ...text("body", "semibold"), color: color.text },
-  reason: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.controlLarge,
-  },
-  held: { backgroundColor: color.fillActive },
-  reasonLabel: { flex: 1, ...text("body"), color: color.text },
 });

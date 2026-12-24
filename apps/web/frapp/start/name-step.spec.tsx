@@ -124,6 +124,15 @@ describe("who you are", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it("counts Enter in the last name as leaving it, so what is wrong with it shows", async () => {
+    draw({ named: { ready: false } });
+    await userEvent.type(box(REAL_NAME_COPY.lastLabel), "7");
+    expect(leaveBox).not.toHaveBeenCalledWith("last");
+    await userEvent.keyboard("{Enter}");
+    expect(leaveBox).toHaveBeenCalledWith("last");
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(said.view?.you).toEqual({

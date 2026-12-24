@@ -33,16 +33,6 @@ export const setAppleAuthLoaderForTests = appleAuth.setLoaderForTests;
 
 const loadAppleAuth = appleAuth.load;
 
-export async function isNativeAppleAuthAvailable(): Promise<boolean> {
-  const apple = loadAppleAuth();
-  if (!apple) return false;
-  try {
-    return await apple.isAvailableAsync();
-  } catch {
-    return false;
-  }
-}
-
 export type NativeAppleResult = "completed" | "cancelled" | "unavailable";
 
 /**

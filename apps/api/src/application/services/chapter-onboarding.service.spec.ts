@@ -86,7 +86,7 @@ import {
 import { ChapterService, type TenantSeed } from './chapter.service';
 import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
-import { SchoolService } from './school.service';
+import { SchoolService } from './affiliation/school.service';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,

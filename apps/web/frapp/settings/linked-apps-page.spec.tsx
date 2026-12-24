@@ -23,6 +23,7 @@ const calendar = vi.hoisted(() => ({
   apps: null,
   want: vi.fn(),
   copy: vi.fn(),
+  copyShown: null as "copied" | "failed" | null,
   reset: vi.fn(),
   resetting: false,
 }));

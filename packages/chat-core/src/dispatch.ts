@@ -907,7 +907,11 @@ async function dispatchTask(
   channelId: string,
   resolveMember: ResolveMember | undefined,
 ): Promise<DispatchResult> {
-  const parsed = parseTaskArgs(args);
+  const parsed = parseTaskArgs(
+    args,
+    undefined,
+    (name) => !!resolveMember?.(name),
+  );
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
   const resolved = requireMember(resolveMember, parsed.value.assigneeToken);

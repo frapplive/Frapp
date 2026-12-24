@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accessHoldFor, endAccessHold } from "./access-hold";
+import { accessHold, accessHoldFor, endAccessHold } from "./access-hold";
 import type { AppGateVerdict } from "./app-gate";
 import { KEPT_RETRY_MS, useKeptGate } from "./kept-gate";
 
@@ -29,7 +29,7 @@ const gate = (first: Ask) =>
       }),
     { initialProps: first },
   );
-const held = () => accessHoldFor("/v1/channels");
+const held = () => accessHold();
 
 /** Drawing from the saved copy while the check is out (#8691), both apps. */
 describe("useKeptGate", () => {
@@ -86,6 +86,29 @@ describe("useKeptGate", () => {
     expect(result.current).toBe(true);
     expect(held()).not.toBeNull();
   });
+
+  // The chat a tapped notification opens is sent before the check answers
+  // (#8982), so its answer waits even where no copy is drawn.
+  it.each([
+    ["open", true],
+    ["no-access", false],
+    ["no-chapter", false],
+  ] as const)(
+    "holds a tapped chat's answer with nothing drawn, and hands it over only when it opens: %s",
+    async (verdict, opens) => {
+      const { rerender } = gate({ verdict: "hold", mayDraw: false });
+      const answer = accessHoldFor("/v1/channels/{id}/open")!.answer();
+      expect(answer).not.toBeNull();
+      expect(held()).toBeNull();
+      // A check that failed hasn't answered.
+      rerender({ verdict: "failed", mayDraw: false });
+      rerender({ verdict: "hold", mayDraw: false });
+      rerender({ verdict, mayDraw: false });
+      if (opens) await expect(answer).resolves.toBeUndefined();
+      else await expect(answer).rejects.toMatchObject({ name: "AbortError" });
+      expect(accessHoldFor("/v1/channels/{id}/open")!.answer()).toBeNull();
+    },
+  );
 
   it("neither draws for an officer viewing as a role nor records their answer", () => {
     const { result, rerender } = gate({

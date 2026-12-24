@@ -121,11 +121,11 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
   return (
     <Aside>
       <View style={styles.pair}>
-        {children[0]}
+        <View style={styles.way}>{children[0]}</View>
         {/* Out of sight, not gone: its room is what the line is measured with. */}
         <View style={[styles.hairline, stacked && styles.hairlineAway]} />
         <View
-          style={styles.second}
+          style={styles.way}
           onLayout={({ nativeEvent }) => setStacked(nativeEvent.layout.y > 0)}
         >
           {children[1]}
@@ -136,24 +136,17 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
 }
 
 /**
- * What was refused, under the field it was typed in, and said to a screen
- * reader. Its line is there before it says anything, in the space a button
- * keeps from its field, so nothing moves as it comes and goes (#8311).
+ * What was refused, under the code it is about, and said to a screen reader. A
+ * labelled field says it in its label's place (`Field`'s `wrong`). Its line is
+ * there before it says anything, so nothing moves as it comes and goes (#8311).
  */
-export function Refused({
-  apart = false,
-  children,
-}: {
-  /** Quiet words come next and not a button, whose space it would be in. */
-  apart?: boolean;
-  children: string | null;
-}) {
+export function Refused({ children }: { children: string | null }) {
   useSays(children);
   return (
     <Text
       accessible={children !== null}
       importantForAccessibility={children === null ? "no" : "auto"}
-      style={[styles.refused, apart && styles.apart]}
+      style={styles.refused}
     >
       {children ?? BLANK}
     </Text>
@@ -238,15 +231,13 @@ const styles = StyleSheet.create({
     backgroundColor: color.lineStrong,
   },
   hairlineAway: { backgroundColor: color.clear },
-  second: { maxWidth: "100%" },
+  way: { maxWidth: "100%" },
   refused: {
     ...text("meta"),
-    marginTop: -space[3],
-    marginBottom: -space[3.5],
+    marginVertical: -space[1],
     color: color.bad,
     textAlign: "center",
   },
-  apart: { marginTop: -space[1], marginBottom: -space[1] },
   terms: {
     ...text("small"),
     maxWidth: size.pickerList,

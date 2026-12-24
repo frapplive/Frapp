@@ -3,8 +3,8 @@ type Env = Record<string, unknown>;
 const TEAM_EMAILS = 'FRAPP_TEAM_EMAILS';
 const EMAIL = /^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/;
 
-function entries(env: Env): string[] {
-  const value = env[TEAM_EMAILS];
+function entries(env: Env, name: string): string[] {
+  const value = env[name];
   if (typeof value !== 'string') return [];
   return value
     .split(',')
@@ -19,7 +19,16 @@ function entries(env: Env): string[] {
  * the team and the board has no team view.
  */
 export function frappTeamEmails(env: Env = process.env): ReadonlySet<string> {
-  return new Set(entries(env));
+  return new Set(entries(env, TEAM_EMAILS));
+}
+
+/**
+ * The team's own sign-in emails (`TEAM_ACCOUNT_EMAILS`), whose rows may say
+ * who they are about (`spec/behavior/observability.md` § Records). Apart from
+ * `frappTeamEmails`, which gives a right on the suggestions board.
+ */
+export function teamAccountEmails(env: Env = process.env): string[] {
+  return entries(env, 'TEAM_ACCOUNT_EMAILS');
 }
 
 /**
@@ -28,7 +37,9 @@ export function frappTeamEmails(env: Env = process.env): ReadonlySet<string> {
  * value.
  */
 export function validateFrappTeamEnv(env: Env): string[] {
-  const wrong = entries(env).filter((entry) => !EMAIL.test(entry)).length;
+  const wrong = entries(env, TEAM_EMAILS).filter(
+    (entry) => !EMAIL.test(entry),
+  ).length;
   return wrong === 0
     ? []
     : [

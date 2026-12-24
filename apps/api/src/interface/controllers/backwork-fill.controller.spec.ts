@@ -13,7 +13,6 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { BackworkFillController } from './backwork-fill.controller';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

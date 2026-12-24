@@ -1,4 +1,4 @@
-import { memberLabel } from '@repo/validation';
+import { adjustmentAmount, memberLabel } from '@repo/validation';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   POINT_TRANSACTION_REPOSITORY,
@@ -399,7 +399,13 @@ export class PointsService {
     return landed;
   }
 
-  async adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResult> {
+  async adjustPoints(asked: AdjustPointsInput): Promise<AdjustPointsResult> {
+    // Signed before anything reads it, the replay check included, so a retry
+    // of an unsigned fine matches the row it wrote.
+    const input = {
+      ...asked,
+      amount: adjustmentAmount(asked.amount, asked.category),
+    };
     if (!input.reason || input.reason.trim().length === 0) {
       throw new InvalidInputError('Reason is required for point adjustments');
     }

@@ -9,6 +9,7 @@ import { CodeBoxes } from "./code-boxes";
 import { Field, SearchField, TextArea, TextField } from "./field";
 import { InPlaceText } from "./in-place";
 import { NumberField } from "./number-field";
+import { OnHouseProvider } from "./on-house";
 import { Picker, PICKER_SEARCH_PAST } from "./picker";
 
 /**
@@ -152,6 +153,28 @@ describe("Field", () => {
     const input = screen.getByLabelText("Name");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAccessibleDescription("Add your name");
+  });
+
+  it("says what is wrong in the label's place over the house, and is still called by its label", () => {
+    const box = (wrong: string | null) => (
+      <OnHouseProvider value>
+        <Field label="First name" wrong={wrong}>
+          <TextField defaultValue="Casey3" />
+        </Field>
+      </OnHouseProvider>
+    );
+    const { rerender } = render(box(null));
+    // There before its words are, which is what gets them read out.
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    expect(screen.getByText("First name")).not.toHaveClass("fr:sr-only");
+    rerender(box("Letters only"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Letters only");
+    expect(screen.getByText("First name")).toHaveClass("fr:sr-only");
+    const field = screen.getByRole("textbox", { name: "First name" });
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription("Letters only");
+    expect(field).toHaveClass("fr:aria-invalid:border-bad");
+    expect(field).not.toHaveClass("fr:aria-invalid:border-bad-edge");
   });
 
   it("keeps a polite live region on the page before any error, so one that appears is announced (#6682)", () => {

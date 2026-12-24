@@ -308,8 +308,7 @@ export interface MemberDisplayNames {
    * once the read has failed, and it is never true for a disabled read (no
    * active chapter). So a row that draws a name placeholder on it falls back
    * to {@link memberFallbackLabel} then, rather than holding a skeleton
-   * forever or flashing one on each retry (#6127). Pass it to
-   * `authorAwaitsRoster`.
+   * forever or flashing one on each retry (#6127).
    */
   rosterLoading: boolean;
   isError: boolean;

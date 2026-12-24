@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  likelyMeeting,
-  looksLikeHearing,
-  meetingInTheRoom,
-  meetingIsOn,
-} from "./meeting-start";
+import { likelyMeeting, looksLikeHearing, meetingIsOn } from "./meeting-start";
 
 const NOW = Date.parse("2026-11-17T19:20:00");
 
@@ -21,94 +16,6 @@ function event(
     end_time: end ? new Date(end).toISOString() : null,
   };
 }
-
-describe("meetingInTheRoom", () => {
-  it("picks the meeting whose check-in window is open", () => {
-    const chapter = event(
-      "a",
-      "Chapter Meeting",
-      "2026-11-17T19:00:00",
-      "2026-11-17T21:00:00",
-    );
-    expect(meetingInTheRoom([chapter], NOW)).toBe(chapter);
-  });
-
-  it("does not guess a meeting that is over, or one well ahead", () => {
-    const yesterday = event(
-      "a",
-      "Chapter Meeting",
-      "2026-11-16T19:00:00",
-      "2026-11-16T21:00:00",
-    );
-    // Ended 18:30; its grace closed at 18:45.
-    const ended = event(
-      "b",
-      "Exec",
-      "2026-11-17T18:00:00",
-      "2026-11-17T18:30:00",
-    );
-    const tomorrow = event(
-      "c",
-      "Chapter Meeting",
-      "2026-11-18T19:00:00",
-      "2026-11-18T21:00:00",
-    );
-    expect(meetingInTheRoom([yesterday, ended, tomorrow], NOW)).toBeNull();
-  });
-
-  it("takes the meeting about to start over the one just ending", () => {
-    const at = Date.parse("2026-11-17T18:55:00");
-    // Both windows are open at 18:55: Exec's grace runs to 19:00.
-    const exec = event(
-      "a",
-      "Exec",
-      "2026-11-17T18:00:00",
-      "2026-11-17T18:45:00",
-    );
-    const chapter = event(
-      "b",
-      "Chapter",
-      "2026-11-17T19:00:00",
-      "2026-11-17T20:00:00",
-    );
-    expect(meetingInTheRoom([exec, chapter], at)).toBe(chapter);
-  });
-
-  it("takes a meeting over an all-day event whose window spans it", () => {
-    const at = Date.parse("2026-11-17T19:05:00");
-    const day = event(
-      "a",
-      "Philanthropy day",
-      "2026-11-17T12:00:00",
-      "2026-11-17T20:00:00",
-    );
-    const chapter = event(
-      "b",
-      "Chapter",
-      "2026-11-17T19:00:00",
-      "2026-11-17T20:00:00",
-    );
-    expect(meetingInTheRoom([day, chapter], at)).toBe(chapter);
-  });
-
-  it("finds a meeting whose check-in opened well before its start", () => {
-    const later = {
-      ...event("a", "Initiation", "2026-11-17T20:30:00", "2026-11-17T22:00:00"),
-      check_in_opens_minutes: 90,
-    };
-    expect(meetingInTheRoom([later], NOW)).toBe(later);
-  });
-
-  it("never picks a hearing", () => {
-    const hearing = event(
-      "a",
-      "Standards hearing",
-      "2026-11-17T19:00:00",
-      "2026-11-17T21:00:00",
-    );
-    expect(meetingInTheRoom([hearing], NOW)).toBeNull();
-  });
-});
 
 describe("likelyMeeting", () => {
   it("falls back to the newest started meeting without minutes", () => {
@@ -163,7 +70,6 @@ describe("dated and calendar-only events (#6098)", () => {
   it("is never the meeting in the room", () => {
     expect(meetingIsOn(allDay, NOW)).toBe(false);
     expect(meetingIsOn(calendarOnly, NOW)).toBe(false);
-    expect(meetingInTheRoom([allDay, calendarOnly], NOW)).toBeNull();
   });
 
   it("is never the meeting New minutes opens on", () => {

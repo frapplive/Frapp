@@ -11,9 +11,8 @@ export const runtime = "nodejs";
 /**
  * `GET /join-card?token=…`: the picture a join link previews with in
  * GroupMe or iMessage (#6562), named by `og:image` on `/join`
- * (`joinPreviewMetadata`). Outside `/join` so neither the proxy (its matcher
- * names `/join` exactly) nor the new Frapp's `/join/:path+` rewrite catches
- * it: a crawler with no session and no cookie gets the picture.
+ * (`joinPreviewMetadata`). The proxy's matcher leaves it out by name: a
+ * crawler with no session and no cookie gets the picture.
  *
  * Always a 200 with a picture: a link that doesn't work, or an API that
  * didn't answer, draws Frapp's own house, so a preview never breaks. The

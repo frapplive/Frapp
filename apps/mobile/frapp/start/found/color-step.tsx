@@ -115,7 +115,9 @@ const styles = StyleSheet.create({
   ring: {
     width: "100%",
     maxWidth: RINGED,
+    // The shape is worked out before the widest is, so the tallest is set too.
     aspectRatio: 1,
+    maxHeight: RINGED,
     padding: RING,
     borderWidth: RING,
     borderColor: color.clear,

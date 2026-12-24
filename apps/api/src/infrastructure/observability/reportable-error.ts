@@ -39,8 +39,7 @@
  * the allowlist doctrine this sits under says not to lean on the weakest link
  * for a value that is optional. It is dropped for the internal log as well as
  * for Sentry: one function with one behavior is worth more than a marginally
- * richer log line, and the internal record already carries the request's raw
- * ids alongside it.
+ * richer log line.
  */
 export function toReportableError(exception: unknown): Error {
   if (exception instanceof Error) return exception;

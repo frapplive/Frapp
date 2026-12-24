@@ -6,6 +6,7 @@ import type {
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
+  SendCouncilAskEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
@@ -13,6 +14,7 @@ import type {
   SendSchoolCodeEmailParams,
   SendSuggestionEmailParams,
   SendBillingReminderEmailParams,
+  SendPlanCanceledEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
@@ -24,6 +26,7 @@ import {
   councilDecisionEmail,
   councilWaitingEmail,
 } from './templates/council-review.email';
+import { councilAskEmail } from './templates/council-ask.email';
 import { councilSchoolShareEmail } from './templates/council-school-share.email';
 import { interestFormCodeEmail } from './templates/interest-form-code.email';
 import { interestFormPushedUpEmail } from './templates/interest-form-pushed-up.email';
@@ -31,6 +34,7 @@ import { interestFormReceiptEmail } from './templates/interest-form-receipt.emai
 import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
 import { billingReminderEmail } from './templates/billing-reminder.email';
+import { planCanceledEmail } from './templates/plan-canceled.email';
 import { suggestionEmail } from './templates/suggestion.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
@@ -167,6 +171,12 @@ export class ResendEmailProvider implements IEmailProvider {
     }));
   }
 
+  sendCouncilAskEmail(params: SendCouncilAskEmailParams): Promise<boolean> {
+    return this.send('council ask', () =>
+      message(params.to, councilAskEmail(params)),
+    );
+  }
+
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,
   ): Promise<boolean> {
@@ -178,6 +188,12 @@ export class ResendEmailProvider implements IEmailProvider {
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
     return this.send('suggestion', () =>
       message(FRAPP_TEAM_EMAIL, suggestionEmail(params)),
+    );
+  }
+
+  sendPlanCanceledEmail(params: SendPlanCanceledEmailParams): Promise<boolean> {
+    return this.send('plan canceled', () =>
+      message(FRAPP_TEAM_EMAIL, planCanceledEmail(params)),
     );
   }
 

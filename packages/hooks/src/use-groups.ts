@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import {
   useMutation,
   useQuery,
@@ -117,25 +116,5 @@ export function pledgeClassGroup<
 ): G | undefined {
   return groupsOfKind(groups, "pledge_class").find(
     (group) => group.pledge_class_id === pledgeClassId,
-  );
-}
-
-/**
- * The majors the chapter's members have now, as each major's group is named
- * (the spelling most of its members use, #5778): what the profile's Major
- * field suggests, so a member joins an existing major's group rather than
- * starting a near twin. Empty while the groups load, or for a member who
- * can't read them.
- */
-export function useChapterMajors(options?: { enabled?: boolean }): string[] {
-  const groups = useGroups(options);
-  return useMemo(
-    () =>
-      (groups.data ?? [])
-        .filter(
-          (group) => group.kind === "major" && group.member_ids.length > 0,
-        )
-        .map((group) => group.name),
-    [groups.data],
   );
 }

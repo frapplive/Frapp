@@ -14,7 +14,7 @@ What someone changing the phone app has to know and can't get from the code or i
 - Nothing in the app opens a React Native `Modal`. It is its own native window, so it would draw over the update prompt ([§ Minimum version](#minimum-version)) and take touches the prompt can't stop. Lint refuses the import.
 - Everything that floats goes through the one layer over the whole app (`apps/mobile/frapp/ui/layer.tsx`), which sits under the update prompt.
 - An overlay is the last child of what it covers. An absolute child that overflows its parent can draw over a sibling while the sibling still takes the taps.
-- What an overlay covers is hidden from screen readers through one wrapper with `accessibilityElementsHidden` and `importantForAccessibility="no-hide-descendants"`, because `accessibilityViewIsModal` works on iOS only. Such a wrapper needs `collapsable={false}`, or switching the two props moves every child between native parents. The update prompt's has it and the layer's doesn't yet (#8629).
+- What an overlay covers is hidden from screen readers through one wrapper with `accessibilityElementsHidden` and `importantForAccessibility="no-hide-descendants"`, because `accessibilityViewIsModal` works on iOS only. Such a wrapper needs `collapsable={false}`, or switching the two props moves every child between native parents.
 - Moving a screen reader's focus into an overlay when it opens, and back when it closes, is not solved yet (#2641).
 - Android's back button closes the top layer, never the screen under it. The update prompt holds back without closing, because it has nothing to close to.
 

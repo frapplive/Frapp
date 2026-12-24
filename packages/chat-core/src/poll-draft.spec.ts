@@ -5,12 +5,10 @@ import {
   checkPollDraft,
   closesAtFor,
   POLL_CLOSE_CHOICES,
-  pollCloseSummary,
   pollDraftUnmet,
   DEFAULT_POLL_CLOSE,
   DUPLICATE_OPTION_PROBLEM,
   emptyPollDraft,
-  movePollOption,
   pollDraftFromArgs,
   removePollOption,
   setPollOption,
@@ -88,17 +86,6 @@ describe("editing the option rows (#3701)", () => {
     );
   });
 
-  it("moves a row up or down, key and all, and not off either end", () => {
-    const start = draft("Q?", ["A", "B", "C"]);
-    const moved = movePollOption(start, "k2", -1);
-    expect(texts(moved)).toEqual(["A", "C", "B"]);
-    // The row keeps its key, so its field (and focus) moves with the text.
-    expect(moved.options[1]).toEqual({ key: "k2", text: "C" });
-    expect(texts(movePollOption(start, "k0", 1))).toEqual(["B", "A", "C"]);
-    expect(movePollOption(start, "k0", -1)).toBe(start);
-    expect(movePollOption(start, "k2", 1)).toBe(start);
-  });
-
   it("sets one row's text", () => {
     expect(texts(setPollOption(draft("Q?", ["A", "B"]), "k1", "Bee"))).toEqual([
       "A",
@@ -147,11 +134,6 @@ describe("closesAtFor (#3701)", () => {
   });
 
   it("says the choice as mobile's More options row reads it", () => {
-    expect(pollCloseSummary("1d")).toBe("Closes in 1 day");
-    expect(pollCloseSummary("never")).toBe("Doesn't close");
-    expect(pollCloseSummary("1d", true)).toBe(
-      "Closes in 1 day · more than one choice",
-    );
     // A new draft, and one read from a typed /poll, is single-choice.
     expect(emptyPollDraft().multiple).toBe(false);
     expect(pollDraftFromArgs('"Q" A B').multiple).toBe(false);

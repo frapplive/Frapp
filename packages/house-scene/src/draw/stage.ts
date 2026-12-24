@@ -42,6 +42,8 @@ export class Stage {
   reduced = false;
   /** The tooth of the paper, laid over everything. Made again when a phone throws it away. */
   grain: HTMLCanvasElement | null = null;
+  /** The last picture, while it fades into the next one. */
+  before: HTMLCanvasElement | null = null;
 
   constructor(
     public ctx: CanvasRenderingContext2D,

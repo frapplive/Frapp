@@ -12,7 +12,6 @@ import { pressState, pressTag } from "../../ui/press-name";
 import { touchReach } from "../../ui/touch";
 import type { Leaving } from "../leaving";
 import { Aside } from "../stage";
-import { Refused } from "../words";
 
 /** One search over every chapter Frapp knows. */
 export function Search({ flow }: { flow: FindFlow }) {
@@ -54,7 +53,6 @@ export function LinkField({
           onSubmitEditing={flow.openLink}
         />
       </Field>
-      <Refused>{flow.linkError}</Refused>
       <Button
         wide
         variant="main"

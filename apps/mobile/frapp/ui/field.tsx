@@ -83,8 +83,8 @@ export function Field({
   labelHidden?: boolean;
   error?: string | null;
   /**
-   * What is wrong with it, where a line of the screen's own shows it and says
-   * it (`Refused`): the control is marked, and carries it in its name.
+   * What is wrong with it, said in the label's place: over the house, where a
+   * line under the field would crowd the button or push it off the keyboard.
    */
   wrong?: string | null;
   children: ReactNode;
@@ -92,8 +92,8 @@ export function Field({
   const labelId = useId();
   const onHouse = useOnHouse();
   const standing = error || null;
-  useSays(standing);
   const carried = standing ?? wrong;
+  useSays(carried);
   return (
     <FieldContext
       value={{ labelId, label, error: carried, invalid: carried !== null }}
@@ -102,9 +102,13 @@ export function Field({
         {labelHidden ? null : (
           <Text
             nativeID={labelId}
-            style={[styles.fieldLabel, onHouse && styles.fieldLabelOnHouse]}
+            style={[
+              styles.fieldLabel,
+              onHouse && styles.fieldLabelOnHouse,
+              wrong !== null && styles.fieldLabelWrong,
+            ]}
           >
-            {label}
+            {wrong ?? label}
           </Text>
         )}
         {children}
@@ -165,6 +169,7 @@ export function useControl(
 ) {
   const accent = useAccent();
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   const [focused, setFocused] = useState(false);
   const name = props.accessibilityLabel ?? field?.label;
   return {
@@ -172,7 +177,9 @@ export function useControl(
     label: field?.error && name ? `${name}, ${field.error}` : name,
     labelId: field?.labelId,
     edge: field?.invalid
-      ? styles.invalid
+      ? onHouse
+        ? styles.invalidOnHouse
+        : styles.invalid
       : focused
         ? { borderColor: accent.text }
         : null,
@@ -355,6 +362,7 @@ const styles = StyleSheet.create({
   fieldLabel: { ...text("meta"), color: color.textMuted },
   // Over the picture, where muted words would be lost.
   fieldLabelOnHouse: { color: color.text },
+  fieldLabelWrong: { color: color.bad },
   fieldError: { ...text("meta"), color: color.bad },
   // What one line and several share: the edge, the fill and the ink.
   input: {
@@ -392,6 +400,8 @@ const styles = StyleSheet.create({
   // The softer edge, as on web: the red line under the field carries the
   // alarm (#6681).
   invalid: { borderColor: color.badEdge },
+  // Over the picture a faint edge reads as a field that is switched off.
+  invalidOnHouse: { borderColor: color.bad },
   disabled: { opacity: opacity.disabled },
   search: {
     flexDirection: "row",

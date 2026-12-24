@@ -298,6 +298,7 @@ const view = () =>
     .textContent;
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   nav.address = "/events";
   nav.entries = ["/events"];
 });

@@ -245,12 +245,13 @@ function Address({
   const { doing, error } = flow;
   const pending = doing === "email" || doing === "password";
   const noPassword = withPassword && flow.password === "";
+  // What a wrong pair of them says is over the password, typed last.
+  const ofPassword = withPassword && error !== EMAIL_CODE_COPY.invalidEmail;
   const passwordField = useRef<HTMLInputElement>(null);
-  const why = useId();
   return (
     <>
       <StepForm onSubmit={flow.submit}>
-        <Field label={START_WORDS.emailLabel} wrong={error && why}>
+        <Field label={START_WORDS.emailLabel} wrong={ofPassword ? null : error}>
           <TextField
             type="email"
             name="email"
@@ -273,7 +274,7 @@ function Address({
         {withPassword ? (
           <Field
             label={START_WORDS.passwordLabel}
-            wrong={error === EMAIL_CODE_COPY.invalidEmail ? null : error && why}
+            wrong={ofPassword ? error : null}
           >
             <TextField
               ref={passwordField}
@@ -287,7 +288,6 @@ function Address({
             />
           </Field>
         ) : null}
-        <Refused id={why}>{error}</Refused>
         <Button
           type="submit"
           variant="main"
@@ -357,9 +357,7 @@ function Code({ flow }: { flow: SignInFlow }) {
         invalid={flow.error !== null}
         describedBy={flow.error === null ? undefined : why}
       />
-      <Refused id={why} apart>
-        {flow.error}
-      </Refused>
+      <Refused id={why}>{flow.error}</Refused>
       <Later
         label={
           seconds > 0

@@ -7,6 +7,7 @@ import {
   COUNCIL_TYPES,
   SCHOOL_LINK_DECISIONS,
   SCHOOL_LINK_STATUSES,
+  type CouncilAsker,
   type CouncilLinkDecision,
   type SchoolLinkDecision,
 } from '@repo/validation';
@@ -90,6 +91,28 @@ export class SchoolLinkDecisionDto {
   status: (typeof SCHOOL_LINK_STATUSES)[number];
 }
 
+export class CouncilAskerDto implements CouncilAsker {
+  @ApiProperty({ example: 'Morgan Ellis' })
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'President',
+    description:
+      "What they're called in their chapter; null for none, or a council's invite.",
+  })
+  title: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The school address they confirmed; null for a council's invite.",
+  })
+  school_email: string | null;
+}
+
 export class CouncilLinkDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -103,11 +126,22 @@ export class CouncilLinkDto {
   })
   proposed_by_side: (typeof COUNCIL_LINK_SIDES)[number];
 
-  @ApiProperty({ format: 'date-time' })
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the other side was asked.',
+  })
   created_at: string;
 
   @ApiProperty({ format: 'date-time', nullable: true, type: String })
   decided_at: string | null;
+
+  @ApiProperty({
+    type: CouncilAskerDto,
+    nullable: true,
+    description:
+      'Who asked, on a proposal this side has to answer. Null on any other link, for a caller who cannot answer it, and once they have left that side.',
+  })
+  asked_by: CouncilAskerDto | null;
 }
 
 export class AffiliationCouncilSummaryDto {
@@ -125,6 +159,12 @@ export class AffiliationCouncilSummaryDto {
 
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   school_id: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the council would see who fills out the chapter’s interest form, its bids given and who joins.',
+  })
+  recruits: boolean;
 }
 
 export class ChapterCouncilDto {

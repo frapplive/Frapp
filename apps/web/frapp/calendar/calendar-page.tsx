@@ -45,10 +45,12 @@ import {
 import { ScheduleBars } from "./calendar-bars";
 import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
+import { useCalendarMoves } from "./calendar-moves";
 import { ScheduleView } from "./schedule-view";
 import { TasksView } from "./tasks-view";
 import {
   PANEL_LIST_MARK,
+  openFromList,
   useRegisterDayItems,
   validDayParam,
   type PanelItem,
@@ -83,12 +85,14 @@ export function CalendarPage({
   hidden = false,
 }: {
   /**
-   * Under a task open in its place, in a narrow window (#8003): kept
-   * mounted, so closing the task finds the list as it was.
+   * Under what is open in its place, a form or, in a narrow window, a task
+   * (#8003): kept mounted, so closing it finds the list as it was, and the
+   * focus the button that opened it (#8888).
    */
   hidden?: boolean;
 } = {}) {
   const router = useRouter();
+  const go = useCalendarMoves();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.calendar);
   const now = new Date(useNow());
@@ -187,7 +191,7 @@ export function CalendarPage({
       const next = new URLSearchParams(params.toString());
       next.delete(WEB_ADDRESS_PARAMS.events.day);
       const query = next.toString();
-      router.replace(
+      go.step(
         query ? `${PLACE_PATHS.calendar}?${query}` : PLACE_PATHS.calendar,
       );
     }
@@ -230,7 +234,10 @@ export function CalendarPage({
   return (
     <Pane
       hidden={hidden}
-      onClickCapture={settle}
+      onClickCapture={(event) => {
+        settle();
+        openFromList(event);
+      }}
       {...{ [PANEL_LIST_MARK]: "" }}
     >
       <PaneHeader
@@ -249,14 +256,14 @@ export function CalendarPage({
               <NewButton
                 thing={CALENDAR_WORDS.task}
                 unmet={hold.hold}
-                onClick={() => router.push(NEW_TASK_PATH)}
+                onClick={() => go.open(NEW_TASK_PATH)}
               />
             ) : undefined
           ) : canCreate && !hold.chatOnly ? (
             <NewButton
               thing={CALENDAR_WORDS.event}
               unmet={hold.hold}
-              onClick={() => router.push(NEW_EVENT_PATH)}
+              onClick={() => go.open(NEW_EVENT_PATH)}
             />
           ) : undefined
         }

@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { CHANNEL_VIEW_WORDS, CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
 import { CreateScreen } from "@/frapp/chat/create-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { CREATE_KIND_PARAM, isCreateKind } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -18,7 +18,7 @@ export default function NewFrappChannelCreate() {
   const channelId = firstParam(params[CHAT_LINK_CHANNEL_PARAM]);
   const kind = firstParam(params[CREATE_KIND_PARAM]);
   if (!channelId || !isCreateKind(kind)) {
-    return <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />;
+    return <GoneScreen line={CHANNEL_VIEW_WORDS.gone} />;
   }
   return <CreateScreen kind={kind} channelId={channelId} />;
 }

@@ -11,7 +11,6 @@ import {
 import { isFrappStaging, servedNativeApp } from './client-policy.controller';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

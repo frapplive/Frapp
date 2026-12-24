@@ -1,10 +1,13 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilityInfo, Text } from "react-native";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { REAL_NAME_COPY, START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
+import { screenText } from "@/test/screen-text";
 import { color } from "../theme";
 import { Field, TextField } from "../ui/field";
+import { OnHouseProvider } from "../ui/on-house";
 import { FrappUi } from "../ui/provider";
 import { Later, LaterPair, Refused } from "./words";
 
@@ -27,32 +30,32 @@ describe("the words of a step", () => {
   });
 
   describe("a refusal", () => {
-    const line = () => tree!.root.findByType(Refused).findByType(Text).props;
-    const step = (refusal: string | null) => (
-      <>
-        <Field label={REAL_NAME_COPY.firstLabel} wrong={refusal}>
-          <TextField value="Casey 2" />
-        </Field>
-        <Refused>{refusal}</Refused>
-      </>
-    );
-
-    it("has its line before it says anything, so nothing moves for it (#8311)", () => {
-      draw(step(null));
+    it("of a code has its line before it says anything, so nothing moves for it (#8311)", () => {
+      const line = () => tree!.root.findByType(Refused).findByType(Text).props;
+      draw(<Refused>{null}</Refused>);
       const before = line();
       expect(before).toMatchObject({ children: "\u00a0", accessible: false });
-      draw(step(REAL_NAME_COPY.notAName));
+      draw(<Refused>{EMAIL_CODE_COPY.wrongCode}</Refused>);
       expect(line()).toMatchObject({
-        children: REAL_NAME_COPY.notAName,
+        children: EMAIL_CODE_COPY.wrongCode,
         accessible: true,
         style: before.style,
       });
     });
 
-    it("is said once, on an iPhone too, and marks its field", () => {
-      draw(step(null));
-      draw(step(REAL_NAME_COPY.notAName));
-      draw(step(REAL_NAME_COPY.notAName));
+    it("of a field takes its label's place, is said once, and marks it", () => {
+      const boxes = (wrong: string | null) => (
+        <OnHouseProvider value>
+          <Field label={REAL_NAME_COPY.firstLabel} wrong={wrong}>
+            <TextField value="Casey 2" />
+          </Field>
+        </OnHouseProvider>
+      );
+      draw(boxes(null));
+      expect(screenText(tree!)).toBe(REAL_NAME_COPY.firstLabel);
+      draw(boxes(REAL_NAME_COPY.notAName));
+      draw(boxes(REAL_NAME_COPY.notAName));
+      expect(screenText(tree!)).toBe(REAL_NAME_COPY.notAName);
       expect(said).toHaveBeenCalledExactlyOnceWith(REAL_NAME_COPY.notAName, {
         queue: true,
       });
@@ -62,7 +65,7 @@ describe("the words of a step", () => {
       expect(field.props.accessibilityLabel).toBe(
         `${REAL_NAME_COPY.firstLabel}, ${REAL_NAME_COPY.notAName}`,
       );
-      expect(flatStyle(field.props.style).borderColor).toBe(color.badEdge);
+      expect(flatStyle(field.props.style).borderColor).toBe(color.bad);
     });
   });
 

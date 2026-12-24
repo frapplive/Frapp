@@ -3,7 +3,6 @@ import {
   deletePledgeClassConfirm,
   memberFieldFacts,
   memberFieldSortPatches,
-  moveId,
 } from "./people-settings-copy";
 
 describe("memberFieldFacts", () => {
@@ -52,14 +51,6 @@ describe("memberFieldSortPatches", () => {
         ],
       ),
     ).toEqual([{ id: "b", sort: 1 }]);
-  });
-});
-
-describe("moveId", () => {
-  it("swaps with the neighbour, or refuses at an end", () => {
-    expect(moveId(["a", "b", "c"], "b", -1)).toEqual(["b", "a", "c"]);
-    expect(moveId(["a", "b", "c"], "c", 1)).toBeNull();
-    expect(moveId(["a"], "x", 1)).toBeNull();
   });
 });
 

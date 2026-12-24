@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
+import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
 import type {
   ActivityCardReads,
   ActivityItemRead,
@@ -88,7 +89,7 @@ import type {
   ContactEmails,
   CorpusCandidate,
   CorpusSource,
-  CouncilChapter,
+  CouncilChapterRow,
   CouncilCheckInResult,
   CouncilEvent,
   CouncilEventChapterRow,
@@ -281,6 +282,12 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** What an officer said on the cancel screen. */
+export type PlanCancellationRow = PlanCancellation & {
+  created_at: string;
+  emailed_at: string | null;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -357,7 +364,7 @@ export interface Database {
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
       contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
-      council_chapters: TableDefinition<CouncilChapter>;
+      council_chapters: TableDefinition<CouncilChapterRow>;
       council_event_chapters: TableDefinition<CouncilEventChapterRow>;
       council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
       council_event_going: TableDefinition<CouncilEventGoing>;
@@ -409,6 +416,8 @@ export interface Database {
       open_tasks: TableDefinition<OpenTask>;
       photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
       photo_albums: TableDefinition<PhotoAlbum>;
+      /** `20261224035629` (#8877): what officers said when canceling. */
+      plan_cancellations: TableDefinition<PlanCancellationRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -877,6 +886,11 @@ export interface Database {
       claim_corpus_sources: {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
+      };
+      /** `20261224062312` (#8916). Link notices that are due, each claimed for one try. */
+      claim_council_link_notices: {
+        Args: { p_limit: number; p_link_id?: string };
+        Returns: CouncilChapterRow[];
       };
       /**
        * `20261222210842` (#8756). Council review emails that are due, each

@@ -24,12 +24,14 @@ import {
   MARK_AS_READ_LABEL,
 } from "@repo/hooks";
 import {
+  CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
+  ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { MessagesPage } from "./chat-pages";
+import { ChatPage, MessagesPage } from "./chat-pages";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 
 /**
@@ -46,6 +48,8 @@ const page = vi.hoisted(() => ({
   closeAddress: vi.fn(),
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
+  /** The list's last read failed; the rows it held stay. */
+  listFailed: false,
   last: null as string | null,
   latest: [] as unknown[],
   reopen: vi.fn(),
@@ -55,6 +59,7 @@ const page = vi.hoisted(() => ({
   threads: [] as unknown[],
   markRead: vi.fn(),
   askPane: vi.fn(),
+  refetch: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -109,10 +114,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
     useChannels: () => ({
       data: page.channels,
-      isSuccess: true,
       isPending: false,
-      isError: false,
-      refetch: vi.fn(async () => undefined),
+      isFetching: false,
+      fetchStatus: "idle",
+      isError: page.listFailed,
+      refetch: page.refetch,
     }),
     useChannelLatestMessages: () => ({ data: page.latest }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
@@ -148,7 +154,8 @@ vi.mock("../shell/open-channel", async (importOriginal) => ({
   useOpenChannel: () => ({ channelId: null, threadId: null }),
   useOpenChannelDesk: () => ({ show: vi.fn(), askPane: page.askPane }),
 }));
-vi.mock("../shell/use-window-form", () => ({
+vi.mock("../shell/use-window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/use-window-form")>()),
   useWindowForm: () => page.form,
 }));
 vi.mock("./conversation", () => ({
@@ -224,6 +231,8 @@ beforeEach(() => {
   page.closeAddress = vi.fn();
   page.form = "wide";
   page.channels = [DM_SAM];
+  page.listFailed = false;
+  page.refetch = vi.fn(async () => undefined);
   page.last = null;
   page.latest = [];
   page.reopen = vi.fn(async () => ({ id: "dm-ravi" }));
@@ -236,6 +245,49 @@ beforeEach(() => {
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
 afterEach(cleanup);
+
+describe("a list that didn't load again (#8993)", () => {
+  it.each([
+    ["Messages", MessagesPage, "dm-sam"],
+    ["Chat", ChatPage, "general"],
+  ])("leaves the conversation open on %s as it is", (_page, Page, id) => {
+    page.channels = [DM_SAM, { id: "general", name: "general", type: "TEXT" }];
+    page.params = new URLSearchParams(`channel=${id}`);
+    page.listFailed = true;
+    render(<Page />);
+    expect(middle()).toBe(`conversation ${id}`);
+  });
+
+  it.each([
+    ["Messages", MessagesPage, "wide"],
+    ["Chat", ChatPage, "wide"],
+    ["Messages in a narrow window", MessagesPage, "narrow"],
+  ] as const)(
+    "offers Try again on %s for a conversation it lacks, and says it is gone only once it has answered",
+    async (_page, Page, form) => {
+      page.form = form;
+      page.params = new URLSearchParams("channel=new-dm");
+      const { rerender } = render(<Page />);
+      expect(page.refetch).toHaveBeenCalledTimes(1);
+      page.listFailed = true;
+      rerender(<Page />);
+      expect(screen.queryByText(CHANNEL_VIEW_WORDS.gone)).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
+      );
+      expect(page.refetch).toHaveBeenCalledTimes(2);
+      page.listFailed = false;
+      rerender(<Page />);
+      expect(
+        screen.queryByRole("button", { name: ERROR_CARD_WORDS.retry }),
+      ).toBeNull();
+      // One column shows the list in its place.
+      expect(screen.queryAllByText(CHANNEL_VIEW_WORDS.gone)).toHaveLength(
+        form === "wide" ? 1 : 0,
+      );
+    },
+  );
+});
 
 describe("the pencil in Messages' header (R6DMs)", () => {
   it("starts a new message as a step in the address", async () => {

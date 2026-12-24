@@ -1,0 +1,81 @@
+"use client";
+
+import type { useCouncilAnswer } from "@repo/hooks";
+import { ChapterMark } from "../shell/chapter-mark";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Face } from "../ui/face";
+import { Group, Row } from "../ui/row";
+import { S } from "../ui/symbol";
+
+/**
+ * The question an invite or a request to join opens (#8875, #8916), from
+ * Needs you and from Settings: a council's invite says what it would see, a
+ * chapter's request who is asking. Escape and a click outside leave it
+ * waiting, as Not now does. The phone's is
+ * `apps/mobile/frapp/council/council-answer-sheet.tsx`.
+ */
+export function CouncilAnswerDialog({
+  answer: { asking, close, answer },
+}: {
+  answer: ReturnType<typeof useCouncilAnswer>;
+}) {
+  const invite = asking?.kind === "council";
+  return (
+    <Dialog
+      open={asking !== null}
+      onOpenChange={(next) => (next ? undefined : close())}
+      track={invite ? "Council invite" : "Council request"}
+      lead={
+        invite ? (
+          <Face name={null} shape="thing" size="large">
+            <S.council aria-hidden="true" />
+          </Face>
+        ) : (
+          <ChapterMark name={asking?.name} size="wide" tone="neutral" />
+        )
+      }
+      title={asking?.title ?? ""}
+      line={asking?.line}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            className="fr:mr-auto"
+            track="Decline council link"
+            onClick={() => answer("declined")}
+          >
+            {asking?.decline}
+          </Button>
+          <Button
+            variant="quiet"
+            track="Answer council link later"
+            onClick={close}
+          >
+            {asking?.later}
+          </Button>
+          <Button
+            variant="main"
+            track="Accept council link"
+            onClick={() => answer("accepted")}
+          >
+            {asking?.accept}
+          </Button>
+        </>
+      }
+    >
+      {asking?.sees ? (
+        <p className="fr:m-0 fr:text-body">{asking.sees}</p>
+      ) : asking?.asker ? (
+        <Group>
+          <Row
+            size="compact"
+            lead={<Face name={asking.asker.name} size="medium" />}
+            title={asking.asker.name}
+            meta={asking.asker.detail || undefined}
+          />
+        </Group>
+      ) : undefined}
+    </Dialog>
+  );
+}

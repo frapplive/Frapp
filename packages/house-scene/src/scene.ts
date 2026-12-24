@@ -60,8 +60,6 @@ export class HouseScene {
   };
   /** Just in from the walk, and not yet where the words are. */
   private arriving = false;
-  /** The veil was coming down at the last picture. */
-  private cutting = false;
   private request = 0;
   private last = 0;
   private livelyUntil = 0;
@@ -84,7 +82,12 @@ export class HouseScene {
     stage.reduced = reduced;
     const state = new SceneState();
     this.parts = { stage, state, photos: new Photos(() => this.wake()) };
-    this.director = new Director(stage, state, (view) => this.settle(view));
+    this.director = new Director(
+      stage,
+      state,
+      (view) => this.settle(view),
+      () => this.keep(),
+    );
     this.watcher = new ResizeObserver(() => this.resize());
     this.watcher.observe(canvas);
     canvas.addEventListener("contextrestored", this.again);
@@ -219,12 +222,7 @@ export class HouseScene {
     const { stage, state } = this.parts;
     const { target, director, framing, outside } = this;
     if (!target) return;
-    const { walking, place, cutting } = director;
-    // The new frame is the next picture's, so the one that is fading out stays as it was.
-    if (cutting && this.drawn) {
-      this.cutting = true;
-      return;
-    }
+    const { walking, place } = director;
     if (walking) this.arriving = true;
     else if (framing.short(target) < 1) this.arriving = false;
     const pull = this.arriving
@@ -234,9 +232,8 @@ export class HouseScene {
         : director.typing
           ? PULL.typing
           : PULL.still;
-    // After a cut it is another picture, with nothing to move from.
-    const still = !this.drawn || stage.reduced || this.cutting;
-    this.cutting = false;
+    // Nothing to move from: it is another picture, and nobody sees it yet.
+    const still = !this.drawn || stage.reduced || state.before === 1;
     if (still) framing.snap(target);
     else framing.follow(target, seconds, pull);
 
@@ -273,6 +270,20 @@ export class HouseScene {
     ctx.setTransform(density, 0, 0, density, 0, 0);
     aim(this.parts);
     picture(this.parts);
+  }
+
+  /** The picture on the screen, kept to fade into the next one. */
+  private keep(): boolean {
+    const { canvas } = this;
+    if (!this.drawn || !canvas.width || !canvas.height) return false;
+    const kept = document.createElement("canvas");
+    kept.width = canvas.width;
+    kept.height = canvas.height;
+    const ctx = kept.getContext("2d", { alpha: false });
+    if (!ctx) return false;
+    ctx.drawImage(canvas, 0, 0);
+    this.parts.stage.before = kept;
+    return true;
   }
 
   /** Canvas dots to a point: the screen's own, as far as this phone keeps up. */

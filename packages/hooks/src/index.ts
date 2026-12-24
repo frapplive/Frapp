@@ -43,7 +43,7 @@ export * from "./conversation-read-cursor";
 export * from "./council-chapter-steps";
 export * from "./council-check-in";
 export * from "./council-events";
-export * from "./council-invite";
+export * from "./council-joining";
 export * from "./council-visits";
 export * from "./desktop-downloads";
 export * from "./directory-list";
@@ -53,6 +53,7 @@ export * from "./dm-search";
 export * from "./document-download";
 export * from "./document-types-settings";
 export * from "./drive-settings";
+export * from "./email-code-form";
 export * from "./error-copy";
 export * from "./event-agenda";
 export * from "./event-edit-target";
@@ -210,7 +211,6 @@ export {
   useSetSidebarSectionCollapsed,
   useSidebarPinsKnown,
   useSidebarPreferences,
-  useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";
 export * from "./use-chat-timeout";
 export * from "./use-class-words";

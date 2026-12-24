@@ -113,7 +113,11 @@ vi.mock("../shell/app-frame", () => ({
   AppFrame: () => <p>the empty frame</p>,
 }));
 
-import { accessHoldFor, endAccessHold } from "@repo/hooks/access-hold";
+import {
+  accessHold,
+  accessHoldFor,
+  endAccessHold,
+} from "@repo/hooks/access-hold";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
 import { AppGate } from "./app-gate";
@@ -415,7 +419,7 @@ describe("AppGate drawing from the kept copy", () => {
     return <p>{useGateOpen() ? "checked page" : "kept page"}</p>;
   }
   const shows = (text: string) => screen.queryByText(text) !== null;
-  const held = () => accessHoldFor("/v1/channels") !== null;
+  const held = () => accessHold() !== null;
 
   beforeEach(() => {
     settle();
@@ -510,7 +514,7 @@ describe("AppGate drawing from the kept copy", () => {
 
   it("fails what waited when the member may not come in", async () => {
     const view = render(gate());
-    const waiting = accessHoldFor("/v1/channels");
+    const waiting = accessHold();
     state.permissions = read({ permissions: [] });
     view.rerender(gate());
     await expect(waiting).rejects.toMatchObject({ name: "AbortError" });

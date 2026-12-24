@@ -6,8 +6,8 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
 } from "@repo/validation";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { LANDING_PARAM, RESUME_PARAM } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -52,7 +52,7 @@ export default function NewFrappChannel() {
     () => navigation.setParams({ [CHAT_LINK_MESSAGE_PARAM]: undefined }),
     [navigation],
   );
-  if (!channelId) return <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />;
+  if (!channelId) return <GoneScreen line={CHANNEL_VIEW_WORDS.gone} />;
   return (
     <ChannelScreen
       channelId={channelId}

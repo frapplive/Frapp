@@ -3,6 +3,7 @@ import type { SeverityLevel } from '@sentry/nestjs';
 import { errorFingerprint } from './error-fingerprint';
 import { logThrowable, type ThrowableLogger } from './log-throwable';
 import { toReportableError } from './reportable-error';
+import { currentTrips } from './request-trips';
 
 /** What {@link reportSwallowed} sends: a message, or a caught throwable. */
 export type SwallowedReport = (
@@ -76,6 +77,13 @@ export function reportSwallowed(
 ): string | undefined {
   try {
     const report = build();
+    if (currentTrips()?.row.about?.().quiet) {
+      // The SDK adds the request's own address, which can hold the id of
+      // whoever was reported or excused.
+      Sentry.getIsolationScope().setSDKProcessingMetadata({
+        normalizedRequest: { url: undefined },
+      });
+    }
     const context = {
       level: report.level,
       tags: report.tags,
