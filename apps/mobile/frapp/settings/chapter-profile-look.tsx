@@ -26,7 +26,6 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
-  CHAT_BACKGROUND_PHOTO_NOTE,
   type ChatBackgroundKey,
 } from "@repo/validation";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
@@ -352,7 +351,6 @@ export function BackgroundScreen({
             onChange={(next) => void pick(next)}
           />
         </View>
-        <GroupNote>{CHAT_BACKGROUND_PHOTO_NOTE}</GroupNote>
         {editable && stored === "photo" ? (
           <View style={styles.actions}>
             <Button

@@ -30,7 +30,6 @@ import {
   useToggleMessageGifFavorite,
 } from "@repo/hooks";
 import type {
-  BlockTarget,
   ModerationTarget,
   MuteTarget,
 } from "@repo/hooks/moderation-forms";
@@ -141,7 +140,7 @@ export function useMessageExtras(input: {
 
   const [timingOut, setTimingOut] = useState<ModerationTarget | null>(null);
   const [muting, setMuting] = useState<MuteTarget | null>(null);
-  const [blocking, setBlocking] = useState<BlockTarget | null>(null);
+  const [blocking, setBlocking] = useState<ModerationTarget | null>(null);
 
   const flagOf = useCallback(
     (message: ChatMessage) =>
@@ -152,7 +151,7 @@ export function useMessageExtras(input: {
   const extrasFor = useCallback(
     (message: ChatMessage, actions: MessageActions): MessageExtras => {
       const name = resolveAuthorName(message, nameFor);
-      const target = senderTarget(message, name, isMember);
+      const target = senderTarget(message, name);
       const gif = starrableGif(message, blockState, viewerId, {
         available: gifsOn,
         provider: gifProvider,

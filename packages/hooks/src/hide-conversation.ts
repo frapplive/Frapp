@@ -30,7 +30,7 @@ export function hideConversationConfirmTitle(name: string): string {
  * messaging them means finding them in the directory first.
  */
 export const HIDE_CONVERSATION_CONFIRM_BODY =
-  "It leaves your list, and nothing in it is deleted. They aren't told. It comes back when there's something new in it, and you can open it from Hidden conversations anytime.";
+  "It comes back when there's a new message.";
 
 /**
  * The collapsed group at the end of each client's list that holds the DMs a

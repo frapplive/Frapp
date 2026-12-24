@@ -306,7 +306,7 @@ describe("the connection mark", () => {
     data.network = "OFFLINE";
     const user = userEvent.setup();
     draw();
-    const sentence = "You're offline. Showing cached data.";
+    const sentence = "You're offline.";
     expect(screen.getByRole("alert")).toHaveTextContent(sentence);
     await user.click(screen.getByRole("button", { name: sentence }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(sentence);

@@ -24,7 +24,6 @@ import {
 } from "@repo/hooks/chapter-profile-model";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
-  CHAT_BACKGROUND_PHOTO_NOTE,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
   acceptAttribute,
   inspectUploadFile,
@@ -382,9 +381,6 @@ export function BackgroundView({
           editable={editable && !isOffline && !setDefault.isPending}
           onChange={pick}
         />
-        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-          {CHAT_BACKGROUND_PHOTO_NOTE}
-        </p>
         {editable && stored === "photo" ? (
           <div className="fr:mt-2">
             <Button

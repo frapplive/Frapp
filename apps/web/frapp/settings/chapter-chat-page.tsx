@@ -719,7 +719,9 @@ function BirthdayPosts() {
           />
         )}
       </Group>
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{line}</p>
+      {line ? (
+        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{line}</p>
+      ) : null}
     </section>
   );
 }

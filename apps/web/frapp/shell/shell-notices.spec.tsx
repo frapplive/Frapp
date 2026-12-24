@@ -208,9 +208,7 @@ describe("ShellNotices", () => {
     ).toBeInTheDocument();
     // Store-facing words, which Paul approves.
     expect(
-      screen.getByText(
-        /The app is in beta, so if the store says it isn't available yet, keep using Frapp here\./,
-      ),
+      screen.getByText("Chat, events and check-in on your phone."),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Get the app" }).getAttribute("href"),

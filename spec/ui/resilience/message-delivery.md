@@ -25,7 +25,7 @@ The old text is in Git history at `d12b766`.
 - While a read mark is held back, every re-read of the counts waits for it, or the channel being read would count its own newest message as unread.
 - Coming back to the app never tears down a socket that still answers. Presence and the other live updates share it.
 - The chat's live connection is bound once for the whole app, never by the chat screen, because unread counts must move on every page.
-- While polling, the app says "Real-time updates paused. Polling for new messages." Where it says it: [connection state § One indicator](connection-state.md#one-indicator).
+- While polling, the app says "New messages may take a little longer." Where it says it: [connection state § One indicator](connection-state.md#one-indicator).
 
 ## Message Ordering
 

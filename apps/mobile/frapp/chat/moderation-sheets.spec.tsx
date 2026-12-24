@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BLOCK_CONFIRM_BODY,
   BLOCK_CONFIRM_LABEL,
   BLOCK_FAILURE_BODY,
   BLOCK_NOT_A_MEMBER_BODY,
@@ -290,26 +291,10 @@ describe("MuteSheet", () => {
 });
 
 describe("BlockDialog", () => {
-  it("shows 'in Settings' copy and mentions the directory only when listed", async () => {
-    const onClose = vi.fn();
-    await draw(
-      <BlockDialog target={{ ...SAM, inDirectory: true }} onClose={onClose} />,
-    );
-    expect(screenText(tree!)).toContain("in Settings");
-    expect(screenText(tree!)).toContain("stay in the directory");
-
-    await act(async () => {
-      tree!.update(
-        <FrappUi>
-          <BlockDialog
-            target={{ ...SAM, inDirectory: false }}
-            onClose={onClose}
-          />
-        </FrappUi>,
-      );
-    });
-    expect(screenText(tree!)).toContain("in Settings");
-    expect(screenText(tree!)).not.toContain("stay in the directory");
+  it("asks first, then blocks", async () => {
+    await draw(<BlockDialog target={SAM} onClose={vi.fn()} />);
+    expect(state.block).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(BLOCK_CONFIRM_BODY);
 
     await act(async () => pressable(BLOCK_CONFIRM_LABEL).props.onPress());
     expect(state.block).toHaveBeenCalledWith("sam", expect.anything());
@@ -324,7 +309,7 @@ describe("BlockDialog", () => {
     const onNotAMember = vi.fn();
     await draw(
       <BlockDialog
-        target={{ ...SAM, inDirectory: true }}
+        target={SAM}
         onClose={onClose}
         onNotAMember={onNotAMember}
       />,
@@ -342,10 +327,7 @@ describe("BlockDialog", () => {
     await act(async () => {
       tree!.update(
         <FrappUi>
-          <BlockDialog
-            target={{ ...SAM, inDirectory: true }}
-            onClose={onClose}
-          />
+          <BlockDialog target={SAM} onClose={onClose} />
         </FrappUi>,
       );
     });

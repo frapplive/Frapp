@@ -79,8 +79,7 @@ export const SHELL_NOTICE_WORDS = {
   appTitle: "Frapp works best in the app",
   // Store-facing words: Paul approves them (`writing.md` § Get the app),
   // so the board's shorter line gave way to today's.
-  appLine:
-    "Chat, events and check-in on your phone, with notifications. The app is in beta, so if the store says it isn't available yet, keep using Frapp here.",
+  appLine: "Chat, events and check-in on your phone.",
   getApp: "Get the app",
   openApp: "Open the app",
   closeApp: "Dismiss the Get the app suggestion",

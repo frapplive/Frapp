@@ -413,7 +413,6 @@ const recorderCopy = (on: {
     writeOut: "Write it out",
     /** Post on minutes whose recording is kept on this phone (#5289). */
     postOnPhoneTitle: "Post the minutes?",
-    postOnPhoneBody: `The recording kept on this ${on.device} is deleted when the minutes are posted.`,
     postOnPhoneConfirm: "Post",
     saving: "Saving the recording",
     uploading: (sentBytes: number, totalBytes: number) =>

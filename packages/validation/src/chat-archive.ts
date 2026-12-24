@@ -17,7 +17,7 @@
  * sentence the API throws.
  */
 export const ARCHIVED_CHANNEL_REFUSAL =
-  "This conversation is archived because everyone else left. You can still read it, but nothing can be posted or answered in it.";
+  "Everyone else left, so this conversation is archived.";
 
 /**
  * Whether a card in this channel takes answers and a Close: a poll's vote, a

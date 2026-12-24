@@ -3296,9 +3296,7 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
         line: string;
         action: { label: string; onPress: () => void } | null;
       };
-      expect(warn.line).toMatch(
-        /isn't invited, so it shows as a private event\.$/,
-      );
+      expect(warn.line).toMatch(/isn't invited\.$/);
       expect(warn.action?.label).toBe(COMPOSER_CARD_WORDS.invite);
       expect(invite.props).toMatchObject({ open: false, eventId: "ev-1" });
       act(() => warn.action!.onPress());
