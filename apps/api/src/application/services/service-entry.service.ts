@@ -201,10 +201,10 @@ export class ServiceEntryService {
    * proof path they sent: theirs is a resend of a create that saved, so it
    * comes back as saved; another member's is refused.
    *
-   * The refusal is a 400 on purpose. Shipped phone builds drop a held proof
-   * path on any 400 but the receipt policy's (`proofPathRefusedOf` in
-   * `apps/mobile/lib/more/service-proof.ts`) and upload the photo afresh on
-   * the next Submit, which is the only way forward; on a 409 they would keep
+   * The refusal is a 400 on purpose. Web and shipped phone builds drop a held
+   * proof path on any 400 but the receipt policy's (`proofPathRefusedOf` in
+   * `packages/hooks/src/profile-records.ts`) and upload the proof afresh on
+   * the next Send, which is the only way forward; on a 409 they would keep
    * resending the same path.
    */
   private assertOwnProofHolder(

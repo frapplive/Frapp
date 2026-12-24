@@ -7,7 +7,7 @@ import { metadataToken } from "./secrets.js";
  * the newest checks and draws a 30-day strip from the days.
  *
  * This is a picture, not the pager: Google's uptime check and Sentry's
- * monitor still raise the alarms (docs/ops/alert-routing.md). When the
+ * monitor still raise the alarms (frapp-internal/alerts/where-alerts-go.mdx). When the
  * console itself is down, or can't reach its database, it writes no rows:
  * those minutes are missing from its strip's count, not counted as down, so
  * a day it was down for an hour can still read 100%. The cell's number of
@@ -47,12 +47,12 @@ export interface Target {
   rule: Rule;
 }
 
-/** The staging API's Cloud Run service (docs/ops/deployment/cloud-run.md), as Cloud Run's admin API names it. */
+/** The staging API's Cloud Run service (frapp-internal/services/api-server.mdx), as Cloud Run's admin API names it. */
 export const STAGING_API_SERVICE = "https://run.googleapis.com/v2/projects/cs-project-6vw9f5xp/locations/us-east4/services/frapp-api";
 
 /**
  * Every domain Health shows, in its order. The staging API is never sent a request: it scales to zero, Cloud Run bills
- * the ~15 minutes after every request, and a regular check would keep it billed all day (docs/ops/deployment/cloud-run.md
+ * the ~15 minutes after every request, and a regular check would keep it billed all day (frapp-internal/services/api-server.mdx
  * § Why staging sleeps; Paul, 2026-12-07). Cloud Run is asked instead whether the revisions taking its traffic are ready
  * (`serving`), which needs `roles/run.viewer` on that one service for the console's identity. The staging sites are on Vercel and
  * cost nothing to ask; they are checked every 15 minutes. Staging web's `/` redirects a signed-out member to `/sign-in`,

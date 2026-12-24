@@ -11,13 +11,13 @@
  * listening. A second hand-maintained copy is the thing this file exists to
  * prevent. The list itself lives in one place — below. What drifts are the
  * copies typed into the Stripe dashboard by hand: every endpoint registered
- * before 2026-09-28 lacked at least one of these six (#1978, #2285), because the
- * runbook used to name none of them. That is why the six are now named in
- * `docs/ops/deployment/integrations.md` § 7.1, at the step where an
+ * before 2026-09-28 lacked at least one of the six there were then (#1978, #2285), because the
+ * runbook used to name none of them. That is why they are all now named in
+ * `frapp-internal/services/stripe.mdx`, at the step where an
  * endpoint is created.
  *
  * What each endpoint subscribes to today is dashboard state, not a repo fact:
- * `integrations.md` § 7 and `docs/internal/environment/ENV_REFERENCE.md` record
+ * `frapp-internal/services/stripe.mdx` and `docs/internal/environment/ENV_REFERENCE.md` record
  * it with its date and source, and only the warning
  * `stripe-webhook-consistency.service.ts` logs at boot checks it. An agent
  * sandbox cannot read it for live mode, where the Stripe MCP is test-mode only.
@@ -26,6 +26,7 @@ export const HANDLED_WEBHOOK_EVENT_TYPES: ReadonlySet<string> = new Set([
   'checkout.session.completed',
   'customer.subscription.updated',
   'customer.subscription.deleted',
+  'customer.updated',
   'invoice.paid',
   'payment_intent.succeeded',
   'payment_intent.payment_failed',

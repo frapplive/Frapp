@@ -1,0 +1,178 @@
+import { render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "@repo/chat-core/types";
+import { CONVERSATION_MENU_WORDS } from "@repo/validation";
+import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { ConversationSide } from "./conversation-side";
+import type { SidePane } from "./side-pane";
+
+/** What each pane is handed of the conversation; what it draws is its own spec's. */
+const seen = vi.hoisted(() => ({
+  props: {} as Record<string, unknown>,
+  toast: vi.fn(),
+  errorToast: vi.fn(),
+  go: vi.fn(),
+  opened: vi.fn(),
+}));
+const standIn = vi.hoisted(() => (props: Record<string, unknown>) => {
+  seen.props = props;
+  return null;
+});
+vi.mock("./thread-pane", () => ({ ThreadPane: standIn }));
+vi.mock("./members-pane", () => ({ MembersPane: standIn }));
+vi.mock("./search-pane", () => ({ SearchPane: standIn }));
+vi.mock("./links-pane", () => ({ LinksPane: standIn }));
+vi.mock("./pinned-pane", () => ({ PinnedPane: standIn }));
+vi.mock("./create-pane", async () => {
+  const { useEffect } = await import("react");
+  return {
+    CreatePane: (props: Record<string, unknown>) => {
+      useEffect(() => seen.opened(), []);
+      return standIn(props);
+    },
+  };
+});
+vi.mock("./form-pages", () => ({ FormPagePane: standIn }));
+vi.mock("./meeting-pane", () => ({ MeetingPane: standIn }));
+vi.mock("./details-pane", () => ({ DetailsPane: standIn }));
+vi.mock("../events/event-form", () => ({ NewEventPane: standIn }));
+vi.mock("../shell/open-channel", () => ({
+  useGoToConversation: () => seen.go,
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: seen.toast,
+  errorToast: seen.errorToast,
+}));
+
+const message = (id: string, over: Partial<ChatMessage> = {}) =>
+  ({ id, is_pinned: false, is_deleted: false, ...over }) as ChatMessage;
+const LIVE = message("m1");
+const chat = {
+  messages: [
+    LIVE,
+    message("m2", { is_pinned: true }),
+    message("m3", { is_pinned: true, is_deleted: true }),
+    message("m4", { is_pinned: true }),
+  ],
+  scheduleFindTime: vi.fn(async () => undefined),
+  setPinned: vi.fn(async () => undefined),
+  postEvent: vi.fn(async () => ({ ok: true })),
+  postTask: vi.fn(async () => ({ ok: true })),
+};
+const panes = { backTo: () => undefined, close: vi.fn() };
+const onGo = vi.fn();
+
+const drawn = (side: SidePane, type = "PUBLIC", seeded = 0) => (
+  <ConversationSide
+    side={side}
+    panes={panes as never}
+    channel={{ id: "c1", type } as ChatChannel}
+    title="general"
+    heading="# general"
+    direct={type !== "PUBLIC"}
+    viewerId="me"
+    permissions={[]}
+    canManage={false}
+    isAuditLog={false}
+    chat={chat as never}
+    tools={{} as never}
+    meeting={null}
+    seeded={seeded}
+    editingCard={null}
+    stageCard={vi.fn()}
+    onGo={onGo}
+    onOpenMember={vi.fn()}
+    openMemberId={null}
+  />
+);
+function draw(side: SidePane, type?: string) {
+  seen.props = {};
+  render(drawn(side, type));
+  return seen.props;
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("ConversationSide", () => {
+  it("hands a thread and a form the conversation's live copy", () => {
+    expect(draw({ kind: "thread", rootId: "m1" }).heldRoot).toBe(LIVE);
+    expect(draw({ kind: "thread", rootId: "gone" }).heldRoot).toBeNull();
+    const pressed = message("m1");
+    expect(
+      draw({ kind: "form", message: pressed, view: "answer" as never }),
+    ).toMatchObject({ live: LIVE, pressed });
+  });
+
+  it("tells the pinned list which loaded messages are pinned and still there", () => {
+    expect(draw({ kind: "pinned" }).loadedPins).toBe("m2,m4");
+  });
+
+  it("unpins from the list, and Undo pins it again", async () => {
+    const { onUnpin } = draw({ kind: "pinned" }) as {
+      onUnpin: (id: string) => void;
+    };
+    onUnpin("m2");
+    expect(chat.setPinned).toHaveBeenLastCalledWith("m2", false);
+    await vi.waitFor(() => expect(seen.toast).toHaveBeenCalledTimes(1));
+    seen.toast.mock.calls[0]?.[0].action.onAction();
+    expect(chat.setPinned).toHaveBeenLastCalledWith("m2", true);
+  });
+
+  it("posts what the plus makes into this conversation", () => {
+    const { posts } = draw({ kind: "task" }) as {
+      posts: Record<"event" | "task", (input: object) => unknown>;
+    };
+    const made = { title: "Order pizza" };
+    posts.task(made);
+    expect(chat.postTask).toHaveBeenCalledWith("c1", made);
+    posts.event(made);
+    expect(chat.postEvent).toHaveBeenCalledWith("c1", made);
+  });
+
+  it("opens the form afresh for a second typed command, which fills it again", () => {
+    const { rerender } = render(drawn({ kind: "task" }));
+    rerender(drawn({ kind: "task" }));
+    expect(seen.opened).toHaveBeenCalledTimes(1);
+    rerender(drawn({ kind: "task" }, "PUBLIC", 1));
+    expect(seen.opened).toHaveBeenCalledTimes(2);
+  });
+
+  it("calls a group's members its people", () => {
+    expect(draw({ kind: "members" }).title).toBeUndefined();
+    expect(draw({ kind: "members" }, "GROUP_DM").title).toBe(
+      CONVERSATION_MENU_WORDS.people,
+    );
+  });
+
+  it("goes to a search hit here, or to the conversation it is in", () => {
+    const open = draw({ kind: "search" }).onOpen as (hit: object) => void;
+    open({ channelId: "c1", messageId: "m2" });
+    expect(onGo).toHaveBeenCalledWith("m2");
+    expect(seen.go).not.toHaveBeenCalled();
+    open({ channelId: "c2", messageId: "m9" });
+    expect(seen.go).toHaveBeenCalledTimes(1);
+    expect(seen.go.mock.calls[0]?.[0]).toContain("m9");
+  });
+
+  it("links the event a Schedule made, and says when it stands alone", () => {
+    const link = { messageId: "m1", optionId: "o1" };
+    const { onCreated } = draw({
+      kind: "schedule",
+      schedule: { template: { key: "k" }, link } as never,
+    }) as { onCreated: (id: string | null, name: string) => void };
+    onCreated("e1", "Formal");
+    expect(panes.close).toHaveBeenCalledTimes(1);
+    expect(chat.scheduleFindTime).toHaveBeenCalledWith({
+      ...link,
+      eventId: "e1",
+    });
+    expect(seen.errorToast).not.toHaveBeenCalled();
+    onCreated(null, "Formal");
+    expect(seen.errorToast).toHaveBeenCalledTimes(1);
+    // The create's own answer was lost: it has said so already.
+    onCreated(null, "");
+    expect(seen.errorToast).toHaveBeenCalledTimes(1);
+    expect(chat.scheduleFindTime).toHaveBeenCalledTimes(1);
+  });
+});

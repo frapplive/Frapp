@@ -7,6 +7,7 @@ import {
   PNM_NOT_FOUND_CODE,
   PNM_RETENTION_DEFAULT_DAYS,
   PNM_TWO_ACCOUNTS_CODE,
+  runsRecruitment,
 } from '@repo/validation';
 import { normalizePhone } from '@repo/formatting';
 import {
@@ -416,7 +417,7 @@ export class PnmService {
     if (!council || council.kind !== 'council' || !council.council_school_id) {
       throw pnmNotFound();
     }
-    if (council.recruitment_model === 'none' || !council.recruitment_model) {
+    if (!runsRecruitment(council.recruitment_model)) {
       throw new NotAllowedError({
         code: COUNCIL_RECRUITMENT_OFF_CODE,
         message: "Your council doesn't run recruitment on Frapp.",

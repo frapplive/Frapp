@@ -19,6 +19,8 @@ import {
   schoolRateLimitedLine,
   schoolWrongDomainLine,
 } from '@repo/validation';
+import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import { EMAIL_PROVIDER } from '#domain/adapters/email.interface';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
 import {
@@ -36,8 +38,10 @@ import {
   InvalidInputError,
   NotFoundError,
   RateLimitedError,
+  ServerError,
   UnavailableError,
 } from '#domain/errors/domain-error';
+import { linkSchoolAsOfficer } from './school-link';
 
 /** A school as the onboarding step lists it. */
 export interface SchoolSummary {
@@ -126,6 +130,8 @@ export class SchoolService {
   constructor(
     @Inject(SCHOOL_REPOSITORY) private readonly schools: ISchoolRepository,
     @Inject(EMAIL_PROVIDER) private readonly email: IEmailProvider,
+    @Inject(AFFILIATION_REPOSITORY)
+    private readonly affiliations: IAffiliationRepository,
   ) {}
 
   async search(query: string): Promise<SchoolSummary[]> {
@@ -391,20 +397,32 @@ export class SchoolService {
   }
 
   /**
-   * Chapter setup's Find step matched a directory row (#5929): propose the
-   * chapter's link to that row's school, for an officer to confirm later
-   * (school-layer.md § 2.4, § 7 step 3). Returns the school id, or null when
-   * the row's university has no school.
+   * The school a founder picked in chapter set-up, confirmed as that founder
+   * (school-layer.md § 2.4): the matched directory row's school, or the one
+   * they picked for a chapter added by hand. Returns the school id, or null
+   * when there is no school to link: the row's university has none, or the
+   * picked one is unknown or suspended.
    */
-  async proposeLinkFromDirectory(
+  async linkFoundersSchool(
     chapterId: string,
-    directoryId: string,
-    proposedBy: string,
+    pick: { directoryId?: string; schoolId?: string },
+    founderId: string,
   ): Promise<string | null> {
-    const schoolId =
-      await this.schools.findSchoolIdForDirectoryRow(directoryId);
+    const schoolId = pick.directoryId
+      ? await this.schools.findSchoolIdForDirectoryRow(pick.directoryId)
+      : (pick.schoolId ?? null);
     if (!schoolId) return null;
-    await this.schools.proposeChapterLink(schoolId, chapterId, proposedBy);
+    const school = await this.schools.findById(schoolId);
+    if (!school || school.status === 'suspended') return null;
+    const linked = await linkSchoolAsOfficer(
+      this.affiliations,
+      chapterId,
+      schoolId,
+      founderId,
+    );
+    if (!linked.ok) {
+      throw new ServerError(`The school link was refused: ${linked.reason}`);
+    }
     return schoolId;
   }
 

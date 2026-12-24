@@ -80,6 +80,7 @@ import type {
   NeedsYou,
   NeedsYouAsk,
 } from '../../application/services/activity-needs-you.service';
+import type { CouncilInvite } from '../../application/services/council-invites';
 import type {
   ActivityNow,
   ActivityEvent,
@@ -1688,6 +1689,27 @@ export class NeedsYouAskDto implements NeedsYouAsk {
   created_at: string;
 }
 
+export class NeedsYouCouncilInviteDto implements CouncilInvite {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The link `PATCH /v1/chapter/affiliations/councils/{linkId}` answers.',
+  })
+  link_id: string;
+
+  @ApiProperty()
+  council_name: string;
+
+  @ApiProperty({
+    description:
+      'Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form.',
+  })
+  recruits: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
 export class NeedsYouBidVoteDto implements RushBidVoteWaiting {
   @ApiProperty({ format: 'uuid' })
   vote_id: string;
@@ -1717,6 +1739,13 @@ export class NeedsYouDto implements NeedsYou {
       'The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25.',
   })
   asks: NeedsYouAskDto[];
+
+  @ApiProperty({
+    type: [NeedsYouCouncilInviteDto],
+    description:
+      'Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval.',
+  })
+  council_invites: NeedsYouCouncilInviteDto[];
 
   @ApiProperty({
     type: [ActivityReminderDto],

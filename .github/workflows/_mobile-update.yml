@@ -11,7 +11,7 @@ name: Mobile update
 #
 # ── Through the guard, never a bare `eas update` ────────────────────────────
 # The publish is `npm run eas -- update --channel beta`, the command a
-# person runs by hand (docs/ops/deployment/mobile.md § 6.7). Its guard,
+# person runs by hand (frapp-internal/releases/phone-updates.mdx). Its guard,
 # `scripts/eas-update.mjs`, passes the channel's `--environment`, adds the
 # build profile's eas.json `env`, sets the production fences, and refuses a
 # dirty tree, any commit but the latest `v*` tag, and any native difference
@@ -26,7 +26,7 @@ name: Mobile update
 # live, its errors still reach Sentry with minified stack traces, and the
 # guard's warning (and this run's summary) says so.
 #
-# ── The trust split (ci-cd.md § The deploy job's trust split) ──────────────
+# ── The trust split (frapp-internal/releases/deploy-job-trust.mdx) ──────────────
 # `publish` checks out the deployed commit and runs nothing local from it as a
 # check: no `./.github/actions/…` action, and the steps that judge the tree
 # are inline shell. The guard and eas-cli are the deployed commit's own
@@ -208,7 +208,7 @@ jobs:
               *)
                 echo "Not published (\`$OUTCOME\`): the guard refused or eas-cli failed, and the log above says why. Nothing reached any phone."
                 echo ""
-                echo "Production is live and tagged. To publish by hand, follow docs/ops/deployment/mobile.md § 6.7 from the tag."
+                echo "Production is live and tagged. To publish by hand, follow frapp-internal/releases/phone-updates.mdx from the tag."
                 ;;
             esac
           } >> "$GITHUB_STEP_SUMMARY"

@@ -16,7 +16,7 @@ One repo, npm workspaces with Turborepo.
 | Phone app, `apps/mobile` | EAS, the app stores | Expo and React Native |
 | Desktop app, `apps/desktop` | The member's computer | Electron window around the hosted web app |
 | Public site, `apps/landing` | Vercel | Next.js. Marketing pages, legal pages and the waitlist |
-| Developer console, `apps/console` | Its own Google Cloud machine | The team's own tool. It has its own Supabase project and is no part of the member app: [`developer-console.md`](../../docs/guides/developer-console.md) |
+| Developer console, `apps/console` | Its own Google Cloud machine | The team's own tool. It has its own Supabase project and is no part of the member app: `frapp-internal/console/index.mdx` |
 | Supabase | Supabase, one project per environment | Postgres, Auth, Storage and Realtime |
 
 Outside services: Stripe takes payments, Expo delivers pushes, Sentry gets errors and traces, PostHog gets product events, and Anthropic, Google and AssemblyAI serve the AI features. The app's secret keys for them are on the API alone.
@@ -32,7 +32,7 @@ Outside services: Stripe takes payments, Expo delivers pushes, Sentry gets error
 
 What to know before changing this path:
 
-- The API talks to Postgres with a key that skips row level security. The guards and each query's own chapter filter are the only protection on this path. The ways a query may prove its tenant are in [`authorization-model.md` § The four tenancy-proof idioms](../../docs/security/authorization-model.md#the-four-tenancy-proof-idioms).
+- The API talks to Postgres with a key that skips row level security. The guards and each query's own chapter filter are the only protection on this path. The ways a query may prove its tenant are in `frapp-internal/security/access-model.mdx` § The four tenancy-proof idioms.
 - The header decides the chapter. The token's `active_chapter_id` claim is only the default when there is no header (ADR-27). With neither, a member of exactly one chapter gets that one.
 - Reads that arrive together may share the guards' lookups. A request that may write always checks again: [`multi-tenancy.md`](../behavior/multi-tenancy.md).
 
@@ -62,7 +62,7 @@ What to know before adding one:
 - A cron hour is UTC.
 - On staging, a chapter that has moved to production is skipped, unless the job sets `keepWhenMoved: true`. That is only for deletion sweeps that must finish past a retention date.
 
-The list of jobs and how to watch them: [`api-process.md` § In-process scheduled jobs](../../docs/ops/deployment/api-process.md#in-process-scheduled-jobs).
+The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.mdx`.
 
 ## 3. Applications
 
@@ -70,7 +70,7 @@ The list of jobs and how to watch them: [`api-process.md` § In-process schedule
 
 - Architecture pattern: interface, then application, then infrastructure, with the domain innermost and importing none of them. dependency-cruiser enforces it: [`api-development` § Architecture](../../.claude/skills/api-development/SKILL.md#architecture).
 - Production runs one instance on purpose, and staging at most one. The rate limiter's counts and the push worker's cache live in that process's memory, so a second instance would double the limits and use stale channel data ([#2307](https://github.com/frapplive/Frapp/issues/2307), [#2917](https://github.com/frapplive/Frapp/issues/2917)). Settle both before raising it.
-- Its CPU stays on between requests, because the jobs and the Realtime subscription run then: [`cloud-run.md` § Shape](../../docs/ops/deployment/cloud-run.md#shape).
+- Its CPU stays on between requests, because the jobs and the Realtime subscription run then: `frapp-internal/services/api-server.mdx` § Shape.
 - TypeScript's `strict` is off in `apps/api/tsconfig.json`, with null checks turned on by themselves. Nest sets DTO fields without a constructor, and full strict refuses that.
 - A model provider's SDK is imported only in `infrastructure/ai/`.
 
@@ -85,7 +85,7 @@ The list of jobs and how to watch them: [`api-process.md` § In-process schedule
 - The app's screens are in `apps/mobile/frapp/`. Dark only (`userInterfaceStyle` in `app.json`).
 - It keeps no active chapter of its own. It reads the chapter from the token: [`multi-tenancy.md`](../behavior/multi-tenancy.md).
 - One module owns the saved session, `lib/session-store.ts`. The app answers from memory, and the keychain holds the session in pieces, because one entry can't hold it whole. The pieces keep the layout older builds wrote: a phone can run older JavaScript again, and it has to find the session. On an iPhone the session can be saved and read while the phone is locked, once it has been unlocked since it was started (Paul, 2026-12-22, #8771): a long recording refreshes it while locked. The profile copy can't. A sign-in an older build saved moves over at the first opening.
-- Building, updating over the air and testing: [`docs/mobile/`](../../docs/mobile/) and [`mobile.md`](../../docs/ops/deployment/mobile.md).
+- Building, updating over the air and testing: `frapp-internal/phone/run-on-device.mdx` and `frapp-internal/releases/phone-build-setup.mdx`.
 
 ### 3.4 Landing (`apps/landing`)
 
@@ -93,7 +93,7 @@ The list of jobs and how to watch them: [`api-process.md` § In-process schedule
 
 ### 3.4a Desktop (`apps/desktop`)
 
-- It loads the hosted web app and bundles none of it. A web change reaches members with no desktop release. Only a change to the shell needs one: [`desktop-releases.md`](../../docs/ops/deployment/desktop-releases.md).
+- It loads the hosted web app and bundles none of it. A web change reaches members with no desktop release. Only a change to the shell needs one: `frapp-internal/releases/desktop-app.mdx`.
 - There are two apps, Frapp and Frapp Staging. Which one it is gets fixed at build time in `src/shared/variant.ts`.
 - To run the shell against your own web app: `npm start -w apps/desktop -- --app-url=http://localhost:3000`, or set `FRAPP_DESKTOP_APP_URL`. Both work only in an unpackaged run.
 - Never point one app at the other's environment. Sign-in finishes in the browser and would come back to the other app.
@@ -162,7 +162,7 @@ What the schema doesn't tell you:
 - The `users` row is made on the first signed-in request, by `AuthSyncInterceptor`. `supabase_auth_id` ties it to Supabase Auth.
 - Apple may send no email. The row then gets `noreply+<auth-id>@users.invalid`. A later real address replaces only that placeholder or an Apple relay address, never a real one.
 - When two sign-in methods share an email, Supabase Auth links them. We never merge `users` rows.
-- Provider settings and email templates: [`supabase.md`](../../docs/ops/deployment/supabase.md). Roles and permissions: [`rbac.md`](../behavior/rbac.md). Which guard each route uses: [`authorization-model.md`](../../docs/security/authorization-model.md).
+- Provider settings and email templates: `frapp-internal/services/supabase-auth-settings.mdx`. Roles and permissions: [`rbac.md`](../behavior/rbac.md). Which guard each route uses: `frapp-internal/security/access-model.mdx`.
 
 ## 7. Storage (Supabase Storage)
 
@@ -179,7 +179,7 @@ An upload takes three steps. The client asks the API for a signed link, sends th
 - Build a path with the functions in `apps/api/src/domain/constants/storage.ts`, never by hand. The deletion jobs use the same functions and count an empty folder as success, so a path written another way is never deleted.
 - `chat-archive` paths use the import's id, because files are uploaded before their channel or message exists.
 
-What may be uploaded and how it is checked: [`content-validation.md`](../../docs/security/content-validation.md).
+What may be uploaded and how it is checked: `frapp-internal/security/file-uploads.mdx`.
 
 ### Photo metadata
 
@@ -249,7 +249,7 @@ What a member is owed when sending fails: [`message-delivery.md`](../ui/resilien
 
 ## 13. AI Corpus Architecture (v1)
 
-What the AI may read, do and say is [`ai.md`](../behavior/ai.md). How to call a model is [`api-architecture.md` § Calling a model](../../docs/guides/api-architecture.md#7-calling-a-model). Attacks and defenses are in [`ai-prompt-injection.md`](../../docs/security/ai-prompt-injection.md). This section is how a chapter's own writing is indexed and searched.
+What the AI may read, do and say is [`ai.md`](../behavior/ai.md). How to call a model is [`api-architecture.md` § Calling a model](../../docs/guides/api-architecture.md#7-calling-a-model). Attacks and defenses are in `frapp-internal/security/ai-injection.mdx`. This section is how a chapter's own writing is indexed and searched.
 
 ### Sources
 
@@ -290,7 +290,7 @@ What the AI may read, do and say is [`ai.md`](../behavior/ai.md). How to call a 
 
 ### Evals
 
-- `npm run test:ai-evals -w apps/api`. They use a scripted model, so they prove our rules and not a real model's judgment. How to add a case: [`apps/api/test/ai-evals/README.md`](../../apps/api/test/ai-evals/README.md). Real answers are judged in [`ask-answer-quality.md`](../../docs/ops/ask-answer-quality.md).
+- `npm run test:ai-evals -w apps/api`. They use a scripted model, so they prove our rules and not a real model's judgment. How to add a case: [`apps/api/test/ai-evals/README.md`](../../apps/api/test/ai-evals/README.md). Real answers are judged in `frapp-internal/ai-records/ask-quality.mdx`.
 
 ## 14. Vault Key Management
 
@@ -326,7 +326,7 @@ Fixed-width text uses the device's own font on purpose. Don't bundle a web font 
 | --- | --- |
 | One way per concern in code | [`engineering.md`](../engineering.md) |
 | Keeping chapters apart | [`multi-tenancy.md`](../behavior/multi-tenancy.md) |
-| Guards, row level security, tenancy proofs | [`authorization-model.md`](../../docs/security/authorization-model.md) |
+| Guards, row level security, tenancy proofs | `frapp-internal/security/access-model.mdx` |
 | Roles and permissions | [`rbac.md`](../behavior/rbac.md) |
 | API rules, rate limits, calling a model | [`api-architecture.md`](../../docs/guides/api-architecture.md) |
 | Changing the database | [`database.md`](../../docs/guides/database.md) |
@@ -335,7 +335,7 @@ Fixed-width text uses the device's own font on purpose. Don't bundle a web font 
 | What is deleted and when | [`data-retention.md`](../behavior/data-retention.md) |
 | What a client does offline, on a slow line or after sleep | [`resilience/`](../ui/resilience/README.md) |
 | Logs, errors, events, speed | [`observability.md`](../behavior/observability.md) |
-| Alerts | [`alert-routing.md`](../../docs/ops/alert-routing.md) |
+| Alerts | `frapp-internal/alerts/where-alerts-go.mdx` |
 | Environments and secrets | [`spec/environments/`](../environments/README.md) |
-| Deploys | [`docs/ops/deployment/`](../../docs/ops/deployment/README.md) |
+| Deploys | `frapp-internal/releases/overview.mdx` |
 | How each feature behaves | [`spec/behavior/`](../behavior/README.md) |

@@ -1,0 +1,74 @@
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useComposerPlus } from "./use-composer-plus";
+
+const page = vi.hoisted(() => ({
+  offline: false,
+  capture: vi.fn(),
+}));
+vi.mock("@sentry/nextjs", () => ({ captureException: page.capture }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: page.offline }),
+}));
+vi.mock("./chapter-modules", () => ({
+  useChapterModules: () => ({ status: "ready", isEnabled: () => true }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChannels: () => ({ data: undefined }),
+  useChapterRoster: () => ({ data: [] }),
+  useMyPermissions: () => ({ data: { permissions: [] }, isError: false }),
+}));
+
+const openForm = vi.fn();
+const dispatchSlash = vi.fn();
+const open = () =>
+  renderHook(() =>
+    useComposerPlus({
+      channelId: "c1",
+      viewerId: "me",
+      dispatchSlash: dispatchSlash as never,
+      openForm,
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  page.offline = false;
+});
+
+describe("useComposerPlus", () => {
+  it("opens a form as it was left, and afresh on what a command filled in", () => {
+    const { result } = open();
+    act(() => result.current.create.onOpen("task"));
+    expect(openForm).toHaveBeenCalledWith("task");
+    expect(result.current.seeded).toBe(0);
+    act(() => result.current.create.onOpen("task", { title: "Ice" } as never));
+    expect(openForm).toHaveBeenCalledTimes(2);
+    // The form is keyed by this, so an open one starts again on the new draft.
+    expect(result.current.seeded).toBe(1);
+    expect([...result.current.create.drafts]).toEqual(["task"]);
+  });
+
+  it("says when the app is offline, in the plus and in slash commands", () => {
+    const offline = () => {
+      const { create, slash } = open().result.current;
+      return [create.context.offline, slash.gate.offline];
+    };
+    expect(offline()).toEqual([false, false]);
+    page.offline = true;
+    expect(offline()).toEqual([true, true]);
+  });
+
+  it("answers a command the outbox refused as not run, and reports it", async () => {
+    const refused = new Error("full");
+    dispatchSlash.mockRejectedValue(refused);
+    const { slash } = open().result.current;
+    const command = { name: "announce" } as never;
+    const answer = await slash.run(command, "Dues Friday");
+    expect(answer?.failure).toEqual(expect.any(String));
+    expect(page.capture).toHaveBeenCalledWith(refused, {
+      tags: { slash_command: "announce" },
+    });
+  });
+});

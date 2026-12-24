@@ -18,7 +18,6 @@ describe('validateEnv', () => {
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
     STRIPE_SECRET_KEY: 'sk_test_x',
     STRIPE_WEBHOOK_SECRET: 'whsec_x',
-    STRIPE_PRICE_ID: 'price_x',
   };
 
   it('accepts a config carrying every required variable', () => {
@@ -60,7 +59,6 @@ describe('validateEnv', () => {
     'SUPABASE_SERVICE_ROLE_KEY',
     'STRIPE_SECRET_KEY',
     'STRIPE_WEBHOOK_SECRET',
-    'STRIPE_PRICE_ID',
   ] as const)('throws naming %s when it is absent', (name) => {
     const { [name]: _omitted, ...missing } = complete;
     expect(() => validateEnv(missing)).toThrow(
@@ -72,7 +70,7 @@ describe('validateEnv', () => {
   // a name present in Infisical with a blank value still fails at boot.
   // The deploy's config check (scripts/ci/check-deploy-config.mjs, #3112) runs
   // this function to refuse a blank secret before anything is applied, and
-  // docs/ops/database/promotion.md tells the operator it does.
+  // frapp-internal/database/run-production-migration.mdx tells the operator it does.
   it.each([
     ['an empty string', ''],
     ['whitespace only', '   '],
@@ -83,16 +81,16 @@ describe('validateEnv', () => {
   });
 
   it('rejects a non-string value', () => {
-    expect(() => validateEnv({ ...complete, STRIPE_PRICE_ID: 42 })).toThrow(
-      'Missing required environment variables: STRIPE_PRICE_ID',
-    );
+    expect(() =>
+      validateEnv({ ...complete, STRIPE_WEBHOOK_SECRET: 42 }),
+    ).toThrow('Missing required environment variables: STRIPE_WEBHOOK_SECRET');
   });
 
   it('names every missing variable in one error, not just the first', () => {
     expect(() =>
       validateEnv({ SUPABASE_URL: 'https://example.supabase.co' }),
     ).toThrow(
-      'Missing required environment variables: SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID',
+      'Missing required environment variables: SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET',
     );
   });
 

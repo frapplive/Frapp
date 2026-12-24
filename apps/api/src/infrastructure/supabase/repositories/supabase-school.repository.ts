@@ -4,7 +4,6 @@ import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { inTextList } from '../supabase.utils';
-import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import type {
   ConfirmSchoolVerificationInput,
   ISchoolRepository,
@@ -439,22 +438,5 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
       .maybeSingle();
     if (schoolError) throw new SupabaseQueryError(schoolError);
     return school?.id ?? null;
-  }
-
-  async proposeChapterLink(
-    schoolId: string,
-    chapterId: string,
-    proposedBy: string,
-  ): Promise<void> {
-    const { error } = await this.supabase.from('school_chapters').insert({
-      school_id: schoolId,
-      chapter_id: chapterId,
-      status: 'proposed',
-      proposed_by: proposedBy,
-    });
-    // The pair already has a live link (`school_chapters_live_pair`).
-    if (error && error.code !== PG_UNIQUE_VIOLATION) {
-      throw new SupabaseQueryError(error);
-    }
   }
 }

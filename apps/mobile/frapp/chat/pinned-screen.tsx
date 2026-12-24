@@ -40,7 +40,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
-import { useMentionTargets } from "./row-people";
+import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { requestJump } from "./jump-request";
 import { MessageBody, parseMessageBody } from "./message-body";
 import { useScreenChannel } from "./screen-channel";

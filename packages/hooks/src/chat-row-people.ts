@@ -22,11 +22,10 @@ import type { MemberAvatarTint } from "./member-avatar-color";
  * copies drifted: the phone's had the mention targets and a face by id,
  * web's had neither, so web chipped `@New Member` as `@New` and both drew a
  * thread's repliers as initials. What differs per app stays there: Frapp's
- * crest (`systemAvatar`), where a profile opens, the Holiday flair.
+ * crest (`systemAvatar`) and where a profile opens.
  *
- * Like `chat-row-facts`, it holds no query: each app reads the roster, the
- * imported pictures and the channels with its own hooks and hands them in,
- * so a spec that mocks `@repo/hooks` still drives it.
+ * It holds no query: `useChatRowPeople` reads the roster, the imported
+ * pictures and the channels, and hands them in.
  */
 
 /** A person as a `Face` draws them: their name, photo and initials' tint. */

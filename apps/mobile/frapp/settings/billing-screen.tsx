@@ -43,7 +43,7 @@ export function BillingScreen({
 
 function OpenBillingScreen({ straight }: { straight: boolean }) {
   const { isOffline } = useConnection();
-  const plan = usePlanBilling(isOffline);
+  const plan = usePlanBilling(isOffline, false);
   return <PlanScreen plan={plan} straight={straight} />;
 }
 
@@ -124,8 +124,8 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
                     word={label}
                   />
                 }
-                title={plan.name}
-                meta={[label, plan.meta].filter(Boolean).join(" · ")}
+                title={plan.name === WORDS.pro ? WORDS.proOnPhone : plan.name}
+                meta={plan.meta}
               />
             </Group>
             {/* A fact, not a row that looks pressable but does nothing

@@ -21,9 +21,8 @@ import {
   versionToEpochMs,
 } from "../check-migration-drift.mjs";
 import { ALERT_ASSIGNEE, ALERT_LOOKUP_LABEL } from "../lib/alert-issue.mjs";
-import { DRIFT_AND_ORDERING } from "../lib/ops-docs.mjs";
+import { FOREIGN_MIGRATION_ROW } from "../lib/ops-docs.mjs";
 import { makeFetchMock, quiet } from "./helpers.mjs";
-import { assertCitesSection } from "./helpers/doc-sections.mjs";
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 // Modeled on the two real drift modes measured on 2026-08-10 (staging, since
@@ -525,7 +524,7 @@ test("drift creates the alert issue when none exists, and exits 1", async () => 
   assert.match(created.body, /Foreign \(1\)/);
   assert.match(created.body, /Pending \(37\)/);
   assert.match(created.body, /do not run it blind/i);
-  assertCitesSection(created.body, DRIFT_AND_ORDERING, "Reconciling a foreign migration row");
+  assert.ok(created.body.includes(FOREIGN_MIGRATION_ROW));
 });
 
 test("drift comments on an already-open alert rather than filing a second one", async () => {
@@ -1081,5 +1080,5 @@ test("the alert body tells a renamed foreign version from a never-committed one"
   // opposite fixes, and why deleting a renamed row is the dangerous one.
   assert.match(body, /a version `main` renamed and one git never held need opposite fixes/);
   assert.match(body, /re-run SQL the database already ran/);
-  assertCitesSection(body, DRIFT_AND_ORDERING, "Reconciling a foreign migration row");
+  assert.ok(body.includes(FOREIGN_MIGRATION_ROW));
 });

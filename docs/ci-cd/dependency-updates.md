@@ -24,7 +24,7 @@ When you edit `dependabot.yml`:
 
 Dependabot rebuilds the lockfile with the npm that the root `package.json` names in `packageManager`. CI installs with whatever npm its Node 24 carries. Keep the pin at the npm CI's Node carries. An older one has dropped `@emnapi/*` entries and `libc` fields, and then `npm ci` failed.
 
-The pin reaches Dependabot only. When you repair a lockfile by hand, run `npx npm@<pin>`, not `npm` ([`security-fixes.md`](../security/security-fixes.md#npm-audit-triage-issue-245)).
+The pin reaches Dependabot only. When you repair a lockfile by hand, run `npx npm@<pin>`, not `npm` (`frapp-internal/security-fixes/npm-audit-first-pass.mdx`).
 
 Before moving the pin, replay a bump from `main`:
 
@@ -44,7 +44,7 @@ Move the whole family together, with the pinned npm. For NestJS:
 npx npm@<pin> update @nestjs/common @nestjs/core @nestjs/platform-express @nestjs/testing --package-lock-only
 ```
 
-Don't use `npm dedupe`. It stops on the `openapi-typescript` peer conflict. The other remedies are in [`security-fixes.md`](../security/security-fixes.md#why-the-pin-bump-alone-was-not-enough).
+Don't use `npm dedupe`. It stops on the `openapi-typescript` peer conflict. The other remedies are in `frapp-internal/security-fixes/nextjs-advisories.mdx` § Why the pin bump alone was not enough.
 
 ## The ignore list is a runtime constraint, not a preference
 

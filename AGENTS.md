@@ -1,6 +1,7 @@
 # AGENTS.md
 
 Operating guide for agents and developers in this repo. Machines, Infisical and ports: [`LOCAL_DEV.md`](docs/internal/environment/LOCAL_DEV.md). CI, deploys, GitHub access policy and Infisical syncs: [`agent-infra.md`](docs/ci-cd/agent-infra.md). Task playbooks: [Skills and subagents](#skills-and-subagents).
+Runbooks, security notes, phone testing and the console's guide are in the private repository `frapplive/frapp-internal`: a path like `frapp-internal/<page>.mdx` names a page there. If you can't open it, add that repository to the session or ask your user to (Paul gives people access), and say so rather than work from the old copies in git history. Never copy its text here.
 
 This file loads into every session, so every line is paid for every time. A line belongs here only when a session would act wrongly without it and a person said it or a real failure taught it. What the code or a tool's own output shows is left out; what must never bend belongs in a check whose failure says the fix; what one kind of work needs lives in that work's skill or doc. Who decided each rule, when, and in their own words: [`docs/internal/decisions.md`](docs/internal/decisions.md). Read it before you change a rule here.
 Judgment over rules: the principles are [`spec/engineering.md`](spec/engineering.md) and [`ui-development` § Heuristics](.claude/skills/ui-development/SKILL.md#heuristics). Where a case isn't covered, follow them.
@@ -64,9 +65,9 @@ The doc CI checks block no merge, and nothing checks that a claim is true: [`doc
 ## Work tracking
 
 - Work lives in GitHub Issues on this repo, never in a scratch file or a debt list. Work someone asks for in a chat gets an issue naming who asked, filed with or before its PR, under its epic ([`file-follow-up`](.claude/skills/file-follow-up/SKILL.md), which also owns the `triage` label and who skips it). Linear is retired: don't write to it or restore `LINEAR_API_KEY`.
-- `incident` issues are the watchdogs' live alerts, assigned to Paul: an agent triages and reports on one but never acts on its suggested fix or closes it by hand ([`alert-routing.md` § Escalation](docs/ops/alert-routing.md#escalation)). `/next` never claims one, nor a `[human]` item.
+- `incident` issues are the watchdogs' live alerts, assigned to Paul: an agent triages and reports on one but never acts on its suggested fix or closes it by hand (`frapp-internal/alerts/who-gets-paged.mdx`). `/next` never claims one, nor a `[human]` item.
 - Setting labels replaces the whole set, so read-modify-write it.
-- Where the session has the Frapp console's tools, use them for the tracker, and call `check_in` when you start, move, are blocked or waiting for review, and stop ([`console`](.claude/skills/console/SKILL.md); what stays with the GitHub tools: [`developer-console.md` § The agent door](docs/guides/developer-console.md#the-agent-door)).
+- Where the session has the Frapp console's tools, use them for the tracker, and call `check_in` when you start, move, are blocked or waiting for review, and stop ([`console`](.claude/skills/console/SKILL.md); what stays with the GitHub tools: `frapp-internal/console/agent-tools.mdx`).
 - Board states, epics and policy: [`github-pm.md`](docs/ci-cd/github-pm.md). Start work with `/next` ([`.claude/commands/next.md`](.claude/commands/next.md)).
 - A human-only blocker is filed and also asked ([§ Filing is necessary but not sufficient](.claude/skills/file-follow-up/SKILL.md#filing-is-necessary-but-not-sufficient--end-the-run-by-asking)), because an issue alone reaches no one.
 
@@ -88,7 +89,7 @@ Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture
 
 ## Branch model
 
-`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Every merge deploys to staging; direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. That reaches the API and the beta ring; Paul's **Promote** gives it to stable ([`release-rings.md`](spec/behavior/release-rings.md#releasing)). There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: [`docs/ops/deployment/`](docs/ops/deployment/).
+`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Every merge deploys to staging; direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. That reaches the API and the beta ring; Paul's **Promote** gives it to stable ([`release-rings.md`](spec/behavior/release-rings.md#releasing)). There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: `frapp-internal/releases/overview.mdx`.
 
 ## Starting the dev environment
 
@@ -134,7 +135,7 @@ When the user gives you a durable environment hint or tool workaround not docume
 - Mobile runs in Expo Go, which a headless VM can't host.
 - React is one exact version at every site that names it. `npm run check:react-pin` holds that and says the fix; the version moves only with an Expo SDK bump.
 - TypeScript is two packages: `@typescript/native` is TypeScript 7 and provides `tsc`; `typescript` is the 6.x compiler API that `nest build`, `typescript-eslint` and `ts-jest` load. Never flatten them ([why](docs/ci-cd/agent-infra.md#typescript-7-is-native-tsc-plus-a-typescript-6-compiler-api)).
-- An Expo SDK bump re-resolves only the Expo, React and Metro lockfile entries. Never `rm -rf node_modules package-lock.json && npm install`: it breaks every other platform's install while CI stays green ([`security-fixes.md` § Do not "fix" this with a full lockfile rebuild](docs/security/security-fixes.md#do-not-fix-this-with-a-full-lockfile-rebuild), [§ Expo SDK 57 upgrade](docs/security/security-fixes.md#expo-sdk-57-upgrade-289)).
+- An Expo SDK bump re-resolves only the Expo, React and Metro lockfile entries. Never `rm -rf node_modules package-lock.json && npm install`: it breaks every other platform's install while CI stays green (`frapp-internal/security-fixes/nextjs-advisories.mdx`; the Expo SDK 57 upgrade: `frapp-internal/security-fixes/npm-audit-gate.mdx`).
 - A workspace declares what it imports: a package found only through hoisting gets nested by the next re-resolution. `jsdom` is the one exception, kept at the root for Vitest.
 
 ## Claude Code web sandbox

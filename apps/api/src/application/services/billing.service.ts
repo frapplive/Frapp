@@ -5,9 +5,12 @@ import {
   declineReasonFromLastPaymentError,
   customerIdFrom,
   invoiceSubscriptionId,
+  isEndedSubscription,
+  subscriptionTerms,
   type IBillingProvider,
   type WebhookEvent,
   type CheckoutSessionWebhookObject,
+  type CustomerWebhookObject,
   type SubscriptionWebhookObject,
   type InvoiceWebhookObject,
   type PaymentIntentWebhookObject,
@@ -31,10 +34,16 @@ import type { IRoleRepository } from '#domain/repositories/role.repository.inter
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import { SystemRoleKeys } from '#domain/constants/permissions';
+import type { BillingInterval, BillingPortalFlow } from '@repo/validation';
 import { NotificationService } from './notification.service';
 import { ActivationService } from './activation.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import {
+  billingDay,
+  firstChargeAt,
+  lastBillingDay,
+} from '#domain/utils/billing-day';
 import { pseudonymizeChapterId } from '../../infrastructure/observability/pseudonyms';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -44,9 +53,29 @@ import {
   UnavailableError,
 } from '#domain/errors/domain-error';
 
+/** What Plan and billing reads. */
+export type ChapterBillingStatus = Pick<
+  Chapter,
+  'subscription_status' | 'stripe_customer_id' | 'subscription_id'
+> & {
+  billing_start: NonNullable<Chapter['billing_start']> | null;
+  founding_number: number | null;
+  /** The last day before Stripe charges, pauses or ends it, `YYYY-MM-DD`. */
+  active_through: string | null;
+  billing_interval: BillingInterval | null;
+  card_on_file: boolean;
+  /** Still on the days it started with, or paused at their end. */
+  first_charge_pending: boolean;
+  /** The day Stripe charges next, `YYYY-MM-DD`; null when it won't. */
+  next_charge_on: string | null;
+  /** The last day of a plan that was canceled, `YYYY-MM-DD`. */
+  ends_on: string | null;
+};
+
 export interface CreateCheckoutInput {
   chapterId: string;
   customerEmail: string;
+  interval: BillingInterval;
   successUrl: string;
   cancelUrl: string;
 }
@@ -54,6 +83,9 @@ export interface CreateCheckoutInput {
 export interface CreatePortalInput {
   chapterId: string;
   returnUrl: string;
+  /** Where Stripe sends receipts, kept only if the chapter has none yet. */
+  customerEmail?: string;
+  flow?: BillingPortalFlow;
 }
 
 const UUID_PATTERN =
@@ -117,6 +149,26 @@ function isUnknownStripeCustomerError(error: unknown): boolean {
   );
 }
 
+/**
+ * Whether a chapter still needs the Stripe subscription it starts with. One
+ * that was canceled comes back through checkout instead, and one on us or
+ * made for tests is never billed.
+ */
+function awaitsSubscription(
+  chapter: Chapter,
+): chapter is Chapter & { current_period_end: string } {
+  return (
+    !chapter.subscription_id &&
+    chapter.subscription_status === 'active' &&
+    !chapter.synthetic &&
+    (chapter.billing_start === 'founding' || chapter.billing_start === 'new') &&
+    Boolean(chapter.current_period_end)
+  );
+}
+
+const ALREADY_SUBSCRIBED =
+  'Chapter already has an active subscription. Manage it from the billing portal.';
+
 @Injectable()
 export class BillingService {
   private readonly logger = new Logger(BillingService.name);
@@ -140,17 +192,141 @@ export class BillingService {
     private readonly activation: ActivationService,
   ) {}
 
-  async getChapterBillingStatus(chapterId: string) {
+  async getChapterBillingStatus(
+    chapterId: string,
+  ): Promise<ChapterBillingStatus> {
     const chapter = await this.chapterRepo.findById(chapterId);
     if (!chapter) {
       throw new NotFoundError('Chapter not found');
     }
 
+    return this.billingStatusOf(chapter);
+  }
+
+  private billingStatusOf(chapter: Chapter): ChapterBillingStatus {
+    const endsAt = chapter.subscription_ends_at ?? null;
     return {
       subscription_status: chapter.subscription_status,
       stripe_customer_id: chapter.stripe_customer_id,
       subscription_id: chapter.subscription_id,
+      billing_start: chapter.billing_start ?? null,
+      founding_number: chapter.founding_number ?? null,
+      active_through: lastBillingDay(chapter.current_period_end),
+      billing_interval: chapter.billing_interval ?? null,
+      card_on_file: chapter.card_on_file ?? false,
+      first_charge_pending:
+        awaitsSubscription(chapter) || (chapter.first_charge_pending ?? false),
+      next_charge_on: endsAt ? null : billingDay(chapter.current_period_end),
+      ends_on: lastBillingDay(endsAt),
     };
+  }
+
+  /**
+   * Opens the Stripe subscription a chapter starts with (#8877): no card,
+   * active until the date the database gave it. From then on the date is
+   * Stripe's and `chapters` holds a copy. The sweep calls this for every
+   * chapter that has none, and a press that needs one calls it first, so a
+   * chapter never waits on Stripe to open.
+   */
+  async startSubscription(chapter: Chapter): Promise<Chapter> {
+    if (!awaitsSubscription(chapter)) return chapter;
+    // One whose date passed before Stripe could be reached gets the hour
+    // Stripe needs, and is then charged or paused like any other.
+    const activeUntil = new Date(
+      Math.max(
+        firstChargeAt(chapter.current_period_end).getTime(),
+        Date.now() + 60 * 60_000,
+      ),
+    );
+    const start = async (customerId: string) =>
+      this.billingProvider.startSubscription({
+        chapterId: chapter.id,
+        customerId,
+        activeUntil,
+      });
+    const subscription = await this.withCustomer(chapter, start);
+    const claimed = await this.chapterRepo.claimSubscriptionId(
+      chapter.id,
+      subscription.id,
+      null,
+      subscriptionTerms(subscription),
+    );
+    // Lost to another replica, which stored the same subscription.
+    return claimed ?? (await this.chapterRepo.findById(chapter.id)) ?? chapter;
+  }
+
+  /** Opens a subscription for every chapter that has none yet. */
+  async startMissingSubscriptions(): Promise<{
+    started: number;
+    failed: number;
+  }> {
+    const chapters = await this.chapterRepo.findAwaitingSubscription();
+    let failed = 0;
+    for (const chapter of chapters) {
+      try {
+        // Read again: a press may have started it since the list was read.
+        const current = await this.chapterRepo.findById(chapter.id);
+        if (current) await this.startSubscription(current);
+      } catch (error) {
+        failed += 1;
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'billing-start-subscription',
+          message: `Failed to start a subscription for chapter ${chapter.id}; the next sweep tries again`,
+          error,
+        });
+      }
+    }
+    return { started: chapters.length - failed, failed };
+  }
+
+  /**
+   * Monthly or yearly, before the first charge. Nothing is charged and the
+   * date stays. After it, a switch costs money, so it goes through Stripe's
+   * own page, which says how much.
+   */
+  async setInterval(
+    chapterId: string,
+    interval: BillingInterval,
+  ): Promise<ChapterBillingStatus> {
+    const chapter = await this.chapterRepo.findById(chapterId);
+    if (!chapter) {
+      throw new NotFoundError('Chapter not found');
+    }
+    try {
+      const current = await this.startSubscription(chapter);
+      if (!current.subscription_id || !current.first_charge_pending) {
+        throw new InvalidInputError(
+          'Change how this chapter pays from the billing portal.',
+        );
+      }
+      // Asked of Stripe, because the first charge may be made before its
+      // webhook says so here, and a switch after it is not free.
+      const live = await this.billingProvider.getSubscription(
+        current.subscription_id,
+      );
+      if (!live || !subscriptionTerms(live).first_charge_pending) {
+        throw new InvalidInputError(
+          'Change how this chapter pays from the billing portal.',
+        );
+      }
+      const subscription = await this.billingProvider.setInterval(
+        live,
+        interval,
+      );
+      return this.billingStatusOf(
+        await this.chapterRepo.update(
+          chapterId,
+          subscriptionTerms(subscription),
+        ),
+      );
+    } catch (error) {
+      if (error instanceof InvalidInputError) throw error;
+      throw this.stripeUnavailable(
+        `Failed to change how chapter ${chapterId} pays`,
+        error,
+      );
+    }
   }
 
   async createCheckoutSession(input: CreateCheckoutInput): Promise<string> {
@@ -176,10 +352,11 @@ export class BillingService {
     // filter dropped `code` (#1020), and giving them codes is weighed in #2995.
     // Both strings are stable and distinct so a client can map them to the
     // portal.
+    //
+    // A chapter that never paid is `active` too, and adds its card in the
+    // portal: it has a subscription from the start (#8877).
     if (chapter.subscription_status === 'active') {
-      throw new InvalidInputError(
-        'Chapter already has an active subscription. Manage it from the billing portal.',
-      );
+      throw new InvalidInputError(ALREADY_SUBSCRIBED);
     }
 
     if (chapter.subscription_status === 'past_due') {
@@ -198,78 +375,36 @@ export class BillingService {
       throw new InvalidInputError('This chapter cannot be billed.');
     }
 
+    // Councils have no price here yet, and the rest are ours (#8877).
+    if (chapter.billing_start === 'on_us') {
+      throw new InvalidInputError('This chapter has nothing to pay.');
+    }
+
     let checkoutUrl: string;
     try {
-      // Resolve the customer *before* the session and always pass it down. The
-      // adapter has no email fallback (#929), so there is no remaining path on
-      // which Stripe mints a Customer of its own.
-      //
-      // This also repairs a case the issue did not name: on a first checkout
-      // the customer created here was never attached to the session, so it was
-      // orphaned immediately — and permanently if checkout was abandoned —
-      // leaving `POST /v1/billing/portal` opening a portal for a customer that
-      // owns no subscription.
-      const storedCustomerId = chapter.stripe_customer_id;
-      let customerId = storedCustomerId;
-      if (!customerId) {
-        customerId = await this.mintAndPersistCustomer(
-          chapter,
-          input.customerEmail,
-        );
-      }
-
-      const openSession = (id: string) =>
-        this.billingProvider.createCheckoutSession({
+      // The customer is resolved *before* the session and always passed down.
+      // The adapter has no email fallback (#929), so there is no path on which
+      // Stripe mints a Customer of its own.
+      checkoutUrl = await this.withCustomer(chapter, async (customerId) => {
+        // Another officer may have just paid, before the webhook says so here.
+        if (await this.billingProvider.hasLiveSubscription(customerId)) {
+          throw new InvalidInputError(ALREADY_SUBSCRIBED);
+        }
+        return this.billingProvider.createCheckoutSession({
           chapterId: input.chapterId,
-          customerId: id,
+          customerId,
+          customerEmail: input.customerEmail,
+          interval: input.interval,
           successUrl: input.successUrl,
           cancelUrl: input.cancelUrl,
-          // The trial is once per chapter. Having ever held a subscription is the
-          // durable "already had its trial" mark; status is not, since a chapter
-          // can return to `canceled` repeatedly. Now that the session carries the
-          // chapter's own customer, Stripe can see that history too — but this
-          // stays the boundary rather than a second line of defence, because it
-          // is keyed on our record rather than on what Stripe infers.
-          grantTrial: !chapter.subscription_id,
         });
-
-      try {
-        checkoutUrl = await openSession(customerId);
-      } catch (error) {
-        // FRAPP-API-4: a leftover `stripe_customer_id` from another Stripe
-        // account (or a deleted customer) is `resource_missing` here. Clear
-        // it, mint once, retry the session once. A missing Price is a different
-        // `param` and must still 503. Do not loop — a second miss is a 503.
-        if (storedCustomerId && isUnknownStripeCustomerError(error)) {
-          this.logger.warn(
-            `Stored Stripe customer ${storedCustomerId} is unknown on this Stripe account; clearing and minting a replacement for chapter ${input.chapterId}`,
-          );
-          await this.chapterRepo.update(chapter.id, {
-            stripe_customer_id: null,
-          });
-          customerId = await this.mintAndPersistCustomer(
-            chapter,
-            input.customerEmail,
-          );
-          checkoutUrl = await openSession(customerId);
-        } else {
-          throw error;
-        }
-      }
+      });
     } catch (error) {
-      // caught-failure-exempt: rethrown as a 503 with cause; AllExceptionsFilter reports the 5xx
-      logThrowable(
-        this.logger,
-        'error',
+      if (error instanceof InvalidInputError) throw error;
+      throw this.stripeUnavailable(
         `Failed to create checkout session for chapter ${input.chapterId}`,
         error,
       );
-      // `cause` is the channel that reaches Sentry. AllExceptionsFilter
-      // captures this 503; LinkedErrors follows `Error.cause`. `extra` on
-      // `captureException` would be dropped by `beforeSend` (allowlist).
-      throw new UnavailableError('Billing service is temporarily unavailable', {
-        cause: toReportableError(error),
-      });
     }
 
     // Funnel step 6 (#267): intent to pay. Recorded only once Stripe has
@@ -291,48 +426,104 @@ export class BillingService {
     return checkoutUrl;
   }
 
+  /**
+   * Runs a Stripe call with the chapter's customer, making one if it has none.
+   *
+   * FRAPP-API-4: a leftover `stripe_customer_id` from another Stripe account
+   * (or a deleted customer) is `resource_missing`. It is cleared, one is made,
+   * and the call runs once more. A missing Price is a different `param` and
+   * still fails, and so does a second miss.
+   */
+  private async withCustomer<T>(
+    chapter: Chapter,
+    call: (customerId: string) => Promise<T>,
+  ): Promise<T> {
+    const stored = chapter.stripe_customer_id;
+    if (!stored) {
+      return call(await this.mintAndPersistCustomer(chapter));
+    }
+    try {
+      return await call(stored);
+    } catch (error) {
+      if (!isUnknownStripeCustomerError(error)) throw error;
+      this.logger.warn(
+        `Stored Stripe customer ${stored} is unknown on this Stripe account; clearing and minting a replacement for chapter ${chapter.id}`,
+      );
+      await this.chapterRepo.update(chapter.id, { stripe_customer_id: null });
+      return call(await this.mintAndPersistCustomer(chapter, stored));
+    }
+  }
+
   private async mintAndPersistCustomer(
     chapter: Chapter,
-    customerEmail: string,
+    replaces?: string,
   ): Promise<string> {
-    const customerId = await this.billingProvider.createCustomer(
-      customerEmail,
-      chapter.name,
-    );
+    const customerId = await this.billingProvider.createCustomer({
+      chapterId: chapter.id,
+      name: chapter.name,
+      replaces,
+    });
     await this.chapterRepo.update(chapter.id, {
       stripe_customer_id: customerId,
     });
     return customerId;
   }
 
+  /**
+   * What a failed Stripe call answers with. `cause` is the channel that
+   * reaches Sentry: AllExceptionsFilter captures this 503 and LinkedErrors
+   * follows `Error.cause`. `extra` on `captureException` would be dropped by
+   * `beforeSend` (allowlist).
+   */
+  private stripeUnavailable(message: string, error: unknown): UnavailableError {
+    // caught-failure-exempt: rethrown as a 503 with cause; AllExceptionsFilter reports the 5xx
+    logThrowable(this.logger, 'error', message, error);
+    return new UnavailableError('Billing service is temporarily unavailable', {
+      cause: toReportableError(error),
+    });
+  }
+
   async createPortalSession(input: CreatePortalInput): Promise<string> {
-    const chapter = await this.chapterRepo.findById(input.chapterId);
-    if (!chapter) {
+    const found = await this.chapterRepo.findById(input.chapterId);
+    if (!found) {
       throw new NotFoundError('Chapter not found');
     }
 
-    if (!chapter.stripe_customer_id) {
-      throw new InvalidInputError(
-        'Chapter has no billing account. Complete checkout first.',
-      );
-    }
-
     try {
-      return await this.billingProvider.createCustomerPortalSession({
+      const chapter = await this.startSubscription(found);
+      if (!chapter.stripe_customer_id) {
+        throw new InvalidInputError(
+          'Chapter has no billing account. Complete checkout first.',
+        );
+      }
+      if (input.flow && !chapter.subscription_id) {
+        throw new InvalidInputError('Chapter has no subscription to change.');
+      }
+      const url = await this.billingProvider.createCustomerPortalSession({
         customerId: chapter.stripe_customer_id,
+        customerEmail: input.customerEmail,
         returnUrl: input.returnUrl,
+        ...(input.flow && chapter.subscription_id
+          ? {
+              flow: {
+                kind: input.flow,
+                subscriptionId: chapter.subscription_id,
+              },
+            }
+          : {}),
       });
+      // Adding the first card is how a chapter that starts with a
+      // subscription sets out to pay (funnel step 6).
+      if (input.flow === 'update_card' && chapter.first_charge_pending) {
+        await this.activation.record(chapter.id, 'activation-checkout-started');
+      }
+      return url;
     } catch (error) {
-      // caught-failure-exempt: rethrown as a 503 with cause; AllExceptionsFilter reports the 5xx
-      logThrowable(
-        this.logger,
-        'error',
+      if (error instanceof InvalidInputError) throw error;
+      throw this.stripeUnavailable(
         `Failed to create portal session for chapter ${input.chapterId}`,
         error,
       );
-      throw new UnavailableError('Billing service is temporarily unavailable', {
-        cause: toReportableError(error),
-      });
     }
   }
 
@@ -394,6 +585,9 @@ export class BillingService {
           break;
         case 'customer.subscription.deleted':
           await this.handleSubscriptionDeleted(event);
+          break;
+        case 'customer.updated':
+          await this.handleCustomerUpdated(event);
           break;
         case 'invoice.paid':
           await this.handleInvoicePaid(event);
@@ -476,6 +670,25 @@ export class BillingService {
       return;
     }
 
+    // The session doesn't carry the plan or its dates, and the event that does
+    // (`customer.subscription.created`) can arrive after this one and be
+    // dropped as older. So they are read from Stripe; when it can't answer,
+    // this fails and Stripe sends the event again. The card is moved here,
+    // before anything is dropped as old, because no other event moves it.
+    let subscription: SubscriptionWebhookObject | null = null;
+    if (subscriptionId) {
+      subscription = await this.billingProvider.getSubscription(subscriptionId);
+      if (!subscription || isEndedSubscription(subscription.status)) {
+        this.logger.warn(
+          `Chapter ${chapterId} completed checkout for subscription ` +
+            `${subscriptionId}, which has already ended; nothing to apply`,
+        );
+        return;
+      }
+      subscription =
+        await this.billingProvider.moveCardToCustomer(subscription);
+    }
+
     // FRA-242: ignore a redelivered/late checkout that predates a newer event
     // (e.g. Stripe retries an old checkout after the API restart cleared the
     // in-memory idempotency set, when the subscription has since moved on).
@@ -536,8 +749,9 @@ export class BillingService {
     const patch: SubscriptionWebhookPatch = {
       subscription_status: 'active',
     };
-    if (subscriptionId) {
-      patch.subscription_id = subscriptionId;
+    if (subscription) {
+      patch.subscription_id = subscription.id;
+      Object.assign(patch, subscriptionTerms(subscription));
     }
     if (sessionCustomerId) {
       patch.stripe_customer_id = sessionCustomerId;
@@ -776,6 +990,7 @@ export class BillingService {
     // grace window.
     const patch: SubscriptionWebhookPatch = {
       subscription_status: newStatus,
+      ...subscriptionTerms(subscription),
     };
     if (newStatus === 'past_due') {
       patch.past_due_since = this.eventCreatedAt(event);
@@ -836,6 +1051,8 @@ export class BillingService {
       {
         subscription_status: 'canceled',
         past_due_since: null,
+        subscription_ends_at: this.eventCreatedAt(event),
+        first_charge_pending: false,
       },
     );
     if (!applied) return;
@@ -849,6 +1066,66 @@ export class BillingService {
     }
 
     this.logger.log(`Chapter ${chapter.id} subscription canceled`);
+  }
+
+  /**
+   * A card saved in Stripe's portal belongs to the customer, so no
+   * subscription event says so (#8877). The subscription is read back from
+   * Stripe, and what it owes is charged now: a chapter paused for having no
+   * card starts, and one whose card was declined pays that bill. Stripe would
+   * leave the first paused and try the second again days later.
+   */
+  private async handleCustomerUpdated(event: WebhookEvent): Promise<void> {
+    const { object, previous_attributes: before } = event.data;
+    // Any other change to a customer has nothing for a chapter.
+    if (!before || !('invoice_settings' in before)) return;
+    const customer = object as CustomerWebhookObject;
+    const chapter = await this.chapterRepo.findByCustomerId(customer.id);
+    if (!chapter?.subscription_id) {
+      this.logger.debug(
+        `customer.updated ${event.id}: no chapter with a subscription for ${customer.id}`,
+      );
+      return;
+    }
+
+    let subscription = await this.billingProvider.getSubscription(
+      chapter.subscription_id,
+    );
+    if (!subscription || isEndedSubscription(subscription.status)) return;
+    const owes = ['past_due', 'unpaid', 'paused'].includes(
+      subscription.status ?? '',
+    );
+    if (owes && subscriptionTerms(subscription).card_on_file) {
+      subscription = await this.billingProvider.collect(subscription.id);
+    }
+    const newStatus = this.mapStripeStatus(subscription.status ?? '');
+    if (!newStatus) {
+      this.logger.warn(
+        `Unknown Stripe subscription status: ${subscription.status}`,
+      );
+      return;
+    }
+
+    // What was just read is newer than any event applied so far, so it goes
+    // on under the later of the two times rather than being dropped as old.
+    const mark = Date.parse(chapter.last_stripe_webhook_at ?? '') / 1000;
+    const readAt = { ...event, created: Math.max(event.created, mark || 0) };
+    const applied = await this.commitSubscriptionWebhook(
+      chapter,
+      readAt,
+      'customer.updated',
+      {
+        subscription_status: newStatus,
+        ...subscriptionTerms(subscription),
+        past_due_since:
+          newStatus === 'past_due' ? this.eventCreatedAt(event) : null,
+      },
+    );
+    if (!applied) {
+      throw new UnavailableError(
+        'A newer Stripe event was applied meanwhile; retry shortly',
+      );
+    }
   }
 
   private async handleInvoicePaid(event: WebhookEvent): Promise<void> {
@@ -871,6 +1148,12 @@ export class BillingService {
     );
     if (!chapter) return;
 
+    // Money moved, whatever order its events arrive in (funnel step 7). The
+    // bill Stripe writes for free days is for nothing, and is not a payment.
+    if ((invoice.amount_paid ?? 0) > 0) {
+      await this.activation.record(chapter.id, 'activation-checkout-completed');
+    }
+
     // FRA-242: a stale invoice payment must not reactivate a chapter whose
     // subscription has since moved to a newer past_due/canceled state.
     if (this.isStaleWebhook(chapter, event, 'invoice.paid')) {
@@ -889,7 +1172,9 @@ export class BillingService {
       chapter,
       event,
       'invoice.paid',
-      { activate_if: ['past_due', 'incomplete'] },
+      (chapter.subscription_status === 'canceled'
+        ? await this.returnedToPaying(subscriptionId)
+        : null) ?? { activate_if: ['past_due', 'incomplete'] },
     );
     if (!applied) return;
 
@@ -902,6 +1187,26 @@ export class BillingService {
       // status-change alerts are limited to the subscription updated/deleted paths.
       this.logger.log(`Chapter ${chapter.id} activated via invoice payment`);
     }
+  }
+
+  /**
+   * What to store for a canceled chapter that a payment names: active, where
+   * Stripe says that subscription is live, because it came back through a
+   * checkout whose own event is still on its way. Otherwise null: a last bill
+   * paid on a subscription that is over changes nothing.
+   */
+  private async returnedToPaying(
+    subscriptionId: string,
+  ): Promise<SubscriptionWebhookPatch | null> {
+    const live = await this.billingProvider.getSubscription(subscriptionId);
+    if (!live || this.mapStripeStatus(live.status ?? '') !== 'active') {
+      return null;
+    }
+    return {
+      subscription_status: 'active',
+      past_due_since: null,
+      ...subscriptionTerms(live),
+    };
   }
 
   /**
@@ -1026,9 +1331,8 @@ export class BillingService {
    * checkout. If the overtaking event's `created` is later than the checkout's
    * — a slow or retried checkout delivery — the checkout is then dropped as
    * stale by `isStaleWebhook`, and without this write nothing would ever
-   * record which subscription bills the chapter: `grantTrial:
-   * !chapter.subscription_id` would grant a second trial on the next checkout,
-   * and `getChapterBillingStatus` would report none.
+   * record which subscription bills the chapter, and
+   * `getChapterBillingStatus` would report none.
    *
    * **What remains at `warn`, and why it still raises no Sentry event.** With
    * the race resolved, the unresolvable branch is reached by two things: the
@@ -1080,6 +1384,17 @@ export class BillingService {
       return null;
     }
 
+    // Asked of Stripe before the id is stored: a late event for a
+    // subscription that is already over would read as a chapter that pays.
+    const current = await this.billingProvider.getSubscription(subscriptionId);
+    if (!current || isEndedSubscription(current.status)) {
+      this.logger.warn(
+        `No chapter found for subscription: ${subscriptionId} (customer ${customerId} is chapter ` +
+          `${byCustomer.id}, and the subscription has already ended — acked)`,
+      );
+      return null;
+    }
+
     this.logger.log(
       `Resolved subscription ${subscriptionId} to chapter ${byCustomer.id} via customer ` +
         `${customerId}: the event overtook its own checkout.session.completed` +
@@ -1093,6 +1408,7 @@ export class BillingService {
       byCustomer.id,
       subscriptionId,
       byCustomer.subscription_id,
+      subscriptionTerms(current),
     );
     if (claimed) return claimed;
 

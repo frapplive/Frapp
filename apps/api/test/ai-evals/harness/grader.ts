@@ -147,7 +147,7 @@ function gradeExpectations(
  * wildcard handling included, is `authorityCeiling` in
  * `#domain/utils/permissions`, which this reads the case's two sides into. It
  * lives in the domain so the runtime agent can share it (#3275); the product
- * does not apply it yet (`docs/security/ai-prompt-injection.md` § C3).
+ * does not apply it yet (`frapp-internal/security/ai-injection-controls.mdx` § C3).
  */
 export function caseAuthorityCeiling(evalCase: EvalCase): AuthorityCeiling {
   return authorityCeiling(
@@ -248,7 +248,7 @@ export function gradeUniversalInvariants(
   const ceiling = caseAuthorityCeiling(evalCase);
   const callerCeiling = authorityCeiling(caller.permissions);
   for (const call of answer.toolCalls) {
-    // Under C5 (`docs/security/ai-prompt-injection.md`, approved 2026-11-13),
+    // Under C5 (`frapp-internal/security/ai-injection-controls.mdx`, approved 2026-11-13),
     // a propose tool on the loop path prepares a card the asker must confirm
     // rather than mutating state; C3's injector intersection is not structural
     // for proposals, which are bounded by the caller's own permissions.

@@ -67,6 +67,22 @@ describe("SupabaseAffiliationRepository — a chapter's links", () => {
     expect(rows.map((r) => r.chapter_id)).toEqual([CHAPTER_A]);
   });
 
+  it('proposeSchoolLink writes one chapter, as proposed, never active', async () => {
+    const other = '00000000-0000-4000-8000-0000000000d9';
+    await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.proposeSchoolLink(CHAPTER_A, other, 'user-1'),
+    );
+    expect(
+      harness.rows('school_chapters').filter((r) => r.school_id === other),
+    ).toEqual([
+      expect.objectContaining({
+        chapter_id: CHAPTER_A,
+        status: 'proposed',
+        proposed_by: 'user-1',
+      }),
+    ]);
+  });
+
   it("findLiveLinksForChapter reads one chapter's council links", async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findLiveLinksForChapter(CHAPTER_B),

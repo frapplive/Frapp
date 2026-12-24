@@ -45,7 +45,6 @@ const STORE = Object.freeze({
   SUPABASE_SERVICE_ROLE_KEY: `sb_publishable_${CANARY}-0002`,
   STRIPE_SECRET_KEY: `sk_test_${CANARY}-0003`,
   STRIPE_WEBHOOK_SECRET: `whsec_${CANARY}-0004`,
-  STRIPE_PRICE_ID: `price_${CANARY}-0005`,
   API_HEALTHCHECK_URL: `https://${CANARY}-0007.example/health`,
 });
 
@@ -79,7 +78,7 @@ const NO_MINIMUM_FILES = trustedFiles();
 const BOOT = {
   accepts: "exports.validateEnv = () => {};",
   refusesByName:
-    "exports.validateEnv = (c) => { if (!c.STRIPE_PRICE_ID) throw new Error('Missing required environment variables: STRIPE_PRICE_ID'); };",
+    "exports.validateEnv = (c) => { if (!c.STRIPE_WEBHOOK_SECRET) throw new Error('Missing required environment variables: STRIPE_WEBHOOK_SECRET'); };",
   echoesValue:
     "exports.validateEnv = (c) => { throw new Error('SUPABASE_SERVICE_ROLE_KEY holds a client key: ' + c.SUPABASE_SERVICE_ROLE_KEY); };",
   // A fragment, which no exact-match mask catches: what JSON.parse's messages quote.
@@ -131,14 +130,14 @@ describe("check-deploy-config: the boot check, in a child", () => {
   it("passes a config the deployed commit's validateEnv accepts", () => {
     const result = boot("accepts");
     assert.equal(result.status, "ok");
-    assert.match(result.message, /accepts the 7 names Infisical injected/);
+    assert.match(result.message, /accepts the 6 names Infisical injected/);
   });
 
   it("fails on a refusal, naming the variable and the rule", () => {
-    const { STRIPE_PRICE_ID: _omitted, ...rest } = STORE;
+    const { STRIPE_WEBHOOK_SECRET: _omitted, ...rest } = STORE;
     const result = boot("refusesByName", rest);
     assert.equal(result.status, "failed");
-    assert.match(result.message, /would refuse to boot.*Missing required environment variables: STRIPE_PRICE_ID/);
+    assert.match(result.message, /would refuse to boot.*Missing required environment variables: STRIPE_WEBHOOK_SECRET/);
   });
 
   it("redacts every injected value from a refusal that quotes one", () => {
@@ -212,7 +211,7 @@ describe("check-deploy-config: what counts as injected, and redaction", () => {
     const onCloudRun = runBootCheck({ root: tree({ boot: cloudRunOnly }), config, childEnv: CHILD_ENV });
     assert.equal(onCloudRun.status, "ok", onCloudRun.message);
     // Counted and redacted as Infisical's names only: the platform's are not a secret.
-    assert.match(onCloudRun.message, /accepts the 8 names Infisical injected/);
+    assert.match(onCloudRun.message, /accepts the 7 names Infisical injected/);
     const elsewhere = runBootCheck({ root: tree({ boot: cloudRunOnly }), config, childEnv: CHILD_ENV, platform: {} });
     assert.equal(elsewhere.status, "failed");
     assert.equal(CLOUD_RUN_PLATFORM.K_SERVICE.length > 0, true);
@@ -452,7 +451,7 @@ describe("check-deploy-config: as the job runs it", () => {
     const root = tree({ boot: BOOT.dumpsEverything });
     const { status, output } = run(root, { ...STORE, CHECK_API_BOOT: "true", VERIFIES_API: "true", BACKS_UP: "false" });
     assert.equal(status, 0, output);
-    assert.match(output, /✓ The API's boot check .* accepts the 7 names Infisical injected/);
+    assert.match(output, /✓ The API's boot check .* accepts the 6 names Infisical injected/);
     assert.match(output, /✓ API_HEALTHCHECK_URL is set, as the API's \/health URL\./);
     assert.doesNotMatch(output, new RegExp(CANARY), output);
   });

@@ -81,7 +81,7 @@ test("the lockfile holds every platform's packages, not only the machine's that 
     [],
     "package-lock.json lost these. Restore it from main (`git checkout origin/main -- package-lock.json`) and make the change with " +
       "`npm install <package>` or `npm update <package>`, never by deleting the lockfile: " +
-      'docs/security/security-fixes.md § Do not "fix" this with a full lockfile rebuild.',
+      'frapp-internal/security-fixes/nextjs-advisories.mdx § Do not "fix" this with a full lockfile rebuild.',
   );
 
   // What a rebuild on Linux x64 leaves behind.

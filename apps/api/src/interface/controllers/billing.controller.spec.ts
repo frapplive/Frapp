@@ -13,6 +13,7 @@ describe('BillingController', () => {
       getChapterBillingStatus: jest.fn(),
       createCheckoutSession: jest.fn(),
       createPortalSession: jest.fn(),
+      setInterval: jest.fn(),
     } as any;
 
     const module: TestingModule = await createUnguardedTestingModule({
@@ -71,10 +72,26 @@ describe('BillingController', () => {
       expect(billingService.createCheckoutSession).toHaveBeenCalledWith({
         chapterId,
         customerEmail: dto.customer_email,
+        interval: 'month',
         successUrl: dto.success_url,
         cancelUrl: dto.cancel_url,
       });
       expect(result).toEqual({ url: mockUrl });
+    });
+
+    it('passes the yearly choice through', async () => {
+      billingService.createCheckoutSession.mockResolvedValue('https://x');
+
+      await controller.createCheckout('chapter-123', {
+        customer_email: 'test@example.com',
+        success_url: 'http://localhost:3000/settings?checkout=success',
+        cancel_url: 'http://localhost:3000/settings?checkout=cancelled',
+        interval: 'year',
+      });
+
+      expect(billingService.createCheckoutSession).toHaveBeenCalledWith(
+        expect.objectContaining({ interval: 'year' }),
+      );
     });
 
     it('should throw when billing service fails', async () => {
@@ -123,6 +140,36 @@ describe('BillingController', () => {
         'Failed',
       );
     });
+  });
+
+  it('passes the portal page and the treasurer email through', async () => {
+    billingService.createPortalSession.mockResolvedValue('https://x');
+
+    await controller.createPortal('chapter-123', {
+      return_url: 'http://localhost:3000/settings?checkout=returned',
+      flow: 'update_card',
+      customer_email: 'treasurer@example.com',
+    });
+
+    expect(billingService.createPortalSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        flow: 'update_card',
+        customerEmail: 'treasurer@example.com',
+      }),
+    );
+  });
+
+  it('sets how the chapter pays and answers with its new status', async () => {
+    const status = { billing_interval: 'year' } as any;
+    billingService.setInterval.mockResolvedValue(status);
+
+    await expect(
+      controller.setInterval('chapter-123', { interval: 'year' }),
+    ).resolves.toBe(status);
+    expect(billingService.setInterval).toHaveBeenCalledWith(
+      'chapter-123',
+      'year',
+    );
   });
 
   // Stripe sends the treasurer to these addresses after paying or leaving

@@ -40,7 +40,6 @@ docker run --rm -p 3001:3001 \
   -e SUPABASE_SERVICE_ROLE_KEY=... \
   -e STRIPE_SECRET_KEY=... \
   -e STRIPE_WEBHOOK_SECRET=... \
-  -e STRIPE_PRICE_ID=... \
   frapp-api
 ```
 
@@ -62,12 +61,12 @@ docker compose up --build api
 
 ## 5. Production deployment target
 
-The API runs on **Google Cloud Run** ([`cloud-run.md`](../ops/deployment/cloud-run.md), since 2026-11-17).
+The API runs on **Google Cloud Run** (`frapp-internal/services/api-server.mdx`, since 2026-11-17).
 
 - The deploy job builds `apps/api/Dockerfile` with the monorepo root as the build context.
 - Required env vars reach the service from Infisical through Google Secret Manager, never through the console.
 - Staging (deployed from `main`) and production (deployed from a named commit) are separate Google Cloud projects.
 
-For the full rollout checklist (including current status and pending items), use the repository runbook: `docs/ops/deployment/`.
+For the full rollout checklist (including current status and pending items), use the repository runbook: `frapp-internal/releases/overview.mdx`.
 
 > **Note:** We deliberately avoid containerizing the Next.js apps and Supabase. Next.js deploys best on Vercel, and Supabase Cloud manages its own Postgres/Auth/Storage/Realtime stack.

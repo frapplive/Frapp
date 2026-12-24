@@ -107,7 +107,7 @@ function notFound(): NotFoundError {
  *   the migration) deletes it early, as does the reporter's deleted account.
  * - **Nobody in the chapter reads it**, and no route serves it. The Frapp
  *   team reads it from the database with the key
- *   (`docs/ops/ai-stored-text.md`).
+ *   (`frapp-internal/ai-records/stored-text.mdx`).
  *
  * No report text is logged, and the report is not an analytics event.
  */

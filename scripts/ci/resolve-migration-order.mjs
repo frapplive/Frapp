@@ -14,7 +14,7 @@
 // `main` moves. When the PR's migrations no longer sort after `main`'s, it
 // pushes the fix itself: ONE two-parent merge commit (the PR head, then `main`)
 // whose tree is GitHub's own test merge of the two, with the branch's
-// migrations (and their ledger pages) moved to fresh versions and every
+// migrations moved to fresh versions and every
 // reference to them rewritten in the files the branch changed. That is exactly
 // what the session would have done (`git merge origin/main` then
 // `npm run migration:renumber`), with the same planner (`planRenames`) and the
@@ -44,7 +44,6 @@
 // from `main`, so that holds unless someone applied one by hand.
 
 import { ghCaller, ghRequest } from "./lib/github.mjs";
-import { MIGRATION_LEDGER_DIR } from "./lib/ops-docs.mjs";
 import { planRenames, rewriteReferences } from "./lib/migration-versions.mjs";
 
 export const MIGRATIONS_DIR = "supabase/migrations";
@@ -62,8 +61,6 @@ export const COMPARE_FILE_CAP = 300;
 // budget every workflow in the repository shares, and a PR refused after its
 // reads is read again on the next push to main.
 export const MAX_REWRITE_FILES = 60;
-
-const ledgerPage = (file) => `${MIGRATION_LEDGER_DIR}/${file.replace(/\.sql$/, ".md")}`;
 
 /**
  * The renames that put a PR's migrations after the base's, and the paths that
@@ -106,7 +103,6 @@ export function planRenumberTree({ renames, tree, texts }) {
   const moves = new Map();
   for (const { from, to } of renames) {
     moves.set(`${MIGRATIONS_DIR}/${from}`, `${MIGRATIONS_DIR}/${to}`);
-    if (tree.has(ledgerPage(from))) moves.set(ledgerPage(from), ledgerPage(to));
   }
   for (const from of moves.keys()) {
     if (!tree.has(from)) return { ok: false, reason: `${from} is not in the test merge` };
@@ -138,8 +134,7 @@ export function planRenumberTree({ renames, tree, texts }) {
     if (next !== text) entries.push({ path: target, mode: blob.mode, type: "blob", content: next });
     else if (target !== path) entries.push({ path: target, mode: blob.mode, type: "blob", sha: blob.sha });
   }
-  // A moved file the branch did not change itself (a ledger page from an earlier
-  // commit is still "changed"; this is belt and braces): move it as it is.
+  // A migration missing from the changed files' texts: move it as it is.
   for (const [from, to] of moves) {
     if (handled.has(from)) continue;
     const blob = tree.get(from);

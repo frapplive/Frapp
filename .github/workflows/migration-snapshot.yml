@@ -36,14 +36,14 @@ name: Migration snapshot
 # scheduled run here starts hours late. A Deploy production run that builds for
 # the stores stays in flight for hours after it migrates, so
 # `_mobile-build.yml` also dispatches this as its store build starts (#3111). The 4-hourly schedule is a backstop
-# for applies made outside those workflows (`docs/ops/database/drift-and-ordering.md` repairs).
+# for applies made outside those workflows (`frapp-internal/database/migration-drift.mdx` repairs).
 # Off `main`, the required gates wait for a snapshot newer than the latest
 # finished Deploy production run, then refuse the stale one
 # (`.github/actions/download-migration-snapshot`, `on-stale`; its header sets
 # how long they wait), with an age limit of
 # `DEFAULT_MAX_AGE_HOURS` (`scripts/ci/lib/migration-snapshot.mjs`) as backstop.
 # A manual ledger change triggers nothing, so dispatch this after one
-# (docs/ops/database/drift-and-ordering.md § What catches drift, and what catches bad ordering).
+# (frapp-internal/database/migration-drift.mdx § What catches drift, and what catches bad ordering).
 #
 # Semantics: scripts/ci/publish-migration-snapshot.mjs. Unit tests:
 # scripts/ci/__tests__/migration-snapshot.test.mjs (`npm run test:ci-scripts`).

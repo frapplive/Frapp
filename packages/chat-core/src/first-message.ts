@@ -21,8 +21,8 @@ const staged = new Map<
 >();
 
 /**
- * `by` is who wrote the words, where the caller knows (the phone, whose
- * app outlives a sign-out): only that member's conversation takes them.
+ * `by` is who wrote the words, where the caller knows: only that member's
+ * conversation takes them, since the app can outlive a sign-out.
  */
 export function stageFirstMessage(
   channelId: string,

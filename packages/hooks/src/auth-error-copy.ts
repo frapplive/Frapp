@@ -367,7 +367,7 @@ export function isSessionOver(result: {
  * - `identity_already_exists`: that Google or Apple account already signs in
  *   to another Frapp account, which GoTrue won't merge.
  * - `manual_linking_disabled`: the project's Manual linking switch is off
- *   (`docs/ops/deployment/supabase.md` § Auth OAuth providers).
+ *   (`frapp-internal/services/google-apple-sign-in.mdx`).
  * - `single_identity_not_deletable`: the last way in; the row never offers
  *   it, so this is a stale screen.
  * - `validation_failed` "provider is not enabled": the project has no Google

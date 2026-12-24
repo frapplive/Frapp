@@ -238,6 +238,12 @@ try {
   const first = await post(BO, "Export the calendar");
   const second = await post(DEE, "Calendar export", "As a file");
   const third = await post(CAM, "Save the calendar");
+  // The oldest one stays. Made in the same millisecond, their random ids would
+  // pick it instead.
+  await db.query(
+    `update suggestions set created_at = created_at - interval '1 minute' where id = $1`,
+    [second],
+  );
   await say(ANA, first, "Yes to this", "1 minute");
   await db.query(`select public.suggestion_merge($1, $2)`, [third, second]);
   await db.query(`select public.suggestion_merge($1, $2)`, [second, first]);

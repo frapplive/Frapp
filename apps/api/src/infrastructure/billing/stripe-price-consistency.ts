@@ -1,12 +1,13 @@
+import { BILLING_INTERVALS, FRAPP_PRO_PRICES } from '@repo/validation';
+
 /**
  * Fail-closed Stripe Price / account consistency.
  *
- * `validateEnv` only requires a non-empty `STRIPE_PRICE_ID`. A `price_...` from
- * another Stripe account (an old org, or a separate sandbox, which can hold
- * customers and zero Prices) therefore boots, then checkout 503s at runtime —
- * FRAPP-API-4.
- * Retrieving the configured Price with `STRIPE_SECRET_KEY` is the gate mocked
- * billing tests cannot provide. Canonical footgun:
+ * Checkout finds Frapp Pro's Prices by lookup key (`FRAPP_PRO_PRICES`), and an
+ * account without them (a new sandbox, a key from an old org) would boot and
+ * then fail at a chapter's checkout — FRAPP-API-4. Reading them with
+ * `STRIPE_SECRET_KEY` is the gate mocked billing tests cannot provide.
+ * Canonical footgun:
  * `docs/internal/environment/ENV_REFERENCE.md` § Core App Secrets.
  *
  * Skip only the placeholder secrets this repo already uses when it does not
@@ -16,7 +17,7 @@
  */
 
 export const STRIPE_PRICE_ACCOUNT_MISMATCH_MESSAGE =
-  "STRIPE_SECRET_KEY's Stripe account and STRIPE_PRICE_ID must match — see ENV_REFERENCE.md § Core App Secrets";
+  "STRIPE_SECRET_KEY's Stripe account must hold Frapp Pro's Prices — see frapp-internal/services/stripe.mdx";
 
 /**
  * Exact secrets the repo plants so Nest can boot without Stripe. Keep in lockstep
@@ -38,6 +39,50 @@ const PLACEHOLDER_SECRET_MARKERS = [
   'not_real',
 ] as const;
 
+/** What this check reads off a Stripe Price. */
+export interface PriceFacts {
+  lookup_key: string | null;
+  unit_amount: number | null;
+  currency: string;
+  recurring: { interval: string; interval_count: number } | null;
+}
+
+/**
+ * The first of Frapp Pro's Prices the account doesn't hold as the app sells
+ * it, or null when both are right. The amount is checked because the app
+ * prints `FRAPP_PRO_PRICES` beside the button and Stripe charges its own.
+ */
+export function wrongPrice(prices: readonly PriceFacts[]): {
+  lookupKey: string;
+  code: 'price_missing' | 'price_differs';
+  reason: string;
+} | null {
+  for (const interval of BILLING_INTERVALS) {
+    const { cents, lookupKey } = FRAPP_PRO_PRICES[interval];
+    const price = prices.find((p) => p.lookup_key === lookupKey);
+    if (!price) {
+      return {
+        lookupKey,
+        code: 'price_missing',
+        reason: 'no active Price has this lookup key',
+      };
+    }
+    if (
+      price.unit_amount !== cents ||
+      price.currency !== 'usd' ||
+      price.recurring?.interval !== interval ||
+      price.recurring.interval_count !== 1
+    ) {
+      return {
+        lookupKey,
+        code: 'price_differs',
+        reason: `the app sells ${cents} usd cents every ${interval}, Stripe has ${price.unit_amount} ${price.currency} every ${price.recurring?.interval_count ?? 0} ${price.recurring?.interval ?? 'one time'}`,
+      };
+    }
+  }
+  return null;
+}
+
 export class StripePriceAccountMismatchError extends Error {
   /**
    * Which misconfiguration this is, when no Stripe error says so (`cause`).
@@ -51,12 +96,12 @@ export class StripePriceAccountMismatchError extends Error {
   readonly code?: string;
 
   constructor(
-    priceId: string,
+    lookupKey: string,
     reason: string,
     options: { cause?: unknown; code?: string } = {},
   ) {
     super(
-      `${STRIPE_PRICE_ACCOUNT_MISMATCH_MESSAGE} (${reason}; STRIPE_PRICE_ID=${priceId})`,
+      `${STRIPE_PRICE_ACCOUNT_MISMATCH_MESSAGE} (${reason}; lookup key ${lookupKey})`,
       options.cause === undefined ? undefined : { cause: options.cause },
     );
     this.name = 'StripePriceAccountMismatchError';
@@ -68,8 +113,8 @@ export class StripePriceAccountMismatchError extends Error {
    * (`/health/ready`, #2999): this error's own `code`, else the Stripe error
    * code or API type in `cause` (`resource_missing`, `api_key_expired`,
    * `authentication_error`), else `misconfigured`. Those tell an operator
-   * whether to fix the Price id or rotate the key. The message is never
-   * public: it holds the configured Price id and Stripe's raw text, which for
+   * whether to fix the Price or rotate the key. The message is never
+   * public: it holds Stripe's raw text, which for
    * a revoked key names its type and last four characters.
    */
   get category(): string {

@@ -41,7 +41,7 @@ app.infisical.com
 | Name | Value |
 | ---- | ----- |
 | `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` | The account's username (not its email) and a **read-only** access token. They lift Docker Hub's anonymous pull limit |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Restricted **test-mode** values. Without them the API boots on placeholders and billing calls fail |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Restricted **test-mode** values. Without them the API boots on placeholders and billing calls fail |
 | `INFISICAL_SERVICE_TOKEN`, `INFISICAL_PROJECT_ID` | [`AGENT_CREDENTIALS.md`](./AGENT_CREDENTIALS.md) |
 | `FRAPP_CLOUD_SANDBOX` | Optional. Set to `1` to force bringup where the setup script hasn't left its marker, `/etc/frapp-cloud-sandbox` |
 
@@ -195,7 +195,7 @@ Don't add a bare `frapp.live` or `supabase.co` either. Nobody has tested whether
 
 - **Signing in.** Egress only reaches the host. Staging landing still answers with Vercel's own login ([`live-verification` § Vercel Authentication](../../../.claude/skills/live-verification/SKILL.md#vercel-authentication)), and a signed-in check needs a staging test account ([§ Staging smoke credentials](../../../.claude/skills/live-verification/SKILL.md#staging-smoke-credentials)), never a real member's.
 - **Provider APIs.** Vercel, Sentry, PostHog and the Supabase Management API are blocked to direct calls, so a `403` there says nothing about a token. Use their MCP connectors, which skip this list. Infisical is the exception: no connector can read its secrets, so it is called directly. An environment outside the token's scope answers `200` with no secrets, not `403`.
-- **One deployment's own `*.vercel.app` address.** Only the staging hostnames are listed, and they can lag behind the newest build. Read the alias through the Vercel connector ([`vercel.md`](../../ops/deployment/vercel.md)).
+- **One deployment's own `*.vercel.app` address.** Only the staging hostnames are listed, and they can lag behind the newest build. Read the alias through the Vercel connector (`frapp-internal/services/vercel.mdx`).
 - **Safe writes.** A `POST` to staging is real.
 
 ### Checking whether egress is live
