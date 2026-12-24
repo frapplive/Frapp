@@ -142,6 +142,9 @@ export const COUNCIL_CHAPTERS_COPY = {
   /** The same list while the council is pending approval (#8756). */
   invitedHeld: "Waiting to go out",
   invite: "Invite a chapter",
+  /** Said once it's sent: the row it adds sits under every member's. */
+  inviteSent: "Invite sent",
+  inviteHeld: "Invite saved",
   noCandidates: "No other chapters at your school yet.",
   empty: "No chapters yet",
   accept: "Accept",

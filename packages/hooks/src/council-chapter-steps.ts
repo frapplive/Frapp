@@ -12,6 +12,7 @@ import {
   type CouncilChapterRow,
   type InviteCandidate,
 } from "./use-council-chapters";
+import type { Tell } from "./use-failure-line";
 
 /** A step on the council's Chapters waiting on the officer's answer. */
 export type CouncilChapterAsking = {
@@ -24,18 +25,20 @@ export type CouncilChapterAsking = {
  * accept a request or reinstate a member in one press, ask first before
  * suspending, removing, declining or cancelling an invite, and invite a
  * chapter. One step runs at a time per chapter (`isBusy`, by its link's id
- * or, for an invite, the chapter's), and a failed one is said through `report`
+ * or, for an invite, the chapter's), and a failed one is said through `tell`
  * in the API's own sentence where it has one (`affiliationErrorCopy`).
  */
 export function useCouncilChapterSteps({
-  report,
+  held,
+  tell,
 }: {
-  /** Says a failed step's line: each app's toast. */
-  report: (line: string) => void;
+  /** Pending approval: its invites wait to go out (`councilPending`). */
+  held: boolean;
+  tell: Tell;
 }) {
   const decide = useDecideCouncilChapter();
   const invite = useInviteChapter();
-  const { isBusy, run } = useAffiliationStepRunner(report);
+  const { isBusy, run } = useAffiliationStepRunner(tell);
   const [asking, setAsking] = useState<CouncilChapterAsking | null>(null);
 
   const answer = (
@@ -75,7 +78,14 @@ export function useCouncilChapterSteps({
     invite: (candidate: InviteCandidate) =>
       void run(
         candidate.chapter.id,
-        () => invite.mutateAsync(candidate.chapter.id),
+        async () => {
+          await invite.mutateAsync(candidate.chapter.id);
+          tell(
+            held
+              ? COUNCIL_CHAPTERS_COPY.inviteHeld
+              : COUNCIL_CHAPTERS_COPY.inviteSent,
+          );
+        },
         COUNCIL_CHAPTERS_COPY.inviteFailed,
       ),
     inviting: invite.isPending,

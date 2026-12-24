@@ -49,8 +49,9 @@ export const CHAPTER_PROFILE_WORDS = {
   background: "Chat background",
   about: "About the chapter",
   identity: "Identity and founding",
-  /** The organization type: the board's row name, and its page's. */
+  /** The page the school, its councils and the type share. */
   type: "School and council",
+  organizationType: "Organization type",
   vocabulary: "Vocabulary",
   logo: "Logo",
   uploadLogo: "Upload logo",

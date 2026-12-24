@@ -44,7 +44,9 @@ import { Header } from "../ui/header";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+
+const tell = tellAs("chapters-screen: line");
 
 /**
  * A council's Chapters on the phone (#8307): web's
@@ -93,10 +95,8 @@ export function ChaptersScreen() {
       }
     | undefined;
   const { data: council } = useCouncil(space?.id, { enabled: isCouncil });
-  const steps = useCouncilChapterSteps({
-    report: (line) =>
-      toast({ line, track: "chapters-screen: affiliation error copy" }),
-  });
+  const held = councilPending(council?.review);
+  const steps = useCouncilChapterSteps({ held, tell });
   const [inviting, setInviting] = useState(false);
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
@@ -106,7 +106,6 @@ export function ChaptersScreen() {
   );
   const name = council?.name ?? space?.name ?? "";
   const { school } = councilIdentity(council, space ?? undefined);
-  const held = councilPending(council?.review);
 
   // Council settings stay on web: a council's settings aren't on the phone
   // (Paul, 2026-12-11, `settings-pages.ts`), so the "..." holds Invite

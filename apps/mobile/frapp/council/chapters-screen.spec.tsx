@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
     name: "RPI IFC",
   } as Record<string, unknown> | undefined,
   toast: vi.fn(),
+  errorToast: vi.fn(),
   answer: vi.fn(),
   inviteSheet: vi.fn(),
   decide: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -40,7 +41,9 @@ vi.mock("@repo/hooks/use-council-review", async (original) => ({
 }));
 vi.mock("@/frapp/ui/toast", () => ({
   toast: h.toast,
-  errorToast: vi.fn(),
+  errorToast: h.errorToast,
+  tellAs: (track: string) => (line: string, outcome?: "failed") =>
+    (outcome === "failed" ? h.errorToast : h.toast)({ line, track }),
   dismissToast: vi.fn(),
 }));
 // The Directory's invite has its own spec; here it says whether it's open.
@@ -314,7 +317,7 @@ describe("a council's Chapters on the phone", () => {
     });
     await draw();
     await press(`${COPY.accept}: Sigma Tau`);
-    expect(h.toast).toHaveBeenCalledWith(
+    expect(h.errorToast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "That chapter already left." }),
     );
   });
@@ -348,6 +351,9 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("ZΨ");
     await press(/^Zeta Psi/);
     expect(h.invite).toHaveBeenCalledWith("c-z");
+    expect(h.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COPY.inviteHeld }),
+    );
   });
 
   it("says so when no chapter at the school can be invited", async () => {

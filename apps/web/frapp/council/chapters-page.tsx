@@ -56,7 +56,9 @@ import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { errorToast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+
+const tell = tellAs("chapters-page: line");
 
 /**
  * A council's Chapters in the new Frapp (3H step 3, #7695; board
@@ -115,11 +117,9 @@ export function ChaptersPage() {
       }
     | undefined;
   const { data: council } = useCouncil(chapter?.id, { enabled: isCouncil });
+  const held = councilPending(council?.review);
   // What each press does is the phone's too (`useCouncilChapterSteps`).
-  const steps = useCouncilChapterSteps({
-    report: (line) =>
-      errorToast({ line, track: "chapters-page: affiliation error copy" }),
-  });
+  const steps = useCouncilChapterSteps({ held, tell });
   const { asking } = steps;
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
@@ -130,7 +130,6 @@ export function ChaptersPage() {
 
   const name = council?.name ?? chapter?.name ?? "";
   const { school } = councilIdentity(council, chapter);
-  const held = councilPending(council?.review);
 
   const more: MenuEntry[] = [];
   if (canInviteDelegates) {
