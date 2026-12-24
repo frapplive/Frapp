@@ -183,7 +183,7 @@ const NO_USAGE: LanguageModelUsage = {
 };
 
 /**
- * The one way a feature reaches a model (ADR-28 decisions 1, 2, 4 and 12).
+ * The one way a feature reaches a model.
  *
  * A feature names a catalog task and hands over its prompt; it never names a
  * provider or a model. Every call runs the same steps in the same order:

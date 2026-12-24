@@ -52,7 +52,7 @@ export function landingPostHogEnvironment(): string {
  * Landing-only extras on the anonymous Next PostHog options.
  *
  * `person_profiles: "never"` and `cross_subdomain_cookie: false` keep this
- * visitor out of `app.frapp.live`'s identified person (ADR-22). Feature flags
+ * visitor out of `app.frapp.live`'s identified person. Feature flags
  * stay off: landing has no product flags and flags are not authorization.
  *
  * Do not pass PostHog `defaults: '2026-01-30'` — that pack can enable

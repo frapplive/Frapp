@@ -1,7 +1,7 @@
-// The Vercel CLI half of CI-driven deploys (#1578, ADR-21).
+// The Vercel CLI half of CI-driven deploys (#1578).
 //
 // ── Why the CLI and not the create-deployment API ──────────────────────────
-// Until ADR-21 both Vercel projects were Git-linked, and `deploy-vercel-
+// Until September 2026 both Vercel projects were Git-linked, and `deploy-vercel-
 // production.mjs` created a deployment by POSTing `gitSource: {repoId, ref,
 // sha}` — telling Vercel "go fetch this commit yourself and build it". That
 // argument only means anything while the integration exists. With `link: null`
@@ -10,10 +10,10 @@
 //
 // Vercel's API can also take an upload of already-built output, and the CLI is
 // the supported front end for exactly that: `vercel build` produces
-// `.vercel/output` locally, `vercel deploy --prebuilt` uploads it. ADR-21 names
-// this as the replacement. Doing it through the CLI rather than hand-rolling
-// the `files` upload form is a large amount of code this repo then does not own
-// (file hashing, the upload protocol, the build-output contract).
+// `.vercel/output` locally, `vercel deploy --prebuilt` uploads it. Doing it
+// through the CLI rather than hand-rolling the `files` upload form is a large
+// amount of code this repo then does not own (file hashing, the upload
+// protocol, the build-output contract).
 //
 // ── Why the env vars and not `--scope` / `--token` flags ───────────────────
 // The CLI reads `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` from
@@ -29,7 +29,7 @@
 //
 // ── Why `--meta githubCommitSha` is not decoration ─────────────────────────
 // A `--prebuilt` deployment has no git metadata at all: nothing about the
-// upload tells Vercel which commit produced it. ADR-19 / #1340 guarantees that
+// upload tells Vercel which commit produced it. #1340 guarantees that
 // production is only ever deployed from a NAMED commit, and the SHA has to be
 // visible on the deployment for that claim to be checkable after the fact
 // rather than merely asserted.
@@ -261,7 +261,7 @@ export function normalizeGitSha(raw) {
  * `VERCEL_PROJECT_ID` — the failure mode being that landing's build is uploaded
  * to the web project, which reports success everywhere.
  *
- * `gitSha` becomes `VERCEL_GIT_COMMIT_SHA` when it is a real SHA. ADR-21
+ * `gitSha` becomes `VERCEL_GIT_COMMIT_SHA` when it is a real SHA.
  * `vercel build` runs on the GitHub runner, not on Vercel's Git-linked
  * builders, so that system variable is otherwise unset. Web and landing
  * `next.config.js` inline Sentry `release` from it (and pass it to

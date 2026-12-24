@@ -4,9 +4,10 @@
 // required-reviewer or wait-timer gate.
 //
 // Nightly `db-backup.yml` production jobs run under that environment so they
-// do not name `environment: production` (ADR-19 / #1435). Required reviewers
-// on `production-backup` would reintroduce the trap: a `schedule:` job
-// suspends on the gate and expires, so dumps look covered and write nothing.
+// do not name `environment: production`, whose required reviewers once held
+// scheduled jobs (#1435; it has none since #7341). Required reviewers on
+// `production-backup` would bring the trap back: a `schedule:` job waits for
+// them and expires, so dumps look covered and write nothing.
 // A check *inside* `db-backup.yml` cannot see that — once reviewers exist
 // those jobs never start.
 //
@@ -142,13 +143,13 @@ export async function readBackupEnv({ token, repo, fetchImpl, fallbackToken }) {
 
 function buildAlertIssueBody({ verdict, runUrl }) {
   return [
-    "GitHub environment `production-backup` gained a protection that will starve nightly dumps.",
+    "The nightly production backup may stop running. The GitHub environment it runs in, `production-backup`, now makes runs wait, or its settings could not be read.",
     "",
     `**${verdict.reason}**`,
     "",
-    "The production jobs in `db-backup.yml` run under this environment so they do not name `environment: production` (ADR-19). Required reviewers or a wait timer on `production-backup` reintroduce that trap: a `schedule:` job suspends and expires, so dumps look covered and write nothing.",
+    "**Why it matters.** The production jobs in `db-backup.yml` run every night with nobody there to approve them. With required reviewers or a wait timer on this environment, a run waits, then expires, and no backup is written.",
     "",
-    "Remove the protection from Settings → Environments → production-backup. Do not add required reviewers to clear a red run. The `main`-only branch lock is a separate leftover and is not a failure here.",
+    "**What to do.** In GitHub, open Settings → Environments → production-backup and remove the required reviewers and the wait timer. Leave the `main`-only branch rule, which is meant to be there. If the line above says unreadable, check that the environment still exists, then run this workflow again.",
     "",
     runUrl ? `Run: ${runUrl}` : "",
   ]

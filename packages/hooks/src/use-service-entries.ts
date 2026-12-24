@@ -171,7 +171,7 @@ export function useServiceLeaderboard(
  * "Approved". Resolving also keeps an expected miss out of the query's retries
  * and out of Sentry. `chapter.context.mismatch` still throws:
  * it clears once the client catches up with a chapter switch (`ChapterGuard`
- * no longer sends it since ADR-27, #5918). No chapter, no
+ * no longer sends it since #5918). No chapter, no
  * read, as for every chapter-scoped query.
  */
 export function useServiceEntry(id: string) {

@@ -548,7 +548,7 @@ function matrixWatches(live) {
 export function watchdogWorkflowProblems(yaml) {
   const live = uncommented(yaml);
   const problems = [];
-  // #1435: a schedule job naming `production` suspends on the reviewer gate.
+  // #1435: a schedule job waits, then expires, when its environment has required reviewers.
   if (/^\s*environment:\s/m.test(live)) problems.push("must not name a GitHub environment");
   if (installsDependenciesIn(live)) problems.push("must not npm ci");
   if (/pull_request:/.test(live)) problems.push("must not be a pull_request check");

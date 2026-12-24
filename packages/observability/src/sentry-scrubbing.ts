@@ -1745,7 +1745,7 @@ const SPAN_FIELD_ALLOWLIST = new Set([
  * counts it sets itself (audience size, pushes sent, open presence channels),
  * never an id or a message.
  *
- * The `ai.*` keys are the API's AI gateway span (ADR-28 decision 12): the
+ * The `ai.*` keys are the API's AI gateway span: the
  * task and model from the catalog, how the call ended, and two token counts.
  * No `gen_ai.*` key is here, on purpose: that is the namespace the SDK's AI
  * integrations write prompts and answers under (`gen_ai.input.messages`,

@@ -18,7 +18,7 @@ import { CurrentUser } from '../decorators/current-user.decorator';
 import { ResolveTenantQueryDto, ResolvedTenantDto } from '../dtos/tenant.dto';
 
 /**
- * Tenants by URL (ADR-27, #5918). No `ChapterGuard`: the page asking hasn't
+ * Tenants by URL (#5918). No `ChapterGuard`: the page asking hasn't
  * got a chapter id yet, which is what this answers. Scoped to the caller's
  * own memberships by `TenantService.resolve`, which answers 404 for anything
  * else.

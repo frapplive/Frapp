@@ -1,6 +1,6 @@
 /**
- * Exposes `window.frappDesktop` to the web app and nothing else (ADR-29
- * decision 4). Runs sandboxed, so it can reach only `contextBridge` and
+ * Exposes `window.frappDesktop` to the web app and nothing else.
+ * Runs sandboxed, so it can reach only `contextBridge` and
  * `ipcRenderer`, and it can't load other files of this app: the channel names
  * are written out here, and `bridge.spec.ts` checks they match `IPC` in
  * `shared/bridge.ts`. The main process re-checks every argument and the

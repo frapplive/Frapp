@@ -2,7 +2,7 @@
 
 What someone adding a screen, a route, an event or an error report has to know and can't get from the code or its tests: what may never leave the process, which provider owns which signal, and why some settings look wrong on purpose. The code and its tests are the record of the rest, and `frapp-internal/alerts/where-alerts-go.mdx` holds the alerts. The old text is in Git history at `c731e38`.
 
-The decision and its rejected alternatives are [ADR-22](../architecture/adr/adr-22.md). Opt-out and account deletion are in [`data-retention.md`](data-retention.md#analytics-events-pseudonymous).
+Opt-out and account deletion are in [`data-retention.md`](data-retention.md#analytics-events-pseudonymous).
 
 ## Provider ownership
 - Exceptions are counted only in Sentry, and analytics and replay live only in PostHog. PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.
@@ -340,7 +340,9 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `chapter-onboarded`           | The onboarding wizard creates a chapter (feature `chapter-settings`). `archetype` is the stored archetype key; `sign_in_method` is how the founder signed in                                                        | `archetype`, `from_directory`, `sign_in_method` |
 | `semester-rolled-over`        | An officer rolls the chapter into a new semester (`chapter-settings`)                                                                                                                                               | `promote_new_members`                           |
 | `chapter-config-updated`      | An officer saves a chapter setting (`chapter-settings`). `section` is the field the save changed (`enabled_modules`, `branding`, `dues`, and so on), or `multiple`; never the values. An empty save records nothing | `section`                                       |
-| `checkout-started`            | Stripe issues a checkout session (`billing`)                                                                                                                                                                        | —                                               |
+| `checkout-started`            | Stripe issues a checkout session (`billing`). `interval` is `month` or `year`                                                                                                                                       | `interval`                                      |
+| `billing-interval-set`        | An officer picks monthly or yearly before the first charge (`billing`). `interval` is `month` or `year`                                                                                                             | `interval`                                      |
+| `billing-portal-opened`       | Stripe issues a customer portal session (`billing`). `flow` is the task it opened on, or `home` for the portal's own page                                                                                           | `flow`                                          |
 
 ### Modules with no event
 

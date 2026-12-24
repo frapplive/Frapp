@@ -61,7 +61,7 @@ export interface AiChapterUsage {
 }
 
 /**
- * The AI spend ledger and caps (#714, ADR-28 decision 1): the gateway's spend
+ * The AI spend ledger and caps (#714): the gateway's spend
  * seam and usage seam, both backed by `ai_usage_events`.
  *
  * - **Before a call** (`reserve`): the call's worst case, which the gateway

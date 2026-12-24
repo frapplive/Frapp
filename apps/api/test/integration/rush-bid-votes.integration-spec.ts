@@ -13,7 +13,6 @@
 // The app validates these at import. Nothing here reaches Stripe.
 process.env.STRIPE_SECRET_KEY ||= 'sk_test_dummy';
 process.env.STRIPE_WEBHOOK_SECRET ||= 'whsec_test_dummy';
-process.env.STRIPE_PRICE_ID ||= 'price_test_dummy';
 
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';

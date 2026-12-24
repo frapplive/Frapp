@@ -315,7 +315,7 @@ Reports:
 ## Providers
 
 - Frapp doesn't promise members one AI vendor, but the member's screen names every provider in use.
-- Member data never goes to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it (ADR-28). Nothing in the code can catch this.
+- Member data never goes to a free tier, an AI Studio key or a consumer AI app, because those terms allow training on it. Nothing in the code can catch this.
 
 ## Pricing
 

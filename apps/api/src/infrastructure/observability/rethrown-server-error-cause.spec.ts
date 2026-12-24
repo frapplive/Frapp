@@ -231,11 +231,11 @@ describe('5xx rethrown from a catch keeps its cause (#2131)', () => {
 
   it('is reading the real source tree', () => {
     expect(sources.length).toBeGreaterThan(100);
-    // Anchors the scan: the portal 503 is a known catch-and-rethrow, so an
+    // Anchors the scan: the Drive 503 is a known catch-and-rethrow, so an
     // empty result means the walk broke, not that the tree is clean.
     expect(sites).toContainEqual(
       expect.objectContaining({
-        file: 'application/services/billing.service.ts',
+        file: 'application/services/google-drive/google-drive.service.ts',
         exception: 'UnavailableError',
       }),
     );

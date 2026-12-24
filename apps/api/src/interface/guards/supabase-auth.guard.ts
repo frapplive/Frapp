@@ -409,7 +409,7 @@ export class SupabaseAuthGuard implements CanActivate {
    * Failure is deliberately non-fatal: `getUser()` above has already
    * authenticated the request, so a JWKS hiccup or a token predating the hook
    * should leave the chapter to the `x-chapter-id` header (authoritative since
-   * ADR-27) or the sole membership, not reject a valid caller.
+   * #5918) or the sole membership, not reject a valid caller.
    */
   private async readClaims(token: string): Promise<JwtPayload | undefined> {
     try {

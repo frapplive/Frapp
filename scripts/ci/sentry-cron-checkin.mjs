@@ -4,17 +4,16 @@
 // that fails, overruns or never starts raises a Sentry issue (#2505).
 //
 // ── What this adds to the watch that already exists ─────────────────────────
-// `backup-freshness.yml` already raises an owner-assigned P1
-// `incident` when `backup-production` failed, hung, or has no success within
-// 36 hours, checked once a day at 14:15 UTC. That watch stays; this does not
-// replace it. The monitor adds a same-day signal in Sentry, which is
-// where ADR-24's pager (Discord, being built in #2505) will read from; until
-// then an issue reaches the owner only through Sentry's email rule, and
-// frapp-internal/alerts/backup-monitor.mdx says what is proven of that. `error` lands the moment the job
-// ends, a run that never starts is reported missed once `checkin_margin`
-// passes, and a run whose closing check-in never arrives (a lost runner) is
-// reported timed out after `max_runtime`. One failed night therefore raises
-// both, and frapp-internal/alerts/backup-monitor.mdx says so.
+// `backup-freshness.yml` already raises an owner-assigned P1 `incident` when
+// `backup-production` failed, hung, or has no success within 36 hours, checked
+// once a day at 14:15 UTC. That watch stays; this does not replace it. The
+// monitor adds a same-day signal in Sentry, whose issue reaches the owner only
+// through Sentry's email rule (Paul, 2026-11-12: email is the pager);
+// frapp-internal/alerts/backup-monitor.mdx says what is proven of that. `error`
+// lands the moment the job ends, a run that never starts is reported missed
+// once `checkin_margin` passes, and a run whose closing check-in never arrives
+// (a lost runner) is reported timed out after `max_runtime`. One failed night
+// therefore raises both, and frapp-internal/alerts/backup-monitor.mdx says so.
 //
 // ── The protocol ────────────────────────────────────────────────────────────
 // Sentry's HTTP check-in endpoint, derived from the project's DSN
@@ -63,7 +62,8 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 /**
  * Every monitored job, keyed by monitor slug. One entry per job: Sentry's free
- * plan includes a single cron monitor, and ADR-24's Team slice adds the rest.
+ * plan includes a single cron monitor, and Paul chose on 2026-11-12 not to pay
+ * for more, so a second entry needs a paid plan first.
  *
  * `schedule` and `maxRuntimeMinutes` restate the workflow's `cron:` and the
  * job's `timeout-minutes`; `sentry-cron-checkin.test.mjs` reads the workflow

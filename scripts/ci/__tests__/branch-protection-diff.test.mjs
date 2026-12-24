@@ -130,7 +130,7 @@ describe("diffProtection", () => {
   });
 
   it("names a check that is live but no longer in the roster", () => {
-    // The `migration-drift` demotion (ADR-20 decision 5) is exactly this shape:
+    // `migration-drift` had this shape when it stopped being required:
     // still required on GitHub, deliberately gone from the roster.
     const diff = diffProtection({
       current: liveResponse({ contexts: [...ALL_REQUIRED_CHECKS, "migration-drift"] }),
