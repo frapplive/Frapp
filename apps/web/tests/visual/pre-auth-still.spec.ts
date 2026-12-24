@@ -3,19 +3,28 @@ import { expect, test, type Page } from "@playwright/test";
 /**
  * Nothing on sign-in moves when an answer comes in (#8311): not the field, not
  * what is over or under it, as a refusal appears or as typing takes it away.
- * Its line has a place before it says anything (`Refused` in
- * `frapp/start/words.tsx`), which Find your chapter, an invite and the name
- * step use too. Auth's answers are the test's own.
+ * A labelled field's refusal stands in its label's place (`Field`'s `wrong`),
+ * and the code's line has a place before it says anything (`Refused` in
+ * `frapp/start/words.tsx`). Find your chapter, an invite and the name step use
+ * both too. Auth's answers are the test's own.
  */
 
-/** Where each thing on the step stands. */
+/**
+ * Where each thing that can be seen on the step stands. A label and the
+ * refusal in its place are one line, whichever of them shows: the other is
+ * kept for screen readers alone, a pixel tall.
+ */
 const places = (page: Page) =>
   page
-    .locator("main :is(h1, label, input, button):not([aria-hidden] *)")
+    .locator(
+      'main :is(h1, label, [role="alert"], input, button):not([aria-hidden] *)',
+    )
     .evaluateAll((all) =>
-      all.map((one) => {
+      all.flatMap((one) => {
         const { top, height } = one.getBoundingClientRect();
-        return `${one.tagName} ${top.toFixed(1)} ${height.toFixed(1)}`;
+        const line = one.matches('label, [role="alert"]');
+        if (line && height <= 1) return [];
+        return `${line ? "LINE" : one.tagName} ${top.toFixed(1)} ${height.toFixed(1)}`;
       }),
     );
 

@@ -154,6 +154,7 @@ import {
   REAL_NAME_COPY,
   START_WORDS,
 } from "@repo/validation";
+import { placeInThisTab } from "../find/kept-place";
 import { InviteFlow } from "./invite-flow";
 
 const TOKEN = "tok-ktg";
@@ -490,9 +491,18 @@ describe("an invite on the web", () => {
     expect(state.push).toHaveBeenLastCalledWith("/sign-in");
     cleanup();
     signIn();
+    const place = { query: "Kappa", draft: null, theirs: null };
+    placeInThisTab.write({
+      userId: "u-rusty",
+      starts: "",
+      place: { ...place, step: "paste" },
+    });
     open();
     await press(START_WORDS.findAnother);
     expect(state.push).toHaveBeenLastCalledWith("/join");
+    // Not where its link was pasted, which is how that page was left.
+    expect(placeInThisTab.read()?.place).toEqual({ ...place, step: "find" });
+    placeInThisTab.write(null);
   });
 
   describe("a way in", () => {
