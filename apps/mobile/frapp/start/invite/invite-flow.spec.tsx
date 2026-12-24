@@ -407,7 +407,9 @@ describe("an invite on the phone", () => {
     expect(title()).toBe(START_WORDS.unknownLink);
     await press(START_WORDS.pasteLink);
     const [field] = find(START_WORDS.linkLabel, "onChangeText");
-    act(() => field!.props.onChangeText("https://app.frapp.live/join?token=tok-two"));
+    act(() =>
+      field!.props.onChangeText("https://app.frapp.live/join?token=tok-two"),
+    );
     await press(START_WORDS.openLink);
     expect(router.replace).toHaveBeenCalledWith(joinFlowPath("tok-two"));
   });

@@ -130,10 +130,14 @@ describe("buildAuthCallbackUrl", () => {
   });
 
   it("adds the sign-in intent only when asked", () => {
-    const plain = new URL(buildAuthCallbackUrl("https://app.frapp.live", "/chat"));
+    const plain = new URL(
+      buildAuthCallbackUrl("https://app.frapp.live", "/chat"),
+    );
     expect(plain.searchParams.has("intent")).toBe(false);
     const signIn = new URL(
-      buildAuthCallbackUrl("https://app.frapp.live", "/chat", { intent: "sign-in" }),
+      buildAuthCallbackUrl("https://app.frapp.live", "/chat", {
+        intent: "sign-in",
+      }),
     );
     expect(signIn.searchParams.get("intent")).toBe("sign-in");
   });

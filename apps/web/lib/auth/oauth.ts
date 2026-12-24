@@ -78,7 +78,10 @@ export async function startWebOAuth(
   // The same guarded `next` as the callback; the intent stays behind, since
   // a sign-in start's intent is never read.
   const handOff = new URL(DESKTOP_HANDOFF_PATH, origin);
-  handOff.searchParams.set("next", new URL(callback).searchParams.get("next") ?? "");
+  handOff.searchParams.set(
+    "next",
+    new URL(callback).searchParams.get("next") ?? "",
+  );
   handOff.searchParams.set(DESKTOP_FLOW_PARAM, crypto.randomUUID());
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider,

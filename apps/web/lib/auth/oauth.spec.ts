@@ -2,9 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { startWebOAuth } from "./oauth";
 
 describe("startWebOAuth inside the desktop app", () => {
-  const AUTHORIZE = "https://abcdefgh.supabase.co/auth/v1/authorize?provider=google";
-  type Start = { options?: { redirectTo?: string; skipBrowserRedirect?: boolean; queryParams?: unknown } };
-  const started = () => vi.fn(async (start: Start) => ({ data: { url: start && AUTHORIZE }, error: null }));
+  const AUTHORIZE =
+    "https://abcdefgh.supabase.co/auth/v1/authorize?provider=google";
+  type Start = {
+    options?: {
+      redirectTo?: string;
+      skipBrowserRedirect?: boolean;
+      queryParams?: unknown;
+    };
+  };
+  const started = () =>
+    vi.fn(async (start: Start) => ({
+      data: { url: start && AUTHORIZE },
+      error: null,
+    }));
   const returnsTo = (start: Start) => new URL(start.options?.redirectTo ?? "");
 
   afterEach(() => {
@@ -31,7 +42,9 @@ describe("startWebOAuth inside the desktop app", () => {
     // Returns to the hand-off route with the guarded `next` and a flow value
     // the shell will expect back; nothing else.
     const back = returnsTo(start);
-    expect(`${back.origin}${back.pathname}`).toBe("https://app.frapp.live/auth/desktop");
+    expect(`${back.origin}${back.pathname}`).toBe(
+      "https://app.frapp.live/auth/desktop",
+    );
     expect([...back.searchParams.keys()]).toEqual(["next", "flow"]);
     expect(back.searchParams.get("next")).toBe("/join?token=inv-1");
     expect(back.searchParams.get("flow")).toMatch(/^[0-9a-f-]{36}$/);
@@ -41,13 +54,20 @@ describe("startWebOAuth inside the desktop app", () => {
   it("gives every sign-in its own flow value", async () => {
     const signInWithOAuth = started();
     const start = () =>
-      startWebOAuth({ auth: { signInWithOAuth } }, "apple", "https://app.frapp.live", "/chat", undefined, {
-        openExternal: async () => true,
-      });
+      startWebOAuth(
+        { auth: { signInWithOAuth } },
+        "apple",
+        "https://app.frapp.live",
+        "/chat",
+        undefined,
+        {
+          openExternal: async () => true,
+        },
+      );
     await start();
     await start();
-    const flows = signInWithOAuth.mock.calls.map(
-      ([call]) => returnsTo(call).searchParams.get("flow"),
+    const flows = signInWithOAuth.mock.calls.map(([call]) =>
+      returnsTo(call).searchParams.get("flow"),
     );
     expect(flows[0]).not.toBe(flows[1]);
   });
@@ -113,7 +133,14 @@ describe("startWebOAuth inside the desktop app", () => {
   it("reports a start that came back with no address", async () => {
     const openExternal = vi.fn(async () => true);
     const result = await startWebOAuth(
-      { auth: { signInWithOAuth: vi.fn(async () => ({ data: { url: null }, error: null })) } },
+      {
+        auth: {
+          signInWithOAuth: vi.fn(async () => ({
+            data: { url: null },
+            error: null,
+          })),
+        },
+      },
       "google",
       "https://app.frapp.live",
       "/chat",
@@ -185,7 +212,10 @@ describe("startWebOAuth", () => {
 
   it("returns the provider error so the screen can map collision copy", async () => {
     const signInWithOAuth = vi.fn(async () => ({
-      error: { message: "already been registered", code: "identity_already_exists" },
+      error: {
+        message: "already been registered",
+        code: "identity_already_exists",
+      },
     }));
     const result = await startWebOAuth(
       { auth: { signInWithOAuth } },

@@ -310,9 +310,7 @@ describe("native Google sign-in", () => {
       fakeGoogle(rejectWith("7", "com.google.android.gms ApiException: 7")),
     );
     const failure = signInWithNativeGoogle(fakeSupabase().client);
-    await expect(failure).rejects.toThrow(
-      "Sign-in didn't finish.",
-    );
+    await expect(failure).rejects.toThrow("Sign-in didn't finish.");
     await expect(failure).rejects.toMatchObject({
       cause: { code: "7" },
     });

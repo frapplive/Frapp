@@ -68,7 +68,8 @@ describe("useLeaveAccount", () => {
   it("keeps the question up, its Delete pending, while the account is deleted", async () => {
     let done!: () => void;
     state.deleteAccount.mockImplementation(
-      () => new Promise<undefined>((resolve) => (done = () => resolve(undefined))),
+      () =>
+        new Promise<undefined>((resolve) => (done = () => resolve(undefined))),
     );
     render(<Page />);
     await userEvent.click(screen.getByRole("button", { name: "Ask" }));

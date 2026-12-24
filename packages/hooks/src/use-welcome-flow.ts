@@ -55,10 +55,7 @@ export function useWelcomeFlow({
     if (await named.save()) {
       void photo.send();
       if (!nameOnly) {
-        track(
-          ONBOARDING_PROFILE_ANSWERED_EVENT,
-          named.answered(photo.picked),
-        );
+        track(ONBOARDING_PROFILE_ANSWERED_EVENT, named.answered(photo.picked));
       }
       setGiven(true);
     }

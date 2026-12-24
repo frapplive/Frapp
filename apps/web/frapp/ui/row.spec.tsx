@@ -75,7 +75,9 @@ describe("Row's title", () => {
     );
     for (const title of ["Plain", "Pressed", "Linked"]) {
       expect(screen.getByText(title).className).toContain("fr:truncate");
-      expect(screen.getByText(title).className).not.toContain("fr:line-clamp-2");
+      expect(screen.getByText(title).className).not.toContain(
+        "fr:line-clamp-2",
+      );
     }
   });
 
