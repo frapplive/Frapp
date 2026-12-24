@@ -22,7 +22,7 @@ for walk in ${WALKS:-member invite new}; do
     xcrun simctl io "$id" recordVideo --codec h264 --force "$out/v.mp4" & rec=$!
     sleep 4; echo "launched $(date +%M:%S)"
     xcrun simctl launch "$id" live.frapp.mobile
-    for _ in $(seq 1 120); do sleep 5; grep -q "THE END" "$out/heard.log" && break; done
+    for _ in $(seq 1 84); do sleep 5; grep -q "THE END" "$out/heard.log" && break; done
     grep -q "THE END$" "$out/heard.log"; code=$?
     [ "$code" = 0 ] || xcrun simctl io "$id" screenshot "$out/stopped-$try.png"
     kill -INT $rec; wait $rec; kill $replay $ear; wait $replay $ear 2>/dev/null

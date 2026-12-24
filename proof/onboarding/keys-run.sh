@@ -12,14 +12,13 @@ open -a Simulator; sleep 30
 xcrun simctl install "$id" "$APP"
 node "$here/replay.mjs" "$here/member.json" >"$out/replay.log" 2>&1 & replay=$!
 node -e 'const fs=require("fs");require("http").createServer((q,s)=>{const t=decodeURIComponent(q.url.slice(1));fs.appendFileSync(process.argv[1],t+"\n");s.end("ok")}).listen(3099)' "$out/heard.log" & ear=$!
-for go in 1 2; do
+for go in 1; do
   echo "=== launch $go" >> "$out/heard.log"
-  xcrun simctl io "$id" recordVideo --codec h264 --force "$out/v$go.mp4" & rec=$!
-  xcrun simctl launch --terminate-running-process "$id" live.frapp.mobile
-  for _ in $(seq 1 90); do sleep 10; [ "$(grep -c 'THE END' "$out/heard.log")" -ge "$go" ] && break; done
+  xcrun simctl io "$id" recordVideo --codec h264 --force "$out/v.mp4" & rec=$!
+  sleep 4; xcrun simctl launch --terminate-running-process "$id" live.frapp.mobile
+  for _ in $(seq 1 120); do sleep 10; [ "$(grep -c 'THE END' "$out/heard.log")" -ge "$go" ] && break; done
   kill -INT $rec; wait $rec
 done
 kill $replay $ear
-echo "=== WHAT IT HEARD"; cat "$out/heard.log"; echo "=== THAT IS ALL"
-mv "$out/v1.mp4" "$out/v.mp4"
+xcrun simctl shutdown "$id"
 grep -q "THE END" "$out/heard.log"

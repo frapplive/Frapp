@@ -1,8 +1,8 @@
 name: Onboarding keyboard trial
 
 # Throwaway, on this branch only, never merged: why an iPhone's keyboard drops
-# between the email and its code, then the three walks, which the app takes by
-# itself (drive.sh). No secrets.
+# between the email and its code, and the three walks, which the app takes by
+# itself (drive.sh). The Macs only run it: Linux packs it. No secrets.
 
 on:
   push:
@@ -14,46 +14,61 @@ permissions:
   actions: read
 
 concurrency:
-  group: onboarding-keys-2
+  group: onboarding-keys-3
   cancel-in-progress: true
 
 env:
   CI: "1"
   EXPO_NO_TELEMETRY: "1"
-  MAESTRO_CLI_NO_ANALYTICS: "1"
   SENTRY_DISABLE_AUTO_UPLOAD: "true"
   EXPO_PUBLIC_API_URL: http://localhost:3001
   EXPO_PUBLIC_SUPABASE_URL: http://localhost:54321
   EXPO_PUBLIC_SUPABASE_ANON_KEY: phone-pictures
-  MAESTRO_VERSION: "2.9.0"
-  MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
 
 jobs:
-  iphone:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: small, device: "iPhone SE (3rd generation)" }
-          - { name: large, device: "iPhone 17 Pro" }
-    runs-on: macos-26-intel
-    timeout-minutes: 90
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
       - uses: ./.github/actions/node-setup
         with: { install: ci }
       - uses: ./.github/actions/turbo-packages-build
-      - run: npm install --no-save --no-audit --no-fund ffmpeg-static ws
       # The app a run kept yesterday: its native half is this tree's.
       - uses: actions/download-artifact@v8
         with: { name: ios-app, path: ios-app, run-id: 51536601847, github-token: "${{ github.token }}" }
       - run: bash proof/onboarding/keys.sh && bash proof/onboarding/pack.sh keys "THE END"
-      - run: APP="$(cat "$RUNNER_TEMP/keys/app-path")" bash proof/onboarding/keys-run.sh ${{ matrix.name }} "${{ matrix.device }}"
-      - if: ${{ !cancelled() }}
-        run: git checkout -- apps/mobile && rm -f apps/mobile/lib/film-keys.ts && bash proof/onboarding/drive.sh && bash proof/onboarding/pack.sh walks "THE END, STOPPED"
-      - if: ${{ !cancelled() }}
-        run: APP="$(cat "$RUNNER_TEMP/walks/app-path")" bash proof/onboarding/drive-run.sh ${{ matrix.name }} "${{ matrix.device }}"
+      - run: git checkout -- apps/mobile && rm -f apps/mobile/lib/film-keys.ts
+      - run: bash proof/onboarding/drive.sh && bash proof/onboarding/pack.sh walks "THE END, STOPPED"
+      - uses: actions/upload-artifact@v7
+        with: { name: packed, path: packed, retention-days: 1 }
+
+  iphone:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: keys, name: small, device: "iPhone SE (3rd generation)" }
+          - { app: walks, name: small, device: "iPhone SE (3rd generation)" }
+          - { app: walks, name: large, device: "iPhone 17 Pro" }
+    runs-on: macos-26-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, sparse-checkout: proof }
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
+      - run: cd proof && npm init -y >/dev/null && npm install --no-audit --no-fund ffmpeg-static ws && ls -l node_modules/ffmpeg-static
+      - uses: actions/download-artifact@v8
+        with: { name: packed, path: packed }
+      - run: mkdir -p "$RUNNER_TEMP/app" && tar -xzf packed/${{ matrix.app }}.tgz -C "$RUNNER_TEMP/app" && echo "APP=$(ls -d "$RUNNER_TEMP"/app/*.app)" >> "$GITHUB_ENV"
+      - name: Run it
+        timeout-minutes: 40
+        run: bash proof/onboarding/${{ matrix.app == 'keys' && 'keys-run.sh' || 'drive-run.sh' }} ${{ matrix.name }} "${{ matrix.device }}"
+      # What it heard first, on its own, before anything heavy.
       - if: always()
+        run: (xcrun simctl shutdown all || true); for f in out-*/heard.log; do echo "=== HEARD $f"; cat "$f"; done; echo "=== THAT IS ALL"
+      - if: always()
+        timeout-minutes: 15
         run: bash proof/onboarding/print.sh
