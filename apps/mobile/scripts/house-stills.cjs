@@ -1,6 +1,6 @@
 /**
- * Draws the still pictures of the house (`assets/images/house-street.webp`
- * and `house-room.webp`) that stand in until the drawing is up, and where it
+ * Draws the still pictures of the house (`assets/images/house-street.webp`,
+ * `house-short.webp` and `house-room.webp`) that stand in until the drawing is up, and where it
  * can't be (`frapp/house/house.tsx`). Run it by hand after the drawing in
  * `packages/house-scene` changes, which `frapp/house/house-still.spec.ts`
  * tells you: `node scripts/house-stills.cjs`.
@@ -16,11 +16,13 @@ const MOBILE = join(__dirname, "..");
 const MADE = join(MOBILE, "frapp", "house", "house-stills.json");
 /**
  * A middling phone, and what is left free of it for the house. The street has
- * more sky over it than a phone has.
+ * more sky over it than a phone has. A short phone's is drawn as sign-in leaves
+ * it: the moon hangs lower there, by the top of the screen and not the house.
  */
 const { still: STILL } = require(MADE);
 const STILLS = [
   { file: "house-street.webp", view: FRAPP_HOUSE, ...STILL.street },
+  { file: "house-short.webp", view: FRAPP_HOUSE, ...STILL.short },
   {
     file: "house-room.webp",
     view: { ...FRAPP_HOUSE, place: "room", light: 0.25 },

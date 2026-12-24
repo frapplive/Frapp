@@ -1,11 +1,16 @@
 {
-  "stamp": "f3365e2b9704f3c8",
+  "stamp": "9032a4d755e2cf77",
   "still": {
     "wide": 402,
     "street": {
       "high": 974,
       "top": 162,
       "bottom": 320
+    },
+    "short": {
+      "high": 800,
+      "top": 21,
+      "bottom": 331
     },
     "room": {
       "high": 874,
