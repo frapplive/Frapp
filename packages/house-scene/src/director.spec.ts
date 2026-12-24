@@ -71,7 +71,7 @@ describe("coming in", () => {
     run(800);
     director.show({ ...ROOM, look: "you", name: "Zeta" });
     run(3000);
-    expect(state).toMatchObject({ walk: 1, look: 1, lookY: 126 });
+    expect(state).toMatchObject({ walk: 1, look: 1, lookY: 138 });
     expect(settled.at(-1)?.look).toBe("you");
   });
 
@@ -87,7 +87,8 @@ describe("coming in", () => {
   it("opens the door into its light for a member signing back in", () => {
     director.show(FRAPP_HOUSE);
     director.show({ ...FRAPP_HOUSE, place: "through" });
-    run(1000);
+    // The app goes on without it after 1.5 seconds: this is the way in, and no wait.
+    run(960);
     expect(state).toMatchObject({ walk: 0, dash: 1, flood: 1 });
     expect(settled.at(-1)?.place).toBe("through");
   });
@@ -154,11 +155,23 @@ describe("at the door", () => {
     director.show({ ...porch, digits: 6 });
     director.show({ ...porch, knocks: 1 });
     expect(state).toMatchObject({ knock: 1, digits: 0 });
-    run(700);
+    run(760);
     expect(state.knock).toBe(0);
     director.show({ ...porch, digits: 1, knocks: 1 });
-    expect(state.knock).toBe(0);
+    expect(state).toMatchObject({ knock: 0, digits: 1 });
   });
+
+  it.each([false, true])(
+    "puts the lights out with the knock, before the code is cleared (motion reduced: %s)",
+    (reduced) => {
+      stage.reduced = reduced;
+      director.show({ ...porch, digits: 6 });
+      director.show({ ...porch, digits: 6, knocks: 1 });
+      expect(state).toMatchObject({ knock: reduced ? 0 : 1, digits: 0 });
+      director.show({ ...porch, digits: 0, knocks: 1 });
+      expect(state.digits).toBe(0);
+    },
+  );
 });
 
 describe("the room", () => {

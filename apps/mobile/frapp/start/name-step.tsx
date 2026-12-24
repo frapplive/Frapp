@@ -133,6 +133,7 @@ export function NameStep({
       <Button
         wide
         variant="main"
+        track="name-step: go on"
         label={action}
         pending={doing}
         unmet={ready ? null : REAL_NAME_COPY.unmetWord}
@@ -165,10 +166,7 @@ function WaitingOnYou({ accent }: { accent: string }) {
     <>
       {START_WORDS.waitingOn}
       <Text
-        style={[
-          styles.ping,
-          { color: ping.ink, backgroundColor: ping.tint },
-        ]}
+        style={[styles.ping, { color: ping.ink, backgroundColor: ping.tint }]}
       >
         {START_WORDS.you}
       </Text>

@@ -15,6 +15,13 @@ describe("the name on the wall", () => {
     expect(fallen).toEqual([]);
   });
 
+  it("is all up soon after the pick, however long it is", () => {
+    const { letters } = spell([], "University Interfraternity Council", 5);
+    const born = letters.map(({ born }) => born);
+    expect(Math.max(...born) - 5).toBeLessThan(0.6);
+    expect(born).toEqual([...born].sort((a, b) => a - b));
+  });
+
   it("drops what was deleted, but not the spaces", () => {
     const { letters } = spell([], "Kappa Tau", 1);
     const { letters: left, fallen } = spell(letters, "Kappa", 3);

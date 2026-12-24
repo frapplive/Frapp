@@ -1,7 +1,7 @@
 import { mixHex } from "@repo/color";
 import { PAPER, inkOn } from "../draw/colours";
 import { crest } from "../draw/crest";
-import { TAU, once } from "../draw/maths";
+import { TAU, once, span } from "../draw/maths";
 import { box, cut, lobes, sheet } from "../draw/paper";
 import type { Point } from "../draw/stage";
 import { room } from "../room/room";
@@ -9,6 +9,7 @@ import type { Parts } from "../scene-parts";
 import { porchPosts } from "./garden";
 import { flag } from "./flag";
 import { doorLights } from "./door-lights";
+import { rattled } from "./rattle";
 
 /** The windows, as places on the front: across, down, wide, high. */
 const WINDOWS = [
@@ -45,7 +46,9 @@ const shapes = once(() => ({
   doorframe: cut("M165 222V178a15 15 0 0 1 30 0V222Z"),
   /** Everything but the way in. */
   round: cut("M-900 -900H1300V900H-900ZM169 222V178a11 11 0 0 1 22 0V222Z"),
-  lamp: cut("M176.4 117H183.6L185 125H175Z"),
+  /** Close under the beam, on the dark wall: a lit window behind it would swallow it. */
+  lamp: cut("M176.6 109.2H183.4L182.2 114.6H177.8Z"),
+  lampTop: cut("M178.6 107.4H181.4L184.4 109.6H175.6Z"),
   bushes: (
     [
       [15, 13],
@@ -60,11 +63,14 @@ const shapes = once(() => ({
   ),
 }));
 
+/** The way in. */
+export const doorway = (): Path2D => shapes().door;
+
 /** The front of the house, from the flag on its roof to the bushes by its steps. */
 export function house(parts: Parts): void {
   const { stage, state } = parts;
   const { ctx, tone } = stage;
-  const { roof, gable, door, lamp, bushes } = shapes();
+  const { roof, gable, door, lamp, lampTop, bushes } = shapes();
 
   flag(parts);
   stage.plane(26, () => {
@@ -142,18 +148,17 @@ export function house(parts: Parts): void {
         crest(stage, 12.6);
         ctx.restore();
       }
-      // The porch light, left on. It flickers when the door is rattled.
-      ctx.strokeStyle = "#17102a";
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(180, 106);
-      ctx.lineTo(180, 117);
-      ctx.stroke();
-      ctx.fillStyle =
-        state.knock > 0.05 && Math.sin(stage.time * 70) > 0
-          ? "#7a5a34"
-          : PAPER.warm;
+      // The porch light, left on. It swings when the door is rattled.
+      ctx.save();
+      ctx.translate(180, 105.6);
+      ctx.rotate(rattled(parts) * 0.2);
+      ctx.translate(-180, -105.6);
+      ctx.fillStyle = PAPER.iron;
+      ctx.fillRect(179.5, 105.6, 1, 2.4);
+      ctx.fill(lampTop);
+      ctx.fillStyle = PAPER.warm;
       ctx.fill(lamp);
+      ctx.restore();
     },
     BESIDE,
   );
@@ -339,14 +344,23 @@ function someone(
     );
 }
 
-/** The door itself: shut it fills its arch, open it swings into the hall. */
-function leaf({ stage, state }: Parts): void {
+/**
+ * The door itself: shut it fills its arch, open it swings into the hall, and
+ * on back against the wall as you come through, so it is out of your way
+ * before you are past it. Rattled, it gives on its lock.
+ */
+function leaf(parts: Parts): void {
+  const { stage, state } = parts;
   const { tone } = stage;
-  const swing = state.door * 1.42;
+  const through = Math.max(
+    span(state.walk, 0.5, 0.72),
+    span(state.dash, 0.6, 1),
+  );
+  const swing = state.door * 1.42 + through * 1.3;
   const [across, away] = [Math.cos(swing), Math.sin(swing)];
-  const rattle = Math.sin(stage.time * 58) * 1.1 * state.knock;
+  const gives = Math.abs(rattled(parts)) * 3.4;
   const at = (u: number, y: number): Point => [
-    169 + 22 * u * across + rattle * u,
+    169 + (22 * across - gives) * u,
     y,
     22 * u * away,
   ];
@@ -381,7 +395,10 @@ function leaf({ stage, state }: Parts): void {
       [203, 217],
     ] as const)
       panel(u0, u1, y0, y1, "rgba(41,33,9,.24)");
-  const [x, y, scale] = stage.project(at(0.88, 201));
+  const knob = at(0.88, 201);
+  // Behind you, once you are past the door.
+  if (knob[2] <= stage.eye.z + 1) return;
+  const [x, y, scale] = stage.project(knob);
   stage.dot(x, y, 1.1 * scale, "#fff6da");
 }
 

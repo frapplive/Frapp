@@ -1,3 +1,4 @@
+import type { Follower } from "./draw/maths";
 import { type FallingLetter, type Letter, spell } from "./letters";
 import {
   FRAPP_HOUSE,
@@ -72,10 +73,10 @@ export class SceneState {
   accent = FRAPP_HOUSE.accent;
   /** The gust that goes along the bunting when something is decided. */
   gust = 0;
-  /** 1 while the eye rests on what is being typed: its middle and its height on the wall. */
+  /** 1 while something on the wall is being typed: its middle, and the line under it that is seen of it up close. */
   look = 0;
   lookY = 66;
-  lookHeight = 92;
+  lookFoot = 149;
   /** 1 while that is the card at your seat. */
   atSeat = 0;
   /** 1 while there is a card there, whatever the eye is on. */
@@ -113,10 +114,14 @@ export class SceneState {
   seatAt = 0;
   taken: Taken = {};
 
-  /** A council's room: 1 when the screen is so short that only the banner fits over the form. */
-  short = 0;
-  /** 1 when its table and clock have made way for that. */
-  cleared = 0;
+  /** 1 where the screen is so short that you are up close to one thing on the wall, and what stands by it has made way (`camera.ts`). */
+  close: Follower | null = null;
+  /** 1 while there is room over the porch for a chapter's flag. */
+  flies: Follower | null = null;
+  /** 1 while there is sky enough over the roof for the moon. */
+  moon: Follower | null = null;
+  /** The line on the screen the picture ends at, over the words: the house's step, and the foot of what is in the room. */
+  foot = { outside: 0, room: 0 };
 
   /** The free part of the screen, easing after the one the app gives. */
   frame: HouseFrame = { top: 56, right: 0, bottom: 200, left: 0 };

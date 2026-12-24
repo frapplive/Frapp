@@ -291,9 +291,7 @@ export * from "./use-tasks";
 export * from "./use-typing-row";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
-export * from "./use-welcome-back";
 export * from "./use-who-can";
-export * from "./welcome-back";
 export * from "./whats-new-seen";
 export * from "./whats-new-seen-query";
 // The chapter house's drawing lives in @repo/validation; exported from here

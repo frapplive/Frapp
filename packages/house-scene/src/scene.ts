@@ -1,5 +1,5 @@
 import { aim } from "./camera";
-import { Director } from "./director";
+import { Director, RISES } from "./director";
 import { toneOf } from "./draw/colours";
 import { clamp, closing } from "./draw/maths";
 import { Stage } from "./draw/stage";
@@ -25,8 +25,8 @@ const NARROWEST = 160;
 const AT_REST = 1000 / 34;
 /** How long after a command something may still be dropping into place. */
 const LIVELY = 1600;
-/** How hard the picture is drawn after the free part of the screen: with the keyboard, and gently at a walk. */
-const PULL = { typing: 24, still: 14, walking: 7 };
+/** How hard the picture is drawn after the free part of the screen: with the keyboard, as you go up to the door, and gently at a walk. */
+const PULL = { typing: 24, outside: RISES, still: 14, walking: 7 };
 
 /** How long the drawing waits for its letters before it goes ahead without them. */
 const LETTERING = 1500;
@@ -229,18 +229,25 @@ export class HouseScene {
     else if (framing.short(target) < 1) this.arriving = false;
     const pull = this.arriving
       ? PULL.walking
-      : director.typing
-        ? PULL.typing
-        : PULL.still;
+      : place === "street" || place === "porch"
+        ? PULL.outside
+        : director.typing
+          ? PULL.typing
+          : PULL.still;
     // After a cut it is another picture, with nothing to move from.
     const still = !this.drawn || stage.reduced || this.cutting;
     this.cutting = false;
     if (still) framing.snap(target);
     else framing.follow(target, seconds, pull);
 
-    /** A place out of sight goes with the words, and so does the one you are in or going to; one you leave stays. */
+    /**
+     * A place out of sight is where it will be once you go there, so going is
+     * one move. The one you are in or going to goes with the words; one you
+     * leave stays.
+     */
     const keep = (key: Outside, hidden: boolean, here: boolean) => {
-      if (still || hidden) outside[key].match(framing);
+      if (still) outside[key].match(framing);
+      else if (hidden) outside[key].snap(target);
       else if (here) outside[key].follow(target, seconds, pull);
       state.left[key] = outside[key].of(target);
     };
@@ -302,7 +309,8 @@ export class HouseScene {
     if (!this.target) return;
     const { left, right } = this.target;
     const free = Math.max(NARROWEST, stage.width - left - right);
-    stage.centre = left + free / 2;
+    stage.half = free / 2;
+    stage.centre = left + stage.half;
     stage.unit =
       free < WIDE
         ? Math.min(free / 390, 1.15)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { aim, isInside } from "./camera";
+import { DUSK, aim, isInside } from "./camera";
 import { Stage } from "./draw/stage";
+import { SEAT } from "./room/place";
 import { SceneState } from "./state";
 import type { HouseRoom } from "./view";
 
@@ -23,7 +24,8 @@ function standing(
   stage.width = screen.width;
   stage.height = screen.height;
   stage.unit = screen.unit;
-  stage.centre = screen.left + (screen.width - screen.left) / 2;
+  stage.half = (screen.width - screen.left) / 2;
+  stage.centre = screen.left + stage.half;
   state.frame = {
     top: 60,
     right: 0,
@@ -134,18 +136,14 @@ describe("in the room", () => {
     "never backs away from what is typed on $name, in the $room's room, with $bottom of words",
     ({ bottom, room, ...screen }) => {
       const whole = wall(screen, { room }, bottom);
-      const closer = wall(
-        screen,
-        { room, look: 1, lookY: 66, lookHeight: 96 },
-        bottom,
-      );
+      const closer = wall(screen, { room, look: 1, lookY: 66 }, bottom);
       expect(closer.size).toBeGreaterThanOrEqual(whole.size - 1e-9);
     },
   );
 
   it("leaves the eye where it is on a computer, where the whole wall is in view", () => {
-    const [whole, closer] = [{}, { look: 1, lookY: 66, lookHeight: 96 }].map(
-      (look) => wall(SCREENS[3]!, look, 0),
+    const [whole, closer] = [{}, { look: 1, lookY: 66 }].map((look) =>
+      wall(SCREENS[3]!, look, 0),
     );
     expect(closer?.stage.eye).toEqual(whole?.stage.eye);
   });
@@ -153,29 +151,22 @@ describe("in the room", () => {
   it.each(SCREENS)(
     "keeps your card clear of the words on $name while its name is typed",
     (screen) => {
-      const seat = { title: "President", name: "Casey" };
       const { stage, state } = wall(
         screen,
         {
           room: "council",
-          seat,
+          seat: { title: "President", name: "Casey" },
+          seated: 1,
           look: 1,
           atSeat: 1,
-          lookY: 122,
-          lookHeight: 176,
         },
         470,
       );
-      const [, foot] = stage.project([180, 184, 146]);
-      expect(foot).toBeLessThanOrEqual(screen.height - state.frame.bottom);
-      expect(state.cleared).toBeLessThan(0.01);
+      const [, foot] = stage.project([180, SEAT.y, SEAT.z]);
+      const words = screen.height - state.frame.bottom;
+      expect(foot).toBeLessThanOrEqual(words - (screen.left ? 0 : DUSK));
+      const [, head] = stage.project([180, SEAT.y - state.card, SEAT.z]);
+      expect(head).toBeGreaterThanOrEqual(state.frame.top);
     },
   );
-
-  it("clears the table away or leaves it, and never rests in between", () => {
-    for (let bottom = 150; bottom < 380; bottom += 5) {
-      const { state } = wall(SCREENS[0]!, { room: "council" }, bottom);
-      expect(state.cleared > 0.99 || state.cleared < 0.01).toBe(true);
-    }
-  });
 });

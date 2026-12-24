@@ -26,6 +26,8 @@ export class Stage {
   unit = 1;
   /** Where the middle of the free part of the screen is. */
   centre = 195;
+  /** From there to each side of it, in points. */
+  half = 195;
   /**
    * Where you stand, and the line on the screen your eye is level with. `zoom`
    * is under 1 where a small screen needs a wider lens to take in the room.

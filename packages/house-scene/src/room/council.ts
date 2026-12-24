@@ -14,14 +14,12 @@ import {
 import type { Parts } from "../scene-parts";
 import { LETS_GO, type OnTheWall } from "../state";
 import { fadeBlank } from "./bunting";
-import { ROOM, SEAT } from "./place";
+import { CHAIRS, MIDDLE, ROOM, SEAT, TABLE } from "./place";
 import { hang } from "./taken";
 
 const SIDES = [-1, 1] as const;
-/** The table: its top, its edges, its near end and its far one. */
-const TABLE = { y: SEAT.y, left: 138, right: 222, near: 128, far: 270 };
-/** Chairs down each side, the furthest first. The nearest is as near as a phone sees all of it. */
-const CHAIRS = [256, 229.5, 203] as const;
+/** Where on the wall the flags of the chapters to come go: under the banner, each side of the clock. */
+const PLACES = [-36, 36, -63, 63] as const;
 /** A space between words, and one line to the next, in letters. */
 const GAP = 0.3;
 const LEADING = 1.16;
@@ -30,27 +28,25 @@ const shapes = once(() => ({
   hem: cut("M112 48.5H248V93L216 92.5L180 100L144 92.5L112 93Z"),
   card: cut("M-6.5 0L-5.5 -6H5.5L6.5 0Z"),
   sconce: cut("M-5 66H5L3 78H-3Z"),
+  pennant: cut("M-9.6 0H9.6V27L0 35.5L-9.6 27Z"),
 }));
 
-/** A council's room: its banner, a long table, and a flag for each chapter. */
+/** A council's room: its banner, a long table, and a place for the flag of each chapter. */
 export function council(parts: Parts): void {
   const { stage, state } = parts;
-  const { ctx } = stage;
   stage.plane(ROOM.back - 5, () => {
     banner(parts);
     clock(parts);
     flags(parts);
     sconces(parts);
   });
-  // On a short screen the form needs the room, so the table waits.
-  if (state.cleared > 0.98) return;
-  ctx.save();
-  ctx.globalAlpha *= 1 - state.cleared;
   if (state.chairs > 0.01) chairs(parts);
   table(parts);
   hang(parts, "seat", state.seat, (card) => seat(parts, card));
-  ctx.restore();
 }
+
+/** How much there is of what hangs under the banner, which is in the way of what you are up close to: it folds away, and never shows through. */
+const hung = ({ state }: Parts): number => 1 - ease.soft(state.close?.at ?? 0);
 
 function banner(parts: Parts): void {
   const { stage, state } = parts;
@@ -142,11 +138,15 @@ function banner(parts: Parts): void {
 }
 
 /** Over the table's far end. */
-function clock({ stage, state }: Parts): void {
+function clock(parts: Parts): void {
+  const { stage } = parts;
   const { ctx } = stage;
-  if (state.cleared > 0.98) return;
+  const size = hung(parts);
+  if (size < 0.01) return;
   ctx.save();
-  ctx.globalAlpha *= 1 - state.cleared;
+  ctx.translate(180, 121);
+  ctx.scale(size, size);
+  ctx.translate(-180, -121);
   sheet(stage, box(171, 112, 18, 18, 9), PAPER.gold, 1.2, 0.3);
   stage.dot(180, 121, 7, PAPER.card);
   ctx.strokeStyle = PAPER.ink;
@@ -160,41 +160,33 @@ function clock({ stage, state }: Parts): void {
   ctx.restore();
 }
 
-/** One for each chapter to come. They wait, furled, until the council is approved. */
-function flags({ stage, state }: Parts): void {
+/** One for each chapter to come: a place kept for its flag, cut like the empty banner. */
+function flags(parts: Parts): void {
+  const { stage, state } = parts;
   const { ctx } = stage;
-  if (state.cleared > 0.98 || state.flags <= 0) return;
-  for (let i = 0; i < 4; i++) {
-    const side = i % 2 ? 1 : -1;
-    const x = 180 + side * (36 + (i >> 1) * 27);
-    const up = ease.out(clamp(state.flags * 4 - i));
-    const at = (across: number) => x + side * across;
+  const { pennant } = shapes();
+  const size = hung(parts);
+  PLACES.forEach((x, i) => {
+    const up = ease.out(clamp(state.flags * 4 - i)) * size;
+    if (up < 0.01) return;
     ctx.save();
-    ctx.translate(0, (1 - up) * 14);
-    ctx.globalAlpha *= up * (1 - state.cleared);
-    sheet(stage, box(x - 0.8, 110, 1.6, 49), PAPER.pole, 0.8, 0.2);
-    stage.dot(x, 109, 2, PAPER.gold);
-    const tip = 14.5 + Math.sin(stage.time + i) * 0.5;
-    sheet(
-      stage,
-      cut(
-        `M${x} 112C${at(8)} 114 ${at(13)} 121 ${at(tip)} 129L${at(11)} 153C${at(7.5)} 148 ${at(3.5)} 155 ${x} 151Z`,
-      ),
-      "#cfc1a4",
-      1.3,
-      0.3,
-    );
-    ctx.strokeStyle = "rgba(10,4,20,.28)";
+    ctx.translate(MIDDLE + x, 111.5);
+    // Its rod goes up, and the flag comes down from it.
+    ctx.scale(up, up);
+    ctx.fillStyle = "#d9ccdf";
+    ctx.fill(box(-11, -0.9, 22, 1.8, 0.9));
+    for (const end of [-11.4, 11.4]) stage.dot(end, 0, 1.5, PAPER.gold);
+    ctx.rotate(stage.reduced ? 0 : Math.sin(stage.time * 1.3 + i) * 0.02);
+    ctx.translate(0, 0.6);
+    ctx.scale(1, up);
+    ctx.fillStyle = "rgba(9,24,31,.42)";
+    ctx.fill(pennant);
+    ctx.setLineDash([2.6, 2.2]);
+    ctx.strokeStyle = "rgba(239,224,196,.55)";
     ctx.lineWidth = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(at(4), 114.5);
-    ctx.quadraticCurveTo(at(6.6), 133, at(4.4), 151);
-    ctx.moveTo(at(8), 117.5);
-    ctx.quadraticCurveTo(at(10.8), 134, at(8.4), 150);
-    ctx.stroke();
-    sheet(stage, box(x - 2.6, 154.5, 5.2, 6, 1), PAPER.gold, 0.6, 0.3);
+    ctx.stroke(pennant);
     ctx.restore();
-  }
+  });
 }
 
 /** A light each side of the banner. */
@@ -223,10 +215,11 @@ function sconces({ stage, state }: Parts): void {
 function chairs({ stage, state }: Parts): void {
   const { ctx, tone } = stage;
   const out = (1 - ease.out(state.chairs)) * 80;
-  for (const middle of CHAIRS)
+  const { places, deep, inner: from, outer: reach } = CHAIRS;
+  for (const middle of places)
     for (const side of SIDES) {
       const at = (across: number) => 180 + side * (across + out);
-      const [near, far] = [middle - 9, middle + 9];
+      const [near, far] = [middle - deep, middle + deep];
       const leg = (across: number, z: number) =>
         stage.plane(z, () => {
           ctx.fillStyle = "#1d1228";
@@ -248,7 +241,7 @@ function chairs({ stage, state }: Parts): void {
           fill,
         );
       };
-      const [inner, outer] = [at(46), at(70)];
+      const [inner, outer] = [at(from), at(reach)];
       stage.floor(inner, outer, 221.8, near + 2, far + 2, "rgba(7,4,13,.26)");
       leg(67, far);
       leg(48, far);
@@ -267,7 +260,8 @@ function chairs({ stage, state }: Parts): void {
 
 function table({ stage, state }: Parts): void {
   const { ctx, tone } = stage;
-  const { y, left, right, near, far } = TABLE;
+  const { y, half, near, far } = TABLE;
+  const [left, right] = [MIDDLE - half, MIDDLE + half];
   stage.floor(left + 6, right - 6, 222, near + 8, far, "rgba(7,4,13,.35)");
   stage.floor(left, right, y, near, far, "#7a4f3a");
   stage.floor(left + 7, right - 7, y - 0.1, near + 8, far - 6, "#8a5b43");

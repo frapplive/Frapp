@@ -20,9 +20,9 @@ export function landingThenPath(path: string): string {
 }
 
 /**
- * Into the app from outside its stack (joining, founding, Welcome back, a
- * check-in link kept across sign-in), at `path`, with the tabs under the
- * page so Back returns to them rather than out of Frapp.
+ * Into the app from outside its stack (joining, founding, a check-in link kept
+ * across sign-in), at `path`, with the tabs under the page so Back returns to
+ * them rather than out of Frapp.
  *
  * Chat home goes in first, carrying the page; the Chat tab pushes it once it
  * is up (`useLandingThen`). The app's gate holds its whole stack until it

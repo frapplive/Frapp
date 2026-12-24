@@ -4,7 +4,7 @@ import { PAPER, fade } from "../draw/colours";
 import { clamp, ease, lerp, once } from "../draw/maths";
 import { box, cut, sheet } from "../draw/paper";
 import type { Parts } from "../scene-parts";
-import { ROOM } from "./place";
+import { ARMCHAIR, MIDDLE, ROOM, RUG } from "./place";
 import { hang } from "./taken";
 
 const FLOOR = ROOM.floor;
@@ -24,48 +24,57 @@ export function furniture(parts: Parts): void {
   const { stage, state } = parts;
   const { tone } = stage;
   if (state.rug > 0.01) rug(parts);
-  if (state.lamp > 0.01) lamp(parts, 226);
-  hang(parts, "council", state.council, (name) => councilFlag(parts, name));
-  if (state.chairs > 0.01) {
-    const out = (1 - ease.out(state.chairs)) * 96;
-    chair(parts, 112 - out, 1, [tone(-0.08), tone(-0.3), tone(0.14)]);
-    chair(parts, 248 + out, -1, ["#2f7a86", "#23636e", "#4796a0"]);
+  // Up close to the wall they would be a chair's back and half a lampshade: they are moved aside.
+  const aside = 1 - ease.soft(state.close?.at ?? 0);
+  if (state.lamp * aside > 0.01) lamp(parts, 226, state.lamp * aside);
+  hang(parts, "council", state.council, (name) =>
+    councilFlag(parts, name, aside),
+  );
+  const drawnUp = state.chairs * aside;
+  if (drawnUp > 0.01) {
+    const out = ARMCHAIR.out + (1 - ease.out(drawnUp)) * 96;
+    chair(parts, MIDDLE - out, 1, [tone(-0.08), tone(-0.3), tone(0.14)]);
+    chair(parts, MIDDLE + out, -1, ["#2f7a86", "#23636e", "#4796a0"]);
   }
 }
 
 /** Rolls out from the fire toward you. */
 function rug({ stage, state }: Parts): void {
   const { tone } = stage;
-  const edge = lerp(258, 120, state.rug);
-  const layer = (
-    x0: number,
-    x1: number,
-    near: number,
-    far: number,
-    fill: string,
-  ) => {
-    const from = Math.max(near, edge);
-    if (from < far) stage.floor(x0, x1, FLOOR - 0.3, from, far, fill);
+  const { half, near, far } = RUG;
+  const edge = lerp(far - 2, near, state.rug);
+  /** One cloth on the other, each so much smaller all round. */
+  const layer = (inset: number, fill: string) => {
+    const from = Math.max(near + inset * 1.3, edge);
+    const [wide, to] = [half - inset, far - inset * 1.3];
+    if (from < to)
+      stage.floor(MIDDLE - wide, MIDDLE + wide, FLOOR - 0.3, from, to, fill);
   };
   const [cloth, field] = [tone(-0.42), tone(-0.55)];
-  layer(112, 248, 118, 262, "rgba(7,4,13,.28)");
-  layer(114, 246, 122, 260, cloth);
-  layer(120, 240, 132, 252, PAPER.gold);
-  layer(122.5, 237.5, 135, 249, field);
-  layer(136, 224, 154, 230, "#8f4e3d");
-  layer(139, 221, 158, 226, "#a8604a");
+  layer(-1.6, "rgba(7,4,13,.28)");
+  layer(0, cloth);
+  layer(6, PAPER.gold);
+  layer(8.4, field);
+  layer(20, "#8f4e3d");
+  layer(23, "#a8604a");
   if (state.rug < 0.99)
     stage.plane(edge, () =>
-      sheet(stage, box(113, 214, 134, 8, 4), cloth, 1.4, 0.2),
+      sheet(
+        stage,
+        box(MIDDLE - half - 1, 214, half * 2 + 2, 8, 4),
+        cloth,
+        1.4,
+        0.2,
+      ),
     );
 }
 
 /** On a small table, below the pictures and beside the fire. */
-function lamp({ stage, state }: Parts, x: number): void {
+function lamp({ stage, state }: Parts, x: number, there: number): void {
   const { ctx } = stage;
   const { light } = state;
   stage.plane(282, () => {
-    ctx.translate((1 - ease.out(state.lamp)) * 70, 0);
+    ctx.translate((1 - ease.out(there)) * 110, 0);
     sheet(stage, box(x - 6, 201, 1.8, 21), POLE, 0.6);
     sheet(stage, box(x + 4.2, 201, 1.8, 21), POLE, 0.6);
     sheet(stage, box(x - 9, 198.5, 18, 3.2, 1), "#5a3a45", 1, 0.2);
@@ -100,7 +109,12 @@ function lamp({ stage, state }: Parts, x: number): void {
 const FLAG = { end: 137.5, top: 169 };
 
 /** The flag of the council this chapter is in. */
-function councilFlag({ stage, state }: Parts, name: string): void {
+function councilFlag(
+  { stage, state }: Parts,
+  name: string,
+  /** 1 where it stands, 0 out of the picture. */
+  there: number,
+): void {
   const { ctx } = stage;
   const since = stage.time - state.councilAt;
   const up = stage.reduced ? 1 : ease.out(clamp(since / 0.7));
@@ -112,7 +126,7 @@ function councilFlag({ stage, state }: Parts, name: string): void {
   const long = clamp(ctx.measureText(text).width + 6, 17.5, 26);
   const x = FLAG.end - long;
   stage.plane(282, () => {
-    ctx.translate(0, (1 - up) * 20);
+    ctx.translate((there - 1) * 90, (1 - up) * 20);
     ctx.globalAlpha *= clamp(since / 0.25);
     sheet(stage, box(x - 5, 219, 10, 3.4, 1), PAPER.gold, 0.8, 0.3);
     const { top } = FLAG;
@@ -146,9 +160,10 @@ function chair(
 ): void {
   const { ctx } = stage;
   const shape = shapes();
-  stage.plane(212, () => {
+  const { z, size } = ARMCHAIR;
+  stage.plane(z, () => {
     ctx.translate(x, FLOOR);
-    ctx.scale(facing, 1);
+    ctx.scale(facing * size, size);
     sheet(stage, box(-19, -4, 4, 4), LEG, 0.4);
     sheet(stage, box(12, -4, 4, 4), LEG, 0.4);
     sheet(stage, shape.back, back, 1.6);

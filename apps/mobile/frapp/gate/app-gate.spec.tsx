@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
-import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 
 type Read<T> = {
   data: T | undefined;
@@ -28,8 +28,6 @@ const state = vi.hoisted(() => ({
   permissions: undefined as unknown,
   current: undefined as unknown,
   me: undefined as unknown,
-  welcomeBack: "not-due" as "deciding" | "due" | "not-due",
-  createdAt: [] as unknown[],
   kept: null as unknown,
   keepOpen: vi.fn(),
   forget: vi.fn(),
@@ -54,12 +52,6 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => state.current,
   };
 });
-vi.mock("@/frapp/onboarding/welcome-back/use-welcome-back-gate", () => ({
-  useWelcomeBackGate: (createdAt: unknown) => {
-    state.createdAt.push(createdAt);
-    return state.welcomeBack;
-  },
-}));
 vi.mock("@repo/hooks/kept-shell", () => ({ useKeptShell: () => state.kept }));
 const keptCopy = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@/lib/launch/kept-shell-provider", () => ({
@@ -112,7 +104,6 @@ describe("the new Frapp's gate on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(usePathname).mockReturnValue("/chat");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({});
     state.chapterId = "c1";
     state.isChapterResolving = false;
     state.chapters = read([member("c1")]);
@@ -120,8 +111,6 @@ describe("the new Frapp's gate on the phone", () => {
     state.permissions = read({ permissions: ["members:view"] });
     state.current = read({ kind: "chapter" });
     state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
-    state.welcomeBack = "not-due";
-    state.createdAt = [];
     state.kept = null;
   });
   afterEach(() => {
@@ -202,12 +191,7 @@ describe("the new Frapp's gate on the phone", () => {
       () => (state.chapters = read([member("c1", false)])),
       "/welcome",
     ],
-    [
-      "a member back on a phone that never held the account (#6564)",
-      () => (state.welcomeBack = "due"),
-      "/welcome-back",
-    ],
-  ])("hands %s to today's screen, once", (_, arrange, path) => {
+  ])("hands %s to the screen that asks it, once", (_, arrange, path) => {
     arrange();
     draw();
     expect(showsApp()).toBe(false);
@@ -276,32 +260,6 @@ describe("the new Frapp's gate on the phone", () => {
     expectNoLeaving();
   });
 
-  it("holds while Welcome back is still being decided (#6564)", () => {
-    state.welcomeBack = "deciding";
-    draw();
-    expect(showsApp()).toBe(false);
-    expectNoLeaving();
-  });
-
-  it("asks Welcome back about the chapter being opened (#6564)", () => {
-    state.chapters = read([
-      { ...member("c1"), chapter: { created_at: "2024-01-01T00:00:00Z" } },
-    ]);
-    draw();
-    expect(state.createdAt.at(-1)).toBe("2024-01-01T00:00:00Z");
-    expect(showsApp()).toBe(true);
-  });
-
-  it("keeps the page a member was headed to when it hands them to Welcome back (#6564 review)", () => {
-    vi.mocked(usePathname).mockReturnValue("/event");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "e1" });
-    state.welcomeBack = "due";
-    draw();
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      [`/welcome-back?to=${encodeURIComponent("/event?id=e1")}`],
-    ]);
-  });
-
   it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
     state.me = read({ id: "u1", name_confirmed_at: null });
     draw();
@@ -309,13 +267,6 @@ describe("the new Frapp's gate on the phone", () => {
     expect(vi.mocked(router.replace).mock.calls).toEqual([
       ["/welcome?only=name"],
     ]);
-  });
-
-  it("a member who hasn't finished joining gets joining's welcome, not Welcome back (#6564)", () => {
-    state.chapters = read([member("c1", false)]);
-    state.welcomeBack = "due";
-    draw();
-    expect(vi.mocked(router.replace).mock.calls).toEqual([["/welcome"]]);
   });
 
   /**

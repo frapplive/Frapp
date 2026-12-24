@@ -42,6 +42,8 @@ import { useAway } from "./away";
 const OVER_KEYBOARD = space[3.5];
 /** Between one thing in the panel and the next. */
 const GAP = space[3.5];
+/** The strip along the top, with Back or Frapp's name in it. */
+const BAR = size.touch + space[2];
 
 type Typing = {
   /** How far up the keyboard is, 0 to 1. */
@@ -103,7 +105,8 @@ export function Stage({
     panel.height === null
       ? null
       : {
-          top: insets.top,
+          // A chapter's flag flies under Frapp's name, not behind it.
+          top: insets.top + (brand && view.letters ? BAR : 0),
           right: 0,
           bottom: Math.round(panel.height + lifted),
           left: 0,
@@ -198,7 +201,12 @@ export function Stage({
             ) : null}
             {menu ? (
               <View style={styles.menu}>
-                <MoreMenu label={START_WORDS.menu} entries={menu} />
+                {/* On glass, as Back is: the moon can be right behind it. */}
+                <MoreMenu
+                  surface="glass"
+                  label={START_WORDS.menu}
+                  entries={menu}
+                />
               </View>
             ) : null}
           </Animated.View>
@@ -376,7 +384,7 @@ export function FieldRelay({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   bar: {
-    minHeight: size.touch + space[2],
+    minHeight: BAR,
     paddingTop: space[2],
     paddingHorizontal: space[3],
     flexDirection: "row",

@@ -21,7 +21,6 @@ import {
   useMarkFrontDoorSeen,
   type JoinStep,
 } from "@repo/hooks";
-import { currentUserIdOf } from "@repo/hooks/use-user";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import { JOIN_WORDS } from "@repo/validation";
 import { CHAT_PATH } from "../../shell/pages";
@@ -29,7 +28,6 @@ import { Pane } from "../../ui/pane";
 import { Window } from "../../ui/window";
 import { FrontDoor } from "./front-door";
 import { YourRoom } from "./your-room";
-import { rememberHeldAccount } from "../welcome-back/welcome-back-memory";
 
 /**
  * Right after joining, on the web (Cutover 4.2, #6560): Your room, then the
@@ -51,15 +49,6 @@ export function WelcomePage() {
   const markSeen = useMarkFrontDoorSeen();
   const accent = useChapterAccent();
   const [step, setStep] = useState<JoinStep>("your-room");
-
-  // Joined in this browser: it holds the account now, so Welcome back
-  // (#6564) never follows joining's own welcome.
-  const userId = currentUserIdOf(me.data);
-  // A name-only visit is a member already set up, perhaps on a new device:
-  // Welcome back is still theirs to see, so this visit doesn't count.
-  useEffect(() => {
-    if (userId && !nameOnly) rememberHeldAccount(userId);
-  }, [userId, nameOnly]);
 
   // Decided once the account has answered; a door already walked through
   // is never shown again (on any device, in any chapter).

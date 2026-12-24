@@ -17,8 +17,9 @@ export type FallingLetter = Letter & { fell: number };
 
 /** The longest name that is hung letter by letter. A longer one is cut short on the wall, never in the app. */
 const LONGEST = 64;
-/** Between one letter going up and the next. */
+/** Between one letter going up and the next, and between the first and the last however many there are. */
 const TURN = 0.03;
+const ALL = 0.6;
 
 const splitter =
   typeof Intl !== "undefined" && "Segmenter" in Intl
@@ -61,12 +62,14 @@ export function spell(
     up[same]?.character === wanted[same]
   )
     same++;
+  const fresh = wanted.slice(same);
+  const turn = Math.min(TURN, ALL / fresh.length);
   return {
     letters: [
       ...up.slice(0, same),
-      ...wanted.slice(same).map((character, i) => ({
+      ...fresh.map((character, i) => ({
         character,
-        born: now + i * TURN,
+        born: now + i * turn,
         lean: ((++made * 7919) % 97) / 97,
         at: null,
       })),

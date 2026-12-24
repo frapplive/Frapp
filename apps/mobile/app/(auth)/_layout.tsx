@@ -1,8 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "expo-router";
-import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
+import { launchFromSignIn } from "@/lib/chat/last-channel";
+import {
+  useAuthGateDestination,
+  useChoosesChapter,
+} from "@/lib/onboarding/use-auth-gate";
 import { peekPendingCheckIn } from "@/lib/events/pending-check-in";
 import {
+  CHOOSE_CHAPTER_PATH,
   DELIBERATE_START_PATHS,
   FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
@@ -49,15 +54,22 @@ export const unstable_settings = {
 export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
+  const chooses = useChoosesChapter();
   // Signed out on this visit: what follows is them signing in, at the house,
   // and not a member opening the app.
   const [signedOutHere, setSignedOutHere] = useState(false);
   if (destination === "sign-in" && !signedOutHere) setSignedOutHere(true);
 
+  const to =
+    destination === "hold" ? null : whereTo(destination, pathname, chooses);
+  const goesIn = signedOutHere && to === HOME_PATH;
+  useEffect(() => {
+    if (goesIn) launchFromSignIn();
+  }, [goesIn]);
+
   if (destination === "hold") {
     return <StartLayout screen={signedOutHere ? "away" : "covered"} />;
   }
-  const to = whereTo(destination, pathname);
   if (to === null) return <StartLayout />;
   return (
     <StartLayout
@@ -66,6 +78,7 @@ export default function AuthLayout() {
       opens={
         signedOutHere &&
         destination === "tabs" &&
+        !chooses &&
         pathname === SIGN_IN_FLOW_PATH
       }
     />
@@ -76,6 +89,7 @@ export default function AuthLayout() {
 function whereTo(
   destination: Exclude<ReturnType<typeof useAuthGateDestination>, "hold">,
   pathname: string,
+  chooses: boolean,
 ): string | null {
   const deliberate = DELIBERATE_START_PATHS.includes(pathname);
   switch (destination) {
@@ -101,6 +115,7 @@ function whereTo(
     // stand; anything else here goes into the app.
     case "tabs": {
       if (isJoinFlowPath(pathname) || deliberate) return null;
+      if (chooses) return CHOOSE_CHAPTER_PATH;
       // A check-in link that sent a signed-out member to sign-in (#4767):
       // open its event now instead of home, over Chat home, so the event's
       // Back has somewhere in Frapp to go (`landInApp`). Only straight from

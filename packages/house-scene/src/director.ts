@@ -1,20 +1,25 @@
 import { mixHex } from "@repo/color";
 import type { Stage } from "./draw/stage";
-import { type Ease, ease } from "./draw/maths";
+import { type Ease, ease, following } from "./draw/maths";
 import { Tweens } from "./draw/tweens";
 import { onPennants } from "./letters";
 import { LETS_GO, LONG_AGO, type OnTheWall, SceneState } from "./state";
 import type { HouseLook, HousePlace, HouseThing, HouseView } from "./view";
 
-/** What the eye rests on, on the wall: its middle, and how much of the wall it needs. Your card has a place of its own (`camera.ts`). */
+/**
+ * What the eye rests on, on the wall: its middle, and the line that is as far
+ * down as you see of the wall up close, so nothing under it is cut in half.
+ * That is over the crest on the mantel, and for your own frame under its
+ * shelf. Your card has a place of its own (`camera.ts`).
+ */
 const LOOKS: Record<
   Exclude<HouseLook, "seat">,
-  readonly [y: number, height: number]
+  readonly [y: number, foot: number]
 > = {
-  name: [66, 96],
-  banner: [72, 84],
-  wall: [86, 112],
-  you: [126, 64],
+  name: [66, 149],
+  banner: [73, 149],
+  wall: [84, 149],
+  you: [138, 172],
 };
 
 /** How each thing comes in: how long it takes, and how long after it was asked for. */
@@ -34,6 +39,13 @@ const WALK = 2600;
 const CUT = 240;
 /** The eye going from one thing to another. */
 const GLANCE = 420;
+/** Up to the porch and back: as hard as the dark under the words follows them, so it never gets to the door before the house has moved. */
+export const RISES = 14;
+const TO_THE_PORCH = 620;
+/** How long the way in takes for a member signing back in. */
+const THROUGH = 860;
+/** A door rattled against its lock. */
+const RATTLE = 720;
 
 const isOutside = (place: HousePlace): boolean =>
   place === "street" || place === "porch";
@@ -65,7 +77,7 @@ export class Director {
 
   /** Whether something is being typed, so the picture keeps up with the keyboard. */
   get typing(): boolean {
-    return this.view?.look != null || this.view?.place === "porch";
+    return this.view?.look != null;
   }
 
   /** On the way in. */
@@ -176,10 +188,10 @@ export class Director {
     this.go("bulbs", 0, 500);
     if (next.place === "through") {
       this.go("door", 1, 420);
-      this.go("dash", 1, 820, { curve: ease.in, delay: 80 });
-      this.go("flood", 1, 700, {
-        curve: ease.in,
-        delay: 240,
+      this.go("flood", 1, 560, { curve: ease.soft, delay: 200 });
+      this.go("dash", 1, THROUGH, {
+        curve: ease.line,
+        delay: 80,
         done: () => this.settled(next),
       });
       return;
@@ -204,14 +216,10 @@ export class Director {
   private atTheDoor(from: HouseView, to: HouseView): void {
     const { state } = this;
     if (from.place !== to.place)
-      this.go(
-        "porch",
-        to.place === "porch" ? 1 : 0,
-        to.place === "porch" ? 620 : 520,
-        {
-          done: () => this.settled(to),
-        },
-      );
+      this.go("porch", to.place === "porch" ? 1 : 0, TO_THE_PORCH, {
+        curve: following(RISES, TO_THE_PORCH / 1000),
+        done: () => this.settled(to),
+      });
     if (from.digits !== to.digits) {
       if (to.digits === null) this.go("bulbs", 0, 260);
       else if (from.digits === null)
@@ -222,9 +230,12 @@ export class Director {
         state.bulbLitAt[i] = this.now + (i - state.digits) * 0.07;
       if (to.digits !== null) state.digits = digits;
     }
-    if (to.knocks > from.knocks && !this.stage.reduced) {
+    if (to.knocks > from.knocks) {
+      // Every light goes out with the knock: left on, they look like a yes.
+      state.digits = 0;
+      if (this.stage.reduced) return;
       state.knock = 1;
-      this.go("knock", 0, 620, { curve: ease.out });
+      this.go("knock", 0, RATTLE, { curve: ease.line });
     }
   }
 
@@ -344,17 +355,18 @@ export class Director {
   ): void {
     if (from === to) return;
     const length = instant ? 0 : GLANCE;
-    this.go("atSeat", to === "seat" ? 1 : 0, length);
+    this.go("atSeat", to === "seat" ? 1 : 0, length, { curve: ease.soft });
     // The eye goes from here to your card, wherever here is.
     if (to === "seat") return;
     // Away from your card the wall is out of sight until the eye turns to it.
     const turn = this.state.atSeat === 1 ? 0 : length;
     if (to) {
-      const [y, height] = LOOKS[to];
+      const [y, foot] = LOOKS[to];
       // From one field to the next the eye travels; from the whole wall it closes in.
-      const travel = this.state.look > 0 ? turn : 0;
+      const { look, close } = this.state;
+      const travel = look > 0 || (close?.at ?? 0) > 0.01 ? turn : 0;
       this.go("lookY", y, travel);
-      this.go("lookHeight", height, travel);
+      this.go("lookFoot", foot, travel);
     }
     this.go("look", to ? 1 : 0, turn);
   }

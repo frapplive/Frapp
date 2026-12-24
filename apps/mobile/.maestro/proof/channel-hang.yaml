@@ -52,27 +52,23 @@ tags:
 # in its sign-in too (apps/web/tests/visual/demo-sign-in.ts).
 - extendedWaitUntil:
     visible:
-      text: "Agree to the Terms to continue|Welcome back.*|general(,.*)?"
+      text: "Agree and continue|general(,.*)?"
     timeout: 60000
 - runFlow:
     when:
-      visible: "Agree to the Terms to continue"
+      visible: "Agree and continue"
     commands:
       - takeScreenshot: proof-01b-terms
-      - tapOn:
-          id: "terms-checkbox"
       - tapOn: "Agree and continue"
-# A fresh install is new to the account, so Welcome back (#6564) comes next,
-# once the gate has decided.
 - extendedWaitUntil:
-    visible: "Welcome back.*|general(,.*)?"
+    visible: "general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
-# Welcome back's Continue lands in the chapter's channel with the tabs under
-# it, and the subflow above took its "Back to Channels". If that label wasn't
-# there, take Android's Back as a member would: with the tabs under the
-# channel it reaches Chat home, known by its channel filter; without them it
-# leaves Frapp and the wait below fails, which is the bug it would be.
+# Signing in lands in the chapter's channel with the tabs under it, and the
+# subflow above took its "Back to Channels". If that label wasn't there, take
+# Android's Back as a member would: with the tabs under the channel it reaches
+# Chat home, known by its channel filter; without them it leaves Frapp and the
+# wait below fails, which is the bug it would be.
 - runFlow:
     when:
       notVisible: "Filter channels"

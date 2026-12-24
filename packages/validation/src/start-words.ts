@@ -8,11 +8,16 @@
  * organization: a member of forty years signs in here too.
  */
 
+import type { ArchetypeKey } from "@repo/org-archetypes";
 import { MINIMUM_AGE } from "./legal";
+import { SWITCH_CHAPTER_FAILED } from "./shell-places";
 
 /** A name kept on one line, unless it is too long to be. */
 const together = (name: string): string =>
   name.length < 21 ? name.replace(/ /g, "\u00a0") : name;
+
+/** The longest name a button has room for on the narrowest phone. */
+const FITS_A_BUTTON = 23;
 
 export const START_WORDS = {
   /** What each kind of screen is, for a screen reader, where it has no title. */
@@ -66,7 +71,19 @@ export const START_WORDS = {
   setUp: "Set up",
   add: (typed: string) => `Add "${typed}"`,
   noMatch: "No chapter by that name.",
-  alreadyOn: (name: string) => `${name} is already on Frapp`,
+  searching: "Searching",
+  /** How many the search found, for a screen reader. */
+  foundCount: (count: number) =>
+    count === 1 ? "1 chapter" : `${count} chapters`,
+  /** The search failed, or is taking too long: Try again stands beside it. */
+  searchFailed: "Search isn't working right now.",
+  /** An invite that is waiting for this account, under its chapter's name. */
+  inviteFrom: (who: string | null) =>
+    who ? `Invite from ${who}` : "Invite for your email",
+  /** Here for a second chapter, from the app. */
+  joinAnother: "Join another chapter",
+  alreadyOn: (name: string) =>
+    `${together(name)} is already ${together("on Frapp")}`,
   alreadyOnLine: "Any member can send you an invite link.",
   alreadyIn: (name: string) => `Already in ${name} on Frapp?`,
 
@@ -83,13 +100,28 @@ export const START_WORDS = {
   chapterHint: "Optional, like Epsilon Chi",
   school: "School",
   next: "Next",
+  /** Why Next can't be pressed yet. */
+  needed: (what: string) => `${what} needed`,
   kindTitle: "What kind of organization?",
+  /** In the order they are offered. */
+  kinds: {
+    ifc: "Fraternity",
+    npc: "Sorority",
+    nphc: "Divine Nine",
+    mgc: "Multicultural",
+    professional: "Professional",
+    service: "Service",
+    honor: "Honor society",
+    colony: "Something else",
+  } satisfies Record<ArchetypeKey, string>,
 
   /* Its color and its logo. */
   colorTitle: "Chapter color",
   continue: "Continue",
   addLogo: "Add a logo",
   changeLogo: "Change logo",
+  /** Beside why, once the chapter is there and the logo isn't. */
+  logoFailed: "The logo didn't upload. Add it from Settings.",
 
   /* You. */
   nameTitle: "Your name",
@@ -103,12 +135,23 @@ export const START_WORDS = {
   you: "@you",
 
   /* The chapter being made, and ready. */
-  setUpNamed: (name: string) => `Set up ${together(name)}`,
+  /** A name too long for the button is on the wall over it. */
+  setUpNamed: (name: string) =>
+    name.length > FITS_A_BUTTON ? "Set up" : `Set up ${together(name)}`,
   settingUp: (name: string) => `Setting up ${together(name)}`,
   asTitle: (person: string, title: string) => `${person}, ${title}`,
   president: "President",
-  channels: (count: number) => (count === 1 ? "1 channel" : `${count} channels`),
+  channels: (count: number) =>
+    count === 1 ? "1 channel" : `${count} channels`,
+  /** Before they have been counted. */
+  channelsNamed: "Channels",
   inviteLink: "Invite link",
+  /** How far along a row is, said after its words to a screen reader. */
+  rowState: { doing: "Setting up", done: "Done", missed: "Not ready yet" },
+  setUpFailed: "Couldn't set up the chapter.",
+  /** Someone else started it while this one was being put together. */
+  justOpened:
+    "This chapter just opened on Frapp. Ask a member for their link to join it.",
   isReady: (name: string) => `${together(name)} is ready`,
   inviteMembers: "Invite members",
   later: "Later",
@@ -118,12 +161,20 @@ export const START_WORDS = {
   shareLink: "Share link",
   copyLink: "Copy link",
   copied: "Copied",
+  /** Where the link goes, on the card it is sent as. */
+  site: "frapp.live",
+  linkNotReady: "Link not ready",
+  linkFailed: "Your link couldn't be made.",
+  shareFailed: "The link couldn't be shared. Copy it instead.",
 
   /* An invite. */
   invited: (who: string, name: string) =>
-    `${who} invited you to ${together(name)} on Frapp`,
+    `${who} invited you to ${together(name)} ${together("on Frapp")}`,
   /** The link says who made it only while they are still a member. */
-  invitedBy: (name: string) => `You're invited to ${together(name)} on Frapp`,
+  invitedBy: (name: string) =>
+    `You're invited to ${together(name)} ${together("on Frapp")}`,
+  /** After the sharer's own name: ", President". */
+  sharerTitle: (title: string) => `, ${title}`,
   inside: (count: number) =>
     count === 1
       ? "Chat, events and tasks for 1 member"
@@ -132,19 +183,38 @@ export const START_WORDS = {
   getFrapp: "Get Frapp",
   openInFrapp: "Open in Frapp",
   findAnother: "Find another chapter",
-  openChapter: (name: string) => `Open ${together(name)}`,
+  /** A name too long for the button is in the title over it. */
+  openChapter: (name: string) =>
+    name.length > FITS_A_BUTTON ? "Open" : `Open ${together(name)}`,
   alreadyMember: (name: string) => `You're already in ${together(name)}`,
   deadLink: "This invite link has expired",
   deadLinkLine: "Ask a member for a new one.",
+  /** The link works, and its chapter can't let anyone in: another won't help. */
+  lockedLink: (name: string) =>
+    `${together(name)} isn't taking new members right now`,
+  unknownLink: "This invite link doesn't work",
+  inviteFailed: "Couldn't load this invite",
+  /** Over "Kamryn Gavin is already a member of Kappa Tau Gamma." */
+  maybeMember: "Already a member?",
+  /** The server's own sentence, with its chapter's name kept on one line. */
+  maybeMemberLine: (line: string, name: string) =>
+    line.replace(name, together(name)),
+  anotherSignIn: "Sign in another way",
+  joinAsNew: "Join with this account",
 
   /* Notifications. */
   notifyTitle: "Turn on notifications?",
   notifyLine: "Mentions, event reminders and your tasks.",
   notifyOn: "Turn on notifications",
   notNow: "Not now",
+  /** The phone can't ask here any more: its own settings can. */
+  openSettings: "Open Settings",
 
   /* An account in more than one chapter. */
   chaptersTitle: "Your chapters",
+  chapterFailed: SWITCH_CHAPTER_FAILED,
+  /** The server refused: they were removed from it since. */
+  chapterRefused: "You're no longer a member of that chapter.",
 
   /* The Terms, when they have changed. */
   termsTitle: "Frapp's Terms have changed",

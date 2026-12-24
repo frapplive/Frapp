@@ -88,9 +88,13 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Whoever closed the old card, when it asked only once, isn't asked again.
 
 ## Back on a new device
-- Welcome back is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
-- A session older than a day, or of unknown age, is added to that list without the screen, so a device that already held the account never shows it.
-- If the device list can't be read, the member goes straight in.
+- A member who signs in goes straight into their chapter. What Welcome back asked on the way is a card over the message box: another phone that is still signed in, and on the phone, notifications that are off (Paul, 2026-12-23). It isn't in a direct conversation, and steps away while they type.
+- The card is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
+- It is there for two days from signing in, or until it is closed. A session older than that, or of unknown age, is added to the list without it, so a device that already held the account never shows it. Two days ends before the second ask for notifications can come, so there are never two of them.
+- If the device list can't be read, there is no card, and the next channel opened asks again.
+- Whoever made the account today isn't back, so they are never told their notifications are off here: they were just asked.
+- An account in several chapters with none open picks one from the list, and its first press opens it. A chapter that has since removed them leaves the list and says so.
+- When the Terms change they are agreed to by the button over the line that says so, with no box to tick, as on the ways in. Signing out and deleting the account are both there, because an account that won't agree can't reach Settings.
 
 ### Signed-in devices
 - A device row shows no location, and no IP address is stored, unless Paul says yes.

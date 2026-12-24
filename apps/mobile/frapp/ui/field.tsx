@@ -232,14 +232,16 @@ export function TextField({
 
 /**
  * Several lines: it starts at four lines' height and grows with what is
- * typed. `ref` reaches the field, for a list that writes into it (an `@`
- * pick).
+ * typed. Over the house, where there is room for little else, it starts at two
+ * and scrolls past about three. `ref` reaches the field, for a list that
+ * writes into it (an `@` pick).
  */
 export function TextArea({
   disabled = false,
   ...props
 }: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const onHouse = useOnHouse();
   const pad = useEntryPad("body", space[3]);
   return (
     <TextInput
@@ -255,6 +257,8 @@ export function TextArea({
       style={[
         styles.input,
         styles.area,
+        onHouse && styles.onHouse,
+        onHouse && styles.areaOnHouse,
         pad,
         control.edge,
         disabled && styles.disabled,
@@ -389,6 +393,11 @@ const styles = StyleSheet.create({
     ...text("body"),
     // Several lines are a box, not a stretched capsule.
     borderRadius: radius.control,
+  },
+  areaOnHouse: {
+    minHeight: size.fieldMessage,
+    maxHeight: size.fieldArea,
+    borderRadius: radius.fieldGrows,
   },
   // The softer edge, as on web: the red line under the field carries the
   // alarm (#6681).

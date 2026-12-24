@@ -70,6 +70,7 @@ export function Later({
   held = false,
   track,
   strong = false,
+  lead = null,
 }: {
   label: string;
   onPress: () => void;
@@ -79,6 +80,8 @@ export function Later({
   track?: string;
   /** One of a pair with nothing over them (Find your chapter's). */
   strong?: boolean;
+  /** Before its words: the logo they would change. */
+  lead?: ReactNode;
 }) {
   return (
     <Pressable
@@ -91,15 +94,18 @@ export function Later({
       style={styles.later}
     >
       {({ pressed }) => (
-        <Text
-          style={[
-            styles.laterWords,
-            (strong || pressed) && styles.laterStrong,
-            held && styles.laterHeld,
-          ]}
-        >
-          {label}
-        </Text>
+        <>
+          {lead}
+          <Text
+            style={[
+              styles.laterWords,
+              (strong || pressed) && styles.laterStrong,
+              held && styles.laterHeld,
+            ]}
+          >
+            {label}
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -176,7 +182,10 @@ const styles = StyleSheet.create({
   under: { marginTop: -space[2.5] },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
   later: {
+    flexDirection: "row",
+    gap: space[2],
     alignSelf: "center",
+    alignItems: "center",
     justifyContent: "center",
     minHeight: size.touch,
     paddingHorizontal: space[4],

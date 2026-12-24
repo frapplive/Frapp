@@ -137,25 +137,40 @@ export function chapterOnTheStreet(
   return {
     ...FRAPP_HOUSE,
     accent,
-    letters: letters || chapterInitials(name) || null,
+    letters: letters || (name ? chapterInitials(name) : null),
   };
 }
 
-/** The room of a chapter that is already lived in: an invite's. */
+/** How many people the drawing has frames for (`FRAME_COUNT`). */
+export const WALL_FRAMES = 12;
+
+/**
+ * The room of a chapter that is already lived in: an invite's. Its people are
+ * on the wall, those with a picture first, since it hasn't a frame for all.
+ */
 export function roomOfAChapter(
   room: RoomSoFar,
   {
     people = [],
     you = null,
-  }: { people?: HouseView["people"]; you?: HouseYou | null } = {},
+    isIn = false,
+  }: {
+    people?: HouseView["people"];
+    you?: HouseYou | null;
+    /** You are one of them now, so every light is on. */
+    isIn?: boolean;
+  } = {},
 ): HouseView {
   return {
     ...BARE_ROOM,
     ...onTheWall(room),
-    light: LIGHT.lived,
+    light: isIn ? LIGHT.open : LIGHT.lived,
     things: LIVED_IN,
     frames: true,
-    people,
+    people: [
+      ...people.filter(({ photo }) => photo),
+      ...people.filter(({ photo }) => !photo),
+    ].slice(0, WALL_FRAMES),
     you,
   };
 }

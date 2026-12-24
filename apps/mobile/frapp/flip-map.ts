@@ -19,10 +19,11 @@ import {
   FOUND_FLOW_PATH,
   WELCOME_FLOW_PATH,
   joinFlowPath,
-} from "./onboarding/join/join-paths";
+} from "./start/paths";
 import {
   CALENDAR_TASKS_PATH,
   CHECK_IN_TOKEN_PARAM,
+  HOME_PATH,
   PLACE_PATHS,
   RESOURCES_MINUTES_PATH,
   SHELL_PATHS,
@@ -302,8 +303,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     one(params, "view") === "tasks"
       ? CALENDAR_TASKS_PATH
       : PLACE_PATHS.calendar,
-  // The welcome's Your room (Cutover 4.2, #6560): the name, the photo and
-  // the class, where joining now asks them.
+  // The welcome, which asks for a name where one was never given.
   "/finish-profile": () => WELCOME_FLOW_PATH,
   "/invite": () => directoryPath("invited"),
   // Before 2026-12-17 the phone had a member page of its own here,
@@ -379,13 +379,15 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
 /**
  * Each route of today's app under `app/(auth)` (Cutover 4.6, #6564). The
  * new screens took sign-in's, the Terms prompt's, joining's and the
- * welcome's addresses; the three below had other names.
+ * welcome's addresses; the ones below had other names, or have no screen now.
  */
 export const AUTH_FLIP_MAP: Readonly<Record<string, Opener>> = {
-  // An invite for a member: joining's card offers Open or Join (#4341).
+  // An invite for a member: its own house, which offers Open or Join (#4341).
   "/join-another": (params) => joinFlowPath(one(params, "token")),
   "/chapter-picker": () => CHOOSE_CHAPTER_PATH,
   "/create-chapter": () => FOUND_FLOW_PATH,
+  // What it said is a card over the composer (`chat/signed-in-card.tsx`).
+  "/welcome-back": () => HOME_PATH,
 };
 
 /**
@@ -449,7 +451,10 @@ export const LEGACY_PHONE_ROUTES: readonly string[] = [
   "/whats-new",
 ];
 
-/** Today's `app/(auth)` routes at the flip, as `LEGACY_PHONE_ROUTES`. */
+/**
+ * Today's `app/(auth)` routes at the flip, as `LEGACY_PHONE_ROUTES`, and
+ * Welcome back, which went on 2026-12-23.
+ */
 export const LEGACY_AUTH_ROUTES: readonly string[] = [
   "/chapter-picker",
   "/create-chapter",
@@ -458,6 +463,7 @@ export const LEGACY_AUTH_ROUTES: readonly string[] = [
   "/sign-in",
   "/terms",
   "/welcome",
+  "/welcome-back",
 ];
 
 /** Whether `pathname` is an old route the tables open somewhere. */

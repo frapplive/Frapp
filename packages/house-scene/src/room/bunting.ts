@@ -8,8 +8,15 @@ import type { HungString } from "../state";
 
 /** The middle of the name, on the wall. */
 const MIDDLE = 66;
-/** How far a string hangs down in its middle; less with small letters on it. */
+/** How far a string hangs down in its middle, from about where its flags begin; less with small letters on it. */
 const SAG = 5;
+/** Its nails: how far past the flags, and how far over them. */
+const NAIL = { out: 3, up: 2 };
+/** What a flag that is taken down falls onto: the school's pennant and the plaque, your frame, or the mantel. */
+const UNDER = { school: 93, you: 106, mantel: 150 };
+/** How long one falls at most, in seconds, and how fast. */
+const FALLS = 0.6;
+const PULL = 150;
 /** One line to the next, in letters. */
 const LEADING = 1.56;
 /** A space between words, in letters. */
@@ -67,11 +74,10 @@ export function bunting(parts: Parts): void {
     let x = left;
     for (const word of line) {
       for (const letter of word) {
-        const u = (x + size / 2 - (180 - long / 2)) / long;
         const at = place(
           letter,
           x + size / 2,
-          y + sag * 4 * u * (1 - u),
+          hangs(x + size / 2, y, long, sag),
           size,
           stage.elapsed,
         );
@@ -105,12 +111,23 @@ export function bunting(parts: Parts): void {
     }
   });
 
+  const under =
+    state.school || state.plaque
+      ? UNDER.school
+      : state.you || state.frames
+        ? UNDER.you
+        : UNDER.mantel;
   state.falling = state.falling.filter(({ at, fell, lean, character }) => {
+    if (!at || stage.reduced) return false;
     const since = time - fell;
-    if (!at || since > 1 || stage.reduced) return false;
+    const down = PULL * since * since;
+    // Gone by the time it would lie across what hangs under it.
+    const room = Math.max(4, under - at.y - at.size * 1.14);
+    const left = Math.min(1 - down / room, 1 - since / FALLS);
+    if (left <= 0) return false;
     ctx.save();
-    ctx.globalAlpha *= clamp(1.6 - since * 1.8);
-    ctx.translate(at.x + (lean - 0.5) * 30 * since, at.y + 150 * since * since);
+    ctx.globalAlpha *= clamp(left * 1.6);
+    ctx.translate(at.x + (lean - 0.5) * 30 * since, at.y + down);
     ctx.rotate((lean - 0.5) * 5 * since);
     flag(stage, character, at.size, fills[0], ink);
     ctx.restore();
@@ -142,7 +159,7 @@ function strings(
     if (line.shown < 0.02) return row < wanted.length;
     ctx.save();
     ctx.globalAlpha *= line.shown;
-    string(stage, 180, line.y, line.long, line.sag);
+    string(stage, line.y, line.long, line.sag);
     ctx.restore();
     return true;
   });
@@ -155,11 +172,12 @@ function empty(stage: Stage, alpha: number): void {
   const shape = flagShape(22);
   ctx.save();
   ctx.globalAlpha *= alpha;
-  string(stage, 180, y, 166, SAG);
+  string(stage, y, 166, SAG);
   for (let i = 0; i < 7; i++) {
     const u = (i + 0.5) / 7;
     ctx.save();
-    ctx.translate(97 + 166 * u, y + SAG * 4 * u * (1 - u));
+    const x = 97 + 166 * u;
+    ctx.translate(x, hangs(x, y, 166, SAG));
     ctx.rotate(Math.sin(time * 1.3 + i * 0.6) * 0.035);
     ctx.fillStyle = "rgba(20,12,34,.34)";
     ctx.fill(shape);
@@ -191,28 +209,26 @@ function flag(
   ctx.fillText(character.toUpperCase(), 0, size * 0.74);
 }
 
-function string(
-  { ctx }: Stage,
-  x: number,
-  y: number,
-  width: number,
-  sag: number,
-): void {
-  const [left, right] = [x - width / 2, x + width / 2];
+/** How low a string is at `x`: one curve from nail to nail, so it has no corner in it. */
+function hangs(x: number, y: number, long: number, sag: number): number {
+  const out = (x - 180) / (long / 2 + NAIL.out);
+  return y - NAIL.up + (sag + NAIL.up) * (1 - out * out);
+}
+
+function string({ ctx }: Stage, y: number, long: number, sag: number): void {
+  const nails = [-1, 1].map((side) => 180 + side * (long / 2 + NAIL.out));
+  const [left = 0, right = 0] = nails;
   ctx.strokeStyle = PAPER.cream;
   ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(left - 3, y - 2);
-  for (let i = 0; i <= 20; i++) {
-    const u = i / 20;
-    ctx.lineTo(left + width * u, y + sag * 4 * u * (1 - u));
-  }
-  ctx.lineTo(right + 3, y - 2);
+  ctx.moveTo(left, y - NAIL.up);
+  // The same curve: its corner point is twice as low as its middle.
+  ctx.quadraticCurveTo(180, y + sag * 2 + NAIL.up, right, y - NAIL.up);
   ctx.stroke();
   ctx.fillStyle = PAPER.cream;
-  for (const end of [left - 3, right + 3]) {
+  for (const x of nails) {
     ctx.beginPath();
-    ctx.arc(end, y - 2, 1.5, 0, Math.PI * 2);
+    ctx.arc(x, y - NAIL.up, 1.5, 0, Math.PI * 2);
     ctx.fill();
   }
 }

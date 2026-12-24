@@ -37,6 +37,24 @@ export function follow(
   follower.speed = (follower.speed - pull * push) * fade;
 }
 
+/** How hard one of two things to do is made way for: it takes a good third of a second. */
+const TURNS = 12;
+
+/**
+ * One of two ways to show something, and never at rest in between: 1 while
+ * `on`, 0 while not, and on its way right after that changes. `last` is where
+ * it was, or null when nobody has seen it yet.
+ */
+export function turn(
+  last: Follower | null,
+  on: boolean,
+  seconds: number,
+): Follower {
+  if (!last) return { at: on ? 1 : 0, speed: 0 };
+  follow(last, on ? 1 : 0, seconds, TURNS);
+  return last;
+}
+
 export type Ease = (t: number) => number;
 
 export const ease = {
@@ -54,6 +72,14 @@ export const ease = {
     );
   },
 } satisfies Record<string, Ease>;
+
+/** The way a follower goes with something `length` seconds long, as a curve: the two keep together. */
+export const following = (pull: number, length: number): Ease => {
+  const way = (t: number) =>
+    1 - (1 + pull * length * t) * Math.exp(-pull * length * t);
+  const all = way(1);
+  return (t) => way(t) / all;
+};
 
 /** The same "random" numbers every time, so the trees never move between visits. */
 export function seeded(seed: number): () => number {

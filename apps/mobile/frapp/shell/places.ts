@@ -751,9 +751,9 @@ export function createPath(channelId: string, kind: CreateKind): string {
 }
 
 /**
- * Whether a carried path (Welcome back's `to`, a landing's `then`) is one of
- * the app's own routes: one leading slash, never `//host` or `/\host`,
- * which would name another site.
+ * Whether a carried path (a landing's `then`) is one of the app's own routes:
+ * one leading slash, never `//host` or `/\host`, which would name another
+ * site.
  */
 export function isOwnPath(path: unknown): path is string {
   return typeof path === "string" && /^\/(?![/\\])/.test(path);

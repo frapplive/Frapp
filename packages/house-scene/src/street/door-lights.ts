@@ -1,6 +1,7 @@
 import { clamp, ease, lerp, TAU } from "../draw/maths";
 import { box } from "../draw/paper";
 import type { Parts } from "../scene-parts";
+import { rattled } from "./rattle";
 
 /** The three gaps between the columns; two lights hang in each. */
 const BAYS = [
@@ -11,14 +12,18 @@ const BAYS = [
 const ALONG = [0.32, 0.68] as const;
 
 /** Six lights over the door, one for each digit of the code. */
-export function doorLights({ stage, state }: Parts): void {
+export function doorLights(parts: Parts): void {
+  const { stage, state } = parts;
   if (state.bulbs < 0.01) return;
   const { ctx, time } = stage;
   const at = (bay: (typeof BAYS)[number], u: number): [number, number] => {
     const sag = 4 * u * (1 - u);
     return [
       lerp(bay[0], bay[1], u),
-      151 + 3.2 * sag + Math.sin(time * 1.1 + u * 5 + bay[0]) * 0.3 * sag,
+      151 +
+        3.2 * sag +
+        Math.sin(time * 1.1 + u * 5 + bay[0]) * 0.3 * sag +
+        rattled(parts) * 1.4 * sag,
     ];
   };
   stage.plane(-23, () => {

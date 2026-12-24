@@ -87,10 +87,6 @@ import { motion, timing } from "../../theme";
 import { Face } from "../../ui/face";
 import { FrappUi } from "../../ui/provider";
 import { WelcomeFlow } from "./welcome-flow";
-import {
-  resetWelcomeBackMemoryForTests,
-  useWelcomeBackMemory,
-} from "../welcome-back/welcome-back-memory";
 
 /**
  * After joining, on the phone (Cutover 4.2, #6560): Your room, then
@@ -330,40 +326,5 @@ describe("the phone's welcome after joining", () => {
     await press.press(JOIN_WORDS.notNow);
     expect(text()).not.toContain("You're in");
     expect(router.replace).toHaveBeenCalledWith("/chat");
-  });
-
-  it("marks the account held on this phone, so Welcome back never follows (#6564)", () => {
-    let held: readonly string[] | undefined;
-    function Peek() {
-      held = useWelcomeBackMemory().held;
-      return null;
-    }
-    act(() => {
-      tree = create(
-        <FrappUi>
-          <Peek />
-          <WelcomeFlow />
-        </FrappUi>,
-      );
-    });
-    expect(held).toContain("u-jordan");
-  });
-
-  it("a name-only visit leaves Welcome back to come on a new phone (#8209)", () => {
-    resetWelcomeBackMemoryForTests();
-    let held: readonly string[] | undefined;
-    function Peek() {
-      held = useWelcomeBackMemory().held;
-      return null;
-    }
-    act(() => {
-      tree = create(
-        <FrappUi>
-          <Peek />
-          <WelcomeFlow nameOnly />
-        </FrappUi>,
-      );
-    });
-    expect(held ?? []).not.toContain("u-jordan");
   });
 });

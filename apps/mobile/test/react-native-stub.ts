@@ -133,6 +133,8 @@ export const reactNativeStub = {
   },
   Share: {
     share: vi.fn().mockResolvedValue({ action: "sharedAction" }),
+    sharedAction: "sharedAction",
+    dismissedAction: "dismissedAction",
   },
   // The update gate (#2526) holds Android's back button while it blocks and
   // dismisses any open keyboard when it appears.

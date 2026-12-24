@@ -1,6 +1,7 @@
 import { fade } from "../draw/colours";
-import { TAU, once, seeded } from "../draw/maths";
+import { TAU, lerp, once, seeded } from "../draw/maths";
 import { box, sheet } from "../draw/paper";
+import type { Stage } from "../draw/stage";
 import type { Parts } from "../scene-parts";
 
 const DUSK = ["#17122b", "#2c2150", "#573259", "#8f4e4a", "#c07a55"];
@@ -15,6 +16,52 @@ const CRATERS = [
   [8, 5, 8],
   [-5, 12, 4],
 ] as const;
+
+const MOON = 28;
+/** Sky between it and whatever is under it, and over it, in points. */
+const CLEAR = 6;
+
+/** What stands up against the sky, right of the middle: from where to where, how high, and how far away. */
+const AGAINST = [
+  { from: 58, to: 302, top: 47.5, z: 10 },
+  // The slope of the roof, and a chimney.
+  { from: 302, to: 319, top: 50, z: 10 },
+  { from: 319, to: 336, top: 75, z: 10 },
+  { from: 278, to: 296, top: 31, z: 26 },
+  { from: 118, to: 242, top: 54, z: -18 },
+  // The tree at that side.
+  { from: 308, to: 410, top: 96, z: -52 },
+] as const;
+/** A chapter's flag, with the wind in it. */
+const FLAG = { from: 178, to: 219, top: 12, z: 12 };
+
+/** The lowest the moon can hang with its middle at `x` and stay clear of the house. */
+function overTheHouse(
+  stage: Stage,
+  x: number,
+  radius: number,
+  flag: boolean,
+): number {
+  const wide = radius + CLEAR;
+  let lowest = Infinity;
+  for (const { from, to, top, z } of flag ? [...AGAINST, FLAG] : AGAINST) {
+    const [left, y] = stage.project([from, top, z]);
+    const [right] = stage.project([to, top, z]);
+    if (left < x + wide && right > x - wide)
+      lowest = Math.min(lowest, y - wide);
+  }
+  return lowest;
+}
+
+/** Where the moon hangs over the house: up at the porch it is between the flag and the chimney. */
+export function moonOver(stage: Stage, porch: number, flag: boolean) {
+  const { centre, half, unit, eye } = stage;
+  const x = centre + half * lerp(0.72, 0.52, porch) - (eye.x - 180) * 0.25;
+  const high = eye.level - Math.min(292 * unit, eye.level - 86);
+  const radius = MOON * unit;
+  const y = Math.min(high, overTheHouse(stage, x, radius, flag));
+  return { x, y, whole: y >= radius + CLEAR };
+}
 
 /** How far the hills go each way: past the edges of the widest window. */
 const FAR = { left: -3000, right: 3000 };
@@ -131,15 +178,18 @@ export function sky({ stage, state }: Parts): void {
   stage.plane(110, () => sheet(stage, trees, "#26495a", 2, 0.08));
 
   function moon() {
-    const x = width * 0.86 - (eye.x - 180) * 0.25;
-    const y = horizon - Math.min(292 * unit, horizon - 86);
+    const up = state.moon?.at ?? 1;
+    if (up < 0.01) return;
     const size = unit * (1 + state.walk * 0.1);
-    for (const [radius, colour, alpha] of HALO)
-      stage.dot(x, y, radius * size, fade(colour, alpha));
+    const radius = MOON * size;
+    const { x, y: lowest } = moonOver(stage, state.porch, !!state.letters);
+    const y = lerp(-radius * 1.2, lowest, up);
+    for (const [round, colour, alpha] of HALO)
+      stage.dot(x, y, round * size, fade(colour, alpha * up));
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size, size);
-    sheet(stage, box(-28, -28, 56, 56, 28), "#f6e3b4", 2);
+    sheet(stage, box(-MOON, -MOON, MOON * 2, MOON * 2, MOON), "#f6e3b4", 2);
     for (const [cx, cy, radius] of CRATERS)
       stage.dot(cx, cy, radius, "rgba(190,140,90,.16)");
     ctx.restore();

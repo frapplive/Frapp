@@ -6,19 +6,23 @@ const FOLDS = 14;
 const WIDE = 36;
 const HIGH = 19;
 const POLE = 181;
-const TOP = 9;
+const TOP = 17;
+/** How far it comes down where there is no room for it over the porch: out of sight behind the roof. */
+const STRUCK = 46;
 
 /** A chapter's house flies its own flag. */
 export function flag({ stage, state }: Parts): void {
   const { letters } = state;
-  if (!letters) return;
+  const struck = state.porch * (1 - (state.flies?.at ?? 1));
+  if (!letters || struck > 0.99) return;
   const { ctx, time, tone } = stage;
   const blow = (u: number) => u * 5.2 - time * 3.1;
   const wave = (u: number) => Math.sin(blow(u)) * 2.1 * u;
   stage.plane(12, () => {
+    ctx.translate(0, struck * STRUCK);
     ctx.fillStyle = PAPER.trimLight;
-    ctx.fill(box(179.2, 7, 1.7, 44));
-    stage.dot(180, 6.4, 1.9, PAPER.gold);
+    ctx.fill(box(179.2, 15, 1.7, 36));
+    stage.dot(180, 14.4, 1.9, PAPER.gold);
 
     const cloth = new Path2D();
     cloth.moveTo(POLE, TOP);
@@ -43,7 +47,7 @@ export function flag({ stage, state }: Parts): void {
         turn > 0
           ? `rgba(255,255,255,${0.12 * turn * u})`
           : `rgba(10,4,20,${-0.26 * turn * u})`;
-      ctx.fillRect(POLE + WIDE * u, 0, WIDE / FOLDS + 0.3, 50);
+      ctx.fillRect(POLE + WIDE * u, TOP - 9, WIDE / FOLDS + 0.3, 50);
     }
     ctx.restore();
 

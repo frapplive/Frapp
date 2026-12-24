@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aim } from "./camera";
+import { DUSK, aim } from "./camera";
 import { HouseScene } from "./scene";
 import type { Parts } from "./scene-parts";
 import {
@@ -247,6 +247,9 @@ it("comes to rest over the words after the walk without a lurch", () => {
   expect(words()).toBeCloseTo(470, 0);
 });
 
+/** The heights of the porch: the point of its gable, the top of the code's lights, and its step. */
+const [GABLE, LIGHTS, STEP] = [54, 150, 232];
+
 /** The screens it is drawn for, and as much of each as words with a keyboard under them leave free. */
 const SCREENS = [
   [320, 568],
@@ -273,6 +276,10 @@ const free = (
           left: 0,
         },
 });
+
+/** Where the words start, and how far over them the dark reaches at least. */
+const line = ({ width, height }: (typeof SCREENS)[number]): number =>
+  height - parts().state.frame.bottom - (width > 900 ? 0 : DUSK);
 
 /** Opens it on a screen. Only the camera is asked about, so nothing is drawn. */
 function onA(
@@ -308,7 +315,7 @@ function jolt(count: number): number {
 describe.each(SCREENS)("on a screen of $width by $height", (screen) => {
   const porch: HouseView = { ...FRAPP_HOUSE, place: "porch" };
 
-  it("only comes closer on the way up to the porch, and stops with all of its gable in the clear", () => {
+  it("only comes closer on the way up to the porch, and stops with the door and its lights in the clear", () => {
     onA(screen, free(screen, 300), { type: "view", view: FRAPP_HOUSE });
     run(60);
     const { stage, state } = parts();
@@ -322,8 +329,13 @@ describe.each(SCREENS)("on a screen of $width by $height", (screen) => {
       last = stage.scaleAt(0);
     }
     expect(last).toBeGreaterThan(start);
-    const [, tip] = stage.project([180, 54, -18]);
-    expect(tip).toBeGreaterThanOrEqual(state.frame.top + 11.9);
+    const { top } = state.frame;
+    const down = (y: number) => stage.project([180, y, -18])[1];
+    expect(down(LIGHTS)).toBeGreaterThanOrEqual(top);
+    expect(down(STEP)).toBeLessThanOrEqual(line(screen) + 0.5);
+    // On a screen too short for all of it, it is the gable that has to go.
+    if (line(screen) - top > 240 * stage.unit)
+      expect(down(GABLE)).toBeGreaterThanOrEqual(top + 11.9);
   });
 
   it("turns back on the way up without a jump", () => {

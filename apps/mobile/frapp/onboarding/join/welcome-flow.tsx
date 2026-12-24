@@ -10,7 +10,6 @@ import {
   useMarkFrontDoorSeen,
   type JoinStep,
 } from "@repo/hooks";
-import { currentUserIdOf } from "@repo/hooks/use-user";
 import { useAuthSession } from "@/lib/auth-session";
 import { HOME_PATH } from "../../shell/places";
 import { JOIN_WORDS } from "@repo/validation";
@@ -18,7 +17,6 @@ import { Skeleton, SkeletonLine } from "../../ui/states";
 import { FrontDoor } from "./front-door";
 import { NotificationsStep } from "./notifications-step";
 import { StepFrame } from "./step-frame";
-import { rememberHeldAccount } from "../welcome-back/welcome-back-memory";
 import { YourRoom } from "./your-room";
 
 /** Today's sign-in, for a visit here with no account. */
@@ -58,15 +56,6 @@ export function WelcomeFlow({
   });
   const markSeen = useMarkFrontDoorSeen();
   const [step, setStep] = useState<JoinStep>("your-room");
-
-  // Joined on this phone: it holds the account now, so Welcome back (#6564)
-  // never follows joining's own welcome.
-  const userId = currentUserIdOf(me.data);
-  // A name-only visit is a member already set up, perhaps on a new device:
-  // Welcome back is still theirs to see, so this visit doesn't count.
-  useEffect(() => {
-    if (userId && !nameOnly) rememberHeldAccount(userId);
-  }, [userId, nameOnly]);
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);

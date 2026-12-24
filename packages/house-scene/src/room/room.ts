@@ -1,12 +1,13 @@
 import { mixHex } from "@repo/color";
+import { inSight } from "../camera";
 import { PAPER, fade } from "../draw/colours";
-import { clamp, span } from "../draw/maths";
+import { lerp } from "../draw/maths";
 import { box, sheet } from "../draw/paper";
 import type { Parts } from "../scene-parts";
 import { council } from "./council";
 import { furniture } from "./furniture";
 import { hearth } from "./hearth";
-import { ROOM } from "./place";
+import { GALLERY, ROOM, TRIM, WINDOWS, onSideWall } from "./place";
 import { onTheWall } from "./wall";
 
 /** A chapter's room is violet, a council's is teal. */
@@ -37,16 +38,6 @@ const PAINT = {
   },
 } as const;
 
-/** Pictures along the right wall, seen edge on: where each is, going back. The last is as far back as a phone sees all of it. */
-const GALLERY = [
-  [74, 106],
-  [120, 152],
-  [166, 198],
-  [212, 244],
-  [260, 292],
-] as const;
-/** How much of one has to be on the screen, in points: thinner than this it is a gold line and no picture. */
-const THIN = [13, 14] as const;
 const GALLERY_ROWS = [
   [74, 112],
   [122, 160],
@@ -100,10 +91,8 @@ function shell(parts: Parts): void {
     stage.side(x + inward * 2, top, top + 6, near, back, paint.crown);
   }
   // Tall windows on the evening: both sides in a council's room, where nobody's pictures hang.
-  for (const [z0, z1] of [
-    [90, 140],
-    [190, 240],
-  ] as const)
+  for (const [z0, z1] of WINDOWS) {
+    if (!inSight(stage, onSideWall(z0 - TRIM, z1 + TRIM))) continue;
     for (const [x, inward] of isCouncil
       ? ([
           [left, 1],
@@ -112,12 +101,13 @@ function shell(parts: Parts): void {
       : ([[left, 1]] as const)) {
       const middle = (z0 + z1) / 2;
       const { trim } = PAPER;
-      stage.side(x + inward, 76, 168, z0 - 5, z1 + 5, trim);
+      stage.side(x + inward, 76, 168, z0 - TRIM, z1 + TRIM, trim);
       stage.side(x + inward * 1.4, 80, 164, z0, z1, "#8d5560");
       stage.side(x + inward * 1.4, 80, 118, z0, z1, "#5b3a66");
       stage.side(x + inward * 1.8, 80, 164, middle - 1.4, middle + 1.4, trim);
       stage.side(x + inward * 1.8, 118, 121, z0, z1, trim);
     }
+  }
 
   if (!isCouncil && state.frames > 0.02) gallery(parts);
 
@@ -168,30 +158,34 @@ function gallery({ stage, state }: Parts): void {
   const { ctx } = stage;
   const { right } = ROOM;
   const wood = mixHex("#a4875a", PAPER.gold, state.light * 0.7);
-  const hung = stage.reduced ? 1 : clamp((stage.time - state.framesAt) / 0.3);
-  /** Where on the screen something on that wall is, no further than its edge. */
-  const across = (z: number) =>
-    z > stage.eye.z + 4
-      ? Math.min(stage.width, stage.project([right, 0, z])[0])
-      : stage.width;
+  const peopled = !!state.people.length || !!state.taken.people;
+  ctx.save();
+  ctx.globalAlpha *= state.frames;
   GALLERY.forEach(([z0, z1], i) => {
-    const seen = span(across(z0) - across(z1), ...THIN);
-    if (!seen) return;
-    ctx.save();
-    ctx.globalAlpha *= seen * hung * state.frames;
+    if (!inSight(stage, onSideWall(z0, z1))) return;
     GALLERY_ROWS.forEach(([y0, y1], row) => {
-      stage.side(right - 1.5, y0, y1, z0, z1, wood);
-      stage.side(
-        right - 1.8,
-        y0 + 4,
-        y1 - 4,
-        z0 + 4,
-        z1 - 4,
-        state.people.length || state.taken.people
+      const size = stage.arrive(state.framesAt + (i + row) * 0.08);
+      if (size <= 0) return;
+      const [middle, centre] = [(y0 + y1) / 2, (z0 + z1) / 2];
+      /** The whole of it, less `edge` all round. */
+      const sheet = (off: number, edge: number, fill: string) =>
+        stage.side(
+          right - off,
+          lerp(middle, y0 + edge, size),
+          lerp(middle, y1 - edge, size),
+          lerp(centre, z0 + edge, size),
+          lerp(centre, z1 - edge, size),
+          fill,
+        );
+      sheet(1.5, 0, wood);
+      sheet(
+        1.8,
+        4,
+        peopled
           ? (GALLERY_FACES[(i + row) % GALLERY_FACES.length] as string)
           : PAPER.frameDark,
       );
     });
-    ctx.restore();
   });
+  ctx.restore();
 }
