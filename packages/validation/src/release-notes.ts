@@ -95,6 +95,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The browser's Back no longer reopens an event or task you closed to return to a chat.",
       "A right-click menu now opens inside the screen in a narrow window.",
       "A role's page has its own link, and a reload stays on it.",
+      "A reply you're writing in chat closes when the message it answers is deleted.",
     ],
     phone: [
       "A chat opened from a notification shows its message sooner.",
