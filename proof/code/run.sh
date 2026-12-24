@@ -14,30 +14,32 @@ xcrun simctl install "$id" "$RUNNER_TEMP/Field.app"; xcrun simctl install "$id" 
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 printf 'appId: proof.mail\n---\n- launchApp\n- tapOn:\n    text: "Allow"\n    optional: true\n- waitForAnimationToEnd\n' > "$RUNNER_TEMP/allow.yaml"
 maestro --device "$id" test "$RUNNER_TEMP/allow.yaml" 2>&1 | tail -15
-xcrun simctl spawn "$id" log stream --level debug --style compact --predicate 'eventMessage CONTAINS[c] "one-time" OR eventMessage CONTAINS[c] "one time" OR eventMessage CONTAINS[c] "oneTime" OR eventMessage CONTAINS[c] "autofill" OR category CONTAINS[c] "onetime" OR category CONTAINS[c] "autofill" OR subsystem CONTAINS[c] "autofill"' > "$out/ios.log" 2>&1 & logs=$!
-push() { # app title body
-  printf '{"aps":{"alert":{"title":"%s","subtitle":"%s","body":"%s"},"sound":"default"}}' "$2" "$3" "$4" > "$RUNNER_TEMP/p.json"
-  xcrun simctl push "$id" "$1" "$RUNNER_TEMP/p.json"
+xcrun simctl spawn "$id" log stream --level debug --style compact --predicate 'category == "TIAppAutofill" OR category == "OneTimeCodeService" OR (subsystem == "com.apple.mobilesafari" AND category == "AutoFill") OR subsystem CONTAINS[c] "AutoFillUI" OR eventMessage CONTAINS[c] "OneTimeCode"' > "$out/ios.log" 2>&1 & logs=$!
+push() { # code
+  printf '{"aps":{"alert":{"title":"Frapp","subtitle":"Sign in to Frapp","body":"Frapp Sign in to Frapp Your code is %s Enter it where you asked for it. It expires soon."},"sound":"default"}}' "$1" > "$RUNNER_TEMP/p.json"
+  xcrun simctl push "$id" proof.mail "$RUNNER_TEMP/p.json"
 }
 n=0
-for m in none plain clear field0.02 field0.01 field0 wrap0.02 wrap0; do
-  n=$((n + 1)); code="62040$n"
+try() { # mode, before|after: the code comes before the field has the keyboard, or after
+  n=$((n + 1)); code="6204$((10 + n))"; name="$(printf %02d $n)-$1-$2"
   xcrun simctl terminate "$id" proof.field 2>/dev/null
-  echo "=== MODE $m code $code" | tee -a "$out/ios.log"
-  SIMCTL_CHILD_MODE="$m" xcrun simctl launch --console-pty "$id" proof.field > "$out/say-$m.log" 2>&1 & app=$!
-  sleep 8
-  push proof.mail "Frapp" "Sign in to Frapp" "Frapp Sign in to Frapp Your code is $code Enter it where you asked for it. It expires soon."
-  sleep 3; xcrun simctl io "$id" screenshot "$out/$n-$m-a.png" >/dev/null
-  sleep 14; xcrun simctl io "$id" screenshot "$out/$n-$m-b.png" >/dev/null
-  if [ "$m" = plain ]; then
-    push com.apple.MobileSMS "Frapp" "" "Your Frapp code is 730915"; sleep 8; xcrun simctl io "$id" screenshot "$out/$n-$m-sms.png" >/dev/null
-    xcrun simctl openurl "$id" "sms:+15555550100&body=Your%20code%20is%20118822"; sleep 6; xcrun simctl io "$id" screenshot "$out/$n-$m-msg.png" >/dev/null
-  fi
-  xcrun simctl terminate "$id" proof.field; wait $app; cat "$out/say-$m.log"
-done
-SIMCTL_CHILD_MODE=plain SIMCTL_CHILD_DUMP=1 xcrun simctl launch --console-pty "$id" proof.field > "$out/dump.log" 2>&1 & app=$!
-sleep 45; xcrun simctl terminate "$id" proof.field; wait $app
+  echo "=== $name code $code" | tee -a "$out/ios.log"
+  [ "$2" = before ] && { push "$code"; sleep 9; }
+  SIMCTL_CHILD_MODE="$1" xcrun simctl launch --console-pty "$id" proof.field > "$out/say.log" 2>&1 & app=$!
+  sleep 7
+  [ "$2" = after ] && push "$code"
+  sleep 3; xcrun simctl io "$id" screenshot "$out/$name-a.png" >/dev/null 2>&1
+  sleep 9; xcrun simctl io "$id" screenshot "$out/$name-b.png" >/dev/null 2>&1
+  xcrun simctl terminate "$id" proof.field; wait $app; cat "$out/say.log"
+}
+try plain after
+if grep -q "has no appID" "$out/ios.log"; then
+  echo "STILL NO APPID: signing it in instead"; : > "$out/ios.log.first"; cat "$out/ios.log" >> "$out/ios.log.first"
+  codesign -f -s - --entitlements "$RUNNER_TEMP/Field.ent" "$RUNNER_TEMP/Field.app"; xcrun simctl install "$id" "$RUNNER_TEMP/Field.app"
+  try plain after
+fi
+for m in none clear field0.02 field0.01 field0 wrap0.02 wrap0.01 wrap0; do try "$m" after; done
+for m in plain wrap0.02 wrap0; do try "$m" before; done
 kill $logs
-echo "=== DUMP"; grep METHOD "$out/dump.log" | sort -u | cut -c1-260
-echo "=== IOS LOG"; grep -v "^Filtering" "$out/ios.log" | cut -c1-420 | head -1500
+echo "=== IOS LOG"; cut -c1-520 "$out/ios.log" | head -900
 xcrun simctl shutdown "$id"
