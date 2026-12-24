@@ -229,6 +229,7 @@ export function useResourceMenu(
   const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
     menuEntries(
       folderMenu(place.folder, {
+        readOnly: data.viewer.readOnly,
         starred: starredOf(
           stars,
           place.folder ? { kind: "folder", id: place.folder.id } : null,

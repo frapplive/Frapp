@@ -4,7 +4,7 @@ import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
-import { color, space } from "../theme";
+import { color, size } from "../theme";
 import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -130,6 +130,6 @@ const styles = StyleSheet.create({
   viewOnly: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    paddingHorizontal: space[1],
+    paddingHorizontal: size.screenInset,
   },
 });

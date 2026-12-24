@@ -13,10 +13,14 @@ import {
   reportPdfDisabled,
   reportPreviewState,
 } from "@repo/hooks/reports-report-model";
-import { reportPreviewHeading, type ReportKindKey } from "@repo/validation";
+import {
+  CHAT_CARD_WORDS,
+  reportPreviewHeading,
+  type ReportKindKey,
+} from "@repo/validation";
+import { useConnection } from "@/lib/connection/use-connection";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { shareNamedFile } from "@/lib/more/document-file";
-import { usePaidWriteHold } from "../chat/chapter-modules";
 import { space, size } from "../theme";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -45,7 +49,8 @@ const tell = tellAs("reports-report: line");
  */
 export function ReportScreen({ kind }: { kind: ReportKindKey }) {
   const report = useReportRun({ kind, tell });
-  const { hold } = usePaidWriteHold();
+  // A report changes nothing, so a chat only chapter still runs one (#8877).
+  const hold = useConnection().isOffline ? CHAT_CARD_WORDS.offline : null;
   return (
     <Screen
       header={

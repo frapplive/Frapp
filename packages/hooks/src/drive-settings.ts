@@ -2,6 +2,7 @@
 
 import { can } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { DRIVE_STATUS_WORDS, driveFolderLine } from "./google-drive-line";
 import {
@@ -33,8 +34,7 @@ export const DRIVE_SETTINGS_WORDS = {
   accessLine: "Its subfolders start the same way.",
   disconnect: "Disconnect",
   disconnectTitle: (folder: string) => `Disconnect ${folder}?`,
-  disconnectLine:
-    "Its files leave Documents within a minute. Nothing in Google Drive changes, and you can connect it again later.",
+  disconnectLine: "Its files leave Documents. Nothing in Google Drive changes.",
   disconnected: "Google Drive disconnected",
   disconnectFailed: "Couldn't disconnect",
   unavailable: "Google Drive isn't set up on this server.",
@@ -85,6 +85,7 @@ export function useDriveSettings({
 }) {
   const granted = useMyPermissions().data?.permissions;
   const manages = canManageDrive(granted as string[] | undefined);
+  const chatOnly = useChatOnly();
   const status = useGoogleDriveStatus({ enabled: enabled && manages });
   const disconnect = useDisconnectGoogleDrive();
   const connection = status.data?.connection ?? null;
@@ -93,6 +94,8 @@ export function useDriveSettings({
   });
   return {
     manages,
+    /** Connect: not while the chapter is chat only, which can disconnect. */
+    canConnect: manages && !chatOnly,
     /** The connected folder's row in Documents, for Who sees its files. */
     rootFolder: driveRootFolder(folders.data, connection),
     status,

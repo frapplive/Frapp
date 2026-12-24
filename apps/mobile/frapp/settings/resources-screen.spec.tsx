@@ -28,6 +28,10 @@ vi.mock("@/frapp/resources/drive-status", () => ({
 vi.mock("expo-web-browser", () => ({
   openBrowserAsync: vi.fn(async () => ({})),
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChatOnly: () => false,
+}));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");

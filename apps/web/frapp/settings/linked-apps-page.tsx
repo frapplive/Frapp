@@ -8,7 +8,7 @@ import {
   LINKED_STATUS_SYMBOL,
   LINKED_APPS_WORDS,
   discordLinkedState,
-  googleCalendarDisconnectCopy,
+  GOOGLE_CALENDAR_DISCONNECT_COPY,
   googleCalendarLinkedState,
   linkedStatusLabel,
   useCurrentChapter,
@@ -180,7 +180,7 @@ function GoogleCalendarRow({
     linked.tone === "expired"
       ? { ...linked, detail: LINKED_APPS_WORDS.ended }
       : linked;
-  const ask = googleCalendarDisconnectCopy(google.status.data?.google_email);
+  const ask = GOOGLE_CALENDAR_DISCONNECT_COPY;
   const entries: MenuEntry[] = [
     {
       label: LINKED_APPS_WORDS.openGoogleCalendar,

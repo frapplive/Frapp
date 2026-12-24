@@ -549,7 +549,7 @@ function TaskFormFrame({
           <Text style={styles.hint}>
             {set
               ? taskWhoSetHint(set, people.directory, rows.grabs)
-              : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+              : TASK_FORM_LABELS.upForGrabsHint}
           </Text>
         ) : null}
         <ProblemLine problem={problemOf("steps")} />

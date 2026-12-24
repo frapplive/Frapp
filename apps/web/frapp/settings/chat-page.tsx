@@ -210,7 +210,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   const note =
     blocked.status === "unavailable" && people.length > 0
       ? BLOCKED_MEMBERS_STALE
-      : blocked.scope;
+      : null;
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">

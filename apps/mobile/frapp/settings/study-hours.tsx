@@ -90,7 +90,7 @@ export function StudyHoursScreen({
 function StudyListScreen() {
   const page = useStudyHoursPage();
   const open = useShellNav();
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const [form, setForm] = useState<StudyHoursFormFor | null>(null);
   const openPerson = (userId: string) =>
     open(
@@ -110,13 +110,15 @@ function StudyListScreen() {
           backTo={PAGE.title}
           title={WORDS.title}
           action={
-            <IconButton
-              surface="glass"
-              symbol="plus"
-              label={WORDS.add}
-              disabled={hold !== null}
-              onPress={add}
-            />
+            chatOnly ? undefined : (
+              <IconButton
+                surface="glass"
+                symbol="plus"
+                label={WORDS.add}
+                disabled={hold !== null}
+                onPress={add}
+              />
+            )
           }
         />
       }
@@ -238,7 +240,7 @@ function OwedWeek({
 }) {
   const off = useTakeOffStudyList({ tell });
   const messaging = useMessageMember(useViewerUserId());
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const { rows } = week;
   const menuFor = (row: StudyOwedRow): MenuEntry[] => [
     ...(messaging.canMessage(row.userId)
@@ -301,11 +303,13 @@ function OwedWeek({
           <EmptyLine
             line={WORDS.nobodyOwes}
             action={
-              <LinkButton
-                label={WORDS.add}
-                disabled={hold !== null}
-                onPress={onAdd}
-              />
+              chatOnly ? undefined : (
+                <LinkButton
+                  label={WORDS.add}
+                  disabled={hold !== null}
+                  onPress={onAdd}
+                />
+              )
             }
           />
         ) : (

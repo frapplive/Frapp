@@ -24,8 +24,7 @@ export const BACKWORK_UPLOAD_WORDS = {
   addFiles: "Add files",
   addFolder: "Add a folder",
   dropHere: "Drop files or folders here",
-  dropLine:
-    "Each one is described, then saved as a draft only you can see. Names are blacked out on a PDF on this device before anything uploads.",
+  dropLine: "Saved as drafts only you can see.",
   chooseFiles: "Choose files",
   /** A queue item's state, as its row's meta line and symbol's word. */
   loading: "Loading",
@@ -68,7 +67,7 @@ export const BACKWORK_UPLOAD_WORDS = {
       : "Unsupported file type",
   /** What happens to the file, under the details. */
   flattens:
-    "This copy is flattened on this device with the boxes burned in, and only that is uploaded, named after the title. The title starts as the file's name, so make sure it doesn't name a student.",
+    "Only this copy is uploaded. Make sure the title doesn't name a student.",
   asIs: "Uploads as it is. Add a box or mark it a Student copy to flatten it.",
   /** The editor. */
   pages: "Pages",
@@ -121,7 +120,7 @@ export const BACKWORK_UPLOAD_WORDS = {
       ? redacted
         ? "Nothing to add? It's ready for the AI fill and to publish."
         : "Nothing to add? It's ready to publish as it is."
-      : `${added} new ${added === 1 ? "box" : "boxes"}. The file is flattened again on this device before it's saved.`,
+      : `${added} new ${added === 1 ? "box" : "boxes"}.`,
   looksRight: "Looks right",
   saveBoxes: "Save boxes",
   cancel: "Cancel",
@@ -150,17 +149,17 @@ export const BACKWORK_UPLOAD_WORDS = {
   pickCopyFirst: "Copy not picked",
   draftsOnlyYou: (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
-  aiConsent: "Turn on Frapp Intelligence to have drafts filled in from their pages.",
+  aiConsent:
+    "Turn on Frapp Intelligence to have drafts filled in from their pages.",
   aiChapterOff:
-    "Your chapter's president has turned off questions and requests, so drafts aren't filled in for you.",
+    "Frapp Intelligence is off for your chapter, so drafts aren't filled in for you.",
   aiFilling: (count: number) =>
     `Filling in ${count === 1 ? "1 draft" : `${count.toLocaleString("en-US")} drafts`} from ${count === 1 ? "its" : "their"} pages. Check what it fills before you publish.`,
-  aiMarked:
-    "Fields marked \u201cfilled in by AI\u201d were read from the file. Check them before you publish.",
+  aiMarked: "Check the fields filled in by AI.",
   uncheckedLine: (count: number) =>
     count === 1
-      ? "1 draft was saved without opening it. Check its pages before it's filled in or published."
-      : `${count.toLocaleString("en-US")} drafts were saved without opening them. Check their pages before they're filled in or published.`,
+      ? "1 draft was saved without opening it. Check its pages."
+      : `${count.toLocaleString("en-US")} drafts were saved without opening them. Check their pages.`,
   cantLoadDrafts: "Your drafts didn't load",
   /** Asked before a chapter switch or sign-out drops what isn't uploaded. */
   dropTitle: "Drop documents that aren't uploaded?",
@@ -183,7 +182,14 @@ export type BackworkUploadRowState = {
  * again.", with a clock while it waits and a cross when it failed.
  */
 export function queueRowState(
-  status: "queued" | "preparing" | "ready" | "waiting" | "finishing" | "done" | "failed",
+  status:
+    | "queued"
+    | "preparing"
+    | "ready"
+    | "waiting"
+    | "finishing"
+    | "done"
+    | "failed",
   failedStage: "prepare" | "finish" | null | undefined,
 ): BackworkUploadRowState {
   switch (status) {
@@ -215,7 +221,10 @@ export function queueRowState(
  */
 export function draftRowMeta(draft: BackworkDraft): string {
   const f = draft.draft_fields ?? {};
-  const course = backworkCourseCode(f.department_code ?? null, f.course_number ?? null);
+  const course = backworkCourseCode(
+    f.department_code ?? null,
+    f.course_number ?? null,
+  );
   const type = f.assignment_type
     ? f.assignment_number != null
       ? `${f.assignment_type} ${f.assignment_number}`
@@ -264,10 +273,14 @@ export function draftRowState(
   }
   const blocker =
     failure ??
-    (isUnredactedStudentCopy(draft.draft_fields?.document_variant, draft.is_redacted)
+    (isUnredactedStudentCopy(
+      draft.draft_fields?.document_variant,
+      draft.is_redacted,
+    )
       ? "Uploaded as-is, so it can't be a Student copy."
       : null);
-  if (blocker) return { symbol: "absent", word: blocker, mark: "Can't publish" };
+  if (blocker)
+    return { symbol: "absent", word: blocker, mark: "Can't publish" };
   return { symbol: "done", word: "Ready to publish", mark: "Ready to publish" };
 }
 

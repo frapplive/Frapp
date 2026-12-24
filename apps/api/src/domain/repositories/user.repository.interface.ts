@@ -23,7 +23,7 @@ export interface IUserRepository {
    */
   findDisplayIdentitiesByIds(ids: string[]): Promise<UserDisplayIdentity[]>;
   /**
-   * `id, display_name, email, alumni_email`, chunked like {@link findDisplayIdentitiesByIds}.
+   * `id, display_name, email` and their contact emails, chunked like {@link findDisplayIdentitiesByIds}.
    * For officer exports (the roster report) that print an address; a separate
    * method so the display path above never gains `email`.
    */

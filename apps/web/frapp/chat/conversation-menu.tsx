@@ -93,7 +93,6 @@ export function NameConversationDialog({
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
       title={CONVERSATION_MENU_WORDS.nameTitle}
-      line={CONVERSATION_MENU_WORDS.nameLine}
     >
       {/* Mounted while open, so each opening starts on the name it has now. */}
       {open ? (

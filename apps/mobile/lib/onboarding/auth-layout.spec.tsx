@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { usePathname } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -28,6 +28,11 @@ vi.mock("@/frapp/onboarding/join/join-layout", async () => {
   };
 });
 
+import {
+  forgetScans,
+  peekScanReturn,
+  returnToScan,
+} from "@/frapp/council/kept-scan";
 import AuthLayout, { unstable_settings } from "@/app/(auth)/_layout";
 
 function render(path: string): ReactTestRenderer {
@@ -56,6 +61,7 @@ function landing(destination: string, path: string): unknown {
 }
 
 beforeEach(() => {
+  vi.mocked(router.dismissTo).mockClear();
   gate.destination = "tabs";
 });
 
@@ -101,6 +107,39 @@ describe("(auth) layout", () => {
     "lets a signed-out phone stand on %s",
     (path) => {
       expect(landing("sign-in", path)).toBeNull();
+    },
+  );
+
+  it.each(["hold", "sign-in", "join", "terms", "welcome", "tabs"])(
+    "lets a council's scan stand while the gate says %s (#8909)",
+    (destination) => {
+      expect(landing(destination, "/council-check-in")).toBeNull();
+    },
+  );
+
+  it.each(["join", "terms", "tabs"])(
+    "returns whoever signed in from a scan to it, before %s",
+    (destination) => {
+      returnToScan("/council-check-in?council=e1&t=code");
+      mounts.count = 0;
+      gate.destination = "sign-in";
+      const tree = render("/sign-in");
+      for (const next of ["hold", destination]) {
+        expect(router.dismissTo).not.toHaveBeenCalled();
+        gate.destination = next;
+        act(() => tree.update(<AuthLayout />));
+      }
+      expect(router.dismissTo).toHaveBeenCalledExactlyOnceWith(
+        "/council-check-in?council=e1&t=code",
+      );
+      // The scan is in the stack under sign-in, so the stack stays mounted.
+      expect(mounts.count).toBe(1);
+      expect(peekScanReturn()).not.toBeNull();
+      vi.mocked(usePathname).mockReturnValue("/council-check-in");
+      act(() => tree.update(<AuthLayout />));
+      expect(peekScanReturn()).toBeNull();
+      act(() => tree.unmount());
+      forgetScans();
     },
   );
 

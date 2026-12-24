@@ -23,7 +23,6 @@ import { useThreadJump } from "@repo/hooks/thread-jump";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
-  COMPOSER_WORDS,
   MESSAGE_WORDS,
   NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
@@ -49,7 +48,8 @@ import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
 import { useAtNewest } from "./at-newest";
-import { Composer, ComposerClosed, ComposerHeld } from "./composer";
+import { Composer } from "./composer";
+import { ComposerClosed, ComposerHeld } from "./composer-held";
 import { ScheduledLine } from "./scheduled";
 import { JumpLine } from "./jump-line";
 import type { ComposerMentions } from "./mention-list";
@@ -82,6 +82,8 @@ export type ThreadTools = {
   canPost: boolean;
   /** Timed out or muted in the channel (#8299): the box that says so. */
   held: ComposerHold | null;
+  /** What stands in the composer's place when the member may not reply. */
+  closedLine: string;
   isAuditLog: boolean;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
@@ -308,6 +310,7 @@ export function ThreadPane({
     canReply,
     canPost,
     held,
+    closedLine,
     isAuditLog,
     act,
     memberCount,
@@ -671,7 +674,7 @@ export function ThreadPane({
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
       ) : (
-        <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />
+        <ComposerClosed line={closedLine} />
       )}
       {menu.node}
     </Pane>

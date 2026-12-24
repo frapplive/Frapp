@@ -9,6 +9,7 @@ import {
   backworkViewer,
   isMinutesPlace,
   isResourcesDayOne,
+  mayUploadDocuments,
   placeFromAddress,
   resourcesViews,
   useMinutesList,
@@ -21,7 +22,6 @@ import {
 import { useKeptMemory, useKeptView } from "@repo/hooks/kept-view";
 import {
   RESOURCES_HEADER_LABELS,
-  mayUploadDocuments,
   minutesFilterRows,
   resourcesHeaderActions,
   resourcesHeaderEntries,
@@ -62,6 +62,7 @@ import {
   FolderAccessPane,
   FileAccessPane,
 } from "./resource-access";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useResourceMenu } from "./resource-menu";
 import { ResourceFile } from "./resource-file";
 import {
@@ -145,6 +146,7 @@ export function ResourcesPage() {
     permissions: access.permissions,
     enabledModules: access.enabledModules,
     council: access.kind === "council",
+    chatOnly: access.chatOnly,
   }).includes("newMinutes");
   const views = resourcesViews(access);
   const view: ResourcesView =
@@ -153,7 +155,7 @@ export function ResourcesPage() {
       ? "backwork"
       : views[0]!;
   const backwork = backworkViewer(access.permissions);
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const data = useResourcesData({ enabled: views.includes("documents") });
   // The folders' own read, only to see it re-reading (it shares the cache):
   // New folder pushes its access address before the list holds the folder.
@@ -266,7 +268,8 @@ export function ResourcesPage() {
   // Can edit in a folder (Upload here). It waits for the library, so the
   // folder it stood in is the one it opens on.
   const mayAddSomewhere =
-    mayUpload || (data.folderRows ?? []).some((row) => row.my_can_add);
+    mayUpload ||
+    (!chatOnly && (data.folderRows ?? []).some((row) => row.my_can_add));
   if (
     view === "documents" &&
     panelParam === "upload" &&
@@ -430,11 +433,11 @@ export function ResourcesPage() {
   // the clean-up last; never a menu of one.
   const headerActions = resourcesHeaderActions({
     view,
-    manages: data.viewer.manages,
+    manages: data.viewer.manages && !chatOnly,
     atTop: !place,
     inMinutes: !!place && isMinutesPlace(place),
     mayStartMinutes,
-    backworkAdmin: backwork.admin,
+    backworkAdmin: backwork.admin && !chatOnly,
   });
   const headerShape = resourcesHeaderShape(headerActions);
   const runHeader = (action: ResourcesHeaderAction) => {
@@ -499,7 +502,7 @@ export function ResourcesPage() {
         more={headerShape === "menu" ? headerMenu : undefined}
         action={
           view === "backwork" ? (
-            backwork.uploads ? (
+            backwork.uploads && !chatOnly ? (
               <Button
                 variant="main"
                 unmet={hold}
@@ -524,6 +527,7 @@ export function ResourcesPage() {
       <PaneBody
         keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
       >
+        <ReadOnlyRow />
         {body}
       </PaneBody>
       {menu.dialogs}

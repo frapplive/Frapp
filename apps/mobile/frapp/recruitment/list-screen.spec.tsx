@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   entry: {} as Record<string, unknown>,
   pipeline: {} as Record<string, unknown>,
   hold: null as string | null,
+  chatOnly: false,
   add: vi.fn(),
   move: vi.fn(),
   mark: vi.fn(),
@@ -38,8 +39,18 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("@/frapp/shell/read-only-row", async () => {
+  const { Text } = await import("react-native");
+  return {
+    ReadOnlyRow: () => (state.chatOnly ? <Text>Read only</Text> : null),
+  };
+});
 vi.mock("@/frapp/chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+  usePaidWriteHold: () => ({
+    hold: state.hold,
+    loading: false,
+    chatOnly: state.chatOnly,
+  }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -219,6 +230,7 @@ beforeEach(() => {
   state.entry = entry(MEMBER);
   state.pipeline = pipeline();
   state.hold = null;
+  state.chatOnly = false;
   state.vote = null;
   state.voteRead = true;
   state.askedForVote = null;
@@ -498,7 +510,7 @@ describe("the chair's board", () => {
 
   it("offers no Move to while the chapter's plan holds writes", async () => {
     state.entry = entry(CHAIR);
-    state.hold = "Payment past due";
+    state.hold = "Read only";
     await draw();
     await press(RUSH_BOARD_WORDS.board);
     expect(find(/^Isaac Byrne/, "onLongPress")).toHaveLength(0);
@@ -527,11 +539,19 @@ describe("adding a prospect", () => {
     expect(find(/^New prospect/)).toHaveLength(0);
   });
 
-  it("is greyed while the chapter's plan holds writes", async () => {
-    state.hold = "Payment past due";
+  it("is greyed while a change can't be saved", async () => {
+    state.hold = "You're offline";
     await draw();
     await press(/^New prospect/);
     expect(text()).not.toContain(RUSH_ADD_PROSPECT.commit);
+  });
+
+  it("is gone in a chat only chapter, which says Read only (#8877)", async () => {
+    state.hold = "Read only";
+    state.chatOnly = true;
+    await draw();
+    expect(find(/^New prospect/)).toHaveLength(0);
+    expect(text()).toContain("Read only");
   });
 });
 
@@ -621,7 +641,7 @@ describe("the chapter's vote on bids (#7674)", () => {
   it.each([
     ["with nobody Bid ready", () => (state.pipeline = pipeline())],
     ["offline", () => (state.online = false)],
-    ["while the plan holds writes", () => (state.hold = "Payment past due")],
+    ["while the plan holds writes", () => (state.hold = "Read only")],
     ["before the running vote is read", () => (state.voteRead = false)],
   ])("can't start %s", async (_when, change) => {
     chair();

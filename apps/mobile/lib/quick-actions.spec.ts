@@ -43,9 +43,10 @@ describe("which actions a member can use", () => {
     ]);
   });
 
-  it("offers a council's officer invite and message only (#5933)", () => {
+  it("offers a council's officer its own New event, invite and message (#5933, #8909)", () => {
     // A council's module map turns every chapter feature off, and search is
-    // a chapter route.
+    // a chapter route. Its events are its own, so the events module being off
+    // doesn't hide New event.
     const councilModules = {
       chat: true,
       members: true,
@@ -62,7 +63,7 @@ describe("which actions a member can use", () => {
         enabledModules: councilModules,
         council: true,
       }),
-    ).toEqual(["invite", "message"]);
+    ).toEqual(["newEvent", "invite", "message"]);
   });
 
   it("offers New minutes first to an officer who records minutes, drafting or not (#5287, #5288)", () => {

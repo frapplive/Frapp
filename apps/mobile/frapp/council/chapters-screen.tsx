@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   chapterListingLine,
-  councilChaptersEmpty,
   councilChapterStanding,
   councilChaptersView,
   councilMemberSteps,
@@ -159,7 +158,6 @@ export function ChaptersScreen() {
       />
     );
   } else {
-    const nothing = councilChaptersEmpty(sets, canManage);
     body = (
       <View style={styles.sections}>
         {view.requests && sets.requests.length > 0 ? (
@@ -204,9 +202,7 @@ export function ChaptersScreen() {
             count={sets.members.length > 0 ? sets.members.length : undefined}
           />
           {sets.members.length === 0 ? (
-            <EmptyLine
-              line={`${COPY.empty}.${nothing && canManage ? ` ${COPY.emptyBody}` : ""}`}
-            />
+            <EmptyLine line={COPY.empty} />
           ) : (
             <Group>
               {sets.members.map((row) => {
@@ -302,7 +298,6 @@ export function ChaptersScreen() {
         open={asking !== null}
         onClose={steps.dismiss}
         title={asking ? asking.words.title(asking.row.chapter.name) : ""}
-        line={asking?.words.line}
         actions={
           <>
             <Button
@@ -403,7 +398,6 @@ function InviteChapterSheet({
       open={open}
       onClose={onClose}
       title={COPY.invite}
-      meta={COPY.inviteHint}
       height="tall"
       scrolls={false}
       edge="flush"

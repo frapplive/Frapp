@@ -431,7 +431,11 @@ function Card({
         </div>
       ) : null}
       {facts.map((fact) => (
-        <FactLine key={fact.key} fact={fact} onEdit={onEdit} />
+        <FactLine
+          key={`${fact.key} ${fact.value}`}
+          fact={fact}
+          onEdit={onEdit}
+        />
       ))}
       {details}
     </Group>

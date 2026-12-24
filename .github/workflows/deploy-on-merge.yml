@@ -11,8 +11,8 @@ name: Deploy on merge
 on:
   workflow_run:
     # CI and Migration drift gate hold the required checks: a commit may have turned
-    # green. Deploy production: the next may go.
-    workflows: ["CI", "Migration drift gate", "Deploy production"]
+    # green. Deploy production's end dispatches this itself (its `next-deploy` job).
+    workflows: ["CI", "Migration drift gate"]
     types: [completed]
     branches: [main]
   schedule:
@@ -31,7 +31,8 @@ jobs:
   dispatch:
     if: vars.PRODUCTION_AUTO_DEPLOY == 'on' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # A deploy that is ending can take minutes to read as finished.
+    timeout-minutes: 15
     permissions:
       contents: read
       # Which commits passed their required checks.

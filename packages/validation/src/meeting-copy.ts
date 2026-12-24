@@ -111,8 +111,7 @@ export const MINUTES_FILE_COPY = {
   download: "Download",
   remove: "Remove file",
   removeTitle: "Remove the uploaded minutes?",
-  removeBody:
-    "The file is deleted for everyone. Frapp's minutes stay as they are.",
+  removeBody: "The file is deleted for everyone.",
   uploadFailed: "Couldn't upload the minutes.",
   removeFailed: "Couldn't remove the file.",
   openFailed: "Couldn't open the file.",
@@ -341,10 +340,8 @@ export const MEETING_LIST_COPY = {
 export const MEETING_COPY = {
   /** The row that opens posted minutes' transcript (#5410). */
   transcript: "Transcript",
-  /** Its own screen, opened for a transcript that has since gone. */
   /** Web: opens the transcript in a new tab. */
   openTranscript: "Open transcript",
-  transcriptHint: "Opens the transcript on its own screen.",
   transcriptMissing: "There's no transcript for these minutes.",
   missingTitle: "These minutes aren't here",
   missingBody: "They were deleted, or they aren't shared with you.",
@@ -369,13 +366,6 @@ export const MEETING_COPY = {
    * for the rest (#4412).
    */
   summaryPlaceholder: "Type what was said and decided.",
-  editAllSections: "Add the TL;DR, decisions and action items",
-  /**
-   * The TL;DR's box (#5523): a draft fills it; without drafting the
-   * minute-taker writes it, as they write the Summary.
-   */
-  tldrPlaceholder:
-    "Two or three short lines for every member: the gist. Dates, decisions and action items have lists of their own.",
   /** A decision's short outcome, bold over its detail (#5562). */
   decisionHeadline: "Headline (optional)",
   decisionHeadlinePlaceholder: "The outcome in a few words",
@@ -411,24 +401,14 @@ export const MEETING_NOTES_COPY = {
   clearFailed: "Couldn't clear the notes.",
   useFailed: "Couldn't use the draft.",
   replaceTitle: "Replace what's written?",
-  replaceBodyDraft:
-    "The draft replaces the sections below with what it finds in your notes. Who checked in stays as it is.",
   replaceBodyUse:
     "The draft replaces the sections below with what it found in your notes. Who checked in stays as it is.",
   clearTitle: "Clear your notes?",
-  clearBody:
-    "The notes are removed for good. What is written in the minutes below stays.",
-  /** Web, where clearing the notes also removes an uploaded recording. */
-  clearBodyRecording:
-    "The notes, the recording and its transcript are removed for good. What is written in the minutes below stays.",
   drafting: "Drafting minutes from your notes",
   waiting:
     "The minutes changed while the draft was being written, so it wasn't put in.",
   idle: "Your notes go to an AI provider to write the draft. Nothing is posted until you post it.",
   toFillIn: "To fill in",
-  /** Under the questions: what answering them does. */
-  toFillInHint:
-    "Answer what you can and the draft is written again with your answers. Leave the rest blank.",
   answerPlaceholder: "Your answer",
   updateDraft: "Update the draft",
   /** The block a set of answers adds to the officer's notes. */
@@ -457,16 +437,11 @@ const MEETING_NOTE_TAKERS_COPY = {
   hide: "Hide",
   remove: "Remove",
   removeTitle: (name: string) => `Remove ${name} as a note-taker?`,
-  removeBody:
-    "Their notes are deleted, and so is a draft written from them. What is in the minutes stays.",
+  removeBody: "Their notes and any draft from them are deleted.",
   add: "Add a note-taker",
   addLabel: "Member",
   addPlaceholder: "Pick a member",
-  addHint:
-    "Anyone invited to this meeting can take notes. They're told, and their notes go into the draft.",
   addFailed: "Couldn't add them.",
-  notInAudience:
-    "They aren't invited to this meeting, so they can't take notes on it.",
   author: "Author",
   you: "You",
   added: "Added",
@@ -487,19 +462,15 @@ const MEETING_NOTE_TAKERS_COPY = {
   takeNotes: "Take notes",
   takingNotes: "Taking notes",
   noteTakerTitle: (event: string) => `Your notes on ${event}`,
-  noteTakerHint: (author: string) =>
-    `Only you and ${author}, who's writing the minutes, can read these. They go into the draft with everyone else's notes.`,
   noteTakerOthers: (count: number) =>
     count === 0
       ? "Nobody else is taking notes yet."
       : count === 1
         ? "1 other person is taking notes."
         : `${count} other people are taking notes.`,
-  noteTakerConsent:
-    "Turn on Frapp Intelligence so your notes go into the draft. Until then they're saved here but left out.",
   leave: "Stop taking notes",
   leaveTitle: "Stop taking notes?",
-  leaveBody: "Your notes are deleted, and so is a draft written from them.",
+  leaveBody: "Your notes and any draft from them are deleted.",
   posted: "These minutes are posted, so notes are closed.",
   missing:
     "These notes aren't here any more, or you can't take notes on this meeting.",
@@ -514,8 +485,6 @@ const MEETING_NOTE_TAKERS_COPY = {
     author: "You picked",
   },
   youDecide: "You decide",
-  tieBody:
-    "Neither the recording nor who wrote it settles this, so it isn't in the minutes yet.",
   takeVersion: (from: string, mine = false) =>
     mine ? "Use yours instead" : `Use ${from}'s instead`,
   pickVersion: (from: string, mine = false) =>

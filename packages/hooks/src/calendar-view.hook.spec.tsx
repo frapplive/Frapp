@@ -10,7 +10,12 @@ import { renderHook } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
-import { calendarDay, useCalendarData, useCalendarDay } from "./calendar-view";
+import {
+  calendarDay,
+  eventsInScope,
+  useCalendarData,
+  useCalendarDay,
+} from "./calendar-view";
 import { KeptShellContextProvider, keptShellFrom } from "./kept-shell";
 
 const ME = "user-me";
@@ -26,6 +31,7 @@ const reads = vi.hoisted(() => ({
   tasksFailures: 0,
   events: [] as unknown[] | undefined,
   eventsFailed: false,
+  visits: undefined as unknown[] | undefined,
 }));
 
 const answered = (data: unknown) => ({
@@ -50,6 +56,9 @@ vi.mock("./use-events", async (importOriginal) => ({
     ...answered(reads.events),
     isError: reads.eventsFailed,
   }),
+}));
+vi.mock("./use-council-visits", () => ({
+  useCouncilVisits: () => ({ data: reads.visits }),
 }));
 vi.mock("./use-event-types", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-event-types")>()),
@@ -292,5 +301,40 @@ describe("tasks that aren't read yet", () => {
     reads.tasks = undefined;
     reads.tasksFetchStatus = "idle";
     expect(loading()).toBe(false);
+  });
+});
+
+describe("the council's events on Calendar (#8909)", () => {
+  const names = (scope: "mine" | "chapter") => {
+    const { result } = renderHook(() => useCalendarData(NOW));
+    return eventsInScope(result.current.events, scope, () => true).map(
+      (event) => event.name,
+    );
+  };
+  const visit = (id: string, needKind: string) => ({
+    id,
+    name: id,
+    location: null,
+    starts_at: new Date(2026, 11, 4, 19).toISOString(),
+    ends_at: new Date(2026, 11, 4, 20).toISOString(),
+    need_kind: needKind,
+    going: 0,
+    my_pick: null,
+    my_roles: [],
+    council: { id: "c", name: "Interfraternity Council", mark_text: "IFC" },
+  });
+
+  afterEach(() => {
+    reads.visits = undefined;
+  });
+
+  it("sit with the chapter's, and Mine holds only the ones that ask the viewer", () => {
+    reads.events = [];
+    reads.visits = [
+      visit("Workshop", "percent"),
+      visit("Round table", "roles"),
+    ];
+    expect(names("chapter")).toEqual(["Workshop", "Round table"]);
+    expect(names("mine")).toEqual(["Workshop"]);
   });
 });

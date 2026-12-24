@@ -195,6 +195,7 @@ describe("new-look phone screens (#7609)", () => {
     "/preferences": ["section"],
     "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
     "/backwork": ["panel"],
+    "/council-events": ["edit"],
     "/suggestions": ["view", "edit", "panel"],
   };
 
@@ -258,6 +259,8 @@ describe("new-look phone screens (#7609)", () => {
     [`/activity?extension=${ID}`, `/task?id=${ID}`],
     [`/members?member=${ID}`, `/directory?member=${ID}`],
     [`/members?tab=alumni&member=${ID}`, `/directory?member=${ID}`],
+    ["/members?tab=alumni", "/directory?list=alumni"],
+    ["/documents?view=backwork", "/resources?view=backwork"],
     [`/rush?prospect=${ID}`, `/prospect?prospect=${ID}`],
     [`/rush?vote=${ID}`, `/bid-vote?vote=${ID}`],
     ["/profile", "/profile"],

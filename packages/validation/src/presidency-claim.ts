@@ -24,8 +24,7 @@ export const PRESIDENCY_CLAIM_WORDS = {
     "No eligible officer role was found. Contact Frapp support to resolve this.",
   claim: "Claim presidency",
   confirmTitle: "Claim the presidency?",
-  confirmBody:
-    "You will immediately hold every permission the President role carries. Only a future presidency transfer can move it again.",
+  confirmBody: "You become President right away.",
   claimed: "You are now the President of this chapter.",
   claimFailed: "Couldn't claim presidency",
   // The fallback for a refusal `errorCopy` has no sentence for; a 409 (someone

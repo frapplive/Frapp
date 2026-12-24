@@ -4,12 +4,13 @@
 // dispatches Deploy production for it, the workflow a person dispatches by hand. One
 // path to production, so every check, alert and tag there covers both.
 //
-// `.github/workflows/deploy-on-merge.yml` runs this when CI or Deploy production
-// finishes on `main`, and hourly in case one of those events was lost. It runs only
-// while the repository variable PRODUCTION_AUTO_DEPLOY is `on`: that is the pause switch.
+// `.github/workflows/deploy-on-merge.yml` runs this when CI finishes on `main`, when
+// Deploy production's last job dispatches it, and hourly in case one of those was lost.
+// It runs only while the repository variable PRODUCTION_AUTO_DEPLOY is `on`: that is the
+// pause switch.
 //
 // One deploy at a time, newest merge wins: while a Deploy production run is waiting or
-// running this does nothing, and that run's end starts it again. A commit gets one
+// running this does nothing, and that run's last job starts it again. A commit gets one
 // automatic try. After a failed or cancelled deploy the next merge is the next try, or a
 // person dispatches; retrying the same commit would loop on whatever broke it. Nothing
 // older than a tried commit is ever picked either: a deploy whose version tag failed is
@@ -50,6 +51,13 @@ export const DEPLOY_WORKFLOW = "deploy-production.yml";
 
 /** The names of Deploy production's jobs ahead of `deploy`, as the jobs API lists them. */
 const EARLY_JOBS = ["Validate the SHA", "Wait for the owner if a person started this"];
+
+/** Deploy production's last job, the one that dispatches Deploy on merge. Once it has started, the run is ending. */
+export const LAST_JOB = "Start the next merge's deploy";
+
+/** How long to wait for an ending run to read as finished: GitHub has taken five minutes. */
+const ENDING_POLL_MS = 10_000;
+const ENDING_POLLS = 48;
 
 /** A run unfinished for this long is waiting for someone (an approval nobody gave), not deploying: one takes about 90 minutes. */
 const STALLED_AFTER_MS = 4 * 60 * 60_000;
@@ -127,8 +135,10 @@ export async function decide({ runs, resolve, diedEarly, ships = shipsSomething,
   return { action: "deploy", sha: pick.sha, reason: `${pick.sha} (${pick.subject}) is the newest green commit above ${pick.floor.tag}.` };
 }
 
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
 /** Dispatches the deploy, then waits until GitHub lists it, so the next run of this script sees it. */
-export async function dispatch({ gh, repo, sha, mobileBuild, runId, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), attempts = 12 }) {
+export async function dispatch({ gh, repo, sha, mobileBuild, runId, sleep = pause, attempts = 12 }) {
   await gh("POST", `/repos/${repo}/actions/workflows/${DEPLOY_WORKFLOW}/dispatches`, {
     ref: "main",
     inputs: { sha, mobile_build: mobileBuild, merge_run: runId },
@@ -162,13 +172,28 @@ export async function listRuns({ gh, repo }) {
   return data.workflow_runs;
 }
 
+/**
+ * Deploy production's runs, once none of them is ending. The run whose last job dispatched
+ * this one still reads as unfinished, and `decide` would wait for a deploy that is over.
+ */
+export async function settledRuns({ gh, repo, sleep = pause }) {
+  for (let poll = 0; ; poll += 1) {
+    const runs = await listRuns({ gh, repo });
+    const active = runs.find((run) => run.status !== "completed");
+    if (!active || poll === ENDING_POLLS) return runs;
+    const jobs = (await gh("GET", `/repos/${repo}/actions/runs/${active.id}/jobs?per_page=100`))?.jobs ?? [];
+    if (!jobs.some((job) => job.name === LAST_JOB && ["in_progress", "completed"].includes(job.status))) return runs;
+    await sleep(ENDING_POLL_MS);
+  }
+}
+
 export async function main({ env = process.env, fetchImpl = fetch, resolve = resolveDeploySha, ships, isAncestor, sleep, log = console.log } = {}) {
   const token = requireEnv("GITHUB_TOKEN", { env });
   const repo = requireEnv("GITHUB_REPOSITORY", { env });
   const gh = ghCaller({ token, fetchImpl });
 
   const decision = await decide({
-    runs: await listRuns({ gh, repo }),
+    runs: await settledRuns({ gh, repo, sleep }),
     resolve: () => resolve({ repo, token }),
     diedEarly: (run) => failedEarly({ gh, repo, run }),
     ships,

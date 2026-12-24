@@ -94,10 +94,20 @@ export type NewActionAccess = {
   /**
    * The open tenant is a council (#5933). Its module map already turns the
    * chapter features off; search goes too, because `GET /v1/search` is a
-   * chapter route and refuses a council.
+   * chapter route and refuses a council. New event makes one on the council's
+   * own Calendar (#8909), behind that calendar's grant.
    */
   council?: boolean;
+  /** Everything outside chat is read only (#8877). */
+  chatOnly?: boolean;
 };
+
+/** What a chat only chapter can still start: chat, inviting and looking. */
+const CHAT_ONLY_ACTIONS: ReadonlySet<NewActionKey> = new Set([
+  "search",
+  "invite",
+  "message",
+]);
 
 /**
  * The actions this member can use in this chapter, in the shared order:
@@ -109,6 +119,7 @@ export function availableNewActions({
   permissions,
   enabledModules,
   council = false,
+  chatOnly = false,
 }: NewActionAccess): NewActionKey[] {
   const on = (key: string) => isModuleEnabled(enabledModules, key);
   const allowed: Record<NewActionKey, boolean> = {
@@ -119,7 +130,9 @@ export function availableNewActions({
     search: !council && can("members:view", permissions),
     // The event sheet's own gate: creating reads the roster, which the events
     // controller guards with members:view.
-    newEvent: on("events") && canAll(EVENT_CREATE_PERMISSIONS, permissions),
+    newEvent: council
+      ? can("council:calendar_manage", permissions)
+      : on("events") && canAll(EVENT_CREATE_PERMISSIONS, permissions),
     // The route's grant (`TASK_CREATE_PERMISSIONS`, the chat + picker's New
     // task reads it too): `tasks:manage` under the controller's `members:view`.
     newTask: on("tasks") && canAll(TASK_CREATE_PERMISSIONS, permissions),
@@ -136,5 +149,7 @@ export function availableNewActions({
     study: on("hours") && can("members:view", permissions),
     upload: on("documents") && can("chapter_docs:upload", permissions),
   };
-  return NEW_ACTION_ORDER.filter((key) => allowed[key]);
+  return NEW_ACTION_ORDER.filter(
+    (key) => allowed[key] && (!chatOnly || CHAT_ONLY_ACTIONS.has(key)),
+  );
 }

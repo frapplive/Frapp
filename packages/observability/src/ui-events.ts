@@ -155,11 +155,11 @@ export const UI_EVENTS = {
    */
   copied: ["target", "ok", "why", "count", "left_out"],
   /**
-   * The email for after graduation (#8922): `action` is `send` (a code went
-   * out), `confirm` (the code was checked) or `remove`, and `ok` whether it
-   * worked. Never the address; a refusal's code is on `request-failed`.
+   * The emails a member shares (#8944): `action` is `send` (a code went out),
+   * `confirm` (the code was checked), `prefer` or `remove`, and `ok` whether
+   * it worked. Never the address; a refusal's code is on `request-failed`.
    */
-  "alumni-email": ["action", "ok"],
+  "contact-email": ["action", "ok"],
   /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
@@ -184,6 +184,14 @@ export const UI_EVENTS = {
    * API's error code, or the error's name.
    */
   "upload-failed": ["kind", "status", "code"],
+  /**
+   * A link to the web app opened the phone app instead (#6050). `page` is the
+   * page's name in code (`suggestions`, `other` for one the app doesn't
+   * claim); `opened` is `asked` (the screen the link names), `nearest` (no
+   * screen reads the whole link, so its record or its page) or `unread`
+   * (not found); `cold` is whether the link started the app.
+   */
+  "app-link-opened": ["page", "opened", "cold"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;

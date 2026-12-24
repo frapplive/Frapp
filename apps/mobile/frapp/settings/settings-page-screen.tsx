@@ -3,14 +3,19 @@ import {
   SETTINGS_PAGES,
   SETTINGS_WINDOW_WORDS,
   settingsPageItem,
+  settingsPageLocks,
   settingsPageView,
   type SettingsPageId,
   type SettingsPageView,
   useSettingsPages,
+  useChatOnly,
 } from "@repo/hooks";
+import { CHAT_ONLY_HOLD_WORD } from "@repo/validation";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
-import { Screen } from "../ui/screen";
+import { ReadOnlyRow } from "../shell/read-only-row";
+import { LockedHere } from "../ui/locked";
+import { Screen, ScreenNotice } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountScreen } from "./account-screen";
 import { AppearanceScreen } from "./appearance-screen";
@@ -82,6 +87,7 @@ export function SettingsPageScreen({
   can?: string;
 }) {
   const { ready, failed, retry, retrying } = useSettingsPages("phone");
+  const chatOnly = useChatOnly();
   const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
   const Built = page ? BUILT_PAGE_SCREENS[page.id] : undefined;
   if (!Built || !page) return <NoPageScreen />;
@@ -117,15 +123,20 @@ export function SettingsPageScreen({
       </Screen>
     );
   }
+  const locked = chatOnly && settingsPageLocks(page.id, opened);
   return (
-    <Built
-      view={opened}
-      item={settingsPageItem(item, view)}
-      semester={semester}
-      tab={tab}
-      can={can}
-      straight={straight}
-    />
+    <LockedHere value={locked ? CHAT_ONLY_HOLD_WORD : null}>
+      <ScreenNotice value={locked ? <ReadOnlyRow /> : null}>
+        <Built
+          view={opened}
+          item={settingsPageItem(item, view)}
+          semester={semester}
+          tab={tab}
+          can={can}
+          straight={straight}
+        />
+      </ScreenNotice>
+    </LockedHere>
   );
 }
 

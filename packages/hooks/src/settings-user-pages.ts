@@ -12,7 +12,7 @@
  * their own files, now said once for both trees.
  */
 
-import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
+import { CONTACT_EMAILS_MAX, DELETE_ACCOUNT_WORDS } from "@repo/validation";
 
 /** Google Calendar on the web, which Open Google Calendar opens. */
 export const GOOGLE_CALENDAR_WEB = "https://calendar.google.com/calendar/r";
@@ -41,8 +41,7 @@ export const CALENDAR_LINK_COPY = {
   copyFailedTitle: "Copy failed",
   copyFailedLine: "Try again, or add it to a calendar app instead.",
   resetTitle: "Reset your calendar link?",
-  resetLine:
-    "Calendars using your current link will go empty at their next update. Subscribe again with the new link afterwards.",
+  resetLine: "Your current link stops working.",
   resetConfirm: "Reset link",
   resetDone: "Link reset. Subscribe again to keep your calendar.",
   resetFailed: "Couldn't reset your link.",
@@ -52,7 +51,7 @@ export const CALENDAR_LINK_COPY = {
 /** Unlink Discord asks first, on web and the phone alike. */
 export const DISCORD_UNLINK_COPY = {
   title: "Unlink Discord?",
-  line: "Your imported Discord messages go back to showing your Discord name. You can link again any time.",
+  line: "Your imported messages go back to your Discord name.",
   confirm: "Unlink",
 } as const;
 
@@ -99,35 +98,35 @@ export const ACCOUNT_PAGE_WORDS = {
   /** Today's words for it, which are Paul's to change (`legal.ts`). */
   deleteAccount: DELETE_ACCOUNT_WORDS.action,
   signInLoadFailed: "Couldn't load how you sign in",
-  /** The second address, for once school email stops working (#8922). */
-  alumniEmail: "Email after graduation",
-  alumniEmailNone: "None yet",
-  alumniEmailAdd: "Add",
-  alumniEmailChange: "Change",
-  alumniEmailRemove: "Remove",
-  alumniEmailConfirmed: "Confirmed",
-  alumniEmailField: "Email",
-  alumniEmailPlaceholder: "you@example.com",
-  alumniEmailNeeded: "Email needed",
-  alumniEmailSendCode: "Send code",
-  alumniEmailCode: "6-digit code",
-  alumniEmailCodeNeeded: "Code needed",
-  alumniEmailConfirm: "Confirm",
-  alumniEmailResend: "Send a new code",
-  alumniEmailAnother: "Use another email",
-  alumniEmailSaved: "Email after graduation confirmed",
-  /** Remove asks first, since adding it back takes a new code. */
-  alumniEmailRemoveTitle: "Remove your email after graduation?",
-  alumniEmailRemoveBody: (email: string) =>
-    `Adding ${email} back takes a new code.`,
+  /** The emails you share, one of them preferred (#8944). */
+  contactEmails: "Contact emails",
+  contactEmailNone: "None yet",
+  contactEmailAdd: "Add email",
+  /** Add email's hover word at the most there can be. */
+  contactEmailsFull: `${CONTACT_EMAILS_MAX} emails added`,
+  contactEmailPreferred: "Preferred",
+  contactEmailPrefer: "Make preferred",
+  contactEmailRemove: "Remove",
+  contactEmailField: "Email",
+  contactEmailPlaceholder: "you@example.com",
+  contactEmailNeeded: "Email needed",
+  contactEmailSendCode: "Send code",
+  contactEmailCode: "6-digit code",
+  contactEmailCodeNeeded: "Code needed",
+  contactEmailConfirm: "Confirm",
+  contactEmailResend: "Send a new code",
+  contactEmailAnother: "Use another email",
+  contactEmailSaved: "Email added",
+  contactEmailRemoveTitle: "Remove this email?",
   /** Send code's hover word while the last code is too recent. */
-  alumniEmailWait: "Wait to resend",
-  alumniEmailRemoved: "Email after graduation removed",
-  alumniEmailSendFailed: "Couldn't send the code",
-  alumniEmailConfirmFailed: "Couldn't check the code",
-  alumniEmailRemoveFailed: "Couldn't remove the email",
-  alumniEmailLoadFailed: "Couldn't load your email after graduation",
-  /** The ⋯ beside a sign-in method. */
+  contactEmailWait: "Wait to resend",
+  contactEmailRemoved: "Email removed",
+  contactEmailSendFailed: "Couldn't send the code",
+  contactEmailConfirmFailed: "Couldn't check the code",
+  contactEmailPreferFailed: "Couldn't change the preferred email",
+  contactEmailRemoveFailed: "Couldn't remove the email",
+  contactEmailsLoadFailed: "Couldn't load your emails",
+  /** The ⋯ beside a sign-in method or an email. */
   more: (label: string) => `More for ${label}`,
 } as const;
 

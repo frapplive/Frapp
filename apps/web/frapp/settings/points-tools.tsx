@@ -107,7 +107,7 @@ export function PointsLedgerRow({ onOpen }: { onOpen: () => void }) {
 
 export function PointsLedgerView() {
   const ledger = usePointsLedger();
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const [adjusting, setAdjusting] = useState(false);
   const { words, query } = ledger;
 
@@ -158,7 +158,7 @@ export function PointsLedgerView() {
           <S.download aria-hidden="true" className="fr:size-icon-small" />
           {POINTS_LEDGER_WORDS.exportCsv}
         </Button>
-        {ledger.canAdjust ? (
+        {ledger.canAdjust && !chatOnly ? (
           <Button
             {...settingMark("adjust-points")}
             track="Adjust points"
@@ -373,7 +373,6 @@ export function ServiceHistoryView() {
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <Line>{SERVICE_HISTORY_WORDS.line}</Line>
       {history.reviewed.length > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           <Picker<string>
@@ -510,7 +509,6 @@ export function ServiceReviewView() {
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <Line>{SERVICE_REVIEW_WORDS.line}</Line>
       {queue.pending.length === 0 ? (
         <EmptyLine>{SERVICE_REVIEW_WORDS.none}</EmptyLine>
       ) : (
@@ -526,15 +524,19 @@ export function ServiceReviewView() {
                       icon: <S.attachment />,
                       onSelect: () => void queue.viewProof(entry.id),
                     },
-                    "separator" as const,
+                    ...(queue.canDecide ? ["separator" as const] : []),
                   ]
                 : []),
-              {
-                label: SERVICE_REVIEW_WORDS.reject,
-                icon: <S.close />,
-                danger: true,
-                onSelect: () => setRejecting(entry),
-              },
+              ...(queue.canDecide
+                ? [
+                    {
+                      label: SERVICE_REVIEW_WORDS.reject,
+                      icon: <S.close />,
+                      danger: true,
+                      onSelect: () => setRejecting(entry),
+                    },
+                  ]
+                : []),
             ];
             return (
               <Row
@@ -546,22 +548,26 @@ export function ServiceReviewView() {
                 trailing={
                   <>
                     <StatusSymbol status={symbol.status} word={symbol.word} />
-                    <Button
-                      size="small"
-                      pending={approving === entry.id}
-                      onClick={async () => {
-                        setApproving(entry.id);
-                        await queue.approve(entry);
-                        setApproving(null);
-                      }}
-                    >
-                      {SERVICE_REVIEW_WORDS.approve}
-                    </Button>
-                    <MoreMenu
-                      size="small"
-                      label={SERVICE_REVIEW_WORDS.more(name)}
-                      entries={entries}
-                    />
+                    {queue.canDecide ? (
+                      <Button
+                        size="small"
+                        pending={approving === entry.id}
+                        onClick={async () => {
+                          setApproving(entry.id);
+                          await queue.approve(entry);
+                          setApproving(null);
+                        }}
+                      >
+                        {SERVICE_REVIEW_WORDS.approve}
+                      </Button>
+                    ) : null}
+                    {entries.length > 0 ? (
+                      <MoreMenu
+                        size="small"
+                        label={SERVICE_REVIEW_WORDS.more(name)}
+                        entries={entries}
+                      />
+                    ) : null}
                   </>
                 }
               />

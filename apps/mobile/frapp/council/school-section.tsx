@@ -143,7 +143,6 @@ export function SchoolSection() {
         open={stop.asking}
         onClose={stop.cancel}
         title={stop.title}
-        line={WORDS.stopLine}
         actions={
           <>
             <Button

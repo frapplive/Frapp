@@ -314,7 +314,7 @@ export const INTEREST_FORM_REFUSAL_COPY = {
 /** The public page's words on a council's form, where a chapter's differ. */
 export const COUNCIL_FORM_COPY = {
   closedTitle: "Sign-ups aren't open",
-  closedBody: "This council isn't taking sign-ups right now. Check back later.",
+  closedBody: "Check back later.",
   opens: (day: string) => `They open ${day}.`,
   chapters: "Chapters you want to meet",
   picked: (count: number) => `${count} picked`,

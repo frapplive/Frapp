@@ -185,8 +185,7 @@ export const FRAPP_AI_COPY = {
    * #4704 (2026-11-22). Drawn under the disclosure by the screen that saves
    * chats; the consent version does not move for it (Paul, 2026-11-16).
    */
-  history:
-    "Your chats with Frapp are saved so you can come back to them. Nobody in your chapter can see them, and you can delete any chat at any time.",
+  history: "Nobody in your chapter can see your chats with Frapp.",
   continue: "Continue",
   notNow: "Not now",
   saveFailed: "Couldn't turn on Frapp Intelligence.",

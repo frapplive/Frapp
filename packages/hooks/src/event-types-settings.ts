@@ -18,6 +18,7 @@ import {
   type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { useCurrentChapter } from "./use-chapters";
 import {
@@ -74,12 +75,14 @@ export function canManageEventTypes(
 /** The list, with who can change it. */
 export function useEventTypesSettings() {
   const query = useEventTypes();
+  const chatOnly = useChatOnly();
   const granted = useMyPermissions().data?.permissions;
   const types: EventType[] = Array.isArray(query.data) ? query.data : [];
   return {
     query,
     types,
-    canManage: canManageEventTypes(granted as string[] | undefined),
+    canManage:
+      !chatOnly && canManageEventTypes(granted as string[] | undefined),
     full: types.length >= EVENT_TYPES_MAX,
   };
 }

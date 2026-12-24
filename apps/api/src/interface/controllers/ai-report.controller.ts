@@ -17,6 +17,7 @@ import {
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { ThrottleExpensiveWrite } from '../decorators/throttle-profiles.decorator';
 import {
   AiReportOutcomeDto,
@@ -60,6 +61,7 @@ export class AiReportController {
   }
 
   @Post()
+  @FreeTier()
   @ThrottleExpensiveWrite()
   @ApiOperation({
     summary: 'Report something the AI made',

@@ -50,6 +50,13 @@ export function useScrollToView(): (node: View | null) => void {
   return useContext(ScrollToView);
 }
 
+/**
+ * What every `Screen` under it draws over its content, scrolling with it: a
+ * settings page's "Read only" row, whichever screen the page opened as.
+ */
+const ScreenNoticeContext = createContext<ReactNode>(null);
+export const ScreenNotice = ScreenNoticeContext.Provider;
+
 /** The room left above a view scrolled to, so what is over it still shows. */
 const SCROLLED_ROOM = space[16];
 
@@ -203,6 +210,7 @@ export function Screen({
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const notice = useContext(ScreenNoticeContext);
   const barRoom = useFloatingBarRoom();
   const foot = useFloatingBarBottom();
   const target = useBlurTarget();
@@ -298,6 +306,7 @@ export function Screen({
     >
       <ScrollLock.Provider value={setLocked}>
         <ScrollToView.Provider value={scrollToView}>
+          {notice ? <View style={styles.notice}>{notice}</View> : null}
           {children}
         </ScrollToView.Provider>
       </ScrollLock.Provider>
@@ -345,5 +354,6 @@ const styles = StyleSheet.create({
   content: { paddingTop: space[2] },
   fills: { flexGrow: 1 },
   bleed: { paddingTop: 0 },
+  notice: { paddingBottom: space[4] },
   floatingHeader: { position: "absolute", top: 0, left: 0, right: 0 },
 });

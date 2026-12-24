@@ -81,8 +81,11 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   useTaskStatusMoves: () => ({ markDone: vi.fn(), pending: false }),
 }));
 // New event and New task (#7008): a member, so neither is drawn.
+vi.mock("@/frapp/shell/read-only-row", () => ({
+  ReadOnlyRow: () => null,
+}));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: null, loading: false, chatOnly: false }),
 }));
 // A task row's long press (#8003) needs the tasks read; none here.
 vi.mock("@repo/hooks/use-task-row-menu", () => ({

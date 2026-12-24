@@ -27,7 +27,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { FreeTier, GraceBlocked } from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import {
   ThrottleExpensiveWrite,
   ThrottleFanOutWrite,
@@ -79,7 +79,6 @@ export class InviteController {
   @UseGuards(ChapterGuard, PermissionsGuard)
   @TenantKinds('chapter', 'council')
   @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
-  @GraceBlocked()
   @ApiOperation({ summary: 'Generate an invite token' })
   @ApiCreatedResponse({ type: InviteListItemDto })
   @FeatureEvent('invite-created', () => ({ invite_method: 'link', count: 1 }))
@@ -122,9 +121,7 @@ export class InviteController {
    * Any member's own copy of the chapter link (#6560): passing the link on
    * from the house, so whoever opens it sees who saved them a seat.
    * `members:view`, the floor every member holds, like the house itself.
-   * Writes the caller's copy the first time, which is why it isn't
-   * `@GraceBlocked()`: it mints no new way in, only a second name for a link
-   * an officer already made.
+   * Writes the caller's copy the first time.
    */
   @Get('chapter-link/mine')
   @UseGuards(ChapterGuard, PermissionsGuard)
@@ -152,7 +149,6 @@ export class InviteController {
   @UseGuards(ChapterGuard, PermissionsGuard)
   @TenantKinds('chapter', 'council')
   @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
-  @GraceBlocked()
   @ApiOperation({
     summary:
       "Make a shareable invite link for a role, turning off that role's link before it (#3353, #5633)",
@@ -184,7 +180,6 @@ export class InviteController {
   @UseGuards(ChapterGuard, PermissionsGuard)
   @TenantKinds('chapter', 'council')
   @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
-  @GraceBlocked()
   @ApiOperation({
     summary: 'Generate invite tokens and email each address a join link',
   })
