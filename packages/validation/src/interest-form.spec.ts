@@ -28,7 +28,7 @@ describe("the interest form's consent text", () => {
       "By submitting, you share this information with Phi Gamma Delta at RPI so they can contact you about joining. " +
         "Your name, email, class year and phone also go to RPI IFC, the council Phi Gamma Delta belongs to on Frapp, which keeps one recruitment list for RPI. " +
         "The council sees which chapters you picked, and which one you join. It can share these details with staff at RPI. Other chapters don't see that you signed up here. " +
-        "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. " +
+        "Frapp stores this for them. You can withdraw from this chapter, or delete your answers everywhere, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. " +
         "If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with RPI. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.",
     );
   });
@@ -65,7 +65,7 @@ describe("the interest form's consent text", () => {
       }),
     ).toBe(
       "By submitting, you share this information with Phi Gamma Delta so they can contact you about joining. " +
-        "Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here.",
+        "Frapp stores this for them. You can withdraw from this chapter, or delete your answers everywhere, from the link we email you. It works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here.",
     );
   });
 
@@ -77,7 +77,7 @@ describe("the interest form's consent text", () => {
     ).toBe(
       "By signing up, you share this information with RPI IFC at RPI and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. " +
         "The council sees which chapters you picked, and which one you join. It can share these details with staff at RPI. " +
-        "Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, from the links we email you. The one that withdraws or deletes works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. " +
+        "Frapp stores this for them. You can change your chapters, withdraw, or delete your answers everywhere, from the links we email you. The one that withdraws or deletes works once and for a year, and after that you can write to team@frapp.live. We don't ask for your grades here. " +
         "If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with RPI. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.",
     );
   });
