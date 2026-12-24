@@ -25,7 +25,7 @@ export function parseGuardedInt(raw: string, min = 0): number | undefined {
 }
 
 /** A text draft kept while `parse` accepts it: `""` when cleared, else `undefined`. */
-export function guardDraft(
+function guardDraft(
   raw: string,
   parse: (text: string) => number | undefined,
 ): string | undefined {

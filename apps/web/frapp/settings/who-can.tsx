@@ -28,7 +28,7 @@ import { RowValue } from "./notifications-page";
  * apart from their tier. The model is `useWhoCan` (`@repo/hooks`), which
  * the phone's `who-can.tsx` draws too.
  */
-export function useWhoCanHere() {
+function useWhoCanHere() {
   const onError = useCallback(
     (holder: { name: string }, error: unknown) =>
       errorToast({

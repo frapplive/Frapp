@@ -314,7 +314,7 @@ export function fileAccessBody(
 }
 
 /** The lists as one comparable key, ignoring case and order. */
-export function folderListsKey(lists: FolderLists): string {
+function folderListsKey(lists: FolderLists): string {
   const sorted = (list: readonly string[] | null) =>
     list === null ? null : [...lower(list)].sort();
   return JSON.stringify([
@@ -458,7 +458,7 @@ export type FolderAudienceCounts = {
 };
 
 /** "Others": people Everyone else covers who hold no role without a row. */
-export const EVERYONE_ELSE_OTHERS = "Others";
+const EVERYONE_ELSE_OTHERS = "Others";
 
 /**
  * Who the folder's rows let in, counted on the client from what the editor

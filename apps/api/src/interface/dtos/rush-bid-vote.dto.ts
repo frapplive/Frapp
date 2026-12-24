@@ -60,7 +60,7 @@ const RUSH_BID_VOTE_RESULTS: readonly RushBidVoteResult[] = [
 ];
 
 /** A settled name's result, as the caller may see it. */
-export class RushBidVoteResultDto implements RushBidVoteResultView {
+class RushBidVoteResultDto implements RushBidVoteResultView {
   @ApiProperty({
     enum: RUSH_BID_VOTE_RESULTS,
     nullable: true,

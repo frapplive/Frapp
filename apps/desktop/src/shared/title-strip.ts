@@ -97,7 +97,7 @@ export function titleStripWindowOptions(platform: NodeJS.Platform): {
  * moving between displays and leaving full screen each refit the view
  * themselves rather than trusting a `resize` to follow.
  */
-export const VIEW_LAYOUT_EVENTS = [
+const VIEW_LAYOUT_EVENTS = [
   "ready-to-show",
   "resize",
   "resized",

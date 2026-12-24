@@ -12,7 +12,7 @@
  *   keeps only sealed, and only when the decider said yes to Frapp Intelligence.
  */
 
-export type ChangeFieldType =
+type ChangeFieldType =
   /** Free text (a title, a description): its verdict, and the words apart. */
   | 'text'
   /** One record by id (an owner, an event type). */
@@ -28,11 +28,11 @@ export type ChangeFieldType =
 
 export type ChangeFieldSpec = Readonly<Record<string, ChangeFieldType>>;
 
-export type ChangeVerdict = 'kept' | 'changed' | 'added' | 'removed';
+type ChangeVerdict = 'kept' | 'changed' | 'added' | 'removed';
 
 type ChangeValue = number | boolean | null | string | (string | number)[];
 
-export interface FieldChange {
+interface FieldChange {
   verdict: ChangeVerdict;
   proposed?: ChangeValue;
   saved?: ChangeValue;

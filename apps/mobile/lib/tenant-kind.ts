@@ -37,7 +37,7 @@ export function resolveTenantKind({
 }
 
 /** The active tenant's kind, or `null` while its read is out. */
-export function useTenantKind(): TenantKind | null {
+function useTenantKind(): TenantKind | null {
   const current = useCurrentChapter();
   return resolveTenantKind({
     current: current.data,

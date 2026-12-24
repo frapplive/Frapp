@@ -115,7 +115,7 @@ type PickFlow = ReturnType<typeof usePickedConnect>;
  * it lives while the dialog steps aside for Google's window. Closing the
  * dialog forgets it; a check still running then lands on nothing.
  */
-export function usePickedConnect(
+function usePickedConnect(
   picker: DrivePickerConfig | null,
   active: boolean,
   onConnected: () => void,

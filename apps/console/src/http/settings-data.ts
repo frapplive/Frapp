@@ -35,7 +35,7 @@ export interface SettingsInput {
 const RUN_WORDS: Record<NonNullable<JobState["lastRun"]>["state"], string> = { running: "Running", done: "Done", stopped: "Stopped", retried: "Put back in line" };
 
 /** One job as Settings › Jobs draws it (#7584). */
-export function jobRow(job: JobState, now: Date): SettingsJob {
+function jobRow(job: JobState, now: Date): SettingsJob {
   const run = job.lastRun;
   return {
     slug: job.slug,

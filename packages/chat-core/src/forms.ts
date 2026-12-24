@@ -1,9 +1,11 @@
 import { formatEndsLabel } from "@repo/formatting";
 import {
   FORM_CHOICE_QUESTION_TYPES,
+  FORM_NO,
   FORM_PARAGRAPH_ANSWER_MAX_LENGTH,
   FORM_QUESTION_TYPES,
   FORM_SHORT_ANSWER_MAX_LENGTH,
+  FORM_YES,
   type FormQuestionType,
 } from "@repo/validation";
 import { serverMessageOf, type components } from "@repo/api-sdk";
@@ -28,10 +30,6 @@ import type { ChatMessage } from "./types";
  */
 
 export type { FormQuestionType };
-
-/** The two answers a yes/no question takes, as stored. */
-const FORM_YES = "yes";
-const FORM_NO = "no";
 
 export interface FormOption {
   id: string;

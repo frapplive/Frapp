@@ -42,7 +42,7 @@ const GONE: Record<FrappRecordLinkKind, string> = {
  * as hidden, so a link never opens a door the module toggle closed. Chat has
  * no toggle.
  */
-export const FRAPP_LINK_MODULES: Record<FrappRecordLinkKind, string | null> = {
+const FRAPP_LINK_MODULES: Record<FrappRecordLinkKind, string | null> = {
   document: 'documents',
   minutes: 'meetings',
   event: 'events',

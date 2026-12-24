@@ -28,7 +28,7 @@ import { mobilePostHogClient } from "./client";
  * own text, glass and animation wrappers: its name would be lost. The walk
  * keeps more, and `before_send` throws the list away after reading the name.
  */
-export const PRESS_CAPTURE_OPTIONS: PostHogAutocaptureOptions = {
+const PRESS_CAPTURE_OPTIONS: PostHogAutocaptureOptions = {
   captureTouches: true,
   captureScreens: false,
   customLabelProp: PHONE_PRESS_NAME_PROP,

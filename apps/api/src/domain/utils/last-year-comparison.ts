@@ -28,13 +28,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const LAST_YEAR_SHIFT_DAYS = 364;
 /** How far ahead it looks: the coming six weeks. */
-export const LAST_YEAR_LOOKAHEAD_DAYS = 42;
+const LAST_YEAR_LOOKAHEAD_DAYS = 42;
 /**
  * How far either side of that window this year's record is read when asking
  * "is it on this year's record": a thing held a month early, or planned for
  * a month later, has been seen.
  */
-export const LAST_YEAR_SEEN_SLACK_DAYS = 60;
+const LAST_YEAR_SEEN_SLACK_DAYS = 60;
 /** New suggestions one weekly sweep may make for a chapter. */
 export const LAST_YEAR_MAX_NEW_PER_SWEEP = 3;
 /** With this many still waiting, a sweep adds none. */
@@ -44,7 +44,7 @@ export const LAST_YEAR_MAX_WAITING = 5;
  * year's stretch is a routine chore (clean the kitchen), not something the
  * chapter does once a year or once a term.
  */
-export const LAST_YEAR_ROUTINE_TASK_MONTHS = 3;
+const LAST_YEAR_ROUTINE_TASK_MONTHS = 3;
 /**
  * Once a thing is raised, how long before it can be raised again, whatever
  * became of the first time. Long enough that a series dismissed in its first
@@ -166,7 +166,7 @@ export function seenThisYear(
 
 // ------------------------------------------------------------------ things
 
-export interface LastYearEventRecord {
+interface LastYearEventRecord {
   id: string;
   name: string;
   start_time: string;

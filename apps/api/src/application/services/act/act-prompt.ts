@@ -93,7 +93,7 @@ export interface ActInvite {
 
 /** Who does a task given to a set or several people: each, or one of them. */
 export const ACT_TASK_WHO_DOES = ['each', 'one'] as const;
-export type ActTaskWhoDoes = (typeof ACT_TASK_WHO_DOES)[number];
+type ActTaskWhoDoes = (typeof ACT_TASK_WHO_DOES)[number];
 
 /**
  * The rest of a task (2026-11-22, Paul: Ask sets every task field). Like
@@ -164,7 +164,7 @@ export interface ActEventEditPlan {
 }
 
 /** How a proposed event happens, as the tool loop read it (#6099). */
-export interface ActEventShapePlan {
+interface ActEventShapePlan {
   /** Timed (needs `start_time`), all day, or on a day with its time TBD. */
   timing: 'timed' | 'all_day' | 'time_tbd';
   /** An all-day event's last day, `YYYY-MM-DD`, when it runs several. */

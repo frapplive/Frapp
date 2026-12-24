@@ -25,7 +25,7 @@ import { deriveKey, seal, unseal } from "./seal.js";
 import { SENTRY_API, SENTRY_ORG, SENTRY_PROJECTS, type SentrySecrets } from "./sentry.js";
 import { VERCEL_QUERY, vercelAnswer, vercelQueryBody } from "./speed.js";
 
-export const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
+const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 export const isProvider = (value: string): value is Provider => (PROVIDERS as readonly string[]).includes(value);
 

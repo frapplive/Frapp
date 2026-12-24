@@ -137,7 +137,7 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /** The values Details shows, read off the channel row. */
-export function channelEditValues(channel: EditableChannel): ChannelEditValues {
+function channelEditValues(channel: EditableChannel): ChannelEditValues {
   return {
     name: channel.name,
     description: channel.description ?? null,
@@ -282,8 +282,8 @@ export function useChannelDetailsEdit(
 }
 
 /** Collapse a pill row once it exceeds 12 entries, showing 10 + "and N more". */
-export const CHANNEL_PILLS_COLLAPSE_OVER = 12;
-export const CHANNEL_PILLS_COLLAPSED_SHOW = 10;
+const CHANNEL_PILLS_COLLAPSE_OVER = 12;
+const CHANNEL_PILLS_COLLAPSED_SHOW = 10;
 
 /** One thing a list names, as a pill: its name, kind, and optional colour or userId. */
 export interface ChannelAccessPill {
@@ -416,13 +416,13 @@ export function useChannelAccessNames(
 }
 
 /** Search/empty copy for a category access finder (no people offered). */
-export const CHANNEL_CATEGORY_FINDER_WORDS = {
+const CHANNEL_CATEGORY_FINDER_WORDS = {
   search: "Find a tier, role or class",
   none: TASK_WHO_FINDER_WORDS.none,
 } as const;
 
 /** The `who_can_see` / `who_can_post` entry a `WhoChoice` stands for. */
-export function channelChoiceEntry(choice: WhoChoice): string {
+function channelChoiceEntry(choice: WhoChoice): string {
   return choice.kind === "person"
     ? channelListEntry("user", choice.id)
     : choice.id;

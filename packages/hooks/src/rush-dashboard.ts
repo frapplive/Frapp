@@ -42,18 +42,18 @@ export interface RushDashboard {
   results: RushDashboardResults | null;
 }
 
-export interface RushFunnelRow {
+interface RushFunnelRow {
   id: string;
   label: string;
   count: number;
 }
 
-export interface RushDashboardResults {
+interface RushDashboardResults {
   /** Open prospects with at least one rating, highest average first. */
   topRated: RushRankedProspect[];
 }
 
-export interface RushRankedProspect {
+interface RushRankedProspect {
   id: string;
   display_name: string;
   /** The average, 1 to 5. */

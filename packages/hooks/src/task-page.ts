@@ -165,7 +165,7 @@ export interface TaskRowModel {
 }
 
 /** A group task's summary, as the task reads carry it (`group`). */
-export interface TaskRowGroup {
+interface TaskRowGroup {
   audience: string;
   /** The role or chapter group it went to (`role`, `group`), else `null`. */
   targetId: string | null;
@@ -212,7 +212,7 @@ export function rowIsSentBack(row: TaskRowModel): boolean {
  * sign-off (#4635), rather than confirmed by an officer: it can still be
  * taken back.
  */
-export function rowSignedOffAutomatically(row: TaskRowModel): boolean {
+function rowSignedOffAutomatically(row: TaskRowModel): boolean {
   return taskSignedOffAutomatically({
     points_awarded: row.pointsAwarded,
     completed_at: row.completedAt,

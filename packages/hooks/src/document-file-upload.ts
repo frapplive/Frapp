@@ -20,7 +20,7 @@ import { putSignedUpload } from "./put-signed-upload";
  * Why a file was refused. `zipRefusal` is what a zip is told instead, where
  * the screen has somewhere to send it (today's Import a folder, #5331).
  */
-export function uploadRejectionDescription(
+function uploadRejectionDescription(
   reason: "type" | "size",
   filename: string,
   zipRefusal?: string,

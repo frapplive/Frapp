@@ -29,7 +29,7 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const KEY_ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
-export interface AiTextKey {
+interface AiTextKey {
   id: string;
   key: Buffer;
 }

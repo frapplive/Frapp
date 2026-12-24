@@ -213,7 +213,7 @@ export { oneLine, unfenced } from './minutes-text';
  * ... even when the meetings are short, there's still high amounts of
  * detail"). The minutes screens on web and phone draw this outline.
  */
-export const MINUTES_NOTES_FORMAT = [
+const MINUTES_NOTES_FORMAT = [
   'Write it as an outline, topic by topic, in the order the meeting took them.',
   'Each topic starts with a line holding only its name, a few words, no bullet and no colon ("Rolling out to the chapter"). Under it, one line per point, each starting with "- ". A point that belongs under another starts with two spaces then "- ". Leave a blank line between topics.',
   'Capture the detail a member who was not there needs: every idea, proposal, concern, reason, example, number, name, date, amount and plan that was said, who said or asked it when the sources say, and where the topic landed (decided, tabled, sent to a committee, left open). A short meeting still gets several points per topic. Never shrink a topic to one line or to its name. Leave out filler, greetings and small talk.',
@@ -231,17 +231,17 @@ export const TLDR_GUIDE = `tldr: the TL;DR, for a member who reads nothing else;
  * How the prompt marks an agenda item added from an earlier meeting's
  * Tabled list (#5534), so a matter tabled again names it.
  */
-export const TABLED_BEFORE_MARK = '[tabled at an earlier meeting]';
+const TABLED_BEFORE_MARK = '[tabled at an earlier meeting]';
 
 /**
  * How the prompt marks an agenda item the meeting marked Tabled on the
  * agenda itself (#6478): the minutes list it under Tabled whatever the
  * draft says, so the draft only needs to know it was put off.
  */
-export const TABLED_ON_AGENDA_MARK = '[marked tabled on the agenda]';
+const TABLED_ON_AGENDA_MARK = '[marked tabled on the agenda]';
 
 /** The heading the prompt puts over the agenda's New business (#6478). */
-export const NEW_BUSINESS_HEADING =
+const NEW_BUSINESS_HEADING =
   'New business (raised at the meeting; draft these into new_business when it is asked for):';
 
 /**
@@ -249,9 +249,7 @@ export const NEW_BUSINESS_HEADING =
  * in order (the number a drafted tabled matter's agenda_item names), a
  * sub-item indented under its item, and New business under its own heading.
  */
-export function minutesAgendaLines(
-  agenda: readonly MinutesAgendaItem[],
-): string[] {
+function minutesAgendaLines(agenda: readonly MinutesAgendaItem[]): string[] {
   const lines: string[] = [];
   let inNewBusiness = false;
   agenda.forEach((item, index) => {
@@ -1550,7 +1548,7 @@ function mentions(quote: string, handle: Handle): boolean {
  * {@link MEETING_DECISION_HEADLINE_MAX_LENGTH} characters, and none when it
  * would only repeat the text.
  */
-export function decisionHeadline(
+function decisionHeadline(
   headline: string | null | undefined,
   text: string,
 ): string | null {
@@ -1569,7 +1567,7 @@ export function decisionHeadline(
  * day on or after the meeting, kept only with its line in a source (as a
  * decision is), each day and matter once, soonest first.
  */
-export function verifiedDates(
+function verifiedDates(
   drafted: readonly {
     date: string;
     text: string;
@@ -1629,7 +1627,7 @@ function clamp(value: string, max: number): string {
  * names by number, else the one with the same words. Null for a matter
  * tabled for the first time tonight.
  */
-export function tabledAgain(
+function tabledAgain(
   drafted: { agenda_item?: number },
   text: string,
   agenda: readonly MinutesAgendaItem[],

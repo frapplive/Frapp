@@ -167,7 +167,7 @@ type Item = {
  * other press opens the states beside the mark, each on its own line with
  * what it offers.
  */
-export function StatusMarkSlot() {
+function StatusMarkSlot() {
   const marks = useMarks();
   const router = useRouter();
   const accent = useAccent();

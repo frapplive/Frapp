@@ -38,7 +38,7 @@ export function readShape(): ShapeSetName {
 export const SHAPE_IN_FORCE: ShapeSetName = readShape();
 
 /** Writes this phone's copy. False when the keychain refused it. */
-export async function keepShape(set: ShapeSetName): Promise<boolean> {
+async function keepShape(set: ShapeSetName): Promise<boolean> {
   try {
     await SecureStore.setItemAsync(KEY, set);
     return true;

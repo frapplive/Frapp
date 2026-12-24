@@ -38,7 +38,7 @@ import type { PersonFace } from "./row-people";
  * the page is pushed, and comes back on the same tab when the member comes
  * back (`useReactorsSheet`).
  */
-export function ReactorsSheet({
+function ReactorsSheet({
   open,
   onClose,
   tabs,

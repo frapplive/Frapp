@@ -101,7 +101,7 @@ import {
  * p95 1.4s, 2026-12-17), and the shortest outage that counts a failure,
  * a `/health` probe's 5s timeout, is no shorter.
  */
-export const STUCK_READ_MS = 5_000;
+const STUCK_READ_MS = 5_000;
 
 /** When each query's current request went out, for `resendStuckReads`. */
 const requestSentAt = new WeakMap<Query, number>();
@@ -123,7 +123,7 @@ function trackRequestStarts(client: QueryClient): () => void {
  * `@repo/api-sdk`'s client). A read whose start was never seen (it went out
  * before the binding) counts as out long enough.
  */
-export async function resendStuckReads(client: QueryClient): Promise<void> {
+async function resendStuckReads(client: QueryClient): Promise<void> {
   const cutoff = Date.now() - STUCK_READ_MS;
   const hung = await cancelUnloadedReads(
     client,

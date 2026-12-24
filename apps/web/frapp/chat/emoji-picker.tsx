@@ -155,8 +155,3 @@ class PanelBoundary extends Component<
     );
   }
 }
-
-/** Test seam: fetch the panel afresh, as after a failure. */
-export function resetEmojiGridForTests(): void {
-  EmojiGrid = lazyGrid();
-}

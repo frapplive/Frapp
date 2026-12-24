@@ -32,7 +32,7 @@ function playerModule(): PlayerModule | null {
 }
 
 /** How long a press waits for the audio to load before saying it failed. */
-export const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
+const PLAYBACK_LOAD_TIMEOUT_MS = 15_000;
 
 /**
  * Plays a meeting's recording back from its signed link (Paul, 2026-11-17:

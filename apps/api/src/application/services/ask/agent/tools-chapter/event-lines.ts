@@ -225,7 +225,7 @@ export function eventHeadline(event: Event, context: AgentToolContext): string {
  * When the event is, in words: its times, or for a dated event its days
  * (#6098), whose stored instants are only midnight bounds and never a time.
  */
-export function eventWhenWords(event: Event, timeZone: string): string {
+function eventWhenWords(event: Event, timeZone: string): string {
   if (eventIsDated(event) && event.start_date) {
     if (eventTiming(event) === 'time_tbd') {
       return `${longDay(event.start_date, 'UTC')}, time not set yet`;

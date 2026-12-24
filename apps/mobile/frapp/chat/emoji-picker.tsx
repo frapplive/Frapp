@@ -55,9 +55,7 @@ type Line = { key: string; emojis: string[] };
 type Section = { key: string; title: string; data: Line[] };
 
 /** The sections laid out in lines of `EMOJI_COLUMNS`, for the list. */
-export function pickerLines(
-  sections: readonly EmojiPickerSection[],
-): Section[] {
+function pickerLines(sections: readonly EmojiPickerSection[]): Section[] {
   return sections.map((section) => {
     const data: Line[] = [];
     for (let i = 0; i < section.emojis.length; i += EMOJI_COLUMNS) {
@@ -83,7 +81,7 @@ const HEADER_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
  * them (each section's name, its lines, then an empty footer), so the
  * symbols along the foot can jump to a section that hasn't been drawn yet.
  */
-export function pickerLayout(sections: readonly Section[]) {
+function pickerLayout(sections: readonly Section[]) {
   const layout: { length: number; offset: number }[] = [];
   let offset = 0;
   const push = (length: number) => {

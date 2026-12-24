@@ -53,7 +53,7 @@ const LISTED: ReadonlySet<string> = new Set([...RUNS, "title"]);
  * a message offline. Every other one POSTs straight to its controller.
  * Today's web composer reads the same set.
  */
-export const SLASH_QUEUED_COMMANDS: ReadonlySet<string> = new Set([
+const SLASH_QUEUED_COMMANDS: ReadonlySet<string> = new Set([
   "poll",
   "announce",
 ]);

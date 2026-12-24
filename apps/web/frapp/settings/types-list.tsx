@@ -36,7 +36,7 @@ import { RowValue } from "./notifications-page";
 export type ListedType = { id: string; name: string };
 
 /** What a kind's list query exposes to the view. */
-export type TypesListQuery = {
+type TypesListQuery = {
   data: unknown;
   isPending: boolean;
   isError: boolean;

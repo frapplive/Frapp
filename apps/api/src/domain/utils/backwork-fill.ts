@@ -34,7 +34,7 @@ export const BACKWORK_FILL_PROMPT_VERSION = 'backwork-fill@v2';
 export const BACKWORK_FILL_MAX_CHARS = 12_000;
 
 /** Below this much text there is nothing to read: likely a scan. */
-export const BACKWORK_FILL_MIN_CHARS = 40;
+const BACKWORK_FILL_MIN_CHARS = 40;
 
 const MAX_LISTED = 300;
 const YEAR_MIN = 1950;
@@ -44,7 +44,7 @@ const YEAR_MIN = 1950;
  * the uploader sees and checks every value it sets. A course's name and the
  * tags have no column there, so the fill leaves them alone.
  */
-export const BACKWORK_FILL_KEYS = [
+const BACKWORK_FILL_KEYS = [
   'title',
   'department_code',
   'course_number',
@@ -56,7 +56,7 @@ export const BACKWORK_FILL_KEYS = [
   'document_variant',
 ] as const satisfies ReadonlyArray<keyof BackworkDraftFields>;
 
-export type BackworkFillKey = (typeof BACKWORK_FILL_KEYS)[number];
+type BackworkFillKey = (typeof BACKWORK_FILL_KEYS)[number];
 
 const text = (max: number) => z.string().max(max).nullable();
 

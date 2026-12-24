@@ -106,7 +106,7 @@ function PageMark({ name }: { name: SymbolName }) {
  * at it. It leads with its page's symbol, so a search's settings read as
  * belonging to the pages above them.
  */
-export function SettingRow({
+function SettingRow({
   entry,
   meta,
   lit,

@@ -6,10 +6,10 @@ import type { Request, Response } from 'express';
  * Below this, a response goes out as it is: gzip saves little on a few
  * hundred bytes, and the CPU is better spent elsewhere.
  */
-export const JSON_COMPRESSION_THRESHOLD_BYTES = 1024;
+const JSON_COMPRESSION_THRESHOLD_BYTES = 1024;
 
 /** Whether the response is a JSON body, by the type its handler set. */
-export function isJsonResponse(res: ServerResponse): boolean {
+function isJsonResponse(res: ServerResponse): boolean {
   const type = res.getHeader('Content-Type');
   return typeof type === 'string' && /^application\/json\b/i.test(type);
 }

@@ -16,7 +16,7 @@ import { useFrappClient } from "./use-frapp-client";
 /** `POST /v1/councils`' body (#5933). */
 export type CreateCouncilInput = components["schemas"]["CreateCouncilDto"];
 /** The new council, for the switcher. */
-export type CreatedCouncil = components["schemas"]["CreatedCouncilDto"];
+type CreatedCouncil = components["schemas"]["CreatedCouncilDto"];
 /** The active council's own profile (`GET /v1/council`). */
 export type CouncilProfile = components["schemas"]["CouncilProfileDto"];
 

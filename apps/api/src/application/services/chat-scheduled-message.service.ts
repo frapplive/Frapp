@@ -5,6 +5,7 @@ import {
   CHAT_TIMED_OUT_CODE,
   isDirectChannel,
   withoutObjectReplacement,
+  SCHEDULED_MESSAGE_MAX_AHEAD_DAYS,
 } from '@repo/validation';
 import {
   CHAT_SCHEDULED_MESSAGE_REPOSITORY,
@@ -40,8 +41,8 @@ import {
   isRefusal,
 } from '#domain/errors/domain-error';
 
-/** How far ahead a message may be scheduled. Slack's limit is 120 days too. */
-const SCHEDULE_MAX_AHEAD_MS = 120 * 24 * 60 * 60 * 1000;
+const SCHEDULE_MAX_AHEAD_MS =
+  SCHEDULED_MESSAGE_MAX_AHEAD_DAYS * 24 * 60 * 60 * 1000;
 /**
  * How far in the past a requested time may be and still count as "now": a
  * preset picked a few seconds before the request lands. Earlier is refused.
@@ -453,7 +454,7 @@ function checkSendAt(raw: string, now: number): string {
   }
   if (at > now + SCHEDULE_MAX_AHEAD_MS) {
     throw new InvalidInputError(
-      'A message can be scheduled at most 120 days ahead',
+      `A message can be scheduled at most ${SCHEDULED_MESSAGE_MAX_AHEAD_DAYS} days ahead`,
     );
   }
   return new Date(at).toISOString();

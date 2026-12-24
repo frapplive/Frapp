@@ -7,7 +7,7 @@ import type { Read } from "./routes.js";
  * How long a read is kept in the browser once no page shows it (#7665): going back to a page within that draws what it
  * last showed at once, and reads it again behind it. TanStack's own default is five minutes.
  */
-export const KEPT_MS = 30 * 60_000;
+const KEPT_MS = 30 * 60_000;
 
 /**
  * The cache every React page reads through. The last data stays on screen

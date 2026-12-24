@@ -10,7 +10,7 @@ import { WILDCARD } from '#domain/constants/permissions';
  * either never sees it.
  */
 
-export type AskToolEffect = 'read' | 'propose';
+type AskToolEffect = 'read' | 'propose';
 
 export interface AgentToolSpec {
   /** What the planning call names. `snake_case`. */

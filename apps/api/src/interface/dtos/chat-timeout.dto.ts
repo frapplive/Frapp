@@ -43,7 +43,7 @@ export class SetChatTimeoutDto {
 }
 
 /** The caller's own chat timeout (`GET /v1/chat/timeout`). */
-export class ChatTimeoutStateDto {
+class ChatTimeoutStateDto {
   @ApiProperty({
     type: String,
     format: 'date-time',
