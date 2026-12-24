@@ -752,7 +752,7 @@ export interface Database {
         Returns: ChannelPhotoAttachment[];
       };
       /**
-       * `20261224005542` (#8909) — `returns jsonb`. A chapter's events from
+       * `20261224024051` (#8909) — `returns jsonb`. A chapter's events from
        * the approved councils it joined, as one member reads them.
        */
       chapter_council_events: {
@@ -1053,7 +1053,7 @@ export interface Database {
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
       /**
-       * `20261224005542` (#8909) — `returns jsonb`. One person onto a council
+       * `20261224024051` (#8909) — `returns jsonb`. One person onto a council
        * event's sheet, once, while check-in is open.
        */
       council_event_check_in: {
@@ -1066,12 +1066,12 @@ export interface Database {
         };
         Returns: CouncilCheckInResult;
       };
-      /** `20261224005542` (#8909). What each chapter had to send, and sent. */
+      /** `20261224024051` (#8909). What each chapter had to send, and sent. */
       council_event_counts: {
         Args: { p_event_ids: string[]; p_chapter_id?: string | null };
         Returns: CouncilEventCount[];
       };
-      /** `20261224005542` (#8909) — `returns jsonb`. The sign-in sheet. */
+      /** `20261224024051` (#8909) — `returns jsonb`. The sign-in sheet. */
       council_event_sheet: {
         Args: { p_event_id: string; p_chapter_id?: string | null };
         Returns: CouncilEventPerson[];
@@ -1098,7 +1098,7 @@ export interface Database {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
       };
-      /** `20261224005542` (#8909). Who in a chapter fills each of these roles. */
+      /** `20261224024051` (#8909). Who in a chapter fills each of these roles. */
       council_role_holders: {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: CouncilRoleHolder[];
@@ -2376,7 +2376,7 @@ export interface Database {
         };
         Returns: string | null;
       };
-      /** `20261224005542` (#8909). Chooses or clears who fills a role a council asks for. */
+      /** `20261224024051` (#8909). Chooses or clears who fills a role a council asks for. */
       set_chapter_council_role: {
         Args: {
           p_chapter_id: string;
