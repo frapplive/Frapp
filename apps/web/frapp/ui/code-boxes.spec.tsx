@@ -47,6 +47,9 @@ describe("CodeBoxes", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(field()).toHaveAttribute("autocomplete", "one-time-code");
     expect(field()).toHaveAttribute("inputmode", "numeric");
+    // Never see-through altogether: iOS takes no paste into a hidden field.
+    expect(field()).toHaveClass("fr:opacity-unseen", "fr:text-transparent");
+    expect(field()).not.toHaveClass("fr:opacity-hidden");
   });
 
   it("draws a box a digit, sharing the whole width", async () => {

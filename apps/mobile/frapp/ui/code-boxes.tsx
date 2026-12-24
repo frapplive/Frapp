@@ -13,7 +13,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { color, motion, radius, size, space, text } from "../theme";
+import { color, motion, opacity, radius, size, space, text } from "../theme";
 import { useOnHouse } from "./on-house";
 import { useAccent, useUi } from "./provider";
 
@@ -133,13 +133,15 @@ export function CodeBoxes({
         keyboardType="number-pad"
         keyboardAppearance="dark"
         {...ONE_TIME_CODE_AUTOFILL}
-        maxLength={length}
         caretHidden
+        // Always after the last digit: a press on a box would put it among them.
+        selection={{ start: value.length, end: value.length }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChangeText={(typed) => {
           if (checking) return;
           const digits = codeDigits(typed, length);
+          if (digits === value) return;
           onChange(digits);
           if (digits.length === length) onComplete?.(digits);
         }}
@@ -166,7 +168,11 @@ const styles = StyleSheet.create({
     color: color.text,
     fontVariant: ["tabular-nums"],
   },
-  // Over the boxes and see-through, so a press lands in it and the
-  // keyboard's suggestion fills it; nothing of it is drawn.
-  field: { ...StyleSheet.absoluteFill, opacity: 0 },
+  // Over the boxes, and never `opacity: 0`: iOS lets nobody press or paste
+  // into a field it can't see.
+  field: {
+    ...StyleSheet.absoluteFill,
+    color: color.clear,
+    opacity: opacity.unseen,
+  },
 });

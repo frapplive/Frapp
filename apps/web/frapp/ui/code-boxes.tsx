@@ -124,7 +124,7 @@ export function CodeBoxes({
           onChange(digits);
           if (digits.length === length) onComplete?.(digits);
         }}
-        className="fr:absolute fr:inset-0 fr:size-full fr:cursor-text fr:border-0 fr:p-0 fr:text-body-large fr:opacity-hidden"
+        className="fr:absolute fr:inset-0 fr:size-full fr:cursor-text fr:border-0 fr:p-0 fr:text-body-large fr:text-transparent fr:opacity-unseen"
       />
     </div>
   );
