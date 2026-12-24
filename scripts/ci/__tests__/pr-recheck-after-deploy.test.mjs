@@ -1,5 +1,5 @@
 // scripts/ci/pr-recheck-after-deploy.mjs and the workflow that runs it. The
-// workflow runs only from `main` (workflow_run), so a PR that breaks it passes
+// workflow is dispatched on `main` alone, so a PR that breaks it passes
 // its own CI and fails silently after merge; the workflow half pins what it
 // depends on.
 
@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { makeFetchMock, quiet } from "./helpers.mjs";
-import { workflowJobs } from "./helpers/workflow-yaml.mjs";
+import { workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 import {
   DEPLOYS,
   MAX_PRS,
@@ -22,6 +22,7 @@ import {
   screenRun,
   selectPrs,
   summaryMarkdown,
+  snapshotStart,
   sweep,
 } from "../pr-recheck-after-deploy.mjs";
 
@@ -76,14 +77,14 @@ describe("screenRun", () => {
 });
 
 describe("recoveredSince", () => {
-  const stuckThenFixed = { staging: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }], production: [] };
+  const stuckThenFixed = { production: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }] };
 
   it("re-runs a run that read a stuck deploy which has recovered since", () => {
-    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: stuckThenFixed, snapshotStartedMs: SNAPSHOT }), "staging");
+    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: stuckThenFixed, snapshotStartedMs: SNAPSHOT }), "production");
   });
 
   it("leaves a run that started while every deploy was green: red for its own reason", () => {
-    const green = { staging: [{ ok: true, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }], production: [] };
+    const green = { production: [{ ok: true, finishedMs: t("09:30") }, { ok: true, finishedMs: t("11:00") }] };
     assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: green, snapshotStartedMs: SNAPSHOT }), null);
   });
 
@@ -92,15 +93,8 @@ describe("recoveredSince", () => {
   });
 
   it("waits for a recovery the snapshot doesn't hold yet", () => {
-    const late = { staging: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("12:10") }], production: [] };
+    const late = { production: [{ ok: false, finishedMs: t("09:30") }, { ok: true, finishedMs: t("12:10") }] };
     assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: late, snapshotStartedMs: SNAPSHOT }), null);
-  });
-
-  it("needs the same environment to recover: a staging deploy doesn't fix stuck production", () => {
-    const prodStuck = { staging: [{ ok: true, finishedMs: t("11:00") }], production: [{ ok: false, finishedMs: t("09:00") }] };
-    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: prodStuck, snapshotStartedMs: SNAPSHOT }), null);
-    prodStuck.production.push({ ok: true, finishedMs: t("11:30") });
-    assert.equal(recoveredSince({ startedMs: t("10:00"), timelines: prodStuck, snapshotStartedMs: SNAPSHOT }), "production");
   });
 });
 
@@ -108,7 +102,7 @@ describe("selection helpers", () => {
   it("judges a deploy by its deploy job, not the run", () => {
     const jobs = [
       { name: "deploy / deploy", conclusion: "success", completed_at: iso("11:00") },
-      { name: "prune-vercel-staging", conclusion: "failure", completed_at: iso("11:02") },
+      { name: "Update the phones", conclusion: "failure", completed_at: iso("11:02") },
     ];
     assert.deepEqual(deployOutcome(jobs, "deploy / deploy"), { ok: true, finishedMs: t("11:00") });
     assert.equal(deployOutcome([{ name: "deploy / deploy", conclusion: "skipped", completed_at: iso("11:00") }], "deploy / deploy"), null);
@@ -131,12 +125,16 @@ describe("selection helpers", () => {
   });
 });
 
-const STAGING_JOB = DEPLOYS.find((d) => d.env === "staging").job;
+const DEPLOY_JOB = DEPLOYS.find((d) => d.env === "production").job;
 
 // Routes are matched in order by method and a substring of the URL, so the
 // query strings the sweep depends on are part of each path.
-function routes({ pulls, runsBySha, stagingJobs = [], prodJobs = [], heads = {}, rerunStatus = 201 }) {
-  const deployRun = (id) => ({ id, status: "completed", conclusion: "success", created_at: iso("11:00") });
+function routes({ pulls, runsBySha, prodJobs = [], heads = {}, rerunStatus = 201 }) {
+  // The newest is the run whose snapshot fired this, its phone jobs still going.
+  const deployRun = (id) =>
+    id === 800
+      ? { id, status: "in_progress", conclusion: null, created_at: iso("11:00") }
+      : { id, status: "completed", conclusion: "failure", created_at: iso("09:00") };
   return [
     { method: "GET", path: "/pulls?state=open&base=main&", body: pulls },
     ...Object.entries(heads).map(([number, sha]) => ({
@@ -151,21 +149,20 @@ function routes({ pulls, runsBySha, stagingJobs = [], prodJobs = [], heads = {},
     })),
     {
       method: "GET",
-      path: "/actions/workflows/deploy-staging.yml/runs?branch=main&status=completed&",
-      body: { workflow_runs: stagingJobs.map((_, i) => deployRun(900 + i)) },
+      path: "/actions/workflows/deploy-production.yml/runs?branch=main&status=completed&",
+      body: { workflow_runs: prodJobs.map((_, i) => deployRun(800 + i)).filter((run) => run.status === "completed") },
     },
     {
       method: "GET",
-      path: "/actions/workflows/deploy-production.yml/runs?branch=main&status=completed&",
+      path: "/actions/workflows/deploy-production.yml/runs?branch=main&",
       body: { workflow_runs: prodJobs.map((_, i) => deployRun(800 + i)) },
     },
-    ...stagingJobs.map((jobs, i) => ({ method: "GET", path: `/actions/runs/${900 + i}/jobs`, body: { jobs } })),
     ...prodJobs.map((jobs, i) => ({ method: "GET", path: `/actions/runs/${800 + i}/jobs`, body: { jobs } })),
     { method: "POST", path: "/rerun-failed-jobs", status: rerunStatus, body: {} },
   ];
 }
 
-const job = (conclusion, hhmm) => [{ name: STAGING_JOB, conclusion, completed_at: iso(hhmm) }];
+const job = (conclusion, hhmm) => [{ name: DEPLOY_JOB, conclusion, completed_at: iso(hhmm) }];
 // Newest first, as the API lists them: fixed at 11:00, stuck at 09:30.
 const STUCK_THEN_FIXED = [job("success", "11:00"), job("failure", "09:30")];
 
@@ -180,7 +177,7 @@ describe("sweep", () => {
           bbb: [failedRun({ id: 502, head_sha: "bbb", conclusion: "success" })],
           ccc: [failedRun({ id: 503, head_sha: "ccc", run_started_at: iso("11:10") })],
         },
-        stagingJobs: STUCK_THEN_FIXED,
+        prodJobs: STUCK_THEN_FIXED,
       }),
     );
     const { results } = await sweep({ token: "t", repo: REPO, snapshotStartedMs: SNAPSHOT, fetchImpl, logger: quiet });
@@ -195,7 +192,7 @@ describe("sweep", () => {
         pulls: [pr(10, "aaa")],
         heads: { 10: "aaa" },
         runsBySha: { aaa: [failedRun({ id: 501 })] },
-        stagingJobs: [job("success", "11:00"), job("success", "09:30")],
+        prodJobs: [job("success", "11:00"), job("success", "09:30")],
       }),
     );
     await sweep({ token: "t", repo: REPO, snapshotStartedMs: SNAPSHOT, fetchImpl, logger: quiet });
@@ -216,7 +213,7 @@ describe("sweep", () => {
         pulls: [pr(10, "aaa")],
         heads: { 10: "zzz" },
         runsBySha: { aaa: [failedRun({ id: 501 })] },
-        stagingJobs: STUCK_THEN_FIXED,
+        prodJobs: STUCK_THEN_FIXED,
       }),
     );
     const { results } = await sweep({ token: "t", repo: REPO, snapshotStartedMs: SNAPSHOT, fetchImpl, logger: quiet });
@@ -230,7 +227,7 @@ describe("sweep", () => {
         pulls: [pr(10, "aaa"), pr(11, "bbb")],
         heads: { 10: "aaa", 11: "bbb" },
         runsBySha: { aaa: [failedRun({ id: 1, head_sha: "aaa" })], bbb: [failedRun({ id: 2, head_sha: "bbb" })] },
-        stagingJobs: STUCK_THEN_FIXED,
+        prodJobs: STUCK_THEN_FIXED,
         rerunStatus: 403,
       }),
     );
@@ -268,6 +265,21 @@ describe("sweep", () => {
   });
 });
 
+describe("snapshotStart", () => {
+  const start = (data, status = 200, runId = "7") =>
+    snapshotStart({ token: "t", repo: "o/r", runId, fetchImpl: async () => Response.json(data, { status }) });
+
+  it("is the run's own start, which the whole rule turns on", async () => {
+    assert.equal(await start({ run_started_at: "2026-12-24T02:00:00Z" }), Date.parse("2026-12-24T02:00:00Z"));
+  });
+
+  it("throws rather than sweep on a start it can't read", async () => {
+    await assert.rejects(start({ message: "Not Found" }, 404), /HTTP 404/);
+    await assert.rejects(start({}), /Couldn't read/);
+    await assert.rejects(start({}, 200, "../x"), /not a run id/);
+  });
+});
+
 const WORKFLOWS = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".github", "workflows");
 const WORKFLOW = join(WORKFLOWS, "pr-recheck-after-deploy.yml");
 
@@ -277,14 +289,15 @@ describe("pr-recheck-after-deploy.yml", () => {
     .split("\n")
     .filter((line) => !/^\s*#/.test(line))
     .join("\n");
-  const job = workflowJobs(WORKFLOW).find((j) => j.jobId === "recheck");
 
-  it("fires on the snapshot publish, by that workflow's exact name", () => {
-    // A renamed or mistyped name means workflow_run never fires, silently.
-    assert.match(uncommented, /workflows: \["Migration snapshot"\]\n {4}types: \[completed\]/);
-    assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /^name: Migration snapshot$/m);
-    // ...and the snapshot still follows each staging deploy.
-    assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /workflows: \["Deploy staging"/);
+  it("is started by a dispatched snapshot's last step, which hands it that run", () => {
+    assert.match(uncommented, /^on:\n {2}workflow_dispatch:\n {4}inputs:\n {6}snapshot_run:/m);
+    assert.match(uncommented, /SNAPSHOT_RUN_ID: \$\{\{ inputs\.snapshot_run \}\}/);
+    const last = workflowSteps(join(WORKFLOWS, "migration-snapshot.yml")).at(-1);
+    assert.match(last.body, /gh workflow run pr-recheck-after-deploy\.yml --repo "\$REPO" --ref main -f snapshot_run="\$GITHUB_RUN_ID"/);
+    assert.match(last.body, /if: \$\{\{ github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' \}\}/);
+    // The snapshot is already up: a failed dispatch must not make its run untrusted.
+    assert.match(last.body, /continue-on-error: true/);
   });
 
   it("names each deploy job as the jobs API does: `<caller job name> / <called job id>`", () => {
@@ -299,26 +312,6 @@ describe("pr-recheck-after-deploy.yml", () => {
       const callerName = caller.keys.get("name") ?? "deploy";
       assert.equal(name, `${callerName} / deploy`);
     }
-    assert.match(readFileSync(join(WORKFLOWS, "migration-snapshot.yml"), "utf8"), /workflows: \["Deploy staging", "Deploy production"\]/);
-  });
-
-  it("hands the script the snapshot's start, which the whole rule turns on", () => {
-    assert.match(uncommented, /SNAPSHOT_RUN_STARTED_AT: \$\{\{ github\.event\.workflow_run\.run_started_at \}\}/);
-  });
-
-  it("gives a completion it will skip a group of its own, so it can't cancel a running sweep", () => {
-    const group = /^ {2}group: (.+)$/m.exec(uncommented)?.[1] ?? "";
-    assert.match(group, /github\.event\.workflow_run\.conclusion == 'success' && github\.event\.workflow_run\.event == 'workflow_run'/);
-    assert.match(group, /format\('pr-recheck-after-deploy-skip-\{0\}', github\.run_id\)/);
-  });
-
-  it("acts only on a successful, deploy-driven publish in this repo", () => {
-    assert.ok(job, "no recheck job");
-    const cond = job.if.replace(/\s+/g, " ");
-    assert.match(cond, /github\.event\.workflow_run\.conclusion == 'success'/);
-    assert.match(cond, /github\.event\.workflow_run\.event == 'workflow_run'/);
-    assert.match(cond, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
-    assert.doesNotMatch(cond, /\|\|/);
   });
 
   it("holds only what a re-run needs: no App token, no environment, no other secret", () => {

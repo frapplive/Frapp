@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { formatClockShort } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
+import { minutesOpeningWebHref } from "@repo/hooks/resources-minutes";
 import {
   minutesEditorHead,
   minutesSaveLine,
@@ -61,7 +62,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { errorToast, toast } from "../ui/toast";
-import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { useLeaveWarning, useUnsavedGuard } from "../ui/unsaved-guard";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { S } from "../ui/symbol";
 import { LinkMeeting } from "./link-meeting";
@@ -101,6 +102,12 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
     (from?.through === WEB_ADDRESS_PARAMS.events.meeting && ready?.isDraft);
   const elsewhere =
     from && ledHere && from.path !== PLACE_PATHS.calendar ? from : null;
+  // A chat only chapter's draft reads on its event's page, or its own.
+  const opens = editor.status === "readOnly" ? editor.opens : null;
+  const readsAt = opens ? minutesOpeningWebHref(opens) : null;
+  useEffect(() => {
+    if (readsAt) router.replace(readsAt);
+  }, [router, readsAt]);
   const parent = eventId
     ? eventWebHref(eventId)
     : ready && !ready.isDraft
@@ -113,7 +120,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   // else's save refused it.
   const atRisk = !!ready && ready.dirty && (!ready.isDraft || ready.stale);
   const guard = useUnsavedGuard({ changed: atRisk });
-  useMinutesLeaveWarning(!!ready?.dirty);
+  useLeaveWarning(!!ready?.dirty);
 
   useMinutesFailureToast(ready?.failure ?? null);
 
@@ -204,19 +211,6 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
       {minutesMenu.dialogs}
     </Pane>
   );
-}
-
-/**
- * Typing not yet stored makes closing the tab ask first: here, and on the
- * event page that holds a draft under its tabs (3B7).
- */
-export function useMinutesLeaveWarning(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 }
 
 /**

@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
+  useChatOnly,
   useActivityStanding,
   useMemberDisplayNames,
   usePermissionList,
@@ -69,7 +70,8 @@ export function HoursTab({
   const study = useMyStudyPage({ tell });
   const log = useLogHoursSheet();
   // Filing an entry is `service:log`, as the legacy log screens gate it.
-  const mayLog = can("service:log", usePermissionList());
+  const chatOnly = useChatOnly();
+  const mayLog = can("service:log", usePermissionList()) && !chatOnly;
   useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);

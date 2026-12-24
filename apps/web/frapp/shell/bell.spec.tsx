@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTIFICATIONS_WORDS } from "@repo/validation";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 
 type Row = {
   id: string;
@@ -282,9 +283,9 @@ describe("the bell", () => {
   });
 
   it("reads a notice with nowhere to go, staying open, and draws no door once it is read (#6672)", async () => {
-    const billing = { target: { screen: "billing" } };
+    const unknown = { target: { screen: "not_built_yet" } };
     state.rows = [
-      { ...row("1", null), title: "Payment received", data: billing },
+      { ...row("1", null), title: "Payment received", data: unknown },
     ];
     const onNavigate = vi.fn();
     const user = userEvent.setup();
@@ -307,7 +308,7 @@ describe("the bell", () => {
     // press doesn't drop focus to the page.
     let rerenderOpen = () => {};
     state.rows = [
-      { ...row("1", null), title: "Payment received", data: billing },
+      { ...row("1", null), title: "Payment received", data: unknown },
     ];
     const kept = render(<Bell onNavigate={vi.fn()} />);
     rerenderOpen = () => kept.rerender(<Bell onNavigate={vi.fn()} />);
@@ -320,7 +321,7 @@ describe("the bell", () => {
     press.focus();
     await user.keyboard("{Enter}");
     state.rows = [
-      { ...row("1", now), title: "Payment received", data: billing },
+      { ...row("1", now), title: "Payment received", data: unknown },
     ];
     rerenderOpen();
     expect(
@@ -332,13 +333,36 @@ describe("the bell", () => {
     kept.unmount();
 
     state.rows = [
-      { ...row("1", now), title: "Payment received", data: billing },
+      { ...row("1", now), title: "Payment received", data: unknown },
     ];
     const opened = await openBell();
     expect(
       within(opened.panel).queryByRole("button", { name: /Payment received/ }),
     ).toBeNull();
     expect(opened.panel).toHaveTextContent("Payment received");
+  });
+
+  it("opens Plan and billing from a billing notice (#8877)", async () => {
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Card declined",
+        data: { target: { screen: "billing" } },
+      },
+    ];
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    render(<Bell onNavigate={onNavigate} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+    await user.click(
+      within(panel).getByRole("button", { name: /Card declined/ }),
+    );
+    expect(onNavigate).toHaveBeenCalledWith(
+      settingsPagePath(settingsPageById("billing")),
+    );
   });
 
   it("draws a notice's symbol from the shared table, on a round tile (#6672)", async () => {

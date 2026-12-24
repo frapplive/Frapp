@@ -19,9 +19,15 @@ export function landingThenPath(path: string): string {
   return `${HOME_PATH}?${LANDING_THEN_PARAM}=${encodeURIComponent(path)}`;
 }
 
+/** The one address that lands on `path` with the tabs under it (`landInApp`). */
+export function landingPath(path?: string | null): string {
+  if (!path) return HOME_PATH;
+  return isTabPath(path) ? path : landingThenPath(path);
+}
+
 /**
  * Into the app from outside its stack (joining, founding, Welcome back, a
- * check-in link kept across sign-in), at `path`, with the tabs under the
+ * link kept across sign-in), at `path`, with the tabs under the
  * page so Back returns to them rather than out of Frapp.
  *
  * Chat home goes in first, carrying the page; the Chat tab pushes it once it
@@ -33,9 +39,7 @@ export function landingThenPath(path: string): string {
  * Chat home.
  */
 export function landInApp(router: LandingRouter, path?: string | null): void {
-  if (!path) router.replace(HOME_PATH);
-  else if (isTabPath(path)) router.replace(path);
-  else router.replace(landingThenPath(path));
+  router.replace(landingPath(path));
 }
 
 /**

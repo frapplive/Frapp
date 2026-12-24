@@ -957,7 +957,7 @@ export class MeetingDraftDto {
     type: MeetingContentPatchDto,
     nullable: true,
     description:
-      'The drafted sections, only while `ready`: the minutes changed while the draft was written, so the officer chooses to use it.',
+      'The drafted sections, only while `ready`. A finished draft no longer waits there: it goes into the minutes by itself, under what is there.',
   })
   content: MeetingContentPatchDto | null;
   @ApiProperty({ type: MeetingDraftReviewDto })

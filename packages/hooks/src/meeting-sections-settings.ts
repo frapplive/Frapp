@@ -3,13 +3,13 @@
 import {
   ALWAYS_MEETING_SECTIONS,
   LOCKED_WORDS,
-  MEETING_SECTION_HINTS,
   MEETING_SECTIONS,
   MEETING_SECTIONS_COPY,
   can,
   normalizeMeetingSections,
   type MeetingSectionKey,
 } from "@repo/validation";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { useMeetingTemplate, useSetMeetingTemplate } from "./use-meetings";
 import { useMyPermissions } from "./use-user";
@@ -34,7 +34,6 @@ export const MEETING_SECTIONS_WORDS = {
 export type MeetingSectionRow = {
   key: MeetingSectionKey;
   label: string;
-  hint: string;
   always: boolean;
   on: boolean;
 };
@@ -74,7 +73,9 @@ export function useMeetingSectionsSettings({
   tell: Tell;
 }) {
   const granted = useMyPermissions().data?.permissions;
-  const access = meetingSectionsAccess(granted as string[] | undefined);
+  const chatOnly = useChatOnly();
+  const granting = meetingSectionsAccess(granted as string[] | undefined);
+  const access = { ...granting, manages: granting.manages && !chatOnly };
   const query = useMeetingTemplate({ enabled: enabled && access.reads });
   const set = useSetMeetingTemplate();
   const shown = query.data
@@ -83,7 +84,6 @@ export function useMeetingSectionsSettings({
   const rows: MeetingSectionRow[] = MEETING_SECTIONS.map((section) => ({
     key: section.key,
     label: section.label,
-    hint: MEETING_SECTION_HINTS[section.key],
     always: ALWAYS_MEETING_SECTIONS.includes(section.key),
     on: shown?.has(section.key) ?? false,
   }));

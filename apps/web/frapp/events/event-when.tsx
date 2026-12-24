@@ -8,6 +8,7 @@ import {
   withEventFormStart,
   withEventFormTiming,
   type EventFormDraft,
+  type EventFormTimes,
 } from "@repo/chat-core/event-form";
 import type { EventTiming } from "@repo/validation";
 import { DateField } from "../ui/date-field";
@@ -20,6 +21,34 @@ const TIMING_OPTIONS: readonly { value: EventTiming; label: string }[] = [
   { value: "all_day", label: EVENT_FORM_LABELS.allDay },
   { value: "time_tbd", label: EVENT_FORM_LABELS.timeTbd },
 ];
+
+/** When it starts and ends, on a chapter's event and a council's alike. */
+export function EventTimes<Draft extends EventFormTimes>({
+  draft,
+  update,
+}: {
+  draft: Draft;
+  update: (change: (held: Draft) => Draft) => void;
+}) {
+  return (
+    <>
+      <TimeField
+        label={EVENT_FORM_LABELS.starts}
+        value={draft.startTime || null}
+        onChange={(time) => update((held) => withEventFormStart(held, time))}
+      />
+      <span className="fr:text-label fr:text-text-muted">
+        {EVENT_FORM_LABELS.to}
+      </span>
+      <TimeField
+        label={EVENT_FORM_LABELS.ends}
+        value={draft.endTime || null}
+        anchor={draft.startTime || undefined}
+        onChange={(time) => update((held) => withEventFormEnd(held, time))}
+      />
+    </>
+  );
+}
 
 /**
  * An event's When: its day, then its times (or an all-day event's last
@@ -59,22 +88,7 @@ export function EventWhenControls({
           />
         </>
       ) : (
-        <>
-          <TimeField
-            label={EVENT_FORM_LABELS.starts}
-            value={draft.startTime || null}
-            onChange={(time) => update(withEventFormStart(draft, time))}
-          />
-          <span className="fr:text-label fr:text-text-muted">
-            {EVENT_FORM_LABELS.to}
-          </span>
-          <TimeField
-            label={EVENT_FORM_LABELS.ends}
-            value={draft.endTime || null}
-            anchor={draft.startTime || undefined}
-            onChange={(time) => update(withEventFormEnd(draft, time))}
-          />
-        </>
+        <EventTimes draft={draft} update={(change) => update(change(draft))} />
       )}
       <Picker<EventTiming>
         label={EVENT_FORM_LABELS.timing}

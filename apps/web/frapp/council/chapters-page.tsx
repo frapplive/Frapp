@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 import {
   chapterListingLine,
   chapterSettingsPages,
-  councilChaptersEmpty,
   councilChapterStanding,
   councilChaptersView,
   councilMemberSteps,
@@ -147,8 +146,6 @@ export function ChaptersPage() {
     });
   }
 
-  const nothing = councilChaptersEmpty(sets, canManage);
-
   // A member's menu, by the shared steps (`councilMemberSteps`), as the
   // phone's. While its step runs the entries stay, held, so the "..." keeps
   // its place and the focus.
@@ -236,9 +233,7 @@ export function ChaptersPage() {
             count={sets.members.length > 0 ? sets.members.length : undefined}
           />
           {sets.members.length === 0 ? (
-            <EmptyLine>
-              {COPY.empty}.{nothing && canManage ? ` ${COPY.emptyBody}` : null}
-            </EmptyLine>
+            <EmptyLine>{COPY.empty}</EmptyLine>
           ) : (
             <Group>
               {sets.members.map((row) => (
@@ -315,7 +310,6 @@ export function ChaptersPage() {
         open={asking !== null}
         onOpenChange={(open) => !open && steps.dismiss()}
         title={asking ? asking.words.title(asking.row.chapter.name) : ""}
-        line={asking?.words.line}
         actions={
           <>
             <Button onClick={steps.dismiss}>{CONTROL_WORDS.cancel}</Button>

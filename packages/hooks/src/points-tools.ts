@@ -24,6 +24,7 @@ import {
   type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { isRecord, num, records, str } from "./narrow";
 import {
@@ -89,10 +90,7 @@ export const POINTS_LEDGER_WORDS = {
   flagged: "Flagged",
   none: (words: PointWords) => `No ${words.points} have been recorded yet.`,
   noneMatch: "No transactions match these filters.",
-  noneFlagged: (threshold: number | null, words: PointWords) =>
-    threshold === null
-      ? "Nothing flagged."
-      : `Nothing flagged. Single adjustments of ${pointsCountOf(threshold, words)} or more land here.`,
+  noneFlagged: "Nothing flagged.",
   noneOlder: "No older transactions.",
   clearFilters: "Clear filters",
   newer: "Newer",
@@ -271,21 +269,17 @@ export const LEDGER_SHOW_OPTIONS: readonly FilterOption<LedgerShow>[] = [
 
 /**
  * What an empty page says: past the last full page, nothing older; with
- * Flagged only, the line that flags; with a filter on, that nothing matches;
+ * Flagged only, nothing flagged; with a filter on, that nothing matches;
  * else that nothing has been recorded.
  */
 export function ledgerEmptyLine(
   filters: LedgerFilters,
   pagedBack: boolean,
-  threshold: number | null,
   words: PointWords,
 ): { line: string; clears: boolean } {
   if (pagedBack) return { line: POINTS_LEDGER_WORDS.noneOlder, clears: false };
   if (filters.show === "FLAGGED") {
-    return {
-      line: POINTS_LEDGER_WORDS.noneFlagged(threshold, words),
-      clears: false,
-    };
+    return { line: POINTS_LEDGER_WORDS.noneFlagged, clears: false };
   }
   if (filters.category === "ALL" && filters.member === "ALL") {
     return { line: POINTS_LEDGER_WORDS.none(words), clears: false };
@@ -332,7 +326,6 @@ export function usePointsLedger(options?: { member?: string | null }) {
     [rows, nameFor, words],
   );
   const olderCursor = olderLedgerCursor(rows);
-  const threshold = config.isSuccess ? policy.anomaly_threshold : null;
   const set = (patch: Partial<LedgerFilters>) => {
     setFilters((current) => ({ ...current, ...patch }));
     setPaging({ before: undefined, history: [] });
@@ -356,12 +349,7 @@ export function usePointsLedger(options?: { member?: string | null }) {
           words,
         )
       : null,
-    empty: ledgerEmptyLine(
-      filters,
-      paging.history.length > 0,
-      threshold,
-      words,
-    ),
+    empty: ledgerEmptyLine(filters, paging.history.length > 0, words),
     canGoNewer: paging.history.length > 0,
     canGoOlder: olderCursor !== undefined,
     newer: () =>
@@ -557,8 +545,6 @@ export const SERVICE_HISTORY_WORDS = {
   title: "Service history",
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
-  /** Over the list: pending entries are reviewed under Waiting for review. */
-  line: "Every member's approved and not approved hours. Hours waiting for approval are under Waiting for review.",
   failed: "Couldn't load the chapter's service hours.",
   loading: "Loading the service history",
   member: "Member",
@@ -753,7 +739,6 @@ export const SERVICE_REVIEW_WORDS = {
   title: "Waiting for review",
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
-  line: "Hours members logged that wait for an approver. Approving awards the chapter's rate for them.",
   failed: "Couldn't load the hours waiting for review.",
   none: "Nothing is waiting for review.",
   approve: "Approve",
@@ -766,8 +751,7 @@ export const SERVICE_REVIEW_WORDS = {
     "Couldn't approve the entry. Only a pending entry someone else logged can be approved.",
   rejectTitle: (description: string) =>
     `Reject "${description || "this entry"}"?`,
-  rejectLine:
-    "The member is notified, and the hours are not credited. They can submit the entry again.",
+  rejectLine: "The member is told, and can submit it again.",
   commentLabel: "Comment for the member",
   commentPlaceholder: "Optional. Why was this rejected?",
   rejectCommit: "Reject entry",
@@ -853,6 +837,7 @@ export function useServiceReviewQueue({
   tell: Tell;
 }) {
   const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
+  const chatOnly = useChatOnly();
   const viewerId = useViewerUserId();
   // Only the waiting ones, filtered by the API: the chapter's whole history
   // isn't read to count a few.
@@ -872,6 +857,8 @@ export function useServiceReviewQueue({
   );
   return {
     canReview,
+    /** Approve and Reject: not while the chapter is chat only (#8877). */
+    canDecide: canReview && !chatOnly,
     query,
     /** The read and the viewer are both in: the list can be drawn. */
     ready: query.data !== undefined && !!viewerId,

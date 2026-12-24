@@ -146,6 +146,8 @@ export type ShellAccess = {
   kind?: TenantKind;
   /** A council's recruitment model, once read. Unread counts as running one. */
   recruitmentModel?: RecruitmentModel | null;
+  /** The chapter isn't paying: everything outside chat is read only (#8877). */
+  chatOnly?: boolean;
 };
 
 /**
@@ -189,7 +191,7 @@ export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
     case "messages":
       return true;
     case "calendar":
-      // A council has no events: every calendar read is a chapter route.
+      // A council's Calendar is its own page (`hasCouncilCalendar`).
       return !council && on("events");
     case "resources":
       // Documents, with minutes filed inside, or Backwork for those who
@@ -229,6 +231,23 @@ export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
  */
 export function hasCouncilChapters(access: ShellAccess): boolean {
   return access.kind === "council" && can("members:view", access.permissions);
+}
+
+/**
+ * Whether a council's Calendar (#8909) is drawn and read: its own events, not
+ * a chapter's `calendar` place. Everyone in the council reads it
+ * (`members:view`, which `GET /v1/council/events` checks).
+ */
+export function hasCouncilCalendar(access: ShellAccess): boolean {
+  return access.kind === "council" && can("members:view", access.permissions);
+}
+
+/** Who makes a council's events, opens check-in and reads the names. */
+export function canManageCouncilCalendar(access: ShellAccess): boolean {
+  return (
+    hasCouncilCalendar(access) &&
+    can("council:calendar_manage", access.permissions)
+  );
 }
 
 /**

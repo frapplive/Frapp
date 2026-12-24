@@ -11,7 +11,10 @@
  */
 import { CHAPTER_STILL_OPENING_CODE } from "./api-error-codes";
 import { askPostRefusalCopy } from "./ask-post";
-import { ARCHIVED_CHANNEL_REFUSAL } from "./chat-archive";
+import {
+  ARCHIVED_CHANNEL_LINE,
+  ARCHIVED_CHANNEL_REFUSAL,
+} from "./chat-archive";
 import { AUDIT_LOG_READ_ONLY_REFUSAL } from "./chat-audit-log";
 import {
   MODULE_DISABLED_CODE,
@@ -152,9 +155,8 @@ export function copyForErrorCode(code: string | null): string | null {
     return "Turn on Frapp Intelligence in Settings to use this.";
   }
   if (code === "ai.chapter_off") {
-    // Every switch starts on (#5294), so it is off only by the president's
-    // choice; "has this turned off" holds for a chapter set before that too.
-    return "Your chapter's president has this turned off.";
+    // The president's choice, or the chapter isn't paying (#8877).
+    return "Frapp Intelligence is off for your chapter.";
   }
   if (code === "ai.consent.stale_sheet") {
     return "Frapp Intelligence changed since you opened this. Look again, then answer.";
@@ -311,7 +313,7 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
     "The audit log is read-only. Only Frapp posts there, its entries stay, and nothing in it can be flagged or pinned.",
   // An archived group DM (#348, #5388, `ChannelAccessService`): a post, a
   // thread reply, a card's answer or its Close from the member still reading.
-  [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_REFUSAL,
+  [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_LINE,
   // A card over its length bound (`ChatSendService.sendMessage`). Every app's
   // builder stays well under it, so this reaches a member only from a card
   // built some other way.

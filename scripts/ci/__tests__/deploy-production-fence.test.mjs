@@ -1204,17 +1204,16 @@ describe("SHA validation runs before the production environment (run 34234768094
   });
 
   it("every production job refuses a re-run nobody approved, and every approve job checks somebody was asked", () => {
-    const context = (attempt, approved, environment) => ({
+    const context = (attempt, approved) => ({
       github: { run_attempt: attempt },
-      inputs: { environment },
-      needs: { approve: { outputs: { attempt: approved } }, plan: { outputs: { publish: environment } } },
+      needs: { approve: { outputs: { attempt: approved } } },
     });
-    for (const [file, jobId, staging] of [
+    for (const [file, jobId] of [
       ["app-review-seed.yml", "seed"],
       ["deploy-production.yml", "app-review-seed"],
       ["deploy-production.yml", "desktop"],
-      ["desktop-release.yml", "point", true],
-      ["desktop-release.yml", "publish", true],
+      ["desktop-release.yml", "point"],
+      ["desktop-release.yml", "publish"],
       ["promote.yml", "desktop"],
       ["roll-back.yml", "api"],
     ]) {
@@ -1224,9 +1223,7 @@ describe("SHA validation runs before the production environment (run 34234768094
       assert.equal(first.name, "Refuse a re-run the owner didn't approve", `${file} ${jobId}`);
       assert.match(first.body, /\n\s+exit 1\s*$/);
       const refuses = (...args) => evaluate(first.if, context(...args));
-      assert.deepEqual([refuses("1", "1", "production"), refuses("2", "1", "production"), refuses("2", "2", "production")], [false, true, false], `${file} ${jobId}`);
-      // Staging's approve is skipped, so it has no attempt, and its retry stays allowed.
-      if (staging) assert.equal(refuses("2", "", "staging"), false, `${file} ${jobId}`);
+      assert.deepEqual([refuses("1", "1"), refuses("2", "1"), refuses("2", "2")], [false, true, false], `${file} ${jobId}`);
 
       const approve = workflowJobs(path).find((job) => job.jobId === "approve");
       assert.equal(approve.keys.get("outputs").get("attempt"), "${{ github.run_attempt }}", file);
@@ -1236,25 +1233,22 @@ describe("SHA validation runs before the production environment (run 34234768094
     }
   });
 
-  it("a desktop release reaches Frapp only with the click, and one lost signing job doesn't hold the rest back", () => {
+  it("a desktop release by hand reaches Frapp only with the click, and only when every OS signed", () => {
     const job = (id) => workflowJobs(join(REPO_ROOT, ".github", "workflows", "desktop-release.yml")).find((j) => j.jobId === id).if;
-    const publish = ({ to, approve = "skipped", sign = "success", event = "workflow_dispatch", cancelled = false }) =>
-      evaluate(job("publish"), {
-        cancelled, github: { event_name: event },
-        needs: { plan: { outputs: { publish: to } }, approve: { result: approve }, sign: { result: sign } },
-      });
-    assert.equal(publish({ to: "production", approve: "success" }), true);
-    for (const approve of ["failure", "skipped", "cancelled"]) assert.equal(publish({ to: "production", approve }), false, approve);
-    for (const sign of ["failure", "cancelled", "abandoned"]) {
-      assert.equal(publish({ to: "staging", event: "workflow_run", sign }), true, sign);
-      assert.equal(publish({ to: "production", approve: "success", sign }), false, sign);
+    const publish = ({ approve = "success", sign = "success", event = "workflow_dispatch", cancelled = false }) =>
+      evaluate(job("publish"), { cancelled, github: { event_name: event }, needs: { approve: { result: approve }, sign: { result: sign } } });
+    assert.equal(publish({}), true);
+    for (const result of ["failure", "skipped", "cancelled", "abandoned"]) {
+      assert.equal(publish({ approve: result }), false, `approve ${result}`);
+      assert.equal(publish({ sign: result }), false, `sign ${result}`);
     }
-    assert.equal(publish({ to: "staging", event: "workflow_run", sign: "skipped" }), false);
-    assert.equal(publish({ to: "staging", event: "workflow_run", cancelled: true }), false);
+    // An automatic run signs and keeps; it never publishes.
+    assert.equal(publish({ event: "workflow_run" }), false);
+    assert.equal(publish({ cancelled: true }), false);
 
-    const point = (environment, approve) =>
-      evaluate(job("point"), { cancelled: false, github: { ref: "refs/heads/main" }, inputs: { action: "point", environment }, needs: { approve: { result: approve } } });
-    assert.deepEqual([point("production", "success"), point("production", "failure"), point("production", "skipped"), point("staging", "skipped")], [true, false, false, true]);
+    const point = (approve) =>
+      evaluate(job("point"), { cancelled: false, github: { ref: "refs/heads/main" }, inputs: { action: "point" }, needs: { approve: { result: approve } } });
+    assert.deepEqual([point("success"), point("failure"), point("skipped")], [true, false, false]);
   });
 
   it("the desktop app follows a live full deploy only", () => {
@@ -1326,7 +1320,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     const config = ALERT_CONFIGS["deploy-production"];
     assert.equal(config.workflowFile, ".github/workflows/deploy-production.yml");
     assert.equal(config.workflowLabel, workflowKeys(CALLER).get("name"));
-    assert.equal(config.workflowLabel, "Deploy production", "migration-snapshot.yml triggers on this name");
+    assert.equal(config.workflowLabel, "Deploy production");
     assert.equal(config.gateJob, null, "validate failing costs nothing and must never alert");
     assert.deepEqual(config.deployJobs, ["deploy"]);
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");

@@ -785,13 +785,18 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 2,
     entries: [MEMBER_TEXT],
   },
-  'application/services/billing.service.ts': {
-    calls: 4,
+  'application/services/billing-reminder.service.ts': {
+    calls: 1,
     entries: [
       {
         status: 'no-foreign-content',
-        why: 'Subscription status to the president. No member-written text.',
+        why: "What is coming on the chapter's plan, to its officers. No member-written text.",
       },
+    ],
+  },
+  'application/services/billing.service.ts': {
+    calls: 1,
+    entries: [
       // The hand-off to `FinancialInvoiceService.notifyStripePaymentFailure`,
       // whose body quotes the invoice title.
       MEMBER_TEXT,

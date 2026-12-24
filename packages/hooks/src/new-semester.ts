@@ -113,10 +113,9 @@ export function useNewSemester({
     form,
     confirming,
     setConfirming,
-    /** The confirm's line: the name, its days, the day after, the promotion. */
+    /** The confirm's line: the name, the day after, the promotion. */
     confirmLine: COPY.confirmBody(
       form.name,
-      SEMESTER_PAGE_WORDS.range(form.start, form.end),
       nextDay ? formatDay(nextDay) : null,
       promote,
     ),

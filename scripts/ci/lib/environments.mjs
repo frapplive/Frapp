@@ -27,6 +27,13 @@ const CONFIG_PATH = fileURLToPath(new URL("../../../.github/environments.json", 
 export const ENVIRONMENTS = ["staging", "production"];
 
 /**
+ * The environments a deploy migrates, whose applied migrations the gates read.
+ * Staging is in the config only until its database is deleted (#7643): nothing
+ * deploys to it, so what it holds says nothing about a new migration.
+ */
+export const MIGRATED_ENVIRONMENTS = ["production"];
+
+/**
  * The same shape the Supabase Management API and the CLI both accept. Matching
  * `run-migration.mjs`'s historical pattern exactly, so tightening the fence
  * cannot start rejecting a ref that used to be accepted.

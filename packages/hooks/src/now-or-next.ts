@@ -13,8 +13,20 @@ import {
   eventTimingFieldsOf,
 } from "@repo/validation";
 import { readsState, type ReadsState } from "./first-try";
+import {
+  nextVisit,
+  visitNowWords,
+  visitsOnNow,
+  visitUpNextLine,
+  type CouncilVisit,
+  type VisitCouncil,
+} from "./council-visits";
 import { records } from "./narrow";
-import { formatEventTime, selectNextEvent } from "./up-next";
+import { formatEventTime, selectNextEvent, type UpNextEvent } from "./up-next";
+import {
+  useCouncilVisits,
+  useManagesCouncilVisits,
+} from "./use-council-visits";
 import { useEvents } from "./use-events";
 import { eventsOnNow, useEventsNow, type EventNow } from "./use-events-now";
 import { useKeptShell, useWhileOut } from "./kept-shell";
@@ -30,16 +42,31 @@ export interface NowRow {
   rest: string | null;
   /** `rest` in web's narrower sidebar, where the mark's time would be cut. */
   narrowRest: string | null;
+  /** Whose it is, for a council's event (#8909); `null` for the chapter's. */
+  council: VisitCouncil | null;
+}
+
+/** An event ahead: "Tomorrow 5:00 PM · Chapter house". */
+export interface NextRow {
+  eventId: string;
+  title: string;
+  meta: string;
+  council: VisitCouncil | null;
 }
 
 /**
  * The first section over the channel list, on both apps (#8304): Now while
- * something is on, a row for each event, else Up next with the one event
- * ahead, else nothing.
+ * something is on, a row for each event, else Up next with the chapter's next
+ * event and its council's, soonest first, else nothing.
  */
 export type NowOrNext =
-  | { kind: "now"; rows: NowRow[] }
-  | { kind: "next"; eventId: string; title: string; meta: string };
+  { kind: "now"; rows: NowRow[] } | { kind: "next"; rows: NextRow[] };
+
+/** The council's events, and whether the viewer picks who goes to them. */
+export interface VisitsAhead {
+  visits: readonly CouncilVisit[] | undefined;
+  manages: boolean;
+}
 
 function clock(instant: string): string {
   const at = parseInstant(instant);
@@ -60,6 +87,7 @@ export function nowRow(event: EventNow): NowRow {
         )
       : place,
     narrowRest: marked ? CHANNELS_HOME_WORDS.checkedIn(null) : place,
+    council: null,
   };
 }
 
@@ -68,11 +96,46 @@ export function nowOrNext(
   onNow: readonly EventNow[] | undefined,
   events: unknown,
   now: Date,
+  { visits, manages }: VisitsAhead = { visits: undefined, manages: false },
 ): NowOrNext | null {
-  const on = eventsOnNow(onNow, now.getTime());
-  if (on.length > 0) return { kind: "now", rows: on.map(nowRow) };
+  const on = [
+    ...eventsOnNow(onNow, now.getTime()).map(nowRow),
+    ...visitsOnNow(visits, now, manages).map((visit) => ({
+      eventId: visit.id,
+      title: visit.name,
+      ...visitNowWords(visit, clock),
+      council: visit.council,
+    })),
+  ];
+  if (on.length > 0) return { kind: "now", rows: on };
+  const ahead: { at: number; row: NextRow }[] = [];
   const next = selectNextEvent(events, now);
-  if (!next) return null;
+  if (next) {
+    ahead.push({
+      at: parseInstant(next.start_time)?.getTime() ?? 0,
+      row: nextRow(next, now),
+    });
+  }
+  const visit = nextVisit(visits, now, manages);
+  if (visit) {
+    ahead.push({
+      at: Date.parse(visit.starts_at),
+      row: {
+        eventId: visit.id,
+        title: visit.name,
+        meta: visitUpNextLine(visit, now),
+        council: visit.council,
+      },
+    });
+  }
+  if (ahead.length === 0) return null;
+  return {
+    kind: "next",
+    rows: ahead.sort((a, b) => a.at - b.at).map((entry) => entry.row),
+  };
+}
+
+function nextRow(next: UpNextEvent, now: Date): NextRow {
   // A dated event by its day ("Tomorrow · All day"), never a midnight.
   const when = formatEventWhenOr(
     next,
@@ -80,10 +143,10 @@ export function nowOrNext(
     (shape) => formatEventRelativeWhen(shape, now),
   );
   return {
-    kind: "next",
     eventId: next.id,
     title: next.name,
     meta: [when, next.location].filter(Boolean).join(" · "),
+    council: null,
   };
 }
 
@@ -93,6 +156,7 @@ export function useNowOrNextState({
 }: { enabled?: boolean } = {}): ReadsState {
   const onNow = useEventsNow({ enabled });
   const events = useEvents({ enabled });
+  // The council's events join when they land: they never hold the place.
   return enabled ? readsState([onNow, events]) : "in";
 }
 
@@ -121,6 +185,8 @@ export function useNowOrNext({
 }: { enabled?: boolean } = {}): NowOrNext | null {
   const onNow = useEventsNow({ enabled });
   const eventsQuery = useEvents({ enabled });
+  const { data: visits } = useCouncilVisits({ enabled });
+  const manages = useManagesCouncilVisits({ enabled });
   const keptEvents = useKeptShell()?.events;
   const drawable = useWhileOut(eventsQuery, keptEvents);
   const events = eventsQuery.data ?? drawable;
@@ -131,9 +197,10 @@ export function useNowOrNext({
   const answered = onNow.data !== undefined || onNow.isError;
   return useMemo(() => {
     if (!enabled) return null;
-    if (answered) return nowOrNext(onNow.data, events, now);
+    if (answered)
+      return nowOrNext(onNow.data, events, now, { visits, manages });
     return drawsAhead && Array.isArray(events) && !anyOnNow(events, now)
       ? nowOrNext([], events, now)
       : null;
-  }, [enabled, answered, onNow.data, events, drawsAhead, now]);
+  }, [enabled, answered, onNow.data, events, drawsAhead, now, visits, manages]);
 }

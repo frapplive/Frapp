@@ -12,6 +12,7 @@ import {
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
+  toastLine,
   type FindTimeAnswer,
 } from "@repo/validation";
 import { isCardClosed, isCardOrganizer } from "./card-closing";
@@ -617,8 +618,7 @@ export function canAnswerFindTime(
 // ── Scheduling ──────────────────────────────────────────────────────────
 
 export const CLOSE_FIND_TIME_CONFIRM_TITLE = "Close Find a time?";
-export const CLOSE_FIND_TIME_CONFIRM_BODY =
-  "No one can answer or change their answers after it closes, and it can't be reopened. You can still schedule a time.";
+export const CLOSE_FIND_TIME_CONFIRM_BODY = "It can't be reopened.";
 export const CLOSE_FIND_TIME_CONFIRM_LABEL = "Close";
 /**
  * Close's row in a message's menu (#7590): the card's name goes with it
@@ -637,6 +637,10 @@ export function scheduleFindTimeSpoken(optionLabel: string): string {
 export const FIND_TIME_LINK_FAILED_TITLE = "Couldn't link the event";
 export function findTimeNotLinkedLine(name: string): string {
   return `${name} is on the calendar, but Find a time couldn't link to it.`;
+}
+/** The toast for an event made whose id was lost: it stands unlinked. */
+export function findTimeNotLinkedToast(name: string): string {
+  return toastLine(FIND_TIME_LINK_FAILED_TITLE, findTimeNotLinkedLine(name));
 }
 
 /**

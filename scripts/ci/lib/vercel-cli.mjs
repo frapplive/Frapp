@@ -48,7 +48,7 @@
 // database under a half-updated production with no tag naming what was live:
 // exactly the split run 33275321347 produced. So `deploy-production.yml` now
 // builds BOTH bundles before anything is applied and uploads them after Render
-// is healthy, and `deploy-staging.yml` does the same since #2803. That needs
+// is healthy. That needs
 // the two halves to be callable separately, with the built output surviving in
 // between — hence `buildVercelProject`, `deployPrebuiltVercelProject`, and the
 // `stashDir` they hand off through, which both require.

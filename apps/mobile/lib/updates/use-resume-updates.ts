@@ -3,7 +3,7 @@ import { AppState, Linking } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
 import * as Updates from "expo-updates";
-import { isMeetingRecorderBusy } from "@/lib/minutes/recorder/session";
+import { isMeetingRecorderBusy } from "@repo/hooks/recorder-session";
 import { addNotificationResponseListener } from "@/lib/notifications/push";
 import {
   checkAndFetchUpdate,

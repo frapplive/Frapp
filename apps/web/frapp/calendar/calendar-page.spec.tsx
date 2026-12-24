@@ -46,6 +46,7 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   permissions: ["members:view", "events:create"] as string[],
   hold: null as string | null,
+  chatOnly: false,
   scrolled: [] as (string | null)[],
   tasks: [] as Record<string, unknown>[],
   open: [] as Record<string, unknown>[],
@@ -84,8 +85,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/events",
   useSearchParams: () => state.params,
 }));
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => (state.chatOnly ? "Read only" : null),
+}));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+  usePaidWriteHold: () => ({
+    hold: state.hold,
+    loading: false,
+    chatOnly: state.chatOnly,
+  }),
 }));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -312,6 +320,7 @@ beforeEach(() => {
   state.push.mockReset();
   state.permissions = ["members:view", "events:create"];
   state.hold = null;
+  state.chatOnly = false;
   state.scrolled = [];
   state.tasks = [];
   state.updateTask.mockReset();
@@ -626,6 +635,14 @@ describe("states", () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "New event" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=1");
+  });
+
+  it("takes New event away in a chat only chapter, and says Read only (#8877)", () => {
+    state.hold = "Read only";
+    state.chatOnly = true;
+    draw();
+    expect(screen.queryByRole("button", { name: "New event" })).toBeNull();
+    expect(screen.getByText("Read only")).toBeInTheDocument();
   });
 
   it("draws no New event for a member who can't make one", () => {

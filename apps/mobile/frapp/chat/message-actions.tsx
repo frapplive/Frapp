@@ -52,7 +52,6 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import type { ForwardDestination } from "@repo/hooks/forward-destinations";
 import type {
-  BlockTarget,
   ModerationTarget,
   MuteTarget,
 } from "@repo/hooks/moderation-forms";
@@ -266,7 +265,7 @@ export function useMessageActions(input: MessageActionsInput): {
   const [flagging, setFlagging] = useState<string | null>(null);
   const [timingOut, setTimingOut] = useState<ModerationTarget | null>(null);
   const [muting, setMuting] = useState<MuteTarget | null>(null);
-  const [blocking, setBlocking] = useState<BlockTarget | null>(null);
+  const [blocking, setBlocking] = useState<ModerationTarget | null>(null);
   // The GIF star, where GIFs are set up (#5772).
   const { available: gifsOn, provider: gifProvider } = useGifAvailability();
   const gifs = useMemo(
@@ -350,10 +349,10 @@ export function useMessageActions(input: MessageActionsInput): {
     if (!actions.canOpen) return [];
     // The rules web's menu reads too (`@repo/chat-core/message-extras`).
     const name = nameFor ? resolveAuthorName(acting, nameFor) : null;
-    const target = senderTarget(acting, name, isMember ?? (() => null));
+    const target = senderTarget(acting, name);
     const starrable = starrableGif(acting, blockState, viewerId, gifs);
     const starred = starrable ? isStarred(starrable.id) : false;
-    // Web's rule (`use-conversation-menu.tsx`): its organizer, on a card still open.
+    // Web's rule (`use-message-menu.tsx`): its organizer, on a card still open.
     const closable = closeCard
       ? closableCardKind(acting, viewerId, new Date().getTime(), canManage)
       : null;

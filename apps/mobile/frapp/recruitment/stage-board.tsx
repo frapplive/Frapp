@@ -126,8 +126,8 @@ export function StageBoard({
                 <LinkButton
                   label={vote.label}
                   track="Bid vote: open from the board"
-                  disabled={vote.disabled}
-                  hint={vote.why ?? undefined}
+                  disabled={vote.disabled && vote.why === null}
+                  unmet={vote.why}
                   onPress={vote.open}
                 />
               ) : undefined

@@ -169,26 +169,21 @@ describe("the removal confirmation", () => {
       "Remove the message from Harper Lane?",
     );
     expect(chatReportCopy.removeConfirm.description("go away")).toMatch(
-      /^It reads “go away”\. This removes this one message for everyone/,
+      /^It reads “go away”\. This removes the message for everyone/,
     );
   });
 
   it("drops the quote when there is no text to quote", () => {
     expect(chatReportCopy.removeConfirm.description(null)).toMatch(
-      /^This removes this one message for everyone/,
+      /^This removes the message for everyone/,
     );
   });
 
-  it("tells the officer the sender will notice, and may identify the reporter in a DM", () => {
-    // The trade-off accepted with report-scoped removal (#2311, option 1):
-    // a 1:1 DM has one other reader, so removing a message there can reveal
-    // who reported it. Said before the officer commits, not after.
+  it("says it can't be undone", () => {
     for (const content of ["go away", null]) {
-      const description = chatReportCopy.removeConfirm.description(content);
-      expect(description).toContain(
-        "The sender will see this message was removed. In a direct message they may be able to tell who reported it.",
+      expect(chatReportCopy.removeConfirm.description(content)).toMatch(
+        /This can't be undone\.$/,
       );
-      expect(description).toMatch(/This cannot be undone\.$/);
     }
   });
 });

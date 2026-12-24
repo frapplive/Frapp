@@ -58,7 +58,7 @@ import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { placedOffset, placeInSeen, useHeldInView } from "./held-in-view";
-import type { JumpLanding, JumpNotice } from "./message-jump";
+import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
 import { ShowFromTopProvider } from "./show-from-top";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";

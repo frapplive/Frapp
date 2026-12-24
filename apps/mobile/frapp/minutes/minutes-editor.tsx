@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -52,6 +52,8 @@ import {
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { asRoute } from "@/lib/href";
+import { minutesOpeningRoute } from "../resources/open-file";
 import { loneEntry } from "../events/event-menu";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { LinkMeeting } from "./link-meeting";
@@ -76,7 +78,14 @@ import { MinutesProperties } from "./minutes-readers";
  * Pushed at `/minutes?id=<id>` (`minutesPath`).
  */
 export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
+  const router = useRouter();
   const read = useMinutesEditor(meetingId);
+  // A chat only chapter's draft reads on its event's page, or its own.
+  const opens = read.status === "readOnly" ? read.opens : null;
+  const readsAt = opens ? minutesOpeningRoute(opens) : null;
+  useEffect(() => {
+    if (readsAt) router.replace(asRoute(readsAt));
+  }, [router, readsAt]);
   if (read.status === "ready") return <Editor editor={read} />;
   return (
     <Screen header={<Header lead="back" />}>
@@ -172,6 +181,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     eventId: null,
     eventName: editor.meeting.event_name,
     draftId: here ? editor.meeting.id : null,
+    draftingShown: false,
     // Its notes are on this page, under the head: nothing leads to them.
     notesShown: () => true,
     onViewNotes: () => undefined,

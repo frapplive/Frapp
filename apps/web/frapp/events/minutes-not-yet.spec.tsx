@@ -196,6 +196,30 @@ describe("a meeting with no posted minutes", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  // A card opened while the recording was sent was taken away mid-sentence
+  // when its draft landed (#8011).
+  it("has nothing to start while a recording is on its way, and is back if it isn't", () => {
+    const start = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    } as const;
+    const { rerender, container } = show(start);
+    expect(screen.getByRole("textbox")).toBeTruthy();
+    rerender(<MinutesNotYet event={EVENT} recordingComing />);
+    expect(container.textContent).toBe("");
+    // Its draft is said here, as any draft is.
+    state.notYet = { status: "drafting", meetingId: "m1" };
+    rerender(<MinutesNotYet event={EVENT} recordingComing />);
+    expect(
+      screen.getAllByText(MEETING_RECORDER_COPY.status.drafting).length,
+    ).toBeGreaterThan(0);
+    state.notYet = start;
+    rerender(<MinutesNotYet event={EVENT} />);
+    expect(screen.getByRole("textbox")).toBeTruthy();
+  });
+
   it("opens the member's own draft from its row", async () => {
     show({ status: "draft", meetingId: "m1" });
     expect(screen.getByText("Draft")).toBeTruthy();
@@ -352,11 +376,11 @@ describe("the start card", () => {
     );
   });
 
-  it("says where a recording the phone made stands, and why it failed (#8045)", () => {
+  it("says why a recording couldn't be written out, and leaves where it stands to the page's status row (#8045)", () => {
     state.card = card({ meetingId: "m1" });
     state.recording = { status: "transcribing" };
     const { unmount } = showOpened(start);
-    expect(screen.getByText(/Drafting minutes/)).toBeTruthy();
+    expect(screen.queryByText(/Drafting minutes/)).toBeNull();
     unmount();
     state.recording = {
       status: "failed",
@@ -364,6 +388,24 @@ describe("the start card", () => {
     };
     showOpened(start);
     expect(screen.getByText("The audio couldn't be read.")).toBeTruthy();
+  });
+
+  it("records from the start card, handing over the minutes it starts, where the window can (#8011)", async () => {
+    const recording = card();
+    state.card = recording;
+    showOpened(start);
+    const name = MINUTES_NOT_YET_COPY.record;
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    cleanup();
+    const onRecord = vi.fn();
+    state.notYet = start;
+    render(<MinutesNotYet event={EVENT} onRecord={onRecord} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: MINUTES_NOT_YET_COPY.takeNotes }),
+    );
+    await userEvent.click(screen.getByRole("button", { name }));
+    expect(recording.byHand).toHaveBeenCalledTimes(1);
+    expect(await onRecord.mock.calls[0]?.[0]).toBe("m9");
   });
 
   it("refuses a file it can't read as a transcript, and drafts nothing", async () => {

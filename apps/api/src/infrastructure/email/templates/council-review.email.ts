@@ -37,6 +37,7 @@ export function councilWaitingEmail(
       ),
     ],
     [WORDS.schoolEmail, review.started_by_email],
+    [WORDS.addsDomain, review.adds_domain],
     [WORDS.toCheck, review.reference],
     [WORDS.sentSince, review.proof],
     [WORDS.chapters, String(review.chapters_on_frapp)],

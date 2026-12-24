@@ -4,8 +4,8 @@
 // else gets it at Promote (`desktop-publish.mjs promote`, #7341).
 //
 // The signed builds come from Desktop release's automatic runs, which sign a
-// production build of every new wrapper alongside Frapp Staging's and keep it
-// as an artifact (plan-desktop-release.mjs). This step only publishes one, and only
+// build of every new wrapper on main and keep it as an artifact
+// (plan-desktop-release.mjs). This step only publishes one, and only
 // after the deploy job succeeded, so the desktop app never moves ahead of a production
 // that didn't ship:
 //
@@ -22,9 +22,8 @@
 // The job names the `production` environment, which is what lets it write
 // production's bucket.
 //
-// No signed build of the wrapper has two meanings. While a run that signs one is
-// still going (Desktop release, or the Deploy staging it follows), the build is
-// only late: the OS keeps the version it has, with a warning, and the next Deploy
+// No signed build of the wrapper has two meanings. While a Desktop release
+// is still going, the build is only late: the OS keeps the version it has, with a warning, and the next Deploy
 // production publishes it. A production deploy soon after a merge always races the
 // signing, and a Mac can take an hour to come (2026-12-22). `late=true` goes to
 // GITHUB_OUTPUT, so the alert job neither raises an alert nor closes one. With no
@@ -63,31 +62,21 @@ export async function outdated({ gcloud, bucket, fingerprint }) {
 }
 
 /**
- * The workflows whose unfinished runs can still sign a wrapper: Deploy staging, and the Desktop release that
- * follows it. In that order, so a deploy that ends between the two reads is seen as its release.
- */
-const SIGNING_WORKFLOWS = ["deploy-staging.yml", "desktop-release.yml"];
-
-/**
- * The page of an unfinished automatic run on `main` that signs production builds, or will start the run
- * that does; null when there is none. A run by hand signs only what it was asked for, so it doesn't count.
- * It may sign a newer commit's wrapper; that is still the build the next Deploy production publishes.
- * A page of 100, because a re-run keeps its place in the list: by its first start, days back.
+ * The page of an unfinished automatic Desktop release on `main`; null when there is none. A run by hand
+ * signs only what it was asked for, so it doesn't count. It may sign a newer commit's wrapper; that is
+ * still the build the next Deploy production publishes. A page of 100, because a re-run keeps its place
+ * in the list: by its first start, days back.
  */
 export async function signingUnderWay({ repo, token, fetchImpl = fetch, retryOptions }) {
-  for (const workflow of SIGNING_WORKFLOWS) {
-    const { ok, status, data } = await ghRequest({
-      token,
-      fetchImpl,
-      path: `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=workflow_run&per_page=100`,
-      retry: true,
-      retryOptions,
-    });
-    if (!ok || !Array.isArray(data?.workflow_runs)) throw new Error(`GitHub answered ${status} for ${workflow}'s runs`);
-    const run = data.workflow_runs.find((r) => r.status !== "completed");
-    if (run) return run.html_url;
-  }
-  return null;
+  const { ok, status, data } = await ghRequest({
+    token,
+    fetchImpl,
+    path: `/repos/${repo}/actions/workflows/desktop-release.yml/runs?branch=main&event=workflow_run&per_page=100`,
+    retry: true,
+    retryOptions,
+  });
+  if (!ok || !Array.isArray(data?.workflow_runs)) throw new Error(`GitHub answered ${status} for Desktop release's runs`);
+  return data.workflow_runs.find((r) => r.status !== "completed")?.html_url ?? null;
 }
 
 /** The commit count a version was built at: its patch (plan-desktop-release.mjs `versionFor`). */
@@ -163,7 +152,7 @@ export async function ship({
         }
         failed = true;
         log(
-          `::error::${missing} Nothing running will sign it. The next staging deploy does, or sooner, re-run the failed jobs of the last ` +
+          `::error::${missing} Nothing running will sign it. The next merge does, or sooner, re-run the failed jobs of the last ` +
             `Desktop release that failed; the next Deploy production then publishes it. To release ${sha} by hand now: ` +
             `frapp-internal/releases/desktop-by-hand.mdx.`,
         );
@@ -174,9 +163,17 @@ export async function ship({
       await fetchArtifact({ artifact, repo, dir, token });
       const result = await publish({ bucket, dir, platforms: os, channels: ["beta"], gcloud, log });
       if (result.skipped.length > 0) {
+        // The wrapper came back after another one: plan-desktop-release.mjs has it signed again, higher.
+        const old = `The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}.`;
+        const signing = await underWay({ repo, token, fetchImpl });
+        if (signing) {
+          log(`::warning::${old} A newer one is still coming: ${signing} hasn't finished. The next Deploy production publishes what it signs.`);
+          output("late=true");
+          continue;
+        }
         failed = true;
         log(
-          `::error::The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}. ` +
+          `::error::${old} Nothing running will sign a newer one. ` +
             `Release ${sha} by hand (frapp-internal/releases/desktop-by-hand.mdx).`,
         );
         continue;

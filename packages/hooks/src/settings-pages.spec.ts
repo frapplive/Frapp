@@ -9,6 +9,7 @@ import {
   settingsOnPage,
   settingsPageBySlug,
   settingsPageItem,
+  settingsPageLocks,
   settingsPageView,
   isSettingsPageBuilt,
   isSettingsPath,
@@ -381,6 +382,26 @@ describe("settings only the new Settings has (#6531)", () => {
 // #7573: Paul couldn't tell "Chat" under User from "Chat" under Chapter, nor
 // the two Frapp Intelligence rows, and the Chapter group's clusters were
 // split by bare rules.
+describe("a chat only chapter's pages (#8877)", () => {
+  it("opens on Read only wherever the settings are outside chat", () => {
+    expect(
+      SETTINGS_PAGES.filter((page) => settingsPageLocks(page.id)).map(
+        (page) => page.id,
+      ),
+    ).toEqual([
+      "chapter-profile",
+      "semester",
+      "calendar",
+      "points-and-hours",
+      "meetings",
+      "resources",
+      "recruitment",
+    ]);
+    expect(settingsPageLocks("members", "fields")).toBe(true);
+    expect(settingsPageLocks("members", "classes")).toBe(true);
+  });
+});
+
 describe("the list's names", () => {
   it("gives no two pages the same title", () => {
     const titles = SETTINGS_PAGES.map((page) => page.title);

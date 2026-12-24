@@ -75,7 +75,7 @@ vi.mock("@sentry/react-native", () => ({
 vi.mock("@tanstack/react-query", () => ({
   onlineManager: { isOnline: () => state.online },
 }));
-vi.mock("@/lib/minutes/recorder/session", () => ({
+vi.mock("@repo/hooks/recorder-session", () => ({
   isMeetingRecorderBusy: () => state.busy,
 }));
 

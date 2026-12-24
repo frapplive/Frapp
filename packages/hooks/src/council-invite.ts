@@ -24,7 +24,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  */
 export function useCouncilInvite(notify: (notice: Notice) => void): {
   /** The invite being answered, with its words; null while none is. */
-  asking: { title: string; line: string } | null;
+  asking: { title: string; line?: string } | null;
   open: (row: NeedsYouCouncilRow) => void;
   close: () => void;
   answer: (answer: "accepted" | "declined") => void;

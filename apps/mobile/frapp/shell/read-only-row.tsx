@@ -1,0 +1,22 @@
+import { useReadOnlyNotice } from "@repo/hooks";
+import { color } from "../theme";
+import { Group, Row } from "../ui/row";
+import { Symbol } from "../ui/symbol";
+
+/**
+ * The row at the top of a screen a chat only chapter can read and not change
+ * (#8877; `useReadOnlyNotice`), as web's. Every other chapter draws nothing.
+ */
+export function ReadOnlyRow() {
+  const notice = useReadOnlyNotice();
+  if (!notice) return null;
+  return (
+    <Group>
+      <Row
+        lead={<Symbol name="lock" tint={color.textMuted} />}
+        title={notice.title}
+        meta={notice.meta}
+      />
+    </Group>
+  );
+}

@@ -135,7 +135,7 @@ export const MEETING_RECORDING_FAILURE_COPY: Readonly<
   Record<MeetingRecordingFailure, string>
 > = {
   chapter_off:
-    "Meeting notes are turned off for your chapter. The president can turn them on in Chapter settings.",
+    "Meeting notes are off for your chapter. The recording was deleted. You can type your notes instead.",
   consent_required: "Turn on Frapp Intelligence to transcribe the recording.",
   spend_limit:
     "Your chapter has reached its AI limit for now. The recording was deleted. You can type your notes instead.",
@@ -268,6 +268,27 @@ export const MEETING_RECORDER_FORMAT = {
 /** The name the recording carries to the server and shows on the web. */
 export const MEETING_RECORDER_FILE_NAME = "Recorded in Frapp.aac";
 
+/**
+ * What a browser's recorder is asked for (#8011), the first it can make: Opus
+ * in WebM, else MPEG-4 with whichever sound it puts in one (Chrome's is Opus,
+ * Safari's should be AAC). Both are written in pieces, at the phone's bitrate.
+ * Chrome's were decoded and sent through the server, a cut-off one included;
+ * no Safari or Firefox has made one yet. The name follows the type, as
+ * `MEETING_RECORDER_FILE_NAME` does.
+ */
+export const BROWSER_RECORDER_FORMATS = [
+  {
+    recorderType: "audio/webm;codecs=opus",
+    mimeType: "audio/webm",
+    fileName: "Recorded in Frapp.webm",
+  },
+  {
+    recorderType: "audio/mp4",
+    mimeType: "audio/mp4",
+    fileName: "Recorded in Frapp.m4a",
+  },
+] as const;
+
 /** About how large a recording of this length is. */
 export function meetingRecorderBytes(seconds: number): number {
   return Math.ceil(
@@ -323,137 +344,164 @@ function sizeLabel(bytes: number): string {
 }
 
 /**
- * Every line the phone's recorder says. One row on the minutes screen holds
- * them, so each fits in three lines of caption.
+ * Every line the recorder says, for the device it says them on. One row on
+ * the minutes screen holds them, so each fits in three lines of caption.
  */
-export const MEETING_RECORDER_COPY = {
-  record: "Record",
-  offer:
-    "Set the phone on the table and record. Frapp writes it out as your notes.",
-  checking: "Getting the microphone ready",
-  recording: "Recording",
-  recordingHint:
-    "Frapp keeps recording with the screen locked. Stop when the meeting ends.",
-  paused: "Paused",
-  pausedHint: "Nothing is being recorded until you carry on.",
-  interruptedHint:
-    "A call or another app took the microphone, so nothing is being recorded until you carry on.",
-  stalledHint: "The microphone hasn't started. Stop, then record again.",
-  stop: "Stop",
-  /** The round controls' names, said by a screen reader. */
-  pauseControl: "Pause recording",
-  resumeControl: "Carry on recording",
-  stopControl: "Stop recording",
-  savingTitle: "Saving",
-  uploadingTitle: "Uploading",
-  transcribingTitle: "Transcribing",
-  readyTitle: "Transcript ready",
-  /**
-   * The new look's one status row after a recording stops (#8045; Paul,
-   * 2026-12-15, "as drawn"): a symbol and one line, in place of the four steps
-   * the old look drew, with a second line only where the officer would otherwise wait.
-   */
-  status: {
-    sending: (percent: number | null) =>
-      percent === null ? "Sending recording" : `Sending recording ${percent}%`,
-    drafting: "Drafting minutes",
-    draftingNote: "You'll be notified when they're ready",
-    offline: "Waiting for a connection · Saved on this phone",
-  },
-  /**
-   * The phone's own notice when the microphone is taken while Frapp is not
-   * on screen (#8045). Local: it never leaves the phone.
-   */
-  pausedNoticeTitle: "Recording paused",
-  pausedNoticeBody: (eventName: string) =>
-    `Open Frapp to keep recording ${eventName.trim() || "your meeting"}.`,
-  transcriptRow: (seconds: number) =>
-    `Transcript, ${recordingLengthInWords(seconds)}`,
-  stopTitle: "Stop recording?",
-  stopBody: "The recording is uploaded and written out as your notes.",
-  /**
-   * Recording where it can't be written out (#5289): the audio stays on
-   * this phone to listen back to.
-   */
-  offerOnPhone: `Writing out recordings isn't on for your chapter yet. The audio stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days so you can listen back; it isn't sent anywhere.`,
-  stopBodyOnPhone: `The recording stays on this phone for ${MEETING_RECORDER_KEEP_DAYS} days.`,
-  /** `until` in milliseconds: the day a kept recording leaves the phone. */
-  onPhoneUntil: (until: number) =>
-    `On this phone until ${new Date(until).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}.`,
-  writeOut: "Write it out",
-  /** Post on minutes whose recording is kept on this phone (#5289). */
-  postOnPhoneTitle: "Post the minutes?",
-  postOnPhoneBody:
-    "The recording kept on this phone is deleted when the minutes are posted.",
-  postOnPhoneConfirm: "Post",
-  saving: "Saving the recording",
-  uploading: (sentBytes: number, totalBytes: number) =>
-    `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}.`,
-  upload: "Upload",
-  tryAgain: "Try again",
-  cancel: "Cancel",
-  delete: "Delete",
-  deleteTitle: "Delete the recording?",
-  deleteBody:
-    "It is removed from this phone and nothing is transcribed. This can't be undone.",
-  kept: (seconds: number) =>
-    `A recording of ${recordingLengthInWords(seconds)} is on this phone, not yet uploaded.`,
-  recovered: (seconds: number) =>
-    `Frapp closed while it was recording. About ${recordingLengthInWords(seconds)} was kept on this phone.`,
-  uploadFailed:
-    "The connection dropped and the upload didn't finish. The recording is safe on this phone.",
-  uploadRefused: "The upload was refused. The recording is safe on this phone.",
-  maxReached: (maxSeconds: number) =>
-    `Recording stopped at ${recordingLengthInWords(maxSeconds)}, the longest Frapp takes.`,
-  storageStopped:
-    "This phone ran out of space, so recording stopped. What was recorded is kept.",
-  stoppedOutside:
-    "Recording was stopped from outside Frapp. What was recorded is kept.",
-  tooShort: `That recording is shorter than ${MIN_MEETING_RECORDING_SECONDS} seconds, so there is nothing to transcribe.`,
+const recorderCopy = (on: {
+  /** What holds the recording, after "this": "phone", "device". */
+  device: string;
+  /** What someone does to a button there. */
+  press: "Tap" | "Press";
+  /** The microphone was refused: where it is allowed. */
+  microphoneDenied: string;
+}) =>
+  ({
+    record: "Record",
+    offer: `Set the ${on.device} on the table and record. Frapp writes it out as your notes.`,
+    checking: "Getting the microphone ready",
+    recording: "Recording",
+    recordingHint:
+      "Frapp keeps recording with the screen locked. Stop when the meeting ends.",
+    paused: "Paused",
+    pausedHint: "Nothing is being recorded until you carry on.",
+    interruptedHint:
+      "A call or another app took the microphone, so nothing is being recorded until you carry on.",
+    stalledHint: "The microphone hasn't started. Stop, then record again.",
+    stop: "Stop",
+    /** The round controls' names, said by a screen reader. */
+    pauseControl: "Pause recording",
+    resumeControl: "Carry on recording",
+    stopControl: "Stop recording",
+    savingTitle: "Saving",
+    uploadingTitle: "Uploading",
+    transcribingTitle: "Transcribing",
+    readyTitle: "Transcript ready",
+    /**
+     * The new look's one status row after a recording stops (#8045; Paul,
+     * 2026-12-15, "as drawn"): a symbol and one line, in place of the four steps
+     * the old look drew, with a second line only where the officer would otherwise wait.
+     */
+    status: {
+      sending: (percent: number | null) =>
+        percent === null
+          ? "Sending recording"
+          : `Sending recording ${percent}%`,
+      drafting: "Drafting minutes",
+      draftingNote: "You'll be notified when they're ready",
+      offline: `Waiting for a connection · Saved on this ${on.device}`,
+    },
+    /**
+     * The phone's own notice when the microphone is taken while Frapp is not
+     * on screen (#8045). Local: it never leaves the phone.
+     */
+    pausedNoticeTitle: "Recording paused",
+    pausedNoticeBody: (eventName: string) =>
+      `Open Frapp to keep recording ${eventName.trim() || "your meeting"}.`,
+    transcriptRow: (seconds: number) =>
+      `Transcript, ${recordingLengthInWords(seconds)}`,
+    stopTitle: "Stop recording?",
+    stopBody: "The recording is uploaded and written out as your notes.",
+    /**
+     * Recording where it can't be written out (#5289): the audio stays on
+     * this phone to listen back to.
+     */
+    offerOnPhone: `Writing out recordings isn't on for your chapter yet. The audio stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days so you can listen back; it isn't sent anywhere.`,
+    stopBodyOnPhone: `The recording stays on this ${on.device} for ${MEETING_RECORDER_KEEP_DAYS} days.`,
+    /** `until` in milliseconds: the day a kept recording leaves the phone. */
+    onPhoneUntil: (until: number) =>
+      `On this ${on.device} until ${new Date(until).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}.`,
+    writeOut: "Write it out",
+    /** Post on minutes whose recording is kept on this phone (#5289). */
+    postOnPhoneTitle: "Post the minutes?",
+    postOnPhoneConfirm: "Post",
+    saving: "Saving the recording",
+    uploading: (sentBytes: number, totalBytes: number) =>
+      `Uploading the recording: ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}% of ${sizeLabel(totalBytes)}.`,
+    upload: "Upload",
+    tryAgain: "Try again",
+    cancel: "Cancel",
+    delete: "Delete",
+    deleteTitle: "Delete the recording?",
+    deleteBody: `It is removed from this ${on.device} and nothing is transcribed. This can't be undone.`,
+    kept: (seconds: number) =>
+      `A recording of ${recordingLengthInWords(seconds)} is on this ${on.device}, not yet uploaded.`,
+    recovered: (seconds: number) =>
+      `Frapp closed while it was recording. ${seconds < 60 ? "Less than a minute" : `About ${recordingLengthInWords(seconds)}`} was kept on this ${on.device}.`,
+    uploadFailed: `The connection dropped and the upload didn't finish. The recording is safe on this ${on.device}.`,
+    uploadRefused: `The upload was refused. The recording is safe on this ${on.device}.`,
+    maxReached: (maxSeconds: number) =>
+      `Recording stopped at ${recordingLengthInWords(maxSeconds)}, the longest Frapp takes.`,
+    storageStopped: `This ${on.device} ran out of space, so recording stopped. What was recorded is kept.`,
+    stoppedOutside:
+      "Recording was stopped from outside Frapp. What was recorded is kept.",
+    tooShort: `That recording is shorter than ${MIN_MEETING_RECORDING_SECONDS} seconds, so there is nothing to transcribe.`,
+    microphoneDenied: on.microphoneDenied,
+    notificationsDenied:
+      "Android keeps a recording going with the screen off only while Frapp shows a notification. Allow notifications in Settings, then record.",
+    openSettings: "Open Settings",
+    lowStorage: (neededBytes: number) =>
+      `This ${on.device} needs about ${sizeLabel(neededBytes)} free to record a meeting. Free some space, then record.`,
+    /** Said on the web only (#8011): every phone has one. */
+    noMicrophone: "No microphone was found. Connect one, then record.",
+    startFailed:
+      "The recording couldn't start. Close other apps using the microphone and try again.",
+    startHung: `The microphone didn't open. ${on.press} Record to try again.`,
+    lost: `The recording could no longer be found on this ${on.device}.`,
+    elsewhere: (eventName: string) =>
+      `This ${on.device} holds a recording of ${eventName}. Finish that one first.`,
+    openElsewhere: "Open it",
+    otherDevice:
+      "A recording is being uploaded from another device. It shows here once it arrives.",
+    transcribing: (seconds: number) =>
+      `Transcribing ${recordingLengthInWords(seconds)} of audio. This takes a few minutes, and you can leave.`,
+    stopTranscribing: "Stop transcribing",
+    stopTranscribingTitle: "Stop transcribing?",
+    stopTranscribingBody: "The recording is removed. Nothing is written out.",
+    ready: (seconds: number) =>
+      `From ${recordingLengthInWords(seconds)} of audio. Speakers are numbered, not named. The audio is deleted when the minutes are posted.`,
+    /** The play control's names, said by a screen reader. */
+    playAudio: "Play the recording",
+    pauseAudio: "Pause the recording",
+    scrubAudio: "Position in the recording",
+    audioGone: "The recording can't be played right now.",
+    /** The bar shown on every other screen while the phone records. */
+    bar: (eventName: string) => `Recording ${eventName}`,
+    barPaused: (eventName: string) => `Recording paused: ${eventName}`,
+    barUploading: (sentBytes: number, totalBytes: number) =>
+      `Uploading ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}%`,
+    barUploadingFull: (eventName: string) =>
+      `Uploading the recording of ${eventName}.`,
+    barKept: "Recording not uploaded",
+    barKeptFull: (eventName: string) =>
+      `The recording of ${eventName} is on this ${on.device} and hasn't been uploaded.`,
+    /** A recording kept on this phone on purpose (#5289). */
+    barOnPhone: `Recording on this ${on.device}`,
+    barOnPhoneFull: (eventName: string) =>
+      `The recording of ${eventName} is kept on this ${on.device}. Delete it or post its minutes to record another meeting.`,
+    barHint: "Opens the minutes this recording is for.",
+  }) as const;
+
+/** What the phone's recorder says. */
+export const MEETING_RECORDER_COPY = recorderCopy({
+  device: "phone",
+  press: "Tap",
   microphoneDenied:
     "Frapp can't use the microphone. Allow it in Settings, then record.",
-  notificationsDenied:
-    "Android keeps a recording going with the screen off only while Frapp shows a notification. Allow notifications in Settings, then record.",
-  openSettings: "Open Settings",
-  lowStorage: (neededBytes: number) =>
-    `This phone needs about ${sizeLabel(neededBytes)} free to record a meeting. Free some space, then record.`,
-  startFailed:
-    "The recording couldn't start. Close other apps using the microphone and try again.",
-  startHung: "The microphone didn't open. Tap Record to try again.",
-  lost: "The recording could no longer be found on this phone.",
-  elsewhere: (eventName: string) =>
-    `This phone holds a recording of ${eventName}. Finish that one first.`,
-  openElsewhere: "Open it",
-  otherDevice:
-    "A recording is being uploaded from another device. It shows here once it arrives.",
-  transcribing: (seconds: number) =>
-    `Transcribing ${recordingLengthInWords(seconds)} of audio. This takes a few minutes, and you can leave.`,
-  stopTranscribing: "Cancel",
-  stopTranscribingTitle: "Stop transcribing?",
-  stopTranscribingBody: "The recording is removed. Nothing is written out.",
-  ready: (seconds: number) =>
-    `From ${recordingLengthInWords(seconds)} of audio. Speakers are numbered, not named. The audio is deleted when the minutes are posted.`,
-  /** The play control's names, said by a screen reader. */
-  playAudio: "Play the recording",
-  pauseAudio: "Pause the recording",
-  scrubAudio: "Position in the recording",
-  audioGone: "The recording can't be played right now.",
-  /** The bar shown on every other screen while the phone records. */
-  bar: (eventName: string) => `Recording ${eventName}`,
-  barPaused: (eventName: string) => `Recording paused: ${eventName}`,
-  barUploading: (sentBytes: number, totalBytes: number) =>
-    `Uploading ${totalBytes > 0 ? Math.floor((sentBytes / totalBytes) * 100) : 0}%`,
-  barUploadingFull: (eventName: string) =>
-    `Uploading the recording of ${eventName}.`,
-  barKept: "Recording not uploaded",
-  barKeptFull: (eventName: string) =>
-    `The recording of ${eventName} is on this phone and hasn't been uploaded.`,
-  /** A recording kept on this phone on purpose (#5289). */
-  barOnPhone: "Recording on this phone",
-  barOnPhoneFull: (eventName: string) =>
-    `The recording of ${eventName} is kept on this phone. Delete it or post its minutes to record another meeting.`,
-  barHint: "Opens the minutes this recording is for.",
-} as const;
+});
+
+export type MeetingRecorderCopy = typeof MEETING_RECORDER_COPY;
+
+/**
+ * What it says in a browser or the desktop app (#8011), which may be on a
+ * laptop, a tablet or a phone, and where a site can't open the setting that
+ * allows the microphone.
+ */
+export const WEB_MEETING_RECORDER_COPY: MeetingRecorderCopy = recorderCopy({
+  device: "device",
+  press: "Press",
+  microphoneDenied:
+    "Frapp can't use the microphone. Allow it in your browser, then record.",
+});
 
 /** One turn of a transcript, as phone and web draw it: speaker leading. */
 export interface TranscriptTurn {

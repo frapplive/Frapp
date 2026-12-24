@@ -5,7 +5,12 @@ import type { components } from "@repo/api-sdk";
 import { formatChangedDay } from "@repo/formatting";
 import { CONTROL_WORDS, can } from "@repo/validation";
 import type { FileKind } from "./document-library";
-import { fileMenu, type ResourceViewer } from "./resource-menu";
+import { useChatOnly } from "./chapter-gates";
+import {
+  fileMenu,
+  mayUploadDocuments,
+  type ResourceViewer,
+} from "./resource-menu";
 import {
   buildResourceIndex,
   FILE_KIND_WORD,
@@ -84,12 +89,9 @@ export const RESOURCES_WORDS = {
   /** A folder named in the address that this member doesn't have. */
   noSuchFolder: "This folder isn't here, or you can't see it",
   backToDocuments: "Back to Documents",
-  /** Board R4Empty, for an officer. */
   noDocuments: "No documents yet",
-  dayOneOfficer: "Each folder carries its own list of who can see and edit it.",
   /** Board R4Phones3, for a member: nothing is offered. */
-  dayOneMember:
-    "Officers put the chapter's files here. Minutes are filed here once a meeting is written up.",
+  dayOneMember: "Officers put the chapter's files here.",
   drive: "Google Drive",
   driveLine: "The chapter's folder, copied here and kept in step",
   connect: "Connect",
@@ -118,7 +120,8 @@ export const RESOURCES_WORDS = {
   cantRename: "Couldn't rename it",
   delete: "Delete",
   deleteFile: (title: string) => `Delete ${title}?`,
-  deleteFileLine: "It's gone for everyone who could see it. This can't be undone.",
+  deleteFileLine:
+    "It's gone for everyone who could see it. This can't be undone.",
   deleteFolder: (name: string) => `Delete the folder ${name}?`,
   deleteFolderLine:
     "Its files move to the top of Documents. This can't be undone.",
@@ -144,9 +147,12 @@ export const RESOURCES_WORDS = {
   cantShowFile: "The file didn't load",
   fileDidntArrive: "Check your connection and try again, or download the file",
   /** The phone's viewer, for a PDF too large to draw there (#7300). */
-  tooLargeToPreview: "This file is too large to preview here. Save or share it to open it.",
+  tooLargeToPreview:
+    "This file is too large to preview here. Save or share it to open it.",
   cantPreview: (label: string) =>
-    label === "File" ? "This file can't be previewed yet" : `${label}s can't be previewed yet`,
+    label === "File"
+      ? "This file can't be previewed yet"
+      : `${label}s can't be previewed yet`,
   downloadToOpen: "Download it to open it on your device",
   /** The floating control over the file. */
   fileControls: "Page and zoom",
@@ -237,13 +243,11 @@ export function resourcesTop(
   const pinnedFiles = index.documents
     .filter((doc) => !!doc.pinned_at)
     .sort((a, b) => pinTime(a.pinned_at) - pinTime(b.pinned_at))
-    .map(
-      (doc): ResourcesPinnedRow => ({
-        type: "file",
-        doc,
-        where: resourceWhere(index, doc),
-      }),
-    );
+    .map((doc): ResourcesPinnedRow => ({
+      type: "file",
+      doc,
+      where: resourceWhere(index, doc),
+    }));
   const starredFolders = new Set(stars?.folder_ids ?? []);
   const starredFiles = new Set(stars?.document_ids ?? []);
   const starred = [
@@ -257,13 +261,11 @@ export function resourcesTop(
       .map((place): ResourcesPinnedRow => ({ type: "folder", place })),
     ...index.documents
       .filter((doc) => !doc.pinned_at && starredFiles.has(doc.id))
-      .map(
-        (doc): ResourcesPinnedRow => ({
-          type: "file",
-          doc,
-          where: resourceWhere(index, doc),
-        }),
-      ),
+      .map((doc): ResourcesPinnedRow => ({
+        type: "file",
+        doc,
+        where: resourceWhere(index, doc),
+      })),
   ];
   return {
     pinned: [...pinnedFolders, ...pinnedFiles],
@@ -315,9 +317,9 @@ export type ResourcesDayOne = {
 
 export function resourcesDayOne(viewer: ResourceViewer): ResourcesDayOne {
   return {
-    drive: viewer.manages,
-    upload: viewer.uploads || viewer.manages,
-    folder: viewer.manages,
+    drive: viewer.manages && !viewer.readOnly,
+    upload: mayUploadDocuments(viewer),
+    folder: viewer.manages && !viewer.readOnly,
   };
 }
 
@@ -350,14 +352,16 @@ export type ResourcesData = {
  * documents, which is who the API answers; without them a folder that not
  * everyone sees says "Limited" (`resourceAudienceLabel`).
  */
-export function useResourcesData(options?: { enabled?: boolean }): ResourcesData {
+export function useResourcesData(options?: {
+  enabled?: boolean;
+}): ResourcesData {
   const enabled = options?.enabled ?? true;
   const documents = useDocuments({ minutes: true, enabled });
   const folders = useDocumentFolders({ enabled });
   const permissions = useMyPermissions({ enabled }).data?.permissions as
-    | string[]
-    | undefined;
+    string[] | undefined;
   const userId = useViewerUserId();
+  const readOnly = useChatOnly();
   const manages = can("chapter_docs:manage", permissions);
   const uploads = can("chapter_docs:upload", permissions);
   // The tiers are read only by someone the API answers: who may add a file
@@ -377,8 +381,8 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
     [documents.data, folders.data],
   );
   const viewer = useMemo<ResourceViewer>(
-    () => ({ userId, manages, uploads }),
-    [userId, manages, uploads],
+    () => ({ userId, manages, uploads, readOnly }),
+    [userId, manages, uploads, readOnly],
   );
   const audience = useMemo(
     () => (whoCanSee: readonly string[] | null | undefined) =>
@@ -386,8 +390,7 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
     [accessOptions],
   );
 
-  const failed =
-    !index && (documents.isError || folders.isError) && enabled;
+  const failed = !index && (documents.isError || folders.isError) && enabled;
   return {
     index,
     folderRows: folders.data ?? null,
@@ -409,10 +412,7 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
  * Resources' field or in Find only matches.
  */
 export function useResourceSearchLibrary(index: ResourcesIndex | null) {
-  return useMemo(
-    () => (index ? prepareResourceSearch(index) : null),
-    [index],
-  );
+  return useMemo(() => (index ? prepareResourceSearch(index) : null), [index]);
 }
 
 /** A file's row in a folder or at the top: its kind and when it changed. */
@@ -443,7 +443,9 @@ export function menuFolderOf(
   index: ResourcesIndex,
   doc: { folder?: string | null },
 ): ResourceFolderRow | null {
-  return doc.folder ? (index.byFolderName.get(doc.folder)?.folder ?? null) : null;
+  return doc.folder
+    ? (index.byFolderName.get(doc.folder)?.folder ?? null)
+    : null;
 }
 
 /**
@@ -471,7 +473,10 @@ export function movableFiles(
  * "Committees / Safety"), since folders are one list named by path
  * (`chapter-docs.md` § Structure).
  */
-export function renamedFolderName(place: ResourcesPlace, label: string): string {
+export function renamedFolderName(
+  place: ResourcesPlace,
+  label: string,
+): string {
   const name = place.folder?.name ?? label;
   return name.endsWith(place.label)
     ? name.slice(0, name.length - place.label.length) + label

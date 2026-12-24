@@ -18,6 +18,7 @@ import {
   DIRECTORY_WORDS,
   type InvitedLineRow,
   directoryHeader,
+  directoryListAsked,
   directoryRowMenu,
 } from "./directory-page";
 
@@ -26,6 +27,17 @@ const member = (
   display_name: string,
   extra: Record<string, unknown> = {},
 ) => ({ user_id, display_name, role_ids: [] as string[], ...extra });
+
+describe("directoryListAsked", () => {
+  it("reads the list an address names, and nothing else", () => {
+    for (const list of ["actives", "new", "alumni", "all", "invited"]) {
+      expect(directoryListAsked(list)).toBe(list);
+    }
+    for (const other of ["pending", "", null, undefined]) {
+      expect(directoryListAsked(other)).toBeUndefined();
+    }
+  });
+});
 
 describe("directorySorts", () => {
   it("offers actives Name, Office, the class word, then the standings that are on", () => {
@@ -276,6 +288,19 @@ describe("memberFacts", () => {
       { key: "emailHidden", label: "Email", value: "Hidden by Apple" },
     ]);
     expect(of("abc@users.invalid")).toEqual([]);
+  });
+
+  it("lists the other emails a member shares after the one they prefer (#8944)", () => {
+    expect(
+      memberFacts({
+        member: { email: "c@work.test", other_emails: ["a@school.test"] },
+        className: null,
+        classWord: "Line",
+      }).map((fact) => [fact.label, fact.value]),
+    ).toEqual([
+      ["Email", "c@work.test"],
+      ["Other email", "a@school.test"],
+    ]);
   });
 
   it("keeps the raw number to call or text", () => {

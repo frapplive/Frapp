@@ -42,6 +42,7 @@ import {
   type WaitingTaskSuggestion,
 } from "./use-ai-suggestions";
 import { readComingUpEvents } from "./coming-up-tracking";
+import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { useEvents } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
@@ -72,7 +73,10 @@ import { useMyPermissions } from "./use-user";
  * with null for nobody yet, so the card and the draft's Tasks tab read and
  * word it one way.
  */
-export type SuggestedTaskWho = Exclude<TaskPickedWho, { kind: "nobody" }> | null;
+export type SuggestedTaskWho = Exclude<
+  TaskPickedWho,
+  { kind: "nobody" }
+> | null;
 
 /**
  * The card's who as the task form opens with it (Change before creating):
@@ -86,7 +90,11 @@ export function suggestedTaskFormWho(who: SuggestedTaskWho): {
   return {
     assigneeIds: who?.kind === "people" ? who.userIds : [],
     audience:
-      who?.kind === "invited" ? "invited" : who?.kind === "set" ? who.set : null,
+      who?.kind === "invited"
+        ? "invited"
+        : who?.kind === "set"
+          ? who.set
+          : null,
   };
 }
 
@@ -472,8 +480,10 @@ export interface SuggestedTaskCard {
  * so nobody else gets a card).
  */
 export function useSuggestedTaskCard(
-  meeting: { id: string; event_start_time: string } | null,
+  given: { id: string; event_start_time: string } | null,
 ): SuggestedTaskCard | null {
+  // Nothing to decide while the chapter is chat only (#8877).
+  const meeting = useChatOnly() ? null : given;
   const list = useAiSuggestions({
     source: meeting ? { type: "meeting", id: meeting.id } : undefined,
     enabled: !!meeting,

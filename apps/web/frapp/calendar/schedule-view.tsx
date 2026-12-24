@@ -80,9 +80,12 @@ export function ScheduleDayView({
           color={row.color}
           title={row.event.name}
           meta={row.meta}
-          href={eventHref(row.event.id)}
+          href={eventHref(row.event)}
           current={row.event.id === openEventId}
-          menu={() => menu.entriesFor(row.event)}
+          // A council's event is the council's to change, so it has no menu.
+          menu={
+            row.event.council ? undefined : () => menu.entriesFor(row.event)
+          }
           menuLabel={moreLabel(row.event.name)}
           outline={row.now}
           outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}

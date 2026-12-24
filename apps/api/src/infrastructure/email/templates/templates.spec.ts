@@ -3,6 +3,7 @@ import {
   councilDecisionEmail,
   councilWaitingEmail,
 } from './council-review.email';
+import { billingReminderEmail } from './billing-reminder.email';
 import { renderEmail } from '../layout/email-layout';
 import { interestFormCodeEmail } from './interest-form-code.email';
 import { interestFormPushedUpEmail } from './interest-form-pushed-up.email';
@@ -10,7 +11,7 @@ import { councilFormReceiptEmail } from './council-form-receipt.email';
 import { councilSchoolShareEmail } from './council-school-share.email';
 import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
-import { alumniEmailCodeEmail } from './alumni-email-code.email';
+import { contactEmailCodeEmail } from './contact-email-code.email';
 import { schoolCodeEmail } from './school-code.email';
 import { suggestionEmail } from './suggestion.email';
 import { waitlistJoinedEmail } from './waitlist.email';
@@ -35,6 +36,7 @@ const councilReview: CouncilReviewFacts = {
   started_at: '2026-12-22T18:40:00Z',
   started_by_name: 'Jordan Reyes',
   started_by_email: 'jreyes@northfield.edu',
+  adds_domain: null,
   started_title: 'President',
   reference: '@northfieldifc',
   proof: null,
@@ -54,6 +56,23 @@ const decision = {
 };
 
 const emails = [
+  [
+    'billing reminder',
+    billingReminderEmail({
+      to,
+      chapterName: 'Northfield Alpha',
+      reminder: {
+        kind: 'free_ending',
+        on: '2027-08-31',
+        due_on: '2027-08-18',
+        whole_exec: false,
+        last: false,
+        interval: 'month',
+      },
+      billingUrl: 'https://app.frapp.live/settings?tab=billing',
+    }),
+    'Northfield Alpha',
+  ],
   [
     'invite',
     inviteEmail({
@@ -77,7 +96,7 @@ const emails = [
   ],
   [
     'alumni email code',
-    alumniEmailCodeEmail({ to, code: '550123', validMinutes: 10 }),
+    contactEmailCodeEmail({ to, code: '550123', validMinutes: 10 }),
     null,
   ],
   [
@@ -277,6 +296,16 @@ describe('the onboarding emails in the new look (#6566)', () => {
       ].join('\n'),
     );
     expect(text).toContain(`Review: ${reviewUrl}`);
+  });
+
+  it('says which address approving adds, for a school with none (#8915)', () => {
+    const { text } = renderEmail(
+      councilWaitingEmail({
+        review: { ...councilReview, adds_domain: 'northfield.edu' },
+        reviewUrl,
+      }),
+    );
+    expect(text).toContain('Approving adds: northfield.edu');
   });
 
   it('leads with what a council sent after Ask for more', () => {

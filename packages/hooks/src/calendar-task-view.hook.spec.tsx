@@ -15,6 +15,12 @@ const state = vi.hoisted(() => ({
   meetingsLoading: false,
   suggestionsCalls: [] as unknown[],
   meetingsCalls: [] as unknown[],
+  chatOnly: false,
+}));
+
+vi.mock("./chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
 }));
 
 vi.mock("./use-point-words", () => ({
@@ -84,6 +90,7 @@ const MEETING = {
 };
 
 beforeEach(() => {
+  state.chatOnly = false;
   state.permissions = ["tasks:manage"];
   state.suggestions = { items: [SUGGESTION], has_more: false };
   state.suggestionsLoading = false;
@@ -107,6 +114,14 @@ describe("useCalendarTaskView's Suggested (#7460)", () => {
 
   it("reads nothing for a member, and shows them none", () => {
     state.permissions = [];
+    const { result } = renderHook(() => useCalendarTaskView("mine"));
+    expect(result.current.sections).toEqual([]);
+    expect(state.suggestionsCalls.at(-1)).toEqual({ enabled: false });
+    expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
+  });
+
+  it("reads nothing for an officer of a chat only chapter (#8877)", () => {
+    state.chatOnly = true;
     const { result } = renderHook(() => useCalendarTaskView("mine"));
     expect(result.current.sections).toEqual([]);
     expect(state.suggestionsCalls.at(-1)).toEqual({ enabled: false });

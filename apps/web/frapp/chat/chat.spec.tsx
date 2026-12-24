@@ -46,7 +46,9 @@ vi.mock("../ui/toast", async (importOriginal) => {
 });
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Composer, type ComposerCreate, type ComposerSlash } from "./composer";
+import { Composer } from "./composer";
+import type { ComposerCreate } from "./composer-plus";
+import type { ComposerSlash } from "./use-composer-slash";
 import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,
@@ -1026,6 +1028,12 @@ describe("slash commands in a channel's own box (#7873)", () => {
     const list = screen.getByRole("listbox", { name: SLASH_WORDS.list });
     expect(within(list).getAllByRole("option")[0]).toHaveTextContent("/event");
     expect(within(list).queryByText("/dues")).not.toBeInTheDocument();
+    // The cursor stays in the field, which says where the list is.
+    expect(box).toHaveAttribute("aria-controls", list.id);
+    expect(box).toHaveAttribute(
+      "aria-activedescendant",
+      within(list).getAllByRole("option")[0]!.id,
+    );
     await user.keyboard("{ArrowDown}{Enter}");
     expect(box).toHaveValue("/task ");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();

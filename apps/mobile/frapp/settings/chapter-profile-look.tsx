@@ -26,7 +26,6 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
-  CHAT_BACKGROUND_PHOTO_NOTE,
   type ChatBackgroundKey,
 } from "@repo/validation";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
@@ -35,7 +34,7 @@ import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-l
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, radius, size, space } from "../theme";
 import { Button, IconButton } from "../ui/button";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
@@ -76,7 +75,7 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
       <LogoRow settings={settings} branding={branding} />
       <ConfigGate settings={settings} rows={2}>
         <View style={styles.stack}>
-          <View testID={settingTestId("short-name")}>
+          <View style={styles.edge} testID={settingTestId("short-name")}>
             <SavedField
               label={WORDS.shortName}
               value={settings.branding.short_name ?? ""}
@@ -229,7 +228,7 @@ export function AccentScreen({
       {settings.canEditProfile
         ? accent.groups.map((entry) => group(entry.title, entry.swatches))
         : null}
-      <View testID={settingTestId("accent")}>
+      <View style={styles.edge} testID={settingTestId("accent")}>
         <SavedField
           label={
             settings.canEditProfile ? WORDS.customColor : WORDS.accentColor
@@ -352,7 +351,6 @@ export function BackgroundScreen({
             onChange={(next) => void pick(next)}
           />
         </View>
-        <GroupNote>{CHAT_BACKGROUND_PHOTO_NOTE}</GroupNote>
         {editable && stored === "photo" ? (
           <View style={styles.actions}>
             <Button
@@ -385,8 +383,18 @@ export function BackgroundScreen({
 
 const styles = StyleSheet.create({
   stack: { gap: space[3] },
-  actions: { flexDirection: "row", gap: space[2] },
-  swatches: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  edge: { paddingHorizontal: size.screenInset },
+  actions: {
+    flexDirection: "row",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  swatches: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
   swatchFrame: {
     width: size.controlLarge,
     height: size.controlLarge,

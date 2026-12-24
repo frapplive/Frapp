@@ -12,8 +12,6 @@ export const AI_SUGGESTION_COPY = {
    * #3930, events from this time last year.
    */
   listHeading: "Suggested",
-  fromActionItems:
-    "From the action items. Nothing is a task until you create it.",
   fromMinutesOf: "From the minutes of",
   /**
    * A task made from minutes names them by the meeting's id (#5562), so the
@@ -83,8 +81,7 @@ export const AI_SUGGESTION_COPY = {
   /** The phone's one row on Tasks, and the title of the list it opens. */
   waiting: (count: number) =>
     count === 1 ? "1 suggested task" : `${count} suggested tasks`,
-  empty:
-    "Nothing is waiting. Suggested tasks show here after minutes are posted.",
+  empty: "Nothing waiting.",
   loadFailedTitle: "Couldn't load suggested tasks",
   loadFailedBody: "Check your connection and try again.",
 } as const;

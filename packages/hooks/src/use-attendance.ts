@@ -159,11 +159,9 @@ function checkedInRows(data: unknown): Record<string, unknown>[] | null {
 
 /**
  * The API's 503 for an environment with no signing secret for check-in codes
- * (`AttendanceService.requireTokenSecret`). Minting a code meets it, and so
+ * (`checkInTokenSecret`). Minting a code meets it, and so
  * does every check-in that carries a code, scanned or typed. It has no `code`
- * (`@repo/api-sdk`'s `codeOf`), so the message identifies it;
- * `apps/mobile/lib/events/check-in-outcome.spec.ts` reads it from the API's
- * source so the two can't drift apart in silence.
+ * (`@repo/api-sdk`'s `codeOf`), so the message identifies it.
  */
 export const CHECK_IN_CODES_UNCONFIGURED_MESSAGE =
   "Rotating check-in codes are not configured for this environment";

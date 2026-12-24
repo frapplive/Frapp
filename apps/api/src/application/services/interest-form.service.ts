@@ -308,7 +308,7 @@ function formClosed(): ConflictError {
 function councilFormClosed(): ConflictError {
   return new ConflictError({
     code: INTEREST_FORM_REFUSAL.closed,
-    message: COUNCIL_FORM_COPY.closedBody,
+    message: COUNCIL_FORM_COPY.closedTitle,
   });
 }
 
@@ -865,6 +865,7 @@ export class InterestFormService {
             message: schoolWrongDomainLine(
               place.schools[0]?.name ?? 'school',
               place.schools.flatMap((row) => row.domains),
+              email,
             ),
           });
         }

@@ -272,9 +272,7 @@ export function MemberCard({
       ) : null}
       <BlockDialog
         target={
-          asking === "block"
-            ? { ...target, inDirectory: dir.rowFor(userId) !== null }
-            : null
+          asking === "block" ? target : null
         }
         onClose={closeAsk}
       />
@@ -497,7 +495,7 @@ function MemberBody({
       {body.facts.length > 0 || body.details.length > 0 || body.points ? (
         <Group>
           {body.facts.map((fact) => (
-            <FactRow key={fact.key} fact={fact} />
+            <FactRow key={`${fact.key} ${fact.value}`} fact={fact} />
           ))}
           {body.details.map((detail) => (
             <View key={detail.id} style={styles.fact} accessible>
@@ -755,11 +753,7 @@ function EditNameDialog({
       title={WORDS.editNameAndYear}
       actions={
         <>
-          <Button
-            variant="quiet"
-            label={WORDS.cancel}
-            onPress={onClose}
-          />
+          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
           <Button
             variant="main"
             label={WORDS.save}
@@ -771,10 +765,7 @@ function EditNameDialog({
     >
       <View style={styles.fields}>
         <Field label={WORDS.nameLabel} error={edit.nameError}>
-          <TextField
-            value={edit.draftName}
-            onChangeText={edit.setDraftName}
-          />
+          <TextField value={edit.draftName} onChangeText={edit.setDraftName} />
         </Field>
         <Field label={WORDS.yearLabel} error={edit.yearError}>
           <TextField
@@ -820,11 +811,7 @@ function RemoveDialog({
       line={REMOVE_CONFIRM_BODY}
       actions={
         <>
-          <Button
-            variant="quiet"
-            label={WORDS.cancel}
-            onPress={onClose}
-          />
+          <Button variant="quiet" label={WORDS.cancel} onPress={onClose} />
           <Button
             variant="danger"
             label={WORDS.remove}

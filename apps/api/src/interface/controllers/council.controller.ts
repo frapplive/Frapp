@@ -157,7 +157,7 @@ export class CouncilReviewsController {
   @ApiOperation({
     summary: 'Approve a council, or ask it for more',
     description:
-      'Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.',
+      'Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked, or `council_review.no_school_email` when its school has no email domain and there is none to add.',
   })
   @ApiOkResponse({ type: CouncilReviewDto })
   decide(

@@ -72,7 +72,7 @@ Mobile takes the link half from `expo-network` (`isConnected === false`).
 ## 5. Polling fallback is Receiving messages, not the reconnect-budget sketch
 
 Degrade when a channel has been non-live for more than 10s, not when a reconnect-attempt budget runs
-out. Copy: *"Real-time updates paused. Polling for new messages."* On reconnect, fetch after the last
+out. Copy: *"New messages may take a little longer."* On reconnect, fetch after the last
 known timestamp, merge, and dedupe by ID; polling reuses that fetch. Constants:
 `POLL_DEGRADE_AFTER_MS` / `POLL_INTERVAL_MS` in `realtime-manager.ts`.
 

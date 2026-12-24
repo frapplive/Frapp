@@ -37,6 +37,8 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/whats-new",
   "/suggestions",
   "/chapters",
+  // A council's event, in a chapter's own Frapp (#8909).
+  "/council-events",
   "/setup",
   "/gallery",
   "/join",
@@ -325,7 +327,7 @@ export const config = {
     "/dashboard/:path*",
     {
       source:
-        "/((?:members|events|documents|backwork|chat|billing|profile|settings|meetings|messages|rush|photos|whats-new|suggestions|chapters|setup|gallery)(?:/.*)?)",
+        "/((?:members|events|documents|backwork|chat|billing|profile|settings|meetings|messages|rush|photos|whats-new|suggestions|chapters|council-events|setup|gallery)(?:/.*)?)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

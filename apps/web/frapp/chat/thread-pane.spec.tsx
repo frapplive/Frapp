@@ -4,6 +4,10 @@ import {
   CLOSE_POLL_LABEL,
 } from "@repo/chat-core/polls";
 import {
+  CLOSE_SIGNUP_CONFIRM_LABEL,
+  CLOSE_SIGNUP_LABEL,
+} from "@repo/chat-core/signups";
+import {
   cleanup,
   fireEvent,
   render,
@@ -247,6 +251,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     isMember: () => true,
     canManage: false,
     canReply: true,
+    closedLine: COMPOSER_WORDS.readOnly("Brothers"),
     canPost: true,
     held: null,
     isAuditLog: false,
@@ -255,8 +260,6 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     edit: vi.fn(async () => undefined),
     remove: vi.fn(async () => undefined),
     setPinned: vi.fn(async () => undefined),
-    copy: vi.fn(),
-    copyLink: vi.fn(),
     remind: vi.fn(),
     remindPick: vi.fn(),
     report: vi.fn(),
@@ -303,6 +306,7 @@ afterEach(() => {
 
 function pane(
   props: Partial<Parameters<typeof ThreadPane>[0]> = {},
+  options?: Parameters<typeof render>[1],
 ): ReturnType<typeof render> {
   return render(
     <ThreadPane
@@ -315,6 +319,7 @@ function pane(
       onClose={vi.fn()}
       {...props}
     />,
+    options,
   );
 }
 
@@ -768,6 +773,84 @@ describe("the thread pane", () => {
       }),
     );
     expect(closePoll).toHaveBeenCalledWith("r1", "root");
+  });
+
+  it("closes a sign-up in a reply in the thread, and offers it only where answers are taken (#7590)", async () => {
+    const closeCard = vi.fn(async () => undefined);
+    const signup = {
+      kind: "signup",
+      payload: {
+        title: "Setup crew",
+        slots: [{ id: "a", label: "Tables", capacity: 2 }],
+        closes_at: null,
+      },
+    } as Partial<ChatMessage>;
+    thread.current.messages = [message("r1", "u1", "Setup crew", signup)];
+    const more = async () => {
+      const own = screen
+        .getAllByRole("listitem")
+        .find((item) => item.dataset.messageId === "r1")!;
+      await userEvent.click(messageMenuButton(own));
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
+      );
+      await userEvent.keyboard("{ArrowRight}");
+      await screen.findByRole("menuitem", { name: MESSAGE_MENU_WORDS.delete });
+      return screen.queryByRole("menuitem", { name: CLOSE_SIGNUP_LABEL });
+    };
+    // The card's row reads who signed up.
+    const wrapper = withRoster(
+      vi.fn(async () => ({ data: [] })),
+      "ch-signup",
+    );
+    pane({ tools: tools({ closeCard, act: null }) }, { wrapper });
+    expect(await more()).toBeNull();
+    cleanup();
+
+    pane({ tools: tools({ closeCard }) }, { wrapper });
+    await userEvent.click((await more())!);
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: CLOSE_SIGNUP_CONFIRM_LABEL,
+      }),
+    );
+    expect(closeCard).toHaveBeenCalledWith("r1", "root", "signup");
+  });
+
+  it("reads the first message again once it is deleted, where the channel doesn't hold it", async () => {
+    const own = { ...ROOT, sender_id: "u1" };
+    const remove = vi.fn(async () => undefined);
+    const deleteFirst = async () => {
+      const first = screen
+        .getAllByRole("listitem")
+        .find((item) => item.dataset.messageId === "root")!;
+      await userEvent.click(messageMenuButton(first));
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
+      );
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.click(
+        await screen.findByRole("menuitem", {
+          name: MESSAGE_MENU_WORDS.delete,
+        }),
+      );
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: /delete/i,
+        }),
+      );
+    };
+    const { refreshRoot } = thread.current;
+    pane({ heldRoot: own, tools: tools({ remove }) });
+    await deleteFirst();
+    expect(remove).toHaveBeenCalledWith("root", null);
+    expect(refreshRoot).not.toHaveBeenCalled();
+    cleanup();
+
+    thread.current.root = own;
+    pane({ tools: tools({ remove }) });
+    await deleteFirst();
+    await waitFor(() => expect(refreshRoot).toHaveBeenCalledTimes(1));
   });
 
   it("edits the first message as a channel message, not a reply", async () => {
@@ -1618,6 +1701,17 @@ describe("a link to a reply (#7194)", () => {
       { timeout: 4000 },
     );
     expect(loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
+  });
+
+  it("says the replies didn't load when there are none to look in", async () => {
+    thread.current = {
+      ...thread.current,
+      messages: [],
+      repliesError: new Error("nope"),
+      hasOlder: true,
+    };
+    pane({ seek: "r1", onSought: vi.fn() });
+    expect(await screen.findByText(UNREACHABLE_COPY.unloaded)).toBeTruthy();
   });
 
   it("lets the link go when the thread itself can't be read", async () => {

@@ -21,7 +21,7 @@ import {
  * A link, never the minutes' words, because a channel can hold people the
  * meeting didn't invite (`spec/behavior/meetings.md` § Sending minutes to a
  * channel). The note the sender typed is the row's, drawn above the card
- * (`minutesCardNote`).
+ * (`drawnCardNote`).
  *
  * The stripe is the event's type colour, as the event card's is, read from
  * the event as it is now: the board's yellow is a Chapter meeting's type.

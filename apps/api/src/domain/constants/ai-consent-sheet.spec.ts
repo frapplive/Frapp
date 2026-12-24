@@ -2,28 +2,46 @@ import { AI_MODEL_CATALOG } from './ai-model-catalog';
 import { AI_CONSENT_SHEET, AI_FAMILY_SWITCH } from './ai-consent-sheet';
 
 /**
- * What each sheet version covered: its providers and its kinds of data, by
- * key. A member's Yes is for one version, so changing what a version covers
- * after members answered it would make their Yes cover something they never
- * saw. Add a line here with every new version; never edit an old one.
+ * The providers each sheet version covered, by key. A member's Yes is for one
+ * version, so adding a provider to a version after members answered it would
+ * make their Yes cover a company they were never told about. Add a line here
+ * with every new version; never edit an old one.
  */
-const SHEET_VERSIONS: Record<number, string> = {
-  1: 'providers=anthropic,google;data=questions,chapter_records,roster,channel_messages,meetings',
+const SHEET_VERSIONS: Record<number, readonly string[]> = {
+  1: ['anthropic', 'google'],
   // #712: AssemblyAI transcribes a meeting's recording.
-  2: 'providers=anthropic,google,assemblyai;data=questions,chapter_records,roster,channel_messages,meetings',
+  2: ['anthropic', 'google', 'assemblyai'],
 };
 
-function coverage(): string {
-  const providers = AI_CONSENT_SHEET.providers.map((p) => p.key).join(',');
-  const data = AI_CONSENT_SHEET.data.map((d) => d.key).join(',');
-  return `providers=${providers};data=${data}`;
-}
-
 describe('AI_CONSENT_SHEET', () => {
-  it('covers exactly what its version was recorded as covering', () => {
-    // A provider or a kind of data added without a version bump fails here:
-    // bump `version` and add its line to SHEET_VERSIONS.
-    expect(SHEET_VERSIONS[AI_CONSENT_SHEET.version]).toBe(coverage());
+  it('names exactly the providers its version was recorded with', () => {
+    // A provider added without a version bump fails here: bump `version` and
+    // add its line to SHEET_VERSIONS.
+    expect(AI_CONSENT_SHEET.providers.map((p) => p.key)).toEqual(
+      SHEET_VERSIONS[AI_CONSENT_SHEET.version],
+    );
+  });
+
+  it('has a new version only for a change of providers', () => {
+    // A version whose providers match the one before would ask every member
+    // again for nothing they were not told, such as a new kind of data.
+    const versions = Object.keys(SHEET_VERSIONS).map(Number);
+    for (const version of versions.filter((v) => v > 1)) {
+      expect(SHEET_VERSIONS[version]).not.toEqual(SHEET_VERSIONS[version - 1]);
+    }
+  });
+
+  it('lists the kinds of data it was last checked against the privacy policy with', () => {
+    // A new kind needs no new version (Paul, 2026-12-23). It does need the
+    // Frapp Intelligence section of `apps/landing/app/privacy/page.tsx` to
+    // name it: change that in the same PR, then add its key here.
+    expect(AI_CONSENT_SHEET.data.map((d) => d.key)).toEqual([
+      'questions',
+      'chapter_records',
+      'roster',
+      'channel_messages',
+      'meetings',
+    ]);
   });
 
   it('is the newest recorded version', () => {

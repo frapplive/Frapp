@@ -57,6 +57,7 @@ import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
+  ARCHIVED_CHANNEL_LINE,
   can,
   channelTakesCardAnswers,
   isDirectChannel,
@@ -83,7 +84,6 @@ import { useChannelRowMenus } from "../shell/channel-menu";
 import { useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
-import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { errorToast, tellAs, toast } from "../ui/toast";
@@ -91,7 +91,8 @@ import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
-import { Composer, ComposerClosed, ComposerHeld } from "./composer";
+import { Composer } from "./composer";
+import { ComposerClosed, ComposerHeld } from "./composer-held";
 import { EventInviteDialog } from "./event-invite-dialog";
 import { ScheduledLine } from "./scheduled";
 import { useAskAboutRow } from "../ask/ask-from";
@@ -129,7 +130,7 @@ import { useComposerCard } from "@repo/hooks/use-composer-card";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import { ConversationHeader } from "./conversation-header";
 import { ConversationSide } from "./conversation-side";
-import { copyLink, useConversationMenu } from "./use-conversation-menu";
+import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
 import { TypingRow } from "./typing-row";
@@ -228,6 +229,13 @@ export function Conversation({
   const hold = useComposerHold(channel);
   const held = openToRole ? hold : null;
   const canPost = openToRole && !held;
+  // What stands where the composer would, here and in a thread. Archived comes
+  // first, as on the phone: no role can post there.
+  const closedLine = channel.archived_at
+    ? ARCHIVED_CHANNEL_LINE
+    : isAuditLog
+      ? AUDIT_LOG_COMPOSER_NOTE
+      : COMPOSER_WORDS.readOnly(title);
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,
@@ -471,7 +479,6 @@ export function Conversation({
     permissions,
     canManage,
     nameFor,
-    isMember,
     onNotAMember: markDeparted,
     flag: chat.flag,
     removePreview: chat.removePreview,
@@ -698,6 +705,7 @@ export function Conversation({
       canReply: canReplyInThread,
       canPost,
       held: threadHeld,
+      closedLine,
       isAuditLog,
       react,
       unreact,
@@ -705,8 +713,6 @@ export function Conversation({
         editRow(id, text, root, picks, roles),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
-      copy: (text, done) => copyWords(text, done, "Copy message"),
-      copyLink: (messageId) => copyLink(channelId, messageId),
       remind,
       remindPick,
       report,
@@ -738,13 +744,13 @@ export function Conversation({
       canReplyInThread,
       canPost,
       threadHeld,
+      closedLine,
       isAuditLog,
       react,
       unreact,
       editRow,
       deleteRow,
       setPinned,
-      channelId,
       remind,
       remindPick,
       report,
@@ -1004,13 +1010,7 @@ export function Conversation({
         ) : held ? (
           <ComposerHeld hold={held} />
         ) : (
-          <ComposerClosed
-            line={
-              isAuditLog
-                ? AUDIT_LOG_COMPOSER_NOTE
-                : COMPOSER_WORDS.readOnly(title)
-            }
-          />
+          <ComposerClosed line={closedLine} />
         )}
       </Pane>
       {sidePane}

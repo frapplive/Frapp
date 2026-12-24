@@ -246,7 +246,7 @@ export function AskThreadsPane({
           if (!next && !remove.isPending) setDeleting(null);
         }}
         title={ASK_THREADS_COPY.deleteTitle}
-        line={deleting ? ASK_THREADS_COPY.deleteBody(deleting.title) : null}
+        line={ASK_THREADS_COPY.deleteBody}
         onCloseAutoFocus={(event) => {
           if (!deleted.current) return;
           deleted.current = false;

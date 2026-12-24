@@ -47,7 +47,10 @@ test("every finder is told to skip style; the criteria finder gets the brief and
     prompts[opts.label] = prompt;
     return { candidates: [] };
   });
-  for (const [label, prompt] of Object.entries(prompts)) assert.match(prompt, /Skip style, naming, wording and taste/, label);
+  for (const [label, prompt] of Object.entries(prompts)) {
+    assert.match(prompt, /Skip style, naming, wording and taste/, label);
+    assert.match(prompt, /One wording finding counts/, label);
+  }
   assert.match(prompts["find:criteria"], /Done when X/);
   assert.match(prompts["find:criteria"], /walked on web/);
   assert.doesNotMatch(prompts["find:correctness"], /Done when X/);
@@ -102,6 +105,7 @@ test("a criteria finding's verifier is told unshown is unmet; a correctness one 
   });
   assert.match(prompts["verify:c.ts:1"], /refute it only when the diff both meets it and shows it/);
   assert.doesNotMatch(prompts["verify:b.ts:1"], /meets it and shows it/);
+  assert.match(prompts["verify:b.ts:1"], /"Don't explain" line .* not by whether anything fails/, "copy that explains breaks nothing, so the verifier must know it counts");
   assert.deepEqual(schemas["find:criteria"].properties.candidates.items.properties.angle.enum, ["Acceptance criteria", "How it ran", "Test adequacy", "Verification honesty"]);
 });
 
