@@ -681,6 +681,15 @@ describe("Log hours", () => {
     expect(within(form()).getByRole("button", remove)).toBeTruthy();
     await user.click(sendIn(form));
     expect(within(form()).queryByRole("button", remove)).toBeNull();
+    // Every field too, so what goes is what was read (#8900).
+    for (const field of [
+      within(form()).getByRole("textbox"),
+      ...["Day", "Hours", "Minutes"].map((name) =>
+        within(form()).getByRole("button", { name: new RegExp(name) }),
+      ),
+    ]) {
+      expect(field).toBeDisabled();
+    }
     expect(
       within(form()).getByRole("button", { name: "Cancel" }),
     ).toBeDisabled();

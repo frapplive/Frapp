@@ -13,16 +13,18 @@
  * The keys below are the values `apps/api` actually emits, found by grepping
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
- * `bid_vote`, `chat_reports`, `council_link`, `council_chapters`.
+ * `rush_settings`, `bid_vote`, `chat_reports`, `council_link`,
+ * `council_chapters`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
  * is worse than landing on the notification list, so anything unrecognized
  * falls through to `/notifications`, which can always render the row.
  *
- * Three emitted screens have no screen of the old app: `chat_reports`, the
- * officer report queue (`ChatReportService`'s new-report notification), and a
- * council's link on either side (#8916, `COUNCIL_NOTICE_SCREENS`). Each
+ * Four emitted screens have no screen of the old app: `chat_reports`, the
+ * officer report queue (`ChatReportService`'s new-report notification), a
+ * council's link on either side (#8916, `COUNCIL_NOTICE_SCREENS`), and
+ * `rush_settings`, the sign-ups card's channel to pick again (#8526). Each
  * takes the fallback above rather than a guess, and carries its screen there
  * (`?screen=chat_reports`), so the tap opens Settings' report queue
  * (3F10, #7452; the flip map's `/notifications`, `frapp/flip-map.ts`).
@@ -51,6 +53,7 @@
 import type { Href } from "expo-router";
 import {
   COUNCIL_NOTICE_SCREENS,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   WEB_ADDRESS_PARAMS,
   phoneAddressFor,
 } from "@repo/validation";
@@ -225,11 +228,15 @@ const FALLBACK: NotificationTarget = {
  */
 export const CHAT_REPORTS_SCREEN = "chat_reports";
 export const FALLBACK_SCREEN_PARAM = "screen";
-/** The screens carried that way: the queue, and a council's link (#8916). */
+/**
+ * The screens carried that way: the queue, a council's link (#8916), and
+ * Recruitment's settings (#8526).
+ */
 const SCREENS_BY_NAME: ReadonlySet<string> = new Set([
   CHAT_REPORTS_SCREEN,
   COUNCIL_NOTICE_SCREENS.chapter,
   COUNCIL_NOTICE_SCREENS.council,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
 ]);
 
 /**

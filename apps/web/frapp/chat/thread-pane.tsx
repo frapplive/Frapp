@@ -450,6 +450,17 @@ export function ThreadPane({
     failed: Boolean(thread.repliesError) && replyCount === 0,
     onSettled: onSought,
   });
+  // Earlier replies takes the keyboard's place with it once the last page is
+  // in (#9041): the pane takes it, so Escape and Tab stay the thread's.
+  const { hasOlder } = thread;
+  const readingOlder = useRef(false);
+  useLayoutEffect(() => {
+    if (hasOlder || !readingOlder.current) return;
+    readingOlder.current = false;
+    if (document.activeElement === document.body) {
+      pane.current?.focus({ preventScroll: true });
+    }
+  }, [hasOlder]);
   const { landing } = jumping;
   const litId = landing?.id ?? null;
   useEffect(() => {
@@ -544,8 +555,11 @@ export function ThreadPane({
               <Button
                 size="small"
                 variant="quiet"
-                disabled={thread.isLoadingOlder}
-                onClick={() => void readOlder()}
+                pending={thread.isLoadingOlder}
+                onClick={() => {
+                  readingOlder.current = true;
+                  void readOlder();
+                }}
               >
                 {SIDE_PANE_WORDS.earlierReplies}
               </Button>
@@ -599,7 +613,9 @@ export function ThreadPane({
     <Pane
       ref={pane}
       width={back ? "fill" : "side"}
+      tabIndex={-1}
       aria-label={SIDE_PANE_WORDS.thread}
+      className="fr:outline-none"
       // Escape closes the thread, or goes back from it in a narrow window.
       onKeyDown={paneEscape(back?.onBack ?? onClose)}
     >

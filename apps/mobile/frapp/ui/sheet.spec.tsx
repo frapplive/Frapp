@@ -752,6 +752,25 @@ describe("Sheet's in-modal close controls", () => {
     expect(closedHow()).toEqual(["x"]);
   });
 
+  it("can't be left while it is busy, by Cancel or the grabber (#8900)", async () => {
+    const onClose = vi.fn();
+    await draw(
+      <Sheet open onClose={onClose} title="Log hours" changed busy>
+        <Text>Body</Text>
+      </Sheet>,
+    );
+    const cancel = modalView().findAllByType(LinkButton)[0]!;
+    expect(cancel.props.disabled).toBe(true);
+    act(() => cancel.props.onPress());
+    activate(grabberInModal()[0]!);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.label === UNSAVED_CHANGES_WORDS.discard,
+      ),
+    ).toHaveLength(0);
+  });
+
   it("asks 'Discard your changes?' before closing a changed form via Cancel or grabber activate", async () => {
     const onClose = vi.fn();
     await draw(

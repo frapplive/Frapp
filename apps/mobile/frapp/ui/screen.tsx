@@ -76,6 +76,22 @@ function scrollNear(
 }
 
 /**
+ * Scrolls `list` to `target` in sight of the member, no further than its
+ * rows go. It measures both sizes now: a row is laid out before the list has
+ * said how long its content became.
+ */
+function scrollInside(list: ScrollView, content: View, target: number) {
+  list.getNativeScrollRef()?.measure((_x, _y, _width, viewport) =>
+    content.measure((_cx, _cy, _cwidth, length) =>
+      list.scrollTo({
+        y: Math.max(0, Math.min(target, length - viewport)),
+        animated: true,
+      }),
+    ),
+  );
+}
+
+/**
  * Keeps where a list was scrolled under `name`, and puts it back there when
  * the list is opened again (#8669), as web's `useKeptScroll` does. The rows
  * may still be loading, so it holds the place as they arrive, until they
@@ -245,7 +261,7 @@ export function Screen({
     const list = scroller.current;
     if (!node || !list || !inner.current) return;
     node.measureLayout(inner.current, (_x, y) =>
-      list.scrollTo({ y: Math.max(0, y - SCROLLED_ROOM), animated: true }),
+      scrollInside(list, inner.current, y - SCROLLED_ROOM),
     );
   }, []);
   const content = (

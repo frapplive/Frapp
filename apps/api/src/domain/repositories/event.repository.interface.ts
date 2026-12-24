@@ -55,9 +55,9 @@ export interface IEventRepository {
   findByIds(ids: readonly string[], chapterId: string): Promise<Event[]>;
   /**
    * Activity's event reads in one round trip (`activity_event_reads`,
-   * #6061): the events on each window, the chapter's Alumni role, and the
-   * caller's own attendance on those events. Nothing is narrowed by who may
-   * see it; the caller applies the visibility rule to each list.
+   * #6061): the events on each window, and the caller's own attendance on
+   * those events. Nothing is narrowed by who may see it; the caller applies
+   * the visibility rule to each list.
    */
   readActivityEvents(
     chapterId: string,

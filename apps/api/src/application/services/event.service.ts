@@ -365,7 +365,7 @@ export class EventService {
   }
 
   /**
-   * `spec/behavior/events.md` § Attendance by role: an event is visible only
+   * `spec/behavior/events.md` § Event Creation: an event is visible only
    * to the members it invites (`isInvited`; an event that leaves nobody out is
    * visible chapter-wide) — **or** to members who
    * hold `events:update` (which covers the wildcard President role too, per

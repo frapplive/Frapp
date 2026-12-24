@@ -12,6 +12,7 @@ import {
   COUNCIL_NOTICE_SCREENS,
   COUNCIL_CHECK_IN_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   councilCheckInTarget,
 } from "@repo/validation";
 import {
@@ -26,6 +27,7 @@ import {
 } from "./onboarding/join/join-paths";
 import {
   CALENDAR_TASKS_PATH,
+  CARD_CHANNEL_PATH,
   PLACE_PATHS,
   RESOURCES_MINUTES_PATH,
   SCHOOL_AND_COUNCIL_PATH,
@@ -341,6 +343,9 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
         return SCHOOL_AND_COUNCIL_PATH;
       case COUNCIL_NOTICE_SCREENS.council:
         return SHELL_PATHS.councilChapters;
+      // The sign-ups card's channel to pick again (#8526).
+      case RUSH_SETTINGS_NOTIFICATION_SCREEN:
+        return CARD_CHANNEL_PATH;
       default:
         return SHELL_PATHS.notifications;
     }

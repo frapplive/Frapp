@@ -8,12 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
-import {
-  settingsPageById,
-  settingsPagePath,
-  useChapterRoleColors,
-  useIsPermissionHidden,
-} from "@repo/hooks";
+import { useChapterRoleColors, useIsPermissionHidden } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -79,6 +74,7 @@ import {
   failed,
   menuEntries,
 } from "./roles-parts";
+import { rolesViewAddress } from "./roles-address";
 import { SavedField } from "./saved-field";
 
 /**
@@ -535,19 +531,14 @@ function ViewAsRow({
             roleId: role.id,
             roleName: role.name,
             permissions,
-            returnTo: roleAddress(role.id),
+            // Exit comes back to this page.
+            returnTo: rolesViewAddress("role", role.id),
           });
           router.push(CHAT_PATH);
         }}
       />
     </Group>
   );
-}
-
-/** This role's page in the Settings window: where the preview's Exit returns. */
-function roleAddress(roleId: string): string {
-  const query = new URLSearchParams({ view: "role", item: roleId });
-  return `${settingsPagePath(settingsPageById("roles"))}?${query}`;
 }
 
 /**

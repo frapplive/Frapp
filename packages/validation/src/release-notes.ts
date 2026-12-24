@@ -78,6 +78,12 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "New minutes no longer lists Standards hearings.",
       "Reports in Settings show a new report as it comes in, with no need to reload.",
       "Search says when it didn't finish looking, with Try again, instead of finding nothing.",
+      "In chat, the date over the messages shows while you scroll, then gets out of the way.",
+      "Edit a message and link a task right away: the link is kept when you save.",
+      "Photos sent together stay in the order you picked them.",
+      "Councils can copy officers' emails, and officers can turn theirs off in Settings.",
+      "Pressing \"Recruitment cards stopped\" opens the setting that picks the channel.",
+      "An event sent in chat gives its time on your own clock in the notification.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
@@ -85,10 +91,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Points and tasks sent with /points and /task take the member you pick from the @ list.",
       "Sign in from any Frapp link, then land on the page it opens.",
       "If the connection drops while you give points in chat, Retry finishes it without giving them twice.",
+      "The browser's Back no longer reopens an event or task you closed to return to a chat.",
+      "A right-click menu now opens inside the screen in a narrow window.",
+      "A role's page has its own link, and a reload stays on it.",
     ],
     phone: [
       "A chat opened from a notification shows its message sooner.",
       "In chat on the phone, /title Rush week now posts a title, as it does on web.",
+      "Send a document or a private event with a note, and its name shows once.",
     ],
   },
   {

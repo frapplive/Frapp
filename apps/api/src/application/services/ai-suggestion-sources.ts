@@ -31,7 +31,7 @@ export interface AiSuggestionSourceAccess {
   ): Promise<Set<string>>;
 }
 
-/** An event, by `spec/behavior/events.md` § Attendance by role. */
+/** An event, by `spec/behavior/events.md` § Event Creation. */
 @Injectable()
 export class EventSuggestionSource implements AiSuggestionSourceAccess {
   readonly sourceType = 'event' as const;

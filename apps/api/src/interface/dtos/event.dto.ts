@@ -859,8 +859,8 @@ export class EventDetailResponseDto extends EventResponseDto {
 /**
  * Which occurrences of a recurring event a write applies to.
  *
- * Two values, not the calendar-app three: `spec/behavior/events.md` § Recurring
- * events allows individual edits and future-only series changes, and nothing
+ * Two values, not the calendar-app three: `spec/behavior/events.md` § Event
+ * Creation has edits to one meeting and to every upcoming one, and nothing
  * else. Omitting it means `instance`, so every pre-existing caller keeps its
  * current single-row behavior.
  */

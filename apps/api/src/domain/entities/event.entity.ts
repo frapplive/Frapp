@@ -42,8 +42,8 @@ export interface Event {
   recurrence_rule: string | null;
   parent_event_id: string | null;
   /**
-   * Who the event is for, by role (`spec/behavior/events.md` § Attendance by
-   * role; the rule is `eventAttendanceFor` in `@repo/validation`). Roles that
+   * Who the event is for, by role (`spec/behavior/events.md` § Event
+   * Creation; the rule is `eventAttendanceFor` in `@repo/validation`). Roles that
    * must attend; `optional_role_ids` are invited, `excluded_role_ids` are not.
    */
   required_role_ids: string[] | null;
