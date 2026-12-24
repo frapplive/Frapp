@@ -44,7 +44,7 @@ permissions:
 jobs:
   ci-wake:
     # Push runs to main have their own consumers
-    # (deploy-staging.yml); only PR runs and merge queue runs need a wake. A
+    # (deploy-on-merge.yml, desktop-release.yml); only PR runs and merge queue runs need a wake. A
     # failed merge queue run drops the PR from the queue with no PR-activity
     # event at all, so ci-wake.mjs comments on the PR its queue branch names
     # (#5013).

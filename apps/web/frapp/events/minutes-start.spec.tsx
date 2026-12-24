@@ -11,8 +11,8 @@ import type { EventPage } from "@repo/hooks/event-page";
 
 /**
  * Start minutes at the head's right while a meeting is on, the phone's
- * `minutes-bar.tsx`: Own notes only and Upload a transcript (Paul,
- * 2026-12-15, #8045; Record waits for #8011 on the web). When it shows is `useMinutesBar`'s, specified
+ * `minutes-bar.tsx`: Record, Own notes only and Upload a transcript (Paul,
+ * 2026-12-15, #8045, #8011). When it shows is `useMinutesBar`'s, specified
  * where it lives; these pin the button, its menu and what each row does.
  */
 const state = vi.hoisted(() => ({
@@ -74,8 +74,12 @@ const PAGE = {
   event: { id: "e1", name: "Chapter", start_time: "2026-12-15T23:00:00Z" },
 } as unknown as Ready;
 
-function Host() {
-  return <>{useMinutesStartButton(PAGE).node}</>;
+function Host({
+  onRecord,
+}: {
+  onRecord?: (minutes: Promise<string | null>) => void;
+}) {
+  return <>{useMinutesStartButton(PAGE, { onRecord }).node}</>;
 }
 
 beforeEach(() => {
@@ -116,6 +120,34 @@ describe("Start minutes on the web", () => {
       event: { id: "e1", name: "Chapter" },
     });
     expect(state.openEditor).toHaveBeenCalledWith("m9");
+  });
+
+  it("leads with Record where the window records, handed the minutes while they start (#8011)", async () => {
+    state.bar = { line: null, draftId: null };
+    let started!: (minutes: object) => void;
+    state.start.mockReturnValue(
+      new Promise((resolve) => {
+        started = resolve;
+      }),
+    );
+    const onRecord = vi.fn();
+    const user = userEvent.setup();
+    render(<Host onRecord={onRecord} />);
+    await user.click(screen.getByRole("button", { name: "Start minutes" }));
+    const rows = await screen.findAllByRole("menuitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "RecordAdd your own notes",
+      "Own notes only",
+      "Upload a transcript",
+    ]);
+    // Each row's symbol is drawn: the menu takes one, not its name.
+    for (const row of rows) expect(row.querySelector("svg")).not.toBeNull();
+    await user.click(rows[0]!);
+    // The press is answered before the minutes exist, so its notice opens.
+    expect(onRecord).toHaveBeenCalledTimes(1);
+    started({ id: "m9", eventName: "Chapter", existing: false });
+    expect(await onRecord.mock.calls[0]?.[0]).toBe("m9");
+    expect(state.openEditor).not.toHaveBeenCalled();
   });
 
   it("reads Minutes on the officer's own draft and opens it without starting another", async () => {

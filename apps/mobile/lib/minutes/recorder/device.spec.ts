@@ -3,8 +3,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Platform } from "react-native";
+import { recorderLevelOf } from "@repo/hooks/recorder-row";
 
-const constantsState = vi.hoisted(() => ({ executionEnvironment: "standalone" }));
+const constantsState = vi.hoisted(() => ({
+  executionEnvironment: "standalone",
+}));
 vi.mock("expo-constants", () => ({
   default: {
     get executionEnvironment() {
@@ -20,7 +23,6 @@ vi.mock("expo-constants", () => ({
 
 import {
   createRecorderDevice,
-  levelOf,
   meetingRecorderDevice,
   resetMeetingRecorderDeviceForTests,
   setRecorderModulesLoaderForTests,
@@ -66,7 +68,9 @@ function fakeModules() {
     addListener: vi.fn(
       (_event: string, listener: (status: { isFinished: boolean }) => void) => {
         listeners.push(listener);
-        return { remove: () => void listeners.splice(listeners.indexOf(listener), 1) };
+        return {
+          remove: () => void listeners.splice(listeners.indexOf(listener), 1),
+        };
       },
     ),
     release: vi.fn(() => void calls.push("release")),
@@ -93,7 +97,9 @@ function fakeModules() {
 
   const uriOf = (parts: unknown[]) =>
     parts
-      .map((part) => (typeof part === "string" ? part : (part as { uri: string }).uri))
+      .map((part) =>
+        typeof part === "string" ? part : (part as { uri: string }).uri,
+      )
       .join("/");
   class File {
     uri: string;
@@ -226,19 +232,21 @@ describe("createRecorderDevice", () => {
   it("never takes over a newer recorder when it was replaced before preparing (#7990)", async () => {
     const fake = fakeModules();
     let letGo!: () => void;
-    fake.audio.setAudioModeAsync
-      .mockImplementationOnce(
-        () => new Promise<void>((resolve) => (letGo = resolve)),
-      );
+    fake.audio.setAudioModeAsync.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (letGo = resolve)),
+    );
     const device = createRecorderDevice(fake.modules);
     const hung = device.begin();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await device.begin();
-    const built = vi.mocked(fake.audio.AudioModule.AudioRecorder).mock.calls.length;
+    const built = vi.mocked(fake.audio.AudioModule.AudioRecorder).mock.calls
+      .length;
     letGo();
     await expect(hung).rejects.toThrow();
     // The stale start built no recorder of its own over the newer one.
-    expect(vi.mocked(fake.audio.AudioModule.AudioRecorder).mock.calls.length).toBe(built);
+    expect(
+      vi.mocked(fake.audio.AudioModule.AudioRecorder).mock.calls.length,
+    ).toBe(built);
     expect(device.status()).toMatchObject({ isRecording: true });
   });
 
@@ -273,7 +281,9 @@ describe("createRecorderDevice", () => {
 
     expect(await device.backgroundAllowed()).toBe(true);
     // expo-audio's request throws on iOS, so it must not be made there.
-    expect(fake.audio.requestNotificationPermissionsAsync).not.toHaveBeenCalled();
+    expect(
+      fake.audio.requestNotificationPermissionsAsync,
+    ).not.toHaveBeenCalled();
     Platform.OS = "android";
     fake.permissions.notifications = false;
     expect(await device.backgroundAllowed()).toBe(false);
@@ -293,11 +303,11 @@ describe("createRecorderDevice", () => {
   });
 
   it("reads quiet as low and a near voice as full", () => {
-    expect(levelOf(-160)).toBe(0);
-    expect(levelOf(-60)).toBe(0);
-    expect(levelOf(-10)).toBe(1);
-    expect(levelOf(0)).toBe(1);
-    expect(levelOf(Number.NaN)).toBe(0);
+    expect(recorderLevelOf(-160)).toBe(0);
+    expect(recorderLevelOf(-60)).toBe(0);
+    expect(recorderLevelOf(-10)).toBe(1);
+    expect(recorderLevelOf(0)).toBe(1);
+    expect(recorderLevelOf(Number.NaN)).toBe(0);
   });
 
   it("reads the clock in seconds, and nothing when there is no recorder", async () => {
@@ -358,7 +368,9 @@ describe("createRecorderDevice", () => {
     expect(device.locate(`${DOCS}/ExpoAudio/recording-9.aac`)).toBe(
       `${DOCS}/ExpoAudio/recording-9.aac`,
     );
-    expect(device.locate("file:///old-container/ExpoAudio/gone.aac")).toBeNull();
+    expect(
+      device.locate("file:///old-container/ExpoAudio/gone.aac"),
+    ).toBeNull();
   });
 
   it("measures, reads a stretch of, and removes a file", () => {
@@ -441,8 +453,8 @@ describe("the platform split", () => {
     for (const name of [
       "native-module.ts",
       "device.ts",
-      "controller.ts",
-      "session.ts",
+      "place.ts",
+      "use-recorder-runtime.ts",
       "native-types.ts",
     ]) {
       expect(read(name), name).not.toMatch(/(require\(|from )["']expo-audio/);

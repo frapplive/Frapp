@@ -4,6 +4,7 @@ import { useComposerPlus } from "./use-composer-plus";
 
 const page = vi.hoisted(() => ({
   offline: false,
+  permissions: [] as string[],
   capture: vi.fn(),
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: page.capture }));
@@ -17,7 +18,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChannels: () => ({ data: undefined }),
   useChapterRoster: () => ({ data: [] }),
-  useMyPermissions: () => ({ data: { permissions: [] }, isError: false }),
+  useMyPermissions: () => ({
+    data: { permissions: page.permissions },
+    isError: false,
+  }),
 }));
 
 const openForm = vi.fn();
@@ -35,6 +39,7 @@ const open = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   page.offline = false;
+  page.permissions = [];
 });
 
 describe("useComposerPlus", () => {
@@ -48,6 +53,16 @@ describe("useComposerPlus", () => {
     // The form is keyed by this, so an open one starts again on the new draft.
     expect(result.current.seeded).toBe(1);
     expect([...result.current.create.drafts]).toEqual(["task"]);
+  });
+
+  it("offers Task to a role that can make one", () => {
+    const task = () =>
+      open().result.current.create.context.forms.find(
+        (form) => form.command === "task",
+      )?.roleAllows;
+    expect(task()).toBe(false);
+    page.permissions = ["tasks:manage", "members:view"];
+    expect(task()).toBe(true);
   });
 
   it("says when the app is offline, in the plus and in slash commands", () => {

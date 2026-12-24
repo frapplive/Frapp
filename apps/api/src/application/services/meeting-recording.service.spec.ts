@@ -216,6 +216,9 @@ function setup(
       { user_id: 'u3', display_name: '', role_ids: [] },
     ]),
   };
+  const drafts = {
+    requestForRecording: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new MeetingRecordingService(
     recordings,
     members as never,
@@ -225,6 +228,7 @@ function setup(
     registry as never,
     transcription as never,
     consent as never,
+    drafts as never,
   );
   /** Start an upload and put its file in storage, as the browser would. */
   const upload = async () => {
@@ -259,6 +263,7 @@ function setup(
     registry,
     transcription,
     consent,
+    drafts,
     upload,
     context,
   };
@@ -569,6 +574,43 @@ describe('MeetingRecordingService', () => {
   });
 
   describe('the run', () => {
+    it('asks for the draft once the transcript is stored, as whoever recorded it (#8011)', async () => {
+      const harness = setup();
+      const target = await transcribing(harness);
+      harness.drafts.requestForRecording.mockImplementation(() => {
+        // The draft reads the transcript, so it has to be there first.
+        expect(harness.recordings.row?.status).toBe('ready');
+        return Promise.resolve();
+      });
+      await harness.service.run(harness.context(target.upload_id));
+      expect(harness.drafts.requestForRecording).toHaveBeenCalledTimes(1);
+      expect(harness.drafts.requestForRecording).toHaveBeenCalledWith(
+        CHAPTER,
+        MEETING,
+        SECRETARY,
+      );
+    });
+
+    it('asks for no draft when nothing was transcribed, or the recording was removed', async () => {
+      const silent = setup();
+      const quiet = await transcribing(silent);
+      silent.transcription.transcribe.mockResolvedValue({
+        status: 'ok',
+        durationSeconds: 60,
+        utterances: [],
+      });
+      await expect(
+        silent.service.run(silent.context(quiet.upload_id)),
+      ).rejects.toThrow();
+      expect(silent.drafts.requestForRecording).not.toHaveBeenCalled();
+
+      const removed = setup();
+      const gone = await transcribing(removed);
+      removed.recordings.row = null;
+      await removed.service.run(removed.context(gone.upload_id));
+      expect(removed.drafts.requestForRecording).not.toHaveBeenCalled();
+    });
+
     it('writes the transcript with numbered speakers and keeps the audio for playback', async () => {
       const harness = setup();
       const target = await transcribing(harness);

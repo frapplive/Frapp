@@ -88,7 +88,7 @@ Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture
 
 ## Branch model
 
-`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Every merge deploys to staging; direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. That reaches the API and the beta ring; Paul's **Promote** gives it to stable ([`release-rings.md`](spec/behavior/release-rings.md#releasing)). There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: `frapp-internal/releases/overview.mdx`.
+`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. That reaches the API and the beta ring; Paul's **Promote** gives it to stable ([`release-rings.md`](spec/behavior/release-rings.md#releasing)). There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: `frapp-internal/releases/overview.mdx`.
 
 ## Starting the dev environment
 

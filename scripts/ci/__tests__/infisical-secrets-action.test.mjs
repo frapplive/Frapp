@@ -30,12 +30,9 @@ import {
 // PRs, in migration-drift-gate.yml, now read a published snapshot instead, and
 // `workflow-secrets-scope.test.mjs` keeps every `secrets.*` out of PR jobs.
 //
-//   * ONE runs after merge, in `_deploy.yml` (since #2804), the shared job
-//     `deploy-staging.yml` calls on `workflow_run` (it replaced deploy-api.yml's
-//     two and deploy-vercel-staging.yml's one in #2803), and so does the
-//     snapshot publisher (migration-snapshot.yml), which
-//     proves the MECHANISM after every staging deploy: a composite-nested
-//     `secrets-action` still exports to the calling job.
+//   * The snapshot publisher (migration-snapshot.yml) proves the MECHANISM
+//     after every production deploy: a composite-nested `secrets-action` still
+//     exports to the calling job.
 //   * The rest are scheduled or dispatch-only. Production's deploy is
 //     `_deploy.yml`'s `prod` site, reached only by `deploy-production.yml`'s
 //     dispatch (#2805).
@@ -170,27 +167,24 @@ describe("Infisical call sites", () => {
     // Neither is a counting error, so no count catches them. This is the
     // roster the cutover actually has to preserve.
     const EXPECTED = [
-      ["check-migration-drift.yml", "check-drift", "staging"],
       ["check-migration-drift.yml", "check-drift", "prod"],
       ["db-backup.yml", "backup-staging", "staging"],
       ["db-backup.yml", "backup-staging-storage", "staging"],
       ["db-backup.yml", "backup-production", "prod"],
       ["db-backup.yml", "backup-production-storage", "prod"],
       ["db-backup.yml", "restore-production", "prod"],
-      // One injection for the whole staging deploy since #2803: the migration,
+      // One injection for the whole deploy since #2803: the migration,
       // the API deploy and the web and landing builds all read it. The job
       // hands each build only its app's keys; the rest of the store stays out
       // of the Vercel CLI (`lib/vercel-build-env.mjs`, #834 option b, #2672).
-      // In `_deploy.yml` since #2804, the job both deploy workflows call: one
+      // In `_deploy.yml` since #2804: one
       // step per environment, each with a literal slug and named by
       // `inputs.environment` (#2805). Production's slug is `prod`.
       ["_deploy.yml", "deploy", "staging"],
       ["_deploy.yml", "deploy", "prod"],
       // The migration gates on pull_request read the published snapshot and
       // inject nothing (#2518). This is the read that publishes it, in the
-      // `automation` environment (main-only, #2583). It injects both, because
-      // each environment's Supabase token reads only its own project.
-      ["migration-snapshot.yml", "publish", "staging"],
+      // `automation` environment (main-only, #2583).
       ["migration-snapshot.yml", "publish", "prod"],
       // The App Review re-seed (#8243) writes the reviewer chapter into
       // production with production's own secrets, in the `production`
@@ -227,7 +221,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 16);
+    assert.equal(actual.length, 14);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {

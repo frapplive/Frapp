@@ -12,6 +12,7 @@ import {
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
+  toastLine,
   type FindTimeAnswer,
 } from "@repo/validation";
 import { isCardClosed, isCardOrganizer } from "./card-closing";
@@ -637,6 +638,10 @@ export function scheduleFindTimeSpoken(optionLabel: string): string {
 export const FIND_TIME_LINK_FAILED_TITLE = "Couldn't link the event";
 export function findTimeNotLinkedLine(name: string): string {
   return `${name} is on the calendar, but Find a time couldn't link to it.`;
+}
+/** The toast for an event made whose id was lost: it stands unlinked. */
+export function findTimeNotLinkedToast(name: string): string {
+  return toastLine(FIND_TIME_LINK_FAILED_TITLE, findTimeNotLinkedLine(name));
 }
 
 /**

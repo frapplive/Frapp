@@ -7,8 +7,8 @@ This guide explains how Frapp is configured across local, staging, and productio
 We maintain three main environments:
 
 - **Local** — developer machine, Supabase CLI + Docker, secrets from Infisical `dev` (`.env.local` as fallback; see §3)
-- **Staging** — Supabase Cloud (staging project), the API on Google Cloud Run, web and landing on Vercel. A merge to `main` whose CI passes runs its deploy, which ships what the merge changed.
-- **Production** — Supabase Cloud (prod project), the API on Google Cloud Run (#5228; Render until its cutover), web and landing on Vercel. Deployed only from a named commit, by the **Deploy production** workflow.
+- **Staging** — Supabase Cloud (staging project), the API on Google Cloud Run, web and landing on Vercel. Nothing deploys to it any more; it is being deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643)).
+- **Production** — Supabase Cloud (prod project), the API on Google Cloud Run (#5228; Render until its cutover), web and landing on Vercel. Deployed only by the **Deploy production** workflow, one green commit of `main` at a time.
 
 How each deploy runs, in order: `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated. Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
 

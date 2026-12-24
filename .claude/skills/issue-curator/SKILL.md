@@ -151,11 +151,8 @@ and it exists for signal quality: `/next` ranks this backlog, and filler buries 
     triggered by `workflow_run` fails without turning any PR check red. Read its job log
     (`get_job_logs`), and check for an open `incident` on it before filing anything.
   - API deploys: the API runs on Cloud Run, which no connector reads, so the deploy runs are the
-    record. A green `Deploy staging` run verified the API serving the commit its plan summary
-    names ("API to verify"): its own commit when it deployed the API, otherwise the one staging
-    already served, and nothing when nothing shipped. The summary also says whether web and
-    landing uploaded. A failed staging deploy already raises an `incident` (`deploy-staging.yml`'s
-    Deploy staging alert), so look there first, and file only a failure no later run has fixed.
+    record. A green `Deploy production` run verified the API serving its commit. A failed one
+    already raises an `incident`, so look there first, and file only a failure no later run has fixed.
     An old production commit is not a finding: while merges deploy by themselves, whatever
     holds them back raises its own `incident`; otherwise Paul dispatches each deploy. Quote only the error line of a job log, never raw log output.
   - Vercel MCP: `get_runtime_errors` (`since: "7d"`) for `frapp-web` and `frapp-landing`. It

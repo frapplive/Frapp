@@ -4,7 +4,7 @@ import * as Updates from "expo-updates";
 import {
   isMeetingRecorderBusy,
   useMeetingRecorder,
-} from "@/lib/minutes/recorder/session";
+} from "@repo/hooks/recorder-session";
 import {
   subscribeUploadsInFlight,
   uploadsInFlight,

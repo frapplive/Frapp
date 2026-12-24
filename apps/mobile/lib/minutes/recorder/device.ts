@@ -2,7 +2,8 @@ import { Platform } from "react-native";
 import { MEETING_RECORDER_FORMAT } from "@repo/validation";
 import { isWebOrExpoGo } from "@/lib/expo-go";
 import { createIsolatedModule } from "@/lib/isolated-module";
-import type { RecorderDevice } from "./controller";
+import type { RecorderDevice } from "@repo/hooks/recorder-controller";
+import { recorderLevelOf } from "@repo/hooks/recorder-row";
 import { requireRecorderModules } from "./native-module";
 import type {
   NativeFile,
@@ -41,7 +42,8 @@ const recorderModules = createIsolatedModule<RecorderNativeModules>({
   isUnavailable: isWebOrExpoGo,
 });
 
-export const setRecorderModulesLoaderForTests = recorderModules.setLoaderForTests;
+export const setRecorderModulesLoaderForTests =
+  recorderModules.setLoaderForTests;
 
 /** Where each platform's recorder writes under the app's documents. */
 const RECORDING_FOLDERS = ["ExpoAudio", "Audio"];
@@ -82,16 +84,6 @@ const RESTING_MODE = {
   shouldPlayInBackground: false,
   shouldRouteThroughEarpiece: false,
 };
-
-/**
- * How loud the room is, 0 to 1, from the recorder's dBFS reading: the 50 dB
- * above -60 is where a voice across a table moves, so quiet reads low and a
- * voice near the phone fills the bar.
- */
-export function levelOf(dbfs: number): number {
-  if (!Number.isFinite(dbfs)) return 0;
-  return Math.min(1, Math.max(0, (dbfs + 60) / 50));
-}
 
 const nameOf = (uri: string) => uri.slice(uri.lastIndexOf("/") + 1);
 
@@ -202,7 +194,7 @@ export function createRecorderDevice({
         if (!status.isRecording || typeof status.metering !== "number") {
           return null;
         }
-        return levelOf(status.metering);
+        return recorderLevelOf(status.metering);
       } catch {
         return null;
       }
@@ -252,7 +244,11 @@ export function createRecorderDevice({
       // written down before an update is looked for by its name.
       for (const folder of RECORDING_FOLDERS) {
         try {
-          const moved = new files.File(files.Paths.document, folder, nameOf(uri));
+          const moved = new files.File(
+            files.Paths.document,
+            folder,
+            nameOf(uri),
+          );
           if (moved.exists) return moved.uri;
         } catch {
           // Not there.
