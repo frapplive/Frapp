@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import type { IEmailProvider } from '#domain/adapters/email.interface';
 import { NoopEmailProvider } from './noop-email.provider';
 
 const params = {
@@ -38,12 +39,12 @@ describe('NoopEmailProvider', () => {
     await expect(
       new NoopEmailProvider(true).sendSchoolCodeEmail(params),
     ).resolves.toBe(false);
-    await expect(
-      new NoopEmailProvider().sendAlumniEmailCode(params),
-    ).resolves.toBe(true);
-    await expect(
-      new NoopEmailProvider(true).sendAlumniEmailCode(params),
-    ).resolves.toBe(false);
+    const [sends, refuses]: IEmailProvider[] = [
+      new NoopEmailProvider(),
+      new NoopEmailProvider(true),
+    ];
+    await expect(sends.sendAlumniEmailCode(params)).resolves.toBe(true);
+    await expect(refuses.sendAlumniEmailCode(params)).resolves.toBe(false);
     const logged = debug.mock.calls.map((call) => String(call[0])).join(' ');
     expect(logged).not.toContain('042917');
     expect(logged).not.toContain('student@rpi.edu');
