@@ -509,6 +509,7 @@ function NoteTakers({
         .sort((a, b) => a.label.localeCompare(b.label)),
     [byId, viewerId, taken],
   );
+  if (card.noteTakersLine === null) return null;
   return (
     <div className="fr:flex fr:min-h-control-small fr:items-center fr:gap-3 fr:border-t fr:border-line fr:pt-3 fr:text-label">
       <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-text-muted">

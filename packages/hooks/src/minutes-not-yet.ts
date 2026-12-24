@@ -240,8 +240,8 @@ export interface MinutesStartCard {
   byHand: () => Promise<string | null>;
   /** The others taking notes, by name. */
   others: string[];
-  /** "Only you", "You and Tess Vaughn". */
-  noteTakersLine: string;
+  /** "Only you", "You and Tess Vaughn"; null until started minutes say who. */
+  noteTakersLine: string | null;
   canAddNoteTaker: boolean;
   addNoteTaker: (userId: string) => Promise<boolean>;
   /** The member ids already taking notes, so a picker leaves them out. */
@@ -518,7 +518,10 @@ export function useMinutesStartCard({
       return id;
     },
     others,
-    noteTakersLine: MINUTES_NOT_YET_COPY.noteTakersLine(others),
+    noteTakersLine:
+      givenId && !notesRead.data
+        ? null
+        : MINUTES_NOT_YET_COPY.noteTakersLine(others),
     canAddNoteTaker: role === "author" && (notesRead.data?.can_add ?? !givenId),
     addNoteTaker,
     takerIds: takers.map((taker) => taker.user_id),

@@ -97,9 +97,15 @@ describe("the start card, when its notes are written somewhere else", () => {
     server.readsFail = true;
     const page = await mount({ loads: false });
     expect(page.result.current.card.canAddTranscript).toBe(false);
+    // Who else takes notes came with the read that failed.
+    expect(page.result.current.card.noteTakersLine).toBeNull();
     server.readsFail = false;
     act(() => page.result.current.card.retryNotes());
+    await settle(0);
+    // The press shows: the box is back, held, until the notes answer.
+    expect(page.result.current.card.notesError).toBeNull();
     await settle(10);
+    expect(page.result.current.card.noteTakersLine).toBe("Only you");
     expect(page.result.current.card.notesError).toBeNull();
     expect(page.result.current.card.notes).toBe("Dues talk");
     type(page, "Dues talk, then crews");

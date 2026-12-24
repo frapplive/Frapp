@@ -463,9 +463,11 @@ describe("a meeting with no minutes yet, on the phone", () => {
     state.card = card({
       notesError: Object.assign(new Error("no"), { status: 500 }),
       retryNotes,
+      noteTakersLine: null,
     });
     await draw();
     expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.notesLoadFailed);
+    expect(screenText(tree!)).not.toContain(MINUTES_NOT_YET_COPY.noteTakers);
     expect(
       tree!.root.findAll(
         (node) =>

@@ -481,6 +481,7 @@ describe("the start card", () => {
     state.card = card({
       notesError: Object.assign(new Error("no"), { status: 500 }),
       retryNotes,
+      noteTakersLine: null,
       meetingId: "m1",
     });
     show({
@@ -493,6 +494,7 @@ describe("the start card", () => {
       screen.getByText(MINUTES_NOT_YET_COPY.notesLoadFailed),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText(MINUTES_NOT_YET_COPY.notesLabel)).toBeNull();
+    expect(screen.queryByText(MINUTES_NOT_YET_COPY.noteTakers)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retryNotes).toHaveBeenCalled();
   });

@@ -381,7 +381,7 @@ function StartCard({
           />
         </View>
       ) : null}
-      {author ? (
+      {author && card.noteTakersLine !== null ? (
         <View style={styles.takers}>
           <Text style={styles.meta} numberOfLines={1}>
             {`${MINUTES_NOT_YET_COPY.noteTakers} · ${card.noteTakersLine}`}
