@@ -1,10 +1,12 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChapterCouncilMatches } from "./council-officers";
+import { useDecideCouncilChapter } from "./use-council-chapters";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
   useCouncilEmailSwitch,
   useCouncilMatches,
+  useCouncilOfficers,
 } from "./use-council-officers";
 
 /** A chapter's side of its council's Officers list (#8921). */
@@ -21,7 +23,7 @@ const saved = (role_ids: string[]): ChapterCouncilMatches => ({
   ...MATCHES,
   jobs: [{ job: "Recruitment chair", state: "matched", role_ids }],
 });
-const api = { GET: vi.fn(), PUT: vi.fn() };
+const api = { GET: vi.fn(), PATCH: vi.fn(), PUT: vi.fn() };
 const queryClient = createTestQueryClient();
 const wrapper = () =>
   createHookWrapper({ client: api, queryClient, chapterId: "chapter-1" });
@@ -67,6 +69,19 @@ describe("useCouncilMatches", () => {
     expect(result.current.jobs[0]?.shown).toBe("2 roles");
   });
 
+  it("reads the council's events again, since a role fills them", async () => {
+    queryClient.setQueryData(["council-visits", "chapter-1", "list"], []);
+    api.PUT.mockResolvedValue({ data: saved(["r1"]) });
+    const { result } = await open();
+    act(() => result.current.toggle("Recruitment chair", "r1"));
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(["council-visits", "chapter-1", "list"])
+          ?.isInvalidated,
+      ).toBe(true),
+    );
+  });
+
   it("goes back to what the server holds when one fails, and says so", async () => {
     api.PUT.mockResolvedValue({ error: { statusCode: 500 } });
     const { result, say } = await open();
@@ -93,12 +108,49 @@ describe("useCouncilEmailSwitch", () => {
     const { result } = renderHook(() => useCouncilEmailSwitch(say), {
       wrapper: wrapper(),
     });
-    await waitFor(() => expect(result.current?.shared).toBe(true));
-    expect(result.current?.label).toBe(
+    const shown = () => {
+      const share = result.current;
+      return share && !share.failed ? share : null;
+    };
+    await waitFor(() => expect(shown()?.shared).toBe(true));
+    expect(shown()?.label).toBe(
       "Share your email with Interfraternity Council",
     );
-    act(() => result.current?.set(false));
+    act(() => shown()?.set(false));
     await waitFor(() => expect(say).toHaveBeenCalledTimes(1));
-    expect(result.current?.shared).toBe(true);
+    expect(shown()?.shared).toBe(true);
+  });
+
+  it("says so when it couldn't be read, and tries again", async () => {
+    api.GET.mockResolvedValue({ error: { statusCode: 500 } });
+    const { result } = renderHook(() => useCouncilEmailSwitch(vi.fn()), {
+      wrapper: wrapper(),
+    });
+    await waitFor(() => expect(result.current?.failed).toBe(true));
+    api.GET.mockResolvedValue({ data: { councils: [COUNCIL], shared: true } });
+    act(() => {
+      if (result.current?.failed) result.current.retry();
+    });
+    await waitFor(() => expect(result.current?.failed).toBe(false));
+  });
+});
+
+describe("removing a chapter", () => {
+  it("takes its officers off the list at once", async () => {
+    api.GET.mockResolvedValue({ data: [{ chapter: { id: "x" }, jobs: [] }] });
+    const { result, rerender } = renderHook(
+      ({ officers }) => ({
+        list: useCouncilOfficers({ enabled: officers }),
+        decide: useDecideCouncilChapter(),
+      }),
+      { wrapper: wrapper(), initialProps: { officers: true } },
+    );
+    await waitFor(() => expect(result.current.list.data).toHaveLength(1));
+    rerender({ officers: false });
+    api.PATCH.mockResolvedValue({ data: {} });
+    await act(() =>
+      result.current.decide.mutateAsync({ linkId: "l", status: "ended" }),
+    );
+    await waitFor(() => expect(result.current.list.data).toBeUndefined());
   });
 });

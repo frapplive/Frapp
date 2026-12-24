@@ -24,7 +24,6 @@ import {
   useOwnOpenTaskRows,
   type DueTask,
 } from "./calendar-task-view";
-import { useChatOnly } from "./chapter-gates";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import {
   COUNCIL_VISIT_WORDS,
@@ -445,8 +444,6 @@ export function useNeedsYou({
   const manages = useManagesCouncilVisits({ enabled: hasEvents });
   const { data: visits } = useCouncilVisits({ enabled: hasEvents && manages });
   const viewerId = useViewerUserId();
-  // An unpaid chapter can't match a role, so it isn't asked to.
-  const chatOnly = useChatOnly();
   const now = useNowDate();
   const known =
     (query.data !== undefined || query.isError) &&
@@ -455,10 +452,7 @@ export function useNeedsYou({
     if (!known) return null;
     const list = needsYouList({
       tasks: hasTasks ? dueTasks(own.rows ?? [], viewerId, now) : [],
-      read:
-        chatOnly && query.data
-          ? { ...query.data, council_jobs: null }
-          : query.data,
+      read: query.data,
       toFill: hasEvents && manages ? visits : [],
       now,
     });
@@ -470,7 +464,6 @@ export function useNeedsYou({
     own.rows,
     viewerId,
     query.data,
-    chatOnly,
     manages,
     visits,
     now,

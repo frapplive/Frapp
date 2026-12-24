@@ -8,6 +8,7 @@ import {
   type ChapterCouncilMatches,
   type CouncilChapterOfficers,
 } from "./council-officers";
+import { optionMatchesSearch } from "./fuzzy-match";
 
 const chapter = (id: string, name: string) => ({ id, name, mark_text: null });
 type Person = CouncilChapterOfficers["jobs"][number]["people"][number];
@@ -113,10 +114,19 @@ describe("councilJobMatches (#8921)", () => {
     expect(only(matches("none")).shown).toBe("We don't have this");
   });
 
+  it('keeps "We don\'t have this" on top, whatever is searched for', () => {
+    const [first, ...rest] = only(matches("open")).options;
+    expect(first?.label).toBe("We don't have this");
+    expect(optionMatchesSearch(first!, "scholarship")).toBe(true);
+    expect(
+      rest.some((option) => optionMatchesSearch(option, "scholarship")),
+    ).toBe(false);
+  });
+
   it("holds the last role ticked", () => {
     const held = (from: ChapterCouncilMatches) =>
       only(from).options.map((option) => !!option.held);
-    expect(held(matches("own", ["r1"]))).toEqual([true, false, false]);
+    expect(held(matches("own", ["r1"]))).toEqual([false, true, false]);
     expect(held(matches("matched", ["r1", "r2"]))).toEqual([
       false,
       false,

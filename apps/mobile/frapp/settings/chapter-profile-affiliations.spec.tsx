@@ -64,6 +64,7 @@ vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
     ...(await importOriginal<object>()),
     useCouncilMatches: () => ({
       query: { data: matches.data, isError: false },
+      answers: state.permissions.includes("chapter-config:manage"),
       jobs: matches.data ? councilJobMatches(matches.data) : [],
       read: (matches.data?.councils.length ?? 0) > 0,
       toggle: matches.toggle,
@@ -199,6 +200,8 @@ describe("the phone's School and council", () => {
     await draw();
     expect(has("Ask to join: Interfraternity Council")).toBe(false);
     expect(has("Leave council: Panhellenic")).toBe(true);
+    // And what the council sees stays theirs to change (#8921).
+    expect(has("Recruitment chair, Choose a role")).toBe(true);
   });
   it("asks before leaving a council", async () => {
     await draw();

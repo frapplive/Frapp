@@ -1,8 +1,10 @@
 "use client";
 
 import { useCouncilEmailSwitch } from "@repo/hooks/use-council-officers";
+import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
+import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { tellAs } from "../ui/toast";
 
@@ -15,6 +17,16 @@ export function CouncilEmailSwitch() {
   const share = useCouncilEmailSwitch(tellAs("council-email: line"));
   const { isOffline } = useNetwork();
   if (!share) return null;
+  if (share.failed) {
+    return (
+      <ErrorCard
+        title={WORDS.shareLoadFailed}
+        error={share.error}
+        onRetry={share.retry}
+        retrying={share.retrying}
+      />
+    );
+  }
   return (
     <Group>
       <Row

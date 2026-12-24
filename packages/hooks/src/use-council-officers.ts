@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
+  can,
   joinNames,
   type CouncilJob,
 } from "@repo/validation";
@@ -18,16 +19,18 @@ import {
   type MatchCouncilJobInput,
   type MyCouncilEmail,
 } from "./council-officers";
+import { councilVisitKeys } from "./use-council-visits";
 import { needsYouKeys } from "./needs-you";
 import { failureLine } from "./error-copy";
 import type { Tell } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { useMyPermissions } from "./use-user";
 
 /**
  * The reads and writes behind a council's Officers list (#8921). Keyed by the
  * active space, so a switch never shows another's people.
  */
-const keys = {
+export const councilOfficerKeys = {
   /** Of a council: who does each job in its chapters. */
   list: (councilId: string | null) =>
     ["council-officers", councilId, "list"] as const,
@@ -44,7 +47,7 @@ export function useCouncilOfficers({ enabled = true } = {}) {
   const client = useFrappClient();
   const councilId = useActiveChapterId();
   return useQuery({
-    queryKey: keys.list(councilId),
+    queryKey: councilOfficerKeys.list(councilId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/officers", {
         signal,
@@ -88,7 +91,7 @@ export function useCouncilMatches(say: Tell, { enabled = true } = {}) {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   const query = useQuery({
-    queryKey: keys.matches(chapterId),
+    queryKey: councilOfficerKeys.matches(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapter/council-officers", {
         signal,
@@ -110,7 +113,7 @@ export function useCouncilMatches(say: Tell, { enabled = true } = {}) {
       return data as ChapterCouncilMatches;
     },
     onMutate: async (body) => {
-      const queryKey = keys.matches(chapterId);
+      const queryKey = councilOfficerKeys.matches(chapterId);
       await queryClient.cancelQueries({ queryKey });
       queryClient.setQueryData<ChapterCouncilMatches>(queryKey, (old) =>
         old ? withCouncilJobAnswer(old, body) : old,
@@ -136,19 +139,26 @@ export function useCouncilMatches(say: Tell, { enabled = true } = {}) {
       });
       // Who does a job decides who has an email to share.
       void queryClient.invalidateQueries({
-        queryKey: keys.mine(context.chapterId),
+        queryKey: councilOfficerKeys.mine(context.chapterId),
       });
+      // And who fills it at the council's events.
+      void queryClient.invalidateQueries({ queryKey: councilVisitKeys });
     },
   });
   const { data } = query;
+  const granted = useMyPermissions().data?.permissions as string[] | undefined;
   return {
     query,
+    /** Whether they may answer. A chat only chapter still can (#8877). */
+    answers: can("chapter-config:manage", granted ?? []),
     jobs: useMemo(() => (data ? councilJobMatches(data) : []), [data]),
     /** Whether a council reads these at all. */
     read: (data?.councils.length ?? 0) > 0,
     toggle: (job: CouncilJob, value: string) => {
       const entry = queryClient
-        .getQueryData<ChapterCouncilMatches>(keys.matches(chapterId))
+        .getQueryData<ChapterCouncilMatches>(
+          councilOfficerKeys.matches(chapterId),
+        )
         ?.jobs.find((candidate) => candidate.job === job);
       if (entry) save.mutate(councilJobAnswer(entry, value));
     },
@@ -157,14 +167,14 @@ export function useCouncilMatches(say: Tell, { enabled = true } = {}) {
 
 /**
  * An officer's own switch, in Settings › Account: null for everyone whose
- * email no council gets.
+ * email no council gets, and `failed` when that couldn't be read.
  */
 export function useCouncilEmailSwitch(say: Tell) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  const { data } = useQuery({
-    queryKey: keys.mine(chapterId),
+  const query = useQuery({
+    queryKey: councilOfficerKeys.mine(chapterId),
     queryFn: async ({ signal }) => {
       const { data: mine, error } = await client.GET(
         "/v1/chapter/council-officers/me",
@@ -187,7 +197,7 @@ export function useCouncilEmailSwitch(say: Tell) {
       return mine as MyCouncilEmail;
     },
     onMutate: async (shared) => {
-      const queryKey = keys.mine(chapterId);
+      const queryKey = councilOfficerKeys.mine(chapterId);
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<MyCouncilEmail>(queryKey);
       if (previous) {
@@ -202,8 +212,18 @@ export function useCouncilEmailSwitch(say: Tell) {
       say(failureLine(error, WORDS.shareFailed), "failed");
     },
   });
+  const { data } = query;
+  if (query.isError && !data) {
+    return {
+      failed: true as const,
+      error: query.error,
+      retry: () => void query.refetch(),
+      retrying: query.isFetching,
+    };
+  }
   if (!data?.councils.length) return null;
   return {
+    failed: false as const,
     label: WORDS.share(joinNames(data.councils.map(({ name }) => name))),
     shared: data.shared,
     pending: share.isPending,

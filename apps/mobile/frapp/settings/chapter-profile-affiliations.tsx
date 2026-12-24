@@ -197,7 +197,7 @@ export function SchoolAndCouncil() {
         )}
       </View>
 
-      {page.lists.joined ? <CouncilMatches manages={manages} /> : null}
+      {page.lists.joined ? <CouncilMatches /> : null}
 
       <SchoolPickerSheet
         open={picking}

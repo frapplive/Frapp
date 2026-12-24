@@ -1,13 +1,16 @@
-import { ScrollView, StyleSheet, View } from "react-native";
-import type { useCouncilOfficerList } from "@repo/hooks";
+import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { DIRECTORY_WORDS, type useCouncilOfficerList } from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY,
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
+  MEMBER_CONTACT_COPY,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { size, space } from "../theme";
 import { Chip } from "../ui/chip";
+import { copyText } from "../ui/copy";
+import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -72,7 +75,12 @@ export function CouncilOfficers({
                 lead={<Mark chapter={row.chapter} />}
                 title={row.name}
                 meta={row.meta}
+                // A long chapter's name would cut the role off.
+                wrap
                 detail={row.email}
+                menu={row.shared ? emailMenu(row.email) : undefined}
+                more
+                track="council-officers: person"
               />
             ))}
           </Group>
@@ -96,6 +104,29 @@ export function CouncilOfficers({
       ) : null}
     </View>
   );
+}
+
+/** What a person's address offers, as the member card's does. */
+function emailMenu(email: string): MenuEntry[] {
+  return [
+    {
+      label: DIRECTORY_WORDS.email,
+      icon: "email",
+      onSelect: () =>
+        void Linking.openURL(`mailto:${email}`).catch(() => undefined),
+    },
+    {
+      label: MEMBER_CONTACT_COPY.copyEmail,
+      icon: "copy",
+      onSelect: () =>
+        copyText(
+          email,
+          MEMBER_CONTACT_COPY.copied,
+          "Copy officer's email",
+          MEMBER_CONTACT_COPY.copyEmailFailed,
+        ),
+    },
+  ];
 }
 
 function Mark({

@@ -228,7 +228,7 @@ function ViewBody({
     case "council-officers":
       return (
         <ConfigGate settings={settings}>
-          <CouncilMatches manages={settings.canManage} alone />
+          <CouncilMatches alone />
         </ConfigGate>
       );
   }

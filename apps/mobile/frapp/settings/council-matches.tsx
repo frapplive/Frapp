@@ -2,7 +2,7 @@ import { useCouncilMatches } from "@repo/hooks/use-council-officers";
 import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { StyleSheet, View } from "react-native";
 import { useConnection } from "@/lib/connection/use-connection";
-import { space } from "../theme";
+import { size, space } from "../theme";
 import { ViewOnly } from "../ui/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -19,14 +19,12 @@ import { RowValue } from "./roles-parts";
  * `apps/web/frapp/settings/council-matches.tsx`.
  */
 export function CouncilMatches({
-  manages,
   alone = false,
 }: {
-  manages: boolean;
   /** On a page of its own (Needs you opens it), never left blank. */
   alone?: boolean;
 }) {
-  const { query, jobs, read, toggle } = useCouncilMatches(
+  const { query, answers, jobs, read, toggle } = useCouncilMatches(
     tellAs("council-matches: line"),
   );
   const { isOffline } = useConnection();
@@ -46,7 +44,7 @@ export function CouncilMatches({
     <View style={styles.section}>
       <SectionHeader
         title={WORDS.matchTitle}
-        action={manages ? undefined : <ViewOnly />}
+        action={answers ? undefined : <ViewOnly />}
       />
       {query.data ? (
         <Group>
@@ -55,23 +53,26 @@ export function CouncilMatches({
               key={row.job}
               size="base"
               title={row.job}
+              wrap
               meta={row.people}
               trailing={
-                manages ? (
-                  <MultiPicker<string>
-                    size="small"
-                    label={row.job}
-                    shown={row.shown}
-                    placeholder={WORDS.choose}
-                    disabled={isOffline}
-                    options={row.options}
-                    picked={(value) =>
-                      row.options.some(
-                        (option) => option.value === value && option.picked,
-                      )
-                    }
-                    onToggle={(value) => toggle(row.job, value)}
-                  />
+                answers ? (
+                  <View style={styles.picker}>
+                    <MultiPicker<string>
+                      size="small"
+                      label={row.job}
+                      shown={row.shown}
+                      placeholder={WORDS.choose}
+                      disabled={isOffline}
+                      options={row.options}
+                      picked={(value) =>
+                        row.options.some(
+                          (option) => option.value === value && option.picked,
+                        )
+                      }
+                      onToggle={(value) => toggle(row.job, value)}
+                    />
+                  </View>
                 ) : (
                   <RowValue>{row.shown ?? WORDS.states.open}</RowValue>
                 )
@@ -92,4 +93,7 @@ export function CouncilMatches({
   );
 }
 
-const styles = StyleSheet.create({ section: { gap: space[1] } });
+const styles = StyleSheet.create({
+  section: { gap: space[1] },
+  picker: { maxWidth: size.rowPicker },
+});

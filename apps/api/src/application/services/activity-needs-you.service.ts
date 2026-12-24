@@ -213,7 +213,8 @@ export class ActivityNeedsYouService {
   /**
    * A council's invite is the chapter's to answer, and so is which of its
    * roles do the council's jobs, so only whoever can answer sees either
-   * (`chapter-config:manage`, both routes' key). Permissions are read only
+   * (`chapter-config:manage`, both routes' key; the jobs' page also needs
+   * `view` to open). Permissions are read only
    * for a chapter with a council: this read runs every two minutes for every
    * member.
    */
@@ -234,7 +235,12 @@ export class ActivityNeedsYouService {
     if (!can(SystemPermissions.CHAPTER_CONFIG_MANAGE, permissions)) {
       return nothing;
     }
-    return { invites, jobs: await this.councilJobs(chapterId, joined) };
+    return {
+      invites,
+      jobs: can(SystemPermissions.CHAPTER_CONFIG_VIEW, permissions)
+        ? await this.councilJobs(chapterId, joined)
+        : null,
+    };
   }
 
   /** Settings holds the same rows, so a failed read costs only this one. */

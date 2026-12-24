@@ -90,7 +90,9 @@ export class ChapterCouncilOfficersController {
     return this.officers.match(chapterId, userId, dto);
   }
 
+  // A council's own member asks too, from the same Settings page: nobody's.
   @Get('me')
+  @TenantKinds('chapter', 'council')
   @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
   @ApiOperation({ summary: 'Which councils see your email' })
   @ApiOkResponse({ type: MyCouncilEmailDto })

@@ -19,14 +19,12 @@ import { RowValue } from "./notifications-page";
  * phone's: `apps/mobile/frapp/settings/council-matches.tsx`.
  */
 export function CouncilMatches({
-  manages,
   alone = false,
 }: {
-  manages: boolean;
   /** On a page of its own (Needs you opens it), never left blank. */
   alone?: boolean;
 }) {
-  const { query, jobs, read, toggle } = useCouncilMatches(
+  const { query, answers, jobs, read, toggle } = useCouncilMatches(
     tellAs("council-matches: line"),
   );
   const { isOffline } = useNetwork();
@@ -46,7 +44,7 @@ export function CouncilMatches({
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader
         title={WORDS.matchTitle}
-        action={manages ? null : <ViewOnly />}
+        action={answers ? null : <ViewOnly />}
       />
       {query.data ? (
         <Group>
@@ -55,8 +53,10 @@ export function CouncilMatches({
               key={row.job}
               title={row.job}
               meta={row.people}
+              // A long role drops under the job in a narrow window.
+              trailingFolds
               trailing={
-                manages ? (
+                answers ? (
                   <MultiPicker<string>
                     label={row.job}
                     shown={row.shown}

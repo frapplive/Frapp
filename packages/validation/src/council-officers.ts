@@ -90,4 +90,5 @@ export const COUNCIL_OFFICERS_WORDS = {
   // An officer's own Settings.
   share: (councils: string) => `Share your email with ${councils}`,
   shareFailed: "Couldn't change that.",
+  shareLoadFailed: "Couldn't load your council's setting",
 } as const;

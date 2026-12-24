@@ -173,7 +173,38 @@ try {
       (await holders("Recruitment chair"))[0].chosen === true,
     now["Recruitment chair"],
   );
+  await match("Recruitment chair", [], true);
+  check(
+    "saying there is no such role keeps the person chosen for an event",
+    (await list())["Recruitment chair"].state === "none" &&
+      (await holders("Recruitment chair"))[0]?.user_id === ANNA,
+  );
+  await match("Recruitment chair", []);
+  check(
+    "and so does taking that back",
+    (await list())["Recruitment chair"].state === "open" &&
+      (await holders("Recruitment chair"))[0]?.user_id === ANNA,
+  );
+  await db.query(
+    `insert into council_events (id, council_id, name, starts_at, ends_at, need_kind, need_roles)
+     values ($1, $2, 'CO Roundtable', now() - interval '3 hours', now() - interval '1 hour', 'roles', $3)`,
+    [`${P}f1`, COUNCIL, ["Recruitment chair"]],
+  );
+  await db.query(
+    `insert into council_event_check_ins (event_id, chapter_id, user_id, roles)
+     values ($1, $2, $3, $4)`,
+    [`${P}f1`, CH_A, ANNA, ["Recruitment chair"]],
+  );
   await match("Recruitment chair", [RUSHY, RUSHY2]);
+  check(
+    "matching a role takes nothing from whoever came to an event",
+    (
+      await one(
+        `select roles from council_event_check_ins where event_id = $1`,
+        [`${P}f1`],
+      )
+    ).roles[0] === "Recruitment chair",
+  );
   now = await list();
   check(
     "a match shows each holder once, with every role that makes them one",

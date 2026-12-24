@@ -67,6 +67,7 @@ vi.mock("@repo/hooks", async () => {
 /** Whether a council gets their email (#8921); null for most people. */
 const council = vi.hoisted(() => ({
   share: null as {
+    failed: false;
     label: string;
     shared: boolean;
     pending: boolean;
@@ -370,6 +371,7 @@ describe("Account", () => {
     unmount();
     const set = vi.fn();
     council.share = {
+      failed: false,
       label: "Share your email with Interfraternity Council",
       shared: true,
       pending: false,

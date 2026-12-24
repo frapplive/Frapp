@@ -71,6 +71,7 @@ vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
     ...(await importOriginal<object>()),
     useCouncilMatches: () => ({
       query: { data: matches.data, isError: false },
+      answers: state.permissions.includes("chapter-config:manage"),
       jobs: matches.data ? councilJobMatches(matches.data) : [],
       read: (matches.data?.councils.length ?? 0) > 0,
       toggle: matches.toggle,
@@ -210,6 +211,10 @@ describe("Chapter profile › School and council", () => {
     );
     expect(state.decideCouncil).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /^Leave/ })).toBeInTheDocument();
+    // And what the council sees stays theirs to change (#8921).
+    expect(
+      screen.getByRole("button", { name: /Recruitment chair/ }),
+    ).toBeEnabled();
   });
 
   it("asks before leaving a council, from a quiet button, not a one-item menu", async () => {

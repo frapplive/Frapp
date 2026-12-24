@@ -289,7 +289,7 @@ describe('ActivityNeedsYouService', () => {
     });
     const jobsOf = async ({
       states = ['open', 'own', 'open', 'none', 'matched'],
-      permissions = ['chapter-config:manage'],
+      permissions = ['chapter-config:manage', 'chapter-config:view'],
       verified = hoursFromNow(-48) as string | null,
       fails = false,
     }) => {
@@ -314,6 +314,7 @@ describe('ActivityNeedsYouService', () => {
     it.each([
       ['every one is answered', { states: ['own', 'none', 'matched'] }],
       ['the reader is a member', { permissions: ['members:view'] }],
+      ["they can't open the page", { permissions: ['chapter-config:manage'] }],
       ["the council isn't approved", { verified: null }],
       ['they could not be read', { fails: true }],
     ])('asks nothing when %s', async (_when, input) => {

@@ -514,6 +514,9 @@ describe("a council's Officers on the phone (#8921)", () => {
       expect(text()).toContain(words);
     }
     expect(find("Copy emails")).toBeTruthy();
+    // One address on its own, for someone who shares it and nobody else.
+    expect(find("More for Jordan Ellis")).not.toHaveLength(0);
+    expect(find("More for Maya Kim")).toHaveLength(0);
   });
 
   it("is not there before Frapp approves the council", async () => {

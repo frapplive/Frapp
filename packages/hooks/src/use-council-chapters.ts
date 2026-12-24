@@ -15,6 +15,7 @@ import {
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
 import { optionMatchesSearch } from "./fuzzy-match";
+import { councilOfficerKeys } from "./use-council-officers";
 import { needsYouKeys } from "./needs-you";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -120,10 +121,15 @@ export function useDecideCouncilChapter() {
       if (error) throw error;
       return data as CouncilLink;
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({
+    onSettled: () => {
+      // Reset, not refreshed: a chapter that left can't show while it reads.
+      void queryClient.resetQueries({
+        queryKey: councilOfficerKeys.list(councilId),
+      });
+      return queryClient.invalidateQueries({
         queryKey: councilChaptersKey(councilId),
-      }),
+      });
+    },
   });
 }
 

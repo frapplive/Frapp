@@ -114,6 +114,8 @@ export interface CouncilJobOption {
   picked: boolean;
   /** Why it can't be unticked. */
   held?: string;
+  /** Stays whatever is searched for: finding no role is when it is needed. */
+  always?: boolean;
 }
 
 /** A job on the chapter's School and council page. */
@@ -150,6 +152,7 @@ export function councilJobMatches({
           ? joinNames(names)
           : WORDS.states.empty,
       options: [
+        { value: NOBODY, label: WORDS.dontHave, picked: none, always: true },
         ...roles.map((role) => {
           const on = role_ids.includes(role.id);
           return {
@@ -160,7 +163,6 @@ export function councilJobMatches({
             held: on && picked.length === 1 ? WORDS.lastRole : undefined,
           };
         }),
-        { value: NOBODY, label: WORDS.dontHave, picked: none },
       ],
     };
   });

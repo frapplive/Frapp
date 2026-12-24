@@ -157,8 +157,13 @@ $$;
 -- Answering --------------------------------------------------------------------
 
 -- Gives a changed answer to events still going or just over, so naming someone
--- after they scanned counts.
-create or replace function public.council_events_refill_role(p_chapter_id uuid, p_label text)
+-- after they scanned counts. `p_keep`: a role someone already filled stays
+-- theirs, because matching a role in Settings says nothing about who came.
+create or replace function public.council_events_refill_role(
+  p_chapter_id uuid,
+  p_label      text,
+  p_keep       boolean
+)
 returns void
 language sql
 security definer
@@ -168,7 +173,7 @@ as $$
      set roles = array(
            -- Only this role: another they gave on the short form stands.
            select r.label from unnest(i.roles) as r(label)
-            where lower(btrim(r.label)) <> lower(btrim(p_label))
+            where p_keep or lower(btrim(r.label)) <> lower(btrim(p_label))
            union
            select h.label from public.council_role_holders(p_chapter_id, e.need_roles) h
             where h.user_id = i.user_id
@@ -208,12 +213,13 @@ begin
     on conflict (chapter_id, label) do update
       set user_id = excluded.user_id, set_by = excluded.set_by, updated_at = now();
   end if;
-  perform public.council_events_refill_role(p_chapter_id, p_label);
+  perform public.council_events_refill_role(p_chapter_id, p_label, false);
 end;
 $$;
 
 -- Matches a job to the chapter's roles, says it has none, or with neither
--- clears the answer. Someone chosen for an event gives way: the role says who.
+-- clears the answer. Someone chosen for an event gives way to a role, which
+-- says who; with no role they are still the one who goes.
 create or replace function public.match_chapter_council_role(
   p_chapter_id uuid,
   p_label      text,
@@ -229,15 +235,20 @@ as $$
 begin
   if not p_none and cardinality(p_role_ids) = 0 then
     delete from public.chapter_council_roles h
+     where h.chapter_id = p_chapter_id and h.label = lower(btrim(p_label))
+       and h.user_id is null;
+    update public.chapter_council_roles h
+       set role_ids = '{}', none = false, set_by = p_set_by, updated_at = now()
      where h.chapter_id = p_chapter_id and h.label = lower(btrim(p_label));
   else
     insert into public.chapter_council_roles (chapter_id, label, user_id, role_ids, none, set_by)
     values (p_chapter_id, lower(btrim(p_label)), null, p_role_ids, p_none, p_set_by)
     on conflict (chapter_id, label) do update
-      set user_id = null, role_ids = excluded.role_ids, none = excluded.none,
+      set user_id = case when excluded.none then chapter_council_roles.user_id end,
+          role_ids = excluded.role_ids, none = excluded.none,
           set_by = excluded.set_by, updated_at = now();
   end if;
-  perform public.council_events_refill_role(p_chapter_id, p_label);
+  perform public.council_events_refill_role(p_chapter_id, p_label, true);
 end;
 $$;
 
@@ -365,7 +376,7 @@ begin
   foreach v_fn in array array[
     'council_job_roles(uuid[], text[])',
     'council_role_holders(uuid, text[])',
-    'council_events_refill_role(uuid, text)',
+    'council_events_refill_role(uuid, text, boolean)',
     'set_chapter_council_role(uuid, text, uuid, uuid)',
     'match_chapter_council_role(uuid, text, uuid[], boolean, uuid)',
     'council_officers(uuid, text[])',

@@ -216,7 +216,7 @@ export function SchoolAndCouncil() {
         )}
       </section>
 
-      {page.lists.joined ? <CouncilMatches manages={manages} /> : null}
+      {page.lists.joined ? <CouncilMatches /> : null}
 
       <Dialog
         track="chapter-profile-affiliations: asked title"

@@ -110,6 +110,7 @@ vi.mock("@/frapp/ui/toast", async () => {
 /** Whether a council gets their email (#8921); null for most people. */
 const council = vi.hoisted(() => ({
   share: null as {
+    failed: false;
     label: string;
     shared: boolean;
     pending: boolean;
@@ -375,7 +376,7 @@ describe("the phone's Account settings", () => {
     expect(screenText(tree!)).not.toContain(label);
     act(() => tree?.unmount());
     const set = vi.fn();
-    council.share = { label, shared: true, pending: false, set };
+    council.share = { failed: false, label, shared: true, pending: false, set };
     await draw();
     expect(screenText(tree!)).toContain(label);
     const control = tree!.root.find(
