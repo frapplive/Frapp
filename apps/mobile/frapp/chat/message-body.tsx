@@ -5,13 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import {
-  StyleSheet,
-  Text,
-  type AccessibilityActionInfo,
-  type StyleProp,
-  type TextStyle,
-} from "react-native";
+import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import {
@@ -43,6 +37,7 @@ import { OnAccentContext } from "./on-accent";
 import { OverBackgroundContext } from "./over-background";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { openBodyLink } from "./open-link";
+import type { RowAction } from "./row-actions";
 import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
 
@@ -472,28 +467,18 @@ export function MessageBody({
   );
 }
 
-const OPEN_LINK_ACTION = "openLink:";
-
 /**
  * A body's links as named accessibility actions. The row is one element to
  * a screen reader, so the links inside it can't be reached one by one; each
  * becomes "Open" and its words, in the iOS actions rotor and TalkBack's
  * actions menu.
  */
-export function linkActions(links: BodyLink[]): AccessibilityActionInfo[] {
+export function linkActions(links: readonly BodyLink[]): RowAction[] {
   return links.map((link, index) => ({
-    name: `${OPEN_LINK_ACTION}${index}`,
+    name: `openLink:${index}`,
     label: MESSAGE_WORDS.openLink(link.text),
+    run: () => openBodyLink(link.href),
   }));
-}
-
-/** Runs one of `linkActions`; `false` when the name is not one of them. */
-export function runLinkAction(links: BodyLink[], name: string): boolean {
-  if (!name.startsWith(OPEN_LINK_ACTION)) return false;
-  const link = links[Number(name.slice(OPEN_LINK_ACTION.length))];
-  if (!link) return false;
-  openBodyLink(link.href);
-  return true;
 }
 
 const styles = StyleSheet.create({

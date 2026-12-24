@@ -629,6 +629,6 @@ export const SYNCED = [
     // `app/icon.png` beside it, in the container older browsers and every
     // bookmark bar ask for by that fixed name.
     canonical: "packages/brand-assets/assets/signet-emblem-B.ico",
-    targets: ["apps/web/app/favicon.ico"],
+    targets: ["apps/landing/app/favicon.ico", "apps/web/app/favicon.ico"],
   },
 ];
