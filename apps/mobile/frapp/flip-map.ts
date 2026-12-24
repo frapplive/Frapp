@@ -9,6 +9,7 @@ import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   CHECK_IN_LINK_TOKEN_PARAM,
+  COUNCIL_NOTICE_SCREENS,
   COUNCIL_CHECK_IN_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   councilCheckInTarget,
@@ -28,6 +29,7 @@ import {
   HOME_PATH,
   PLACE_PATHS,
   RESOURCES_MINUTES_PATH,
+  SCHOOL_AND_COUNCIL_PATH,
   SHELL_PATHS,
   TABS,
   albumPath,
@@ -330,10 +332,19 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   },
   "/minutes-series": () => RESOURCES_MINUTES_PATH,
   // A new report's push opens the report queue (3F10, #7452).
-  "/notifications": (params) =>
-    one(params, FALLBACK_SCREEN_PARAM) === CHAT_REPORTS_SCREEN
-      ? REPORT_QUEUE
-      : SHELL_PATHS.notifications,
+  // A council's link opens where it stands (#8916).
+  "/notifications": (params) => {
+    switch (one(params, FALLBACK_SCREEN_PARAM)) {
+      case CHAT_REPORTS_SCREEN:
+        return REPORT_QUEUE;
+      case COUNCIL_NOTICE_SCREENS.chapter:
+        return SCHOOL_AND_COUNCIL_PATH;
+      case COUNCIL_NOTICE_SCREENS.council:
+        return SHELL_PATHS.councilChapters;
+      default:
+        return SHELL_PATHS.notifications;
+    }
+  },
   // Photos and one album (3H, #7694); today's album takes the same `id`.
   "/photo-album": (params) => {
     const id = one(params, "id");

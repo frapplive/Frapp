@@ -13,8 +13,10 @@ import {
 import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
+  COUNCIL_REQUEST_WORDS,
   NEEDS_YOU_QUERY_ROOT,
   isDirectChannel,
+  type CouncilAsker,
   type NeedsYouAskKind,
   type NeedsYouBillingKind,
 } from "@repo/validation";
@@ -46,16 +48,17 @@ import { useViewerUserId } from "./use-user";
  * Needs you, the section over the channel list on both apps (#8301;
  * `spec/behavior/activity.md` § Needs you): the member's own tasks that are
  * due, the cards in chat they haven't answered, the council invites they can
- * answer for the chapter, a council's event with a role left to fill, the
- * running vote on bids while names in it wait on them (#7674), what the
- * chapter's plan needs from an officer (#8877), and their reminders. Worked
- * out here once; the phone draws a
+ * answer for the chapter (in a council, the chapters asking to join), a
+ * council's event with a role left to fill, the running vote on bids while
+ * names in it wait on them (#7674), what the chapter's plan needs from an
+ * officer (#8877), and their reminders. Worked out here once; the phone draws a
  * row's `detail`, web's narrower one its `day`.
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
 type Ask = components["schemas"]["NeedsYouAskDto"];
 type CouncilInvite = components["schemas"]["NeedsYouCouncilInviteDto"];
+type CouncilRequest = components["schemas"]["NeedsYouCouncilRequestDto"];
 type Reminder = components["schemas"]["ActivityReminderDto"];
 type BidVote = components["schemas"]["NeedsYouBidVoteDto"];
 type Billing = components["schemas"]["NeedsYouBillingDto"];
@@ -103,13 +106,27 @@ export type NeedsYouReminderRow = RowWords &
     /** False once the member can't read the channel: it only clears. */
     opens: boolean;
   };
-/** A council's invite, for an officer who can answer it: it opens a question. */
-export type NeedsYouCouncilRow = RowWords & {
-  kind: "council";
+/** A link between a chapter and a council, waiting on this side's answer (#8916). */
+interface WaitingLink {
   linkId: string;
+  /** When it was asked, as sent. */
+  askedAt: string;
+  /** Null once their account is gone. */
+  askedBy: CouncilAsker | null;
+}
+/** A council's invite, for an officer who can answer for the chapter. */
+export type WaitingInvite = WaitingLink & {
+  kind: "council";
   councilName: string;
   recruits: boolean;
 };
+/** A chapter asking to join, for an officer who can answer for the council. */
+export type WaitingRequest = WaitingLink & {
+  kind: "council-request";
+  chapterName: string;
+};
+/** Both open a question here instead of a page. */
+export type NeedsYouCouncilRow = RowWords & (WaitingInvite | WaitingRequest);
 /** A council's event with a role nobody in the chapter fills (#8909). */
 export type NeedsYouCouncilEventRow = RowWords & {
   kind: "council-event";
@@ -204,10 +221,30 @@ function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
       kind: "council",
       key: `council:${invite.link_id}`,
       linkId: invite.link_id,
+      askedAt: invite.created_at,
+      askedBy: invite.asked_by,
       councilName: invite.council_name,
       recruits: invite.recruits,
       title: invite.council_name,
       detail: COUNCIL_INVITE_WORDS.row,
+      day: null,
+    },
+  };
+}
+
+/** The same on the council's side: a chapter asking to join. */
+function requestRow(request: CouncilRequest): Dated<NeedsYouRow> {
+  return {
+    at: parseInstant(request.created_at)?.getTime() ?? 0,
+    row: {
+      kind: "council-request",
+      key: `council-request:${request.link_id}`,
+      linkId: request.link_id,
+      askedAt: request.created_at,
+      askedBy: request.asked_by,
+      chapterName: request.chapter_name,
+      title: request.chapter_name,
+      detail: COUNCIL_REQUEST_WORDS.row,
       day: null,
     },
   };
@@ -353,8 +390,9 @@ export function needsYouList({
     const row = askRow(ask, now);
     if (row.at > at) rows.push(row);
   }
-  // A copy this device kept from before invites were served has no list.
+  // A copy this device kept from before either was served has no list.
   rows.push(...(read?.council_invites ?? []).map(councilRow));
+  rows.push(...(read?.council_requests ?? []).map(requestRow));
   rows.push(
     ...visitsToFill(toFill, now).map((visit) => councilEventRow(visit, now)),
   );

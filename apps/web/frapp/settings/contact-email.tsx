@@ -9,15 +9,7 @@ import {
   useRemoveContactEmail,
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  CONTACT_EMAIL_CODE_LENGTH,
-  schoolCodeSentLine,
-  schoolResendWaitLine,
-} from "@repo/validation";
-import { Button } from "../ui/button";
-import { CodeBoxes } from "../ui/code-boxes";
-import { Dialog, DialogCancel } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { EmailCodeDialog } from "../ui/email-code-dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -177,101 +169,17 @@ export function ContactEmails() {
         }}
         onConfirm={removeIt}
       />
-      <Dialog
+      <EmailCodeDialog
         open={open}
         onOpenChange={setOpen}
         title={WORDS.contactEmailAdd}
-        line={
-          form.sentTo === null ? undefined : schoolCodeSentLine(form.sentTo)
-        }
-        changed={form.changed}
-        busy={form.pending}
-        actions={
-          <>
-            {form.sentTo === null ? (
-              <DialogCancel size="small" />
-            ) : (
-              <Button
-                size="small"
-                disabled={form.pending}
-                onClick={form.useAnother}
-              >
-                {WORDS.contactEmailAnother}
-              </Button>
-            )}
-            <Button
-              size="small"
-              variant="main"
-              track="contact-email: main"
-              unmet={form.main.unmet}
-              pending={form.pending}
-              onClick={form.main.press}
-            >
-              {form.main.label}
-            </Button>
-          </>
-        }
-      >
-        {form.sentTo === null ? (
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              form.main.press();
-            }}
-          >
-            <Field label={WORDS.contactEmailField} error={form.error}>
-              <TextField
-                type="email"
-                autoComplete="email"
-                autoFocus
-                placeholder={WORDS.contactEmailPlaceholder}
-                value={form.email}
-                onChange={(event) => form.setEmail(event.target.value)}
-              />
-            </Field>
-            {form.wait > 0 ? (
-              <p className="fr:mt-2 fr:mb-0 fr:text-meta fr:text-text-faint">
-                {schoolResendWaitLine(form.wait)}
-              </p>
-            ) : null}
-          </form>
-        ) : (
-          <div className="fr:flex fr:flex-col fr:items-center fr:gap-3">
-            <div className="fr:w-full">
-              <CodeBoxes
-                value={form.code}
-                length={CONTACT_EMAIL_CODE_LENGTH}
-                label={WORDS.contactEmailCode}
-                autoFocus
-                invalid={form.error !== null}
-                checking={form.checking}
-                onChange={form.setCode}
-                onComplete={form.check}
-              />
-            </div>
-            {form.error ? (
-              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                {form.error}
-              </p>
-            ) : null}
-            {form.wait > 0 ? (
-              <p className="fr:m-0 fr:text-meta fr:text-text-faint">
-                {schoolResendWaitLine(form.wait)}
-              </p>
-            ) : (
-              <Button
-                variant="plain"
-                size="small"
-                disabled={form.pending}
-                onClick={form.resend}
-              >
-                {WORDS.contactEmailResend}
-              </Button>
-            )}
-          </div>
-        )}
-      </Dialog>
+        field={{
+          label: WORDS.contactEmailField,
+          placeholder: WORDS.contactEmailPlaceholder,
+        }}
+        form={form}
+        track="contact-email"
+      />
     </>
   );
 }

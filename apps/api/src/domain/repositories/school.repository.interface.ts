@@ -57,6 +57,11 @@ export interface ISchoolRepository {
   findLiveVerifiedEmailsByUsers(
     userIds: string[],
   ): Promise<Map<string, string[]>>;
+  /** The address each of these people verified at one school and still holds, by user id. */
+  findLiveEmailsAtSchool(
+    schoolId: string,
+    userIds: string[],
+  ): Promise<Map<string, string>>;
   /** The user's live membership at one school, or null. */
   findLiveMembership(
     schoolId: string,

@@ -682,6 +682,7 @@ function TaskBar({
             <Button
               variant="quiet"
               label={TASK_PAGE_WORDS.moreTime}
+              unmet={hold.hold}
               onPress={() => onOpen({ kind: "askMore" })}
             />
           ) : undefined
@@ -700,6 +701,7 @@ function TaskBar({
       <ActionBar
         main={{
           label: TASK_PAGE_WORDS.reopen,
+          unmet: hold.hold,
           pending: proof.moving,
           onPress: () => void proof.reopen().catch(failed),
         }}
@@ -713,6 +715,7 @@ function TaskBar({
           <Button
             variant="quiet"
             label={TASK_PAGE_WORDS.sendBack}
+            unmet={hold.hold}
             onPress={() => onOpen({ kind: "sendBack", taskId: task.id, name })}
           />
         }
@@ -733,6 +736,7 @@ function TaskBar({
           <Button
             variant="quiet"
             label={TASK_PAGE_WORDS.decline}
+            unmet={hold.hold}
             onPress={() =>
               onOpen({ kind: "decline", taskId: task.id, requestId, name })
             }
@@ -753,6 +757,7 @@ function TaskBar({
       <ActionBar
         main={{
           label: TASK_PAGE_WORDS.moreTime,
+          unmet: hold.hold,
           onPress: () => onOpen({ kind: "askMore" }),
         }}
       />
@@ -897,6 +902,7 @@ function People({
                   <Button
                     size="small"
                     label={TASK_PAGE_WORDS.approve}
+                    unmet={hold.hold}
                     pending={acting === `approve:${person.taskId}`}
                     onPress={() => answers.approve(person)}
                   />

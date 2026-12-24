@@ -24,7 +24,7 @@ type Handlers = {
 };
 const hooks = vi.hoisted(() => ({
   nudge: { mutate: vi.fn(), isPending: false },
-  claim: { mutate: vi.fn(), isPending: false },
+  claim: { mutateAsync: vi.fn(), isPending: false },
 }));
 vi.mock("./use-task-nudges", () => ({ useNudgeTasks: () => hooks.nudge }));
 vi.mock("./use-open-tasks", () => ({ useClaimOpenTask: () => hooks.claim }));
@@ -38,10 +38,10 @@ const last = (mutation: { mutate: ReturnType<typeof vi.fn> }) =>
   mutation.mutate.mock.lastCall![1] as Handlers;
 
 beforeEach(() => {
-  for (const mutation of [hooks.nudge, hooks.claim]) {
-    mutation.mutate.mockReset();
-    mutation.isPending = false;
-  }
+  hooks.nudge.mutate.mockReset();
+  hooks.claim.mutateAsync.mockReset();
+  hooks.nudge.isPending = false;
+  hooks.claim.isPending = false;
   for (const say of Object.values(toasts)) say.mockClear();
 });
 afterEach(cleanup);
@@ -264,40 +264,46 @@ describe("Nudge all", () => {
 });
 
 describe("Claim on a row", () => {
-  const open = () => {
+  const claimed = async () => {
     const openTask = vi.fn();
     const { result } = renderHook(() => useTaskRowClaim({ toasts, openTask }));
-    act(() => result.current.claim("p1"));
-    expect(hooks.claim.mutate).toHaveBeenCalledWith("p1", expect.anything());
-    return { openTask, result };
+    await act(async () => result.current.claim("p1"));
+    expect(hooks.claim.mutateAsync).toHaveBeenCalledWith("p1");
+    return openTask;
   };
 
-  it("says it is claimed and opens the task it became", () => {
-    const { openTask } = open();
-    act(() => last(hooks.claim).onSuccess({ task: { id: "t9" }, id: "t9" }));
+  it("says it is claimed and opens the task it became", async () => {
+    hooks.claim.mutateAsync.mockResolvedValue({ task: { id: "t9" }, id: "t9" });
+    const openTask = await claimed();
     expect(toasts.toast).toHaveBeenCalledWith({
       line: TASK_VIEW_WORDS.claimed,
     });
     expect(openTask).toHaveBeenCalledWith("t9");
   });
 
-  it("stays put when the answer names no task", () => {
-    const { openTask } = open();
-    act(() => last(hooks.claim).onSuccess(undefined));
+  it("stays put when the answer names no task", async () => {
+    hooks.claim.mutateAsync.mockResolvedValue(undefined);
+    const openTask = await claimed();
     expect(toasts.toast).toHaveBeenCalledOnce();
     expect(openTask).not.toHaveBeenCalled();
   });
 
-  it("says why one was lost, and is pending while it is out", () => {
-    const { openTask } = open();
-    act(() => last(hooks.claim).onError(new TypeError("Failed to fetch")));
+  it("says why one was lost", async () => {
+    hooks.claim.mutateAsync.mockRejectedValue(new TypeError("Failed to fetch"));
+    const openTask = await claimed();
     expect(toasts.errorToast).toHaveBeenCalledWith({
       line: expect.stringContaining(TASK_VIEW_WORDS.failed),
       track: "tasks-view: claim problem",
     });
     expect(toasts.toast).not.toHaveBeenCalled();
     expect(openTask).not.toHaveBeenCalled();
+  });
+
+  it("is pending while it is out", () => {
     hooks.claim.isPending = true;
-    expect(open().result.current.claiming).toBe(true);
+    const { result } = renderHook(() =>
+      useTaskRowClaim({ toasts, openTask: vi.fn() }),
+    );
+    expect(result.current.claiming).toBe(true);
   });
 });

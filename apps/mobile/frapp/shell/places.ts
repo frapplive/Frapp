@@ -919,6 +919,12 @@ export function settingsPageRoute(
   return options.straight ? `${route}&straight=1` : route;
 }
 
+/** Chapter profile › School and council, where a council's link stands (#8916). */
+export const SCHOOL_AND_COUNCIL_PATH = settingsPageRoute(
+  { id: "chapter-profile" },
+  { view: "type" },
+);
+
 /**
  * An old settings link's place in the new tree (3F10, #7452): its page
  * (`settingsPageRoute`), or its list for a link to a group. `null` for a

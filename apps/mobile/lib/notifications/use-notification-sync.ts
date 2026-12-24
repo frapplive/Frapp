@@ -22,8 +22,7 @@
  *   the foreground: a route left up behind the lock screen shows nobody
  *   anything.
  */
-import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { useEffect, useMemo } from "react";
 import { usePathname } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,17 +33,9 @@ import {
 import { CHANGE_EVENT, changeTopic } from "@repo/chat-core/change-topics";
 import { attachTopicChannel } from "@repo/chat-core/topic-attach";
 import { getSupabaseClient } from "@/lib/supabase";
+import { useAppActive } from "@/lib/use-app-active";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 import { notificationScreensForPathname } from "./seen-screens";
-
-function subscribeToAppState(onChange: () => void): () => void {
-  const subscription = AppState.addEventListener("change", onChange);
-  return () => subscription.remove();
-}
-
-function isAppActive(): boolean {
-  return AppState.currentState === "active";
-}
 
 export function useNotificationSyncRuntime(): void {
   const queryClient = useQueryClient();
@@ -71,11 +62,7 @@ export function useNotificationSyncRuntime(): void {
   }, [queryClient, supabase, viewerId]);
 
   const pathname = usePathname();
-  const appActive = useSyncExternalStore(
-    subscribeToAppState,
-    isAppActive,
-    isAppActive,
-  );
+  const appActive = useAppActive();
   useMarkNotificationScreensSeen(notificationScreensForPathname(pathname), {
     enabled: signedIn && appActive,
   });

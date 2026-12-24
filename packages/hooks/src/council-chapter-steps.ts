@@ -1,10 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { COUNCIL_CHAPTERS_COPY } from "@repo/validation";
+import { useAffiliationStepRunner } from "./council-joining";
 import {
   COUNCIL_CHAPTER_ASKS,
-  affiliationErrorCopy,
   useDecideCouncilChapter,
   useInviteChapter,
   type CouncilChapterAsk,
@@ -21,56 +21,24 @@ export type CouncilChapterAsking = {
 };
 
 /**
- * One affiliation step at a time per row: `isBusy(key)` says whether that
- * row's step is still running, a second press on it does nothing until it
- * settles, and a step settling clears only its own row, never another's
- * still on its way. A failed step is said through `say` in the API's own
- * sentence where it has one (`affiliationErrorCopy`), else `fallback`. The
- * council's Chapters and a chapter's School and council both run their
- * steps through this.
- */
-export function useAffiliationStepRunner(say: Tell) {
-  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
-  // The keys running now, read synchronously so a double press is refused
-  // before React has drawn the first one's busy look.
-  const running = useRef(new Set<string>());
-  async function run(
-    key: string,
-    step: () => Promise<unknown>,
-    fallback: string,
-  ) {
-    if (running.current.has(key)) return;
-    running.current.add(key);
-    setBusy(new Set(running.current));
-    try {
-      await step();
-    } catch (error) {
-      say(affiliationErrorCopy(error, fallback), "failed");
-    } finally {
-      running.current.delete(key);
-      setBusy(new Set(running.current));
-    }
-  }
-  return { isBusy: (key: string) => busy.has(key), run };
-}
-
-/**
  * What a council's Chapters page does, on web and the phone alike (#8307):
  * accept a request or reinstate a member in one press, ask first before
  * suspending, removing, declining or cancelling an invite, and invite a
  * chapter. One step runs at a time per chapter (`isBusy`, by its link's id
- * or, for an invite, the chapter's), and a failed one is said through `report`
+ * or, for an invite, the chapter's), and a failed one is said through `tell`
  * in the API's own sentence where it has one (`affiliationErrorCopy`).
  */
 export function useCouncilChapterSteps({
-  report,
+  held,
+  tell,
 }: {
-  /** Says a failed step's line: each app's toast. */
-  report: (line: string) => void;
+  /** Pending approval: its invites wait to go out (`councilPending`). */
+  held: boolean;
+  tell: Tell;
 }) {
   const decide = useDecideCouncilChapter();
   const invite = useInviteChapter();
-  const { isBusy, run } = useAffiliationStepRunner(report);
+  const { isBusy, run } = useAffiliationStepRunner(tell);
   const [asking, setAsking] = useState<CouncilChapterAsking | null>(null);
 
   const answer = (
@@ -110,7 +78,14 @@ export function useCouncilChapterSteps({
     invite: (candidate: InviteCandidate) =>
       void run(
         candidate.chapter.id,
-        () => invite.mutateAsync(candidate.chapter.id),
+        async () => {
+          await invite.mutateAsync(candidate.chapter.id);
+          tell(
+            held
+              ? COUNCIL_CHAPTERS_COPY.inviteHeld
+              : COUNCIL_CHAPTERS_COPY.inviteSent,
+          );
+        },
         COUNCIL_CHAPTERS_COPY.inviteFailed,
       ),
     inviting: invite.isPending,
