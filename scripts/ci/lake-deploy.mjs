@@ -33,11 +33,11 @@ const answers = (tree) =>
     .map((file) => path.basename(file, ".sql"))
     .sort((a, b) => (a === "pulse") - (b === "pulse") || (a < b ? -1 : 1));
 
-/** The hourly procedure: load, forget, then every answer. */
+/** The hourly procedure: load, forget, find the whole nights, then every answer. */
 export const hourly = (tree, version = "") =>
   [
     `CREATE OR REPLACE PROCEDURE lake_sql.hourly() OPTIONS (strict_mode = FALSE, description = '${version}') BEGIN`,
-    ...["tables.sql", "load.sql", "forget.sql"].map((file) => `BEGIN\n${read(tree, file)}END;`),
+    ...["tables.sql", "load.sql", "forget.sql", "nights.sql"].map((file) => `BEGIN\n${read(tree, file)}END;`),
     ...answers(tree).map((name) => `CREATE OR REPLACE TABLE answers.${name} AS\n${read(tree, `answers/${name}.sql`)};`),
     "END;",
   ].join("\n");

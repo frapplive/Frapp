@@ -123,6 +123,8 @@ import type {
   InterestFormVerification,
   Invite,
   InviteShare,
+  LakeChapterWeek,
+  LakeState,
   Meeting,
   MeetingActionItemMessageLink,
   MeetingActionItemTaskLink,
@@ -773,6 +775,15 @@ export interface Database {
           p_since?: string | null;
         };
         Returns: ChapterCouncilEvent[];
+      };
+      /**
+       * `20261224075748` (#8969). What each chapter's people did, week by
+       * week from the Monday of `p_from`, without `p_team`'s accounts.
+       * Service role only.
+       */
+      chapter_weeks: {
+        Args: { p_from: string; p_team: string[] };
+        Returns: LakeChapterWeek[];
       };
       /**
        * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
@@ -1558,6 +1569,14 @@ export interface Database {
           p_user_id: string;
         };
         Returns: ChannelReadReceipt[];
+      };
+      /**
+       * `20261224075748` (#8969). How each chapter stands tonight, without
+       * `p_team`'s accounts, and every deleted account. Service role only.
+       */
+      lake_state: {
+        Args: { p_team: string[] };
+        Returns: LakeState;
       };
       leave_group_dm: {
         Args: {

@@ -7,13 +7,14 @@
  * - `sentry_event`: one event: its stack, device, OS and app, and its breadcrumbs, each rebuilt field by field.
  * - `sentry_usage`: how many errors, spans, transactions or replays Sentry took, per project and day.
  * - `analytics_query`: PostHog event counts by day and one allowed property.
+ * - `metric`: counts about production's chapters, by name from a fixed list (lake.ts).
  * - `console_records`: the console's own audit log, meter readings, starts, and its slowest queries.
  *
  * Each only reads, and each is held to tool-kit.ts `BOUNDS` (5 seconds, 200 rows, 20 calls a minute per session).
  * What is copied from an answer is named field by field, never passed through: a Sentry event's user, request,
  * extra data, frame variables and source lines, a device's name, and PostHog's people and distinct ids, never reach an
  * agent. Breadcrumbs and contexts pass only the fields `crumbOf` and `CONTEXT_FIELDS` name. Text a person or a program wrote passes secret-shapes.ts on the way out. A key is used here and never
- * answered. The owner can switch a family off for one person (tool-switches.ts).
+ * answered. The owner can switch a family off for one person (tool-switches.ts); `metric` holds no person and no name, and is in none.
  */
 
 import { NotValid } from "./github-act.js";
@@ -22,6 +23,7 @@ import { withoutSecretShapes } from "./secret-shapes.js";
 import { refusalWords, scrubbed, SENTRY_ENVIRONMENTS, SENTRY_ORG, SENTRY_PROJECTS, SentryRefused, sentryGet, webUrlOf } from "./sentry.js";
 import { BOUNDS, boundedQuery, capped, ReadRefused, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { posthogRequest } from "./posthog-http.js";
+import { LakeNotReady, type NamelessLake } from "./lake.js";
 
 // ── What every read shares ───────────────────────────────────────────────────
 
@@ -680,6 +682,43 @@ const analyticsQuery = tool({
   },
 });
 
+// ── The member records' answers ──────────────────────────────────────────────
+
+/** What `metric` answers. The table of the chapters' names is not on the list: an agent sees codes. */
+const METRICS = ["pulse", "chapters", "chapter_weeks"] as const satisfies readonly (keyof NamelessLake)[];
+
+const metric = tool({
+  name: "metric",
+  title: "How chapters use Frapp",
+  description:
+    "Counts about the chapters in production, made from member records: chapters (each one's size, start, plan, first steps and who can be notified, as of last night), " +
+    'chapter_weeks (per chapter, week and kind of act: how many times, by how many people, how many of those are still members, and the most by one, null with fewer than five people; the newest week first, at most 26 weeks; the kind "any" is having done something at all; a chapter of one or two members has none), ' +
+    "or pulse (when the counts were made, the newest record, and whether any are missing: read it first). A chapter is a code, and nobody is in it. A council's own events aren't counted yet, so a low number or a 0 in one (`kind` in chapters is council) doesn't mean that nobody did anything. The chapters and their weeks are counted once a night (`night`), and an answer is kept for an hour.",
+  writes: false,
+  bounded: true,
+  input: {
+    answer: { type: "string", description: "Which answer: pulse, chapters or chapter_weeks.", enum: METRICS },
+    chapter: { type: "string", description: "Only this chapter, by its code (chapters, chapter_weeks).", max: 80, optional: true },
+  },
+  async run(context, args) {
+    if (args.answer === "pulse" && args.chapter !== undefined) throw new NotValid("pulse is about every chapter at once: leave chapter out.");
+    // The read itself goes on and is kept, so the next call finds it done.
+    const slow = new Promise<never>((_, reject) =>
+      signalOf(context).addEventListener("abort", () => reject(new ReadRefused("BigQuery is slow. Ask again in 10 seconds.", "too_slow")), { once: true }),
+    );
+    let rows: readonly object[];
+    try {
+      rows = (await Promise.race([(context.reads as NonNullable<ToolContext["reads"]>).lake(), slow]))[args.answer];
+    } catch (error) {
+      if (error instanceof ReadRefused) throw error;
+      if (error instanceof LakeNotReady) throw new ReadRefused("The member records' tables don't exist yet, or the console can't open them. Nothing was read.", "lake_not_ready");
+      throw new ReadRefused("BigQuery could not be read. Nothing was read.", "bigquery_unreachable");
+    }
+    const shown = capped(args.chapter === undefined ? rows : rows.filter((row) => (row as { chapter?: string }).chapter === args.chapter));
+    return { answer: args.answer, rows: shown.rows, ...(shown.more ? { more: true } : {}) };
+  },
+});
+
 // ── The console's own records ────────────────────────────────────────────────
 
 const RECORDS = ["audit", "meter", "starts", "slow_queries"] as const;
@@ -794,7 +833,7 @@ const consoleRecords = tool({
   },
 });
 
-export const READ_TOOLS: Tool[] = [sentryError, sentryEvents, sentryEvent, sentryUsage, analyticsQuery, consoleRecords];
+export const READ_TOOLS: Tool[] = [sentryError, sentryEvents, sentryEvent, sentryUsage, analyticsQuery, metric, consoleRecords];
 
 /** Each read tool's family, for the call log (tools-calls.ts), which shows no switched-off family's answers. */
 export const READ_FAMILY_OF: ReadonlyMap<string, ReadFamily> = new Map(READ_TOOLS.flatMap((one) => (one.family ? [[one.name, one.family] as [string, ReadFamily]] : [])));

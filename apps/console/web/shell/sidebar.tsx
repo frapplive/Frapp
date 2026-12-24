@@ -19,8 +19,9 @@ import { SHELL_READ, WORK_PATH, type ShellData } from "../routes.js";
 const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number }[] = [
   { title: "Work", to: WORK_PATH, icon: "queue", count: (shell) => shell.work },
   { title: "Roadmap", to: "/roadmap", icon: "roadmap" },
-  { title: "Metrics", to: "/metrics", icon: "metrics" },
+  { title: "Members", to: "/members", icon: "members" },
   { title: "Health", to: "/health", icon: "health" },
+  { title: "Shipping", to: "/shipping", icon: "metrics" },
 ];
 
 /** The pages in the user's menu, in its order. */

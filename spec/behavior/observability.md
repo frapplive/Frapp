@@ -63,12 +63,14 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 ## Records
 - The API writes one row for each request that writes, for each read that failed, was refused, took over a second, was hung up on or had something to add, for each run of a scheduled job, for each try of an AI run, and for each named event. A row is a line in Google's log, in the shape of `Row` in `@repo/observability`.
 - Preflights, paths no route matched, health checks and `POST /v1/analytics/events`, whose events are rows of their own, leave none. Neither does the waitlist, because the Privacy Policy says it never goes to our analytics.
-- A row never holds anything typed, message, document or photo content, a name, an email, an address or a record's id. People and chapters are the codes PostHog and Sentry get.
+- A row never holds anything typed, message, document or photo content, a name, an email, an address or a record's id, save a chapter's public name on its nightly row. People and chapters are the codes PostHog and Sentry get.
 - A request turned away before the API knew who sent it (over the rate limit, not signed in) leaves a row that names nobody. When its body couldn't be read, the row names no route either.
 - A job that a deploy cut off leaves no row, so a missing run is a gap, not a failure row.
 - A job that threw or lost work it caught itself ends `failed`. One that recovered ends `ok`, and its code still says where. An AI run that will be tried again counts as recovered.
 - `record('name', { … })` adds what only a feature knows, in one line, from anywhere in the API. A fact is a number, yes or no, or a word from a closed set, because a list of refused names can't know which text a member wrote. The compiler refuses a plain `string`; `trustedWord` is for one our own code picks. The writer drops anything longer than one short word, but it can't tell a typed word from ours.
-- Whom a row may name is decided in one function, `allowedRow` in `rows.ts`:
+- Every night, `LakeStateService` writes a `forget` row with the code of each deleted account, then a `state` row for each chapter with how it stands and one for each of its last nine weeks with how many people did what. A chapter with recording off has one row, with only that and whether it holds a free place.
+- The night's last row says how many `state` rows it has, and is missing when one couldn't be written. A night that isn't whole is never counted. The job runs three times, and a later run only makes good what an earlier one didn't write.
+- Whom any other row may name is decided in one function, `allowedRow` in `rows.ts`:
   - The quiet features (bid votes, reports and blocks, event excuses, and recruits, rush and interest forms): only the chapter, what happened, how it ended and the day. An exact time, a request id, the app or a fact would line the row up with the person's others. `quiet-features.ts` lists their routes and events, and what in a request's body makes it one of them on a route that does other things too, such as marking attendance. A new one nobody decided about fails its test.
   - The team's own accounts (`TEAM_ACCOUNT_EMAILS`): everything, with the person's code.
   - Everyone else: the chapter and the exact time, and nothing that leads to the person, until the Privacy Policy that says so is live (`MEMBERS_CARRY_A_PERSON`).
