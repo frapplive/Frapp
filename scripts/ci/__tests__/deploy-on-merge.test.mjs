@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ALERT, DEPLOY_WORKFLOW, decide, deployTitle, main, shipsSomething, triedCommit } from "../deploy-on-merge.mjs";
+import { ALERT, DEPLOY_WORKFLOW, LAST_JOB, decide, deployTitle, main, shipsSomething, triedCommit } from "../deploy-on-merge.mjs";
 import { WORKFLOW_DIR, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const SHA = "a".repeat(40);
@@ -126,6 +126,22 @@ describe("main", () => {
     assert.equal(gh.calls.length, 1);
   });
 
+  it("waits for a deploy whose last job started it to read as finished, and for no other", async () => {
+    const ending = run({ id: 5, status: "in_progress", created_at: new Date().toISOString() });
+    for (const [status, sleeps, dispatched] of [["in_progress", 3, 1], ["queued", 0, 0]]) {
+      let slept = 0;
+      const finish = async () => {
+        slept += 1;
+        if (slept === 3) Object.assign(deploy, { status: "completed" });
+      };
+      const deploy = { ...ending };
+      const gh = github({ runs: [deploy], jobs: [{ name: LAST_JOB, status }] });
+      const before = () => slept;
+      await go(gh, { resolve: async () => (assert.equal(before(), sleeps), picked()), sleep: finish });
+      assert.equal(gh.calls.length, dispatched, status);
+    }
+  });
+
   it("leaves phones alone while this repository's own store-build record is an open pull request", async () => {
     const pull = (full_name) => ({ head: { ref: "shipped-builds/run-1-1", repo: { full_name } } });
     for (const [pulls, mode] of [[[pull("o/r")], "none"], [[pull("fork/r")], "update"], [[{ head: { ref: "shipped-builds/x", repo: null } }], "update"]]) {
@@ -184,7 +200,7 @@ describe("the two workflows it joins", () => {
   it("runs only while the switch is on, and only the trusted main", () => {
     const text = read("deploy-on-merge.yml");
     assert.match(text, /^ {4}if: vars\.PRODUCTION_AUTO_DEPLOY == 'on' && github\.ref == 'refs\/heads\/main'$/m);
-    assert.match(text, /workflows: \["CI", "Migration drift gate", "Deploy production"\]/);
+    assert.match(text, /workflows: \["CI", "Migration drift gate"\]/);
     assert.doesNotMatch(text, /secrets\./);
     // No `ref:`: a workflow_run checks out the default branch, not the commit that triggered it.
     assert.doesNotMatch(workflowSteps(join(WORKFLOW_DIR, "deploy-on-merge.yml"))[0].body, /ref:/);

@@ -1,16 +1,16 @@
-import type { SendAlumniEmailCodeParams } from '#domain/adapters/email.interface';
+import type { SendContactEmailCodeParams } from '#domain/adapters/email.interface';
 import { emailFooter, type EmailContent } from '../layout/email-layout';
 
 /**
- * The code that proves an email for after graduation (#8922), in the school
+ * The code that proves an email a person adds (#8944), in the school
  * code's shape. No link: the code is typed into the screen that asked for it.
  */
-export function alumniEmailCodeEmail(
-  params: SendAlumniEmailCodeParams,
+export function contactEmailCodeEmail(
+  params: SendContactEmailCodeParams,
 ): EmailContent {
   return {
     subject: `${params.code} is your Frapp code`,
-    heading: 'Email after graduation',
+    heading: 'Confirm your email',
     blocks: [
       {
         kind: 'code',

@@ -1051,7 +1051,7 @@ export function installsDependenciesIn(text) {
 // ── A reader for the expressions these `if:`s use ─────────────────────────
 // Literals ('x', true, false), context paths (`inputs.scope`,
 // `needs.deploy.result`, hyphens allowed), `!`, `==`, `!=`, `&&`, `||` and
-// parentheses. `cancelled()` reads `context.cancelled`. `==` on two strings ignores case, as GitHub's does. Anything
+// parentheses. `cancelled()` reads `context.cancelled`, and `always()` is true. `==` on two strings ignores case, as GitHub's does. Anything
 // else throws.
 const truthy = (v) => v !== false && v !== "" && v !== null && v !== undefined;
 
@@ -1086,10 +1086,10 @@ export function evaluateValue(expression, context) {
     if (token === "true") return true;
     if (token === "false") return false;
     if (/^[A-Za-z_]/.test(token)) {
-      if (token === "cancelled" && peek() === "(") {
+      if ((token === "cancelled" || token === "always") && peek() === "(") {
         take();
         take(")");
-        return context.cancelled;
+        return token === "always" || context.cancelled;
       }
       // Only `contains(needs.*.result, 'x')`: whether any needed job ended that way.
       if (token === "contains" && peek() === "(") {

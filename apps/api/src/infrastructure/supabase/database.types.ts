@@ -13,7 +13,6 @@ import type {
   AiRun,
   AiSuggestion,
   AiSuggestionChange,
-  AlumniEmailCode,
   ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
@@ -84,6 +83,8 @@ import type {
   ClaimedCouncilSchoolMail,
   ClaimedSuggestionMail,
   ClassMemberOrder,
+  ContactEmailCode,
+  ContactEmails,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
@@ -296,7 +297,6 @@ export interface Database {
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
       ai_suggestions: TableDefinition<AiSuggestion>;
       /** `20261127184653` (#6123): one row, the API's address for `wake_api()`. */
-      alumni_email_codes: TableDefinition<AlumniEmailCode>;
       api_wake: TableDefinition<ApiWake>;
       backwork_courses: TableDefinition<BackworkCourse>;
       backwork_departments: TableDefinition<BackworkDepartment>;
@@ -351,6 +351,7 @@ export interface Database {
       chat_sidebar_pins: TableDefinition<ChatSidebarPin>;
       chat_sidebar_preferences: TableDefinition<ChatSidebarPreferences>;
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
+      contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
       council_chapters: TableDefinition<CouncilChapter>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
@@ -967,16 +968,17 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261224000503` (#8922). Checks a code against the account's open one
-       * and stores its address in `users.alumni_email` on a match. Answers
-       * `{ ok, reason, email }`.
+       * `20261224022932` (#8944). Checks a code against the account's open one
+       * and adds its address to `users.contact_emails` on a match. Answers
+       * `{ ok, reason, contact_email, contact_emails }`.
        */
-      confirm_alumni_email_code: {
+      confirm_contact_email_code: {
         Args: {
           p_user_id: string;
           p_code_id: string;
           p_code_hash: string;
           p_max_attempts: number;
+          p_max_emails: number;
         };
         Returns: Json;
       };
@@ -1709,6 +1711,11 @@ export interface Database {
         };
         Returns: PredictionStake;
       };
+      /** `20261224022932` (#8944). `p_email` null is the sign-in email. */
+      prefer_contact_email: {
+        Args: { p_user_id: string; p_email: string | null };
+        Returns: ContactEmails[];
+      };
       /** `20261125005308` (#5977). What the withdraw link's page shows. */
       preview_interest_form_withdrawal: {
         Args: { p_token_hash: string };
@@ -1995,6 +2002,11 @@ export interface Database {
       release_ring_of: {
         Args: { p_user_id: string };
         Returns: ReleaseRingParts[];
+      };
+      /** `20261224022932` (#8944). A preferred one leaves the sign-in email. */
+      remove_contact_email: {
+        Args: { p_user_id: string; p_email: string };
+        Returns: ContactEmails[];
       };
       remove_private_channel_member: {
         Args: {
@@ -2530,11 +2542,11 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261224000503` (#8922). Counts the ceilings and stores a new code
-       * for `users.alumni_email`. Answers
+       * `20261224022932` (#8944). Counts the ceilings and stores a new code
+       * for `users.contact_emails`. Answers
        * `{ ok, reason, id, expires_at, retry_after_seconds }`.
        */
-      start_alumni_email_code: {
+      start_contact_email_code: {
         Args: {
           p_user_id: string;
           p_email: string;

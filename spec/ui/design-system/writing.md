@@ -1,8 +1,8 @@
 # UX Writing
 
-How Frapp words its screens, on web and on the phone; the landing site follows it too.
+How Frapp words its screens, on web and on the phone; the landing site, forms, emails and legal pages follow it too.
 The words themselves are in the code: the components' in `packages/validation/src/component-words.ts`, the rest in the shared `*_WORDS` and `*_COPY` objects beside the logic they word, and the tests hold many of them.
-What a label may say at all is the first line of the [rulebook](../../../.claude/skills/ui-development/rulebook.md#the-five-that-matter-most).
+What copy may say at all is the first line of the [rulebook](../../../.claude/skills/ui-development/rulebook.md#the-five-that-matter-most).
 The old text, with every string the screens before 2026-12-17 used, is in Git history at `d12b766`.
 
 ## 1. Voice and tone
@@ -81,7 +81,7 @@ Three short forms stay:
 
 ## 6. Trust copy rules
 
-Billing, legal and data-sensitive screens use concrete language, don't overpromise, and say so when the data shown is a preview or a demo.
+Billing, legal and data-sensitive screens use concrete language, promise less instead of adding conditions, and say so when the data shown is a preview or a demo.
 
 ## 7. Approved state microcopy
 

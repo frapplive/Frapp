@@ -72,6 +72,7 @@ Before the PR opens:
    4,000 messages in one channel, and a web pane 375 px wide.
 3. **Read it as someone else.** Once as a sorority member, and once as someone years in who is only
    signing back in. No word, sample or picture should take them for a brother, or for new.
+   Then cut every line of copy they would have assumed.
 4. **Sweep for the same problem.** Name it as a pattern, find every place on both apps, fix what this
    PR's screens own and file the rest, one issue per pattern.
 5. **Loading uses the shared `Skeleton`** (or `HoldContent` beside a shape of its own), so the click to

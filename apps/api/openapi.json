@@ -368,17 +368,17 @@
         ]
       }
     },
-    "/v1/users/me/alumni-email": {
+    "/v1/users/me/contact-emails": {
       "post": {
-        "description": "Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.",
-        "operationId": "UserController_sendAlumniEmailCode_v1",
+        "description": "Emails a six-digit code to the address (#8944). 400 `contact_email.invalid` for one Frapp can't write to, `contact_email.already_added`, or `contact_email.limit` at five added; 429 `contact_email.code.cooldown` within a minute of the last code, or `contact_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `contact_email.code.send_failed`.",
+        "operationId": "UserController_sendContactEmailCode_v1",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SendAlumniEmailCodeDto"
+                "$ref": "#/components/schemas/SendContactEmailCodeDto"
               }
             }
           }
@@ -389,7 +389,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SentAlumniEmailCodeDto"
+                  "$ref": "#/components/schemas/SentContactEmailCodeDto"
                 }
               }
             }
@@ -410,58 +410,23 @@
             "bearer": []
           }
         ],
-        "summary": "Send a code to an email for after graduation",
-        "tags": [
-          "Users"
-        ]
-      },
-      "delete": {
-        "operationId": "UserController_removeAlumniEmail_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AlumniEmailDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove the email for after graduation",
+        "summary": "Send a code to an email to add",
         "tags": [
           "Users"
         ]
       }
     },
-    "/v1/users/me/alumni-email/confirm": {
+    "/v1/users/me/contact-emails/confirm": {
       "post": {
-        "description": "Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.",
-        "operationId": "UserController_confirmAlumniEmail_v1",
+        "description": "Adds the address the newest code went to. The caller's chapters see it with their sign-in email; it never signs anyone in. 400 `contact_email.code.wrong`, `contact_email.code.expired`, `contact_email.code.missing` or `contact_email.limit`; 429 `contact_email.code.too_many_attempts` after five wrong tries.",
+        "operationId": "UserController_confirmContactEmail_v1",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmAlumniEmailDto"
+                "$ref": "#/components/schemas/ConfirmContactEmailDto"
               }
             }
           }
@@ -472,7 +437,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AlumniEmailDto"
+                  "$ref": "#/components/schemas/ContactEmailsDto"
                 }
               }
             }
@@ -493,7 +458,103 @@
             "bearer": []
           }
         ],
-        "summary": "Confirm an email for after graduation with its code",
+        "summary": "Add an email with its code",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/contact-emails/preferred": {
+      "put": {
+        "description": "One of the emails the caller added, or their sign-in email. 400 `contact_email.not_added` for any other.",
+        "operationId": "UserController_preferContactEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickContactEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the preferred contact address",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/v1/users/me/contact-emails/remove": {
+      "post": {
+        "description": "Removing the preferred one leaves the sign-in email preferred. Repeating it changes nothing.",
+        "operationId": "UserController_removeContactEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickContactEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactEmailsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove an email the caller added",
         "tags": [
           "Users"
         ]
@@ -32486,12 +32547,12 @@
           }
         }
       },
-      "SendAlumniEmailCodeDto": {
+      "SendContactEmailCodeDto": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
-            "description": "The address to add. Not the caller's sign-in email, and not one of Apple's hidden addresses.",
+            "description": "The address to add. Not one the account already has, and not one of Apple's hidden addresses.",
             "example": "jordan@example.com",
             "maxLength": 254
           }
@@ -32500,7 +32561,7 @@
           "email"
         ]
       },
-      "SentAlumniEmailCodeDto": {
+      "SentContactEmailCodeDto": {
         "type": "object",
         "properties": {
           "email": {
@@ -32524,7 +32585,7 @@
           "resend_after_seconds"
         ]
       },
-      "ConfirmAlumniEmailDto": {
+      "ConfirmContactEmailDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -32539,16 +32600,38 @@
           "code"
         ]
       },
-      "AlumniEmailDto": {
+      "ContactEmailsDto": {
         "type": "object",
         "properties": {
-          "alumni_email": {
+          "contact_email": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "The one of `contact_emails` they prefer to be reached at; null is their sign-in email."
+          },
+          "contact_emails": {
+            "description": "The emails they added beside the one they sign in with.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "alumni_email"
+          "contact_email",
+          "contact_emails"
+        ]
+      },
+      "PickContactEmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "jordan@example.com",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "RequestAvatarUploadUrlDto": {
@@ -38608,7 +38691,14 @@
           },
           "email": {
             "type": "string",
-            "description": "The sign-in email, or for an alumnus the one they gave for after graduation (#8922)."
+            "description": "The preferred contact address (#8944): one they added, else their sign-in email."
+          },
+          "other_emails": {
+            "description": "The other emails they share, sign-in email first.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "phone": {
             "type": "string",
@@ -38709,6 +38799,7 @@
           "current_city",
           "current_company",
           "email",
+          "other_emails",
           "phone",
           "birthday_month",
           "birthday_day",
@@ -43921,8 +44012,7 @@
             "type": "string",
             "enum": [
               "update_card",
-              "go_yearly",
-              "cancel"
+              "go_yearly"
             ],
             "description": "Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page."
           },
@@ -43995,6 +44085,11 @@
               "switching"
             ],
             "description": "Why they were canceling, if they said."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "In their words. Frapp's team reads it."
           }
         },
         "required": [

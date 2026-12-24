@@ -78,20 +78,12 @@ name: Mobile build
 # ── Jobs, environments and approvals ────────────────────────────────────────
 # Every job names `automation`, which has no reviewers
 # (docs/ci-cd/agent-infra.md § GitHub environments and bootstrap secrets), so
-# none costs an Approve click. Never name `production` here. `snapshot` reads
-# no secret, but the caller's `secrets: inherit` reaches every job here, so it
-# names the main-only environment too (`workflow-secrets-scope.test.mjs` B).
+# none costs an Approve click. Never name `production` here.
 #   * `ios` and `android` hold `EXPO_TOKEN` and `SENTRY_AUTH_TOKEN`, and run
 #     the deployed tree.
 #   * `record` holds the base-sync App token and runs the trusted ref.
 #   * `confirm` holds `EXPO_TOKEN` too, but runs the trusted ref with nothing
 #     installed: it only reads each submission's status from EAS's API.
-#   * `snapshot` publishes the migration snapshot as the store build starts.
-#     This run stays in flight while the builds and Expo's submission queue
-#     take their time, and `migration-snapshot.yml` otherwise publishes only
-#     when a Deploy production run completes; the required PR migration gates
-#     would judge production against the pre-ship snapshot all that time
-#     (`download-migration-snapshot`'s header).
 #
 # ── The trust split (frapp-internal/releases/deploy-job-trust.mdx, #2801, #2824) ─
 # `ios` and `android` check out the deployed commit and run nothing local
@@ -152,27 +144,6 @@ env:
   AUTO_MERGE: "true"
 
 jobs:
-  # Beside the builds, not before them: a publish takes under a minute, and a
-  # failed one shouldn't hold up the store build. It reds its own row.
-  # A `workflow_dispatch` is one of the few events a `GITHUB_TOKEN` may start
-  # a run with, and the download action trusts a dispatched publish whose
-  # commit is on `main`.
-  snapshot:
-    name: Publish the migration snapshot now (this run stays open for the store build)
-    runs-on: ubuntu-latest
-    environment:
-      name: automation
-      deployment: false
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch Migration snapshot on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: gh workflow run migration-snapshot.yml --repo "$REPO" --ref main
-
   ios:
     name: Build iOS on GitHub's runner, then upload it to TestFlight
     if: ${{ inputs.platform == 'ios' || inputs.platform == 'all' }}

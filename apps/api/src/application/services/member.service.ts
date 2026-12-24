@@ -21,6 +21,8 @@ import {
   tierPositionsOf,
   topRoleColor,
   officeTitle,
+  otherEmails,
+  preferredEmail,
   NICKNAME_COPY,
   nicknameProblem,
   nicknamesOf,
@@ -38,7 +40,6 @@ import { Member } from '#domain/entities/member.entity';
 import { Role } from '#domain/entities/role.entity';
 import { flattenPermissionSets } from '#domain/utils/permissions';
 import { errorCodeOf, errorMessageOf } from '#domain/utils/error-code';
-import { memberEmail } from '#domain/utils/member-email';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   canAssignRoleOnMemberAt,
@@ -119,7 +120,10 @@ export interface MemberProfile {
   pronouns: string | null;
   current_city: string | null;
   current_company: string | null;
+  /** The preferred contact address (`preferredEmail`, #8944). */
   email: string;
+  /** The other emails they share (`otherEmails`). */
+  other_emails: string[];
   /**
    * `users.phone` (#3711): the member's own number, stored E.164 when it is a valid number (#5798), or null.
    * Only they set it (`PATCH /v1/users/me`).
@@ -1599,25 +1603,15 @@ export class MemberService {
     const userMap = new Map(users.map((u) => [u.id, u]));
 
     const q = query.trim().toLowerCase();
-    // The email an alumnus gave for after graduation, which their row shows
-    // (#8922). An active member's isn't shown yet, so it isn't matched.
-    const alumniEmailUserIds = new Set(
-      members
-        .filter(
-          (m) =>
-            alumniRoleId !== null &&
-            m.role_ids.includes(alumniRoleId) &&
-            userMap.get(m.user_id)?.alumni_email?.includes(q),
-        )
-        .map((m) => m.user_id),
-    );
     const nameOrEmailMatchedUserIds = new Set(
       users
         .filter(
           (u) =>
             u.display_name.toLowerCase().includes(q) ||
-            u.email.toLowerCase().includes(q) ||
-            alumniEmailUserIds.has(u.id),
+            // Every email their card shows, not only the preferred one.
+            [preferredEmail(u), ...otherEmails(u)].some((address) =>
+              address.toLowerCase().includes(q),
+            ),
         )
         .map((u) => u.id),
     );
@@ -1787,7 +1781,8 @@ export class MemberService {
       pronouns: user.pronouns ?? null,
       current_city: user.current_city,
       current_company: user.current_company,
-      email: memberEmail(user, isAlumni),
+      email: preferredEmail(user),
+      other_emails: otherEmails(user),
       phone: user.phone ?? null,
       ...sharedBirthday(user),
     };

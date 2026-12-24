@@ -114,12 +114,14 @@ const USER_ROUTES: Record<string, string> = {
   'AnalyticsController.getIdentity':
     'Analytics identity for the caller; a chapter is optional (OptionalChapterId).',
   'AnalyticsController.track': 'Events the caller sends about themselves.',
-  'UserController.sendAlumniEmailCode':
-    "Emails a code to the caller's own second address (#8922); it stores nothing on the account.",
-  'UserController.confirmAlumniEmail':
-    "Stores that address on the caller's own account once its code matches (#8922).",
-  'UserController.removeAlumniEmail':
-    "Clears the caller's own second address (#8922).",
+  'UserController.sendContactEmailCode':
+    'Emails a code to an address the caller wants to add (#8944); it stores nothing on the account.',
+  'UserController.confirmContactEmail':
+    "Adds that address to the caller's own account once its code matches (#8944).",
+  'UserController.removeContactEmail':
+    "Takes one of the caller's own added addresses off their account (#8944).",
+  'UserController.preferContactEmail':
+    "Picks which of the caller's own addresses is preferred (#8944).",
   'MemberDeviceController.list':
     "The caller's own signed-in devices (#6564); the SQL reads only their own Auth sessions.",
   'MemberDeviceController.signOut':
