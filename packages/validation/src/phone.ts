@@ -43,13 +43,3 @@ export function phoneDialString(
   if (digits.length === 0) return null;
   return trimmed.startsWith("+") ? `+${digits}` : digits;
 }
-
-/** `tel:` to call the number, `sms:` to text it. Null when there is none. */
-export function phoneHref(
-  value: string | null | undefined,
-  kind: "call" | "text",
-): string | null {
-  const dial = phoneDialString(value);
-  if (!dial) return null;
-  return `${kind === "call" ? "tel" : "sms"}:${dial}`;
-}

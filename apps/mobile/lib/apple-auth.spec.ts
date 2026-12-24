@@ -13,7 +13,6 @@ vi.mock("expo-crypto", () => ({
 }));
 
 import {
-  isNativeAppleAuthAvailable,
   setAppleAuthLoaderForTests,
   signInWithNativeApple,
 } from "./apple-auth";
@@ -30,7 +29,6 @@ describe("native Apple auth", () => {
       throw new Error("should not load");
     });
     setAppleAuthLoaderForTests(loader);
-    expect(await isNativeAppleAuthAvailable()).toBe(false);
     expect(loader).not.toHaveBeenCalled();
   });
 

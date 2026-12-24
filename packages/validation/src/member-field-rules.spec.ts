@@ -3,10 +3,8 @@ import { CreateCustomFieldSchema } from "./chapter-config";
 import { MEMBER_FIELDS_COPY } from "./people-settings-copy";
 import {
   addChoice,
-  choiceProblem,
   createFieldBody,
   EMPTY_FIELD_DRAFT,
-  moveChoice,
   newFieldBlocker,
   parseMaxLength,
   withChoices,
@@ -76,10 +74,6 @@ describe("moving and editing fields", () => {
   it("adds, refuses a repeat of, and moves an option", () => {
     expect(addChoice(["S"], " M ")).toEqual(["S", "M"]);
     expect(addChoice(["S"], "s")).toEqual(["S"]);
-    expect(choiceProblem(["S"], "s")).toBe("“s” is already an option.");
-    expect(choiceProblem(["S"], "M")).toBeNull();
-    expect(moveChoice(["S", "M", "L"], 2, -1)).toEqual(["S", "L", "M"]);
-    expect(moveChoice(["S"], 0, 1)).toBeNull();
   });
 
   it("keeps the other stored options when one changes", () => {

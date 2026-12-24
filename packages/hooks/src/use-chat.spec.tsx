@@ -24,7 +24,6 @@ import {
   useCreateChannel,
   useUpdateChannel,
   useDeleteChannel,
-  useChannel,
   useChannels,
   usePinnedMessages,
   RAIL_CATCH_UP_INTERVAL_MS,
@@ -1417,7 +1416,6 @@ describe("useDeleteChannel stops reading the deleted channel (#5936)", () => {
     const { result } = renderHook(
       () => ({
         list: useChannels(),
-        detail: useChannel(GONE),
         pins: usePinnedMessages(GONE),
         important: useImportantMessages(GONE, undefined),
         otherPins: usePinnedMessages(OTHER),
@@ -1426,7 +1424,6 @@ describe("useDeleteChannel stops reading the deleted channel (#5936)", () => {
       { wrapper: createWrapper(queryClient, { GET: get, DELETE: del }) },
     );
     await waitFor(() => {
-      expect(result.current.detail.isSuccess).toBe(true);
       expect(result.current.pins.isSuccess).toBe(true);
       expect(result.current.otherPins.isSuccess).toBe(true);
     });
@@ -1467,40 +1464,6 @@ describe("useDeleteChannel stops reading the deleted channel (#5936)", () => {
 describe("a channel seen to go (#5936)", () => {
   afterEach(() => {
     markChannelBack("chan-1");
-  });
-
-  it("is marked gone when its own read answers 404 or 403, and back when it answers again", async () => {
-    for (const statusCode of [404, 403]) {
-      const queryClient = createTestQueryClient();
-      const get = vi
-        .fn()
-        .mockResolvedValue({ data: undefined, error: { statusCode } });
-      const { result, unmount } = renderHook(() => useChannel("chan-1"), {
-        wrapper: createWrapper(queryClient, { GET: get }),
-      });
-      await waitFor(() => expect(result.current.isError).toBe(true));
-      expect(isChannelGone("chan-1")).toBe(true);
-      unmount();
-
-      get.mockResolvedValue({ data: { id: "chan-1" }, error: null });
-      const again = renderHook(() => useChannel("chan-1"), {
-        wrapper: createWrapper(createTestQueryClient(), { GET: get }),
-      });
-      await waitFor(() => expect(again.result.current.isSuccess).toBe(true));
-      expect(isChannelGone("chan-1")).toBe(false);
-      again.unmount();
-    }
-  });
-
-  it("is not marked gone for any other failure", async () => {
-    const get = vi
-      .fn()
-      .mockResolvedValue({ data: undefined, error: { statusCode: 500 } });
-    const { result } = renderHook(() => useChannel("chan-1"), {
-      wrapper: createWrapper(createTestQueryClient(), { GET: get }),
-    });
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(isChannelGone("chan-1")).toBe(false);
   });
 
   it("gets no read stamp once deleted, whichever screen stamps on the way out", async () => {

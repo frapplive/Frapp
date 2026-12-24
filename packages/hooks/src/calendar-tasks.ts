@@ -41,32 +41,6 @@ import type { CalendarBirthday } from "./calendar-birthdays";
  */
 export type CalendarTaskState = "open" | "overdue" | "waiting" | "confirmed";
 
-/**
- * The calendar's per-item layers: `calendarTasksByDay` files a task by whose
- * it is. Both Calendars read every layer and switch whole kinds
- * ({@link CalendarKind}, through {@link calendarKindOf}), not layers.
- */
-export type CalendarLayer = "events" | "mine" | "assigned" | "birthdays";
-
-export const ALL_CALENDAR_LAYERS: ReadonlySet<CalendarLayer> = new Set([
-  "events",
-  "mine",
-  "assigned",
-  "birthdays",
-]);
-
-/**
- * A kind of thing on the Calendar (#5560; the phone's too since #5948): each has
- * one hue, drawn the same on its rows, its navigator dots and its colour key
- * swatch. My tasks and Assigned by me are both Tasks.
- */
-export type CalendarKind = "events" | "tasks" | "birthdays";
-
-/** The kind a non-event item is drawn as. */
-export function calendarKindOf(item: CalendarItem): CalendarKind {
-  return item.kind === "birthdays" ? "birthdays" : "tasks";
-}
-
 export interface CalendarTaskAssignee {
   taskId: string;
   userId: string;
@@ -338,63 +312,6 @@ export function selectCalendarTasks(
   }
 
   return items;
-}
-
-/**
- * A day's birthdays first, all-day as Google Calendar lists them, then the
- * viewer's own tasks, then what they assigned.
- */
-const KIND_ORDER: Record<CalendarItem["kind"], number> = {
-  birthdays: 0,
-  mine: 1,
-  assigned: 2,
-};
-
-function itemStateOrder(item: CalendarItem): number {
-  return item.kind === "birthdays" ? 0 : STATE_ORDER[item.state];
-}
-
-/**
- * Birthdays first, then the tasks due at a time by their minute, then the
- * tasks due by the end of the day, as the Tasks views order a day
- * (`spec/behavior/tasks.md`, #4003).
- */
-function timedOrder(item: CalendarItem): number {
-  if (item.kind === "birthdays") return -1;
-  return item.dueMinute ?? MINUTES_IN_DAY;
-}
-
-const MINUTES_IN_DAY = 24 * 60;
-
-/**
- * The items shown, by day, in the order a day lists them: birthdays, then
- * the tasks due at a time, earliest first (#5116), then the tasks due by the
- * end of the day, the order the Tasks views give a day
- * (`spec/behavior/tasks.md`). Within each, the viewer's own before what they
- * assigned, each most in need of attention first (overdue, open, waiting,
- * confirmed), then by title.
- */
-export function calendarTasksByDay(
-  items: readonly CalendarItem[],
-  layers: ReadonlySet<CalendarLayer>,
-): Map<string, CalendarItem[]> {
-  const map = new Map<string, CalendarItem[]>();
-  for (const item of items) {
-    if (!layers.has(item.kind)) continue;
-    const bucket = map.get(item.day);
-    if (bucket) bucket.push(item);
-    else map.set(item.day, [item]);
-  }
-  for (const bucket of map.values()) {
-    bucket.sort(
-      (first, second) =>
-        timedOrder(first) - timedOrder(second) ||
-        KIND_ORDER[first.kind] - KIND_ORDER[second.kind] ||
-        itemStateOrder(first) - itemStateOrder(second) ||
-        first.title.localeCompare(second.title),
-    );
-  }
-  return map;
 }
 
 /**

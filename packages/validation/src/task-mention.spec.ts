@@ -7,10 +7,7 @@ import {
   remindedTimesLabel,
   taskMentionSuggestions,
   taskMentionToken,
-  taskPickLabel,
   TASK_MENTIONS_MAX,
-  taskTokensAsLabels,
-  withTaskPicksApplied,
 } from "./task-mention";
 
 const A = "0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f";
@@ -151,99 +148,16 @@ describe("taskMentionSuggestions", () => {
   });
 });
 
-describe("a plain-text draft's picks", () => {
-  it("writes the label, then sends the token in its place", () => {
+describe("draftWithTaskPick", () => {
+  it("writes the pick's label over the query, with the caret after it", () => {
     const text = "hey +bo";
     const active = activeTaskMentionQuery(text, text.length)!;
-    const pick = { task_id: A, label: taskPickLabel("Book the venue") };
-    const drafted = draftWithTaskPick(text, active, pick);
+    const drafted = draftWithTaskPick(text, active, {
+      task_id: A,
+      label: "+Book the venue",
+    });
     expect(drafted.text).toBe("hey +Book the venue ");
     expect(drafted.caret).toBe(drafted.text.length);
-    expect(withTaskPicksApplied(`${drafted.text}please`, [pick])).toBe(
-      `hey ${tokenA} please`,
-    );
-  });
-
-  it("leaves a label the member edited as plain text", () => {
-    const pick = { task_id: A, label: "+Book the venue" };
-    expect(withTaskPicksApplied("hey +Book the venues", [pick])).toBe(
-      "hey +Book the venues",
-    );
-    expect(withTaskPicksApplied("hey +Book the", [pick])).toBe("hey +Book the");
-  });
-
-  it("sends one token per pick when two tasks share a title", () => {
-    const first = { task_id: A, label: "+Clean kitchen" };
-    const second = { task_id: B, label: "+Clean kitchen" };
-    expect(
-      withTaskPicksApplied("+Clean kitchen and +Clean kitchen", [
-        first,
-        second,
-      ]),
-    ).toBe(`${tokenA} and ${taskMentionToken(B)}`);
-  });
-
-  it("never lets a shorter label take the front of a longer one", () => {
-    const venue = { task_id: A, label: "+Book venue" };
-    const deposit = { task_id: B, label: "+Book venue deposit" };
-    expect(
-      withTaskPicksApplied("+Book venue deposit, then +Book venue", [
-        deposit,
-        venue,
-      ]),
-    ).toBe(`${taskMentionToken(B)}, then ${tokenA}`);
-  });
-
-  it("cuts a long title", () => {
-    expect(taskPickLabel("x".repeat(80))).toHaveLength(61);
-  });
-});
-
-describe("taskTokensAsLabels (#6509)", () => {
-  const A = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
-  const B = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
-  const label = (id: string) =>
-    id === A ? "+Book venue" : "+Book venue deposit";
-
-  it("turns each chipped token into its label, with a pick that writes it back", () => {
-    const body = `${taskMentionToken(A)} then ${taskMentionToken(B)}.`;
-    const shown = taskTokensAsLabels(body, label);
-    expect(shown.text).toBe("+Book venue then +Book venue deposit.");
-    expect(withTaskPicksApplied(shown.text, shown.picks)).toBe(body);
-  });
-
-  it("labels only the first of two copies of one title", () => {
-    const body = `${taskMentionToken(A)} and ${taskMentionToken(B)}`;
-    const shown = taskTokensAsLabels(body, () => "+Clean kitchen");
-    expect(shown.text).toBe(`+Clean kitchen and ${taskMentionToken(B)}`);
-    expect(withTaskPicksApplied(shown.text, shown.picks)).toBe(body);
-    // Deleting the label leaves B's token as B's, never A's.
-    expect(
-      withTaskPicksApplied(`and ${taskMentionToken(B)}`, shown.picks),
-    ).toBe(`and ${taskMentionToken(B)}`);
-  });
-
-  it("leaves a token no chip draws, or whose label can't come back, as written", () => {
-    const token = taskMentionToken(A);
-    for (const body of [
-      `\`${token}\``,
-      `[x](${token})`,
-      `<${token}>`,
-      `**${token}**`,
-      `+Book venue ${token}`,
-    ]) {
-      expect(taskTokensAsLabels(body, label)).toEqual({
-        text: body,
-        picks: [],
-      });
-    }
-  });
-
-  it("still labels the tokens around one it leaves", () => {
-    const body = `<${taskMentionToken(A)}> and ${taskMentionToken(B)}`;
-    const shown = taskTokensAsLabels(body, label);
-    expect(shown.text).toBe(`<${taskMentionToken(A)}> and +Book venue deposit`);
-    expect(withTaskPicksApplied(shown.text, shown.picks)).toBe(body);
   });
 });
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { MINUTES_MESSAGES_PER_POST_MAX, type MeetingActionItem } from "./meetings";
 import {
   MINUTES_DRAFT_COPY,
-  actionItemWhoHas,
   actionItemWhoLabel,
   actionItemWhoOf,
   minutesDraftTasksOf,
@@ -87,8 +86,6 @@ describe("who an action item is for", () => {
     );
     who = toggleActionItemWho(who, { kind: "person", userId: SAM }, true);
     expect(who).toEqual({ kind: "people", userIds: [TESS, SAM] });
-    expect(actionItemWhoHas(who, { kind: "person", userId: SAM })).toBe(true);
-    expect(actionItemWhoHas(who, { kind: "invited" })).toBe(false);
     const everyone = toggleActionItemWho(who, { kind: "invited" }, true);
     expect(everyone).toEqual({ kind: "invited" });
     expect(

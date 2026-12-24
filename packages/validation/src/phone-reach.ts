@@ -11,7 +11,6 @@
  */
 
 import { BIRTHDAY_MONTH_NAMES } from "./birthday";
-import { midSentence } from "./mid-sentence";
 import { canAllOfAny, MEMBER_JOINED_AUDIENCE } from "./permissions";
 
 /**
@@ -182,26 +181,6 @@ function writtenDate(date: Date, now: Date): string {
     : `${day}, ${date.getFullYear()}`;
 }
 
-/**
- * The detail row's value: "iPhone, notifications off", or "Web only".
- * The platform leads when the label names one.
- */
-export function phoneReachSummary(reach: PhoneReach): string {
-  const stateText = phoneReachStateLabel(reach.state);
-  if (reach.state === "web_only") return stateText;
-  const device =
-    reach.platform === "ios"
-      ? "iPhone"
-      : reach.platform === "android"
-        ? "Android"
-        : null;
-  if (reach.state === "unknown") {
-    return device ? `${device}, notifications not reported yet` : stateText;
-  }
-  if (!device) return stateText;
-  return `${device}, ${midSentence(stateText)}`;
-}
-
 /** "Last opened November 18", or `null` when web only or the date is bad. */
 export function phoneReachLastOpened(
   reach: PhoneReach,
@@ -211,40 +190,6 @@ export function phoneReachLastOpened(
   const at = new Date(reach.last_opened_at);
   if (Number.isNaN(at.getTime())) return null;
   return `Last opened ${writtenDate(at, now)}`;
-}
-
-/**
- * The line a list row adds under the name: the last-opened date, only once a
- * phone has gone unopened for `PHONE_REACH_STALE_DAYS` (the member may have
- * deleted the app without signing out).
- */
-export function phoneReachStaleNote(
-  reach: PhoneReach,
-  now: Date = new Date(),
-): string | null {
-  if (!reach.last_opened_at) return null;
-  const at = new Date(reach.last_opened_at);
-  if (Number.isNaN(at.getTime())) return null;
-  const days = (now.getTime() - at.getTime()) / DAY_MS;
-  return days >= PHONE_REACH_STALE_DAYS
-    ? phoneReachLastOpened(reach, now)
-    : null;
-}
-
-/**
- * The count line for a list of members by `users.id`, from the reach map the
- * Directory holds (web and the phone both call this). A member with no entry
- * isn't counted as unreachable but still counts toward the total.
- */
-export function phoneReachCountLineFor(
-  userIds: readonly (string | null | undefined)[],
-  byUserId: ReadonlyMap<string, PhoneReach>,
-): string {
-  const reaches = userIds.flatMap((id) => {
-    const reach = id ? byUserId.get(id) : undefined;
-    return reach ? [reach] : [];
-  });
-  return phoneReachCountLine(reaches, userIds.length);
 }
 
 /** "8 of 42 members can't get notifications", for the filtered list. */

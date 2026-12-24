@@ -30,7 +30,6 @@ import {
   channelOwnQuery,
   forgetGoneQueries,
   isChannelGone,
-  isChannelGoneError,
   markChannelBack,
   markChannelGone,
   type GoneQuery,
@@ -223,7 +222,7 @@ export function invalidateChannelSet(
 
 /**
  * A channel the server no longer has for this member (#5936): deleted here,
- * refused by Realtime, or its own read answered 403 or 404. Its own reads stop
+ * or refused by Realtime. Its own reads stop
  * (`forgetGoneQueries`), and the channel set is read again around them, so the
  * rail drops it without one more request for the channel itself. Read stamps
  * skip it from now on (`isChannelGone`).
@@ -233,39 +232,6 @@ export function forgetChannel(queryClient: QueryClient, channelId: string) {
   const own = channelOwnQuery(channelId);
   forgetGoneQueries(queryClient, own);
   invalidateChannelSet(queryClient, { except: own });
-}
-
-export function useChannel(
-  id: string,
-  options?: {
-    /**
-     * Off while a screen shows the channel is gone (#5936): read again on
-     * every return to the app, it would only answer 404 again.
-     */
-    refetchOnWindowFocus?: boolean;
-  },
-) {
-  const client = useFrappClient();
-  return useQuery({
-    queryKey: ["channels", id],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/channels/{id}", {
-        signal,
-        params: { path: { id } },
-      });
-      if (error) {
-        if (isChannelGoneError(error)) markChannelGone(id);
-        throw error;
-      }
-      markChannelBack(id);
-      return data;
-    },
-    staleTime: 60_000,
-    enabled: !!id,
-    ...(options?.refetchOnWindowFocus === false
-      ? { refetchOnWindowFocus: false }
-      : {}),
-  });
 }
 
 export function usePinnedMessages(channelId: string) {

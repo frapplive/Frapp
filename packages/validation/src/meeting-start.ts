@@ -75,27 +75,3 @@ export function likelyMeeting<T extends MeetingEventLike>(
     null
   );
 }
-
-/**
- * The meeting in the room now, as the phone's Record meeting and New minutes
- * read it (#5287): one whose check-in window is open. Of two, the one whose
- * start is nearest now, so the meeting about to start beats the one that
- * just ended within its grace, and a short meeting beats an all-day event
- * whose window spans it. Never a hearing.
- *
- * Null means nothing on the calendar is in the room right now. Whether the
- * meeting already has minutes is the caller's to say.
- */
-export function meetingInTheRoom<T extends MeetingEventLike>(
-  events: readonly T[],
-  now: number,
-): T | null {
-  const distance = (event: T) => Math.abs(Date.parse(event.start_time) - now);
-  return (
-    events
-      .filter(
-        (event) => !looksLikeHearing(event.name) && meetingIsOn(event, now),
-      )
-      .sort((a, b) => distance(a) - distance(b))[0] ?? null
-  );
-}
