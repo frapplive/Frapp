@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -351,6 +352,7 @@ import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FrappClientProvider } from "@repo/hooks";
+import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
@@ -1058,6 +1060,25 @@ describe("a thread on the phone", () => {
       expect(settled).toHaveBeenCalled();
       await measure("m2");
       expect(scrolls).toHaveLength(1);
+    });
+
+    it("times the notification that opened it, until it goes to the reply or closes first (#9003)", async () => {
+      const span = vi.mocked(Sentry.startInactiveSpan);
+      const ended = () =>
+        span.mock.calls.map(
+          ([{ attributes }]) => attributes?.["notification_open.outcome"],
+        );
+      span.mockClear();
+      startTapTiming("m2", { launchedApp: false, inThread: true });
+      await draw("m1", "m2");
+      expect(ended()).toEqual(["shown"]);
+
+      await act(async () => tree!.unmount());
+      state.thread = { ...state.thread, messages: [], isLoading: true };
+      startTapTiming("m2", { launchedApp: false, inThread: true });
+      await draw("m1", "m2");
+      await act(async () => tree!.unmount());
+      expect(ended()).toEqual(["shown", "left"]);
     });
 
     it("still follows the newest reply when the landing had nowhere to scroll", async () => {

@@ -2710,6 +2710,7 @@ describe("a channel a tapped notification opened (#8982)", () => {
     const client = createClient(GET);
     readTappedChat(queryClient, client as never, {
       channelId: CHANNEL,
+      threadRootId: null,
       messageId: "tapped",
     });
     const { result } = renderHook(() => useChatChannel(CHANNEL), {
