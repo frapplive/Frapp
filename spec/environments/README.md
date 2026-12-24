@@ -49,7 +49,7 @@ Required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/r
 
 ## 6. Continuous Deployment (CD)
 
-Deploy production runs `_deploy.yml`. The order of the steps: `frapp-internal/releases/deploy-job.mdx` § How Deployments Are Gated. How to check one: § Deploy verification (`frapp-internal/releases/deploy-checks.mdx`).
+Deploy production runs `_deploy.yml`. The order of the steps: `frapp-internal/releases/production-deploy.mdx`. How to check one: § Deploy verification (`frapp-internal/releases/deploy-checks.mdx`).
 
 - To rehearse a production deploy, dispatch it with `dry_run_only`. `scope: migrations-only` applies the migrations and stops.
 - The Vercel projects are not linked to Git, so only a workflow deploys the web app and landing. Keep `git.deploymentEnabled` and `ignoreCommand` in both `vercel.json` files. They do nothing while the projects are unlinked, but without them a relinked project follows dashboard settings nobody reviews.

@@ -2,7 +2,7 @@ name: Deploy
 
 # The production deploy job (epic #2802), called by deploy-production.yml (#2805)
 # with `secrets: inherit`. The order, and why it is one job and two trees:
-# frapp-internal/releases/deploy-job.mdx § How Deployments Are Gated, and
+# frapp-internal/releases/production-deploy.mdx, and
 # frapp-internal/releases/deploy-job-trust.mdx.
 
 on:
@@ -301,7 +301,7 @@ jobs:
 
       # ── Refuse a config this run would fail on after the apply (#3112) ──────
       # The flags restate the `if:` of the steps they stand in for.
-      # From the trusted copy. What it can't see: frapp-internal/releases/deploy-job.mdx step 4,
+      # From the trusted copy. What it can't see: frapp-internal/releases/production-deploy.mdx step 6,
       # and frapp-internal/database/run-production-migration.mdx on values a provider checks (Stripe prices).
       # A dry run checks what its real run would need.
       - name: Check the config before anything is written
@@ -572,7 +572,7 @@ jobs:
 
       # Before anything is applied, dry runs included, because the build is what
       # fails for reasons unrelated to the commit (run 33275321347, #2265):
-      # frapp-internal/releases/deploy-job.mdx § How Deployments Are Gated.
+      # frapp-internal/releases/production-deploy.mdx.
       - name: Build the Vercel production bundles (web + landing)
         if: ${{ inputs.scope != 'migrations-only' }}
         env:

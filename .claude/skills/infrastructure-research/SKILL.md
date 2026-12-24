@@ -259,7 +259,7 @@ config to find) is under ["GitHub Actions is not a sync"](../../../docs/internal
      MCP `list_migrations` on the project `list_projects` names as production.
   2. Compare against `supabase/migrations/` on `main`. There's no `production` branch: production
      deploys a named commit on `main` via `.github/workflows/deploy-production.yml`. Gates:
-     `frapp-internal/releases/deploy-job.mdx` § How Deployments Are Gated.
+     `frapp-internal/releases/production-deploy.mdx`.
   3. Steps 1-2 are the answer.
      A migration's opening comment (or, before 2026-12-18, its record under
      `frapp-internal/database-changes/index.mdx`) is not

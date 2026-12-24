@@ -125,7 +125,7 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 #
 # ── The shipping job ────────────────────────────────────────────────────────
 # Migrate + deploy + verify are one job, `_deploy.yml`'s (epic #2802, #2805):
-# frapp-internal/releases/deploy-job.mdx has the order and the trust split.
+# frapp-internal/releases/production-deploy.mdx has the order, and releases/deploy-job-trust.mdx the trust split.
 #
 # The SHA's trim and `validate-deploy-sha.mjs` run in a *prior*
 # unscoped job. Run 34234768094 sat on the reviewer gate for 20 minutes, then

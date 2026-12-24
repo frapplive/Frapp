@@ -9,7 +9,7 @@ There are two environments:
 - **Local** — developer machine, Supabase CLI + Docker, secrets from Infisical `dev` (`.env.local` as fallback; see §3)
 - **Production** — Supabase Cloud (prod project), the API on Google Cloud Run (#5228; Render until its cutover), web and landing on Vercel. Deployed only by the **Deploy production** workflow, one green commit of `main` at a time.
 
-How a deploy runs, in order: `frapp-internal/releases/deploy-job.mdx` § How Deployments Are Gated. Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
+How a deploy runs, in order: `frapp-internal/releases/production-deploy.mdx`. Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
 
 ## 2. Secrets management
 
