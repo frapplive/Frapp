@@ -1,0 +1,68 @@
+# Throwaway, never merged: someone who opens an invite, with the real on-screen keyboard.
+appId: live.frapp.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Continue with email"
+    timeout: 120000
+- openLink: "frapp://join?token=filminvite0000000000000000000000"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: ".*invited.*Kappa.*"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 30-invite
+- tapOn: "Continue with email"
+- extendedWaitUntil:
+    visible: "What's your email\\?"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 31-email
+- runFlow: { file: type.yaml, env: { WORDS: "rusty.film@example.com" } }
+- tapOn: "Send code"
+- extendedWaitUntil:
+    visible: "Check your email"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 32-code
+- inputText: "222222"
+- extendedWaitUntil:
+    visible: "First name"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: 33-waiting-on-you
+- runFlow: { file: tap-field.yaml, env: { FIELD: "First name" } }
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 34-first-name
+- inputText: "Rusty3"
+- runFlow: next-key.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 35-first-name-wrong
+- inputText: "Langley"
+- runFlow: next-key.yaml
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 36-wrong-keyboard-down
+- tapOn: "Rusty3"
+- eraseText: 10
+- inputText: "Rusty"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 37-named
+- tapOn: "Join"
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 38-joined
