@@ -44,7 +44,11 @@ import {
   type CalendarTask,
 } from "./calendar-tasks";
 import { useMeetingsOn } from "./chapter-gates";
-import { visitAsksMe, type CouncilVisit } from "./council-visits";
+import {
+  COUNCIL_VISIT_WORDS,
+  visitAsksMe,
+  type CouncilVisit,
+} from "./council-visits";
 import { onFirstTry } from "./first-try";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useKeptView } from "./kept-view";
@@ -171,9 +175,9 @@ export interface CalendarEvent extends EventTimingFields {
   /**
    * Its council's, for an event the chapter was asked to (#8909): it opens
    * the council's event, and has no type and no menu. `mine` is whether it
-   * asks the viewer to come.
+   * asks the viewer to come, `needed` how many the chapter sends.
    */
-  council?: { name: string; mine: boolean };
+  council?: { name: string; mine: boolean; needed: number };
   /** Who made it: its menu gives them Edit and Delete too (`eventGrantsFor`). */
   created_by?: string | null;
 }
@@ -247,7 +251,11 @@ export function withCouncilVisits(
     point_value: null,
     event_type_id: null,
     attendance: attendanceFieldsOf({ others_invited: false }),
-    council: { name: visit.council.name, mine: visitAsksMe(visit) },
+    council: {
+      name: visit.council.name,
+      mine: visitAsksMe(visit),
+      needed: visit.needed,
+    },
     ...eventTimingFieldsOf({}),
   }));
   return [...events, ...asked].sort(byStart);
@@ -509,6 +517,9 @@ function eventMeta(
     formatEventRowTime(event, now),
     event.location,
     event.council?.name,
+    event.council?.needed
+      ? COUNCIL_VISIT_WORDS.fromUs(event.council.needed)
+      : null,
     event.point_value ? formatPoints(event.point_value, words) : null,
   ]
     .filter(Boolean)

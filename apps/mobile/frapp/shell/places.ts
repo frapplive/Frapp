@@ -20,6 +20,7 @@ import {
   type NewActionKey,
   type ShellPlace,
 } from "@repo/validation";
+import { COUNCIL_CHECK_IN_FLOW_PATH } from "../onboarding/join/join-paths";
 import type { SymbolName } from "../ui/symbol";
 
 /**
@@ -113,8 +114,6 @@ export const SHELL_PATHS = {
   event: "/event",
   /** Its council's event, as the chapter sees it (#8909): `councilVisitPath`. */
   councilVisit: "/chapter-council-event",
-  /** What a council event's code opens (#8909), as web's `/check-in`: `councilCheckInPath`. */
-  councilCheckIn: "/council-check-in",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
   minutesPart: "/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
@@ -410,7 +409,7 @@ export function councilVisitPath(eventId: string): string {
 
 /** One scan of a council event's code (#8909), under the link's own names. */
 export function councilCheckInPath(eventId: string, token: string): string {
-  return `${SHELL_PATHS.councilCheckIn}?${COUNCIL_CHECK_IN_PARAM}=${encodeURIComponent(eventId)}&${CHECK_IN_LINK_TOKEN_PARAM}=${encodeURIComponent(token)}`;
+  return `${COUNCIL_CHECK_IN_FLOW_PATH}?${COUNCIL_CHECK_IN_PARAM}=${encodeURIComponent(eventId)}&${CHECK_IN_LINK_TOKEN_PARAM}=${encodeURIComponent(token)}`;
 }
 
 /** One event on a council's calendar (#8909), as web's `?council-event=`. */

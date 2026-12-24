@@ -62,6 +62,7 @@ export function CouncilEventFormScreen({
 }) {
   const form = useCouncilEventForm({
     editing,
+    onClose,
     onSaved: (event) => {
       toast({
         line: editing ? WORDS.saved : WORDS.created(event.name),
@@ -104,7 +105,7 @@ export function CouncilEventFormScreen({
         <Header
           lead="cancel"
           title={editing ? WORDS.editTitle : WORDS.newTitle}
-          onLead={() => guard.attempt(onClose)}
+          onLead={() => guard.attempt(form.close)}
           action={
             <Button
               track={editing ? "Save council event" : "Create council event"}

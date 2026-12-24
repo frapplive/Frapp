@@ -498,6 +498,16 @@ export class CouncilScreenDto implements CouncilScreenView {
   chapters: CouncilScreenChapterDto[];
 }
 
+export class ReadCouncilScreenDto {
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description: "The page's first read, recorded as the screen opening.",
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  opening?: 'true';
+}
+
 export class StartCouncilCheckInDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

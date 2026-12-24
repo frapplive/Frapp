@@ -227,7 +227,10 @@ describe("Now and Up next (#8304)", () => {
     data.kind = "council";
     render(<Sections />);
     expect(data.asked).toHaveBeenCalledWith("events", { enabled: false });
-    expect(data.asked).toHaveBeenCalledWith("needs you", { tasks: false });
+    expect(data.asked).toHaveBeenCalledWith("needs you", {
+      tasks: false,
+      events: false,
+    });
   });
 });
 

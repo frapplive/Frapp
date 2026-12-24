@@ -46,6 +46,12 @@ export interface ICouncilEventRepository {
         Pick<CouncilEvent, 'check_in_until' | 'check_in_opened_at'>
     >,
   ): Promise<CouncilEvent | null>;
+  /** Moves when an open check-in closes. Null when it isn't open. */
+  extendOpenCheckIn(
+    councilId: string,
+    id: string,
+    until: string,
+  ): Promise<CouncilEvent | null>;
   delete(councilId: string, id: string): Promise<boolean>;
   /** Takes a typed name off an event's sheet; false when there is none. */
   removeTyped(eventId: string, checkInId: string): Promise<boolean>;

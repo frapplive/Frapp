@@ -145,7 +145,10 @@ export function CalendarPage({
     const items: PanelItem[] = [];
     for (const row of dayEntry.rows) {
       if (row.kind === "event") {
-        items.push({ kind: "event", id: row.event.id });
+        items.push({
+          kind: row.event.council ? "council" : "event",
+          id: row.event.id,
+        });
       } else if (row.kind === "task") {
         const taskId = calendarTaskOpenId(row.task);
         if (taskId) items.push({ kind: "task", id: taskId });

@@ -40,9 +40,12 @@ beforeEach(() => {
 describe("New event", () => {
   const make = (onSaved = vi.fn()) => ({
     onSaved,
-    ...renderHook(() => useCouncilEventForm({ editing: null, onSaved }), {
-      wrapper: wrapper(),
-    }),
+    ...renderHook(
+      () => useCouncilEventForm({ editing: null, onClose: vi.fn(), onSaved }),
+      {
+        wrapper: wrapper(),
+      },
+    ),
   });
 
   it("sends once however often Create is pressed, and hands the event back", async () => {
@@ -97,6 +100,14 @@ describe("New event", () => {
     act(() => again.result.current.discard());
     expect(again.result.current.draft.name).toBe("");
     again.unmount();
+    expect(make().result.current.draft.name).toBe("");
+  });
+
+  it("opens empty after it was closed", () => {
+    const first = make();
+    act(() => first.result.current.set({ name: "Not this one" }));
+    act(() => first.result.current.close());
+    first.unmount();
     expect(make().result.current.draft.name).toBe("");
   });
 });

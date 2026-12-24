@@ -56,6 +56,7 @@ function setup(
     found?: boolean;
     chaptersOfCaller?: string[];
     result?: CouncilCheckInResult;
+    sheet?: { id: string; user_id: string | null }[];
   } = {},
 ) {
   const found = options.found === false ? null : event(options.open ?? true);
@@ -78,7 +79,7 @@ function setup(
         people: 0,
       },
     ]),
-    sheet: jest.fn().mockResolvedValue([]),
+    sheet: jest.fn().mockResolvedValue(options.sheet ?? []),
     checkIn: jest.fn().mockResolvedValue(options.result ?? added),
   };
   const track = jest.fn(
@@ -137,6 +138,15 @@ describe('the big screen', () => {
       ['sigma', false],
     ]);
     expect(screen.chapters[0]).not.toHaveProperty('people');
+  });
+
+  it('records the page opening, not every read of it', async () => {
+    const { service, track } = setup();
+    await service.screen('screen-key', true);
+    await service.screen('screen-key');
+    expect(track.mock.calls).toEqual([
+      ['council_code_screen_opened', 'council-1', { open: true }],
+    ]);
   });
 
   it('shows none while it is closed', async () => {
@@ -199,6 +209,35 @@ describe('a scan', () => {
     });
   });
 
+  it('tells nobody who types a name that it was already here', async () => {
+    const { service, track } = setup({
+      result: {
+        id: 'in-1',
+        chapter_id: 'lambda',
+        checked_in_at: '2027-02-02T23:40:00Z',
+        already: true,
+      },
+    });
+    const { pass } = await service.start('event-1', await scanned(service));
+    await expect(
+      service.typed({
+        eventId: 'event-1',
+        pass,
+        name: 'Morgan Ellis',
+        chapterId: 'lambda',
+        role: null,
+      }),
+    ).resolves.toMatchObject({
+      already: false,
+      checked_in_at: new Date(NOW).toISOString(),
+    });
+    expect(track).toHaveBeenCalledWith(
+      'council_event_checked_in',
+      'council-1',
+      { way: 'form', already: true },
+    );
+  });
+
   it("says why it refused, in analytics, with nobody's name", async () => {
     const { service, track } = setup();
     await expect(service.start('event-1', 'made-up')).rejects.toBeDefined();
@@ -223,6 +262,20 @@ describe('checking in as yourself', () => {
       expect.objectContaining({ chapterId: 'lambda', userId: 'user-1' }),
     );
     expect(here).toMatchObject({ check_in_id: 'in-1', needed: 1, here: 1 });
+  });
+
+  it('shows someone who has left that chapter only their own line', async () => {
+    const { service } = setup({
+      chaptersOfCaller: ['sigma'],
+      result: { ...added, already: true } as CouncilCheckInResult,
+      sheet: [
+        { id: 'in-1', user_id: 'user-1' },
+        { id: 'in-2', user_id: 'user-2' },
+        { id: 'in-3', user_id: null },
+      ],
+    });
+    const here = await service.mine('event-1', await pass(service), 'user-1');
+    expect(here?.here_people.map((person) => person.id)).toEqual(['in-1']);
   });
 
   it('puts nobody on the sheet from a chapter that is not in it', async () => {

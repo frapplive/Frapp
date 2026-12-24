@@ -274,6 +274,9 @@ describe("Needs you (#8301)", () => {
   it("asks for no tasks in a council, which has none", async () => {
     data.servesChapter = false;
     await draw();
-    expect(data.asked).toHaveBeenCalledWith({ tasks: false });
+    expect(data.asked).toHaveBeenCalledWith({
+      tasks: false,
+      events: false,
+    });
   });
 });

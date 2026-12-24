@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { codeOf } from "@repo/api-sdk";
 import { can, COUNCIL_EVENT_REFUSAL } from "@repo/validation";
+import { councilEventPollMs } from "./council-events";
 import {
   COUNCIL_VISIT_MANAGE,
   COUNCIL_VISIT_WORDS as WORDS,
@@ -36,9 +37,6 @@ const keys = {
     [...keys.all(chapterId), "visit", id] as const,
 };
 
-/** How often an event is read while people are checking in. */
-const COUNTS_POLL_MS = 5_000;
-
 /**
  * The council's events that ask something of this chapter. Pass
  * `enabled: false` for a council, which has its own calendar.
@@ -67,7 +65,7 @@ export function useManagesCouncilVisits({ enabled = true } = {}): boolean {
   return can(COUNCIL_VISIT_MANAGE, granted);
 }
 
-/** One event, live while check-in is open. */
+/** One event, live while people check in. */
 export function useCouncilVisit(id: string) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
@@ -83,7 +81,7 @@ export function useCouncilVisit(id: string) {
     },
     enabled: !!chapterId && !!id,
     refetchInterval: (query) =>
-      query.state.data?.check_in_open ? COUNTS_POLL_MS : false,
+      councilEventPollMs(query.state.data, Date.now()),
   });
 }
 

@@ -21,6 +21,7 @@ const event = (id: string, councilId: string) => ({
   need_kind: 'number',
   need_value: 8,
   need_roles: [],
+  check_in_until: LATER,
 });
 
 const COUNCIL = { council_events: 'council_id' };
@@ -40,6 +41,8 @@ function council() {
     repo: new SupabaseCouncilEventRepository(harness.client),
   };
 }
+
+const LATER = '2099-01-20T00:00:00Z';
 
 const pick = (chapterId: string) => ({
   id: `pick-${chapterId}`,
@@ -89,6 +92,11 @@ describe("a council's events", () => {
     [
       'update',
       async (repo, id) => !!(await repo.update(CHAPTER_A, id, { name: 'New' })),
+    ],
+    [
+      'extendOpenCheckIn',
+      async (repo, id) =>
+        !!(await repo.extendOpenCheckIn(CHAPTER_A, id, LATER)),
     ],
     ['delete', (repo, id) => repo.delete(CHAPTER_A, id)],
   ])("%s takes its own event, never another council's", async (_, call) => {

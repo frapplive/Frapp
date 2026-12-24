@@ -9,6 +9,7 @@ import {
   checkCouncilEvent,
   COUNCIL_EVENT_WORDS as WORDS,
   councilEventDraftOf,
+  councilEventPollMs,
   councilEventUnmet,
   newCouncilEventDraft,
   type CouncilEventBody,
@@ -42,9 +43,6 @@ const keys = {
   links: (councilId: string | null, id: string) =>
     [...keys.event(councilId, id), "links"] as const,
 };
-
-/** How often an event's counts are read while its check-in is open. */
-const COUNTS_POLL_MS = 5_000;
 
 export type CouncilEventLinks = components["schemas"]["CouncilEventLinksDto"];
 
@@ -81,7 +79,7 @@ export function useCouncilEvent(id: string | null) {
     },
     enabled: !!councilId && !!id,
     refetchInterval: (query) =>
-      query.state.data?.check_in_open ? COUNTS_POLL_MS : false,
+      councilEventPollMs(query.state.data, Date.now()),
   });
 }
 
@@ -92,7 +90,10 @@ export function councilEventIsGone(error: unknown): boolean {
 
 /** Who is here from one chapter, and that chapter's semester (officers). */
 export function useCouncilEventChapter(
-  event: Pick<CouncilEventDetail, "id" | "check_in_open">,
+  event: Pick<
+    CouncilEventDetail,
+    "id" | "starts_at" | "ends_at" | "check_in_open"
+  >,
   chapterId: string | null,
 ) {
   const client = useFrappClient();
@@ -111,7 +112,7 @@ export function useCouncilEventChapter(
       return data as CouncilEventChapterDetail;
     },
     enabled: !!councilId && !!chapterId,
-    refetchInterval: event.check_in_open ? COUNTS_POLL_MS : false,
+    refetchInterval: () => councilEventPollMs(event, Date.now()),
   });
 }
 
@@ -136,12 +137,17 @@ export function useCouncilEventLinks(id: string, enabled: boolean) {
 
 // The form -----------------------------------------------------------------------
 
-/** New event, and Edit on one. Leaving keeps what was typed. */
+/**
+ * New event, and Edit on one. What was typed is kept when the page goes, and
+ * dropped by closing the form.
+ */
 export function useCouncilEventForm({
   editing,
+  onClose,
   onSaved,
 }: {
   editing: CouncilEventRow | null;
+  onClose: () => void;
   onSaved: (event: CouncilEventDetail) => void;
 }) {
   const client = useFrappClient();
@@ -227,6 +233,11 @@ export function useCouncilEventForm({
     failure,
     pending: save.isPending,
     submit,
+    /** Closing it, once any question about what was typed is answered. */
+    close: () => {
+      kept.drop();
+      onClose();
+    },
     restored: kept.restored,
     /** Back to what it opened as. */
     discard: () => {

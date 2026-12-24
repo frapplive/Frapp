@@ -5,8 +5,6 @@ import { useState } from "react";
 import {
   EVENT_FORM_LABELS,
   withEventFormDate,
-  withEventFormEnd,
-  withEventFormStart,
 } from "@repo/chat-core/event-form";
 import {
   COUNCIL_CHAPTERS_ALL,
@@ -30,6 +28,7 @@ import {
   COUNCIL_EVENT_ROLE_MAX,
   COUNCIL_EVENT_ROLES_MAX,
 } from "@repo/validation";
+import { EventTimes } from "../events/event-when";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
@@ -51,7 +50,6 @@ import {
 import { Popover } from "../ui/popover";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
-import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { MemberMark } from "./recruitment-tables";
@@ -75,6 +73,7 @@ export function CouncilEventFormPane({
 }) {
   const form = useCouncilEventForm({
     editing,
+    onClose: back?.onBack ?? onClose,
     onSaved: (event) => {
       toast({
         line: editing ? WORDS.saved : WORDS.created(event.name),
@@ -113,8 +112,8 @@ export function CouncilEventFormPane({
       }
       pending={form.pending}
       onAction={form.submit}
-      onClose={onClose}
-      back={back && { ...back, onBack: () => guard.attempt(back.onBack) }}
+      onClose={form.close}
+      back={back && { ...back, onBack: () => guard.attempt(form.close) }}
       restored={form.restored}
       onDiscard={form.discard}
       failure={form.failure}
@@ -145,20 +144,7 @@ export function CouncilEventFormPane({
           value={draft.date || null}
           onChange={(date) => set((held) => withEventFormDate(held, date))}
         />
-        <TimeField
-          label={EVENT_FORM_LABELS.starts}
-          value={draft.startTime || null}
-          onChange={(time) => set((held) => withEventFormStart(held, time))}
-        />
-        <span className="fr:text-label fr:text-text-muted">
-          {EVENT_FORM_LABELS.to}
-        </span>
-        <TimeField
-          label={EVENT_FORM_LABELS.ends}
-          value={draft.endTime || null}
-          anchor={draft.startTime || undefined}
-          onChange={(time) => set((held) => withEventFormEnd(held, time))}
-        />
+        <EventTimes draft={draft} update={set} />
       </PropertyRow>
       <PropertyRow label={EVENT_FORM_LABELS.where}>
         <TextField

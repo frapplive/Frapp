@@ -43735,7 +43735,10 @@ export interface operations {
     };
     CouncilScreenController_get_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The page's first read, recorded as the screen opening. */
+                opening?: "true";
+            };
             header?: never;
             path: {
                 key: string;

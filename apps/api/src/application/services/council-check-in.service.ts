@@ -111,12 +111,17 @@ export class CouncilCheckInService {
     this.origin = resolveAppOrigin(config);
   }
 
-  /** The slide link's page, read every few seconds while it is up. */
-  async screen(key: string): Promise<CouncilScreenView> {
+  /**
+   * The slide link's page, read every few seconds while it is up. `opening` is
+   * the page's first read, which is the one recorded: nobody is signed in
+   * there, so the page can't record itself.
+   */
+  async screen(key: string, opening = false): Promise<CouncilScreenView> {
     const event = await this.events.findByScreenKey(key);
     if (!event) throw councilEventNotFound();
     const now = Date.now();
     const open = isCouncilCheckInOpen(event, new Date(now));
+    if (opening) this.record('council_code_screen_opened', event, { open });
     const [council, chapters] = await Promise.all([
       this.council(event),
       this.rows(event),
@@ -195,7 +200,13 @@ export class CouncilCheckInService {
       way: 'form',
       already: done.already,
     });
-    return this.done(event, done);
+    // Whoever types a name is not told it was already on the sheet, or since
+    // when: with no account, that would answer who is here.
+    return this.done(event, {
+      chapter_id: done.chapter_id,
+      checked_in_at: new Date().toISOString(),
+      already: false,
+    });
   }
 
   /**
@@ -241,7 +252,11 @@ export class CouncilCheckInService {
       need_kind: event.need_kind,
       needed: count?.needed ?? 0,
       here: count?.here ?? 0,
-      here_people: people,
+      // Someone checked in for a chapter they have since left reads only
+      // their own line of its sheet.
+      here_people: theirs.has(put.chapter_id)
+        ? people
+        : people.filter((person) => person.user_id === userId),
     };
   }
 

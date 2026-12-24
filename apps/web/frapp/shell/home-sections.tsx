@@ -210,8 +210,8 @@ function NeedsYou() {
   const router = useRouter();
   const go = useGoToConversation();
   const { chapter, access } = useShellLook();
-  const { tasks } = channelsHomeReads(access);
-  const list = useNeedsYou({ tasks });
+  const { tasks, events } = channelsHomeReads(access);
+  const list = useNeedsYou({ tasks, events });
   const reads = useNeedsYouState({ tasks });
   const state = chapter ? reads : "coming";
   const folded = useSidebarPreferences().collapsed.has("needs-you");

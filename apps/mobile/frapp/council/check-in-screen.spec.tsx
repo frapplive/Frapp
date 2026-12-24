@@ -3,7 +3,14 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A council event's code, scanned in the app (#8909). */
-const h = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
+const h = vi.hoisted(() => ({
+  GET: vi.fn(),
+  POST: vi.fn(),
+  status: "authenticated",
+}));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ status: h.status }),
+}));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
@@ -13,7 +20,9 @@ vi.mock("react-native", async () => {
 
 import { FrappClientProvider } from "@repo/hooks";
 import { COUNCIL_CHECK_IN_WORDS as WORDS } from "@repo/hooks/council-check-in";
+import { useRouter } from "expo-router";
 import { CouncilCheckInScreen } from "@/frapp/council/check-in-screen";
+import { forgetScans, peekScanReturn } from "@/frapp/council/kept-scan";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -91,6 +100,9 @@ const press = async (label: RegExp) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useRealTimers();
+  h.status = "authenticated";
+  forgetScans();
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -130,6 +142,56 @@ describe("a council event's code in the app", () => {
     ).toMatchObject({ pass: "pass-1", name: "Sam Ortiz", chapter_id: "chi" });
     expect(said()).toContain(WORDS.youreHere);
     expect(said()).toContain(WORDS.someoneElse);
+  });
+
+  it("gives the form to someone signed out, and their check-in once they sign in", async () => {
+    h.status = "unauthenticated";
+    const words = await draw({ start: { data: START } });
+    expect(words).toContain(WORDS.title);
+    await press(new RegExp(`^${WORDS.signIn}$`));
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith("/sign-in");
+    expect(peekScanReturn()).toBe("/council-check-in?council=e1&t=code-1");
+    act(() => tree!.unmount());
+
+    // Back from signing in: the code on the wall has changed since.
+    h.status = "authenticated";
+    h.POST.mockClear();
+    expect(
+      await draw({
+        start: {
+          error: {
+            statusCode: 403,
+            code: "council_check_in.code",
+            message: "",
+          },
+        },
+        mine: { data: { here: HERE } },
+      }),
+    ).toContain(WORDS.youreHere);
+    expect(h.POST.mock.calls.map(([path]) => path)).toEqual([
+      "/v1/council-check-ins/mine",
+    ]);
+  });
+
+  it("sends the code again for someone who scanned before check-in opened", async () => {
+    const words = await draw({
+      start: {
+        error: {
+          statusCode: 403,
+          code: "council_check_in.closed",
+          message: "",
+        },
+      },
+    });
+    expect(words).toContain(WORDS.closed);
+    h.POST.mockImplementation((path: string) =>
+      Promise.resolve({
+        data: path.endsWith("/start") ? START : { here: HERE },
+      }),
+    );
+    await press(new RegExp(`^${WORDS.tryAgain}$`));
+    await settle();
+    expect(said()).toContain(WORDS.youreHere);
   });
 
   it("says a code from earlier has changed", async () => {

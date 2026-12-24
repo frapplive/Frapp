@@ -143,7 +143,9 @@ const press = async (label: string | RegExp) => {
   expect(nodes.length, `nothing to press at ${String(label)}`).toBeGreaterThan(
     0,
   );
-  await act(async () => nodes.at(-1)!.props.onPress());
+  await act(async () =>
+    nodes.at(-1)!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+  );
   await settle();
 };
 const type = async (label: string | RegExp, words: string) => {
@@ -238,7 +240,44 @@ describe("New event on the phone", () => {
   });
 });
 
+describe("Edit on the phone", () => {
+  it("sends the whole event, changed, and nothing until it is", async () => {
+    const saved = vi.fn();
+    h.PUT.mockResolvedValue({ data: EVENT });
+    await draw(
+      <CouncilEventFormScreen
+        editing={EVENT as never}
+        onClose={vi.fn()}
+        onSaved={saved}
+      />,
+    );
+    await press(WORDS.save);
+    expect(h.PUT).not.toHaveBeenCalled();
+    await type(WORDS.name, "Hazing prevention night");
+    await press(WORDS.save);
+    expect(h.PUT.mock.calls[0]?.[1]).toMatchObject({
+      params: { path: { id: "e1" } },
+      body: {
+        name: "Hazing prevention night",
+        need_kind: "number",
+        need_value: 8,
+      },
+    });
+    expect(saved).toHaveBeenCalled();
+  });
+});
+
 describe("one event on the phone", () => {
+  it("deletes one after asking", async () => {
+    h.DELETE.mockResolvedValue({});
+    await draw(<CouncilEventScreen eventId="e1" />);
+    await press(moreLabel(EVENT.name));
+    await press(WORDS.delete);
+    expect(h.DELETE).not.toHaveBeenCalled();
+    await press(WORDS.delete);
+    expect(h.DELETE.mock.calls[0]?.[1].params.path).toEqual({ id: "e1" });
+  });
+
   it("counts each chapter, opens check-in and gives the code three ways", async () => {
     h.PUT.mockResolvedValue({ data: { ...EVENT, check_in_open: true } });
     const words = await draw(<CouncilEventScreen eventId="e1" />);

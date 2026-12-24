@@ -92,8 +92,8 @@ export function NeedsYou({
 }: {
   onOpenPath: (path: string) => void;
 }) {
-  const { tasks, known } = useHomeReads();
-  const list = useNeedsYou({ tasks });
+  const { tasks, events, known } = useHomeReads();
+  const list = useNeedsYou({ tasks, events });
   const reads = useNeedsYouState({ tasks });
   const state = known ? reads : "coming";
   const folded = useSidebarPreferences().collapsed.has("needs-you");

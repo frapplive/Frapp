@@ -73,6 +73,7 @@ function setup(
     event?: CouncilEvent | null;
     events?: CouncilEvent[];
     counts?: CouncilEventCount[];
+    joined?: boolean;
   } = {},
 ) {
   const current = options.event === undefined ? event() : options.event;
@@ -84,6 +85,11 @@ function setup(
     ),
     update: jest.fn((_c: string, _id: string, row: Partial<CouncilEvent>) =>
       Promise.resolve(current && { ...current, ...row }),
+    ),
+    extendOpenCheckIn: jest.fn((_c: string, _id: string, until: string) =>
+      Promise.resolve<CouncilEvent | null>(
+        current && { ...current, check_in_until: until },
+      ),
     ),
     delete: jest.fn().mockResolvedValue(current !== null),
     removeTyped: jest.fn().mockResolvedValue(true),
@@ -118,10 +124,14 @@ function setup(
   const service = new CouncilEventService(
     repo as unknown as ICouncilEventRepository,
     {
-      findLiveLinksForCouncil: jest.fn().mockResolvedValue([
-        { chapter_id: 'lambda', status: 'accepted' },
-        { chapter_id: 'asked', status: 'invited' },
-      ]),
+      findLiveLinksForCouncil: jest
+        .fn()
+        .mockResolvedValue([
+          ...(options.joined === false
+            ? []
+            : [{ chapter_id: 'lambda', status: 'accepted' }]),
+          { chapter_id: 'asked', status: 'invited' },
+        ]),
     } as unknown as IAffiliationRepository,
     {
       findByIds: jest.fn((ids: string[]) =>
@@ -147,6 +157,7 @@ beforeEach(() => {
   process.env.EVENT_CHECK_IN_TOKEN_SECRET = 'test-secret';
 });
 afterEach(() => {
+  jest.useRealTimers();
   delete process.env.EVENT_CHECK_IN_TOKEN_SECRET;
 });
 
@@ -247,9 +258,26 @@ describe('check-in', () => {
       event: event({ check_in_until: at(HOUR), check_in_opened_at: at(0) }),
     });
     await service.change(COUNCIL, 'event-1', input({ ends_at: at(5 * HOUR) }));
-    expect(
-      Date.parse(repo.update.mock.calls[0][2].check_in_until ?? ''),
-    ).toBeGreaterThan(Date.now() + 5 * HOUR);
+    expect(Date.parse(repo.extendOpenCheckIn.mock.calls[0][2])).toBeGreaterThan(
+      Date.now() + 5 * HOUR,
+    );
+  });
+
+  it("isn't opened again by an edit saved as someone closes it", async () => {
+    const { service, repo } = setup({
+      event: event({ check_in_until: at(HOUR), check_in_opened_at: at(0) }),
+    });
+    repo.extendOpenCheckIn.mockResolvedValue(null);
+    repo.findForCouncil.mockResolvedValueOnce(
+      event({ check_in_until: at(HOUR), check_in_opened_at: at(0) }),
+    );
+    repo.findForCouncil.mockResolvedValueOnce(
+      event({ check_in_until: at(-1), check_in_opened_at: at(0) }),
+    );
+    await expect(
+      service.change(COUNCIL, 'event-1', input({ ends_at: at(5 * HOUR) })),
+    ).resolves.toMatchObject({ check_in_open: false });
+    expect(repo.update.mock.calls[0][2]).not.toHaveProperty('check_in_until');
   });
 
   it('links to the big screen by its key, and to a picture by a code', async () => {
@@ -289,18 +317,47 @@ describe('who came', () => {
     expect(people.every((person) => !('user_id' in person))).toBe(true);
   });
 
-  it('leaves out of the semester what asked for nobody or never opened', async () => {
-    const done = { check_in_opened_at: at(-HOUR), check_in_until: at(-1) };
+  it("doesn't read titles from a chapter that has left the council", async () => {
+    const { service } = setup({ joined: false });
+    const { people } = await service.chapter(COUNCIL, 'event-1', 'lambda');
+    expect(people.map(({ name, title }) => [name, title])).toEqual([
+      ['Morgan Ellis', null],
+      ['Cam Rusk', null],
+    ]);
+  });
+
+  it('counts in the semester only what is over, asked for someone and used check-in', async () => {
+    // Inside one semester, whatever day this runs.
+    jest.useFakeTimers({ now: Date.parse('2026-10-14T20:00:00Z') });
+    const over = { starts_at: at(-3 * HOUR), ends_at: at(-HOUR) };
+    const done = {
+      ...over,
+      check_in_opened_at: at(-HOUR),
+      check_in_until: at(-1),
+    };
     const events = [
       event({ id: 'full', ...done }),
-      event({ id: 'never-opened' }),
+      event({ id: 'never-opened', ...over }),
+      // Check-in was tried out the day before.
+      event({
+        id: 'tomorrow',
+        ...done,
+        starts_at: at(24 * HOUR),
+        ends_at: at(25 * HOUR),
+      }),
       event({ id: 'anyone', need_kind: 'anyone', need_value: null, ...done }),
       event({
         id: 'open',
+        ...over,
         check_in_opened_at: at(0),
         check_in_until: at(HOUR),
       }),
-      event({ id: 'last-year', starts_at: at(-400 * 24 * HOUR), ...done }),
+      event({
+        id: 'last-semester',
+        ...done,
+        starts_at: '2026-03-02T00:00:00Z',
+        ends_at: '2026-03-02T01:00:00Z',
+      }),
     ];
     const { service, repo } = setup({
       events,
@@ -309,6 +366,17 @@ describe('who came', () => {
     const { semester } = await service.chapter(COUNCIL, 'event-1', 'lambda');
     expect(repo.counts).toHaveBeenCalledWith(['full'], 'lambda');
     expect(semester).toMatchObject([{ id: 'full', needed: 8, here: 8 }]);
+
+    // Looked at from an event last semester, none of this one's count.
+    const earlier = setup({
+      events,
+      event: event({ starts_at: '2026-03-02T00:00:00Z' }),
+    });
+    await earlier.service.chapter(COUNCIL, 'event-1', 'lambda');
+    expect(earlier.repo.counts).toHaveBeenCalledWith(
+      ['last-semester'],
+      'lambda',
+    );
   });
 
   it('says so when a typed name is already gone', async () => {

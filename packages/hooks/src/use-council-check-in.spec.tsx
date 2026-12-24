@@ -110,14 +110,46 @@ describe("a scan", () => {
   });
 
   it.each([
-    [COUNCIL_CHECK_IN_REFUSAL.code, "changed"],
-    [COUNCIL_CHECK_IN_REFUSAL.closed, "closed"],
-    [COUNCIL_EVENT_REFUSAL.notFound, "gone"],
-  ])("says why for %s, asking once", async (code, why) => {
+    [COUNCIL_CHECK_IN_REFUSAL.code, "changed", false],
+    [COUNCIL_CHECK_IN_REFUSAL.closed, "closed", true],
+    [COUNCIL_EVENT_REFUSAL.notFound, "gone", false],
+  ])("says why for %s, asking once", async (code, why, again) => {
     answers({ start: refusal(code) });
     const { result } = scan();
-    await waitFor(() => expect(result.current).toEqual({ at: "refused", why }));
+    await waitFor(() =>
+      expect(result.current).toMatchObject({ at: "refused", why }),
+    );
     expect(sent("/v1/council-check-ins/start")).toHaveLength(1);
+    expect("again" in result.current && !!result.current.again).toBe(again);
+  });
+
+  it("sends the same code again once check-in has opened", async () => {
+    answers({ start: refusal(COUNCIL_CHECK_IN_REFUSAL.closed) });
+    const { result } = scan();
+    await waitFor(() => expect(result.current.at).toBe("refused"));
+    answers({ start: { data: START }, mine: { data: { here: HERE } } });
+    act(() => {
+      if (result.current.at === "refused") result.current.again?.run();
+    });
+    await waitFor(() => expect(result.current.at).toBe("here"));
+    expect(sent("/v1/council-check-ins/start")).toHaveLength(2);
+  });
+
+  it("drops a kept pass that has run out when the code is sent again", async () => {
+    answers({ mine: refusal(COUNCIL_CHECK_IN_REFUSAL.code) });
+    const { result } = scan({ kept: START });
+    await waitFor(() => expect(result.current.at).toBe("refused"));
+    answers({
+      start: { data: { ...START, pass: "pass-2" } },
+      mine: { data: { here: HERE } },
+    });
+    act(() => {
+      if (result.current.at === "refused") result.current.again?.run();
+    });
+    await waitFor(() => expect(result.current.at).toBe("here"));
+    expect(sent("/v1/council-check-ins/mine").at(-1)?.[1].body.pass).toBe(
+      "pass-2",
+    );
   });
 });
 

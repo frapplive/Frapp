@@ -376,9 +376,7 @@ function RoleRow({
           role.people.map((person) => person.name).join(", ") || WORDS.nobodyYet
         }
         trailing={
-          // Whoever holds the chapter's own role of that name needs no
-          // choosing.
-          onChoose && (!first || role.chosen) ? (
+          onChoose ? (
             <Button
               size="small"
               label={first ? WORDS.change : WORDS.choose}

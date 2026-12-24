@@ -14,6 +14,7 @@ import {
   useCouncilCheckInForm,
   useCouncilScan,
   type CouncilScanRefusal,
+  type ScanAgain,
 } from "@repo/hooks/use-council-check-in";
 import {
   CHECK_IN_LINK_TOKEN_PARAM,
@@ -69,7 +70,7 @@ export function CheckInPage({
         </Skeleton>
       );
     case "refused":
-      return <Refused why={scan.why} />;
+      return <Refused why={scan.why} again={scan.again} />;
     case "failed":
       return (
         <ErrorCard
@@ -84,7 +85,9 @@ export function CheckInPage({
     case "form":
       return (
         <ShortForm
+          key={scan.start.pass}
           start={scan.start}
+          again={scan.again}
           signInHref={
             session.state === "signed-in" ? null : signInHref(eventId, token)
           }
@@ -136,13 +139,30 @@ function Answer({
   );
 }
 
-function Refused({ why }: { why: CouncilScanRefusal }) {
+function Refused({
+  why,
+  again,
+}: {
+  why: CouncilScanRefusal;
+  again: ScanAgain | null;
+}) {
   return (
     <Answer
       mark={<S.time aria-hidden="true" className="fr:text-warn" />}
       title={WORDS[why]}
-      line={why === "changed" ? WORDS.changedLine : undefined}
-    />
+      line={why === "changed" && !again ? WORDS.changedLine : undefined}
+    >
+      {again ? (
+        <Button
+          className="fr:mt-8"
+          track="council check-in: try again"
+          pending={again.running}
+          onClick={again.run}
+        >
+          {WORDS.tryAgain}
+        </Button>
+      ) : null}
+    </Answer>
   );
 }
 
@@ -183,9 +203,11 @@ function Here({ here }: { here: CouncilCheckInHere }) {
 
 function ShortForm({
   start,
+  again,
   signInHref: signIn,
 }: {
   start: CouncilCheckInStart;
+  again: ScanAgain;
   signInHref: string | null;
 }) {
   const form = useCouncilCheckInForm(start);
@@ -193,7 +215,14 @@ function ShortForm({
     track: "council check-in: form failed",
     retry: form.submit,
   });
-  if (form.refused) return <Refused why={form.refused} />;
+  if (form.refused) {
+    return (
+      <Refused
+        why={form.refused}
+        again={form.refused === "gone" ? null : again}
+      />
+    );
+  }
   if (form.done) {
     const { name, done } = form.done;
     return (

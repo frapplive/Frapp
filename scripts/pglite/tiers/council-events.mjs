@@ -179,9 +179,20 @@ try {
     "it is kept from when check-in opened",
     (await counts(PERCENT))[CH_A] === "4/0/0",
   );
-  await db.query(`update council_events set need_value = 50 where id = $1`, [
+  await db.query(`update council_events set chapter_ids = $2 where id = $1`, [
     PERCENT,
+    [CH_A, CH_B],
   ]);
+  now = await counts(PERCENT);
+  check(
+    "adding a chapter leaves what the others were asked alone",
+    now[CH_A] === "4/0/0" && now[CH_B] === "0/0/0",
+    now,
+  );
+  await db.query(
+    `update council_events set need_value = 50, chapter_ids = $2 where id = $1`,
+    [PERCENT, [CH_A]],
+  );
   check(
     "and counted again when what is asked changes",
     (await counts(PERCENT))[CH_A] === "2/0/0",
@@ -227,6 +238,46 @@ try {
   await scan(ROLES, CH_B, null, "Eli Fox", "Not asked for");
   now = await counts(ROLES);
   check("a typed name says which role", now[CH_B] === "3/1/2", now);
+
+  // Asked for people first, then for roles, with officers already here.
+  const LATER = await event("number", 2);
+  await open(LATER);
+  await scan(LATER, CH_A, PRES);
+  await scan(LATER, CH_A, RISK);
+  await db.query(
+    `update council_events set need_kind = 'roles', need_value = null,
+            need_roles = '{President,Risk manager,Historian}' where id = $1`,
+    [LATER],
+  );
+  now = await counts(LATER);
+  check(
+    "whoever is already here fills the roles asked for later",
+    now[CH_A] === "3/2/2",
+    now,
+  );
+  await scan(LATER, CH_A, null, "Anna Bell", "Historian");
+  await scan(LATER, CH_A, ANNA);
+  now = await counts(LATER);
+  check(
+    "someone who typed their role keeps it once they sign in",
+    now[CH_A] === "3/3/3",
+    now,
+  );
+  await db.query(
+    `update council_chapters set status = 'ended' where council_id = $1 and chapter_id = $2`,
+    [COUNCIL, CH_B],
+  );
+  const left = await scan(LATER, CH_B, null, "Gia Fox");
+  check(
+    "a chapter that left after check-in opened can still check in",
+    left.refused === undefined && CH_B in (await counts(LATER)),
+    left,
+  );
+  await db.query(
+    `update council_chapters set status = 'accepted' where council_id = $1 and chapter_id = $2`,
+    [COUNCIL, CH_B],
+  );
+  await db.query(`delete from council_events where id = $1`, [LATER]);
 
   await db.query(
     `insert into council_event_going (event_id, chapter_id, user_id, picked_by, cant) values

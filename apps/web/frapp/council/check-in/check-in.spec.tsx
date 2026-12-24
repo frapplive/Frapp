@@ -81,6 +81,8 @@ describe("the big screen", () => {
     expect(screen.getByText("11")).toBeInTheDocument();
     expect(screen.getByLabelText("Beta Theta Pi")).toHaveAttribute("data-lit");
     expect(screen.getByLabelText("Chi Phi")).not.toHaveAttribute("data-lit");
+    // The first read says the page opened.
+    expect(api.GET.mock.calls[0]![1].params.query).toEqual({ opening: "true" });
   });
 
   it("holds no code while check-in is closed", async () => {
@@ -165,6 +167,27 @@ describe("a scan in a browser", () => {
     ]);
   });
 
+  it("sends the code again for someone who scanned before check-in opened", async () => {
+    answers({
+      start: {
+        error: {
+          statusCode: 403,
+          code: "council_check_in.closed",
+          message: "",
+        },
+      },
+    });
+    scan();
+    expect(
+      await screen.findByRole("heading", { name: WORDS.closed }),
+    ).toBeVisible();
+    answers({ start: { data: START } });
+    await userEvent.click(screen.getByRole("button", { name: WORDS.tryAgain }));
+    expect(
+      await screen.findByRole("heading", { name: WORDS.title }),
+    ).toBeVisible();
+  });
+
   it("says a code from earlier has changed", async () => {
     answers({
       start: {
@@ -176,5 +199,6 @@ describe("a scan in a browser", () => {
       await screen.findByRole("heading", { name: WORDS.changed }),
     ).toBeVisible();
     expect(screen.getByText(WORDS.changedLine)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: WORDS.tryAgain })).toBeNull();
   });
 });

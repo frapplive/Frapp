@@ -79,6 +79,23 @@ export class SupabaseCouncilEventRepository implements ICouncilEventRepository {
     return data;
   }
 
+  async extendOpenCheckIn(
+    councilId: string,
+    id: string,
+    until: string,
+  ): Promise<CouncilEvent | null> {
+    const { data, error } = await this.supabase
+      .from('council_events')
+      .update({ check_in_until: until })
+      .eq('council_id', councilId)
+      .eq('id', id)
+      .gt('check_in_until', new Date().toISOString())
+      .select('*')
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
   async delete(councilId: string, id: string): Promise<boolean> {
     const { data, error } = await this.supabase
       .from('council_events')

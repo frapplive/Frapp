@@ -150,7 +150,7 @@ describe("a council's event in a chapter", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks who fills a role nobody holds, and leaves the chapter's own alone", async () => {
+  it("asks who fills a role nobody holds, and lets an officer send someone else for one that is held", async () => {
     await draw({
       ...VISIT,
       need_kind: "roles",
@@ -166,8 +166,10 @@ describe("a council's event in a chapter", () => {
     });
     expect(screen.getByText("Jo Park")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: WORDS.changeFor("President") }),
-    ).toBeNull();
+      await screen.findByRole("button", {
+        name: WORDS.changeFor("President"),
+      }),
+    ).toBeVisible();
     api.PUT.mockResolvedValue({ data: VISIT });
     await userEvent.click(
       await screen.findByRole("button", {

@@ -1,5 +1,6 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { formatTimeOfDay } from "@repo/formatting";
 import {
   COUNCIL_CHECK_IN_WORDS as WORDS,
@@ -13,8 +14,12 @@ import {
   useCouncilCheckInForm,
   useCouncilScan,
   type CouncilScanRefusal,
+  type ScanAgain,
 } from "@repo/hooks/use-council-check-in";
-import { COUNCIL_CHECK_IN_NAME_MAX, SHELL_PLACE_NAMES } from "@repo/validation";
+import { COUNCIL_CHECK_IN_NAME_MAX } from "@repo/validation";
+import { useAuthSession } from "@/lib/auth-session";
+import { SIGN_IN_FLOW_PATH } from "../onboarding/join/join-paths";
+import { councilCheckInPath, HOME_PATH } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
@@ -28,12 +33,13 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
+import { keepScan, keptScan, returnToScan } from "./kept-scan";
 import { MemberMark } from "./recruitment-rows";
 
 /**
  * What a council event's code opens in the app (#8909; boards sc-2 to sc-5):
- * a member of one of its chapters is checked in at once, and anyone else
- * gives a name and a chapter. Web's `CheckInPage`.
+ * a member of one of its chapters is checked in at once, and anyone else,
+ * signed in or not, gives a name and a chapter. Web's `CheckInPage`.
  */
 export function CouncilCheckInScreen({
   eventId,
@@ -42,14 +48,23 @@ export function CouncilCheckInScreen({
   eventId: string;
   token: string;
 }) {
-  const scan = useCouncilScan({ eventId, token, signedIn: true });
+  const router = useRouter();
+  const { status } = useAuthSession();
+  const [kept] = useState(() => keptScan(eventId));
+  const scan = useCouncilScan({
+    eventId,
+    token,
+    signedIn: status === "hydrating" ? null : status === "authenticated",
+    kept,
+    onStarted: keepScan,
+  });
   let body: ReactNode;
   switch (scan.at) {
     case "loading":
       body = <RecordBars label={WORDS.loading} />;
       break;
     case "refused":
-      body = <Refused why={scan.why} />;
+      body = <Refused why={scan.why} again={scan.again} />;
       break;
     case "failed":
       body = (
@@ -67,11 +82,35 @@ export function CouncilCheckInScreen({
       body = <Here here={scan.here} />;
       break;
     case "form":
-      body = <ShortForm start={scan.start} />;
+      body = (
+        <ShortForm
+          key={scan.start.pass}
+          start={scan.start}
+          again={scan.again}
+          onSignIn={
+            status === "authenticated"
+              ? null
+              : () => {
+                  returnToScan(councilCheckInPath(eventId, token));
+                  router.push(SIGN_IN_FLOW_PATH);
+                }
+          }
+        />
+      );
       break;
   }
   return (
-    <Screen header={<Header lead="back" backTo={SHELL_PLACE_NAMES.calendar} />}>
+    <Screen
+      header={
+        <Header
+          lead="back"
+          // Opened from the camera, nothing is under it.
+          onLead={() =>
+            router.canGoBack() ? router.back() : router.replace(HOME_PATH)
+          }
+        />
+      }
+    >
       {body}
     </Screen>
   );
@@ -107,13 +146,30 @@ function Answer({
   );
 }
 
-function Refused({ why }: { why: CouncilScanRefusal }) {
+function Refused({
+  why,
+  again,
+}: {
+  why: CouncilScanRefusal;
+  again: ScanAgain | null;
+}) {
   return (
     <Answer
       mark={<Symbol name="time" size="answer" tint={color.warn} />}
       title={WORDS[why]}
-      line={why === "changed" ? WORDS.changedLine : undefined}
-    />
+      line={why === "changed" && !again ? WORDS.changedLine : undefined}
+    >
+      {again ? (
+        <View style={styles.again}>
+          <Button
+            label={WORDS.tryAgain}
+            track="council check-in: try again"
+            pending={again.running}
+            onPress={again.run}
+          />
+        </View>
+      ) : null}
+    </Answer>
   );
 }
 
@@ -152,13 +208,28 @@ function Here({ here }: { here: CouncilCheckInHere }) {
   );
 }
 
-function ShortForm({ start }: { start: CouncilCheckInStart }) {
+function ShortForm({
+  start,
+  again,
+  onSignIn,
+}: {
+  start: CouncilCheckInStart;
+  again: ScanAgain;
+  onSignIn: (() => void) | null;
+}) {
   const form = useCouncilCheckInForm(start);
   useFailureToast(form.failure, {
     track: "council check-in: form failed",
     retry: form.submit,
   });
-  if (form.refused) return <Refused why={form.refused} />;
+  if (form.refused) {
+    return (
+      <Refused
+        why={form.refused}
+        again={form.refused === "gone" ? null : again}
+      />
+    );
+  }
   if (form.done) {
     const { name, done } = form.done;
     return (
@@ -228,6 +299,16 @@ function ShortForm({ start }: { start: CouncilCheckInStart }) {
         </Field>
       ) : null}
       <View style={styles.send}>
+        {onSignIn ? (
+          <Button
+            variant="plain"
+            label={WORDS.signIn}
+            track="council check-in: sign in"
+            onPress={onSignIn}
+          />
+        ) : (
+          <View />
+        )}
         <Button
           variant="main"
           label={WORDS.submit}
@@ -264,5 +345,11 @@ const styles = StyleSheet.create({
   form: { gap: space[5] },
   head: { gap: space[1], alignItems: "flex-start" },
   title: { ...text("display"), color: color.text, marginTop: space[3] },
-  send: { alignItems: "flex-end" },
+  again: { marginTop: space[8] },
+  send: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[4],
+  },
 });

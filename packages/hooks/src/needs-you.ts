@@ -352,15 +352,17 @@ export function useNeedsYouRead(options: { enabled?: boolean } = {}) {
  * Needs you, moving with the clock; `null` while there is nothing to draw:
  * nothing waits and no reminder is set, or either read is still out, so the
  * section arrives whole rather than a row at a time. A read that failed
- * leaves the other's rows. `tasks: false` for a council, which has none.
+ * leaves the other's rows. `tasks` and `events` are whether the space has
+ * them: a council has neither.
  */
 export function useNeedsYou({
   tasks: hasTasks = true,
-}: { tasks?: boolean } = {}): NeedsYouList | null {
+  events: hasEvents = true,
+}: { tasks?: boolean; events?: boolean } = {}): NeedsYouList | null {
   const query = useNeedsYouRead();
   const own = useOwnOpenTaskRows({ enabled: hasTasks });
-  const manages = useManagesCouncilVisits({ enabled: hasTasks });
-  const { data: visits } = useCouncilVisits({ enabled: hasTasks && manages });
+  const manages = useManagesCouncilVisits({ enabled: hasEvents });
+  const { data: visits } = useCouncilVisits({ enabled: hasEvents && manages });
   const viewerId = useViewerUserId();
   const now = useNowDate();
   const known =
@@ -371,11 +373,21 @@ export function useNeedsYou({
     const list = needsYouList({
       tasks: hasTasks ? dueTasks(own.rows ?? [], viewerId, now) : [],
       read: query.data,
-      toFill: manages ? visits : [],
+      toFill: hasEvents && manages ? visits : [],
       now,
     });
     return list.rows.length + list.reminders.length > 0 ? list : null;
-  }, [known, hasTasks, own.rows, viewerId, query.data, manages, visits, now]);
+  }, [
+    known,
+    hasTasks,
+    hasEvents,
+    own.rows,
+    viewerId,
+    query.data,
+    manages,
+    visits,
+    now,
+  ]);
 }
 
 /** Where `useNeedsYou` stands with its reads, for the place it holds. */

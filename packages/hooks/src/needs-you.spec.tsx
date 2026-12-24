@@ -1,4 +1,4 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   hideUntil,
@@ -6,6 +6,7 @@ import {
   needsYouList,
   shownNeedsYou,
   useHideFromNeedsYou,
+  useNeedsYou,
   type NeedsYouRead,
 } from "./needs-you";
 import { dueTasks } from "./calendar-task-view";
@@ -300,6 +301,41 @@ function setup(write: ReturnType<typeof vi.fn>) {
   const held = () => queryClient.getQueryData<NeedsYouRead>(KEY)!;
   return { wrapper, held };
 }
+
+describe("a council event's empty role (#8909)", () => {
+  const ends = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const visit = {
+    id: "visit-1",
+    name: "Risk training",
+    starts_at: ends,
+    ends_at: ends,
+    need_kind: "roles",
+    open_roles: ["Risk manager"],
+    council: { id: "c", name: "Interfraternity Council", mark_text: "IFC" },
+  };
+  const GET = vi.fn((path: string) =>
+    Promise.resolve({
+      data:
+        path === "/v1/council-events"
+          ? [visit]
+          : path === "/v1/users/me/permissions"
+            ? { permissions: ["events:update"] }
+            : { asks: [], council_invites: [], reminders: [], bid_vote: null },
+    }),
+  );
+  const list = (has: { tasks: boolean; events: boolean }) =>
+    renderHook(() => useNeedsYou(has), {
+      wrapper: createHookWrapper({ client: { GET }, chapterId: "chapter-1" }),
+    }).result;
+
+  it("shows in a chapter with Events, Tasks or not, and nowhere else", async () => {
+    const shown = list({ tasks: false, events: true });
+    await waitFor(() => expect(shown.current?.rows).toHaveLength(1));
+    const hidden = list({ tasks: false, events: false });
+    await waitFor(() => expect(GET).toHaveBeenCalled());
+    expect(hidden.current).toBeNull();
+  });
+});
 
 describe("useHideFromNeedsYou", () => {
   it("snoozes the card inside the server's 90 days and drops its row", async () => {

@@ -15,6 +15,7 @@ import {
   COUNCIL_EVENT_ROLES_MAX,
   councilEventNeed,
   councilEventRoles,
+  joinNames,
   type CouncilEventNeed,
   type CouncilEventNeedKind,
 } from "@repo/validation";
@@ -187,6 +188,27 @@ export function councilCheckInOffered(
   );
 }
 
+const LIVE_POLL_MS = 5_000;
+const WAITING_POLL_MS = 20_000;
+const WAIT_FROM_MS = 60 * 60_000;
+
+/**
+ * How soon an open page reads its event again: often while people check in,
+ * now and then around its time, so it goes live by itself, and otherwise not
+ * before that.
+ */
+export function councilEventPollMs(
+  event:
+    { starts_at: string; ends_at: string; check_in_open: boolean } | undefined,
+  now: number,
+): number | false {
+  if (!event) return false;
+  if (event.check_in_open) return LIVE_POLL_MS;
+  if (!councilCheckInOffered(event, new Date(now))) return false;
+  const wait = Date.parse(event.starts_at) - WAIT_FROM_MS - now;
+  return Math.min(Math.max(wait, WAITING_POLL_MS), WAIT_FROM_MS);
+}
+
 /** Whether the event is asked of any chapter at all. */
 export function isCouncilOnly(event: { chapter_ids: string[] | null }) {
   return event.chapter_ids !== null && event.chapter_ids.length === 0;
@@ -213,11 +235,6 @@ export function councilEventAsk(
   }
 }
 
-function listed(words: readonly string[]): string {
-  if (words.length < 2) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
-}
-
 /** The event page's line: "Union 214 · 8 from each chapter". */
 export function councilEventFacts(
   event: CouncilEventNeed & {
@@ -232,7 +249,7 @@ export function councilEventFacts(
       : event.need_kind === "percent"
         ? `${event.need_value ?? 0}% of each chapter`
         : event.need_kind === "roles"
-          ? listed(event.need_roles)
+          ? joinNames(event.need_roles)
           : null;
   return [event.location?.trim(), ask].filter(Boolean).join(" · ");
 }
@@ -399,7 +416,7 @@ export function councilPersonLine(person: {
   title?: string | null;
 }): string | null {
   return person.roles.length > 0
-    ? listed(person.roles)
+    ? joinNames(person.roles)
     : (person.title ?? null);
 }
 

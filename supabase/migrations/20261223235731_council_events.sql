@@ -244,21 +244,23 @@ as $$
 $$;
 
 -- Kept once check-in first opens, and again when an officer changes what is
--- asked after that.
+-- asked after that. Changing only which chapters come leaves the others' alone.
 create or replace function public.council_events_keep_needed()
 returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  v_asks boolean := new.need_kind <> old.need_kind
+    or new.need_value is distinct from old.need_value
+    or new.need_roles <> old.need_roles;
 begin
   if new.check_in_opened_at is null then
     return null;
   end if;
   if old.check_in_opened_at is not null
-     and new.need_kind = old.need_kind
-     and new.need_value is not distinct from old.need_value
-     and new.need_roles = old.need_roles
+     and not v_asks
      and new.chapter_ids is not distinct from old.chapter_ids then
     return null;
   end if;
@@ -273,7 +275,21 @@ begin
     from public.council_chapters cc
    where cc.council_id = new.council_id and cc.status = 'accepted'
      and (new.chapter_ids is null or cc.chapter_id = any (new.chapter_ids))
-  on conflict (event_id, chapter_id) do update set needed = excluded.needed;
+  on conflict (event_id, chapter_id) do update set needed = excluded.needed
+    where v_asks;
+
+  -- Whoever is already here fills what is asked for now.
+  if v_asks and new.need_kind = 'roles' then
+    update public.council_event_check_ins i
+       set roles = array(
+             select r.label from unnest(i.roles) as r(label)
+              where r.label = any (new.need_roles)
+             union
+             select h.label from public.council_role_holders(i.chapter_id, new.need_roles) h
+              where h.user_id = i.user_id
+             order by 1)
+     where i.event_id = new.id;
+  end if;
   return null;
 end;
 $$;
@@ -350,10 +366,14 @@ begin
   end if;
 
   update public.council_event_check_ins i
-     set roles = coalesce((
-           select array_agg(h.label order by h.label)
-             from public.council_role_holders(p_chapter_id, e.need_roles) h
-            where h.user_id = i.user_id), '{}')
+     set roles = array(
+           -- Only this role: another they gave on the short form stands.
+           select r.label from unnest(i.roles) as r(label)
+            where lower(btrim(r.label)) <> lower(btrim(p_label))
+           union
+           select h.label from public.council_role_holders(p_chapter_id, e.need_roles) h
+            where h.user_id = i.user_id
+           order by 1)
     from public.council_events e
    where e.id = i.event_id
      and i.chapter_id = p_chapter_id
@@ -383,6 +403,7 @@ as $$
 declare
   v_event public.council_events;
   v_row public.council_event_check_ins;
+  v_typed text[];
   v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
 begin
   select * into v_event from public.council_events where id = p_event_id;
@@ -392,7 +413,12 @@ begin
   if v_event.check_in_until is null or v_event.check_in_until <= now() then
     return jsonb_build_object('refused', 'closed');
   end if;
+  -- The chapters `council_event_counts` lists, so the form offers nobody this
+  -- turns away: one that left the council after check-in opened is still here.
   if not exists (
+    select 1 from public.council_event_chapters k
+     where k.event_id = p_event_id and k.chapter_id = p_chapter_id
+  ) and not exists (
     select 1 from public.council_chapters cc
      where cc.council_id = v_event.council_id and cc.chapter_id = p_chapter_id
        and cc.status = 'accepted'
@@ -416,16 +442,20 @@ begin
       return jsonb_build_object('id', v_row.id, 'chapter_id', v_row.chapter_id,
         'checked_in_at', v_row.checked_in_at, 'already', true);
     end if;
-    -- They typed their name first, then signed in: one person.
+    -- They typed their name first, then signed in: one person, still in the
+    -- role they gave.
     delete from public.council_event_check_ins i
      using public.users u
      where u.id = p_user_id and i.event_id = p_event_id and i.chapter_id = p_chapter_id
-       and lower(i.typed_name) = lower(btrim(u.display_name));
+       and lower(i.typed_name) = lower(btrim(u.display_name))
+    returning i.roles into v_typed;
     insert into public.council_event_check_ins (event_id, chapter_id, user_id, roles)
-    values (p_event_id, p_chapter_id, p_user_id, coalesce((
-      select array_agg(h.label order by h.label)
-        from public.council_role_holders(p_chapter_id, v_event.need_roles) h
-       where h.user_id = p_user_id), '{}'))
+    values (p_event_id, p_chapter_id, p_user_id, array(
+      select r.label from unnest(v_typed) as r(label)
+      union
+      select h.label from public.council_role_holders(p_chapter_id, v_event.need_roles) h
+       where h.user_id = p_user_id
+      order by 1))
     returning * into v_row;
   else
     select i.* into v_row

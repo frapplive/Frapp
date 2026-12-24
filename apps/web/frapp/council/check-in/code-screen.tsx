@@ -63,7 +63,7 @@ function Stage({
 }) {
   const code = state === "code" ? screen.code : null;
   return (
-    <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-6 fr:p-6 fr:narrow:px-12 fr:narrow:py-8">
+    <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-6 fr:overflow-y-auto fr:p-6 fr:narrow:px-12 fr:narrow:py-8">
       <header className="fr:flex fr:items-center fr:gap-3">
         <MemberMark chapter={screen.council} />
         <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-title">
@@ -71,8 +71,8 @@ function Stage({
         </p>
         <FullScreenButton />
       </header>
-      <main className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:items-center fr:gap-6 fr:narrow:flex-row fr:narrow:gap-16">
-        <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-4 fr:self-stretch fr:narrow:flex-1 fr:narrow:self-center">
+      <main className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:gap-6 fr:rail:flex-row fr:rail:gap-12 fr:narrow:gap-16">
+        <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-4 fr:self-stretch fr:rail:flex-1 fr:rail:self-center">
           <p className="fr:m-0 fr:text-display-small fr:text-balance fr:text-text-muted">
             {screen.name}
           </p>
@@ -95,7 +95,7 @@ function Stage({
           ) : null}
         </div>
         {code ? (
-          <div className="fr:relative fr:aspect-square fr:min-h-0 fr:max-w-full fr:flex-1 fr:narrow:h-full fr:narrow:flex-none">
+          <div className="fr:relative fr:aspect-square fr:min-h-qr-code fr:max-w-full fr:flex-1 fr:rail:h-full fr:rail:max-w-1/2 fr:rail:flex-none">
             <div className="fr:size-full fr:overflow-hidden fr:rounded-pane">
               <QrSvg value={code.url} label={WORDS.codeLabel} />
             </div>

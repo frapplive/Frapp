@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  councilEventPollMs,
   checkCouncilEvent,
   COUNCIL_EVENT_WORDS as WORDS,
   councilChaptersPicked,
@@ -182,6 +183,26 @@ describe("how a chapter stands", () => {
       events: [{ id: "a" }, { id: "b" }],
     });
     expect(councilSemester({ people: [], semester: [] })).toBeNull();
+  });
+
+  it("reads an open page often while people check in, and in time for the start", () => {
+    const minute = 60_000;
+    const start = Date.parse("2027-02-02T19:00:00.000Z");
+    const event = {
+      starts_at: new Date(start).toISOString(),
+      ends_at: new Date(start + 60 * minute).toISOString(),
+      check_in_open: false,
+    };
+    const at = (minutes: number) =>
+      councilEventPollMs(event, start + minutes * minute);
+    expect(councilEventPollMs({ ...event, check_in_open: true }, start)).toBe(
+      5_000,
+    );
+    expect(at(0)).toBe(20_000);
+    expect(at(-90)).toBe(30 * minute);
+    expect(at(-60 * 24 * 60)).toBe(60 * minute);
+    expect(at(60 * 24)).toBe(false);
+    expect(councilEventPollMs(undefined, start)).toBe(false);
   });
 
   it("offers check-in for a while after the end, for a code shown last", () => {

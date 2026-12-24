@@ -269,8 +269,8 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   },
   // A council event's code checks its scanner in (#8909). A chapter's own
   // member check-in is cut: the organizer takes attendance on the event's
-  // page (Paul, 2026-11-30). The code rides along, so the sign-in gate keeps
-  // a link scanned while signed out (#4767).
+  // page (Paul, 2026-11-30). A chapter's code rides along, so the sign-in gate
+  // keeps a link scanned while signed out (#4767); a council's needs none.
   "/check-in": (params) => {
     const scan = councilCheckInTarget(
       one(params, COUNCIL_CHECK_IN_PARAM),

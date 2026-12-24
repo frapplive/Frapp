@@ -12,7 +12,7 @@ What someone changing a council's calendar or its scan check-in has to know and 
 
 - An event asks each chapter for anyone who can come, a number of people, a percent of its members, or certain roles. A percent counts the members who aren't alumni, rounded up.
 - No chapters picked means every chapter in the council, including one that joins later. An event for the council's own people asks nobody for anything.
-- A chapter that leaves the council stays on an event it was picked for by name.
+- A chapter that leaves the council stays on an event it was picked for by name, and on any event once check-in has opened, so nobody at the door is turned away and the count stays whole.
 - What each chapter has to send is fixed when check-in first opens. Otherwise a percent would move with the roster, and a chapter that was full could fall short a week later.
 - The semester's record counts only events that asked for someone, used check-in and have ended, so an event nobody scanned at makes no chapter look absent.
 - A council sees who came by name, like a sign-in sheet (Paul, 2026-12-23), at events of every kind. Everyone in the council reads the counts; names, links and changes need `council:calendar_manage`.
@@ -27,7 +27,7 @@ What someone changing a council's calendar or its scan check-in has to know and 
 ## Checking in
 
 - A code works only while an officer has check-in open. It closes by itself some time after the event, in case nobody does it.
-- A scan is traded at once for a pass that belongs to that event. Signing in or filling in the form can take longer than a code lasts, and only a pass checks anyone in.
+- A scan is traded at once for a pass that belongs to that event. Signing in or filling in the form can take longer than a code lasts, and only a pass checks anyone in. The phone app opens a scan before sign-in and before anyone has a chapter, and comes back to it after.
 - A member of one of the event's chapters is checked in with nothing to fill in, for their own chapter. Someone in two of them counts for the first, never both.
 - Anyone else gets a short form: a name, a chapter, and a role where the event asks for roles. It needs no account.
 - A typed name gives way when the same person signs in and scans. Only a typed name can be taken off the list, because a member's own scan is theirs.

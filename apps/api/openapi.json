@@ -32666,6 +32666,18 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "opening",
+            "required": false,
+            "in": "query",
+            "description": "The page's first read, recorded as the screen opening.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
           }
         ],
         "responses": {

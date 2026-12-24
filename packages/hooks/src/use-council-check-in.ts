@@ -37,11 +37,17 @@ export function councilCheckInIsGone(error: unknown): boolean {
 /** The slide link's page: the code now, and who is here (#8909). */
 export function useCouncilScreen(key: string) {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const queryKey = ["council-screen", key];
   const read = useQuery({
-    queryKey: ["council-screen", key],
+    queryKey,
     queryFn: async ({ signal }) => {
+      const opening = queryClient.getQueryData(queryKey) === undefined;
       const { data, error } = await client.GET("/v1/council-screens/{key}", {
-        params: { path: { key } },
+        params: {
+          path: { key },
+          query: opening ? { opening: "true" } : {},
+        },
         signal,
       });
       if (error) throw error;
@@ -87,17 +93,23 @@ function scanRefusal(error: unknown): CouncilScanRefusal | null {
 
 export type CouncilScan =
   | { at: "loading" }
-  | { at: "refused"; why: CouncilScanRefusal }
+  | { at: "refused"; why: CouncilScanRefusal; again: ScanAgain | null }
   | { at: "failed"; error: unknown; retrying: boolean; retry: () => void }
   | { at: "here"; here: CouncilCheckInHere }
-  | { at: "form"; start: CouncilCheckInStart };
+  | { at: "form"; start: CouncilCheckInStart; again: ScanAgain };
+
+/**
+ * The same code sent again, for a scan from before check-in opened or a form
+ * left too long: a picture of the code is the only one there is.
+ */
+export type ScanAgain = { run: () => void; running: boolean };
 
 /**
  * One scan: the code becomes a pass, and a member of one of the event's
  * chapters is checked in with it. Anyone else gets the short form. Both steps
  * can be sent twice and check in once, so they are reads that keep their
  * answer. `kept` is a pass from before signing in, which the code itself
- * wouldn't outlast.
+ * wouldn't outlast, until the scan is sent again.
  */
 export function useCouncilScan({
   eventId,
@@ -115,6 +127,8 @@ export function useCouncilScan({
 }): CouncilScan {
   const client = useFrappClient();
   const queryClient = useQueryClient();
+  const [sentAgain, setSentAgain] = useState(false);
+  const before = sentAgain ? null : kept;
   const started = useQuery({
     queryKey: ["council-scan", eventId, token],
     queryFn: async ({ signal }) => {
@@ -127,12 +141,12 @@ export function useCouncilScan({
       onStarted?.(start);
       return start;
     },
-    enabled: !kept,
+    enabled: !before,
     retry: retryUnlessRefused,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
-  const start = kept ?? started.data;
+  const start = before ?? started.data;
   const mine = useQuery({
     queryKey: ["council-scan", eventId, "mine", start?.pass],
     queryFn: async ({ signal }) => {
@@ -151,11 +165,26 @@ export function useCouncilScan({
     refetchOnWindowFocus: false,
   });
 
+  const again: ScanAgain = {
+    run: () => {
+      setSentAgain(true);
+      void started.refetch({ cancelRefetch: false });
+    },
+    running: started.isFetching || mine.isFetching,
+  };
   const stuck = [started, mine].find((step) => step.isError);
   if (stuck) {
     const why = scanRefusal(stuck.error);
     return why
-      ? { at: "refused", why }
+      ? {
+          at: "refused",
+          why,
+          // A code turned away as old stays old; a pass can be had again.
+          again:
+            why === "closed" || (why === "changed" && stuck === mine)
+              ? again
+              : null,
+        }
       : {
           at: "failed",
           error: stuck.error,
@@ -164,11 +193,11 @@ export function useCouncilScan({
         };
   }
   if (!start || signedIn === null) return { at: "loading" };
-  if (!signedIn) return { at: "form", start };
+  if (!signedIn) return { at: "form", start, again };
   if (!mine.data) return { at: "loading" };
   return mine.data.here
     ? { at: "here", here: mine.data.here }
-    : { at: "form", start };
+    : { at: "form", start, again };
 }
 
 /** The short form: a name, a chapter, and a role when the event asks. */

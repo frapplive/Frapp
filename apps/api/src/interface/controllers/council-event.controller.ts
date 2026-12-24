@@ -55,6 +55,7 @@ import {
   ListChapterCouncilEventsQueryDto,
   SaveCouncilEventDto,
   SetCouncilCheckInDto,
+  ReadCouncilScreenDto,
   StartCouncilCheckInDto,
   TypedCouncilCheckInDto,
 } from '../dtos/council-event.dto';
@@ -341,8 +342,11 @@ export class CouncilScreenController {
       'Read every few seconds while it is up. 404 `council_event.not_found`.',
   })
   @ApiOkResponse({ type: CouncilScreenDto })
-  get(@Param('key', ParseUUIDPipe) key: string): Promise<CouncilScreenDto> {
-    return this.checkIn.screen(key);
+  get(
+    @Param('key', ParseUUIDPipe) key: string,
+    @Query() query: ReadCouncilScreenDto,
+  ): Promise<CouncilScreenDto> {
+    return this.checkIn.screen(key, query.opening === 'true');
   }
 }
 

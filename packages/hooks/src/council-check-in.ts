@@ -31,6 +31,7 @@ export const COUNCIL_CHECK_IN_WORDS = {
   changedLine: "Scan the one on the screen now.",
   closed: "Check-in isn't open",
   gone: "This event isn't there any more",
+  tryAgain: "Try again",
   // The short form
   title: "Check in",
   name: "Your name",

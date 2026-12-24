@@ -122,7 +122,7 @@ export const CHECK_IN_TOO_FAR =
  * email reads it (`infrastructure/email/invite-link.util.ts`), else production.
  * The web serves the same path as the fallback for a phone without the app,
  * so a staging host screen links to staging. Read from the environment, as
- * this service reads its signing key (`requireTokenSecret`); `checkInLinkUrl`
+ * this service reads its signing key (`checkInTokenSecret`); `checkInLinkUrl`
  * trims a trailing slash.
  */
 function checkInLinkOrigin(): string {
@@ -231,11 +231,6 @@ export class AttendanceService {
     );
   }
 
-  /**
-   * A 503 rather than a silent fallback: with no secret there is no way to mint
-   * a code, and pretending otherwise would put an un-scannable screen in front
-   * of an officer with no explanation.
-   */
   /**
    * Record that an officer's host screen (s22) is showing the code, and where
    * it is (#4532). Called about once a minute while the screen is up, by an

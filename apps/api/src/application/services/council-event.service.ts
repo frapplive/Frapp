@@ -162,14 +162,16 @@ export class CouncilEventService {
     const before = await this.event(councilId, id);
     const fields = await this.fields(councilId, input, before);
     const now = new Date();
-    const event = await this.events.update(councilId, id, {
-      ...fields,
-      // A later end keeps an open check-in open.
-      ...(isCouncilCheckInOpen(before, now)
-        ? { check_in_until: councilCheckInUntil(fields.ends_at, now) }
-        : {}),
-    });
-    if (!event) throw councilEventNotFound();
+    const saved = await this.events.update(councilId, id, fields);
+    if (!saved) throw councilEventNotFound();
+    // A later end keeps an open check-in open, unless it was closed meanwhile.
+    const event = isCouncilCheckInOpen(saved, now)
+      ? ((await this.events.extendOpenCheckIn(
+          councilId,
+          id,
+          councilCheckInUntil(fields.ends_at, now),
+        )) ?? (await this.event(councilId, id)))
+      : saved;
     this.record('council_event_changed', councilId, askedOf(event));
     return this.detail(event);
   }
@@ -217,17 +219,21 @@ export class CouncilEventService {
     semester: CouncilChapterEventView[];
   }> {
     const event = await this.event(councilId, id);
-    const since = councilSemesterStart(new Date(event.starts_at));
-    // Only events people could check in to, and that asked for someone.
+    const now = new Date();
+    const semesterOf = (one: CouncilEvent) =>
+      councilSemesterStart(new Date(one.starts_at));
+    // Only events that are over, that people could check in to, and that
+    // asked for someone.
     const semester = (await this.events.findByCouncil(councilId)).filter(
       (other) =>
-        other.starts_at >= since &&
+        semesterOf(other) === semesterOf(event) &&
         other.need_kind !== 'anyone' &&
         other.check_in_opened_at !== null &&
-        !isCouncilCheckInOpen(other),
+        Date.parse(other.ends_at) <= now.getTime() &&
+        !isCouncilCheckInOpen(other, now),
     );
     const [people, counts] = await Promise.all([
-      this.people(event.id, chapterId),
+      this.people(councilId, event.id, chapterId),
       this.events.counts(
         semester.map((other) => other.id),
         chapterId,
@@ -362,13 +368,23 @@ export class CouncilEventService {
   }
 
   private async people(
+    councilId: string,
     eventId: string,
     chapterId: string,
   ): Promise<CouncilEventPersonView[]> {
-    const people = await this.events.sheet(eventId, chapterId);
-    const roster = people.some((person) => person.user_id !== null)
-      ? await this.members.findRosterByChapter(chapterId)
-      : [];
+    const [people, links] = await Promise.all([
+      this.events.sheet(eventId, chapterId),
+      this.affiliations.findLiveLinksForCouncil(councilId),
+    ]);
+    // Titles are read as they are now, so only from a chapter still in the
+    // council.
+    const joined = links.some(
+      (link) => link.chapter_id === chapterId && link.status === 'accepted',
+    );
+    const roster =
+      joined && people.some((person) => person.user_id !== null)
+        ? await this.members.findRosterByChapter(chapterId)
+        : [];
     const titles = new Map(roster.map((entry) => [entry.user_id, entry.title]));
     return people.map((person) => ({
       ...withoutUser(person),
