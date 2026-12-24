@@ -81,10 +81,6 @@ export default function AuthLayout() {
     destination === "hold" || scanning || scan
       ? null
       : whereTo(destination, pathname, chooses);
-  const goesIn = signedOutHere && to === HOME_PATH;
-  useEffect(() => {
-    if (goesIn) launchFromSignIn();
-  }, [goesIn]);
 
   // Whoever scanned a council's code, before anything else asks something.
   if (scanning) return <StartLayout />;
@@ -95,6 +91,7 @@ export default function AuthLayout() {
   return (
     <StartLayout
       to={to}
+      onGoes={signedOutHere && to === HOME_PATH ? launchFromSignIn : undefined}
       screen={signedOutHere ? "away" : "covered"}
       opens={
         signedOutHere &&
