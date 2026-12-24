@@ -58192,6 +58192,10 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "recruits": {
+            "type": "boolean",
+            "description": "Whether the council would see who fills out the chapter’s interest form, its bids given and who joins."
           }
         },
         "required": [
@@ -58199,7 +58203,8 @@
           "name",
           "council_type",
           "verified",
-          "school_id"
+          "school_id",
+          "recruits"
         ]
       },
       "CouncilLinkDto": {

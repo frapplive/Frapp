@@ -38,6 +38,7 @@ import {
   CouncilAskService,
   answeringSide,
   heldInvite,
+  seesSignUps,
 } from './council-ask.service';
 import { CouncilLinkNoticeService } from './council-link-notice.service';
 import { linkSchoolAsOfficer } from './school-link';
@@ -71,6 +72,8 @@ export interface ChapterCouncilView {
     council_type: CouncilType | null;
     verified: boolean;
     school_id: string | null;
+    /** Whether it would see the chapter's sign-ups (`seesSignUps`). */
+    recruits: boolean;
   };
   /** The live link, or null when the chapter isn't linked. */
   link: CouncilLinkView | null;
@@ -197,6 +200,7 @@ export class AffiliationService {
             council_type: council.council_type,
             verified: council.council_verified_at !== null,
             school_id: council.council_school_id,
+            recruits: seesSignUps(council, chapter),
           },
           link: link ? linkView(link, askers.get(link.id)) : null,
           offered: council.council_type

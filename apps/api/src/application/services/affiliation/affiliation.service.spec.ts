@@ -218,7 +218,11 @@ describe('AffiliationService — the chapter side', () => {
     ]);
     expect(view.councils).toEqual([
       expect.objectContaining({
-        council: expect.objectContaining({ id: COUNCIL, verified: true }),
+        council: expect.objectContaining({
+          id: COUNCIL,
+          verified: true,
+          recruits: true,
+        }),
         link: expect.objectContaining({
           id: 'cl-1',
           proposed_by_side: 'council',

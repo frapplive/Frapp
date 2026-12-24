@@ -156,6 +156,12 @@ export class AffiliationCouncilSummaryDto {
 
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   school_id: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the council would see who fills out the chapter’s interest form, its bids given and who joins.',
+  })
+  recruits: boolean;
 }
 
 export class ChapterCouncilDto {

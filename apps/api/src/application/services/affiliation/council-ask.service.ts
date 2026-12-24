@@ -62,7 +62,7 @@ export function heldInvite(
  */
 export function seesSignUps(
   council: TenantListing,
-  chapter: TenantListing | undefined,
+  chapter: { org_archetype?: string | null } | null | undefined,
 ): boolean {
   return (
     chapter?.org_archetype !== 'nphc' &&

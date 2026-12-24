@@ -19590,6 +19590,8 @@ export interface components {
             verified: boolean;
             /** Format: uuid */
             school_id: string | null;
+            /** @description Whether the council would see who fills out the chapter’s interest form, its bids given and who joins. */
+            recruits: boolean;
         };
         CouncilLinkDto: {
             /** Format: uuid */
