@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   approve: vi.fn(),
   addPeople: vi.fn(),
   members: [] as string[],
+  /** Why writes are paused, when they are (`usePaidWriteHold`). */
+  hold: null as string | null,
   reject: vi.fn(() => Promise.resolve()),
   pushed: [] as string[],
   canSave: true,
@@ -55,7 +57,7 @@ vi.mock("expo-router", () => ({
   }),
 }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("@/frapp/ui/copy-image", () => ({
   useCopyImageAction: (photo: unknown) =>
@@ -238,6 +240,7 @@ describe("a task's screen on the phone", () => {
     state.pushed = [];
     state.page = { status: "loading" };
     state.canSave = true;
+    state.hold = null;
     state.saved = [];
     state.copied = [];
   });
@@ -377,6 +380,49 @@ describe("a task's screen on the phone", () => {
       expect.anything(),
     );
     expect(labelled(TASK_PAGE_WORDS.decline)).toHaveLength(1);
+  });
+
+  it("greys every answer while writes are paused, each saying why (#8775)", async () => {
+    state.hold = "Billing needs attention";
+    const greyed = async (label: string, page: TaskPage) => {
+      act(() => tree?.unmount());
+      state.page = page;
+      await draw();
+      return labelled(label).map(
+        (node) => node.props.accessibilityState?.disabled,
+      );
+    };
+    expect(await greyed(TASK_PAGE_WORDS.moreTime, ready({}))).toEqual([true]);
+
+    const done = {
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: "2026-12-03T05:05:00.000Z",
+    };
+    expect(await greyed(TASK_PAGE_WORDS.reopen, ready(done))).toEqual([true]);
+    const officer = { viewerId: "me", canManage: true };
+    expect(
+      await greyed(
+        TASK_PAGE_WORDS.sendBack,
+        ready(
+          { ...done, assignee_id: "jordan", proof_kind: "photo" },
+          {},
+          officer,
+        ),
+      ),
+    ).toEqual([true]);
+    expect(
+      await greyed(
+        TASK_PAGE_WORDS.decline,
+        ready(
+          { assignee_id: "sam" },
+          { extensionToDecide: { id: "x-1", line: "Asked until Wednesday" } },
+          officer,
+        ),
+      ),
+    ).toEqual([true]);
+    await press(TASK_PAGE_WORDS.approve);
+    expect(state.approve).not.toHaveBeenCalled();
   });
 
   it("lists the people, opens another's part, and keeps Take off in a row's menu", async () => {

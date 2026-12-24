@@ -28,12 +28,13 @@ import {
   type AskAnswer,
   type AskLink,
   type AskSource,
+  MESSAGE_MENU_WORDS,
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
-import { copyText } from "../ui/copy";
+import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent, useUi } from "../ui/provider";
@@ -575,14 +576,11 @@ function ContactLine({
       >
         {value}
       </Text>
-      <IconButton
-        track="ask-answer: Copy"
-        size="small"
-        symbol="copy"
+      <CopyButton
+        value={value}
         label={`Copy ${label.toLowerCase()}`}
-        onPress={() =>
-          copyText(value, ASK_COPY.copied_answer, "Copy answer part")
-        }
+        track="Copy answer part"
+        failed={MESSAGE_MENU_WORDS.copyFailed}
       />
     </View>
   );
@@ -641,16 +639,11 @@ function AnswerActions({
     <View style={styles.actions}>
       <View style={styles.actionRow}>
         {answer.status === "answered" && answer.text ? (
-          <IconButton
-            symbol="copy"
+          <CopyButton
+            size="large"
+            value={askPlainWords(answer)}
             label={ASK_COPY.copy_answer}
-            onPress={() =>
-              copyText(
-                askPlainWords(answer),
-                ASK_COPY.copied_answer,
-                "Copy answer",
-              )
-            }
+            failed={MESSAGE_MENU_WORDS.copyFailed}
           />
         ) : null}
         {answer.ask_id ? (

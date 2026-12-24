@@ -19,14 +19,24 @@ export const notesServer = {
   notes: "",
   /** Every text saved, in order. */
   puts: [] as string[],
+  /** The notes and draft reads fail: the member's connection dropped. */
+  readsFail: false,
 
   reset(notes: string, started = true) {
     notesServer.started = started;
     notesServer.notes = notes;
     notesServer.puts = [];
+    notesServer.readsFail = false;
   },
 
   GET: async (path: string) => {
+    if (notesServer.readsFail && /\/(notes|draft)$/.test(path)) {
+      return {
+        data: undefined,
+        error: { message: "no" },
+        response: { status: 500 },
+      };
+    }
     if (path.endsWith("/notes")) return answer(state());
     if (path.endsWith("/draft")) {
       return answer({

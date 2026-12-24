@@ -8,7 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
@@ -115,6 +121,10 @@ export function LayerHost({
             and Android has no such flag at all. */}
         <View
           style={styles.fill}
+          // What it switches decides whether Android and iOS give it a view
+          // of its own, so without this the screen's views would move between
+          // parents each time a layer opens or closes (#8629).
+          collapsable={false}
           accessibilityElementsHidden={taken}
           importantForAccessibility={taken ? "no-hide-descendants" : "auto"}
           testID="layer-host-screen"
@@ -131,6 +141,7 @@ export function LayerHost({
             <View
               key={id}
               style={styles.layer}
+              collapsable={false}
               pointerEvents="box-none"
               accessibilityElementsHidden={under}
               importantForAccessibility={under ? "no-hide-descendants" : "auto"}

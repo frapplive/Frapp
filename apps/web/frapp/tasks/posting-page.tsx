@@ -56,17 +56,17 @@ export function PostingPage({
   narrow?: boolean;
 }) {
   const params = useSearchParams();
-  const page = usePostingPage(postingId);
+  const read = usePostingPage(postingId);
   const panelBack = usePanelBack();
   const go = useCalendarMoves();
   const back = panelBack.onBack;
   const dayBack = usePanelDayBack();
   const hold = usePaidWriteHold();
   const docked = !narrow;
-  const ready = page.status === "ready" ? page : null;
   // A posting that became a task opens that task in the posting's place,
   // beside the same list: Back skips the posting, which is gone.
   const moves = usePostingMoves({
+    read,
     say: tellAs("posting-page: line"),
     openTask: (taskId) => {
       if (taskId) go.step(panelAddress(params, { kind: "task", id: taskId }));
@@ -74,6 +74,8 @@ export function PostingPage({
     },
     leave: back,
   });
+  const { page } = moves;
+  const ready = page.status === "ready" ? page : null;
 
   const more: MenuEntry[] = ready?.canManage
     ? [

@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
 import { MINUTES_PAGE_COPY, isMinutesPart } from "@repo/validation";
 import { MinutesPartScreen } from "@/frapp/events/minutes-part";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import {
   EVENT_ID_PARAM,
   MINUTES_MEETING_PARAM,
   MINUTES_PART_PARAM,
 } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -25,7 +25,7 @@ export default function NewFrappMinutesPart() {
   const meetingId = firstParam(params[MINUTES_MEETING_PARAM]);
   const part = firstParam(params[MINUTES_PART_PARAM]);
   if (!isMinutesPart(part) || (!eventId && !meetingId)) {
-    return <EmptyLine line={MINUTES_PAGE_COPY.partGone} />;
+    return <GoneScreen line={MINUTES_PAGE_COPY.partGone} />;
   }
   if (meetingId) {
     return (

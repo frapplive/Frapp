@@ -215,6 +215,14 @@ describe("useDirectory", () => {
     setUp();
   });
 
+  test("reads any member by id, whichever list is shown (#8216)", () => {
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.rowFor("u4")).toMatchObject({
+      name: "Jack Morrow",
+      line: expect.stringContaining("Chicago"),
+    });
+  });
+
   test("splits the lists by base role and the server's flag, and counts each", () => {
     const { result } = renderHook(() => useDirectory(base));
     expect(result.current.split).toBe(true);

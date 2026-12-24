@@ -1025,9 +1025,17 @@ describe('ChapterService', () => {
         is_read_only: false,
       }),
     ]);
-    for (const row of mockChannelRepo.createMany.mock.calls[0][0]) {
+    const rows = mockChannelRepo.createMany.mock.calls[0][0] as {
+      created_at: string;
+    }[];
+    for (const row of rows) {
       expect(row).not.toHaveProperty('required_permissions');
     }
+    // The list reads oldest first, so the seed's order has to be in the
+    // dates: a tie would fall to the random id (#8752).
+    const dates = rows.map((row) => row.created_at);
+    expect(new Set(dates).size).toBe(rows.length);
+    expect([...dates].sort()).toEqual(dates);
   });
 
   // #1008: the chapter seeder inserts DEFAULT_CHANNELS straight into

@@ -53,7 +53,7 @@ vi.mock("@repo/hooks/posting-page", async () => {
 });
 vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
-  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+  useClaimOpenTask: () => ({ mutateAsync: state.claim, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -111,7 +111,7 @@ vi.mock("@repo/hooks/use-groups", () => ({
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: undefined }),
-  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+  useClaimOpenTask: () => ({ mutateAsync: state.claim, isPending: false }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => (id === "u1" ? "Sam Lee" : null),
     avatarTintFor: () => null,
@@ -240,9 +240,7 @@ describe("a posting's screen on the phone", () => {
 
   it("lets a member claim it, and opens the new task in its place", async () => {
     state.page = ready();
-    state.claim.mockImplementation((_id, options) =>
-      options.onSuccess({ id: "t-9" }),
-    );
+    state.claim.mockResolvedValue({ id: "t-9" });
     await draw();
     expect(pressable(POSTING_PAGE_WORDS.edit)).toBe(false);
     expect(screenText(tree!)).not.toContain(POSTING_PAGE_WORDS.assign);

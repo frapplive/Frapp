@@ -18,6 +18,7 @@ import { settingMark } from "@repo/hooks/settings-search";
 import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -301,13 +302,12 @@ function CalendarAppsRow({
             : LINKED_APPS_WORDS.calendarAppsLine,
         }}
       >
-        <Button
-          size="small"
+        <CopyWordsButton
+          label={LINKED_APPS_WORDS.copyLink}
+          shown={calendar.copyShown}
           pending={link.isFetching && !link.data}
-          onClick={() => void calendar.copy()}
-        >
-          {LINKED_APPS_WORDS.copyLink}
-        </Button>
+          onCopy={calendar.copy}
+        />
         <MoreMenu
           size="small"
           label={LINKED_APPS_WORDS.more(name)}

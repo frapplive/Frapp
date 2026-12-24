@@ -73,7 +73,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 - A note-taker sees their own notes and never the draft.
 - Each note-taker's own yes to Frapp Intelligence is needed before their notes are used. The author's yes doesn't cover them.
-- A member's notes on a meeting have several writers: the start card's box, an uploaded transcript, the recorder and their other devices. An open box takes what the others saved each time the notes are read again. Words typed there and not yet saved stay, and what was added elsewhere goes under them. A save still replaces the whole text, so one made on another device since the last read is not protected.
+- A member's notes on a meeting have several writers: the start card's box, an uploaded transcript, the recorder and their other devices. An open box takes what the others saved each time the notes are read again. Words typed there and not yet saved stay, and what was added elsewhere goes under them. A save still replaces the whole text, so one made on another device since the last read is not protected, and saved notes that couldn't be read show Try again in place of the box.
 - Clearing the notes, removing the note-taker or deleting their account also removes any waiting draft written from those notes.
 
 ## Asking for minutes

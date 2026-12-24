@@ -149,11 +149,14 @@ export function useNudgeAll(
 export function useTaskRowClaim({
   toasts: { toast, errorToast },
   openTask,
+  here,
 }: {
   toasts: SaysToasts;
   openTask: (taskId: string) => void;
+  here?: boolean;
 }) {
   return useClaimPosting({
+    here,
     say: (line, outcome) => {
       if (outcome === "failed") {
         errorToast({ line, track: "tasks-view: claim problem" });
