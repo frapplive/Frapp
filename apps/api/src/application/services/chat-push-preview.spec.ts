@@ -30,7 +30,7 @@ describe('chatPushPreview for a reader who may see the event (#8816)', () => {
   const seen = '0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
   const other = '11111111-2222-4333-8444-555555555555';
   const at = (id: string) => `https://app.frapp.live/events?event=${id}`;
-  const line = '"#1 Chapter" — Nov 9, 2026, 8:00 PM UTC';
+  const line = '"#1 Chapter" — Monday, November 9, 3–4 PM';
   const events = new Map([[seen, { name: '#1 Chapter', line }]]);
 
   it('names it inside other words, and only it', () => {
@@ -57,6 +57,36 @@ describe('chatPushPreview for a reader who may see the event (#8816)', () => {
     expect(chatPushPreview(row, { events, withholdForwarded: true })).toBe(
       'Forwarded a message',
     );
+  });
+
+  it('says a card’s event as it is now, on the reader’s clock', () => {
+    const payload = { event_id: seen, name: 'Old name' };
+    const card = {
+      kind: 'event',
+      payload,
+      content: 'Jane scheduled "Old name" — Nov 8, 2026, 8:00 PM UTC at Hall',
+    };
+    expect(chatPushPreview(card, { events })).toBe(`Jane scheduled ${line}`);
+    // A reader it isn't loaded for gets the one text everyone can use.
+    expect(chatPushPreview(card)).toBe(card.content);
+  });
+
+  it('leaves a note typed over a card alone', () => {
+    const note = 'bring "Old name" — the banner';
+    expect(
+      chatPushPreview(
+        {
+          kind: 'event',
+          payload: {
+            event_id: seen,
+            name: 'Old name',
+            content_is_label: false,
+          },
+          content: note,
+        },
+        { events },
+      ),
+    ).toBe(note);
   });
 
   it('never names a task that shares its id with an event', () => {

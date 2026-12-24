@@ -189,11 +189,11 @@ export function formatEventDays(
 
 /**
  * An event on one line, where chat shows it as text: '"Chapter" — Nov 9, 2026,
- * 8:00 PM UTC at The Lodge'. The text of an event's card on a build that can't
- * draw it, and what a message that only mentions an event says in a preview.
- *
- * One text for readers in any zone, so the time is in UTC and says so. A dated
- * event (#6098) names its days, which are zone-free, never a time.
+ * 8:00 PM UTC at The Lodge'. `when` is its time as one reader reads it
+ * ({@link formatEventWhen}). Left out, the line is for readers in any zone (the
+ * text of an event's card on a build that can't draw it), so the time is in
+ * UTC and says so. A dated event (#6098) names its days, which are zone-free,
+ * never a time.
  */
 export function eventLine(
   event: Pick<
@@ -206,8 +206,10 @@ export function eventLine(
     | 'end_date'
     | 'is_tentative'
   >,
+  when?: string,
 ): string {
   const startLabel =
+    when ??
     formatEventDays(event) ??
     `${new Date(event.start_time).toLocaleString('en-US', {
       dateStyle: 'medium',

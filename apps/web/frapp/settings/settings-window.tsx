@@ -295,9 +295,21 @@ export function SettingsWindow(props: {
   // effect, so a page drawn at once can still scroll to the row its address
   // names (`ScrollToSetting`) after it.
   const column = useRef<HTMLElement>(null);
+  const shown = page?.id;
+  // A view the page opens (a role, a person's hours) starts at its top too,
+  // and going back finds what it was opened over where it was left: the
+  // places from the page down to the one shown.
+  const at = view ? `${view}:${item ?? ""}` : "";
+  const places = useRef<{ at: string; top: number }[]>([]);
   useLayoutEffect(() => {
-    column.current?.scrollTo?.({ top: 0 });
-  }, [area, slug, opening]);
+    places.current = [];
+  }, [shown, opening]);
+  useLayoutEffect(() => {
+    const under = places.current.findIndex((place) => place.at === at);
+    if (under === -1) places.current.push({ at, top: 0 });
+    else places.current.length = under + 1;
+    column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
+  }, [shown, opening, at]);
   // The page the window was opened over (#8644).
   const over = useOpenedOver();
   const returnTo = useReturnTo();
@@ -373,6 +385,11 @@ export function SettingsWindow(props: {
             </nav>
             <section
               ref={column}
+              onScroll={(event) => {
+                const place = places.current.at(-1);
+                // Search results scroll in the page's place.
+                if (place && !found) place.top = event.currentTarget.scrollTop;
+              }}
               data-scroll-gutter
               className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad"
             >

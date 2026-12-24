@@ -605,6 +605,38 @@ describe("the Settings window", () => {
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
   });
 
+  it("opens each view of a page at its top, and goes back to where the one under it was (#8955)", async () => {
+    state.permissions = ["*"];
+    const path = "/settings/chapter/recruitment";
+    window.history.replaceState(null, "", path);
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    const { rerender } = render(
+      <SettingsWindow area="chapter" slug="recruitment" />,
+    );
+    const column = screen
+      .getByRole("heading", { level: 1 })
+      .closest("section")!;
+    const moveTo = (search: string) => {
+      window.history.replaceState(null, "", `${path}${search}`);
+      rerender(<SettingsWindow area="chapter" slug="recruitment" />);
+      return scrollTo.mock.lastCall?.[0];
+    };
+    const scroll = (top: number) => {
+      column.scrollTop = top;
+      fireEvent.scroll(column);
+    };
+    scroll(250);
+    expect(moveTo("?view=tier&item=t-1")).toEqual({ top: 0 });
+    scroll(90);
+    expect(moveTo("?view=role&item=r-1")).toEqual({ top: 0 });
+    scroll(40);
+    expect(moveTo("?view=tier&item=t-1")).toEqual({ top: 90 });
+    expect(moveTo("")).toEqual({ top: 250 });
+    // Opened again, it is a new visit.
+    expect(moveTo("?view=role&item=r-1")).toEqual({ top: 0 });
+  });
+
   it("stays at the row a notice named, over the window's own return to the top (#8526)", () => {
     state.permissions = ["*"];
     window.history.replaceState(
