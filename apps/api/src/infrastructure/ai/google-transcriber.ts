@@ -20,8 +20,8 @@ const MAX_VOCABULARY = 500;
 /**
  * Google's dedicated transcription model on its paid cloud platform (Vertex
  * AI), through the same SDK and service account as `GoogleLanguageModel`.
- * The bake-off's challenger to AssemblyAI (#712, ADR-28 "What this record
- * does not decide").
+ * The bake-off's challenger to AssemblyAI (#712), which the catalog
+ * routes to until the bake-off has run.
  *
  * One request per recording: the file goes inline, with speaker labels on and
  * the roster's names as custom vocabulary, and the answer is read from the
@@ -40,7 +40,7 @@ const MAX_VOCABULARY = 500;
  * limits are the 2026-11-11 research's reading of Google's model page from
  * search results. Confirm both in the bake-off.
  *
- * Nothing is stored at Google: no Files API, no bucket (ADR-28 decision 10).
+ * Nothing is stored at Google: no Files API, no bucket.
  */
 export class GoogleTranscriber implements ITranscriber {
   readonly provider = 'google' as const;

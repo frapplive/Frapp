@@ -12,7 +12,7 @@ type Env = Record<string, unknown>;
  * measured yet, and billing.md says the allowance is read off real usage, not
  * chosen. They are sized from the research's per-chapter estimate (about $8 a
  * month on Sonnet, $25 at the 90th percentile, 2026-10-08 on #714) and from
- * the provider credits ADR-28 plans on ($200 a month of Anthropic credit, of
+ * the provider credits planned for the beta ($200 a month of Anthropic credit, of
  * which the evals take about $50).
  *
  * The chapter cap stands for the allowance plus the overage cap. While the

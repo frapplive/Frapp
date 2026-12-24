@@ -1,8 +1,8 @@
 # Environment & dev setup
 
 Everything about running Frapp, its environment variables, and the credentials agents
-use. **Claude Code web is the cloud agent environment**
-(ADR-16 amendment 10); laptop/local is the other path.
+use. **Claude Code web is the cloud agent environment**;
+laptop/local is the other path.
 
 | Doc | Scope |
 | --- | ----- |

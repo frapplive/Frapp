@@ -29,7 +29,7 @@ describe('buildSentryOptions — Node tracer ownership', () => {
   const options = () => buildSentryOptions(FIXTURE_DSN);
 
   it('does not register an OpenTelemetry tracer provider', () => {
-    // ADR-22: Sentry owns the API's tracing, and under SDK v11 it needs no
+    // Sentry owns the API's tracing, and under SDK v11 it needs no
     // OpenTelemetry provider to do so. `true` would also move request
     // isolation onto OpenTelemetry context (see the option's comment).
     expect(options().enableOpenTelemetrySetup).toBe(false);

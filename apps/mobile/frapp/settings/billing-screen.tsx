@@ -43,7 +43,7 @@ export function BillingScreen({
 
 function OpenBillingScreen({ straight }: { straight: boolean }) {
   const { isOffline } = useConnection();
-  const plan = usePlanBilling(isOffline);
+  const plan = usePlanBilling(isOffline, false);
   return <PlanScreen plan={plan} straight={straight} />;
 }
 

@@ -40,7 +40,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
  *   (no `SupabaseAuthGuard`): listed below with why.
  * - **School-scoped** (`SupabaseAuthGuard` → `SchoolGuard`, never with
  *   `ChapterGuard`): a campus page's routes, served to the school's live
- *   members only (ADR-27 decision 3, #5929). Listed below with why.
+ *   members only (#5929). Listed below with why.
  *
  * A new route in a listed tier is a line here, which is the point: it is a
  * decision someone wrote down, in the diff a reviewer reads.
@@ -88,7 +88,7 @@ const PUBLIC_ROUTES: Record<string, string> = {
   'InviteDetailsController.funnelStep':
     "A step of the invite card's funnel (#5663), before anyone signs in; the invite token in the body proves the chapter whose analytics opt-out applies, and the route returns nothing.",
   'PublicInterestFormController.get':
-    "A chapter's interest form at /f/<form-slug> (ADR-27, #5977); the slug names one form, and it answers only the form's public fields.",
+    "A chapter's interest form at /f/<form-slug> (#5977); the slug names one form, and it answers only the form's public fields.",
   'PublicInterestFormController.startCode':
     "Sends the form's one-time code before anything else shows (#5977); ceilings per address and per IP in start_interest_form_code.",
   'PublicInterestFormController.verify':
@@ -114,6 +114,12 @@ const USER_ROUTES: Record<string, string> = {
   'AnalyticsController.getIdentity':
     'Analytics identity for the caller; a chapter is optional (OptionalChapterId).',
   'AnalyticsController.track': 'Events the caller sends about themselves.',
+  'UserController.sendAlumniEmailCode':
+    "Emails a code to the caller's own second address (#8922); it stores nothing on the account.",
+  'UserController.confirmAlumniEmail':
+    "Stores that address on the caller's own account once its code matches (#8922).",
+  'UserController.removeAlumniEmail':
+    "Clears the caller's own second address (#8922).",
   'MemberDeviceController.list':
     "The caller's own signed-in devices (#6564); the SQL reads only their own Auth sessions.",
   'MemberDeviceController.signOut':
@@ -144,7 +150,7 @@ const USER_ROUTES: Record<string, string> = {
   'SchoolController.confirmVerification':
     "Checks the caller's own code and writes only the caller's membership (#5929).",
   'TenantController.resolve':
-    "One of the caller's own tenants by its slug; the service answers 404 for anyone else's (ADR-27, #5918).",
+    "One of the caller's own tenants by its slug; the service answers 404 for anyone else's (#5918).",
   'InviteController.preview':
     'Reads an invite by its token before the caller has joined.',
   'InviteController.redeem':

@@ -1,6 +1,6 @@
 # @repo/brand-assets
 
-Canonical Frapp product marks (not chapter logos). The files keep their `signet-` names until ADR-25's post-beta internals rename.
+Canonical Frapp product marks (not chapter logos). The files keep their older `signet-` names, from when the product was called Signet.
 
 The shipping mark is **locked emblem B** — gold `#DDB844` on charcoal `#1A1A1A`, neck break, treated as an abstract crest ([`spec/ui/brand-identity.md`](../../spec/ui/brand-identity.md) §2). It never takes a chapter accent.
 

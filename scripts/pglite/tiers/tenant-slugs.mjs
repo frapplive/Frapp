@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: tenant slugs and kind (20261123194106, ADR-27, #5918) ──────
+// ─── Functional: tenant slugs and kind (20261123194106, #5918) ──────────────
 //
 // The slug registry's rules live in the database, so they are proven here:
 //
@@ -9,8 +9,8 @@ import { db, miss } from "../harness.mjs";
 //   - a reserved word is never assigned, even when it is the default;
 //   - the format CHECK refuses what `TENANT_SLUG_PATTERN` refuses;
 //   - a second current slug for one tenant is refused;
-//   - another tenant can never take a slug, current or retired (ADR-27
-//     cross-tenant test 7, database half);
+//   - another tenant can never take a slug, current or retired, so an old
+//     link, QR code or invite never opens a different chapter;
 //   - a tenant can take back its own retired slug;
 //   - no UPDATE (or upsert) renames a slug or moves it to another tenant,
 //     and a deleted tenant's slugs stay, ownerless;
@@ -202,7 +202,7 @@ try {
       want: "refused",
     },
     {
-      name: "another tenant can't take a retired slug (ADR-27 test 7)",
+      name: "another tenant can't take a retired slug",
       got: /tenant_slugs_pkey/.test(stealRetired) ? "refused" : stealRetired,
       want: "refused",
     },
@@ -212,7 +212,7 @@ try {
       want: "refused",
     },
     {
-      name: "a tenant takes back its own retired slug (ADR-27 test 7)",
+      name: "a tenant takes back its own retired slug",
       got: JSON.stringify([takeBack, afterTakeBack]),
       want: JSON.stringify(["succeeded", [slugA[0]]]),
     },

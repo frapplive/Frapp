@@ -1,7 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { memberLabel } from '@repo/validation';
+import {
+  emailReach,
+  HIDDEN_BY_APPLE,
+  memberLabel,
+  writableEmail,
+} from '@repo/validation';
+import { SystemRoleKeys } from '#domain/constants/permissions';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
+import { memberEmail } from '#domain/utils/member-email';
 import {
   resolveWindowSince,
   type PointsWindow,
@@ -32,6 +39,13 @@ export interface PointsReportRow {
   member_name: string;
   total_points: number;
   breakdown_by_category: Record<string, number>;
+}
+
+/** The roster's email column: an address to write to, or why there is none. */
+function reportEmail(email: string): string {
+  return emailReach(email) === 'hidden'
+    ? HIDDEN_BY_APPLE
+    : (writableEmail(email) ?? '');
 }
 
 export interface RosterReportRow {
@@ -283,7 +297,14 @@ export class ReportService {
     const userMap = new Map(
       users.map(
         (u) =>
-          [u.id, { display_name: u.display_name, email: u.email }] as const,
+          [
+            u.id,
+            {
+              display_name: u.display_name,
+              email: u.email,
+              alumni_email: u.alumni_email ?? null,
+            },
+          ] as const,
       ),
     );
 
@@ -305,15 +326,21 @@ export class ReportService {
     // Unmatched entries in the map are inert — it is only ever read by a
     // member's own `role_ids`.
     const roleMap = new Map(roles.map((r) => [r.id, r.name] as const));
+    const alumniRoleId = roles.find(
+      (r) => r.system_key === SystemRoleKeys.ALUMNI,
+    )?.id;
 
     const rows = members.map((m) => {
       const u = userMap.get(m.user_id);
       const roleNames = (m.role_ids ?? []).map(
         (rid: string) => roleMap.get(rid) ?? rid,
       );
+      const isAlumni =
+        alumniRoleId !== undefined &&
+        (m.role_ids?.includes(alumniRoleId) ?? false);
       return {
         name: memberLabel(u?.display_name, m.user_id),
-        email: u?.email ?? '',
+        email: u ? reportEmail(memberEmail(u, isAlumni)) : '',
         roles: roleNames,
         join_date: m.created_at.split('T')[0] ?? '',
         point_balance: balances.get(m.user_id) ?? 0,

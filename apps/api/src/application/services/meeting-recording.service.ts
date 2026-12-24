@@ -162,8 +162,7 @@ export type MeetingRecorderAvailability = Pick<
 
 /**
  * A meeting's uploaded recording, written out as text
- * (`spec/behavior/meetings.md` § Uploading a recording, #712, ADR-28
- * decisions 1 and 7).
+ * (`spec/behavior/meetings.md` § Uploading a recording, #712).
  *
  * The officer's browser sends the file straight to a private bucket; this
  * service signs that upload, then has the recording transcribed by an AI run

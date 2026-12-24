@@ -250,8 +250,8 @@ function buildProtectionPayload(branch) {
 // The read is deliberately shaped as pure functions over plain objects, with the
 // network confined to `callGitHubApi`, because the call itself is the one part
 // that depends on the environment (route, allowlist, token). Reaching
-// `api.github.com` from a cloud sandbox is ROUTE-DEPENDENT (ADR-20 amendment of
-// 2026-09-02, (b), and agent-infra.md → The `api.github.com` route rule). Node's global `fetch`,
+// `api.github.com` from a cloud sandbox is ROUTE-DEPENDENT
+// (agent-infra.md → The `api.github.com` route rule). Node's global `fetch`,
 // which `ghRequest` uses, ignores HTTPS_PROXY and goes direct, and that route
 // has returned 200 with a PAT. Cloud sessions carry no PAT and don't run this
 // script; on 2026-11-16 every route from one was refused. Keeping the semantics in functions that take a response rather than

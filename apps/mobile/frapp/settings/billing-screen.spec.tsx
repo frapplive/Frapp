@@ -62,6 +62,7 @@ vi.mock("@repo/hooks/use-billing", () => ({
     }),
   useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
+  useSetBillingInterval: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -163,12 +164,30 @@ describe("the phone's Plan and billing", () => {
         billing_start: "founding",
         founding_number: 7,
         active_through: "2099-08-31",
+        first_charge_pending: true,
+        next_charge_on: "2099-09-01",
       },
     };
     await draw();
     expect(said()).toContain("Founding chapter, 7 of 25");
     expect(said()).toContain("Free until August 31, 2099");
     expect(said()).not.toContain("$");
+  });
+
+  it("shows a paying chapter when it renews, with no plan name or price", async () => {
+    state.billing = {
+      ...state.billing,
+      data: {
+        stripe_customer_id: "cus_1",
+        subscription_id: "sub_1",
+        billing_interval: "month",
+        card_on_file: true,
+        next_charge_on: "2099-11-01",
+      },
+    };
+    await draw();
+    expect(said()).toContain("Renews November 1, 2099");
+    expect(said()).not.toMatch(/\$|Pro|month/);
   });
 
   it("has no pay, upgrade, checkout or portal control, for any status", async () => {

@@ -1,4 +1,4 @@
-// What Deploy production does for the app after a live, tagged ship: an OTA update, a store
+// What Deploy production will do for the app once the ship is live and tagged: an OTA update, a store
 // build, both (one per platform), or nothing. `deploy-production.yml`'s `mobile-plan` job runs
 // it, and its `build` and `update` outputs drive the `mobile` (store build) and `ota` (update) jobs.
 //
@@ -31,8 +31,13 @@
 // TRUST. This script is the trusted ref's (the dispatched `main`), and so is the registry it
 // reads. The shipped commit is a separate checkout (`DEPLOYED_DIR`) whose dependencies were
 // installed with `--ignore-scripts` in a job that holds no secret: it is read, never run. The
-// job fails, and nothing builds or publishes, when the commit isn't the latest `v*` tag or
-// can't be judged.
+// job fails, and nothing builds or publishes, when the commit can't be judged.
+//
+// WHEN. It runs beside the deploy (#8841), before the commit is live or tagged, so it says
+// nothing about either. What acts on the plan checks both when it matters: the jobs wait for
+// the deploy and the tag, and the OTA guard (`scripts/eas-update.mjs`), both store builds
+// (`_mobile-build.yml`, twice each) and the App Review seed (`check-latest-tag.mjs`) refuse a
+// commit that isn't the latest `v*` tag.
 //
 // Env: MOBILE_BUILD, DEPLOY_SHA, DEPLOYED_DIR (auto and update only), GITHUB_OUTPUT, GITHUB_STEP_SUMMARY.
 
@@ -41,7 +46,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { APP_JSON, GUARD_PATH, LOCKFILE, compareNativeInputs, gitIn, installProblems, isNativePackage } from "../eas-update.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
-import { latestReleaseTag } from "./lib/release-tag.mjs";
 import { REGISTRY_PATH, parseRegistry } from "./lib/shipped-builds-registry.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -120,8 +124,8 @@ export function planMobileRelease({ mode, runtime, registry, compare, hasGuard =
 
 /**
  * Read the shipped checkout and the trusted registry, then plan. The checks that come before an
- * `auto` plan: the checkout is exactly `sha`, which is still the latest `v*` tag, and its install
- * matches its lockfile (the native check reads the installed tree).
+ * `auto` plan: the checkout is exactly `sha`, and its install matches its lockfile (the native
+ * check reads the installed tree).
  */
 export function planFromCheckout({ mode, sha, deployedDir, registryText, git = gitIn(deployedDir) }) {
   let registry;
@@ -135,21 +139,6 @@ export function planFromCheckout({ mode, sha, deployedDir, registryText, git = g
   const head = git(["rev-parse", "HEAD"]);
   if (head.status !== 0 || head.stdout.trim() !== sha) {
     return { ok: false, error: `The shipped checkout's HEAD is ${head.stdout.trim() || "unreadable"}, not ${sha}.` };
-  }
-  const latest = latestReleaseTag({
-    git: (a) => {
-      const r = git(a);
-      if (r.status !== 0) throw new Error(r.stderr.trim() || `git ${a.join(" ")} exited ${r.status}`);
-      return r.stdout;
-    },
-  });
-  if (!latest.ok) return { ok: false, error: `Can't tell what production serves: ${latest.error}.` };
-  const tagged = git(["rev-parse", `${latest.tag}^{commit}`]);
-  if (tagged.status !== 0 || tagged.stdout.trim() !== sha) {
-    return {
-      ok: false,
-      error: `The latest tag, ${latest.tag}, is on ${tagged.stdout.trim() || "an unreadable commit"}, not ${sha}: production has shipped another commit since this run.`,
-    };
   }
   const read = (p) => readFileSync(path.join(deployedDir, p), "utf8");
   let runtime;
@@ -181,8 +170,8 @@ export function main(env = process.env, { registryText = readFileSync(path.join(
     summary.push(
       `> **No store build and no update.** ${plan.error}`,
       ">",
-      "> Production is live and tagged. To ship the app anyway, re-run this job once the cause is fixed, or dispatch",
-      "> Deploy production again with `mobile_build` set to a platform, which builds without this check.",
+      "> The deploy itself doesn't wait for this. To ship the app anyway, re-run this job once the cause is fixed, or",
+      "> dispatch Deploy production again with `mobile_build` set to a platform, which builds without this check.",
     );
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary.join("\n")}\n`);
     console.log(`::error::${plan.error}`);

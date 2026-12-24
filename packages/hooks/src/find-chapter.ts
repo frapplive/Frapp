@@ -13,7 +13,11 @@
 
 import { useState } from "react";
 import type { ArchetypeKey } from "@repo/org-archetypes";
-import { FIND_CHAPTER_WORDS, type StartWay } from "@repo/validation";
+import {
+  FIND_CHAPTER_WORDS,
+  isApplePrivateRelay,
+  type StartWay,
+} from "@repo/validation";
 import { CHAPTER_TYPE_OPTIONS } from "./chapter-profile-model";
 import {
   choiceByHand,
@@ -21,7 +25,6 @@ import {
   organizationFromSearch,
   type FoundingChoice,
 } from "./founding";
-import { isApplePrivateRelay } from "./sign-in";
 import {
   DIRECTORY_MIN_QUERY_LENGTH,
   type ChapterDirectoryResult,

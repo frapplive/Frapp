@@ -1,4 +1,4 @@
-// The product is Frapp (ADR-25). "Signet" is the design system's internal
+// The product is Frapp. "Signet" is the design system's internal
 // name and never reaches a person: this fails a line of shipped copy that
 // says it, or a `signet-` download name, on the phone, the API (and the
 // openapi.json /docs serves), the web dashboard with every package it draws

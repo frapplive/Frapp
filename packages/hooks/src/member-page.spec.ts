@@ -31,7 +31,13 @@ const ICONS: Record<MemberMenuIcon, string> = {
 };
 
 const dir = (giveRole: boolean) => ({
-  can: { invite: false, giveRole, order: false, seesPhoneReach: false },
+  can: {
+    invite: false,
+    giveRole,
+    order: false,
+    seesPhoneReach: false,
+    copyEmails: false,
+  },
   chapterName: "Alpha Beta",
   pointWords: DEFAULT_POINT_WORDS,
 });
@@ -347,6 +353,10 @@ describe("memberContactCopy and memberHistoryAsked, one home for both apps", () 
       "a@b.edu",
     );
     expect(memberContactCopy({ phone: null, email: null })).toBeNull();
+    // Apple's hidden address refuses mail, so it is no contact (#8922).
+    expect(
+      memberContactCopy({ email: "k7q2@privaterelay.appleid.com" }),
+    ).toBeNull();
   });
 
   it("asks for an active's history in a chapter that keeps points, never your own", () => {

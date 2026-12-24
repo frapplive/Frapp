@@ -123,6 +123,7 @@ export function containerEnv({ status, environment, commit, port }) {
     SUPABASE_ANON_KEY: status.get("ANON_KEY") || status.get("PUBLISHABLE_KEY") || "",
     STRIPE_SECRET_KEY: "sk_test_ci_not_real",
     STRIPE_WEBHOOK_SECRET: "whsec_ci_not_real",
+    // Older builds required it; Prices are found by lookup key now (#8877).
     STRIPE_PRICE_ID: "price_ci_not_real",
     ...(commit ? { DEPLOYED_GIT_COMMIT: commit, RENDER_GIT_COMMIT: commit } : {}),
   };

@@ -6,7 +6,8 @@ import type { SubscriptionStatus } from "@repo/validation";
 
 /**
  * Stripe's return to Plan and billing (`billingReturnUrl`: `?checkout=success`
- * or `cancelled` from Checkout, `returned` from the Portal), and the wait for
+ * or `cancelled` from Checkout, `returned` from the Portal's card page and
+ * `changed` from the rest of it), and the wait for
  * the webhook that follows it (#860), ported from today's plan panel
  * (`apps/web/components/billing/plan-panel.tsx`) with its rules unchanged, so
  * the new Settings (3F10, #7713) waits exactly as today's page does.
@@ -23,7 +24,8 @@ import type { SubscriptionStatus } from "@repo/validation";
 export const ACTIVATION_POLL_INTERVAL_MS = 3_000;
 export const ACTIVATION_POLL_ATTEMPTS = 10;
 
-export type CheckoutOutcome = "success" | "cancelled" | "returned" | null;
+export type CheckoutOutcome =
+  "success" | "cancelled" | "returned" | "changed" | null;
 
 /** The address's `?checkout=`, or `null` for anything Stripe doesn't send. */
 export function readCheckoutOutcome(
@@ -32,6 +34,7 @@ export function readCheckoutOutcome(
   if (value === "success") return "success";
   if (value === "cancelled") return "cancelled";
   if (value === "returned") return "returned";
+  if (value === "changed") return "changed";
   return null;
 }
 
@@ -83,7 +86,12 @@ export function useCheckoutReturn(
   const queryClient = useQueryClient();
   const awaiting = awaitingStripe(outcome, status);
   const [attempt, setAttempt] = useState(0);
-  const polling = awaiting && attempt < ACTIVATION_POLL_ATTEMPTS;
+  // Back from the Portal with no payment to wait on, what changed there (a
+  // card, the year, a cancel) comes over the same webhook, so the page reads
+  // again on the same budget and says nothing about it.
+  const settling =
+    outcome === "changed" || (outcome === "returned" && status === "active");
+  const polling = (awaiting || settling) && attempt < ACTIVATION_POLL_ATTEMPTS;
 
   /*
    * Whether this visit watched the chapter go from not-active to active.

@@ -238,6 +238,9 @@
   --spacing-office-column: 208px;
   --spacing-class-column: 144px;
   --spacing-year-column: 96px;
+  --spacing-city-column: 120px;
+  --spacing-company-column: 160px;
+  --spacing-email-column: 208px;
   --spacing-rail: 3px;
   --spacing-month-cell: 128px;
   --spacing-month-dot: 4px;

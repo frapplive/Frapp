@@ -199,39 +199,33 @@ describe("planFromCheckout", () => {
     writeFileSync(join(dir, "node_modules", ".package-lock.json"), JSON.stringify(installed));
     return dir;
   }
-  const tagged = (over = {}) =>
+  const shipped = (over = {}) =>
     fakeGit({
       "rev-parse HEAD": { stdout: `${SHA}\n` },
-      "tag --list v*": { stdout: "v0.10.0\nv0.9.0\n" },
-      "rev-parse v0.10.0^{commit}": { stdout: `${SHA}\n` },
       ...locksAt({ [ANDROID_SHA]: HEAD_LOCK }),
       ...over,
     });
 
-  it("plans from the shipped tree when it is exactly the latest tag", () => {
+  it("plans from the shipped tree, and never asks what production serves", () => {
     const dir = checkout();
     try {
-      const plan = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: registry(entry("android", "0.9.2", "4", ANDROID_SHA)), git: tagged().git });
+      const plan = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: registry(entry("android", "0.9.2", "4", ANDROID_SHA)), git: shipped().git });
       assert.deepEqual([plan.ok, plan.build, plan.update, plan.runtime], [true, "ios", "android", "0.9.2"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("refuses a checkout that isn't the SHA, a tag that moved, a stale install or a malformed registry", () => {
+  it("refuses a checkout that isn't the SHA, a stale install or a malformed registry", () => {
     const dir = checkout();
     const stale = checkout({ installed: lock({ "expo-haptics": "57.0.1", react: "19.2.3" }) });
     const reg = registry(entry("android", "0.9.2", "4", ANDROID_SHA));
     try {
-      const other = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: reg, git: tagged({ "rev-parse HEAD": { stdout: `${BASE_SHA}\n` } }).git });
+      const other = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: reg, git: shipped({ "rev-parse HEAD": { stdout: `${BASE_SHA}\n` } }).git });
       assert.match(other.error, /HEAD is 3{40}, not a{40}/);
-      const moved = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: reg, git: tagged({ "rev-parse v0.10.0^{commit}": { stdout: `${BASE_SHA}\n` } }).git });
-      assert.match(moved.error, /production has shipped another commit/);
-      const rc = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: reg, git: tagged({ "tag --list v*": { stdout: "v1.0.0-rc1\n" } }).git });
-      assert.match(rc.error, /not a vX\.Y\.Z release/);
-      const old = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: stale, registryText: reg, git: tagged().git });
+      const old = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: stale, registryText: reg, git: shipped().git });
       assert.match(old.error, /install doesn't match its lockfile/);
-      assert.match(planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: "{", git: tagged().git }).error, /malformed/);
+      assert.match(planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: "{", git: shipped().git }).error, /malformed/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
       rmSync(stale, { recursive: true, force: true });
@@ -243,14 +237,14 @@ describe("planFromCheckout", () => {
     const old = checkout({ guard: false });
     const reg = registry(entry("android", "0.9.2", "4", ANDROID_SHA));
     try {
-      const moved = tagged(locksAt({ [ANDROID_SHA]: lock({ "expo-haptics": "57.0.1", react: "19.2.3" }) })).git;
+      const moved = shipped(locksAt({ [ANDROID_SHA]: lock({ "expo-haptics": "57.0.1", react: "19.2.3" }) })).git;
       const plan = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: reg, git: moved });
       assert.deepEqual([plan.build, plan.update], ["all", "none"], "expo-haptics moved under 0.9.2");
       assert.match(plan.lines[0], /expo-haptics 57\.0\.1 -> 57\.0\.3/);
-      const jsOnly = tagged(locksAt({ [ANDROID_SHA]: lock({ "expo-haptics": "57.0.3", react: "19.2.2" }) })).git;
+      const jsOnly = shipped(locksAt({ [ANDROID_SHA]: lock({ "expo-haptics": "57.0.3", react: "19.2.2" }) })).git;
       const fine = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: dir, registryText: reg, git: jsOnly });
       assert.deepEqual([fine.build, fine.update], ["ios", "android"], "a JS-only move still updates");
-      const bare = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: old, registryText: reg, git: tagged().git });
+      const bare = planFromCheckout({ mode: "auto", sha: SHA, deployedDir: old, registryText: reg, git: shipped().git });
       assert.match(bare.error, /predates the OTA guard/);
     } finally {
       rmSync(dir, { recursive: true, force: true });

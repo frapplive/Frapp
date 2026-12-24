@@ -1,5 +1,6 @@
 import { takeClipboard } from "@repo/chat-core/copy-image";
 import {
+  type CopyFacts,
   type CopySource,
   NothingToCopy,
   useCopyState,
@@ -24,6 +25,7 @@ const TEXT = "text/plain";
 export async function writeClipboard(
   value: string | CopySource,
   target: string,
+  facts?: CopyFacts,
 ): Promise<void> {
   // A picture still on its way must not land over this (`copy-image.ts`).
   takeClipboard();
@@ -45,10 +47,10 @@ export async function writeClipboard(
       (why: unknown) => why,
     );
     if (!(error instanceof NothingToCopy))
-      captureUiEvent("copied", { target, ok: false });
+      captureUiEvent("copied", { target, ok: false, ...facts });
     throw error;
   }
-  captureUiEvent("copied", { target, ok: true });
+  captureUiEvent("copied", { target, ok: true, ...facts });
 }
 
 /**
