@@ -460,6 +460,16 @@ describe('MemberService', () => {
       });
     });
 
+    it('fails, rather than reading as off, when the chapter cannot be read', async () => {
+      mockRepo.findById.mockResolvedValue({ nickname: 'Jordo' } as never);
+      mockChapterRepo.findById.mockRejectedValue(new Error('read failed'));
+      await expect(service.ownNickname(...me)).rejects.toThrow('read failed');
+      await expect(service.setOwnNickname(...me, 'Jordo')).rejects.toThrow(
+        'read failed',
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
     it('carries shown nicknames on the roster', async () => {
       mockRoleRepo.findByChapter.mockResolvedValue([]);
       mockRepo.findByChapter.mockResolvedValue([
