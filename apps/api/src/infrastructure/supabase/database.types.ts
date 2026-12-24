@@ -887,7 +887,7 @@ export interface Database {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
       };
-      /** `20261224031245` (#8916). Link notices that are due, each claimed for one try. */
+      /** `20261224062312` (#8916). Link notices that are due, each claimed for one try. */
       claim_council_link_notices: {
         Args: { p_limit: number; p_link_id?: string };
         Returns: CouncilChapterRow[];
