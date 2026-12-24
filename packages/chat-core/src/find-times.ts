@@ -12,6 +12,7 @@ import {
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
+  toastLine,
   type FindTimeAnswer,
 } from "@repo/validation";
 import { isCardClosed, isCardOrganizer } from "./card-closing";
@@ -35,8 +36,8 @@ import type { ChatMessage } from "./types";
  * a Doodle or a Calendly meeting poll does; each member answers **Yes**, **If
  * needed** or **No** for each. A member's answers are their one
  * `chat_message_actions` row with `action_type: "availability"` and
- * `payload.answers`, a map from time to answer, changed in place as a vote is
- * (ADR-07). Names are shown per time: who's free is the point.
+ * `payload.answers`, a map from time to answer, changed in place as a vote is.
+ * Names are shown per time: who's free is the point.
  *
  * The card closes as a poll does, at its end time or early by its organizer
  * or a `channels:manage` holder. The organizer then **Schedule**s a time: the
@@ -637,6 +638,10 @@ export function scheduleFindTimeSpoken(optionLabel: string): string {
 export const FIND_TIME_LINK_FAILED_TITLE = "Couldn't link the event";
 export function findTimeNotLinkedLine(name: string): string {
   return `${name} is on the calendar, but Find a time couldn't link to it.`;
+}
+/** The toast for an event made whose id was lost: it stands unlinked. */
+export function findTimeNotLinkedToast(name: string): string {
+  return toastLine(FIND_TIME_LINK_FAILED_TITLE, findTimeNotLinkedLine(name));
 }
 
 /**

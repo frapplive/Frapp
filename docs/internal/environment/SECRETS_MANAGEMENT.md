@@ -69,7 +69,7 @@ To see or edit them: Infisical → Integrations → **Secret Syncs**. To make on
 
 The developer console has its own Infisical project and its own sync into `frapp-console`: `frapp-internal/console/secrets.mdx`.
 
-**No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose ([ADR-21](../../../spec/architecture/adr/adr-21.md)).
+**No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose.
 
 The API left Render on 2026-11-17. Removing the two old Render syncs (`render-api-production`, `render-api-staging`), the Render services, and Infisical's Render connection is Paul's open task, [#5887](https://github.com/frapplive/Frapp/issues/5887). Until it is closed, count a Render copy of every `staging` and `prod` value when a secret leaks.
 
@@ -93,9 +93,9 @@ git grep -l 'actions/infisical-secrets' .github/workflows
 - Never call `Infisical/secrets-action` directly from a workflow.
 - Nothing a pull request triggers may use it.
 
-#### Staging web and landing: injected at build, not synced
+#### Web and landing: injected at build, not synced
 
-Staging and production work the same way. The deploy job reads Infisical, and [`deploy-vercel.mjs`](../../../scripts/ci/deploy-vercel.mjs) gives each app only its keys in `APP_CONFIG_KEYS` ([`vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs)).
+The deploy job reads Infisical, and [`deploy-vercel.mjs`](../../../scripts/ci/deploy-vercel.mjs) gives each app only its keys in `APP_CONFIG_KEYS` ([`vercel-build-env.mjs`](../../../scripts/ci/lib/vercel-build-env.mjs)).
 
 - A variable added in Vercel never reaches a build. Add it to Infisical and to `APP_CONFIG_KEYS`.
 - A missing required key, or a `[SENSITIVE]` placeholder for a value, fails the deploy before it ships and names the key.
@@ -180,11 +180,8 @@ Always the provider first, then Infisical, then a deploy.
 
 What picks up a change, and when:
 
-| Where | Staging | Production |
-| ----- | ------- | ---------- |
-| API | The next merge that changes its image. **Re-running a deploy doesn't do it** ([#5406](https://github.com/frapplive/Frapp/issues/5406)) | Dispatch **Deploy production** |
-| Web and landing | Re-run the **Deploy staging** run for `main`'s tip, or the next merge that changes either app | Dispatch **Deploy production** |
-| A GitHub workflow | Its next run | Its next run |
+- **API, web and landing:** the next production deploy. To have it now, dispatch **Deploy production**.
+- **A GitHub workflow:** its next run.
 
 An automatic rollback goes back to the `known-good` API revision, which still holds the secret versions from its own deploy, revoked ones included (`frapp-internal/releases/api-rollback.mdx`).
 
@@ -196,15 +193,13 @@ An automatic rollback goes back to the `known-good` API revision, which still ho
 2. Put the new value in Infisical. If it is a GitHub environment secret or an EAS value, update it there instead, in every environment that holds it.
 3. Get it to everything that runs, then check that every service is healthy:
    - The sync copies it to Secret Manager by itself.
-   - **Production:** dispatch **Deploy production**. It carries the API, web and landing.
-   - **Staging API:** it needs a merge that changes the API's image. A re-run doesn't redeploy it.
-   - **Staging web and landing:** re-run the **Deploy staging** run for `main`'s tip. If the tip's CI failed, there is no deploy run to re-run: if the failure was a flake, re-run that CI, then re-run the **Deploy staging** run it starts. Otherwise wait for the next green merge that changes web or landing. Until then those two keep the old value.
+   - Dispatch **Deploy production**. It carries the API, web and landing.
 4. If it was committed to Git, tell the team. A force-push can take it off the branch but doesn't make it safe, because the repository is public and may already be copied. Only the rotation does that.
 
 ### Infisical Down
 
 - Running services are unaffected, and Secret Manager keeps its copies.
-- **Deploy staging** and **Deploy production** fail until it is back. So does the nightly backup.
+- **Deploy production** fails until it is back. So does the nightly backup.
 - A change that can't wait is possible for the API only, and this is the only time it is allowed: add the new version in Secret Manager, then make a new Cloud Run revision by hand (`gcloud run services update --update-secrets`) and move traffic to it, because a running revision keeps its pinned versions. Nobody has tried these steps yet. Web and landing can't change until Infisical is back, because no build reads Vercel's values.
 - When Infisical is back, put the same change in Infisical, then sync again.
 

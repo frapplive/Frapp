@@ -59,7 +59,8 @@ describe('buildLanguageModelRegistry', () => {
         'google',
       ),
     ).toBeNull();
-    // An AI Studio key is never a way in (ADR-28 decision 3).
+    // An AI Studio key is never a way in: its terms allow training on what it
+    // receives.
     expect(
       buildLanguageModelRegistry({ GEMINI_API_KEY: 'unit-test-value' }).resolve(
         'google',

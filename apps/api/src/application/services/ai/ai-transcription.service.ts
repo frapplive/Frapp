@@ -77,7 +77,7 @@ export interface AiTranscriptionInput {
 }
 
 /**
- * The one way a feature has a recording transcribed (ADR-28 decision 1): the
+ * The one way a feature has a recording transcribed: the
  * gateway's steps, for the one kind of call `AiGatewayService` does not make.
  *
  * 1. the server switch (`isAiEnabled`: a provider is configured), then the task's transcriber, then the

@@ -19,7 +19,7 @@
  *
  * Neither changes what the page is told: `document.visibilityState` still
  * reads `hidden` while the window is away, which the web app needs to leave a
- * channel's presence and not mark what arrives as read (ADR-29 decision 6).
+ * channel's presence and not mark what arrives as read.
  * That is why the window keeps `backgroundThrottling` on, and why
  * `disable-backgrounding-occluded-windows`, which reports a covered window
  * as visible, is not here. Checked on Electron 45 on Linux, 2026-12-18: a page

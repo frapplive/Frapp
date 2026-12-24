@@ -64,7 +64,7 @@ Put the filter in the query. A filter applied in code after the row cap returns 
 
 ## 7. Calling a model
 
-Every call goes through `AiGatewayService`. Import `AiModule` and inject the gateway, never a provider SDK or an adapter ([ADR-28](../../spec/architecture/adr/adr-28.md)). Consent, spend caps and the usage ledger happen inside it.
+Every call goes through `AiGatewayService`. Import `AiModule` and inject the gateway, never a provider SDK or an adapter, because consent, spend caps and the usage ledger happen inside it.
 
 - Name a task, not a model. Tasks and their models are in `domain/constants/ai-model-catalog.ts`. Before changing a task's model, run [the bake-off](../../apps/api/test/ai-evals/README.md#the-bake-off-4311).
 - `unavailable`, `refused` and `invalid_output` are ordinary results: show the member something for each. Only a provider failure throws, as `LanguageModelError`. Answer `reason: 'consent'` with `aiConsentRefusal(detail)`.

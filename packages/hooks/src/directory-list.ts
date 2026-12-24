@@ -1,23 +1,11 @@
 /**
  * The Directory's list rules (#6454, 3D1): which members a filter keeps, the
- * order a sort puts them in, and a row's one line. Legacy code sits behind
- * the cutover's fence, so the new tree's Directory (3D2, #7434) reads them
- * from here.
- *
- * Who calls what today: both legacy apps filter with `filterDirectoryMembers`
- * (web's Directory, the phone's Actives tab). Legacy web sorts with
- * `directorySortComparator`; the legacy phone keeps its own narrower sort
- * (Name, its order and the two "Most" standings, `spec/behavior/members.md`
- * "Sort (mobile)"), frozen until it is deleted at the cutover's Stage 5.
- * `directoryRowLine` is the new tree's row (R8Dir); the legacy rows keep
- * their own lines.
+ * order view's sort value, and a row's one line. Both apps read them through
+ * `useDirectory`.
  *
  * The search is not here: it is `useMemberSearch` (`GET /v1/members/search`),
  * a server-side search over names, emails and custom fields that both apps
  * already share.
- *
- * The rows are read loosely (`DirectoryListMember`), so web's typed
- * `MemberProfile` and the phone's untyped rows of the same response both fit.
  */
 import {
   matchesPhoneReachFilter,
@@ -27,6 +15,7 @@ import {
   type RankableRole,
   type TierPositions,
 } from "@repo/validation";
+import { factKey } from "./fact-options";
 import { matchesRoleFilter } from "./member-assignments";
 
 /** A member's Status: onboarded, or still to finish signing up. */
@@ -36,17 +25,16 @@ export type DirectoryStatus = "active" | "pending";
 export interface DirectoryFilter {
   /** A role id, or `NO_BASE_ROLE_FILTER` for members holding no base role. */
   roleId: string | null;
-  graduationYear: number | null;
+  /** The years they graduated between, both included; `null` leaves an end open. */
+  graduationYears: { from: number | null; to: number | null };
+  /** Where alumni are now and what they studied (#8922), as `factKey` reads it. */
+  city: string | null;
+  company: string | null;
+  major: string | null;
   pledgeClassId: string | null;
   status: DirectoryStatus | null;
   /** Whether Frapp's notifications reach the member's phone (officers only). */
   phoneReach: PhoneReachFilter | null;
-  /**
-   * The `user_id`s holding the picked major (#6317), or `null` while no major
-   * is picked. A picked major whose members aren't known yet is an empty set,
-   * which keeps nobody rather than everybody.
-   */
-  majorMemberIds: ReadonlySet<string> | null;
 }
 
 /** The fields of a `GET /v1/members` row the filters read. */
@@ -54,6 +42,9 @@ export type DirectoryListMember = {
   user_id?: unknown;
   role_ids?: unknown;
   graduation_year?: unknown;
+  current_city?: unknown;
+  current_company?: unknown;
+  major?: unknown;
   pledge_class_id?: unknown;
   has_completed_onboarding?: unknown;
 };
@@ -84,9 +75,6 @@ export function matchesDirectoryFilter(
   { chapterRoles = [], reachOf }: DirectoryFilterContext = {},
 ): boolean {
   const userId = userIdOf(member);
-  if (filter.majorMemberIds !== null) {
-    if (!userId || !filter.majorMemberIds.has(userId)) return false;
-  }
   if (filter.phoneReach !== null) {
     const reach = userId ? reachOf?.(userId) : undefined;
     if (!matchesPhoneReachFilter(reach, filter.phoneReach)) return false;
@@ -94,10 +82,23 @@ export function matchesDirectoryFilter(
   if (!matchesRoleFilter(chapterRoles, roleIdsOf(member), filter.roleId)) {
     return false;
   }
+  const { from, to } = filter.graduationYears;
+  if (from !== null || to !== null) {
+    const year = member.graduation_year;
+    if (typeof year !== "number") return false;
+    if (from !== null && year < from) return false;
+    if (to !== null && year > to) return false;
+  }
+  if (filter.city !== null && factKey(member.current_city) !== filter.city) {
+    return false;
+  }
   if (
-    filter.graduationYear !== null &&
-    member.graduation_year !== filter.graduationYear
+    filter.company !== null &&
+    factKey(member.current_company) !== filter.company
   ) {
+    return false;
+  }
+  if (filter.major !== null && factKey(member.major) !== filter.major) {
     return false;
   }
   if (

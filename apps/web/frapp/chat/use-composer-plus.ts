@@ -4,10 +4,7 @@ import { useMemo, useState } from "react";
 import * as Sentry from "@sentry/nextjs";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { rosterResolver } from "@repo/chat-core/match-member";
-import {
-  PLUS_MENU_CREATE_ROWS,
-  plusCreateForms,
-} from "@repo/chat-core/plus-menu";
+import { plusCreateContext } from "@repo/chat-core/plus-menu";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import { useChannels, useChapterRoster, useMyPermissions } from "@repo/hooks";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
@@ -56,15 +53,13 @@ export function useComposerPlus({
   const keptKinds = useKeptCreateKinds(viewerId, channelId);
   const [seeded, setSeeded] = useState(0);
   const create: ComposerCreate = {
-    context: {
-      rows: PLUS_MENU_CREATE_ROWS,
-      forms: plusCreateForms(permissions, permissionsRead.isError),
-      moduleStatus: modules.status,
-      isModuleEnabled: modules.isEnabled,
+    context: plusCreateContext({
+      role: permissionsRead,
+      modules,
       offline: isOffline,
       // Read only by the footer, which the new plus doesn't draw.
       roleRetryHint: "",
-    },
+    }),
     drafts: keptKinds,
     onOpen: (kind, seed) => {
       // A typed command's details fill the form (#7873), as today's chat

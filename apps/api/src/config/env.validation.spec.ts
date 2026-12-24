@@ -247,8 +247,8 @@ describe('validateEnv', () => {
     });
   });
 
-  // ADR-28. The rules themselves are covered in `ai-config.spec.ts`; this
-  // pins that boot applies them.
+  // The rules themselves are covered in `ai-config.spec.ts`; this pins that
+  // boot applies them.
   describe('the AI switches', () => {
     it('boots with none set, and with the documented values', () => {
       expect(() => validateEnv({ ...complete })).not.toThrow();

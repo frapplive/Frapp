@@ -23,6 +23,22 @@ import {
 import { ResumableUploadError } from "./resumable-upload";
 
 /**
+ * The message of a refusal whose code starts with `prefix` ("school."), for
+ * a feature whose refusals are all sentences written for members in
+ * `@repo/validation`: shown as sent. `null` for any other failure.
+ */
+export function sentRefusalOf(error: unknown, prefix: string): string | null {
+  if (!error || typeof error !== "object") return null;
+  const { code, message } = error as { code?: unknown; message?: unknown };
+  return typeof code === "string" &&
+    code.startsWith(prefix) &&
+    typeof message === "string" &&
+    message.trim()
+    ? message
+    : null;
+}
+
+/**
  * The one map from a failed call to what a member reads, shared by web and
  * mobile (writing.md §3).
  *

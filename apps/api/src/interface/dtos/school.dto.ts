@@ -54,7 +54,7 @@ export class SchoolSummaryDto {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: "The school's current URL slug (`/s/<slug>`, ADR-27).",
+    description: "The school's current URL slug (`/s/<slug>`).",
     example: 'rpi',
   })
   slug: string | null;

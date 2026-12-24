@@ -100,9 +100,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // A chapter-config URL (`/chapters/:id/config`) naming another chapter than
   // the request's: a settings page left open across a chapter switch. The
   // chapter guard no longer throws it for a header that differs from the
-  // token's claim (ADR-27, #5918).
+  // token's claim (#5918).
   "chapter.context.mismatch",
-  // A tenant slug the caller can't open (ADR-27, #5918): unknown, or another
+  // A tenant slug the caller can't open (#5918): unknown, or another
   // tenant's, as an old link to a chapter they left would be.
   "tenant.not_found",
   // Starting a chapter (#6562, #8873): a listed chapter somebody opened since
@@ -205,7 +205,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // answered with its "You're muted in #…" banner.
   "chat.muted",
   // An AI route on a server with no AI provider configured (#4310, and
-  // `AiEnabledGuard`, ADR-28). A state the deployment is in, and how a
+  // `AiEnabledGuard`). A state the deployment is in, and how a
   // client learns to hide its AI entry points.
   "ai.not_available",
   // AI consent (#4308). The chapter has not turned the feature on, or the

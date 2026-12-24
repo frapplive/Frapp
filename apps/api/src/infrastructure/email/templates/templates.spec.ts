@@ -10,6 +10,7 @@ import { councilFormReceiptEmail } from './council-form-receipt.email';
 import { councilSchoolShareEmail } from './council-school-share.email';
 import { interestFormReceiptEmail } from './interest-form-receipt.email';
 import { inviteEmail } from './invite.email';
+import { alumniEmailCodeEmail } from './alumni-email-code.email';
 import { schoolCodeEmail } from './school-code.email';
 import { suggestionEmail } from './suggestion.email';
 import { waitlistJoinedEmail } from './waitlist.email';
@@ -72,6 +73,11 @@ const emails = [
       schoolName: 'State University',
       validMinutes: 10,
     }),
+    null,
+  ],
+  [
+    'alumni email code',
+    alumniEmailCodeEmail({ to, code: '550123', validMinutes: 10 }),
     null,
   ],
   [

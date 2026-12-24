@@ -172,8 +172,8 @@ filter. Which other workspaces share that job is owned by the `web-tests` job in
 [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs)); this page does not restate it,
 because the copy that used to live here had already gone stale.
 
-`web-tests` **is a required status check** (ADR-15 2026-08-19 amendment — see
-[`spec/architecture/adr/adr-15.md`](../../spec/architecture/adr/adr-15.md)). The
+`web-tests` **is a required status check** since
+2026-08-19, because no other job runs this package's tests. The
 required-check list lives in
 [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs).
 

@@ -34,7 +34,7 @@ import { makeFetchMock } from "./helpers.mjs";
 // Every watchdog's alert identity, across all of them at once (#2505).
 //
 // An alert is found again by its exact title within its lookup label. Moving
-// that label (`routine-state` → `incident`, ADR-24 decision 2) is only safe if
+// that label (`routine-state` → `incident`) is only safe if
 // every watchdog moves in the same change: one left behind stops finding its
 // own open alert, files a duplicate on the next failure, and never closes the
 // original on recovery. Each watchdog's own suite tests its flow; this one tests
@@ -104,7 +104,7 @@ const ALERTS = [
   })),
 ];
 
-test("the lookup label and assignee are the ones ADR-24 decision 2 names", () => {
+test("the lookup label is incident, and the assignee is the owner", () => {
   // AGENTS.md, /next §0.2 and github-pm.md skip issues by this label name, so
   // it cannot move without them.
   assert.equal(ALERT_LOOKUP_LABEL, "incident");
@@ -116,9 +116,8 @@ test("every script that raises an alert is covered here", () => {
   // escape the agreement checks below.
   const raisers = readdirSync(SCRIPTS_DIR)
     .filter((file) => file.endsWith(".mjs"))
-    // Neither raises one: dev-log.mjs imports only the label, to skip alert issues, and
-    // app-alerts-open.mjs only looks whether mobile-release-alert.mjs's are open.
-    .filter((file) => !["dev-log.mjs", "app-alerts-open.mjs"].includes(file) && readFileSync(join(SCRIPTS_DIR, file), "utf8").includes("lib/alert-issue.mjs"))
+    // app-alerts-open.mjs raises none: it only looks whether mobile-release-alert.mjs's are open.
+    .filter((file) => file !== "app-alerts-open.mjs" && readFileSync(join(SCRIPTS_DIR, file), "utf8").includes("lib/alert-issue.mjs"))
     .map((file) => file.replace(/\.mjs$/, ""))
     .sort();
   assert.deepEqual(raisers, [...new Set(ALERTS.map((alert) => alert.script))].sort());
@@ -157,13 +156,12 @@ test("no two alerts share an identity", () => {
 test("no script outside the lib names an alert label itself", () => {
   // The old label as a literal is how a watchdog gets left behind. The ledger
   // and state issues that still carry `routine-state` are written by the
-  // routines through the MCP, never by these scripts. `dev-log.mjs` only reads
-  // `routine-state`, to leave those issues out of the team's Dev log; it files none.
+  // routines through the MCP, never by these scripts.
   const offenders = [];
   for (const dir of [SCRIPTS_DIR, join(SCRIPTS_DIR, "lib")]) {
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".mjs"))) {
       const code = codeLines(readFileSync(join(dir, file), "utf8"));
-      if (file !== "dev-log.mjs" && /["'`]routine-state["'`]/.test(code)) offenders.push(`${file}: routine-state`);
+      if (/["'`]routine-state["'`]/.test(code)) offenders.push(`${file}: routine-state`);
       if (file !== "alert-issue.mjs" && /["'`]incident["'`]/.test(code)) offenders.push(`${file}: incident`);
     }
   }

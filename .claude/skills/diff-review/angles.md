@@ -13,8 +13,7 @@ What a [`/diff-review`](SKILL.md) reports, in three groups and in this order (Pa
 **Skip style, naming, wording and taste. A finding with no failure, no unmet criterion and no second
 home is not a finding.** A reviewer asked to find problems will always find something, and fixing
 every finding adds layers and tests for cases that can't happen; the bugs that hurt were missing or
-broken behaviour against what the issue asked
-([ADR-23 amendment 5](../../../spec/architecture/adr/adr-23.md#amendment-5-2026-12-16-review-against-the-brief-skip-style)).
+broken behaviour against what the issue asked.
 
 In a workflow round each `diff-finder` reads the angles it holds, by their bold names below; an
 inline review checks every angle that applies itself.

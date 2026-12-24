@@ -83,7 +83,6 @@ import { useChannelRowMenus } from "../shell/channel-menu";
 import { useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
-import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { errorToast, tellAs, toast } from "../ui/toast";
@@ -130,7 +129,7 @@ import { useComposerCard } from "@repo/hooks/use-composer-card";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import { ConversationHeader } from "./conversation-header";
 import { ConversationSide } from "./conversation-side";
-import { copyLink, useConversationMenu } from "./use-conversation-menu";
+import { useConversationMenu } from "./use-conversation-menu";
 import { useConversationPanes } from "./use-conversation-panes";
 import { useComposerPlus } from "./use-composer-plus";
 import { TypingRow } from "./typing-row";
@@ -706,8 +705,6 @@ export function Conversation({
         editRow(id, text, root, picks, roles),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
-      copy: (text, done) => copyWords(text, done, "Copy message"),
-      copyLink: (messageId) => copyLink(channelId, messageId),
       remind,
       remindPick,
       report,
@@ -745,7 +742,6 @@ export function Conversation({
       editRow,
       deleteRow,
       setPinned,
-      channelId,
       remind,
       remindPick,
       report,

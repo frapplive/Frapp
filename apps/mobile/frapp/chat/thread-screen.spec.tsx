@@ -6,6 +6,7 @@ import {
   CLOSE_SIGNUP_LABEL,
 } from "@repo/chat-core/signups";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
+import { UNREACHABLE_COPY } from "@repo/chat-core/jump";
 
 const state = vi.hoisted(() => ({
   /** What holds the composer (`useComposerHold`, #8299). */
@@ -1111,6 +1112,44 @@ describe("a thread on the phone", () => {
       expect(tree!.root.findByType(JumpLine).props.notice).toMatchObject({
         seeking: false,
       });
+      expect(scrolls).toHaveLength(0);
+    });
+
+    it("says the replies didn't load when there are none to look in", async () => {
+      state.thread.messages = [];
+      state.thread.repliesError = "nope";
+      state.thread.hasOlder = true;
+      await draw("m1", "m2");
+      expect(tree!.root.findByType(JumpLine).props.notice).toMatchObject({
+        line: UNREACHABLE_COPY.unloaded,
+      });
+      act(() => tree!.unmount());
+
+      // A later read that failed leaves the replies already here to look in.
+      settled.mockClear();
+      state.thread.messages = [reply("u2", "Bring a coat")];
+      state.thread.hasOlder = false;
+      await draw("m1", "deleted-long-ago");
+      expect(tree!.root.findByType(JumpLine).props.notice).toMatchObject({
+        line: UNREACHABLE_COPY.missing,
+      });
+    });
+
+    it("keeps the link while the thread loads, and lets it go when it can't be read", async () => {
+      state.thread.root = null;
+      await draw("m1", "m2");
+      expect(settled).not.toHaveBeenCalled();
+      act(() => tree!.unmount());
+
+      state.thread.metaError = new Error("nope");
+      await draw("m1", "m2");
+      expect(settled).toHaveBeenCalled();
+      expect(scrolls).toHaveLength(0);
+    });
+
+    it("looks for nothing when the link names the first message", async () => {
+      await draw("m1", "m1");
+      expect(settled).not.toHaveBeenCalled();
       expect(scrolls).toHaveLength(0);
     });
 

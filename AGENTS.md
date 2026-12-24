@@ -3,7 +3,7 @@
 Operating guide for agents and developers in this repo. Machines, Infisical and ports: [`LOCAL_DEV.md`](docs/internal/environment/LOCAL_DEV.md). CI, deploys, GitHub access policy and Infisical syncs: [`agent-infra.md`](docs/ci-cd/agent-infra.md). Task playbooks: [Skills and subagents](#skills-and-subagents).
 Runbooks, security notes, phone testing and the console's guide are in the private repository `frapplive/frapp-internal`: a path like `frapp-internal/<page>.mdx` names a page there. If you can't open it, add that repository to the session or ask your user to (Paul gives people access), and say so rather than work from the old copies in git history. Never copy its text here.
 
-This file loads into every session, so every line is paid for every time. A line belongs here only when a session would act wrongly without it and a person said it or a real failure taught it. What the code or a tool's own output shows is left out; what must never bend belongs in a check whose failure says the fix; what one kind of work needs lives in that work's skill or doc. Who decided each rule, when, and in their own words: [`docs/internal/decisions.md`](docs/internal/decisions.md). Read it before you change a rule here.
+This file loads into every session, so every line is paid for every time. A line belongs here only when a session would act wrongly without it and a person said it or a real failure taught it. What the code or a tool's own output shows is left out; what must never bend belongs in a check whose failure says the fix; what one kind of work needs lives in that work's skill or doc. Who picked each rule, when and why: `frapp-internal/decisions/agents.mdx`. Read it before you change a rule here.
 Judgment over rules: the principles are [`spec/engineering.md`](spec/engineering.md) and [`ui-development` § Heuristics](.claude/skills/ui-development/SKILL.md#heuristics). Where a case isn't covered, follow them.
 
 ## What matters here
@@ -19,7 +19,7 @@ Judgment over rules: the principles are [`spec/engineering.md`](spec/engineering
 - Four people run chats here, each in their own chat under their own GitHub account: Paul (owner, `pdcarlson`), Shawn, Winston and Evan. "The user" is whoever runs this chat. Evan's domain is the user experience: hands-on testing, real use and real-world feedback.
 - Paul merges everything, and reviews every PR before it merges, except two bot PRs that merge themselves (the What's new fold and Deploy production's shipped-builds record). A session queues its own PR: [§ Autonomous PR lifecycle](#autonomous-pr-lifecycle-cloud-sessions).
 - Only Paul decides production, a credential, a provider dashboard, and shipping around an unmet acceptance criterion. Another user's answer never settles one: in their chat it is filed per [`file-follow-up`](.claude/skills/file-follow-up/SKILL.md) for Paul.
-- Anyone's own ideas, UI changes above all, need no sign-off before building; Paul reviews the PR. What goes to him first: [§ ADR discipline](#adr-discipline).
+- Anyone's own ideas, UI changes above all, need no sign-off before building; Paul reviews the PR. What goes to him first: [§ Past decisions](#past-decisions).
 - A UI change starts from how comparable apps people already use handle the same thing, names them in its PR, and follows [`ui-development`](.claude/skills/ui-development/SKILL.md) (the rulebook, the self-review, and [§ Proposing a UI change](.claude/skills/ui-development/SKILL.md#proposing-a-ui-change)).
 - A UI change lands on web and phone in the same change, sized for a chapter of about 50: staging's data is a small sample. Its copy shows state; it does not narrate directions or show internal rules.
 - A phone screen is looked at rendered, against its concept, by someone other than its author before it merges. A test its author wrote and graded is not that look.
@@ -44,14 +44,13 @@ Judgment over rules: the principles are [`spec/engineering.md`](spec/engineering
 
 `spec/` owns intended behavior; code owns current behavior. A disagreement between them is a tracked bug, not a tie to break by whichever you read first: file it, or fix the stale side in the same PR when it's in scope. Don't change a spec to match a bug, or working code to match a superseded spec, without an explicit decision. Before acting on what a doc says, check it against what owns the fact, and fix the doc in the same pass. How: [`DOCUMENTATION_CONVENTIONS.md`](docs/internal/DOCUMENTATION_CONVENTIONS.md).
 
-## ADR discipline
+## Past decisions
 
-- ADRs, and decisions Paul recorded elsewhere, are Paul's. Shawn, Winston and Evan may build against the product ones (how the app looks, reads and behaves, and trying something new), not this file's process rules (the review gate, who merges, secrets).
-- Such a PR names the decision it changes in its issue and body, changes the spec, and leaves Paul's note in place with a line under it: "Changed in #N by <login>, <date>"; on an ADR, "Overridden in #N by <login>, <date>; pending Paul". Paul's merge accepts it; only Paul rewrites an ADR's decision.
-- Raise it with Paul first, and build only once he says go, for: pricing and billing; legal or App Store copy; the product name and emblem (ADR-25); security and data deletion; production changes; removing a feature. Raising means filing it per [`file-follow-up`](.claude/skills/file-follow-up/SKILL.md), where it holds in `triage`, and asking the user to pass it to Paul.
-- An ADR in [`spec/architecture/adr/`](spec/architecture/adr/README.md) is an ordinary doc: fix a statement that's no longer true in place and date the correction, keeping the decision and its reasons. Never fix one an override note marks.
-- ADR numbers and headings are cited from CI, product code, tests and migrations with nothing validating them: sweep for citations before renaming one ([§ When a doc turns out to be wrong](docs/internal/DOCUMENTATION_CONVENTIONS.md#when-a-doc-turns-out-to-be-wrong)).
-- A rule enters this file only by the test at its top. Incident narration stays in the ADR; the dated ruling behind a line here goes to [`decisions.md`](docs/internal/decisions.md).
+- What Paul picked before, with the reason and what changing it costs, is in `frapp-internal/decisions/`, one page per subject. These are past picks, not rules. When Paul asks for something that goes against one, show the old pick, what it stops and what changing it costs, and let Paul decide again. The next bullets say what anyone else may build against and what goes to Paul first. A new pick is recorded on that page, or in the issue, saying so, when you can't open that repository.
+- Shawn, Winston and Evan may build against Paul's product picks (how the app looks, reads and behaves, and trying something new), not this file's process rules (the review gate, who merges, secrets). Such a PR names the pick it changes in its issue and body, changes the spec, and leaves Paul's note in place with a line under it: "Changed in #N by <login>, <date>". Paul's merge accepts it.
+- Raise it with Paul first, and build only once he says go, for: pricing and billing; legal or App Store copy; the product name and emblem; security and data deletion; production changes; removing a feature. Raising means filing it per [`file-follow-up`](.claude/skills/file-follow-up/SKILL.md), where it holds in `triage`, and asking the user to pass it to Paul.
+- What must hold today is in the spec, the doc or the code comment it governs, with its reason in words. Never cite a record by number, and don't start a new decision log here.
+- A rule enters this file only by the test at its top. Who picked it, when and why goes on its subject page in `frapp-internal/decisions/`.
 
 ## Documentation discipline
 
@@ -89,7 +88,7 @@ Turborepo + npm workspaces: 5 apps, 13 shared packages. Product and architecture
 
 ## Branch model
 
-`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Every merge deploys to staging; direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. That reaches the API and the beta ring; Paul's **Promote** gives it to stable ([`release-rings.md`](spec/behavior/release-rings.md#releasing)). There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: `frapp-internal/releases/overview.mdx`.
+`main` is the only long-lived branch and the base of every PR that isn't stacked on another open one ([§ Stacked pull requests](#stacked-pull-requests)). Direct pushes are blocked. Production deploys through the **Deploy production** workflow, which refuses any commit that isn't an ancestor of `main` with green CI: after each merge while the `PRODUCTION_AUTO_DEPLOY` variable is `on`, or dispatched by hand with Paul's approval. That reaches the API and the beta ring; Paul's **Promote** gives it to stable ([`release-rings.md`](spec/behavior/release-rings.md#releasing)). There is no `production` branch. Details: `CONTRIBUTING.md`; deploy architecture: `frapp-internal/releases/overview.mdx`.
 
 ## Starting the dev environment
 

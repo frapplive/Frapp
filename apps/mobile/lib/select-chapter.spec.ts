@@ -5,10 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * #764. The failure this suite exists to prevent is an ordering one, and it is
  * silent: activating a chapter without then refreshing the session leaves the
- * new `active_chapter_id` claim unissued, so `x-chapter-id` and the token
- * disagree and `ChapterGuard` answers 403 `chapter.context.mismatch` to *every*
- * subsequent request. Asserting only "both were called" would pass against that
- * bug, so the order itself is recorded and asserted.
+ * new `active_chapter_id` claim unissued, and the phone reads its chapter from
+ * that claim, so it stays in the old chapter. Asserting only "both were called"
+ * would pass against that bug, so the order itself is recorded and asserted.
  */
 
 const mockState = vi.hoisted(() => ({

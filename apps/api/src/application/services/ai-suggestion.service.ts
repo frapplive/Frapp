@@ -186,7 +186,7 @@ export type AiSuggestionDecideOutcome =
 
 /**
  * The quote a suggestion may show: only words that appear exactly as written
- * in the source the run read (ADR-28 decision 4, the eval grader's rule in
+ * in the source the run read (the eval grader's rule in
  * `apps/api/test/ai-evals/harness/grader.ts`). Anything else is dropped and
  * the suggestion shows its source without a quote.
  */
@@ -202,7 +202,7 @@ export function verifiedQuote(
 }
 
 /**
- * AI suggestions (#4309, ADR-28 decision 11, spec/behavior/ai.md § Suggestions).
+ * AI suggestions (#4309, spec/behavior/ai.md § Suggestions).
  *
  * - **A suggestion never acts by itself.** Accepting re-checks the accepter's
  *   permission and their access to the source at that moment, then commits

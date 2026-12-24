@@ -259,7 +259,7 @@ export type PushOutcome =
  * @mentions override a muted channel: an explicit (or default) `off` level is
  * bypassed when the recipient is mentioned (spec `behavior/notifications.md`,
  * "Per-Channel Mute"). The one exception is the `system_audit` kind — audit
- * messages never page anyone unless explicitly opted in (ADR-06), so a mention
+ * messages never page anyone unless explicitly opted in, so a mention
  * does not lift their `off` default.
  *
  * `imported` is refused before any of that. It is checked FIRST, ahead of even
@@ -287,7 +287,7 @@ export function decidePush(input: PushDecisionInput): PushOutcome {
   }
   // Presence is published by the readers' own clients on a topic any reader
   // of the channel may publish to, so it can't prove who is reading. It still
-  // quiets every other push, sparing active readers the noise (ADR-04),
+  // quiets every other push, sparing active readers the noise,
   // but never an announcement: one forged entry per member would
   // otherwise silence the chapter's URGENT push.
   // Decided by the channel, as the worker's URGENT label is; a thread reply

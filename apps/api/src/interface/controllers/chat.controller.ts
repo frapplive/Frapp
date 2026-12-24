@@ -1270,7 +1270,7 @@ export class ChatController {
         : null,
   )
   // The chat poll card's vote. A vote is never `deduplicated`: a second one
-  // replaces the first (ADR-07) and answers `updated: true`, even when it
+  // replaces the first and answers `updated: true`, even when it
   // picks the same option again, so `is_revote` means "replaced an earlier
   // vote", not "changed the answer". A multi-choice vote with nothing selected
   // clears the vote, which is not a vote cast.

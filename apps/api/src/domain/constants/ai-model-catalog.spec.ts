@@ -47,7 +47,7 @@ describe('AI_MODEL_CATALOG', () => {
     }
   });
 
-  // ADR-28 decision 3: the corpus column is vector(1536). A different width
+  // The corpus column is vector(1536). A different width
   // here would fail at the first insert, long after this file was edited.
   it('embeds the corpus at 1,536 dimensions', () => {
     expect(aiCatalogEntry('corpus.embed')).toMatchObject({

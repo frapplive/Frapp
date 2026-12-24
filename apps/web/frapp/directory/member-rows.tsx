@@ -9,9 +9,14 @@ import {
 import {
   directoryRowFacts,
   directoryRowMarks,
+  type DirectoryColumn,
 } from "@repo/hooks/directory-views";
+import { emailReach } from "@repo/validation";
 import { lit } from "../chat/search-pane";
+import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
+import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
+import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -35,10 +40,20 @@ const OUTCOME_CLASSES = {
  */
 export type MemberColumns = {
   wide: boolean;
-  /** The headings: `directoryColumnWords`. */
-  words: { name: string; office: string; className: string; year: string };
+  /** What follows the name: `directoryColumns`. */
+  cells: readonly DirectoryColumn[];
   /** A row's Message, shown when it is pointed at: `null` where it can't be sent. */
   messageOf?: (row: DirectoryRow) => (() => void) | null;
+};
+
+const COLUMN_CLASSES: Readonly<Record<DirectoryColumn["key"], string>> = {
+  office: "fr:w-office-column",
+  class: "fr:w-class-column",
+  graduates: "fr:w-year-column",
+  graduated: "fr:w-year-column",
+  city: "fr:w-city-column",
+  company: "fr:w-company-column",
+  email: "fr:w-email-column",
 };
 
 /**
@@ -112,7 +127,7 @@ export function MemberRows({
   // hanging from a row that is gone.
   return (
     <div className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
-      {laid?.wide ? <ColumnHeadings words={laid.words} /> : null}
+      {laid?.wide ? <ColumnHeadings cells={laid.cells} /> : null}
       {group}
     </div>
   );
@@ -125,7 +140,7 @@ export function MemberRows({
  * column from the first row to the last. Hidden from a screen reader,
  * which hears each row's cells in order.
  */
-function ColumnHeadings({ words }: { words: MemberColumns["words"] }) {
+function ColumnHeadings({ cells }: { cells: MemberColumns["cells"] }) {
   return (
     <div
       aria-hidden="true"
@@ -133,11 +148,15 @@ function ColumnHeadings({ words }: { words: MemberColumns["words"] }) {
       className="fr:flex fr:items-center fr:gap-3.5 fr:border-x fr:border-transparent fr:px-control-inset fr:text-meta fr:text-text-muted"
     >
       <span className="fr:w-face fr:shrink-0" />
-      <span className="fr:min-w-0 fr:flex-1 fr:truncate">{words.name}</span>
+      <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+        {WORDS.columnName}
+      </span>
       <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
-        <span className="fr:w-office-column fr:truncate">{words.office}</span>
-        <span className="fr:w-class-column fr:truncate">{words.className}</span>
-        <span className="fr:w-year-column fr:truncate">{words.year}</span>
+        {cells.map(({ key, label }) => (
+          <span key={key} className={cn(COLUMN_CLASSES[key], "fr:truncate")}>
+            {label}
+          </span>
+        ))}
         <span className="fr:w-control-small" />
       </span>
     </div>
@@ -297,8 +316,67 @@ export function MemberRow({
   );
 }
 
+/** One column's words for a row; nothing where it isn't known. */
+function ColumnCell({
+  row,
+  column,
+}: {
+  row: DirectoryRow;
+  column: DirectoryColumn["key"];
+}): ReactNode {
+  const { office, className, year } = row.columns;
+  const { member } = row;
+  switch (column) {
+    case "office":
+      return row.lineReady ? (
+        office
+      ) : (
+        <SkeletonLine size="meta" width="short" />
+      );
+    case "class":
+      return className;
+    case "graduates":
+    case "graduated":
+      return year;
+    case "city":
+      return member.current_city;
+    case "company":
+      return member.current_company;
+    case "email": {
+      const reach = emailReach(member.email);
+      return reach === "hidden" ? (
+        <span className="fr:flex fr:items-center fr:gap-1.5">
+          <S.lock aria-hidden="true" className="fr:size-icon-small" />
+          {WORDS.hiddenByApple}
+        </span>
+      ) : reach === "ok" ? (
+        member.email
+      ) : null;
+    }
+  }
+}
+
+/** The lock on a row with no Email column whose address Apple hides. */
+function EmailLock() {
+  return (
+    <HoverWord word={WORDS.hiddenByApple}>
+      <button
+        type="button"
+        aria-label={WORDS.hiddenByApple}
+        className={cn(
+          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint",
+          FOCUS_CLASS,
+          REACH_CLASS,
+        )}
+      >
+        <S.lock aria-hidden="true" className="fr:size-icon-small" />
+      </button>
+    </HoverWord>
+  );
+}
+
 /**
- * A row's end in a laid-out list: on a wide list the office, class and year
+ * A row's end in a laid-out list: on a wide list its columns
  * under their headings; on a narrow one the office alone, at the end of the
  * name's line. Then the row's last place (`RowEnd`).
  */
@@ -319,25 +397,25 @@ function ColumnCells({
             {office}
           </span>
         ) : null}
+        {row.emailLocked ? <EmailLock /> : null}
         <RowEnd row={row} onMessage={onMessage} />
       </>
     );
   }
   return (
     <>
-      <span className="fr:w-office-column fr:truncate fr:text-meta fr:text-text">
-        {row.lineReady ? (
-          (office ?? "")
-        ) : (
-          <SkeletonLine size="meta" width="short" />
-        )}
-      </span>
-      <span className="fr:w-class-column fr:truncate fr:text-meta fr:text-text-muted">
-        {row.columns.className ?? ""}
-      </span>
-      <span className="fr:w-year-column fr:truncate fr:text-meta fr:text-text-muted fr:tabular-nums">
-        {row.columns.year ?? ""}
-      </span>
+      {columns.cells.map(({ key }) => (
+        <span
+          key={key}
+          className={cn(
+            COLUMN_CLASSES[key],
+            "fr:truncate fr:text-meta fr:tabular-nums",
+            key === "office" ? "fr:text-text" : "fr:text-text-muted",
+          )}
+        >
+          <ColumnCell row={row} column={key} />
+        </span>
+      ))}
       <RowEnd row={row} onMessage={onMessage} />
     </>
   );

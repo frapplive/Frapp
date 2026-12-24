@@ -60,7 +60,7 @@ It says nothing about the repository's settings or a token's scopes, so don't as
 | Deploy on merge | `deploy-on-merge.yml` starts Deploy production for the newest green commit, only while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other value pauses it. Set it to `off` before an `api` or `beta` run of Roll back, or the next merge would deploy over it. How it picks, waits and retries is the header of `scripts/ci/deploy-on-merge.mjs`. |
 | Promote and Roll back | `promote.yml` and `roll-back.yml`, both by hand. What each moves: [`release-rings.md` § Releasing](../../spec/behavior/release-rings.md#releasing). Both move a ring through `_move-ring.yml`. |
 | Tagging failed after a deploy | Production is already updated. Run **Release** again with the same SHA. If that deploy also asked for a store build, use *Re-run failed jobs* on the Deploy production run, which starts the build too. The App Review seed refuses a re-run, so start that workflow by itself. If it stopped on a pull request it couldn't read, pick the `bump` by hand. |
-| Vercel | Both projects are unlinked from Git on purpose ([ADR-21](../../spec/architecture/adr/adr-21.md)). A push deploys nothing, and every deployment is built and uploaded by a workflow. Never link one again: `production-guardrails.yml` treats a link as the fault. |
+| Vercel | Both projects are unlinked from Git on purpose, because what a push shipped was a dashboard setting the repo could check but not enforce. A push deploys nothing, and every deployment is built and uploaded by a workflow. Never link one again: `production-guardrails.yml` treats a link as the fault. |
 
 ## GitHub environments and bootstrap secrets
 
@@ -75,9 +75,7 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in `frapp-internal/releases/desktop-setup.mdx` § 2. Signing secrets | `desktop-release.yml` |
-| | | `DEV_LOG_TOKEN` (optional) | `dev-log.yml`. Without it nothing is posted and the run stays green |
-| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `db-backup.yml` |
-| | | `VERCEL_API_KEY` | `_deploy.yml`, `deploy-staging.yml` |
+| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml`, until staging is deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643)) |
 | `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml` |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
@@ -196,22 +194,17 @@ What each alert means is in `frapp-internal/alerts/watchdogs.mdx`. Before you ch
 
 - `ALERT_CONFIG` in the workflow picks the entry in `ALERT_CONFIGS`. There is no default, and a wrong name fails the job on purpose, because guessing would report one workflow's result in another's alert.
 - An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed. For a deploy alert, put the old title in `retiredAlerts`.
-- The production `deploy` job is still called *Migrate, then ship Render + Vercel*. The deploy alert, the dev log and two other scripts look it up by that name, so renaming it breaks them.
+- The production `deploy` job is still called *Migrate, then ship Render + Vercel*. The deploy alert and other scripts look it up by that name, so renaming it breaks them.
 - The script exits 0 even when the deploy failed. The deploy job is already red.
-- A run where the deploy job never ran counts as a failure on staging. On production, a deploy job GitHub never started is reported and raises nothing.
+- A deploy job GitHub never started is reported and raises nothing.
 
 ## Schema drift detection (`scripts/ci/check-migration-drift.mjs`)
 
-A daily check that each hosted database holds the migrations it should. It only reads.
-
-| Database | Must hold |
-| --- | --- |
-| Staging | Every migration on `main` |
-| Production | Every migration in the newest `vX.Y.Z` tag. One merged since then is reported as unreleased and raises nothing |
+A daily check that production's database holds every migration in the newest `vX.Y.Z` tag. One merged since then is reported as unreleased and raises nothing. It only reads.
 
 - A missing migration gets 24 hours, counted from the timestamp in its file name. A back-dated one alerts at once.
 - A migration the database has and `main` doesn't gets no grace, because it blocks the next `supabase db push`. It was either applied by hand or renamed after it ran, and the two need opposite fixes. Read `frapp-internal/database/unknown-migration.mdx` first. The error's own suggestion, `migration repair --status reverted`, can do harm.
-- If a database or the tag can't be read, the run goes red and the alert stays as it was.
+- If the database or the tag can't be read, the run goes red and the alert stays as it was.
 - This workflow reads the project refs from Infisical on purpose, though `.github/environments.json` has them. `run-migration.mjs` stops when the two disagree, and this keeps that disagreement visible.
 
 ## Scheduled conformance
@@ -234,7 +227,7 @@ For `production-auth-conformance.yml`, which checks production's live settings:
 
 ## Agent dev stack (cloud sessions)
 
-Most work on the API and the database can be tested in a sandbox with no Docker, no hosted database and no Supabase keys ([ADR-12](../../spec/architecture/adr/adr-12.md)):
+Most work on the API and the database can be tested in a sandbox with no Docker, no hosted database and no Supabase keys:
 
 ```bash
 npm run test -w apps/api
@@ -242,13 +235,13 @@ npm run check:pglite-migrations
 ```
 
 - The second applies every migration to a throwaway Postgres and checks the access rules. It reads as a signed-in user on only a few tables, so a rule that lets in too much on any other table passes. `frapp-internal/security/access-tests.mdx` § RLS enforcement (scripts/pglite/) has the list.
-- It has no real sign-in, Realtime or Presence. For those, use the local stack or staging ([`live-verification`](../../.claude/skills/live-verification/SKILL.md)).
-- ADR-12 also allows a Supabase branch per session. The hook that would delete it afterwards doesn't exist yet ([#532](https://github.com/frapplive/Frapp/issues/532)), so don't create one.
+- It has no real sign-in, Realtime or Presence. For those, use the local stack.
+- Don't create a Supabase branch for a session. It costs money, and the hook that would delete it afterwards doesn't exist yet ([#532](https://github.com/frapplive/Frapp/issues/532)).
 - A Supabase project URL is not a secret. The service role key is.
 
 ### "Runtime checks BLOCKED" protocol
 
-When a check needs something the sandbox can't reach, such as a push arriving on a phone, production, or a signed-in check on staging without a test account:
+When a check needs something the sandbox can't reach, such as a push arriving on a phone, or production:
 
 1. Don't tick the box. Mark it blocked.
 2. Link an issue for the gap, or file one per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).

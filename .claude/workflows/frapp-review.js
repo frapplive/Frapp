@@ -12,8 +12,10 @@ export const meta = {
 
 // This file owns the workflow round's mechanics: which angles share a finder, candidate caps,
 // grouping, and the verify rule. .claude/skills/diff-review/SKILL.md owns when it runs and what
-// happens to its results; angles.md beside it owns what each angle means. Why this shape:
-// spec/architecture/adr/adr-23.md.
+// happens to its results; angles.md beside it owns what each angle means.
+// Why this shape: finders share angles because each agent pays to load its own context. The second
+// lens runs only on REFUTED, because a lone verifier drops real findings and a second vote can't
+// change any other outcome.
 //
 // args: the JSON line `node scripts/diff-review-scope.mjs` prints
 //         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty, ui, sensitive }

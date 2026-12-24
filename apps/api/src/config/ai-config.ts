@@ -21,8 +21,7 @@ export function aiProviderMode(env: Env = process.env): AiProviderMode {
  * Where the Google adapter sends its calls, or `null` when Google is not
  * configured here. Both are names on Google Cloud's paid platform
  * (Vertex AI): there is no API-key path, because AI Studio keys and the
- * free tier fall under terms that allow training on what they receive
- * (ADR-28 decision 3).
+ * free tier fall under terms that allow training on what they receive.
  *
  * - `GOOGLE_VERTEX_PROJECT`: the Google Cloud project the calls bill to.
  * - `GOOGLE_VERTEX_CREDENTIALS_JSON`: a service account key file for that
@@ -129,7 +128,7 @@ export function validateAiEnv(env: Env): string[] {
 }
 
 /**
- * Whether this server has AI at all (ADR-28): a language model it can call.
+ * Whether this server has AI at all: a language model it can call.
  * That is the scripted adapter (`AI_PROVIDER=scripted`), or a provider's
  * credential: `ANTHROPIC_API_KEY`, or Google's settings as
  * `googleVertexSettings` reads them. A laptop or CI run with none of these

@@ -7,6 +7,7 @@ import {
   findTimeDraftErrors,
   findTimeEventDraft,
   findTimeNotLinkedLine,
+  findTimeNotLinkedToast,
   findTimeEyebrow,
   findTimeFooter,
   findTimeLeadLine,
@@ -409,6 +410,9 @@ describe("findTimeSchedule (#7590)", () => {
   it("says where the event is when the link fails, in today's words", () => {
     expect(findTimeNotLinkedLine("Formal")).toBe(
       "Formal is on the calendar, but Find a time couldn't link to it.",
+    );
+    expect(findTimeNotLinkedToast("Formal")).toBe(
+      "Couldn't link the event. Formal is on the calendar, but Find a time couldn't link to it.",
     );
   });
 });
