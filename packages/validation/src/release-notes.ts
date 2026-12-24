@@ -85,6 +85,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Pressing \"Recruitment cards stopped\" opens the setting that picks the channel.",
       "An event sent in chat gives its time on your own clock in the notification.",
       "In Resources, the Google Drive symbol now carries a check, a clock or an exclamation mark.",
+      "An invite opens on your chapter's own house, and you go up on its wall as you join.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
