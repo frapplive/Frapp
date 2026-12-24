@@ -2,7 +2,7 @@ import { CONVERSATION_SKELETON_SHAPES } from "@repo/chat-core/conversation-skele
 import { CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Skeleton, SkeletonLine } from "../ui/states";
-import { RUN_START_FACE_CLASS, RUN_START_ROW_CLASS } from "./message-row";
+import { RUN_START_FACE_CLASS, RUN_START_ROW_CLASS } from "./row-lead";
 
 /**
  * A conversation while its messages load: the whole message area, filled

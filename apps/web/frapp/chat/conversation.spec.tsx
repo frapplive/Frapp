@@ -54,6 +54,7 @@ import {
   SYSTEM_SENDER_ID,
   ALBUM_OFFER_WORDS,
   albumMadeLine,
+  ARCHIVED_CHANNEL_LINE,
   ASK_COPY,
   CHANNEL_VIEW_WORDS,
   CONTROL_WORDS,
@@ -137,6 +138,7 @@ const page = vi.hoisted(() => ({
   /** What holds the composer (`useComposerHold`, #8299), and the box drawn for it. */
   hold: null as ComposerHold | null,
   heldBox: null as { hold: ComposerHold } | null,
+  closedLine: null as string | null,
   /** The conversation's composer, as `useChatChannel` holds it. */
   draft: "hi",
   /** Who is signed in, as `useChatViewerId` answers. */
@@ -720,7 +722,10 @@ vi.mock("./composer", () => ({
   },
 }));
 vi.mock("./composer-held", () => ({
-  ComposerClosed: () => null,
+  ComposerClosed: (props: { line: string }) => {
+    page.closedLine = props.line;
+    return null;
+  },
   ComposerHeld: (props: { hold: ComposerHold }) => {
     page.heldBox = props;
     return null;
@@ -938,6 +943,7 @@ beforeEach(() => {
   channelAsk.value = null;
   page.hold = null;
   page.heldBox = null;
+  page.closedLine = null;
   page.composer = null;
   page.detailsLook = null;
   page.blockedIds = [];
@@ -2473,6 +2479,23 @@ describe("answering a card", () => {
     expect((page.kit as RowKit).act).toBeNull();
   });
 
+  it("says an archived conversation is archived, not closed to some roles", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(
+      <Conversation
+        channel={{
+          ...CHANNEL,
+          archived_at: "2026-11-17T00:00:00.000Z",
+          can_post: false,
+        }}
+      />,
+    );
+    expect(page.closedLine).toBe(ARCHIVED_CHANNEL_LINE);
+    expect((page.threadTools as ThreadTools).closedLine).toBe(
+      ARCHIVED_CHANNEL_LINE,
+    );
+  });
+
   it("answers nothing in the audit log, which has no threads either", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={{ ...CHANNEL, is_audit_log: true }} />);
@@ -3297,9 +3320,7 @@ describe("a task, event or document sent here from its own menu (#8187)", () => 
         line: string;
         action: { label: string; onPress: () => void } | null;
       };
-      expect(warn.line).toMatch(
-        /isn't invited, so it shows as a private event\.$/,
-      );
+      expect(warn.line).toMatch(/isn't invited\.$/);
       expect(warn.action?.label).toBe(COMPOSER_CARD_WORDS.invite);
       expect(invite.props).toMatchObject({ open: false, eventId: "ev-1" });
       act(() => warn.action!.onPress());

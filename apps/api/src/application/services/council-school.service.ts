@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   COUNCIL_SCHOOL_REFUSAL,
-  isCouncilSchoolAddress,
+  isPlainSchoolEmail,
   SCHOOL_PAGE_PATH,
   SCHOOL_PIECES,
   SCHOOL_SHARES_MAX,
@@ -142,7 +142,13 @@ export class CouncilSchoolService {
     const council = await this.council(councilId);
     const email = input.email.trim().toLowerCase();
     const domains = await this.domains(council);
-    if (!isCouncilSchoolAddress(email, domains)) {
+    // The database's rule, so an address at another campus is refused too.
+    if (
+      !isPlainSchoolEmail(email) ||
+      !(await this.schools.findSchoolIdsForEmail(email)).includes(
+        council.council_school_id!,
+      )
+    ) {
       throw new InvalidInputError({
         code: COUNCIL_SCHOOL_REFUSAL.wrongAddress,
         message: schoolWrongAddressLine(domains),

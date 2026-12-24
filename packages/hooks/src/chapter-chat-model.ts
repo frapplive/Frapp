@@ -194,7 +194,7 @@ export const BIRTHDAY_POSTS_OFF = "off";
 /**
  * Birthday posts (#5960): the picked channel from the chapter's config, the
  * channels it can be moved to, and the line under the row (a failed channel
- * list, a paused channel, or when the posts go out).
+ * list or a paused channel; nothing otherwise).
  */
 export function birthdayPostsView(
   config: unknown,
@@ -203,7 +203,7 @@ export function birthdayPostsView(
   manages = true,
 ): ReturnType<typeof birthdayPostChoices> & {
   channelId: string | null;
-  line: string;
+  line: string | undefined;
 } {
   const stored = (config as { birthday_channel_id?: unknown } | undefined)
     ?.birthday_channel_id;
@@ -219,7 +219,7 @@ export function birthdayPostsView(
         ? manages
           ? BIRTHDAY_POSTS_COPY.paused
           : BIRTHDAY_POSTS_COPY.pausedFact
-        : BIRTHDAY_POSTS_COPY.when;
+        : undefined;
   return { ...choices, channelId, line };
 }
 
