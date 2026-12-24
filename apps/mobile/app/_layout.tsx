@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 // Expo web only: lets a swipe back read the focused field without throwing (#5061).
 import "@/lib/text-input-focus-shim";
+// Before anything animated is drawn: nothing falls back behind the keyboard (#9029).
+import "@/lib/keep-animated-places";
 import { useFonts } from "@expo-google-fonts/figtree";
 import * as SplashScreen from "expo-splash-screen";
 import { AppRuntime } from "@/components/app-runtime";
