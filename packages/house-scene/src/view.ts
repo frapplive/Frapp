@@ -111,8 +111,13 @@ export type HouseEvent =
   | { type: "ready" }
   /** The first picture is up, so the still under it can go. */
   | { type: "drawn" }
-  /** You are standing where the view says, however you got there. */
-  | { type: "settled"; place: HousePlace; room: HouseRoom }
+  /** You are standing where the view says, however you got there, and it is the house with these letters. */
+  | {
+      type: "settled";
+      place: HousePlace;
+      room: HouseRoom;
+      letters: string | null;
+    }
   /** How it ran on this device, once a place has been left. */
   | {
       type: "pace";

@@ -62,7 +62,7 @@ function FakeWebView({ ref, ...props }: WebViewProps) {
   return null;
 }
 
-const words = { arrived: false, hurry: () => {} };
+const words = { arrived: false, drawn: false, hurry: () => {} };
 type Shown = { view?: HouseView | null; free?: typeof FREE; held?: boolean };
 function Screen({ view = FRAPP_HOUSE, free = FREE, held }: Shown) {
   Object.assign(words, useHouse(view, free, held));
@@ -77,10 +77,11 @@ const say = (...events: HouseEvent[]) =>
       page!.onMessage!({ nativeEvent: { data: JSON.stringify(event) } }),
     ),
   );
-const standing = ({ place, room }: HouseView): HouseEvent => ({
+const standing = ({ place, room, letters }: HouseView): HouseEvent => ({
   type: "settled",
   place,
   room,
+  letters,
 });
 
 describe("the house behind the screens before the app", () => {
@@ -136,6 +137,22 @@ describe("the house behind the screens before the app", () => {
     expect(still().length).toBeGreaterThan(0);
     say({ type: "ready" }, standing(theirs), { type: "drawn" });
     expect(still()).toHaveLength(0);
+  });
+
+  it("isn't an invite's house until theirs is up in place of Frapp's, however long that takes", () => {
+    up();
+    expect(words.drawn).toBe(true);
+    const theirs = { ...FRAPP_HOUSE, letters: "KTG" };
+    draw(theirs);
+    act(() => void vi.advanceTimersByTime(WORDS_WAIT_MS));
+    expect(words.drawn).toBe(false);
+    say(standing(theirs));
+    expect(words.drawn).toBe(true);
+    // Its door and its room are that house too.
+    draw({ ...theirs, place: "porch" });
+    expect(words.drawn).toBe(true);
+    draw({ ...theirs, place: "room" });
+    expect(words.drawn).toBe(true);
   });
 
   it("moves once for a step that is waiting for its keyboard", () => {
