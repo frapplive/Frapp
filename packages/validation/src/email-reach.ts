@@ -31,3 +31,11 @@ export function emailReach(email: string | null | undefined): EmailReach {
   if (isApplePrivateRelay(email)) return "hidden";
   return emailHost(email) === "" || isPlaceholderEmail(email) ? "none" : "ok";
 }
+
+/** What stands in for an address Apple's Hide My Email keeps. */
+export const HIDDEN_BY_APPLE = "Hidden by Apple";
+
+/** The address, trimmed, where a person can be written to at it; else `null`. */
+export function writableEmail(email: string | null | undefined): string | null {
+  return emailReach(email) === "ok" ? (email?.trim() ?? null) : null;
+}

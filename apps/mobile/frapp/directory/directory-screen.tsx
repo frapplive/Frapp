@@ -599,7 +599,8 @@ function FilterSheetButton({
       />
       <Sheet
         track="directory-screen: sort by"
-        scrolls={false}
+        // A picker's list scrolls by itself; the rows here can outgrow a small phone.
+        scrolls={picking === null}
         edge="flush"
         open={open}
         onClose={close}

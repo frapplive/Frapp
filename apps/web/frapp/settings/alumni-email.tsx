@@ -23,6 +23,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
+import { ConfirmDelete } from "./roles-parts";
 
 /**
  * Your email after graduation (#8922), in Settings › Account: one row with
@@ -33,6 +34,7 @@ import { errorToast, toast } from "../ui/toast";
 export function AlumniEmailRow() {
   const saved = useAlumniEmail();
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   const remove = useRemoveAlumniEmail();
   const form = useAlumniEmailForm({
     onSaved: () => {
@@ -47,6 +49,22 @@ export function AlumniEmailRow() {
   const start = () => {
     form.reset();
     setOpen(true);
+  };
+
+  const removeIt = () => {
+    setAsking(false);
+    remove.mutate(undefined, {
+      onSuccess: () =>
+        toast({
+          line: WORDS.alumniEmailRemoved,
+          track: "alumni-email: removed",
+        }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, WORDS.alumniEmailRemoveFailed),
+          track: "alumni-email: remove failed",
+        }),
+    });
   };
 
   if (saved.status === "loading") {
@@ -97,22 +115,7 @@ export function AlumniEmailRow() {
                       icon: <S.delete aria-hidden="true" />,
                       danger: true,
                       disabled: remove.isPending,
-                      onSelect: () =>
-                        remove.mutate(undefined, {
-                          onSuccess: () =>
-                            toast({
-                              line: WORDS.alumniEmailRemoved,
-                              track: "alumni-email: removed",
-                            }),
-                          onError: (error) =>
-                            errorToast({
-                              line: failureLine(
-                                error,
-                                WORDS.alumniEmailRemoveFailed,
-                              ),
-                              track: "alumni-email: remove failed",
-                            }),
-                        }),
+                      onSelect: () => setAsking(true),
                     },
                   ]}
                 />
@@ -125,6 +128,17 @@ export function AlumniEmailRow() {
           }
         />
       </Group>
+      <ConfirmDelete
+        open={asking}
+        onOpenChange={setAsking}
+        track="alumni-email: remove"
+        words={{
+          title: WORDS.alumniEmailRemoveTitle,
+          body: WORDS.alumniEmailRemoveBody(saved.email ?? ""),
+          action: WORDS.alumniEmailRemove,
+        }}
+        onConfirm={removeIt}
+      />
       <Dialog
         open={open}
         onOpenChange={setOpen}
@@ -178,6 +192,11 @@ export function AlumniEmailRow() {
                 onChange={(event) => form.setEmail(event.target.value)}
               />
             </Field>
+            {form.wait > 0 ? (
+              <p className="fr:mt-2 fr:mb-0 fr:text-meta fr:text-text-faint">
+                {schoolResendWaitLine(form.wait)}
+              </p>
+            ) : null}
           </form>
         ) : (
           <div className="fr:flex fr:flex-col fr:items-center fr:gap-3">

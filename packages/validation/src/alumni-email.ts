@@ -1,4 +1,5 @@
-import { SCHOOL_CODE_LENGTH } from "./school-verification";
+import { emailReach } from "./email-reach";
+import { isPlainSchoolEmail, SCHOOL_CODE_LENGTH } from "./school-verification";
 
 /**
  * The email a person gives for after graduation (#8922): its refusal codes
@@ -9,6 +10,14 @@ import { SCHOOL_CODE_LENGTH } from "./school-verification";
 
 /** Digits in the code. */
 export const ALUMNI_EMAIL_CODE_LENGTH = SCHOOL_CODE_LENGTH;
+
+/**
+ * Whether a code can go to `email`: a plain address that isn't Apple's relay,
+ * which refuses our mail and is no address to write to later.
+ */
+export function isAlumniEmailAddress(email: string): boolean {
+  return isPlainSchoolEmail(email) && emailReach(email) === "ok";
+}
 
 /** The refusal codes the routes answer with. */
 export const ALUMNI_EMAIL_REFUSAL = {

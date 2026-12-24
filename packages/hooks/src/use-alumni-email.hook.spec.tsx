@@ -122,10 +122,37 @@ describe("the email for after graduation (#8922)", () => {
   it("refuses what isn't an address without asking the server", async () => {
     const { result } = draw();
     expect(result.current.form.main.unmet).toBe("Email needed");
-    act(() => result.current.form.setEmail("ana"));
-    await act(async () => result.current.form.main.press());
-    expect(result.current.form.error).toBeTruthy();
+    for (const wrong of ["ana", "ana@gmail", "x@privaterelay.appleid.com"]) {
+      act(() => result.current.form.setEmail(wrong));
+      expect(result.current.form.error).toBeNull();
+      await act(async () => result.current.form.main.press());
+      expect(result.current.form.error).toBe(
+        "Enter an email address you can open.",
+      );
+    }
     expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("says a body the server refused on the field", async () => {
+    const { result } = draw();
+    api.POST.mockResolvedValueOnce(
+      refusal("request.validation_failed", "email must be an email"),
+    );
+    act(() => result.current.form.setEmail("ana@example.com"));
+    await act(async () => result.current.form.main.press());
+    expect(result.current.form.error).toBe(
+      "Enter an email address you can open.",
+    );
+    expect(sayFailed).not.toHaveBeenCalled();
+  });
+
+  it("holds another address to the wait the last code began", async () => {
+    const { result } = await toCode();
+    act(() => result.current.form.useAnother());
+    act(() => result.current.form.setEmail("ben@example.com"));
+    expect(result.current.form.main.unmet).toBe("Wait to resend");
+    await act(async () => result.current.form.main.press());
+    expect(api.POST).toHaveBeenCalledOnce();
   });
 
   it("removes it", async () => {

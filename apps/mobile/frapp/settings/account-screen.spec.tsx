@@ -328,7 +328,11 @@ describe("the phone's Account settings", () => {
     await press("ana@example.com");
     expect(screenText(tree!)).toContain("Change");
     await press("Remove");
-    expect(state.removeAlumni).toHaveBeenCalled();
+    // It asks first, as Unlink does.
+    expect(state.removeAlumni).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain("Remove your email after graduation?");
+    await press("Remove");
+    expect(state.removeAlumni).toHaveBeenCalledOnce();
   });
 
   it("has no My invoices row (#7928)", async () => {

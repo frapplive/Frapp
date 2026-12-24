@@ -38,6 +38,7 @@ import { Member } from '#domain/entities/member.entity';
 import { Role } from '#domain/entities/role.entity';
 import { flattenPermissionSets } from '#domain/utils/permissions';
 import { errorCodeOf, errorMessageOf } from '#domain/utils/error-code';
+import { memberEmail } from '#domain/utils/member-email';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   canAssignRoleOnMemberAt,
@@ -1786,8 +1787,7 @@ export class MemberService {
       pronouns: user.pronouns ?? null,
       current_city: user.current_city,
       current_company: user.current_company,
-      // The one they gave for after graduation, once they have (#8922).
-      email: (isAlumni ? user.alumni_email : null) ?? user.email,
+      email: memberEmail(user, isAlumni),
       phone: user.phone ?? null,
       ...sharedBirthday(user),
     };

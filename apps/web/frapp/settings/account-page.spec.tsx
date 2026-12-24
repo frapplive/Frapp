@@ -309,7 +309,14 @@ describe("Account", () => {
     );
     expect(screen.getByRole("menuitem", { name: "Change" })).toBeVisible();
     await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
-    expect(state.removeAlumni).toHaveBeenCalled();
+    // It asks first, as Unlink does.
+    expect(state.removeAlumni).not.toHaveBeenCalled();
+    const asks = screen.getByRole("dialog", {
+      name: "Remove your email after graduation?",
+    });
+    expect(asks).toHaveTextContent("ana@example.com");
+    await userEvent.click(within(asks).getByRole("button", { name: "Remove" }));
+    expect(state.removeAlumni).toHaveBeenCalledOnce();
   });
 
   it("has no My invoices row", () => {

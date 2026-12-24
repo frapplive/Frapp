@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { writableEmail } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { MemberService } from '../../../member.service';
 import type {
@@ -88,21 +89,44 @@ export class MemberContactAgentTool implements AgentReadTool<Args> {
     }
     const [profile] = matches;
     const name = people.name(profile.user_id);
-    const contact: AgentContact = {
+    const contact = {
       userId: profile.user_id,
       name: profile.display_name,
-      email: profile.email?.trim() || null,
+      email: writableEmail(profile.email),
       phone: profile.phone?.trim() || null,
-    };
+    } satisfies AgentContact;
+    // An Apple sign-in may leave no address a person can be written to (#8922).
+    if (!contact.email && !contact.phone) {
+      return {
+        ...nothing(
+          context,
+          `${name} has no email or phone number on Frapp that others can use, so no contact card is shown.`,
+        ),
+        entities: people.entities(name),
+      };
+    }
     return {
       chapterId: context.chapterId,
       sources: [],
       entities: people.entities(name),
       contacts: [contact],
-      note: contact.phone
-        ? `The contact card of ${name}, with their email and phone number, is shown under your answer.`
-        : `The contact card of ${name}, with their email, is shown under your answer. They have not added a phone number.`,
+      note: contactNote(name, contact),
       leftOutMessages: 0,
     };
   }
+}
+
+/** What the model is told the card holds, never the details themselves. */
+function contactNote(
+  name: string,
+  contact: { email: string | null; phone: string | null },
+): string {
+  const card = (holds: string) =>
+    `The contact card of ${name}, with their ${holds}, is shown under your answer.`;
+  if (!contact.email) {
+    return `${card('phone number')} They have no email others can use.`;
+  }
+  return contact.phone
+    ? card('email and phone number')
+    : `${card('email')} They have not added a phone number.`;
 }

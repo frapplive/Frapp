@@ -6,10 +6,13 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
+import { codeOf } from "@repo/api-sdk";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
   ALUMNI_EMAIL_CODE_LENGTH,
   ALUMNI_EMAIL_REFUSAL_COPY,
+  isAlumniEmailAddress,
+  REQUEST_VALIDATION_FAILED_CODE,
   toastLine,
 } from "@repo/validation";
 import { canTryAgain, errorCopy, sentRefusalOf } from "./error-copy";
@@ -145,6 +148,11 @@ export function useAlumniEmailForm({
       setCode("");
       wait.restart(answer.resend_after_seconds);
     } catch (cause) {
+      // The address is all it sends, so a refused body is a refused address.
+      if (codeOf(cause) === REQUEST_VALIDATION_FAILED_CODE) {
+        setError(ALUMNI_EMAIL_REFUSAL_COPY.invalid);
+        return;
+      }
       failed(cause, WORDS.alumniEmailSendFailed);
     }
   }
@@ -187,10 +195,15 @@ export function useAlumniEmailForm({
       sentTo === null
         ? {
             label: WORDS.alumniEmailSendCode,
-            unmet: typed ? null : WORDS.alumniEmailNeeded,
+            // The wait is the account's, so another address owes it too.
+            unmet: !typed
+              ? WORDS.alumniEmailNeeded
+              : wait.seconds > 0
+                ? WORDS.alumniEmailWait
+                : null,
             press: () => {
-              if (!typed) return;
-              if (!typed.includes("@")) {
+              if (!typed || wait.seconds > 0) return;
+              if (!isAlumniEmailAddress(typed)) {
                 setError(ALUMNI_EMAIL_REFUSAL_COPY.invalid);
                 return;
               }

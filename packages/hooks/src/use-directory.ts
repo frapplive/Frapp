@@ -448,10 +448,14 @@ export function useDirectory(input: {
     value: string | null,
   ) => (options.some((o) => o.value === value) ? value : null);
   const onAlumni = list === "alumni";
-  const years: FilterRange = {
-    from: offered(yearOptions, picks.yearFrom),
-    to: offered(yearOptions, picks.yearTo),
-  };
+  // A range is one pick: a list without one of its ends leaves it off whole,
+  // rather than reading "2019 to 2021" as everyone since 2019.
+  const yearsOffered = [picks.yearFrom, picks.yearTo].every(
+    (year) => year === null || offered(yearOptions, year) !== null,
+  );
+  const years: FilterRange = yearsOffered
+    ? { from: picks.yearFrom, to: picks.yearTo }
+    : { from: null, to: null };
   const live = {
     roleId: offered(roleOptions, picks.roleId),
     city: onAlumni ? offered(alumniOptions.city, picks.city) : null,
@@ -476,11 +480,11 @@ export function useDirectory(input: {
       chip: onAlumni
         ? DIRECTORY_WORDS.classOf
         : DIRECTORY_WORDS.graduatingYears,
-      onChange: (patch) =>
-        set({
-          ...(patch.from !== undefined ? { yearFrom: patch.from } : {}),
-          ...(patch.to !== undefined ? { yearTo: patch.to } : {}),
-        }),
+      // Both ends, from what the row shows: an end left off can't come back.
+      onChange: (patch) => {
+        const next = { ...years, ...patch };
+        set({ yearFrom: next.from, yearTo: next.to });
+      },
     },
     alumni: onAlumni
       ? {
@@ -792,7 +796,11 @@ export function useDirectory(input: {
       giveRole: canGiveRole,
       order: canOrder,
       seesPhoneReach,
-      copyEmails: canCopyEmails,
+      // Not over a failed read, which would call everyone's email missing.
+      copyEmails:
+        canCopyEmails &&
+        !(membersRead.isError && !membersRead.data) &&
+        !(typed.length > 0 && searchRead.isError && !searchRead.data),
     },
     /** A council: one list of members, no Alumni (#5933). */
     council,

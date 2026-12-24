@@ -4,8 +4,9 @@ import type { FilterRowOption } from "./filter-rows";
 /**
  * Filter options made from what members typed about themselves (a city, a
  * company, a major), as LinkedIn's Alumni tool offers "Where they live" from
- * its own data: a pick can't miss on a spelling, and only what somebody has
- * is offered.
+ * its own data: only what somebody has is offered, and `factKey` folds the
+ * spellings that differ in case or punctuation alone. "New York" and
+ * "New York, NY" stay two options.
  */
 
 /**

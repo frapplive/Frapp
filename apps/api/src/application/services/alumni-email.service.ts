@@ -11,8 +11,7 @@ import {
   SCHOOL_CODES_PER_ACCOUNT,
   SCHOOL_CODES_PER_ADDRESS,
   SCHOOL_CODES_PER_IP,
-  emailReach,
-  isPlainSchoolEmail,
+  isAlumniEmailAddress,
   schoolRateLimitedLine,
 } from '@repo/validation';
 import {
@@ -71,8 +70,7 @@ export class AlumniEmailService {
     ip: string | undefined,
   ): Promise<SentSchoolCode> {
     const email = rawEmail.trim().toLowerCase();
-    // Apple's relay refuses our mail, and it is no address to write to later.
-    if (!isPlainSchoolEmail(email) || emailReach(email) !== 'ok') {
+    if (!isAlumniEmailAddress(email)) {
       throw invalid('invalid');
     }
     const user = await this.users.findById(userId);

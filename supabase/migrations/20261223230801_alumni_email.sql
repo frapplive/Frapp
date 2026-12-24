@@ -64,7 +64,7 @@ create table if not exists public.alumni_email_codes (
 create index if not exists idx_alumni_email_codes_user
   on public.alumni_email_codes (user_id, created_at desc);
 create index if not exists idx_alumni_email_codes_email
-  on public.alumni_email_codes (email, created_at);
+  on public.alumni_email_codes (public.school_email_key(email), created_at);
 create index if not exists idx_alumni_email_codes_ip
   on public.alumni_email_codes (ip_hash, created_at);
 create index if not exists idx_alumni_email_codes_created_at
@@ -98,6 +98,8 @@ set search_path = public, pg_temp
 as $$
 declare
   v_email text := lower(btrim(p_email));
+  -- One mailbox, whatever its `+tag`, as the school codes count it.
+  v_key text := public.school_email_key(p_email);
   v_since timestamptz := now() - make_interval(secs => p_window_seconds);
   v_last timestamptz;
   v_reason text;
@@ -106,7 +108,7 @@ declare
   v_expires timestamptz;
 begin
   -- Fixed order: address, IP, account.
-  perform pg_advisory_xact_lock(hashtextextended('alumni_email_code:addr:' || v_email, 0));
+  perform pg_advisory_xact_lock(hashtextextended('alumni_email_code:addr:' || v_key, 0));
   if p_ip_hash is not null then
     perform pg_advisory_xact_lock(hashtextextended('alumni_email_code:ip:' || p_ip_hash, 0));
   end if;
@@ -131,7 +133,7 @@ begin
       select 1 as place, 'address_limit' as reason, count(*) as sent,
              min(created_at) as oldest, p_max_per_address as most
         from public.alumni_email_codes
-       where email = v_email and created_at > v_since
+       where public.school_email_key(email) = v_key and created_at > v_since
       union all
       select 2, 'ip_limit', count(*), min(created_at), p_max_per_ip
         from public.alumni_email_codes

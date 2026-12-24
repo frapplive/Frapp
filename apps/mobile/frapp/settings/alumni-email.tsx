@@ -24,6 +24,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
+import { ConfirmDelete } from "./roles-parts";
 
 /**
  * Your email after graduation (#8922), in Settings › Account: web's
@@ -35,6 +36,7 @@ export function AlumniEmailGroup() {
   const saved = useAlumniEmail();
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [asking, setAsking] = useState(false);
   const remove = useRemoveAlumniEmail();
   const form = useAlumniEmailForm({
     onSaved: () => {
@@ -46,6 +48,22 @@ export function AlumniEmailGroup() {
   const start = () => {
     form.reset();
     setOpen(true);
+  };
+
+  const removeIt = () => {
+    setAsking(false);
+    remove.mutate(undefined, {
+      onSuccess: () =>
+        toast({
+          line: WORDS.alumniEmailRemoved,
+          track: "alumni-email: removed",
+        }),
+      onError: (error) =>
+        errorToast({
+          line: failureLine(error, WORDS.alumniEmailRemoveFailed),
+          track: "alumni-email: remove failed",
+        }),
+    });
   };
 
   return (
@@ -102,21 +120,20 @@ export function AlumniEmailGroup() {
             icon: "delete",
             danger: true,
             disabled: remove.isPending,
-            onSelect: () =>
-              remove.mutate(undefined, {
-                onSuccess: () =>
-                  toast({
-                    line: WORDS.alumniEmailRemoved,
-                    track: "alumni-email: removed",
-                  }),
-                onError: (error) =>
-                  errorToast({
-                    line: failureLine(error, WORDS.alumniEmailRemoveFailed),
-                    track: "alumni-email: remove failed",
-                  }),
-              }),
+            onSelect: () => setAsking(true),
           },
         ]}
+      />
+      <ConfirmDelete
+        open={asking}
+        onClose={() => setAsking(false)}
+        track="alumni-email: remove"
+        words={{
+          title: WORDS.alumniEmailRemoveTitle,
+          body: WORDS.alumniEmailRemoveBody(saved.email ?? ""),
+          action: WORDS.alumniEmailRemove,
+        }}
+        onConfirm={removeIt}
       />
       <Sheet
         open={open}
@@ -133,21 +150,26 @@ export function AlumniEmailGroup() {
         }}
       >
         {form.sentTo === null ? (
-          <Field label={WORDS.alumniEmailField} error={form.error}>
-            <TextField
-              autoFocus
-              autoCapitalize="none"
-              autoComplete="email"
-              autoCorrect={false}
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              returnKeyType="send"
-              placeholder={WORDS.alumniEmailPlaceholder}
-              value={form.email}
-              onChangeText={form.setEmail}
-              onSubmitEditing={form.main.press}
-            />
-          </Field>
+          <View style={styles.address}>
+            <Field label={WORDS.alumniEmailField} error={form.error}>
+              <TextField
+                autoFocus
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                returnKeyType="send"
+                placeholder={WORDS.alumniEmailPlaceholder}
+                value={form.email}
+                onChangeText={form.setEmail}
+                onSubmitEditing={form.main.press}
+              />
+            </Field>
+            {form.wait > 0 ? (
+              <Text style={styles.line}>{schoolResendWaitLine(form.wait)}</Text>
+            ) : null}
+          </View>
         ) : (
           <View style={styles.code}>
             <Text style={styles.line}>{schoolCodeSentLine(form.sentTo)}</Text>
@@ -185,6 +207,7 @@ export function AlumniEmailGroup() {
 }
 
 const styles = StyleSheet.create({
+  address: { gap: space[3] },
   code: { alignItems: "center", gap: space[3] },
   line: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   error: { ...text("meta"), color: color.bad, textAlign: "center" },

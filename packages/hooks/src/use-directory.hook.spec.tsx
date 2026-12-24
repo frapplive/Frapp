@@ -598,6 +598,42 @@ describe("useDirectory", () => {
       expect(result.current.shown).toBe(5);
     });
 
+    test("a list without one end of the range leaves the whole range off", () => {
+      const actives = MEMBERS.map((member, at) =>
+        member.is_alumni
+          ? member
+          : { ...member, graduation_year: at % 2 ? 2022 : 2027 },
+      );
+      vi.mocked(useMembers).mockReturnValue(read([...actives, ...GRADS]));
+      const { result, rerender } = renderHook(
+        (list: "actives" | "alumni") => useDirectory({ ...base, list }),
+        { initialProps: "alumni" as "actives" | "alumni" },
+      );
+      pick(result, "year-from", "2020");
+      pick(result, "year-to", "2022");
+      rerender("actives");
+      expect(result.current.filterCount).toBe(0);
+      // Picking an end here starts over, so the two can't come out inverted.
+      pick(result, "year-from", "2027");
+      const now = result.current.filters.find((row) => row.key === "year")!;
+      expect(now.ends!.map((end) => end.value)).toEqual([
+        "2027",
+        now.ends![1]!.anyValue,
+      ]);
+      expect(result.current.shown).toBeGreaterThan(0);
+    });
+
+    test("nothing is offered to copy over a read that failed", () => {
+      const failed = { data: undefined, isError: true, isPending: false };
+      vi.mocked(useMemberSearch).mockReturnValue(failed as never);
+      const { result } = renderHook(() =>
+        useDirectory({ ...base, list: "alumni" }),
+      );
+      expect(result.current.can.copyEmails).toBe(true);
+      act(() => result.current.search.setQuery("alder"));
+      expect(result.current.can.copyEmails).toBe(false);
+    });
+
     test("City is alumni's alone: a pick left there doesn't narrow Actives", () => {
       const { result, rerender } = renderHook(
         (list: "actives" | "alumni") => useDirectory({ ...base, list }),

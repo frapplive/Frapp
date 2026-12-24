@@ -81,7 +81,8 @@ console.log("\n=== Functional: an email for after graduation (#8922) ===");
 
     const second = await start(U1, "later@example.test", "h2");
     const cooled = await start(U1, "other@example.test", "h", { wait: 60 });
-    const address = await start(U2, "later@example.test", "h");
+    // A `+tag` is the same mailbox, so it can't dodge the address's ceiling.
+    const address = await start(U2, "later+tag@example.test", "h");
     const ip = await start(U2, "x@example.test", "h", { perIp: 2 });
     const account = await start(U1, "x@example.test", "h", { perAccount: 2 });
     check(

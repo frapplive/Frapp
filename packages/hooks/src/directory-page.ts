@@ -17,6 +17,7 @@ import {
   correctionPatch,
   DEFAULT_POINT_WORDS,
   emailReach,
+  HIDDEN_BY_APPLE,
   heldRoles,
   isBaseRole,
   isEveryoneRole,
@@ -775,7 +776,7 @@ export const DIRECTORY_WORDS = {
   columnCompany: "Company",
   columnEmail: "Email",
   /** In place of an address Apple's Hide My Email made up. */
-  hiddenByApple: "Hidden by Apple",
+  hiddenByApple: HIDDEN_BY_APPLE,
   copyEmails: "Copy emails",
   /** Why Copy emails is greyed: nobody shown has an address to copy. */
   noEmails: "No emails to copy",

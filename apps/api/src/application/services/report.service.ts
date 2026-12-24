@@ -1,8 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { memberLabel } from '@repo/validation';
+import {
+  emailReach,
+  HIDDEN_BY_APPLE,
+  memberLabel,
+  writableEmail,
+} from '@repo/validation';
 import { SystemRoleKeys } from '#domain/constants/permissions';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
+import { memberEmail } from '#domain/utils/member-email';
 import {
   resolveWindowSince,
   type PointsWindow,
@@ -33,6 +39,13 @@ export interface PointsReportRow {
   member_name: string;
   total_points: number;
   breakdown_by_category: Record<string, number>;
+}
+
+/** The roster's email column: an address to write to, or why there is none. */
+function reportEmail(email: string): string {
+  return emailReach(email) === 'hidden'
+    ? HIDDEN_BY_APPLE
+    : (writableEmail(email) ?? '');
 }
 
 export interface RosterReportRow {
@@ -322,16 +335,12 @@ export class ReportService {
       const roleNames = (m.role_ids ?? []).map(
         (rid: string) => roleMap.get(rid) ?? rid,
       );
+      const isAlumni =
+        alumniRoleId !== undefined &&
+        (m.role_ids?.includes(alumniRoleId) ?? false);
       return {
         name: memberLabel(u?.display_name, m.user_id),
-        // An alumnus is listed at the email they gave for after graduation,
-        // as the Directory lists them (#8922).
-        email:
-          (alumniRoleId && m.role_ids?.includes(alumniRoleId)
-            ? u?.alumni_email
-            : null) ??
-          u?.email ??
-          '',
+        email: u ? reportEmail(memberEmail(u, isAlumni)) : '',
         roles: roleNames,
         join_date: m.created_at.split('T')[0] ?? '',
         point_balance: balances.get(m.user_id) ?? 0,
