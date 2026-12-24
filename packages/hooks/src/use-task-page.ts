@@ -156,16 +156,16 @@ export const TASK_PAGE_WORDS = {
   giveBack: "Give it back",
   takeOff: "Take off this task",
   takeOffTitle: (name: string) => `Take ${name} off this task?`,
-  takeOffBody: "Their part goes. The task stays with everyone else.",
+  takeOffBody: "The task stays with everyone else.",
   delete: "Delete task",
   deleteTitle: "Delete this task?",
-  deleteBody: "It goes for whoever has it. This can't be undone.",
+  deleteBody: "This can't be undone.",
   /** On one person's part of a task given to many. */
   deleteOneBody: "Only this person's part goes. This can't be undone.",
   deleteForEveryone: "Delete for everyone",
   deleteForEveryoneTitle: "Delete this task for everyone?",
   deleteForEveryoneBody:
-    "Everyone it went to loses it, done or not. This can't be undone.",
+    "This deletes it for everyone. This can't be undone.",
   cancel: "Cancel",
   sendBackTitle: "Send it back",
   sendBackLabel: "What needs to change?",
@@ -182,7 +182,6 @@ export const TASK_PAGE_WORDS = {
   /** Ask's hover word while the reason is blank. */
   askReasonUnmet: "Reason needed",
   askReasonPlaceholder: TASK_EXTENSION_COPY.reasonPlaceholder,
-  askHint: TASK_EXTENSION_COPY.hint,
   send: TASK_EXTENSION_COPY.send,
   failed: "Couldn't save that.",
   takenOff: (name: string) => `${name} is off this task`,

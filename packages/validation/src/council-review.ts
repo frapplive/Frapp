@@ -26,6 +26,9 @@ export const COUNCIL_REVIEW_OWN_COUNCIL_CODE = "council_review.own_council";
 /** Someone answered first, or the council hasn't answered yet. */
 export const COUNCIL_REVIEW_DECIDED_CODE = "council_review.decided";
 
+/** Its school has no address yet, and there is none to add for it. */
+export const COUNCIL_REVIEW_NO_EMAIL_CODE = "council_review.no_school_email";
+
 /** The council's website or Instagram, and its page or advisor's email. */
 export const COUNCIL_REFERENCE_MAX = 300;
 
@@ -89,6 +92,7 @@ export const COUNCIL_REVIEW_WORDS = {
   team: "Frapp team",
   startedBy: "Started by",
   schoolEmail: "School email",
+  addsDomain: "Approving adds",
   toCheck: "To check",
   sentSince: "Sent since",
   otherCouncils: "Other councils",
@@ -105,10 +109,11 @@ export const COUNCIL_REVIEW_WORDS = {
   signIn: "Sign in",
   signInLine: "Sign in to review this council.",
   goneTitle: "This link doesn't work any more",
-  goneLine: "The newest email about this council has the one that does.",
+  goneLine: "Open the newest email about this council.",
   ownTitle: "You're in this council",
   ownLine: "Someone outside it has to approve it.",
   failed: "Couldn't save your answer.",
+  noEmail: "Not approved. This council has no school email we can use.",
 } as const;
 
 /** "Jordan Reyes, President": who started it, as the email and page say it. */

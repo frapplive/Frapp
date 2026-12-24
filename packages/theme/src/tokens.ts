@@ -1383,6 +1383,11 @@ export const timing = {
    * box, and Send with it, once its screen has gone (#8182).
    */
   pickHeldAfterLeaving: 60_000,
+  /**
+   * How long a council's check-in code stays good for someone who scanned it
+   * and went to sign in: a little short of the server's ten minutes (#8909).
+   */
+  scanKept: 480_000,
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**

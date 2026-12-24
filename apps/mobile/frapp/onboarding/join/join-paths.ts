@@ -38,6 +38,12 @@ export const CHOOSE_CHAPTER_PATH = "/chapters";
 export const WELCOME_BACK_PATH = "/welcome-back";
 
 /**
+ * What a council event's code opens (#8909). It stands before every gate:
+ * whoever scans may be signed out, in no chapter, or new to the Terms.
+ */
+export const COUNCIL_CHECK_IN_FLOW_PATH = "/council-check-in";
+
+/**
  * The routes in `(auth)` that every gate lets stand, whatever it says:
  * founding changes the gate's answer under the founder, and choosing a
  * chapter and Welcome back are reached on purpose.
@@ -65,6 +71,7 @@ export function isBeforeAppPath(pathname: string): boolean {
   return (
     pathname === SIGN_IN_FLOW_PATH ||
     pathname === TERMS_FLOW_PATH ||
+    pathname === COUNCIL_CHECK_IN_FLOW_PATH ||
     isJoinFlowPath(pathname) ||
     DELIBERATE_NEW_FRAPP_PATHS.includes(pathname)
   );

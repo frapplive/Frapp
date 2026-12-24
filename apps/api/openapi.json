@@ -1698,7 +1698,7 @@
     },
     "/v1/schools/{schoolId}/verification": {
       "post": {
-        "description": "Emails a six-digit code to an address on one of the school's verified domains. 404 `school.not_found`; 409 `school.verification_unavailable` when the school can't verify students yet; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
+        "description": "Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
         "operationId": "SchoolController_startVerification_v1",
         "parameters": [
           {
@@ -1755,7 +1755,7 @@
     },
     "/v1/schools/{schoolId}/verification/confirm": {
       "post": {
-        "description": "Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address, or `school.verification_unavailable`.",
+        "description": "Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address.",
         "operationId": "SchoolController_confirmVerification_v1",
         "parameters": [
           {
@@ -31913,7 +31913,7 @@
     },
     "/v1/council-reviews/decide": {
       "post": {
-        "description": "Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.",
+        "description": "Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked, or `council_review.no_school_email` when its school has no email domain and there is none to add.",
         "operationId": "CouncilReviewsController_decide_v1",
         "parameters": [],
         "requestBody": {
@@ -32220,6 +32220,995 @@
         "summary": "The pages councils share with your address",
         "tags": [
           "Council school page"
+        ]
+      }
+    },
+    "/v1/council/events": {
+      "get": {
+        "operationId": "CouncilEventController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilEventRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The council's events, newest first",
+        "tags": [
+          "Council events"
+        ]
+      },
+      "post": {
+        "description": "400 `council_event.times` when it ends before it starts, `council_event.need` when what each chapter sends isn't whole, `council_event.chapters` for a chapter that isn't in the council.",
+        "operationId": "CouncilEventController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCouncilEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make an event",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/events/{id}": {
+      "get": {
+        "description": "404 `council_event.not_found`.",
+        "operationId": "CouncilEventController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An event, with each chapter's count",
+        "tags": [
+          "Council events"
+        ]
+      },
+      "put": {
+        "description": "The same refusals as making one. 404 `council_event.not_found`.",
+        "operationId": "CouncilEventController_change_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCouncilEventDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change an event",
+        "tags": [
+          "Council events"
+        ]
+      },
+      "delete": {
+        "description": "404 `council_event.not_found`.",
+        "operationId": "CouncilEventController_delete_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an event, and who came to it",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/events/{id}/check-in": {
+      "put": {
+        "operationId": "CouncilEventController_setCheckIn_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCouncilCheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open or close check-in",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/events/{id}/links": {
+      "get": {
+        "operationId": "CouncilEventController_links_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilEventLinksDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The slide's link, and what the picture's code holds",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/events/{id}/people": {
+      "get": {
+        "operationId": "CouncilEventController_sheet_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilEventSheetRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The whole sign-in sheet, for Download",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/events/{id}/people/{personId}": {
+      "delete": {
+        "description": "400 `council_event.not_typed` for one already gone, or someone on Frapp who scanned.",
+        "operationId": "CouncilEventController_removeTyped_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "personId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take a typed name off the sheet",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council/events/{id}/chapters/{chapterId}": {
+      "get": {
+        "operationId": "CouncilEventController_chapter_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "chapterId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilEventChapterDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "One chapter's people at an event, and its semester so far",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-events": {
+      "get": {
+        "operationId": "ChapterCouncilEventController_list_v1",
+        "parameters": [
+          {
+            "name": "since",
+            "required": false,
+            "in": "query",
+            "description": "Only events ending at or after this.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChapterCouncilEventDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The chapter's councils' events, soonest first",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-events/{id}": {
+      "get": {
+        "description": "404 `council_event.not_found`.",
+        "operationId": "ChapterCouncilEventController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A council's event: who's going, and who is here",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-events/{id}/my-answer": {
+      "put": {
+        "operationId": "ChapterCouncilEventController_answer_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerCouncilEventPickDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say whether you, picked to go, can make it",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-events/{id}/going": {
+      "post": {
+        "description": "400 `council_event.person` for someone not in the chapter.",
+        "operationId": "ChapterCouncilEventController_addGoing_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCouncilEventGoingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pick who goes. The council doesn't see it",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-events/{id}/going/{userId}": {
+      "delete": {
+        "operationId": "ChapterCouncilEventController_removeGoing_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take someone off who's going",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-events/{id}/roles": {
+      "put": {
+        "description": "Kept for the council's next event asking for it. 400 `council_event.role` for a role it doesn't ask for, `council_event.person` for someone not in the chapter.",
+        "operationId": "ChapterCouncilEventController_chooseRole_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseCouncilEventRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilEventDetailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Choose who fills a role the event asks for",
+        "tags": [
+          "Council events"
+        ]
+      }
+    },
+    "/v1/council-screens/{key}": {
+      "get": {
+        "description": "Read every few seconds while it is up. 404 `council_event.not_found`.",
+        "operationId": "CouncilScreenController_get_v1",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "opening",
+            "required": false,
+            "in": "query",
+            "description": "The page's first read, recorded as the screen opening.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilScreenDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The code on the big screen, and which chapters are here",
+        "tags": [
+          "Council check-in"
+        ]
+      }
+    },
+    "/v1/council-check-ins/start": {
+      "post": {
+        "description": "400 `council_check_in.code` once the code has changed; 409 `council_check_in.closed`; 404 `council_event.not_found`.",
+        "operationId": "CouncilCheckInController_start_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCouncilCheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilCheckInStartDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Turn the scanned code into a pass, with no account needed",
+        "tags": [
+          "Council check-in"
+        ]
+      }
+    },
+    "/v1/council-check-ins/typed": {
+      "post": {
+        "description": "400 `council_check_in.code` once the pass has run out, `council_check_in.chapter`, `council_check_in.name`; 409 `council_check_in.closed`.",
+        "operationId": "CouncilCheckInController_typed_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TypedCouncilCheckInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilCheckInDoneDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check in with a name and a chapter, with no account",
+        "tags": [
+          "Council check-in"
+        ]
+      }
+    },
+    "/v1/council-check-ins/mine": {
+      "post": {
+        "description": "`here` is null for someone in none of its chapters. The same refusals as `typed`.",
+        "operationId": "CouncilCheckInController_mine_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouncilCheckInPassDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilCheckInMineDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check in as yourself, for the event's chapter you're in",
+        "tags": [
+          "Council check-in"
         ]
       }
     },
@@ -33952,10 +34941,10 @@
           },
           "verifiable": {
             "type": "boolean",
-            "description": "Whether a student can verify at this school today: the school is verified and has at least one verified email domain."
+            "description": "Always true: any school on Frapp can check a `.edu` address. Kept for app versions that read it."
           },
           "email_domains": {
-            "description": "The school's verified email domains, for the address field's placeholder. Empty when it can't verify students.",
+            "description": "The school's verified email domains, for the address field's placeholder. Empty when none is on record: any `.edu` address that is no other school's is taken then.",
             "example": [
               "rpi.edu"
             ],
@@ -62507,6 +63496,11 @@
             "nullable": true,
             "description": "The school address they proved with a code."
           },
+          "adds_domain": {
+            "type": "string",
+            "nullable": true,
+            "description": "The email domain approving adds for the school, from that address. Null when the school already has one."
+          },
           "started_title": {
             "type": "string",
             "nullable": true
@@ -62553,6 +63547,7 @@
           "started_at",
           "started_by_name",
           "started_by_email",
+          "adds_domain",
           "started_title",
           "reference",
           "proof",
@@ -62968,6 +63963,1185 @@
         },
         "required": [
           "pieces"
+        ]
+      },
+      "CouncilEventNeedKind": {
+        "type": "string",
+        "enum": [
+          "anyone",
+          "number",
+          "percent",
+          "roles"
+        ]
+      },
+      "CouncilEventRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "need_kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventNeedKind"
+              }
+            ]
+          },
+          "need_value": {
+            "type": "integer",
+            "nullable": true
+          },
+          "need_roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "check_in_open": {
+            "type": "boolean"
+          },
+          "check_in_used": {
+            "type": "boolean",
+            "description": "Whether check-in has ever opened. Until it has, nobody being here means nothing."
+          },
+          "chapter_ids": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "location",
+          "starts_at",
+          "ends_at",
+          "need_kind",
+          "need_value",
+          "need_roles",
+          "check_in_open",
+          "check_in_used",
+          "chapter_ids"
+        ]
+      },
+      "SaveCouncilEventDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "location": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chapter_ids": {
+            "nullable": true,
+            "description": "The chapters it is for. Null for every chapter in the council; empty for the council's own people only.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "need_kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventNeedKind"
+              }
+            ]
+          },
+          "need_value": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 500,
+            "description": "How many people for `number`; the percent of active members for `percent`."
+          },
+          "need_roles": {
+            "description": "For `roles`: who each chapter sends.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "starts_at",
+          "ends_at",
+          "chapter_ids",
+          "need_kind",
+          "need_value",
+          "need_roles"
+        ]
+      },
+      "CouncilEventChapterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          },
+          "needed": {
+            "type": "integer",
+            "description": "People, or roles for a `roles` event; 0 when nobody is asked."
+          },
+          "here": {
+            "type": "integer",
+            "description": "People here, or roles filled for a `roles` event."
+          },
+          "people": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark_text",
+          "needed",
+          "here",
+          "people"
+        ]
+      },
+      "CouncilEventDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "need_kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventNeedKind"
+              }
+            ]
+          },
+          "need_value": {
+            "type": "integer",
+            "nullable": true
+          },
+          "need_roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "check_in_open": {
+            "type": "boolean"
+          },
+          "check_in_used": {
+            "type": "boolean",
+            "description": "Whether check-in has ever opened. Until it has, nobody being here means nothing."
+          },
+          "chapter_ids": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilEventChapterDto"
+            }
+          },
+          "people": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "location",
+          "starts_at",
+          "ends_at",
+          "need_kind",
+          "need_value",
+          "need_roles",
+          "check_in_open",
+          "check_in_used",
+          "chapter_ids",
+          "chapters",
+          "people"
+        ]
+      },
+      "SetCouncilCheckInDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "open"
+        ]
+      },
+      "CouncilEventLinksDto": {
+        "type": "object",
+        "properties": {
+          "screen": {
+            "type": "string",
+            "description": "The page for a slide: it shows the live code."
+          },
+          "picture": {
+            "type": "string",
+            "description": "What the picture's code holds."
+          }
+        },
+        "required": [
+          "screen",
+          "picture"
+        ]
+      },
+      "CouncilEventSheetRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "typed": {
+            "type": "boolean",
+            "description": "Typed on the short form by someone who isn't on Frapp."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "name",
+          "typed",
+          "roles",
+          "checked_in_at"
+        ]
+      },
+      "CouncilEventPersonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "typed": {
+            "type": "boolean",
+            "description": "Typed on the short form by someone who isn't on Frapp."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "name",
+          "typed",
+          "roles",
+          "checked_in_at",
+          "title"
+        ]
+      },
+      "CouncilChapterEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "needed": {
+            "type": "integer"
+          },
+          "here": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "starts_at",
+          "needed",
+          "here"
+        ]
+      },
+      "CouncilEventChapterDetailDto": {
+        "type": "object",
+        "properties": {
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilEventPersonDto"
+            }
+          },
+          "semester": {
+            "description": "What it was asked to send, and sent, at each event this semester, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilChapterEventDto"
+            }
+          }
+        },
+        "required": [
+          "people",
+          "semester"
+        ]
+      },
+      "CouncilEventTenantDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark_text"
+        ]
+      },
+      "ChapterCouncilEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "need_kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventNeedKind"
+              }
+            ]
+          },
+          "need_value": {
+            "type": "integer",
+            "nullable": true
+          },
+          "need_roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "check_in_open": {
+            "type": "boolean"
+          },
+          "check_in_used": {
+            "type": "boolean",
+            "description": "Whether check-in has ever opened. Until it has, nobody being here means nothing."
+          },
+          "council": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "needed": {
+            "type": "integer"
+          },
+          "here": {
+            "type": "integer"
+          },
+          "people": {
+            "type": "integer"
+          },
+          "going": {
+            "type": "integer",
+            "description": "How many the chapter picked."
+          },
+          "my_pick": {
+            "type": "string",
+            "enum": [
+              "going",
+              "cant"
+            ],
+            "nullable": true,
+            "description": "Whether the caller was picked, and what they said."
+          },
+          "my_roles": {
+            "description": "The roles it asks for that the caller fills.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "open_roles": {
+            "description": "The roles it asks for that nobody in the chapter fills.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "my_check_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "location",
+          "starts_at",
+          "ends_at",
+          "need_kind",
+          "need_value",
+          "need_roles",
+          "check_in_open",
+          "check_in_used",
+          "council",
+          "needed",
+          "here",
+          "people",
+          "going",
+          "my_pick",
+          "my_roles",
+          "open_roles",
+          "my_check_in_at"
+        ]
+      },
+      "ChapterCouncilEventGoingDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "cant": {
+            "type": "boolean",
+            "description": "They said they can't make it."
+          },
+          "picked_by_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "title",
+          "cant",
+          "picked_by_name"
+        ]
+      },
+      "CouncilEventRolePersonDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "name"
+        ]
+      },
+      "ChapterCouncilEventRoleDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilEventRolePersonDto"
+            }
+          },
+          "chosen": {
+            "type": "boolean",
+            "description": "Chosen by the chapter, rather than holding the chapter's role of that name."
+          }
+        },
+        "required": [
+          "label",
+          "people",
+          "chosen"
+        ]
+      },
+      "ChapterCouncilEventPersonDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "typed": {
+            "type": "boolean",
+            "description": "Typed on the short form by someone who isn't on Frapp."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "chapter_id",
+          "name",
+          "typed",
+          "roles",
+          "checked_in_at",
+          "user_id"
+        ]
+      },
+      "ChapterCouncilEventDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "location": {
+            "type": "string",
+            "nullable": true
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "need_kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventNeedKind"
+              }
+            ]
+          },
+          "need_value": {
+            "type": "integer",
+            "nullable": true
+          },
+          "need_roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "check_in_open": {
+            "type": "boolean"
+          },
+          "check_in_used": {
+            "type": "boolean",
+            "description": "Whether check-in has ever opened. Until it has, nobody being here means nothing."
+          },
+          "council": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "needed": {
+            "type": "integer"
+          },
+          "here": {
+            "type": "integer"
+          },
+          "people": {
+            "type": "integer"
+          },
+          "going": {
+            "type": "integer",
+            "description": "How many the chapter picked."
+          },
+          "my_pick": {
+            "type": "string",
+            "enum": [
+              "going",
+              "cant"
+            ],
+            "nullable": true,
+            "description": "Whether the caller was picked, and what they said."
+          },
+          "my_roles": {
+            "description": "The roles it asks for that the caller fills.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "open_roles": {
+            "description": "The roles it asks for that nobody in the chapter fills.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "my_check_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "going_people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilEventGoingDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilEventRoleDto"
+            }
+          },
+          "here_people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilEventPersonDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "location",
+          "starts_at",
+          "ends_at",
+          "need_kind",
+          "need_value",
+          "need_roles",
+          "check_in_open",
+          "check_in_used",
+          "council",
+          "needed",
+          "here",
+          "people",
+          "going",
+          "my_pick",
+          "my_roles",
+          "open_roles",
+          "my_check_in_at",
+          "going_people",
+          "roles",
+          "here_people"
+        ]
+      },
+      "AnswerCouncilEventPickDto": {
+        "type": "object",
+        "properties": {
+          "cant": {
+            "type": "boolean",
+            "description": "The caller can't make it."
+          }
+        },
+        "required": [
+          "cant"
+        ]
+      },
+      "AddCouncilEventGoingDto": {
+        "type": "object",
+        "properties": {
+          "user_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "user_ids"
+        ]
+      },
+      "ChooseCouncilEventRoleDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null clears the choice."
+          }
+        },
+        "required": [
+          "label",
+          "user_id"
+        ]
+      },
+      "CouncilScreenCodeDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "What the QR holds."
+          },
+          "rotates_in_ms": {
+            "type": "integer"
+          },
+          "window_ms": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "url",
+          "rotates_in_ms",
+          "window_ms"
+        ]
+      },
+      "CouncilScreenChapterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "What its mark shows; null for its initials."
+          },
+          "lit": {
+            "type": "boolean",
+            "description": "It has sent what was asked."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "mark_text",
+          "lit"
+        ]
+      },
+      "CouncilScreenDto": {
+        "type": "object",
+        "properties": {
+          "council": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open": {
+            "type": "boolean"
+          },
+          "code": {
+            "nullable": true,
+            "description": "Null while check-in is closed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilScreenCodeDto"
+              }
+            ]
+          },
+          "people": {
+            "type": "integer"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilScreenChapterDto"
+            }
+          }
+        },
+        "required": [
+          "council",
+          "name",
+          "open",
+          "code",
+          "people",
+          "chapters"
+        ]
+      },
+      "StartCouncilCheckInDto": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The scanned code."
+          }
+        },
+        "required": [
+          "event_id",
+          "token"
+        ]
+      },
+      "CouncilCheckInEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CouncilCheckInStartDto": {
+        "type": "object",
+        "properties": {
+          "pass": {
+            "type": "string",
+            "description": "Checks someone in to this event for the next ten minutes."
+          },
+          "event": {
+            "$ref": "#/components/schemas/CouncilCheckInEventDto"
+          },
+          "council": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilEventTenantDto"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "pass",
+          "event",
+          "council",
+          "chapters",
+          "roles"
+        ]
+      },
+      "TypedCouncilCheckInDto": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pass": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "event_id",
+          "pass",
+          "name",
+          "chapter_id"
+        ]
+      },
+      "CouncilCheckInDoneDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CouncilCheckInEventDto"
+          },
+          "council": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "already": {
+            "type": "boolean",
+            "description": "They were on the sheet already."
+          }
+        },
+        "required": [
+          "event",
+          "council",
+          "chapter",
+          "checked_in_at",
+          "already"
+        ]
+      },
+      "CouncilCheckInPassDto": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pass": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "event_id",
+          "pass"
+        ]
+      },
+      "CouncilCheckInHereDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CouncilCheckInEventDto"
+          },
+          "council": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "already": {
+            "type": "boolean",
+            "description": "They were on the sheet already."
+          },
+          "check_in_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The caller's line in `here_people`."
+          },
+          "need_kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilEventNeedKind"
+              }
+            ]
+          },
+          "needed": {
+            "type": "integer"
+          },
+          "here": {
+            "type": "integer"
+          },
+          "here_people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilEventPersonDto"
+            }
+          }
+        },
+        "required": [
+          "event",
+          "council",
+          "chapter",
+          "checked_in_at",
+          "already",
+          "check_in_id",
+          "need_kind",
+          "needed",
+          "here",
+          "here_people"
+        ]
+      },
+      "CouncilCheckInMineDto": {
+        "type": "object",
+        "properties": {
+          "here": {
+            "nullable": true,
+            "description": "Null when the caller is in none of the event's chapters: show the form.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilCheckInHereDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "here"
         ]
       },
       "SetupLineKey": {

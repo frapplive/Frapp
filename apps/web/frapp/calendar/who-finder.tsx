@@ -50,6 +50,7 @@ export function WhoFinder({
   words,
   everyone,
   disabled = false,
+  once = false,
   submit,
   align = "end",
   defaultOpen = false,
@@ -76,6 +77,8 @@ export function WhoFinder({
   everyone?: { label: string; on: boolean; onToggle: (on: boolean) => void };
   /** Hold ticks while a save is in flight (draws lines as waiting). */
   disabled?: boolean;
+  /** Takes one pick: a press answers and closes it, so Done isn't drawn. */
+  once?: boolean;
   /** Sends the picks together, in Done's place ("Add 2"). */
   submit?: WhoSubmit;
   /** Which edge the popover aligns to. */
@@ -131,6 +134,7 @@ export function WhoFinder({
       const line = found[active - offset]!;
       if (held?.(line)) return;
       onToggle(line, !picked(line));
+      if (once) setOpen(false);
       if (query.trim()) typed("");
     } else if (
       (event.key === "ArrowDown" || event.key === "ArrowUp") &&
@@ -245,7 +249,11 @@ export function WhoFinder({
                     disabled={disabled}
                     held={held?.(choice)}
                     onPress={() => {
-                      if (!disabled) onToggle(choice, !on);
+                      if (disabled) return;
+                      onToggle(choice, !on);
+                      if (!once) return;
+                      setOpen(false);
+                      typed("");
                     }}
                   />
                 </li>
@@ -270,7 +278,7 @@ export function WhoFinder({
               {submit.label}
             </Button>
           </div>
-        ) : (
+        ) : once ? null : (
           <Button
             variant="main"
             size="small"

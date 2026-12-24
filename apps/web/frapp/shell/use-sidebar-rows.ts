@@ -2,9 +2,14 @@
 
 import { useMemo } from "react";
 import { useShellLook } from "@repo/hooks/shell-look";
-import { hasCouncilChapters, hasCouncilRecruitment } from "@repo/validation";
+import {
+  hasCouncilCalendar,
+  hasCouncilChapters,
+  hasCouncilRecruitment,
+} from "@repo/validation";
 import {
   CHAPTERS_ROW,
+  COUNCIL_CALENDAR_ROW,
   COUNCIL_RECRUITMENT_ROW,
   MORE_PLACES,
   PLACE_ROWS,
@@ -26,6 +31,7 @@ export function useSidebarRows(): {
     rows.splice(
       after,
       0,
+      ...(hasCouncilCalendar(access) ? [COUNCIL_CALENDAR_ROW] : []),
       ...(hasCouncilRecruitment(access) ? [COUNCIL_RECRUITMENT_ROW] : []),
       ...(hasCouncilChapters(access) ? [CHAPTERS_ROW] : []),
     );

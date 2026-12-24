@@ -340,13 +340,11 @@ export const COMPOSER_CARD_WORDS = {
   privateEvent: "Private event",
   notInvited: "You aren't invited to this one",
   /**
-   * Over a waiting event that leaves someone here out (#8279): who, then
-   * what they'll see. One person is named; more are counted.
+   * Over a waiting event that leaves someone here out (#8279). One person is named; more are counted.
    */
-  personNotInvited: (name: string) =>
-    `${name} isn't invited, so it shows as a private event.`,
+  personNotInvited: (name: string) => `${name} isn't invited.`,
   someNotInvited: (count: number, of: number) =>
-    `${count} of ${of} here aren't invited and will see a private event.`,
+    `${count} of ${of} here aren't invited.`,
   /**
    * Over an event made here that leaves people out: it doesn't exist yet,
    * so who isn't known, only that some may see it as private.
@@ -375,11 +373,6 @@ export const EVENT_INVITE_WORDS = {
   titleShort: (who: string) => `Invite ${who}?`,
   /** The people left out, counted: "3 people". */
   people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
-  /** Under the title: what Invite does. */
-  line: (who: string, many: boolean) =>
-    many
-      ? `${who} are added to the event's invite list and get the usual invite.`
-      : `${who} is added to the event's invite list and gets the usual invite.`,
   /** Who the people are, when there are several: "Ana, Ben and 2 more". */
   names: (list: string) => `Not invited: ${list}`,
   /** The list for a member who can't invite: who will see it as private. */
@@ -755,8 +748,7 @@ export const CONVERSATION_MENU_WORDS = {
   unpinFromTop: "Unpin from the top of your list",
   leave: "Leave",
   leaveTitle: "Leave this conversation?",
-  leaveLine:
-    "It leaves your list and you stop getting its messages. Nobody can add you back.",
+  leaveLine: "Nobody can add you back.",
   leaveFailed: "Couldn't leave the conversation.",
   /** Opening a hidden conversation again brings it back to the list. */
   reopenFailed: "Couldn't open the conversation.",
@@ -767,7 +759,6 @@ export const CONVERSATION_MENU_WORDS = {
    */
   name: "Name the conversation",
   nameTitle: "Name the conversation",
-  nameLine: "Everyone in the conversation sees the name.",
   nameField: "Name",
   namePlaceholder: "Add a name",
   /** Saving after a refusal or with nothing changed stays the same word. */

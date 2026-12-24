@@ -35,6 +35,8 @@ import type {
   ChapterActivationMilestone,
   ChapterAiSettings,
   ChapterAuditLog,
+  ChapterCouncilEvent,
+  ChapterCouncilRoleRow,
   ChapterCustomField,
   ChapterDirectoryEntry,
   ChapterDirectoryRequest,
@@ -88,10 +90,18 @@ import type {
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
+  CouncilCheckInResult,
+  CouncilEvent,
+  CouncilEventChapterRow,
+  CouncilEventCheckInRow,
+  CouncilEventCount,
+  CouncilEventGoing,
+  CouncilEventPerson,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
   CouncilReview,
   CouncilReviewFacts,
+  CouncilRoleHolder,
   CouncilSchoolShareRow,
   DecideCouncilReviewResult,
   DiscordAuthorLink,
@@ -310,6 +320,7 @@ export interface Database {
       chapter_activation_milestones: TableDefinition<ChapterActivationMilestone>;
       chapter_ai_settings: TableDefinition<ChapterAiSettings>;
       chapter_audit_log: TableDefinition<ChapterAuditLog>;
+      chapter_council_roles: TableDefinition<ChapterCouncilRoleRow>;
       chapter_custom_fields: TableDefinition<ChapterCustomField>;
       chapter_directory: TableDefinition<ChapterDirectoryEntry>;
       chapter_directory_requests: TableDefinition<ChapterDirectoryRequest>;
@@ -354,6 +365,10 @@ export interface Database {
       contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
       council_chapters: TableDefinition<CouncilChapter>;
+      council_event_chapters: TableDefinition<CouncilEventChapterRow>;
+      council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
+      council_event_going: TableDefinition<CouncilEventGoing>;
+      council_events: TableDefinition<CouncilEvent>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
@@ -747,6 +762,19 @@ export interface Database {
         Returns: ChannelPhotoAttachment[];
       };
       /**
+       * `20261224024051` (#8909) — `returns jsonb`. A chapter's events from
+       * the approved councils it joined, as one member reads them.
+       */
+      chapter_council_events: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_event_id?: string | null;
+          p_since?: string | null;
+        };
+        Returns: ChapterCouncilEvent[];
+      };
+      /**
        * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
        * `who_can_see` and `who_can_post` in the chapter, falling back to the
        * chapter's top tier when a list would otherwise empty. Returns the ids
@@ -1035,6 +1063,30 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      /**
+       * `20261224024051` (#8909) — `returns jsonb`. One person onto a council
+       * event's sheet, once, while check-in is open.
+       */
+      council_event_check_in: {
+        Args: {
+          p_event_id: string;
+          p_chapter_id: string;
+          p_user_id: string | null;
+          p_name: string | null;
+          p_role: string | null;
+        };
+        Returns: CouncilCheckInResult;
+      };
+      /** `20261224024051` (#8909). What each chapter had to send, and sent. */
+      council_event_counts: {
+        Args: { p_event_ids: string[]; p_chapter_id?: string | null };
+        Returns: CouncilEventCount[];
+      };
+      /** `20261224024051` (#8909) — `returns jsonb`. The sign-in sheet. */
+      council_event_sheet: {
+        Args: { p_event_id: string; p_chapter_id?: string | null };
+        Returns: CouncilEventPerson[];
+      };
       /** `20261223045600` (#8802). The listed chapters an address already picked. */
       council_interest_form_picks: {
         Args: { p_council_id: string; p_email: string };
@@ -1056,6 +1108,11 @@ export interface Database {
       council_review_facts: {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
+      };
+      /** `20261224024051` (#8909). Who in a chapter fills each of these roles. */
+      council_role_holders: {
+        Args: { p_chapter_id: string; p_labels: string[] };
+        Returns: CouncilRoleHolder[];
       };
       council_school_list: {
         Args: {
@@ -2229,8 +2286,8 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261216054843` (#7767). The schools whose verified domain covers
-       * an address (`school_accepts_email_domain`); suspended schools
+       * `20261224030340` (#8915). The schools an address proves: its closest
+       * verified domain, several when they share it; suspended schools
        * included. Service role only.
        */
       school_ids_for_email: {
@@ -2339,6 +2396,16 @@ export interface Database {
           p_user_id: string;
         };
         Returns: string | null;
+      };
+      /** `20261224024051` (#8909). Chooses or clears who fills a role a council asks for. */
+      set_chapter_council_role: {
+        Args: {
+          p_chapter_id: string;
+          p_label: string;
+          p_user_id: string | null;
+          p_set_by: string;
+        };
+        Returns: undefined;
       };
       /**
        * `20261111233000` (#3722). Sets a category's who-can-see and

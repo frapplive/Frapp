@@ -22,7 +22,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 
 - It keeps chat, and can read everything else and change none of it (Paul, 2026-12-23). Chat takes in photos, polls, channels, inviting people, and who holds which role, so a new officer can take over and pay. What still works, and why: [`api-architecture.md` § Subscription enforcement](../../docs/guides/api-architecture.md#subscription-enforcement-chapterguard).
 - Whatever the plan's state, a member can take their own things away: a message, an album photo, a saved Ask chat. Turning Frapp Intelligence off stays open too. An officer taking away what someone else added is a change like any other, so it waits.
-- It can still answer a council's invite, cancel its own ask and leave a council. It can't ask a council in or change its school.
+- It can still answer a council's invite, cancel its own ask, leave a council, and answer and choose who goes to a council's event. It can't ask a council in or change its school.
 - What a member can no longer finish is read, not lost: their own draft minutes read under the event, marked Draft.
 - A declined card gets three days (Paul, 2026-12-23), and so does a founding chapter whose free time ends with no card. A later chapter had 30 days with the end in sight, so it gets none.
 - The API decides with its own clock and tells the apps (`chat_only`), so a phone with a wrong clock can't lock a chapter or unlock one.

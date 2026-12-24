@@ -228,9 +228,7 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
       name: "Delete this thread?",
     });
     expect(
-      within(dialog).getByText(
-        "“who still owes service hours” leaves your threads. Anything Frapp made for you stays.",
-      ),
+      within(dialog).getByText("Anything Frapp made for you stays."),
     ).toBeInTheDocument();
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Delete" }),

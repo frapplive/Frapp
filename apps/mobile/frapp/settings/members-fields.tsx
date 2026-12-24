@@ -169,11 +169,9 @@ function FieldListScreen() {
             )}
           </Sortable>
         )}
-        <GroupNote>
-          {read.data !== undefined && saved.length === 0
-            ? MEMBER_FIELDS_COPY.empty
-            : MEMBER_FIELDS_COPY.footnote}
-        </GroupNote>
+        {read.data !== undefined && saved.length === 0 ? (
+          <GroupNote>{MEMBER_FIELDS_COPY.empty}</GroupNote>
+        ) : null}
       </View>
       {remove.dialog}
     </Screen>
