@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { SaveFormat } from "expo-image-manipulator";
 import { useConfirmAvatar, useRequestAvatarUploadUrl } from "@repo/hooks";
 import { START_WORDS } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
@@ -7,6 +7,7 @@ import {
   pickProfilePhoto,
   setPickedProfilePhoto,
 } from "@/lib/more/profile-photo";
+import { withImage } from "@/lib/render-image";
 import { useFailureToast } from "../ui/failure-toast";
 import { errorToast } from "../ui/toast";
 
@@ -73,14 +74,19 @@ export type HeldPhoto = ReturnType<typeof useHeldPhoto>;
 /** The drawing's page can't read a file on the phone, so it is handed the picture. */
 async function printOf(image: PickedImage): Promise<string | null> {
   try {
-    const small = await ImageManipulator.manipulate(image.uri)
-      .resize({ width: PRINT })
-      .renderAsync();
-    const { base64 } = await small.saveAsync({
-      base64: true,
-      compress: 0.8,
-      format: SaveFormat.JPEG,
-    });
+    // The picker crops it square, so its edge is its width.
+    const { base64 } = await withImage(image.uri, null, (photo) =>
+      withImage(
+        photo,
+        { width: photo.width, height: photo.height, edge: PRINT },
+        (print) =>
+          print.saveAsync({
+            base64: true,
+            compress: 0.8,
+            format: SaveFormat.JPEG,
+          }),
+      ),
+    );
     return base64 ? `data:image/jpeg;base64,${base64}` : null;
   } catch {
     return null;

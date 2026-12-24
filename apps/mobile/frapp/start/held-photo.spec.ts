@@ -26,6 +26,21 @@ import { useHeldPhoto } from "./held-photo";
 /** A photo picked before there is a chapter to keep it in. */
 const IMAGE = { uri: "file:///photo.jpg" };
 const open = () => renderHook(() => useHeldPhoto()).result;
+const resize = vi.fn();
+
+/** The phone's picture tool, drawing the photo `edge` wide until it is resized. */
+function drawing(edge: number, saves: () => Promise<unknown>) {
+  vi.spyOn(ImageManipulator, "manipulate").mockReturnValue({
+    resize,
+    renderAsync: async () => ({
+      width: edge,
+      height: edge,
+      saveAsync: saves,
+      release: () => {},
+    }),
+    release: () => {},
+  } as never);
+}
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -35,13 +50,8 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ status: "picked", image: IMAGE });
   photo.setPickedProfilePhoto.mockReset().mockResolvedValue({ status: "set" });
-  vi.spyOn(ImageManipulator, "manipulate").mockReturnValue({
-    resize: () => ({
-      renderAsync: async () => ({
-        saveAsync: async () => ({ base64: "AAAA" }),
-      }),
-    }),
-  } as never);
+  resize.mockReset();
+  drawing(1024, async () => ({ base64: "AAAA" }));
 });
 
 it("puts it in the frame at once, and sends nothing until there is a chapter", async () => {
@@ -52,6 +62,8 @@ it("puts it in the frame at once, and sends nothing until there is a chapter", a
     picking: false,
     print: "data:image/jpeg;base64,AAAA",
   });
+  // The drawing is handed a small one, not the photo itself.
+  expect(resize).toHaveBeenCalledExactlyOnceWith({ width: 336 });
   expect(photo.setPickedProfilePhoto).not.toHaveBeenCalled();
   await act(() => held.current.send());
   expect(photo.setPickedProfilePhoto).toHaveBeenCalledWith(
@@ -61,9 +73,7 @@ it("puts it in the frame at once, and sends nothing until there is a chapter", a
 });
 
 it("is sent by a press that comes while its print is drawn", async () => {
-  vi.spyOn(ImageManipulator, "manipulate").mockReturnValue({
-    resize: () => ({ renderAsync: () => new Promise(() => {}) }),
-  } as never);
+  drawing(1024, () => new Promise(() => {}));
   const held = open();
   await act(async () => void held.current.pick());
   expect(held.current.picked).toBe(true);
