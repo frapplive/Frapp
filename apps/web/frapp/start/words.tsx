@@ -86,7 +86,7 @@ export function Later({
 }: {
   label: string;
   onClick?: () => void;
-  /** Somewhere outside Frapp, in a tab of its own, instead of a press. */
+  /** Somewhere outside Frapp instead of a press: a tab of its own, or mail. */
   href?: string;
   /** Before its words: what it changes, as it is now. */
   lead?: ReactNode;
@@ -115,8 +115,9 @@ export function Later({
       <a
         {...pressAttributes(track ?? label)}
         href={href}
-        target="_blank"
-        rel="noopener noreferrer"
+        {...(href.startsWith("mailto:")
+          ? null
+          : { target: "_blank", rel: "noopener noreferrer" })}
         className={cn("fr:no-underline", className)}
       >
         {lead}

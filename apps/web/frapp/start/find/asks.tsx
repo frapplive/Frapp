@@ -6,6 +6,7 @@ import {
   type FindFlow,
   type TypedStep,
 } from "@repo/hooks/use-find-flow";
+import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
@@ -61,27 +62,73 @@ export function LinkField({
  * of them.
  */
 export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
-  const { beside } = useAround();
-  // The one that is leaving still holds a phone's keyboard for the next, out
-  // of sight: what reaches it (a second Enter) isn't meant for the next.
-  const here = flow.step === at;
   const label = START_WORDS[at];
+  return (
+    <WordsField
+      here={flow.step === at}
+      label={label}
+      hint={at === "chapter" ? START_WORDS.chapterHint : undefined}
+      value={flow.typedIn}
+      onChange={flow.typeIn}
+      schools={flow.schools}
+      onPick={flow.pickSchool}
+      unmet={flow.enough ? null : START_WORDS.needed(label)}
+      action={START_WORDS.next}
+      onAction={flow.next}
+    />
+  );
+}
+
+/** A field, the schools it could be, and the button that takes what is in it. */
+export function WordsField({
+  here,
+  label,
+  hint,
+  value,
+  maxLength = CHAPTER_NAME_MAX_LENGTH,
+  onChange,
+  schools: found = null,
+  onPick,
+  unmet,
+  pending = false,
+  action,
+  onAction,
+}: {
+  /**
+   * This is the step that is up. The one that is leaving still holds a phone's
+   * keyboard for the next, out of sight: what reaches it (a second Enter)
+   * isn't meant for the next.
+   */
+  here: boolean;
+  label: string;
+  hint?: string;
+  value: string;
+  maxLength?: number;
+  onChange: (typed: string) => void;
+  schools?: FindSchools | null;
+  onPick?: (school: FoundSchool) => void;
+  unmet: string | null;
+  pending?: boolean;
+  action: string;
+  onAction: () => void;
+}) {
+  const { beside } = useAround();
   // Beside the house the schools lie over Next, so Escape, and leaving the
   // field, put them away.
   const [away, setAway] = useState(false);
-  const schools = here && !away ? flow.schools : null;
+  const schools = here && !away ? found : null;
   const line = useLitLine({
     // None until it is moved to: Enter is Next, and keeps what was typed.
     lines: schools?.rows.length ?? 0,
     take: (index) => {
       const school = schools?.rows[index];
-      if (school) flow.pickSchool(school);
+      if (school) onPick?.(school);
     },
   });
   return (
     <StepForm
       onSubmit={() => {
-        if (here) flow.next();
+        if (here) onAction();
       }}
     >
       <div
@@ -106,22 +153,20 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
                   {...schools}
                   lit={line.lit}
                   lineId={line.lineId}
-                  onPick={flow.pickSchool}
+                  onPick={(school) => onPick?.(school)}
                 />
               ) : null
             }
           >
             <TextField
-              value={here ? flow.typedIn : ""}
+              value={here ? value : ""}
               autoFocus
               autoCapitalize="words"
               autoCorrect="off"
               autoComplete="off"
               spellCheck={false}
-              maxLength={CHAPTER_NAME_MAX_LENGTH}
-              placeholder={
-                at === "chapter" ? START_WORDS.chapterHint : undefined
-              }
+              maxLength={maxLength}
+              placeholder={hint}
               enterKeyHint="next"
               aria-activedescendant={line.active}
               onKeyDown={(event) => {
@@ -132,7 +177,7 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
                 if (!here) return;
                 setAway(false);
                 line.startOver();
-                flow.typeIn(event.target.value);
+                onChange(event.target.value);
               }}
             />
           </WithResults>
@@ -147,9 +192,10 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
         type="submit"
         variant="main"
         className="fr:w-full"
-        unmet={here && !flow.enough ? START_WORDS.needed(label) : null}
+        pending={here && pending}
+        unmet={here ? unmet : null}
       >
-        {START_WORDS.next}
+        {action}
       </Button>
     </StepForm>
   );

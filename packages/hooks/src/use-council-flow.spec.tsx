@@ -74,7 +74,7 @@ describe("useCouncilFlow", () => {
   let funnel: string[] = [];
   let active: string | null = null;
   const say = vi.fn();
-  const go = { back: vi.fn(), intoApp: vi.fn() };
+  const go = { back: vi.fn(), toSetup: vi.fn(), intoApp: vi.fn() };
   const selectChapter = vi.fn(async (id: string) => {
     active = id;
     return true;
@@ -507,7 +507,7 @@ describe("useCouncilFlow", () => {
         "start-open-council finished",
       ]);
       await page.do((flow) => flow.enter());
-      expect(go.intoApp).toHaveBeenCalledOnce();
+      expect(go.toSetup).toHaveBeenCalledOnce();
       expect(selectChapter).toHaveBeenCalledOnce();
     });
 
@@ -543,7 +543,7 @@ describe("useCouncilFlow", () => {
         1,
       );
       await page.do((flow) => flow.enter());
-      await waitFor(() => expect(go.intoApp).toHaveBeenCalledOnce());
+      await waitFor(() => expect(go.toSetup).toHaveBeenCalledOnce());
     });
 
     it("goes back to the councils when someone else just started it", async () => {

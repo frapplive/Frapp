@@ -3,7 +3,7 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 import { pingOf, yourFrame } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
-import type { HouseView, HouseYou } from "@repo/house-scene/view";
+import type { HouseLook, HouseView, HouseYou } from "@repo/house-scene/view";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   REAL_NAME_COPY,
@@ -30,12 +30,15 @@ import { Later, Refused, Says, TermsLine } from "./words";
  */
 export function NameStep({
   named,
-  photo,
+  photo = null,
   room,
+  look = "you",
   waiting = false,
   action,
   doing = false,
   onAction,
+  more,
+  unmet = null,
   agrees = false,
   back = null,
   browserBack,
@@ -43,9 +46,12 @@ export function NameStep({
   layers,
 }: {
   named: NameStepState;
-  photo: HeldPhoto;
+  /** Your picture. A council's founder isn't asked for one. */
+  photo?: HeldPhoto | null;
   /** The room this is in, with your frame in it. */
   room: (you: HouseYou) => HouseView;
+  /** What of it fills in as you type. */
+  look?: HouseLook;
   /** An invite's: the chapter is "Waiting on @you", and so is the frame. */
   waiting?: boolean;
   /** What the button does. */
@@ -53,6 +59,10 @@ export function NameStep({
   /** It is being done. */
   doing?: boolean;
   onAction: () => void;
+  /** What else is asked, under the name. */
+  more?: ReactNode;
+  /** Why it can't be done yet, once there is a name. */
+  unmet?: string | null;
   /** The button agrees to the Terms, which stand beside it. */
   agrees?: boolean;
   back?: (() => void) | null;
@@ -71,17 +81,17 @@ export function NameStep({
     retry: named.readAgain ?? onAction,
   });
   const view = room(
-    yourFrame({ ...name, photo: photo.print ?? named.photo }, waiting),
+    yourFrame({ ...name, photo: photo?.print ?? named.photo }, waiting),
   );
   const title = asks || !named.shown ? START_WORDS.nameTitle : named.shown;
-  const hasPhoto = photo.picked || named.photo !== null;
+  const hasPhoto = photo?.picked || named.photo !== null;
   const held = !named.known || doing;
 
   return (
     <Stage
       step="name"
       label={waiting ? `${START_WORDS.waitingOn}${START_WORDS.you}` : title}
-      view={{ ...view, look: "you" }}
+      view={{ ...view, look }}
       back={doing ? null : back}
       browserBack={browserBack}
       menu={menu}
@@ -151,25 +161,28 @@ export function NameStep({
             </Checkbox>
           </Aside>
         ) : null}
+        {more}
         <Button
           type="submit"
           variant="main"
           className="fr:w-full"
           pending={doing}
-          unmet={ready ? null : REAL_NAME_COPY.unmetWord}
+          unmet={ready ? unmet : REAL_NAME_COPY.unmetWord}
           track="name-step: main action"
         >
           {action}
         </Button>
       </StepForm>
-      <Aside>
-        <Later
-          label={hasPhoto ? START_WORDS.changePhoto : START_WORDS.addPhoto}
-          held={photo.picking || doing}
-          onClick={photo.pick}
-        />
-        {photo.input}
-      </Aside>
+      {photo ? (
+        <Aside>
+          <Later
+            label={hasPhoto ? START_WORDS.changePhoto : START_WORDS.addPhoto}
+            held={photo.picking || doing}
+            onClick={photo.pick}
+          />
+          {photo.input}
+        </Aside>
+      ) : null}
       {agrees ? <TermsLine /> : null}
     </Stage>
   );

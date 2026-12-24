@@ -80,7 +80,7 @@ export function CardRow({
   );
 }
 
-const RULED_CLASS = "fr:border-t fr:border-line";
+export const RULED_CLASS = "fr:border-t fr:border-line";
 
 /** What a row is called, and what tells it from the next. */
 export function RowWords({

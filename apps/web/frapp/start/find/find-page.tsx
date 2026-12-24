@@ -20,6 +20,7 @@ import {
 } from "../../routes";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
+import { Failed } from "../failed";
 import { type Leaving, useLeaving } from "../leaving";
 import { FieldRelay, Stage } from "../stage";
 import { useSeen } from "../use-seen";
@@ -100,17 +101,7 @@ function Finding({ starts }: { starts: string }) {
       layers={leaving.dialog}
     >
       {failure ? (
-        <>
-          <Says title={failure.title} line={failure.line} />
-          <Button
-            variant="main"
-            className="fr:w-full"
-            pending={failure.retrying}
-            onClick={failure.retry}
-          >
-            {START_WORDS.tryAgain}
-          </Button>
-        </>
+        <Failed {...failure} />
       ) : flow.known ? (
         <>
           {title.shown || covered ? (

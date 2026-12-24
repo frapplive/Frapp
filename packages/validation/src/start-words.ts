@@ -10,12 +10,15 @@
  */
 
 import type { ArchetypeKey } from "@repo/org-archetypes";
+import { FRAPP_TEAM_EMAIL } from "./council-review";
 import { MINIMUM_AGE } from "./legal";
 import { SWITCH_CHAPTER_FAILED } from "./shell-places";
 
 /** A name kept on one line, unless it is too long to be. */
 const together = (name: string): string =>
   name.length < 21 ? name.replace(/ /g, "\u00a0") : name;
+
+const SCHOOL_MISSING = "My school isn't on Frapp";
 
 /** The longest name a button has room for on the narrowest phone. */
 const FITS_A_BUTTON = 23;
@@ -175,7 +178,9 @@ export const START_WORDS = {
   notASchoolEmail: "Enter your school email address.",
   codeFailed: "Couldn't send the code.",
   codeCheckFailed: "Couldn't check the code.",
-  schoolMissing: "My school isn't on Frapp",
+  schoolMissing: SCHOOL_MISSING,
+  /** Told to the Frapp team, from their own mail. */
+  schoolMissingMail: `mailto:${FRAPP_TEAM_EMAIL}?subject=${encodeURIComponent(SCHOOL_MISSING)}`,
   /** One address several campuses share, or a school of theirs to pick. */
   whichSchool: "Which school?",
   schoolsFailed: "Couldn't load your school.",

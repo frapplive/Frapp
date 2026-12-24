@@ -110,7 +110,9 @@ export type CouncilCalls = {
 export type CouncilGo = {
   /** Back to wherever this was opened from. */
   back: () => void;
-  /** Into the app, in the council that is now their space. */
+  /** Into the new council, at what there is to set up. */
+  toSetup: () => void;
+  /** Into a council they were in already. */
   intoApp: () => void;
 };
 
@@ -554,7 +556,9 @@ export function useCouncilFlow({
     const isOwn = made?.id === council.id;
     const may = isOwn || !calls.mayLeave || (await calls.mayLeave());
     if (may) {
-      if ((isOwn && open) || (await select(council.id))) return go.intoApp();
+      if ((isOwn && open) || (await select(council.id))) {
+        return isOwn ? go.toSetup() : go.intoApp();
+      }
       say(START_WORDS.openFailed(council.name), "council-flow: open failed");
     }
     setEntering(null);
@@ -612,7 +616,7 @@ export function useCouncilFlow({
       // It exists either way, and the last step's button goes into it.
       const selected = await select(council.id);
       if (!selected) setAt("waiting");
-      else if (!here.current) go.intoApp();
+      else if (!here.current) go.toSetup();
     } finally {
       making.current = false;
     }
@@ -731,6 +735,10 @@ export function useCouncilFlow({
     typeSchool: setTypedSchool,
     schools: matches.rows.length > 0 && !schoolFound ? matches : null,
     schoolFound: schoolFound !== null,
+    /** Looking for it failed. */
+    searchFailure: matches.error
+      ? actionFailure(matches.error, START_WORDS.searchFailed)
+      : null,
     pickSchool,
     sendToSchool: () => {
       if (schoolFound) pickSchool(schoolFound);
