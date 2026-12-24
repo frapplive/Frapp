@@ -71,6 +71,15 @@ export const CONVERSATION_QUIET_INK = color.textMuted;
  */
 export const CONVERSATION_ON_WASH_FILES = [
   "chat/message-row.tsx",
+  "chat/row-author.tsx",
+  "chat/row-bubbles.tsx",
+  "chat/row-lines.tsx",
+  "chat/row-marks.tsx",
+  "chat/row-quiet.tsx",
+  "chat/row-reactions.tsx",
+  "chat/row-styles.ts",
+  "chat/row-under.tsx",
+  "chat/row-words.tsx",
   "chat/timeline.tsx",
   "chat/thread-screen.tsx",
   "chat/album-offer.tsx",
