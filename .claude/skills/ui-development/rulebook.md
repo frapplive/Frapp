@@ -16,7 +16,7 @@ When two lines below pull against each other, that sentence decides.
 
 | Default | Why | Break it when |
 | --- | --- | --- |
-| **Don't narrate.** No line saying what a page is for, what a control does or what to press next. Name things the way people already do: Assigned, Draft, Posted. | Words that explain a screen stand in for a design that doesn't. | Something failed, something can't be undone, or a list is empty. One sentence then. |
+| **Don't explain.** Say what someone can do in one plain sentence and leave the rest to assumption. Never say how Frapp works, what a page is for, what a control does or what to press next. If a line isn't exactly true, shorten it until it is; never add a condition. This covers the app, the site, forms, emails and legal pages (legal wording still goes to Paul first). Name things the way people already do: Assigned, Draft, Posted. | Paul: "Let some stuff be left to assumption." | Something failed, something can't be undone, a list is empty, or a grey control needs its reason. One sentence then. What the law asks for stays whole, and help someone opened (a help page, an i mark) explains. |
 | **The same on web and phone.** Same names, options, order and symbols, shipped together. | People use both, and nobody should learn Frapp twice. | The platform has its own way, such as swipe back or right-click. The words stay the same. |
 | **Destructive actions take an extra step.** Last in the menu, red, and confirmed. | A slip shouldn't cost anyone their work. | It undoes in one tap. Then do it at once and offer Undo. |
 | **Rare actions live behind the three dots.** What most visits come to do stays in view. | A screen showing every option shows none of them. | Only one or two actions exist. Show them as buttons. |
