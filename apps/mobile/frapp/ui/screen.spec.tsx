@@ -12,11 +12,12 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 
-import { StyleSheet, type ViewStyle } from "react-native";
+import type { ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { size, space } from "../theme";
 import { Screen, useScrollToView } from "./screen";
+import { flatStyle } from "@/test/flat-style";
 
 const VIEWPORT = 600;
 
@@ -259,9 +260,7 @@ describe("Screen fills", () => {
     act(() => {
       tree = create(<Screen fills={fills}>{null}</Screen>);
     });
-    return StyleSheet.flatten(
-      list().contentContainerStyle as ViewStyle[],
-    ) as ViewStyle;
+    return flatStyle(list().contentContainerStyle as ViewStyle[]) as ViewStyle;
   };
 
   it("reaches the foot of the screen, where a floating bar would stand", () => {

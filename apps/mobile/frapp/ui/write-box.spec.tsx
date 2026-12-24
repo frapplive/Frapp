@@ -17,6 +17,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 import { size } from "../theme";
 import { FrappUi } from "./provider";
 import { WriteBox } from "./write-box";
+import { flatStyle } from "@/test/flat-style";
 
 let tree: ReactTestRenderer | undefined;
 afterEach(() => {
@@ -24,13 +25,6 @@ afterEach(() => {
   tree = undefined;
   window.fontScale = 1;
 });
-
-const flat = (style: unknown): Record<string, unknown> =>
-  Array.isArray(style)
-    ? Object.assign({}, ...style.map(flat))
-    : style && typeof style === "object"
-      ? (style as Record<string, unknown>)
-      : {};
 
 function tallest(layout: "row" | "tall") {
   act(() => {
@@ -53,7 +47,7 @@ function tallest(layout: "row" | "tall") {
       typeof node.type === "string" &&
       node.props.accessibilityLabel === "Add a note",
   )[0]!;
-  return flat(field.props.style).maxHeight;
+  return flatStyle(field.props.style).maxHeight;
 }
 
 // The box's tallest was a fixed height, so at the phone's largest text

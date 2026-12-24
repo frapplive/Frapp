@@ -1,4 +1,4 @@
-import { Keyboard, StyleSheet } from "react-native";
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -1490,10 +1490,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
         (node.type as unknown) === "Text" &&
         node.children.join("") === "Maya Kim",
     );
-    const style = Object.assign(
-      {},
-      ...[name!.props.style].flat(Infinity).filter(Boolean),
-    ) as Record<string, unknown>;
+    const style = flatStyle(name!.props.style) as Record<string, unknown>;
     expect(style.color).toBe("#f0739a");
   });
 
@@ -2450,14 +2447,14 @@ describe("the phone composer's mic, camera and two rows", () => {
     await draw({ draft: "A long note. ".repeat(40) });
     // Six lines stand 132 tall, so round ends would be a radius of 66 or more
     // and eat into the words; the corner stops at one line's.
-    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
+    const box = flatStyle(byId("composer-bar")[0]!.props.style);
     expect(box.borderRadius).toBeLessThanOrEqual(30);
   });
 
   it("clips the photo strip to the box's own edges and top corners (Paul, 2026-12-21)", async () => {
     await draw({ attach: attachOf({ photos: [photo("p1"), photo("p2")] }) });
-    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
-    const strip = StyleSheet.flatten(byId("composer-uploads")[0]!.props.style);
+    const box = flatStyle(byId("composer-bar")[0]!.props.style);
+    const strip = flatStyle(byId("composer-uploads")[0]!.props.style);
     expect(strip.overflow).toBe("hidden");
     // Out over the box's inset, so a photo is cut at the box's edge and
     // nowhere short of it or past it.
@@ -2474,8 +2471,8 @@ describe("the phone composer's mic, camera and two rows", () => {
       target: { kind: "reply", messageId: "m1", name: "Maya", text: "Rides?" },
     });
     expect(byId("composer-quote")).toHaveLength(1);
-    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
-    const strip = StyleSheet.flatten(byId("composer-uploads")[0]!.props.style);
+    const box = flatStyle(byId("composer-bar")[0]!.props.style);
+    const strip = flatStyle(byId("composer-uploads")[0]!.props.style);
     expect(strip.marginHorizontal).toBe(-Number(box.paddingRight));
     expect(strip.marginTop ?? 0).toBe(0);
     expect(strip.borderTopLeftRadius ?? 0).toBe(0);

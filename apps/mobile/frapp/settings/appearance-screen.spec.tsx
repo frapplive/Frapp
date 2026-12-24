@@ -5,7 +5,7 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StyleSheet, Text } from "react-native";
+import { Text } from "react-native";
 
 const state = vi.hoisted(() => ({
   /** What the account holds; undefined until the settings read answers. */
@@ -55,6 +55,7 @@ import { radius, shapeSets } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
 import { AppearanceScreen } from "@/frapp/settings/appearance-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { flatStyle } from "@/test/flat-style";
 
 const NAMES = {
   soft: "Comfortable, The most room",
@@ -161,7 +162,7 @@ describe("the phone's Appearance screen", () => {
           node.props.testID === `shape-preview-${set}`,
       );
       const { size } = shapeSets[set];
-      const style = StyleSheet.flatten(preview.props.style);
+      const style = flatStyle(preview.props.style);
       expect(style).toMatchObject({
         borderRadius: radius.pane,
         padding: size.screenInset,
@@ -169,12 +170,8 @@ describe("the phone's Appearance screen", () => {
       });
       widths.add(style.width);
       const [button, field] = preview.children as ReactTestInstance[];
-      expect(StyleSheet.flatten(button!.props.style).borderRadius).toBe(
-        radius.button,
-      );
-      expect(StyleSheet.flatten(field!.props.style).borderRadius).toBe(
-        radius.field,
-      );
+      expect(flatStyle(button!.props.style).borderRadius).toBe(radius.button);
+      expect(flatStyle(field!.props.style).borderRadius).toBe(radius.field);
     }
     // One width, so the three names start on one edge.
     expect(widths.size).toBe(1);

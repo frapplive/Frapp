@@ -203,6 +203,7 @@ import { color } from "@/frapp/theme";
 import { roleBand } from "@repo/theme/role-tint";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 const ROLES = ["r1", "r2", "r3", "r4", "r5"].map((id, index) => ({
   id,
@@ -991,8 +992,7 @@ describe("a member's profile sheet (Paul, 2026-12-17)", () => {
     expect(shown).not.toContain("Role 4");
     expect(labels()).toContain(WORDS.moreRoles(2));
     const band = tree!.root.find((node) => node.props.testID === "member-band");
-    const style = [band.props.style].flat(Infinity).filter(Boolean);
-    expect(Object.assign({}, ...style).backgroundColor).toBe(
+    expect(flatStyle(band.props.style).backgroundColor).toBe(
       roleBand("#E5484D", color.raised),
     );
   });

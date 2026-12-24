@@ -95,6 +95,7 @@ vi.mock("./chat-hint-line", async () => {
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
+import { flatStyle } from "@/test/flat-style";
 
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
@@ -165,10 +166,7 @@ function styleOf(tree: ReactTestRenderer, words: string) {
       candidate.children[0] === words,
   );
   if (!node) throw new Error(`nothing draws "${words}"`);
-  return Object.assign(
-    {},
-    ...[node.props.style].flat(Infinity).filter(Boolean),
-  ) as Record<string, unknown>;
+  return flatStyle(node.props.style) as Record<string, unknown>;
 }
 
 /**
@@ -352,9 +350,7 @@ describe("a message on the phone, in the new look", () => {
     const semibold = drawn.root.findAll(
       (node) =>
         (node.type as unknown) === "Text" &&
-        [node.props.style]
-          .flat(Infinity)
-          .some((style) => style?.fontFamily === font.semibold),
+        flatStyle(node.props.style).fontFamily === font.semibold,
     );
     // The sender's name is the only semibold on the row.
     expect(semibold).toHaveLength(1);
@@ -814,13 +810,8 @@ describe("a message on the phone, in the new look", () => {
         reminder_count: 0,
       };
       const fillOf = (drawn: ReactTestRenderer) =>
-        Object.assign(
-          {},
-          ...[
-            drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
-          ]
-            .flat(Infinity)
-            .filter(Boolean),
+        flatStyle(
+          drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
         ).backgroundColor;
       const token = `please ${taskMentionToken(TASK_ID)}`;
       expect(fillOf(draw(message(token)))).toBe(color.fillActive);
@@ -902,17 +893,11 @@ describe("a message on the phone, in the new look", () => {
 
   describe("in each density", () => {
     const rowStyle = (drawn: ReactTestRenderer) =>
-      Object.assign(
-        {},
-        ...[drawn.root.findAllByProps({ accessible: true })[0]!.props.style]
-          .flat(Infinity)
-          .filter(Boolean),
+      flatStyle(
+        drawn.root.findAllByProps({ accessible: true })[0]!.props.style,
       ) as Record<string, unknown>;
     const styleOfNode = (node: { props: { style?: unknown } }) =>
-      Object.assign(
-        {},
-        ...[node.props.style].flat(Infinity).filter(Boolean),
-      ) as Record<string, unknown>;
+      flatStyle(node.props.style) as Record<string, unknown>;
     const bubble = (drawn: ReactTestRenderer, testID: string) =>
       drawn.root.findAll(
         (node) =>
@@ -1795,10 +1780,10 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         if (state.shows.name) {
           expect(drawnText(name[0]!)).toBe(state.shows.name);
           // Their role's colour, and their small face beside it.
-          const nameStyle = Object.assign(
-            {},
-            ...[name[0]!.props.style].flat(Infinity).filter(Boolean),
-          ) as Record<string, unknown>;
+          const nameStyle = flatStyle(name[0]!.props.style) as Record<
+            string,
+            unknown
+          >;
           expect(nameStyle.color).toBe(state.quote.author?.roleColor);
         } else {
           expect(name).toHaveLength(0);
@@ -1811,10 +1796,7 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         ).toHaveLength(state.shows.name ? 1 : 0);
         const [words] = byTestId("quote-words");
         expect(drawnText(words!)).toBe(state.shows.text);
-        const style = Object.assign(
-          {},
-          ...[words!.props.style].flat(Infinity).filter(Boolean),
-        ) as Record<string, unknown>;
+        const style = flatStyle(words!.props.style) as Record<string, unknown>;
         expect(style.fontFamily === italicFont.regular).toBe(state.quiet);
         const [press] = byTestId("reply-quote-words");
         expect(press!.props.disabled).toBe(!state.opens);

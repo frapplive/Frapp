@@ -49,6 +49,7 @@ import {
   type BackgroundChannel,
 } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
+import { flatStyle } from "@/test/flat-style";
 
 function Behind({ channel }: { channel: BackgroundChannel }) {
   return <ChatBackground background={useConversationBackground(channel)} />;
@@ -78,9 +79,6 @@ const byId = (tree: ReactTestRenderer, id: string) =>
   tree.root.findAll(
     (node) => typeof node.type === "string" && node.props.testID === id,
   );
-
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 
 /**
  * The phone's new chat keeps today's backgrounds behind its messages
@@ -191,7 +189,9 @@ describe("ChatBackground in the new chat", () => {
       uri: "https://example.test/house.jpg",
     });
     expect(image.props.blurRadius).toBe(CHAT_BACKGROUND_PHOTO_BLUR_PX);
-    const scrim = flat(byId(tree, "chat-background-scrim")[0]!.props.style);
+    const scrim = flatStyle(
+      byId(tree, "chat-background-scrim")[0]!.props.style,
+    );
     expect(scrim.backgroundColor).toBe(color.ground);
     expect(scrim.opacity).toBe(CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA);
   });

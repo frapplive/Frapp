@@ -9,9 +9,7 @@ vi.mock("@/frapp/face-paint", () => ({
 import { color } from "@/frapp/theme";
 import { TimeRow } from "@/frapp/ui/day-list";
 import { FrappUi } from "@/frapp/ui/provider";
-
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+import { flatStyle } from "@/test/flat-style";
 
 async function draw(outline: "live" | "soon" | null) {
   let tree: ReactTestRenderer | undefined;
@@ -36,11 +34,11 @@ async function draw(outline: "live" | "soon" | null) {
   const row = tree!.root.findAll(
     (node) =>
       typeof node.type === "string" &&
-      flat(node.props.style).minHeight !== undefined,
+      flatStyle(node.props.style).minHeight !== undefined,
   )[0]!;
   return {
     label: press.props.accessibilityLabel,
-    style: flat(row.props.style),
+    style: flatStyle(row.props.style),
   };
 }
 

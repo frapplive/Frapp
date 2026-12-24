@@ -13,6 +13,7 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 import { BackRow } from "./back-row";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * #3022. The row the board draws above the title on s07 and s10–s16. On a
@@ -102,7 +103,7 @@ describe("BackRow in (auth)", () => {
     expect(row.props.disabled).toBe(true);
     expect(row.props.accessibilityState).toEqual({ disabled: true });
     const capsule = tree.root.findByType(GlassSurface);
-    expect(Object.assign({}, ...[capsule.props.style].flat(Infinity))).toEqual(
+    expect(flatStyle(capsule.props.style)).toEqual(
       expect.objectContaining({ opacity: 0.5 }),
     );
   });

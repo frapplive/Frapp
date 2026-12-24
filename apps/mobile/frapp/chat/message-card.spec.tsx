@@ -142,11 +142,11 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { color, eventTypeColor, opacity } from "@/frapp/theme";
-import { StyleSheet } from "react-native";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
+import { flatStyle } from "@/test/flat-style";
 
 const VIEWER = "viewer-1";
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -572,9 +572,7 @@ describe("the poll card", () => {
     );
     expect(marks).toHaveLength(3);
     for (const mark of marks) {
-      expect(StyleSheet.flatten(mark.props.style).opacity).toBe(
-        opacity.disabled,
-      );
+      expect(flatStyle(mark.props.style).opacity).toBe(opacity.disabled);
     }
   });
 

@@ -140,6 +140,7 @@ import { color } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 const listing = {
   org_archetype: "ifc",
@@ -452,13 +453,7 @@ describe("a council's Chapters on the phone", () => {
         node.props.accessibilityElementsHidden === true &&
         node.findAll((each) => each.props.children === "ΣΧ").length > 0,
     );
-    const fill = [tile.props.style]
-      .flat(Infinity)
-      .reduce(
-        (out: Record<string, unknown>, each) => ({ ...out, ...(each ?? {}) }),
-        {},
-      );
-    expect(fill.backgroundColor).toBe(color.fillActive);
+    expect(flatStyle(tile.props.style).backgroundColor).toBe(color.fillActive);
   });
 
   it("opens Invite delegates over the screen, from its header's menu", async () => {

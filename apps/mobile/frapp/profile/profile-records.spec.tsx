@@ -149,6 +149,7 @@ import { color } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Toaster } from "@/frapp/ui/toast";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 let tree: ReactTestRenderer | undefined;
 const draw = async (node: React.ReactNode) => {
@@ -211,13 +212,7 @@ const menuInk = (label: string) => {
     (node) =>
       (node.type as unknown) === "Text" && node.props.children === label,
   );
-  const styles = [word.props.style].flat(Infinity) as ({
-    color?: string;
-  } | null)[];
-  return styles.reduce<string | undefined>(
-    (ink, each) => each?.color ?? ink,
-    undefined,
-  );
+  return flatStyle(word.props.style).color as string | undefined;
 };
 const field = (label: string) =>
   tree!.root.find(

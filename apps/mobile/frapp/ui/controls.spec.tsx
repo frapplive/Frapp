@@ -27,12 +27,11 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { drawnSymbol } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 const drawnStyle = (node: { props: { style?: unknown } }) => {
   const style = node.props.style;
-  return flat(
+  return flatStyle(
     typeof style === "function"
       ? (style as (state: { pressed: boolean }) => unknown)({ pressed: false })
       : style,
@@ -126,7 +125,7 @@ describe("what a press feels like", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(menu.props.style)).toMatchObject({ left: 120, top: 300 });
+    expect(flatStyle(menu.props.style)).toMatchObject({ left: 120, top: 300 });
   });
 
   it("opens the same menu somewhere else for a press somewhere else", async () => {
@@ -148,7 +147,7 @@ describe("what a press feels like", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(menu.props.style)).toMatchObject({ left: 40, top: 500 });
+    expect(flatStyle(menu.props.style)).toMatchObject({ left: 40, top: 500 });
   });
 });
 
@@ -205,7 +204,7 @@ describe("a quiet button held back", () => {
     const ink = tree!.root
       .findAllByType(Text)
       .find((node) => [node.props.children].flat().join("") === "Resend")!;
-    expect(flat(ink.props.style).color).toBe(color.textFaint);
+    expect(flatStyle(ink.props.style).color).toBe(color.textFaint);
     // It keeps the quiet fill (#8315): only its faint words set it apart.
     expect(drawnStyle(pressable("Resend")).backgroundColor).toBe(
       color.fillControl,
@@ -363,7 +362,7 @@ describe("the menu", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
+    expect(flatStyle(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
   });
 
   // The dots' menu covered the dots and the page's title (#6563).
@@ -393,7 +392,7 @@ describe("the menu", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(drawn.props.style)).toMatchObject({ top: 112 });
+    expect(flatStyle(drawn.props.style)).toMatchObject({ top: 112 });
   });
 
   it("stands on the point when it opens above, still inside the window", () => {
@@ -472,14 +471,14 @@ describe("the tab bar", () => {
       pressable(label)
         .findAllByType(Text)
         .find((t) => t.props.children === label)!;
-    expect(flat(word("Calendar").props.style).color).toBe("#666666");
-    expect(flat(word("Chat").props.style).color).toBe(color.textMuted);
+    expect(flatStyle(word("Calendar").props.style).color).toBe("#666666");
+    expect(flatStyle(word("Chat").props.style).color).toBe(color.textMuted);
     const glyph = (label: string) => drawnSymbol(pressable(label));
     expect(glyph("Calendar").color).toBe("#666666");
     expect(glyph("Chat").color).toBe(color.textMuted);
     // The lens fills its slot an even step inside the bar.
     const bar = pressable("Calendar").parent!;
-    expect(flat(bar.props.style)).toMatchObject({
+    expect(flatStyle(bar.props.style)).toMatchObject({
       paddingHorizontal: space[1],
     });
     expect(pressable("Chat").props.accessibilityState).toEqual({
@@ -492,7 +491,7 @@ describe("the tab bar", () => {
     const word = pressable("Chat")
       .findAllByType(Text)
       .find((t) => t.props.children === "Chat")!;
-    expect(flat(word.props.style).color).toBe(accent.text);
+    expect(flatStyle(word.props.style).color).toBe(accent.text);
   });
 
   it("wears a tab's count, says it, and draws nothing at zero", async () => {
@@ -533,13 +532,13 @@ describe("the tab bar", () => {
     let corner = tree!.root.find(
       (node) => node.props.testID === "unread-count",
     );
-    while (flat(corner.props.style)?.position !== "absolute") {
+    while (flatStyle(corner.props.style)?.position !== "absolute") {
       corner = corner.parent!;
     }
     let holder = corner.parent!;
-    while (!flat(holder.props.style)?.width) holder = holder.parent!;
-    const box = flat(holder.props.style);
-    const place = flat(corner.props.style);
+    while (!flatStyle(holder.props.style)?.width) holder = holder.parent!;
+    const box = flatStyle(holder.props.style);
+    const place = flatStyle(corner.props.style);
     expect(box).toMatchObject({
       width: size.iconLarge,
       height: size.iconLarge,
@@ -614,7 +613,7 @@ describe("closing a form with changes not saved", () => {
     // Discard is the destructive answer: outlined like Keep editing, its
     // words in the destructive tone (R9bPhones).
     const ink = (label: string) =>
-      flat(pressable(label).findByType(Text).props.style).color;
+      flatStyle(pressable(label).findByType(Text).props.style).color;
     expect(ink(copy.discard)).toBe(color.bad);
     expect(ink(copy.keep)).toBe(color.text);
 

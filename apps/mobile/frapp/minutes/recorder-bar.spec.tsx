@@ -13,6 +13,7 @@ import { drawnSymbols } from "@/test/symbols";
 import { color, size } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { NoteComposer, RecorderBar } from "./recorder-bar";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The recorder as the bar at the foot of a meeting's page, and the note box
@@ -82,18 +83,12 @@ const press = (label: string) =>
       )[0]!
       .props.onPress({ nativeEvent: {} }),
   );
-const flat = (style: unknown): Record<string, unknown> =>
-  Array.isArray(style)
-    ? Object.assign({}, ...style.map(flat))
-    : style && typeof style === "object"
-      ? (style as Record<string, unknown>)
-      : {};
 /** The bar's edge in the warning colour: something is wrong. */
 const warned = () =>
   tree!.root.findAll(
     (node) =>
       typeof node.type === "string" &&
-      flat(node.props.style).borderColor === color.warnEdge,
+      flatStyle(node.props.style).borderColor === color.warnEdge,
   ).length > 0;
 const held = () =>
   tree!.root.findAll(
@@ -264,7 +259,7 @@ describe("the note box over the keyboard", () => {
     // The whole notes' limit, not an agenda item's 200 characters.
     expect(box().props.maxLength).toBe(MEETING_NOTES_MAX_LENGTH);
     // It grows with its words up to the tall field's tallest, then scrolls.
-    expect(flat(box().props.style).maxHeight).toBe(size.fieldAreaTall);
+    expect(flatStyle(box().props.style).maxHeight).toBe(size.fieldAreaTall);
   });
 
   it("saves with the arrow, which is grey and still while the box is empty, and stays open for the next note", () => {

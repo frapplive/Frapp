@@ -17,6 +17,7 @@ import { color, radius, sendCorner, size, text } from "../theme";
 import { FrappUi } from "../ui/provider";
 import type { AskAttachments } from "./ask-attach";
 import { AskField } from "./ask-field";
+import { flatStyle } from "@/test/flat-style";
 
 /** A field with nothing attached. */
 const NO_ATTACHMENTS: AskAttachments = {
@@ -47,13 +48,6 @@ afterEach(() => {
   tree = undefined;
 });
 
-const flat = (style: unknown): Record<string, unknown> =>
-  Array.isArray(style)
-    ? Object.assign({}, ...style.map(flat))
-    : style && typeof style === "object"
-      ? (style as Record<string, unknown>)
-      : {};
-
 // #7560: Ask's one-row box grows with its words as the composer does, so it
 // keeps one line's pill but stops its corner there instead of stretching into
 // a capsule.
@@ -77,11 +71,11 @@ describe("Ask's field on the phone", () => {
     const boxes = tree!.root.findAll(
       (node) =>
         typeof node.type === "string" &&
-        flat(node.props.style).minHeight === size.composer &&
-        flat(node.props.style).flexDirection === "row",
+        flatStyle(node.props.style).minHeight === size.composer &&
+        flatStyle(node.props.style).flexDirection === "row",
     );
     expect(boxes).toHaveLength(1);
-    expect(flat(boxes[0]!.props.style).borderRadius).toBe(radius.composer);
+    expect(flatStyle(boxes[0]!.props.style).borderRadius).toBe(radius.composer);
     // Its own corner, not a search field's (squared to the control corner in #7573).
     expect(radius.composer).not.toBe(radius.field);
   });
@@ -110,7 +104,7 @@ describe("Ask's field on the phone", () => {
     );
     const style: unknown = send!.props.style;
     expect(
-      flat(typeof style === "function" ? style({ pressed: false }) : style)
+      flatStyle(typeof style === "function" ? style({ pressed: false }) : style)
         .borderRadius,
     ).toBe(sendCorner(size.control));
   });
@@ -139,16 +133,16 @@ describe("Ask's field on the phone", () => {
         node.props.children === ASK_COPY.disclaimer,
     );
     expect(lines).toHaveLength(1);
-    const style = flat(lines[0]!.props.style);
+    const style = flatStyle(lines[0]!.props.style);
     expect(style.color).toBe(color.textMuted);
     expect(style.textAlign).toBe("center");
     expect(style.fontSize).toBe(text("meta").fontSize);
     const box = tree!.root.findAll(
       (node) =>
         typeof node.type === "string" &&
-        flat(node.props.style).borderColor === color.clear &&
-        flat(node.props.style).backgroundColor === color.fillControl &&
-        flat(node.props.style).borderWidth === 1,
+        flatStyle(node.props.style).borderColor === color.clear &&
+        flatStyle(node.props.style).backgroundColor === color.fillControl &&
+        flatStyle(node.props.style).borderWidth === 1,
     );
     expect(box).toHaveLength(1);
     expect(
