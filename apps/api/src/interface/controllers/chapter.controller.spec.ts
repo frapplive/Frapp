@@ -242,6 +242,7 @@ describe('ChapterController', () => {
         ...expectedChapter,
         chat_only: false,
         chat_only_since: null,
+        chat_only_until: null,
         failedContrastChecks: [],
       });
     });

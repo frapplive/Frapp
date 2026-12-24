@@ -773,4 +773,134 @@ describe('StripeBillingService', () => {
       );
     });
   });
+
+  describe('canceling, half off and summer off (#8877)', () => {
+    const live = { id: 'sub_1', status: 'active' };
+    const update = jest.fn();
+    const cancel = jest.fn();
+    const coupons = { retrieve: jest.fn(), create: jest.fn() };
+    const expand = ['customer'];
+    const june = new Date('2028-06-01T10:00:00.000Z');
+    const august = new Date('2028-08-01T10:00:00.000Z');
+
+    beforeEach(() => {
+      stripeMock.subscriptions = { update, cancel } as any;
+      stripeMock.coupons = coupons as any;
+    });
+
+    it.each([
+      [
+        'at the end of what is paid',
+        'period_end' as const,
+        { cancel_at_period_end: true },
+      ],
+      [
+        'on the day a summer off moved',
+        { paidThrough: june },
+        {
+          cancel_at_period_end: true,
+          trial_end: june.getTime() / 1000,
+          proration_behavior: 'none',
+          metadata: { summer_off_from: '' },
+        },
+      ],
+    ])('cancels %s', async (_name, at, sent) => {
+      await service.cancelSubscription(live, { at, reason: 'not_using' });
+      expect(update).toHaveBeenCalledWith('sub_1', {
+        ...sent,
+        cancellation_details: { feedback: 'unused' },
+        expand,
+      });
+    });
+
+    it('cancels at once', async () => {
+      await service.cancelSubscription(live, { at: 'now' });
+      expect(cancel).toHaveBeenCalledWith('sub_1', { expand });
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('takes back either kind of cancel', async () => {
+      await service.keepSubscription({ ...live, cancel_at_period_end: true });
+      await service.keepSubscription({ ...live, cancel_at: 1 });
+      expect(update.mock.calls).toEqual([
+        ['sub_1', { cancel_at_period_end: false, expand }],
+        ['sub_1', { cancel_at: '', expand }],
+      ]);
+    });
+
+    it('charges nothing over a summer off, and no part of a month', async () => {
+      await service.setSummerOff(live, { from: june, until: august });
+      await service.setSummerOff(live, { giveUp: 'now' });
+      expect(update.mock.calls).toEqual([
+        [
+          'sub_1',
+          {
+            trial_end: august.getTime() / 1000,
+            proration_behavior: 'none',
+            metadata: { summer_off_from: june.getTime() / 1000 },
+            expand,
+          },
+        ],
+        [
+          'sub_1',
+          {
+            trial_end: 'now',
+            proration_behavior: 'none',
+            metadata: { summer_off_from: '' },
+            payment_behavior: 'error_if_incomplete',
+            expand,
+          },
+        ],
+      ]);
+    });
+
+    it('says so when the card is declined on coming back', async () => {
+      update.mockRejectedValueOnce(
+        new Stripe.errors.StripeCardError({
+          type: 'card_error',
+          message: 'Your card was declined.',
+        }),
+      );
+      await expect(
+        service.setSummerOff(live, { giveUp: 'now' }),
+      ).rejects.toThrow('The card was declined.');
+    });
+
+    it('keeps a discount somebody gave the chapter in Stripe', async () => {
+      await service.takeHalfOff({ ...live, discounts: ['di_1'] });
+      expect(update).toHaveBeenLastCalledWith(
+        'sub_1',
+        expect.objectContaining({
+          discounts: [{ discount: 'di_1' }, { coupon: 'frapp_half_off_month' }],
+        }),
+      );
+    });
+
+    it('makes the half off coupon the first time it is taken', async () => {
+      coupons.retrieve.mockRejectedValueOnce(
+        stripeInvalidRequestError('resource_missing'),
+      );
+      await service.takeHalfOff(live);
+      await service.takeHalfOff(live);
+      expect(coupons.create).toHaveBeenCalledTimes(1);
+      expect(coupons.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount_off: 1950, duration: 'once' }),
+        expect.anything(),
+      );
+      expect(update).toHaveBeenLastCalledWith('sub_1', {
+        discounts: [{ coupon: 'frapp_half_off_month' }],
+        metadata: { half_off_at: expect.any(Number) },
+        expand,
+      });
+    });
+
+    it('voids what an ended plan still owes', async () => {
+      stripeMock.invoices = {
+        list: jest.fn().mockResolvedValue({ data: [{ id: 'in_1' }] }),
+        voidInvoice: jest.fn(),
+      } as any;
+      await service.voidOpenBills('sub_1');
+      expect(stripeMock.invoices.voidInvoice).toHaveBeenCalledWith('in_1');
+    });
+  });
 });
