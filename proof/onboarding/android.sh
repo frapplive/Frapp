@@ -10,9 +10,11 @@ a shell settings put global hide_error_dialogs 1
 a shell am force-stop com.google.android.apps.nexuslauncher
 T=240 a install -r -g "$APK"
 sleep 30
-for walk in member new invite; do
+( while sleep 1; do echo "$(date +%T) $(timeout 5 adb shell dumpsys input_method </dev/null 2>/dev/null | grep -oE "mInputShown=[a-z]+|mServedView=[A-Za-z.]+" | sort -u | tr "\n" " ")"; done ) >"$PWD/ime.txt" 2>&1 & ime=$!
+for walk in ${WALKS:-member new invite}; do
+  a logcat -c; json="$here/$walk.json"; case "$walk" in stall) json="$here/chat.json";; letgo) json="$here/new.json";; esac
   out="$PWD/out-android-$walk"; mkdir -p "$out/shots"
-  node "$here/replay.mjs" "$here/$walk.json" >"$out/replay.log" 2>&1 </dev/null & replay=$!
+  node "$here/replay.mjs" "$json" >"$out/replay.log" 2>&1 </dev/null & replay=$!
   # A recording stops at three minutes, so the walk is filmed in parts.
   ( for n in $(seq 1 16); do timeout 185 adb shell screenrecord --time-limit 170 "/sdcard/$walk$n.mp4" </dev/null; done ) & rec=$!
   timeout 2700 maestro test "$here/$walk.yaml" --test-output-dir "$out/shots" --debug-output "$out/debug" </dev/null 2>&1 | tail -90
@@ -22,7 +24,9 @@ for walk in member new invite; do
   "$(node -p 'require("ffmpeg-static")')" -loglevel error -y -f concat -safe 0 -i "$out/parts.txt" -c copy "$out/v.mp4"
   kill $replay 2>/dev/null; wait $replay 2>/dev/null
   echo "== android $walk: $code"; grep " 404 " "$out/replay.log" | cut -d' ' -f2- | sort | uniq -c | sort -rn | head -20
+  echo "-- what the app said"; a logcat -d -v time -s ReactNativeJS | grep FILM | tail -120
   rm -rf "$out/debug"
 done
+kill "$ime" 2>/dev/null; echo "-- the keyboard, by the second"; uniq -f1 "$PWD/ime.txt" | tail -150
 killall -9 crashpad_handler 2>/dev/null
 exit "$bad"

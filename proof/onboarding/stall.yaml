@@ -1,0 +1,50 @@
+# Throwaway, never merged: the app stops for three seconds as the keyboard opens, then a letter is typed. Shot, not asserted: without the fix the box is gone.
+appId: live.frapp.mobile
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Continue with email"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn: "Continue with email"
+- extendedWaitUntil:
+    visible: "What's your email\\?"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 60-email-after-the-stall
+- inputText: "r"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 61-email-one-letter
+- inputText: "usty.film@example.com"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 62-email-typed
+- runFlow: next-key.yaml
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 63-code
+- inputText: "222222"
+- extendedWaitUntil:
+    visible: "Message # general"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 64-chat
+- tapOn: "Message # general"
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: 65-chat-after-the-stall
+- inputText: "h"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 66-chat-one-letter
+- inputText: "ello"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 67-chat-typed
