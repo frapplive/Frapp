@@ -1,8 +1,8 @@
-import { useContext, useEffect, useState, useSyncExternalStore } from "react";
-import { NavigationContext } from "expo-router/react-navigation";
+import { useSyncExternalStore } from "react";
 import { currentAsk, hostAsks, settleAsk } from "@/lib/ask";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
+import { useInFront } from "./in-front";
 
 /**
  * Draws Frapp's questions (`appAlert`, `ask` in `lib/ask.ts`) in the app's
@@ -24,7 +24,7 @@ export function AskHost() {
   // pushed over the new look (a chat opened from a push before the flip)
   // covers it, so it stops hosting and that screen's questions stay where
   // its member can see them.
-  const inView = useInView();
+  const inView = useInFront();
   const asked = useSyncExternalStore(
     inView ? hostAsks : notHosting,
     currentAsk,
@@ -72,29 +72,3 @@ export function AskHost() {
 }
 
 const notHosting = () => () => {};
-
-/**
- * Whether the screen this host sits in is the one in view. Outside a
- * navigator (a test, a provider drawn on its own) it always is.
- */
-function useInView(): boolean {
-  const context = useContext(NavigationContext);
-  // A screen's stand-in that can't say (a spec's bare object) counts as
-  // in view, as no navigator does.
-  const navigation =
-    typeof context?.isFocused === "function" &&
-    typeof context.addListener === "function"
-      ? context
-      : null;
-  const [focused, setFocused] = useState(() => navigation?.isFocused() ?? true);
-  useEffect(() => {
-    if (!navigation) return;
-    const shown = navigation.addListener("focus", () => setFocused(true));
-    const covered = navigation.addListener("blur", () => setFocused(false));
-    return () => {
-      shown();
-      covered();
-    };
-  }, [navigation]);
-  return focused;
-}
