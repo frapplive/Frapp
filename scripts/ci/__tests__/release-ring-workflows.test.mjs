@@ -30,6 +30,15 @@ describe("_move-ring.yml", () => {
   });
 });
 
+// The plan compares with it (#8990). A Promote stops when it isn't there; a rollback has to go on.
+it("_plan-move.yml installs oasdiff before it plans, and a failed install doesn't hold up a rollback", () => {
+  const steps = workflowSteps(path("_plan-move.yml"));
+  const at = (pattern) => steps.findIndex((step) => pattern.test(step.body));
+  const install = at(/run: bash scripts\/install-oasdiff\.sh/);
+  assert.ok(install !== -1 && install < at(/run: node scripts\/ci\/plan-release-move\.mjs/));
+  assert.match(steps[install].body, /continue-on-error: true/);
+});
+
 describe("promote.yml", () => {
   it("plans again after the approval, and moves what that plan says", () => {
     assert.equal(job("promote.yml", "confirm").keys.get("needs"), "[plan, approve]");

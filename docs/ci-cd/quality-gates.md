@@ -119,6 +119,8 @@ Install the pinned binary first: `bash scripts/install-oasdiff.sh`.
 - `npm run check:api-breaking:shipped` compares with every build in `apps/mobile/store/shipped-builds.json`, with the release stable runs and with the one Roll back would put it on (`stable/v*` tags), and blocks. An installed phone app keeps the calls it was built with, and stable's web app keeps them until the next Promote. A waiver goes in `apps/mobile/store/api-breaking-ignore.txt`, by the rules in [the store README](../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
 - `npm run check:api-breaking -- --base origin/main` compares with the pull request's base, and only reports.
 
+The first can't see a route that goes before stable has a release that calls it. So Promote and Roll back make the same comparison for the release they would give out, with the live API and with `main` (`scripts/ci/plan-release-move.mjs`). Promote stops on a break; Roll back only says so. The `[stable]` waivers on `main` count there too.
+
 If you call `oasdiff breaking` yourself, pass `--fail-on ERR`. Without it, it exits 0 on a break.
 
 ## nestjs-typed — the response-schema rule

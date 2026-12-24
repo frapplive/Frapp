@@ -44,6 +44,7 @@ The first line that fits decides:
 - **Every merge ships to beta.** Deploy production puts the new API live for everyone, watches it for ten minutes, and only then gives the build to beta: the web app, the phones' update and the desktop app's beta channel. Stable's apps don't move. The deploy is tagged `vX.Y.Z`.
 - **Promote** is the owner's click that gives stable what beta runs now, or an earlier release beta has had. It moves the web app, the landing site, the phones and the desktop app, builds nothing, and tags the release `stable/vX.Y.Z`. Its summary says what stable gets, and beta's new errors, before the owner approves.
 - Stable never gets a build that beta hasn't run, or one that was rolled back.
+- Stable never gets a build whose apps call something the API has dropped or changed since, on production now or on `main` for the next deploy (#8990). Promote then moves nothing, lists the calls, and names the newest release beta has run without one, or says there is none.
 - **One API serves both rings.** So a change to the API must keep working for the app stable members have, on the web as well as the phone. `check:api-breaking:shipped` compares each change with the release stable runs and the one it would go back to, and blocks one that would break them.
 - The desktop app is a window on the web app, so its ring is the web app's. Its own shell has a beta channel, which a member turns on in the app's menu.
 
@@ -59,6 +60,7 @@ The first line that fits decides:
 
 - It goes to the release before the one running, or to an older one named in `to`. Run twice, it goes back twice. A release that was taken back is never picked again by itself.
 - When the API doesn't answer, nothing can say what it runs, so `api` needs a release in `to`.
+- When the apps it goes back to call something the API has dropped or changed since, the run lists the calls before the owner approves, and names a release without one if there is any. It never refuses for that, because what it goes back from may be worse.
 - A run that stopped half way is finished by running it again with the same release in `to`.
 - `api` also takes a newer release in `to`, to undo going back too far.
 - The next merge would deploy over an `api` or `beta` rollback. So would a deploy already running. The run moves everything first, then fails until `PRODUCTION_AUTO_DEPLOY` is `off` and no deploy is running.

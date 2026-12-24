@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { baselinesFor, checkShipped, registryAtRef, runOasdiff, waiverLines } from "../../check-api-breaking-changes.mjs";
+import { baselinesFor, checkShipped, contractBreaks, registryAtRef, runOasdiff, waiverLines } from "../../check-api-breaking-changes.mjs";
 import { compareRegistries, findRepeatedKeys, parseRegistry } from "../lib/shipped-builds-registry.mjs";
 import { workflowSteps } from "./helpers/workflow-yaml.mjs";
 
@@ -421,6 +421,46 @@ test("runOasdiff reads exit 0 as clean, 1 as breaking, anything else as an error
   assert.equal(failed.status, "error");
   assert.match(failed.output, /exit status: 102/);
   assert.match(failed.output, /oasdiff says no/);
+});
+
+// ── contractBreaks: a release Promote or Roll back would give out (#8990) ──
+
+const change = (operation, route, text, level = 3) => ({ id: "x", text, level, operation, path: route, section: "paths" });
+
+/** contractBreaks between two commits whose contracts are their own names, with what oasdiff was asked. */
+function breaksBetween(result, waivers = "") {
+  const asked = [];
+  const breaks = contractBreaks({
+    specAt: (ref) => `the contract at ${ref}`,
+    from: SHA_A,
+    to: "origin/main",
+    waivers,
+    bin: "/bin/oasdiff",
+    oasdiff: ({ basePath, headPath, ignorePath, format }) => {
+      asked.push({ base: readFileSync(basePath, "utf8"), head: readFileSync(headPath, "utf8"), waived: ignorePath && readFileSync(ignorePath, "utf8"), format });
+      return result;
+    },
+  });
+  return { breaks, asked };
+}
+
+test("contractBreaks names each break as the line that would waive it, and leaves warnings out", () => {
+  const output = JSON.stringify([change("POST", "/v1/a", "api path removed without deprecation"), change("GET", "/v1/b", "removed the optional property 'c'", 2)]);
+  const { breaks, asked } = breaksBetween({ status: "breaking", output });
+  assert.deepEqual(breaks, ["POST /v1/a api path removed without deprecation"]);
+  // The release is what the API is held to, never the other way round.
+  assert.deepEqual(asked, [{ base: `the contract at ${SHA_A}`, head: "the contract at origin/main", waived: undefined, format: "json" }]);
+});
+
+test("contractBreaks waives with the [stable] lines alone", () => {
+  const { breaks, asked } = breaksBetween({ status: "clean", output: "[]" }, "GET /v1/a api path removed without deprecation\n[stable] GET /v1/b api path removed without deprecation\n");
+  assert.deepEqual(breaks, []);
+  assert.equal(asked[0].waived, "GET /v1/b api path removed without deprecation\n");
+});
+
+test("contractBreaks throws when it can't compare", () => {
+  assert.throws(() => breaksBetween({ status: "error", output: "exit status: 102\nno such spec" }), /oasdiff failed to compare .* \(exit status: 102 no such spec\)/);
+  assert.throws(() => contractBreaks({ specAt: () => null, from: SHA_A, to: SHA_B, waivers: "" }), /Cannot read apps\/api\/openapi\.json at a{40}\./);
 });
 
 // ── The CI wiring ───────────────────────────────────────────────────────────
