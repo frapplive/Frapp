@@ -16,8 +16,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
+import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
-import { useMissingChannel } from "@repo/hooks/missing-channel";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size, space } from "../theme";
 import {
@@ -96,9 +96,12 @@ export function useScreenChannel(channelId: string) {
 }
 
 /**
- * Where the channel would be: the list loading, failing, or without it. A
- * list that lacks it is read again before anything is called gone
- * (`useMissingChannel`), and until that read answers, this waits.
+ * Where the channel would be: the list loading, failing, or without it.
+ *
+ * A list that lacks the channel may only be older than it (a conversation
+ * New message just started, #6989; a channel the member was just added to),
+ * so it is read again before anything is called gone, and until that read
+ * answers, or while it waits for a connection, this waits.
  */
 export function ChannelMissing({
   channels,
@@ -113,12 +116,9 @@ export function ChannelMissing({
    */
   channelId?: string;
 }) {
-  const loaded = channels.data !== undefined;
-  const missing = useMissingChannel(
-    loaded ? (channelId ?? "") : null,
-    channels,
-  );
-  if (loaded ? missing === "failed" : channels.isError) {
+  // Drawn only while the list lacks the channel, so it never holds it here.
+  const gone = useGoneAfterRecheck(channelId ?? "", channels, () => false);
+  if (channels.isError) {
     return (
       <InRoom style={styles.inset}>
         <ErrorCard
@@ -130,7 +130,7 @@ export function ChannelMissing({
       </InRoom>
     );
   }
-  return missing === "gone" ? (
+  return gone ? (
     <InRoom>
       <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
     </InRoom>

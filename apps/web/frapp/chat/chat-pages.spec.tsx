@@ -31,7 +31,8 @@ function chat(overrides: Partial<Input> = {}) {
     candidates: [GENERAL, RUSH],
     all: ALL,
     last: null,
-    missing: "gone",
+    gone: true,
+    failed: false,
     ...overrides,
   });
 }
@@ -110,16 +111,19 @@ describe("conversationState", () => {
 });
 
 describe("a named conversation the list doesn't hold", () => {
-  it.each([
-    ["asking", "checking"],
-    ["failed", "failed"],
-    ["gone", "gone"],
-  ] as const)("is what reading the list again settled: %s", (missing, kind) => {
-    expect(chat({ named: "new-dm", missing })).toEqual({ kind });
+  it("reads the list again before calling it gone, and says so when that fails", () => {
+    const named = "new-dm";
+    expect(chat({ named, gone: false })).toEqual({ kind: "checking" });
+    expect(chat({ named, gone: false, failed: true })).toEqual({
+      kind: "failed",
+    });
+    expect(chat({ named, gone: true })).toEqual({ kind: "gone" });
   });
 
   it("opens one the list does hold without reading it again", () => {
-    expect(chat({ named: GENERAL.id, missing: "asking" })).toMatchObject({
+    expect(
+      chat({ named: GENERAL.id, gone: false, failed: true }),
+    ).toMatchObject({
       kind: "open",
     });
   });

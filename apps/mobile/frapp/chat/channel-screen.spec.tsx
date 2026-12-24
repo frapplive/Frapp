@@ -63,8 +63,8 @@ const state = vi.hoisted(() => ({
   /** Draws the conversation again, as `useChatChannel`'s state would. */
   rerender: (() => undefined) as () => void,
   refetchChannels: vi.fn() as () => unknown,
-  /** How the list's last read went, and when it answered or failed. */
-  channelList: { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 },
+  /** The list's last read failed; the rows it held stay. */
+  channelsFailed: false,
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
@@ -165,8 +165,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/use-forward-destinations`, #7062).
   useChannels: () => ({
     data: state.channels,
-    ...state.channelList,
+    isError: state.channelsFailed,
     isFetching: false,
+    fetchStatus: "idle",
     refetch: state.refetchChannels,
   }),
   // Imported authors' own pictures (#1231): none here.
@@ -465,8 +466,9 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
-      ...state.channelList,
+      isError: state.channelsFailed,
       isFetching: false,
+      fetchStatus: "idle",
       refetch: state.refetchChannels,
     }),
     FrappClientProvider,
@@ -928,8 +930,8 @@ describe("a channel on the phone", () => {
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
-    state.refetchChannels = vi.fn();
-    state.channelList = { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 };
+    state.refetchChannels = vi.fn(async () => undefined);
+    state.channelsFailed = false;
     state.held = 0;
     state.blockList = {
       status: "ready",
@@ -3488,14 +3490,16 @@ describe("a channel on the phone", () => {
   });
 
   describe("a channel the list held lacks", () => {
+    let answer: () => void;
     /** The list's read ends, as the query would say it. */
     const listRead = async (
-      end: Partial<typeof state.channelList>,
-      channels: typeof state.channels = [],
+      channels: typeof state.channels,
+      failed = false,
     ) => {
       state.channels = channels;
-      state.channelList = { ...state.channelList, isError: false, ...end };
+      state.channelsFailed = failed;
       await act(async () => {
+        answer();
         tree!.update(
           <FrappUi>
             <ChannelScreen channelId="ch1" />
@@ -3504,6 +3508,9 @@ describe("a channel on the phone", () => {
       });
     };
     beforeEach(async () => {
+      state.refetchChannels = vi.fn(
+        () => new Promise<void>((resolve) => (answer = resolve)),
+      );
       state.channels = [];
       await draw();
       // The list held may only be older than the conversation.
@@ -3512,7 +3519,7 @@ describe("a channel on the phone", () => {
     });
 
     it("opens once the list read again has it, one just made say (#6989)", async () => {
-      await listRead({ dataUpdatedAt: 2 }, [
+      await listRead([
         { id: "ch1", name: "general", type: "TEXT", can_post: true },
       ]);
       expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
@@ -3520,12 +3527,12 @@ describe("a channel on the phone", () => {
     });
 
     it("is said to be gone once a list read again lacks it too", async () => {
-      await listRead({ dataUpdatedAt: 2 });
+      await listRead([]);
       expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
     });
 
     it("isn't when that read fails: it offers Try again (#8993)", async () => {
-      await listRead({ isError: true, errorUpdatedAt: 2 });
+      await listRead([], true);
       expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.failed);
       expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
       await press(CHANNEL_VIEW_WORDS.tryAgain);

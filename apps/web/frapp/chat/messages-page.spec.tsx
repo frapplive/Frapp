@@ -48,8 +48,8 @@ const page = vi.hoisted(() => ({
   closeAddress: vi.fn(),
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
-  /** How the list's last read went, and when it answered or failed. */
-  list: { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 },
+  /** The list's last read failed; the rows it held stay. */
+  listFailed: false,
   last: null as string | null,
   latest: [] as unknown[],
   reopen: vi.fn(),
@@ -116,7 +116,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       data: page.channels,
       isPending: false,
       isFetching: false,
-      ...page.list,
+      fetchStatus: "idle",
+      isError: page.listFailed,
       refetch: page.refetch,
     }),
     useChannelLatestMessages: () => ({ data: page.latest }),
@@ -230,8 +231,8 @@ beforeEach(() => {
   page.closeAddress = vi.fn();
   page.form = "wide";
   page.channels = [DM_SAM];
-  page.list = { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 };
-  page.refetch = vi.fn();
+  page.listFailed = false;
+  page.refetch = vi.fn(async () => undefined);
   page.last = null;
   page.latest = [];
   page.reopen = vi.fn(async () => ({ id: "dm-ravi" }));
@@ -245,40 +246,45 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-// What a query says of a read that failed over a list it holds (#8993).
-const FAILED = { isError: true, dataUpdatedAt: 1, errorUpdatedAt: 2 };
-
-describe("a list that didn't load again", () => {
+describe("a list that didn't load again (#8993)", () => {
   it.each([
     ["Messages", MessagesPage, "dm-sam"],
     ["Chat", ChatPage, "general"],
   ])("leaves the conversation open on %s as it is", (_page, Page, id) => {
     page.channels = [DM_SAM, { id: "general", name: "general", type: "TEXT" }];
     page.params = new URLSearchParams(`channel=${id}`);
-    page.list = FAILED;
+    page.listFailed = true;
     render(<Page />);
     expect(middle()).toBe(`conversation ${id}`);
   });
 
   it.each([
-    ["Messages", MessagesPage],
-    ["Chat", ChatPage],
-  ])(
+    ["Messages", MessagesPage, "wide"],
+    ["Chat", ChatPage, "wide"],
+    ["Messages in a narrow window", MessagesPage, "narrow"],
+  ] as const)(
     "offers Try again on %s for a conversation it lacks, and says it is gone only once it has answered",
-    async (_page, Page) => {
+    async (_page, Page, form) => {
+      page.form = form;
       page.params = new URLSearchParams("channel=new-dm");
       const { rerender } = render(<Page />);
       expect(page.refetch).toHaveBeenCalledTimes(1);
-      page.list = FAILED;
+      page.listFailed = true;
       rerender(<Page />);
       expect(screen.queryByText(CHANNEL_VIEW_WORDS.gone)).toBeNull();
       await userEvent.click(
         screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
       );
       expect(page.refetch).toHaveBeenCalledTimes(2);
-      page.list = { ...FAILED, isError: false, dataUpdatedAt: 3 };
+      page.listFailed = false;
       rerender(<Page />);
-      expect(screen.getByText(CHANNEL_VIEW_WORDS.gone)).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: ERROR_CARD_WORDS.retry }),
+      ).toBeNull();
+      // One column shows the list in its place.
+      expect(screen.queryAllByText(CHANNEL_VIEW_WORDS.gone)).toHaveLength(
+        form === "wide" ? 1 : 0,
+      );
     },
   );
 });

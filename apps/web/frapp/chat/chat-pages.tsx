@@ -33,12 +33,9 @@ import {
   useSidebarThreads,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
+import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
-import {
-  type MissingChannel,
-  useMissingChannel,
-} from "@repo/hooks/missing-channel";
 import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
@@ -400,7 +397,9 @@ export function MessagesPage() {
           />
         </div>
         <PaneBody keep="messages" className="fr:gap-0 fr:px-3.5">
-          {query.isError && channels.length === 0 ? (
+          {(query.isError && channels.length === 0) ||
+          // One column has no pane beside the list to say it in.
+          (single && state.kind === "failed") ? (
             <ErrorCard
               title={MESSAGES_PAGE_WORDS.failed}
               error={query.error}
@@ -550,14 +549,23 @@ export function conversationState(input: {
   all: readonly ChatChannel[];
   /** The member's last conversation of this kind, `undefined` while unknown. */
   last: string | null | undefined;
-  /** What reading the list again for a name it lacks has settled. */
-  missing: MissingChannel;
+  /**
+   * The list was read again for this name and lacks it still. A link can name
+   * a conversation newer than the list held (a direct conversation someone
+   * just started, a channel the member was just added to), and a notification
+   * is exactly when that happens.
+   */
+  gone: boolean;
+  /** The list didn't load again, so nothing says the name is gone. */
+  failed: boolean;
 }): ConversationState {
   if (!input.loaded) return { kind: "waiting" };
   if (input.named) {
     const channel = channelNamed(input.all, input.named);
     if (!channel) {
-      return { kind: input.missing === "asking" ? "checking" : input.missing };
+      return {
+        kind: input.gone ? "gone" : input.failed ? "failed" : "checking",
+      };
     }
     const kind: ChatView = isDirectChannel(channel) ? "direct" : "channels";
     return kind === input.view
@@ -626,9 +634,10 @@ function useNamedConversation(
   // Its rows, not its last read: a list that failed to refresh is still held,
   // and the conversation open from it stays.
   const loaded = query.data !== undefined;
-  const missing = useMissingChannel(
-    loaded && named && !channelNamed(all, named) ? named : null,
+  const gone = useGoneAfterRecheck(
+    named,
     query,
+    (_rows, name) => channelNamed(all, name) !== undefined,
   );
   const state = conversationState({
     view,
@@ -638,7 +647,8 @@ function useNamedConversation(
     candidates,
     all,
     last,
-    missing,
+    gone,
+    failed: query.isError,
   });
   const prefetchId =
     state.kind === "land" || state.kind === "move"
