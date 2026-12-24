@@ -2277,7 +2277,7 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261224004742` (#8915). The schools an address proves: its closest
+       * `20261224030340` (#8915). The schools an address proves: its closest
        * verified domain, several when they share it; suspended schools
        * included. Service role only.
        */

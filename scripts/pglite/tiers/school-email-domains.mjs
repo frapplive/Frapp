@@ -1,7 +1,7 @@
 import { db, miss } from "../harness.mjs";
 import { readList } from "../../school-email-domains.mjs";
 
-// ─── Functional: the list of school addresses (20261224004742, #8915) ───────
+// ─── Functional: the list of school addresses (20261224030340, #8915) ───────
 //
 // What the list in the repo does once a migration applies it:
 //
@@ -15,7 +15,7 @@ import { readList } from "../../school-email-domains.mjs";
 //
 // Everything that writes runs in a transaction that is rolled back.
 console.log(
-  "\n=== Functional: the list of school addresses (20261224004742) ===",
+  "\n=== Functional: the list of school addresses (20261224030340) ===",
 );
 try {
   const one = async (sql, params = []) =>
