@@ -1,4 +1,7 @@
-import { QueryClient } from "@tanstack/react-query";
+/** @vitest-environment jsdom */
+import { createElement, type ComponentProps, type ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   emptyCache,
@@ -16,7 +19,7 @@ import {
   type RawChatMessage,
 } from "@repo/chat-core/types";
 import { createFrappClient } from "@repo/api-sdk";
-import type { FrappClient } from "@repo/hooks";
+import { FrappClientProvider, type FrappClient } from "@repo/hooks";
 import {
   accessHoldFor,
   endAccessHold,
@@ -24,8 +27,11 @@ import {
   startAccessHold,
 } from "@repo/hooks/access-hold";
 import { readTappedChat } from "./tapped-chat";
+import { useMessageThread } from "./use-message-thread";
 
 vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => null }));
+
+type ProviderProps = ComponentProps<typeof FrappClientProvider>;
 
 const CHANNEL = "c1";
 const KEY = chatMessagesKey(CHANNEL);
@@ -302,6 +308,22 @@ describe("readTappedChat for a thread's reply", () => {
     // The phone holds the reply now, and the thread is read again anyway.
     expect(readTappedChat(queryClient, api, tap)).toBe(true);
     await settle();
+  });
+
+  it("is what the thread draws when it opens on them, with no second copy asked for", async () => {
+    readTappedChat(queryClient, api, tap);
+    const { result } = renderHook(() => useMessageThread(CHANNEL, "m1", "u1"), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(
+          FrappClientProvider,
+          { client: api, chapterId: "chapter-1" } as ProviderProps,
+          createElement(QueryClientProvider, { client: queryClient }, children),
+        ),
+    });
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.root?.id).toBe("m1"));
+    expect(result.current.hasOlder).toBe(false);
+    expect(sent()).toEqual(ROUTES);
   });
 
   it.each([

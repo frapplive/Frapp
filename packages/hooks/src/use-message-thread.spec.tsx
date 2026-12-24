@@ -801,6 +801,18 @@ describe("useMessageThread's older replies", () => {
     await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
     expect(result.current.repliesError).toBeNull();
   });
+
+  it("checks for them again at the next read once a check has failed", async () => {
+    hold(reply("r1", "05"));
+    mocks.loadThreadReplies.mockRejectedValueOnce(new Error("Offline"));
+    const first = open();
+    await waitFor(() => expect(first.result.current.hasOlder).toBe(true));
+    first.unmount();
+
+    const { result } = open();
+    await waitFor(() => expect(result.current.hasOlder).toBe(false));
+    expect(mocks.loadThreadReplies).toHaveBeenCalledTimes(2);
+  });
 });
 
 /** What a tapped notification starts before the thread is up (#9003). */

@@ -29,13 +29,19 @@ interface TimedTap {
 
 let timing: TimedTap | null = null;
 
+/** Starts timing a tap, unless its conversation is on screen already. */
 export function startTapTiming(
   messageId: string,
-  { launchedApp, inThread }: Pick<TimedTap, "launchedApp" | "inThread">,
+  {
+    launchedApp,
+    inThread,
+    onScreen = false,
+  }: Pick<TimedTap, "launchedApp" | "inThread"> & { onScreen?: boolean },
 ): void {
   // The launch read and the listener can both hand over the same tap.
   if (timing?.messageId === messageId) return;
   endTapTiming("left");
+  if (onScreen) return;
   timing = {
     messageId,
     tappedAt: Date.now(),

@@ -486,7 +486,7 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     expect(mockState.startTapTiming).not.toHaveBeenCalled();
   });
 
-  it("reads the thread a reply is in, and times it unless that thread is already open", () => {
+  it("reads the thread a reply is in, and says when that thread is already on screen", () => {
     const { rerender } = renderHook(() => usePushRuntime());
     const replyTap = tap(
       { screen: "chat", channelId: "c1", threadRootId: "r1" },
@@ -495,15 +495,21 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     const thread = { channelId: "c1", threadRootId: "r1", messageId: "m9" };
     deliver(replyTap);
     expect(reads()).toEqual([thread]);
-    expect(mockState.startTapTiming.mock.calls).toEqual([
-      ["m9", { launchedApp: false, inThread: true }],
-    ]);
+    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
+      launchedApp: false,
+      inThread: true,
+      onScreen: false,
+    });
 
     mockState.searchParams = { thread: "r1" };
     rerender();
     deliver(replyTap);
     expect(reads()).toEqual([thread, thread]);
-    expect(mockState.startTapTiming).toHaveBeenCalledTimes(1);
+    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
+      launchedApp: false,
+      inThread: true,
+      onScreen: true,
+    });
   });
 
   const deliver = (response: unknown) =>
@@ -516,7 +522,7 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     mockState.launchResponse = chatTap;
     const { rerender } = renderHook(() => usePushRuntime());
     expect(mockState.startTapTiming.mock.calls).toEqual([
-      ["m9", { launchedApp: true, inThread: false }],
+      ["m9", { launchedApp: true, inThread: false, onScreen: false }],
     ]);
     mockState.readTappedChat.mockReturnValue(true);
     mockState.status = "authenticated";
@@ -527,6 +533,7 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
       launchedApp: false,
       inThread: false,
+      onScreen: false,
     });
   });
 

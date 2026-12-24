@@ -26,8 +26,10 @@ export type ThreadActionsClient = Parameters<typeof fetchThread>[3];
  * them. Known once a newest page or an older one has landed in it. A cache a
  * live reply made has none until then, so it is read in full rather than
  * gap-filled alone (#7421), and one cleared under the open thread starts over.
+ * `unchecked` when the read that would say failed: the control offers what may
+ * be there, and the next read asks again.
  */
-const olderRemain = new WeakMap<Query, boolean>();
+const olderReplies = new WeakMap<Query, "remain" | "none" | "unchecked">();
 
 function repliesQuery(
   queryClient: QueryClient,
@@ -47,7 +49,8 @@ export function threadHasOlder(
   rootId: string,
 ): boolean {
   const query = repliesQuery(queryClient, channelId, rootId);
-  return query !== undefined && olderRemain.get(query) === true;
+  const older = query && olderReplies.get(query);
+  return older === "remain" || older === "unchecked";
 }
 
 /** Reads a page of replies, the newest or the one before `before`. */
@@ -68,7 +71,7 @@ export async function readThreadPage(
     before,
     supabase,
   );
-  if (query) olderRemain.set(query, hasMore);
+  if (query) olderReplies.set(query, hasMore ? "remain" : "none");
 }
 
 /** The thread's parent and the viewer's follow. */
@@ -120,11 +123,11 @@ export function threadRepliesRead(
       // settles it now, rather than offering "Load earlier replies" that may
       // load nothing (#4034).
       const oldest = oldestConfirmed(held());
-      if (query && !olderRemain.has(query) && oldest) {
-        // A failed one still shows the held replies; the control offers the
-        // rest.
+      const known = query && olderReplies.get(query);
+      if (query && oldest && (!known || known === "unchecked")) {
+        // A failed one still shows the held replies.
         await readPage(oldest.created_at).catch(() =>
-          olderRemain.set(query, true),
+          olderReplies.set(query, "unchecked"),
         );
       }
       return held() ?? emptyCache();

@@ -119,6 +119,18 @@ describe("a tapped notification's timing", () => {
     expect(sent()).toMatchObject([{ "notification_open.in_thread": true }]);
   });
 
+  it("times nothing for a conversation already on screen, and goes on timing the tap that opened it", () => {
+    const again = { launchedApp: false, inThread: true, onScreen: true };
+    startTapTiming("m1", { launchedApp: true, inThread: true });
+    startTapTiming("m1", again);
+    expect(sent()).toEqual([]);
+    startTapTiming("m2", again);
+    endTapTiming("shown");
+    expect(sent().map((each) => each["notification_open.outcome"])).toEqual([
+      "left",
+    ]);
+  });
+
   it("says the phone held the message already, for that tap alone", () => {
     startTapTiming("m1", { launchedApp: true, inThread: false });
     noteTapHeldBefore("m2");
