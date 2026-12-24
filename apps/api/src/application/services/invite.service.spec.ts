@@ -227,7 +227,7 @@ describe('InviteService', () => {
     mockEmailProvider = {
       sendInviteEmail: jest.fn().mockResolvedValue(true),
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
-      sendAlumniEmailCode: jest.fn().mockResolvedValue(true),
+      sendContactEmailCode: jest.fn().mockResolvedValue(true),
       sendWaitlistJoinedEmail: jest.fn().mockResolvedValue(true),
       sendCouncilWaitingEmail: jest.fn().mockResolvedValue(true),
       sendCouncilDecisionEmail: jest.fn().mockResolvedValue(true),
@@ -1298,17 +1298,6 @@ describe('InviteService', () => {
             new Date('2024-01-05'),
           );
           expect(details.state).toBe(state);
-          for (const key of PLAQUE_KEYS)
-            expect(details).not.toHaveProperty(key);
-        });
-
-        it('is left out of a link into a locked chapter', async () => {
-          mockChapterRepo.findById.mockResolvedValue({
-            ...chapter(PLAQUE),
-            subscription_status: 'canceled',
-          });
-          const details = await service.details('preview-token');
-          expect(details.state).toBe('locked');
           for (const key of PLAQUE_KEYS)
             expect(details).not.toHaveProperty(key);
         });

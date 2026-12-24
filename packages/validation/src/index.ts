@@ -7,7 +7,6 @@ export * from "./ai-copy";
 export * from "./ai-report";
 // Suggested tasks (#4313): the words web and mobile share.
 export * from "./ai-suggestion-copy";
-export * from "./alumni-email";
 export * from "./alumni-permission";
 // ── Analytics payload hygiene (issue #464) ───────────────────────────────────
 export {
@@ -98,10 +97,12 @@ export * from "./component-words";
 // mobile cannot disagree about ONLINE / DEGRADED / OFFLINE. Each app owns
 // the effects that feed it; this package owns the rule.
 export * from "./connection-state";
+export * from "./contact-email";
 // Councils (#5933): profiles, role packs and recruitment models.
 export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
+export * from "./council-events";
 export * from "./council-review";
 export * from "./council-school";
 export * from "./council-start";

@@ -110,7 +110,11 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
     { channelId: "c-1", threadRootId: "r-1" },
   ],
   "/chat": [{ channel: "c-1" }, { channel: "c-1", message: "m-1" }],
-  "/check-in": [{ event: "e-1", t: "tok" }, { eventId: "e-1" }],
+  "/check-in": [
+    { event: "e-1", t: "tok" },
+    { eventId: "e-1" },
+    { council: "e-1", t: "tok" },
+  ],
   "/host-check-in": [{ eventId: "e-1" }],
   "/directory": [{ sort: "points" }, { list: "invited" }],
   "/documents": [{ type: "minutes" }, { type: "files" }],
@@ -213,6 +217,10 @@ describe("every old route lands on a screen", () => {
     expect(at("/directory")).toBe("/directory");
     expect(at("/invite")).toBe("/directory?list=invited");
     expect(at("/check-in", { event: "e-1", t: "tok" })).toBe("/event?id=e-1");
+    // A council event's code checks its scanner in (#8909).
+    expect(at("/check-in", { council: "e-1", t: "tok" })).toBe(
+      "/council-check-in?council=e-1&t=tok",
+    );
     expect(at("/chat", { channel: "c-1" })).toMatch(/^\/channel\?.*c-1/);
     expect(at("/chat")).toBe("/chat");
     expect(at("/join-another", { token: "tok" })).toMatch(/^\/join\b.*tok/);
@@ -380,6 +388,11 @@ describe("old links the system opens the app with", () => {
       "a check-in code",
       "https://app.frapp.live/check-in?event=e-1&t=tok",
       "/event?id=e-1",
+    ],
+    [
+      "a council event's code",
+      "https://app.frapp.live/check-in?council=e-1&t=tok",
+      "/council-check-in?council=e-1&t=tok",
     ],
     ["a bare check-in path", "/check-in?event=e-1", "/event?id=e-1"],
     ["a directory link", "frapp://directory", "/directory"],

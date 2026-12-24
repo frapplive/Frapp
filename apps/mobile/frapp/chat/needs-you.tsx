@@ -17,6 +17,7 @@ import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
 import {
   bidVotePath,
+  councilVisitPath,
   channelPath,
   settingsPageRoute,
   taskPath,
@@ -46,6 +47,7 @@ const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
     form: { symbol: "signup", track: "Needs you form" },
     billing: { symbol: "billing", track: "Needs you plan" },
     council: { symbol: "council", track: "Needs you council invite" },
+    "council-event": { symbol: "event", track: "Needs you council event" },
     reminder: { symbol: "remind", track: "Needs you reminder" },
   };
 
@@ -68,6 +70,7 @@ function pathOf(row: NeedsYouRow): string | null {
   if (row.kind === "council") return null;
   if (row.kind === "task") return taskPath(row.taskId);
   if (row.kind === "bid-vote") return bidVotePath(row.voteId);
+  if (row.kind === "council-event") return councilVisitPath(row.eventId);
   if (row.kind === "billing") return settingsPageRoute({ id: "billing" });
   if (row.kind === "reminder" && !row.opens) return null;
   return row.threadRootId
@@ -92,8 +95,8 @@ export function NeedsYou({
 }: {
   onOpenPath: (path: string) => void;
 }) {
-  const { tasks, known } = useHomeReads();
-  const list = useNeedsYou({ tasks });
+  const { tasks, events, known } = useHomeReads();
+  const list = useNeedsYou({ tasks, events });
   const reads = useNeedsYouState({ tasks });
   const state = known ? reads : "coming";
   const folded = useSidebarPreferences().collapsed.has("needs-you");
@@ -140,7 +143,8 @@ export function NeedsYou({
       row.kind === "task" ||
       row.kind === "bid-vote" ||
       row.kind === "billing" ||
-      row.kind === "council"
+      row.kind === "council" ||
+      row.kind === "council-event"
     )
       return undefined;
     const path = pathOf(row);
@@ -211,7 +215,11 @@ export function NeedsYou({
           }
           title={row.title}
           meta={row.detail}
-          metaTone={row.kind === "task" && row.late ? "warn" : "muted"}
+          metaTone={
+            (row.kind === "task" && row.late) || row.kind === "council-event"
+              ? "warn"
+              : "muted"
+          }
           trailing={
             row.kind === "reminder" ? (
               <ReminderEnd row={row} end={end} onClear={writes.clear} />

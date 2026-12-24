@@ -75,8 +75,18 @@ export const COUNCIL_RECRUITMENT_ROW: NavRow = {
   name: SHELL_PLACE_NAMES.recruitment,
 };
 
+/** A council's Calendar (#8909), the first row after Messages. */
+export const COUNCIL_CALENDAR_ROW: NavRow = {
+  key: "council-calendar",
+  href: PAGE_PATHS.councilCalendar,
+  icon: S.calendar,
+  row: "council-calendar",
+  name: SHELL_PLACE_NAMES.calendar,
+};
+
 /** The key of every row a member may not have, for the frame's copy. */
 export const FRAME_ROWS = [
+  "council-calendar",
   "council-recruitment",
   "chapters",
   "calendar",

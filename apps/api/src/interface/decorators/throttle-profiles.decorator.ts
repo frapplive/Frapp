@@ -100,6 +100,15 @@ export const ThrottleListTap = () =>
   Throttle({ write: { limit: 240, ttl: MINUTE_MS } });
 
 /**
+ * 600/min — checking in to a council event by scanning (#8909). A room of a
+ * few hundred people scans within a minute, mostly from one campus address,
+ * and the short form has no user to count by. The code, which only someone
+ * who can see it holds, is what keeps strangers out, not the rate.
+ */
+export const ThrottleRoomScan = () =>
+  Throttle({ write: { limit: 600, ttl: MINUTE_MS } });
+
+/**
  * 10/hour — joining a list from a public page with no account, where each new
  * address is sent a mail (the marketing site's waitlist, #7520). Counted per
  * address because there is no user. A chapter joins once; ten an hour still

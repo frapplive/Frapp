@@ -128,7 +128,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/alumni-email": {
+    "/v1/users/me/contact-emails": {
         parameters: {
             query?: never;
             header?: never;
@@ -138,18 +138,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send a code to an email for after graduation
-         * @description Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.
+         * Send a code to an email to add
+         * @description Emails a six-digit code to the address (#8944). 400 `contact_email.invalid` for one Frapp can't write to, `contact_email.already_added`, or `contact_email.limit` at five added; 429 `contact_email.code.cooldown` within a minute of the last code, or `contact_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `contact_email.code.send_failed`.
          */
-        post: operations["UserController_sendAlumniEmailCode_v1"];
-        /** Remove the email for after graduation */
-        delete: operations["UserController_removeAlumniEmail_v1"];
+        post: operations["UserController_sendContactEmailCode_v1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v1/users/me/alumni-email/confirm": {
+    "/v1/users/me/contact-emails/confirm": {
         parameters: {
             query?: never;
             header?: never;
@@ -159,10 +158,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Confirm an email for after graduation with its code
-         * @description Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.
+         * Add an email with its code
+         * @description Adds the address the newest code went to. The caller's chapters see it with their sign-in email; it never signs anyone in. 400 `contact_email.code.wrong`, `contact_email.code.expired`, `contact_email.code.missing` or `contact_email.limit`; 429 `contact_email.code.too_many_attempts` after five wrong tries.
          */
-        post: operations["UserController_confirmAlumniEmail_v1"];
+        post: operations["UserController_confirmContactEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/contact-emails/preferred": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the preferred contact address
+         * @description One of the emails the caller added, or their sign-in email. 400 `contact_email.not_added` for any other.
+         */
+        put: operations["UserController_preferContactEmail_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/contact-emails/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove an email the caller added
+         * @description Removing the preferred one leaves the sign-in email preferred. Repeating it changes nothing.
+         */
+        post: operations["UserController_removeContactEmail_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9948,6 +9987,334 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The council's events, newest first */
+        get: operations["CouncilEventController_list_v1"];
+        put?: never;
+        /**
+         * Make an event
+         * @description 400 `council_event.times` when it ends before it starts, `council_event.need` when what each chapter sends isn't whole, `council_event.chapters` for a chapter that isn't in the council.
+         */
+        post: operations["CouncilEventController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An event, with each chapter's count
+         * @description 404 `council_event.not_found`.
+         */
+        get: operations["CouncilEventController_get_v1"];
+        /**
+         * Change an event
+         * @description The same refusals as making one. 404 `council_event.not_found`.
+         */
+        put: operations["CouncilEventController_change_v1"];
+        post?: never;
+        /**
+         * Delete an event, and who came to it
+         * @description 404 `council_event.not_found`.
+         */
+        delete: operations["CouncilEventController_delete_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/events/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Open or close check-in */
+        put: operations["CouncilEventController_setCheckIn_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/events/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The slide's link, and what the picture's code holds */
+        get: operations["CouncilEventController_links_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/events/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole sign-in sheet, for Download */
+        get: operations["CouncilEventController_sheet_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/events/{id}/people/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a typed name off the sheet
+         * @description 400 `council_event.not_typed` for one already gone, or someone on Frapp who scanned.
+         */
+        delete: operations["CouncilEventController_removeTyped_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/events/{id}/chapters/{chapterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One chapter's people at an event, and its semester so far */
+        get: operations["CouncilEventController_chapter_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chapter's councils' events, soonest first */
+        get: operations["ChapterCouncilEventController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A council's event: who's going, and who is here
+         * @description 404 `council_event.not_found`.
+         */
+        get: operations["ChapterCouncilEventController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-events/{id}/my-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say whether you, picked to go, can make it */
+        put: operations["ChapterCouncilEventController_answer_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-events/{id}/going": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick who goes. The council doesn't see it
+         * @description 400 `council_event.person` for someone not in the chapter.
+         */
+        post: operations["ChapterCouncilEventController_addGoing_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-events/{id}/going/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take someone off who's going */
+        delete: operations["ChapterCouncilEventController_removeGoing_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-events/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose who fills a role the event asks for
+         * @description Kept for the council's next event asking for it. 400 `council_event.role` for a role it doesn't ask for, `council_event.person` for someone not in the chapter.
+         */
+        put: operations["ChapterCouncilEventController_chooseRole_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-screens/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The code on the big screen, and which chapters are here
+         * @description Read every few seconds while it is up. 404 `council_event.not_found`.
+         */
+        get: operations["CouncilScreenController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-check-ins/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn the scanned code into a pass, with no account needed
+         * @description 400 `council_check_in.code` once the code has changed; 409 `council_check_in.closed`; 404 `council_event.not_found`.
+         */
+        post: operations["CouncilCheckInController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-check-ins/typed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check in with a name and a chapter, with no account
+         * @description 400 `council_check_in.code` once the pass has run out, `council_check_in.chapter`, `council_check_in.name`; 409 `council_check_in.closed`.
+         */
+        post: operations["CouncilCheckInController_typed_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council-check-ins/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check in as yourself, for the event's chapter you're in
+         * @description `here` is null for someone in none of its chapters. The same refusals as `typed`.
+         */
+        post: operations["CouncilCheckInController_mine_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -10090,14 +10457,14 @@ export interface components {
              */
             birthday_visibility?: "chapter" | "nobody";
         };
-        SendAlumniEmailCodeDto: {
+        SendContactEmailCodeDto: {
             /**
-             * @description The address to add. Not the caller's sign-in email, and not one of Apple's hidden addresses.
+             * @description The address to add. Not one the account already has, and not one of Apple's hidden addresses.
              * @example jordan@example.com
              */
             email: string;
         };
-        SentAlumniEmailCodeDto: {
+        SentContactEmailCodeDto: {
             /** @description The address the code went to, in lower case. */
             email: string;
             /**
@@ -10111,15 +10478,22 @@ export interface components {
              */
             resend_after_seconds: number;
         };
-        ConfirmAlumniEmailDto: {
+        ConfirmContactEmailDto: {
             /**
              * @description The six-digit code from the email.
              * @example 123456
              */
             code: string;
         };
-        AlumniEmailDto: {
-            alumni_email: string | null;
+        ContactEmailsDto: {
+            /** @description The one of `contact_emails` they prefer to be reached at; null is their sign-in email. */
+            contact_email: string | null;
+            /** @description The emails they added beside the one they sign in with. */
+            contact_emails: string[];
+        };
+        PickContactEmailDto: {
+            /** @example jordan@example.com */
+            email: string;
         };
         RequestAvatarUploadUrlDto: {
             /** @description Original filename for the avatar image */
@@ -12344,8 +12718,10 @@ export interface components {
             pronouns: string | null;
             current_city: string | null;
             current_company: string | null;
-            /** @description The sign-in email, or for an alumnus the one they gave for after graduation (#8922). */
+            /** @description The preferred contact address (#8944): one they added, else their sign-in email. */
             email: string;
+            /** @description The other emails they share, sign-in email first. */
+            other_emails: string[];
             /** @description The member's own phone number (#3711), stored E.164 when it is a valid number (#5798), else as typed, or null. Clients show it with `formatPhone` (`@repo/formatting`). Only they set it. */
             phone: string | null;
             /** @description The member's birthday month, 1-12, when they share it with their chapter (#4959); null when they don't or set none. */
@@ -21238,6 +21614,337 @@ export interface components {
             pieces: components["schemas"]["SchoolPiece"][];
         };
         /** @enum {string} */
+        CouncilEventNeedKind: "anyone" | "number" | "percent" | "roles";
+        CouncilEventRowDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            need_kind: components["schemas"]["CouncilEventNeedKind"];
+            need_value: number | null;
+            need_roles: string[];
+            check_in_open: boolean;
+            /** @description Whether check-in has ever opened. Until it has, nobody being here means nothing. */
+            check_in_used: boolean;
+            chapter_ids: string[] | null;
+        };
+        SaveCouncilEventDto: {
+            name: string;
+            description?: string | null;
+            location?: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @description The chapters it is for. Null for every chapter in the council; empty for the council's own people only. */
+            chapter_ids: string[] | null;
+            need_kind: components["schemas"]["CouncilEventNeedKind"];
+            /** @description How many people for `number`; the percent of active members for `percent`. */
+            need_value: number | null;
+            /** @description For `roles`: who each chapter sends. */
+            need_roles: string[];
+        };
+        CouncilEventChapterDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /** @description People, or roles for a `roles` event; 0 when nobody is asked. */
+            needed: number;
+            /** @description People here, or roles filled for a `roles` event. */
+            here: number;
+            people: number;
+        };
+        CouncilEventDetailDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            need_kind: components["schemas"]["CouncilEventNeedKind"];
+            need_value: number | null;
+            need_roles: string[];
+            check_in_open: boolean;
+            /** @description Whether check-in has ever opened. Until it has, nobody being here means nothing. */
+            check_in_used: boolean;
+            chapter_ids: string[] | null;
+            chapters: components["schemas"]["CouncilEventChapterDto"][];
+            people: number;
+        };
+        SetCouncilCheckInDto: {
+            open: boolean;
+        };
+        CouncilEventLinksDto: {
+            /** @description The page for a slide: it shows the live code. */
+            screen: string;
+            /** @description What the picture's code holds. */
+            picture: string;
+        };
+        CouncilEventSheetRowDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            /** @description Typed on the short form by someone who isn't on Frapp. */
+            typed: boolean;
+            roles: string[];
+            /** Format: date-time */
+            checked_in_at: string;
+        };
+        CouncilEventPersonDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            /** @description Typed on the short form by someone who isn't on Frapp. */
+            typed: boolean;
+            roles: string[];
+            /** Format: date-time */
+            checked_in_at: string;
+            title: string | null;
+        };
+        CouncilChapterEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: date-time */
+            starts_at: string;
+            needed: number;
+            here: number;
+        };
+        CouncilEventChapterDetailDto: {
+            people: components["schemas"]["CouncilEventPersonDto"][];
+            /** @description What it was asked to send, and sent, at each event this semester, newest first. */
+            semester: components["schemas"]["CouncilChapterEventDto"][];
+        };
+        CouncilEventTenantDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+        };
+        ChapterCouncilEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            need_kind: components["schemas"]["CouncilEventNeedKind"];
+            need_value: number | null;
+            need_roles: string[];
+            check_in_open: boolean;
+            /** @description Whether check-in has ever opened. Until it has, nobody being here means nothing. */
+            check_in_used: boolean;
+            council: components["schemas"]["CouncilEventTenantDto"];
+            needed: number;
+            here: number;
+            people: number;
+            /** @description How many the chapter picked. */
+            going: number;
+            /**
+             * @description Whether the caller was picked, and what they said.
+             * @enum {string|null}
+             */
+            my_pick: "going" | "cant" | null;
+            /** @description The roles it asks for that the caller fills. */
+            my_roles: string[];
+            /** @description The roles it asks for that nobody in the chapter fills. */
+            open_roles: string[];
+            /** Format: date-time */
+            my_check_in_at: string | null;
+        };
+        ChapterCouncilEventGoingDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            title: string | null;
+            /** @description They said they can't make it. */
+            cant: boolean;
+            picked_by_name: string | null;
+        };
+        CouncilEventRolePersonDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+        };
+        ChapterCouncilEventRoleDto: {
+            label: string;
+            people: components["schemas"]["CouncilEventRolePersonDto"][];
+            /** @description Chosen by the chapter, rather than holding the chapter's role of that name. */
+            chosen: boolean;
+        };
+        ChapterCouncilEventPersonDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            /** @description Typed on the short form by someone who isn't on Frapp. */
+            typed: boolean;
+            roles: string[];
+            /** Format: date-time */
+            checked_in_at: string;
+            /** Format: uuid */
+            user_id: string | null;
+        };
+        ChapterCouncilEventDetailDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            need_kind: components["schemas"]["CouncilEventNeedKind"];
+            need_value: number | null;
+            need_roles: string[];
+            check_in_open: boolean;
+            /** @description Whether check-in has ever opened. Until it has, nobody being here means nothing. */
+            check_in_used: boolean;
+            council: components["schemas"]["CouncilEventTenantDto"];
+            needed: number;
+            here: number;
+            people: number;
+            /** @description How many the chapter picked. */
+            going: number;
+            /**
+             * @description Whether the caller was picked, and what they said.
+             * @enum {string|null}
+             */
+            my_pick: "going" | "cant" | null;
+            /** @description The roles it asks for that the caller fills. */
+            my_roles: string[];
+            /** @description The roles it asks for that nobody in the chapter fills. */
+            open_roles: string[];
+            /** Format: date-time */
+            my_check_in_at: string | null;
+            going_people: components["schemas"]["ChapterCouncilEventGoingDto"][];
+            roles: components["schemas"]["ChapterCouncilEventRoleDto"][];
+            here_people: components["schemas"]["ChapterCouncilEventPersonDto"][];
+        };
+        AnswerCouncilEventPickDto: {
+            /** @description The caller can't make it. */
+            cant: boolean;
+        };
+        AddCouncilEventGoingDto: {
+            user_ids: string[];
+        };
+        ChooseCouncilEventRoleDto: {
+            label: string;
+            /**
+             * Format: uuid
+             * @description Null clears the choice.
+             */
+            user_id: string | null;
+        };
+        CouncilScreenCodeDto: {
+            /** @description What the QR holds. */
+            url: string;
+            rotates_in_ms: number;
+            window_ms: number;
+        };
+        CouncilScreenChapterDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description What its mark shows; null for its initials. */
+            mark_text: string | null;
+            /** @description It has sent what was asked. */
+            lit: boolean;
+        };
+        CouncilScreenDto: {
+            council: components["schemas"]["CouncilEventTenantDto"];
+            name: string;
+            open: boolean;
+            /** @description Null while check-in is closed. */
+            code: components["schemas"]["CouncilScreenCodeDto"] | null;
+            people: number;
+            chapters: components["schemas"]["CouncilScreenChapterDto"][];
+        };
+        StartCouncilCheckInDto: {
+            /** Format: uuid */
+            event_id: string;
+            /** @description The scanned code. */
+            token: string;
+        };
+        CouncilCheckInEventDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        CouncilCheckInStartDto: {
+            /** @description Checks someone in to this event for the next ten minutes. */
+            pass: string;
+            event: components["schemas"]["CouncilCheckInEventDto"];
+            council: components["schemas"]["CouncilEventTenantDto"];
+            chapters: components["schemas"]["CouncilEventTenantDto"][];
+            roles: string[];
+        };
+        TypedCouncilCheckInDto: {
+            /** Format: uuid */
+            event_id: string;
+            pass: string;
+            name: string;
+            /** Format: uuid */
+            chapter_id: string;
+            role?: string | null;
+        };
+        CouncilCheckInDoneDto: {
+            event: components["schemas"]["CouncilCheckInEventDto"];
+            council: components["schemas"]["CouncilEventTenantDto"];
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            /** Format: date-time */
+            checked_in_at: string;
+            /** @description They were on the sheet already. */
+            already: boolean;
+        };
+        CouncilCheckInPassDto: {
+            /** Format: uuid */
+            event_id: string;
+            pass: string;
+        };
+        CouncilCheckInHereDto: {
+            event: components["schemas"]["CouncilCheckInEventDto"];
+            council: components["schemas"]["CouncilEventTenantDto"];
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            /** Format: date-time */
+            checked_in_at: string;
+            /** @description They were on the sheet already. */
+            already: boolean;
+            /**
+             * Format: uuid
+             * @description The caller's line in `here_people`.
+             */
+            check_in_id: string;
+            need_kind: components["schemas"]["CouncilEventNeedKind"];
+            needed: number;
+            here: number;
+            here_people: components["schemas"]["ChapterCouncilEventPersonDto"][];
+        };
+        CouncilCheckInMineDto: {
+            /** @description Null when the caller is in none of the event's chapters: show the form. */
+            here: components["schemas"]["CouncilCheckInHereDto"] | null;
+        };
+        /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
@@ -21552,7 +22259,7 @@ export interface operations {
             };
         };
     };
-    UserController_sendAlumniEmailCode_v1: {
+    UserController_sendContactEmailCode_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -21561,7 +22268,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SendAlumniEmailCodeDto"];
+                "application/json": components["schemas"]["SendContactEmailCodeDto"];
             };
         };
         responses: {
@@ -21570,7 +22277,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SentAlumniEmailCodeDto"];
+                    "application/json": components["schemas"]["SentContactEmailCodeDto"];
                 };
             };
             /** @description Error */
@@ -21584,21 +22291,25 @@ export interface operations {
             };
         };
     };
-    UserController_removeAlumniEmail_v1: {
+    UserController_confirmContactEmail_v1: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmContactEmailDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlumniEmailDto"];
+                    "application/json": components["schemas"]["ContactEmailsDto"];
                 };
             };
             /** @description Error */
@@ -21612,7 +22323,7 @@ export interface operations {
             };
         };
     };
-    UserController_confirmAlumniEmail_v1: {
+    UserController_preferContactEmail_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -21621,7 +22332,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConfirmAlumniEmailDto"];
+                "application/json": components["schemas"]["PickContactEmailDto"];
             };
         };
         responses: {
@@ -21630,7 +22341,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlumniEmailDto"];
+                    "application/json": components["schemas"]["ContactEmailsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_removeContactEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickContactEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactEmailsDto"];
                 };
             };
             /** @description Error */
@@ -42790,6 +43533,635 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SchoolPageDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventRowDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCouncilEventDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_change_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCouncilEventDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_delete_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_setCheckIn_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCouncilCheckInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_links_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventLinksDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_sheet_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventSheetRowDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_removeTyped_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilEventController_chapter_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilEventChapterDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilEventController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description Only events ending at or after this. */
+                since?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilEventDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilEventController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilEventController_answer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerCouncilEventPickDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilEventController_addGoing_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCouncilEventGoingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilEventController_removeGoing_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilEventController_chooseRole_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseCouncilEventRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilEventDetailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilScreenController_get_v1: {
+        parameters: {
+            query?: {
+                /** @description The page's first read, recorded as the screen opening. */
+                opening?: "true";
+            };
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilScreenDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilCheckInController_start_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartCouncilCheckInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilCheckInStartDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilCheckInController_typed_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypedCouncilCheckInDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilCheckInDoneDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilCheckInController_mine_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouncilCheckInPassDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilCheckInMineDto"];
                 };
             };
             /** @description Error */

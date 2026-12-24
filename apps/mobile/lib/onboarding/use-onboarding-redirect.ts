@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { usePathname, useRouter } from "expo-router";
 import {
   CHOOSE_CHAPTER_PATH,
+  COUNCIL_CHECK_IN_FLOW_PATH,
   FOUND_FLOW_PATH,
   isJoinFlowPath,
   JOIN_FLOW_PATH,
@@ -20,7 +21,8 @@ import { useAuthGateDestination } from "./use-auth-gate";
  * The Terms prompt spares starting a chapter (`/found`), which records the
  * acceptance itself. Starting one flips the membership count mid-flow, so join
  * spares it too, and the chapter list (`/chapters`). A name is asked for on
- * `/join` once the join has landed, so it counts as the welcome too.
+ * `/join` once the join has landed, so it counts as the welcome too. A
+ * council's scan waits for none of them (#8909).
  */
 export function useOnboardingRedirect(): void {
   const destination = useAuthGateDestination();
@@ -28,6 +30,7 @@ export function useOnboardingRedirect(): void {
   const router = useRouter();
 
   useEffect(() => {
+    if (pathname === COUNCIL_CHECK_IN_FLOW_PATH) return;
     if (
       destination === "join" &&
       pathname !== JOIN_FLOW_PATH &&

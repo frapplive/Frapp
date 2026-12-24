@@ -104,8 +104,10 @@ const ROSTER = {
   ],
   councils: [
     'ChapterAffiliationController.decideCouncil',
+    'ChapterCouncilEventController',
     'CouncilChaptersController',
     'CouncilController',
+    'CouncilEventController',
     'CouncilFormController',
     'CouncilRecruitmentController',
     'CouncilSchoolSharesController',

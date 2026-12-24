@@ -1,8 +1,0 @@
-# A field's label and the field carry the same name: the label first, which does nothing, then the field.
-appId: live.frapp.mobile
----
-- tapOn: ${FIELD}
-- tapOn:
-    text: ${FIELD}
-    index: 1
-    optional: true

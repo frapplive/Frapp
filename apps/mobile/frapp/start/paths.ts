@@ -24,6 +24,12 @@ export const CHOOSE_CHAPTER_PATH = "/chapters";
  */
 export const FOUND_FLOW_PATH = "/found";
 
+/**
+ * What a council event's code opens (#8909). It stands before every gate:
+ * whoever scans may be signed out, in no chapter, or new to the Terms.
+ */
+export const COUNCIL_CHECK_IN_FLOW_PATH = "/council-check-in";
+
 /** Reached on purpose, so every answer the gate gives lets them stand. */
 export const DELIBERATE_START_PATHS: readonly string[] = [
   FOUND_FLOW_PATH,
@@ -47,6 +53,7 @@ export function isBeforeAppPath(pathname: string): boolean {
   return (
     pathname === SIGN_IN_FLOW_PATH ||
     pathname === TERMS_FLOW_PATH ||
+    pathname === COUNCIL_CHECK_IN_FLOW_PATH ||
     isJoinFlowPath(pathname) ||
     DELIBERATE_START_PATHS.includes(pathname)
   );
