@@ -92,6 +92,7 @@ export async function drive(walk: string, { film, say, go }: { film: () => Film;
     async invite() {
       await button("Continue with email", 3000);
       go("/join?token=filminvite0000000000000000000000");
+      say("the invite is opened");
       await wait(9000);
       await press("Continue with email", 0);
       await email("rusty.film@example.com");
@@ -176,6 +177,9 @@ export async function drive(walk: string, { film, say, go }: { film: () => Film;
     const go_ = walks[walk];
     if (!go_) throw new Error(`LOST: no walk called ${walk}`);
     say(`START ${walk}`);
+    // A slow Mac can take a minute to show what the app has already drawn.
+    await until("the house is drawn", () => (globalThis as any).__houseDrawn === true, 240_000);
+    say("the house is drawn");
     await go_();
     say("THE END");
   } catch (error) {

@@ -65,6 +65,7 @@ ed(R+'TextInput/TextInput.js',
   let textInput = null;
 
   const multiline = props.multiline ?? false;'''))
+ed('apps/mobile/frapp/house/house.tsx',('        case "drawn":\n','        case "drawn":\n          (globalThis as any).__houseDrawn = true;\n'))
 ed('apps/mobile/app/_layout.tsx',('import { fontFaces } from "@/frapp/theme";','import { fontFaces } from "@/frapp/theme";\nimport "@/lib/film-start";'))
 P
 git diff --stat
