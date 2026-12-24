@@ -11,7 +11,7 @@ import {
   useCouncilFormPage,
   useNewCouncilCode,
 } from "@repo/hooks/use-council-form";
-import { councilRecruitmentAccess } from "@repo/hooks/use-council-recruitment-page";
+import { useCouncilRecruitmentAccess } from "@repo/hooks/use-council-recruitment-page";
 import {
   CONTROL_WORDS,
   INTEREST_FORM_LABEL_MAX_LENGTH,
@@ -19,6 +19,7 @@ import {
 import { FormCode } from "../recruitment/form-code";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -42,7 +43,7 @@ import { CouncilNotice } from "./council-notice";
  */
 export function CouncilFormScreen() {
   const { access } = useShellAccess();
-  const { known, allowed, manage } = councilRecruitmentAccess(access);
+  const { known, allowed, manage } = useCouncilRecruitmentAccess(access);
   const page = useCouncilFormPage({
     allowed,
     manage,
@@ -200,7 +201,10 @@ export function CouncilFormScreen() {
       }
     >
       <CouncilNotice />
-      {body}
+      <View style={styles.strips}>
+        <ReadOnlyRow />
+        {body}
+      </View>
       {adding ? (
         <NewCode
           onClose={() => setAdding(false)}

@@ -103,7 +103,7 @@ export function CouncilCandidateScreen({
         <Facts
           candidate={candidate}
           chapters={page.chapters}
-          canReveal={page.manage}
+          canReveal={page.canReveal}
         />
       </View>
     </Screen>

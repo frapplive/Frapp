@@ -31,8 +31,10 @@ import type {
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import {
+  billingPlanOf,
   worksUntil,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type PlanOffer,
   type SummerOffState,
@@ -73,6 +75,8 @@ export type ChapterBillingStatus = Pick<
 > & {
   billing_start: NonNullable<Chapter['billing_start']> | null;
   founding_number: number | null;
+  /** Which plan it pays for, and so its price. */
+  plan: BillingPlan;
   /** The last day before Stripe charges, pauses or ends it, `YYYY-MM-DD`. */
   active_through: string | null;
   billing_interval: BillingInterval | null;
@@ -92,6 +96,8 @@ export type ChapterBillingStatus = Pick<
     state: SummerOffState;
     from: string;
     back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after: boolean;
   } | null;
   /** What the cancel screen offers instead. */
   offer: PlanOffer | null;
@@ -189,7 +195,8 @@ function awaitsSubscription(
     !chapter.subscription_id &&
     chapter.subscription_status === 'active' &&
     !chapter.synthetic &&
-    (chapter.billing_start === 'founding' || chapter.billing_start === 'new') &&
+    chapter.billing_start !== undefined &&
+    chapter.billing_start !== 'on_us' &&
     Boolean(chapter.current_period_end)
   );
 }
@@ -280,6 +287,7 @@ export class BillingService {
       subscription_id: chapter.subscription_id,
       billing_start: chapter.billing_start ?? null,
       founding_number: chapter.founding_number ?? null,
+      plan: billingPlanOf(chapter),
       active_through: lastBillingDay(chapter.current_period_end),
       billing_interval: chapter.billing_interval ?? null,
       card_on_file: chapter.card_on_file ?? false,
@@ -293,6 +301,7 @@ export class BillingService {
         state: summer.state,
         from: dayOf(summer.from),
         back_on: dayOf(summer.ends),
+        free_after: summer.free_months > 0,
       },
       offer: planOffer(chapter, now),
       cancel_ends_on: lastBillingDay(
@@ -322,6 +331,7 @@ export class BillingService {
       this.billingProvider.startSubscription({
         chapterId: chapter.id,
         customerId,
+        plan: billingPlanOf(chapter),
         activeUntil,
       });
     const subscription = await this.withCustomer(chapter, start);
@@ -484,6 +494,7 @@ export class BillingService {
       }
       const subscription = await this.billingProvider.setInterval(
         live,
+        billingPlanOf(chapter),
         interval,
       );
       await this.chapterRepo.update(chapterId, subscriptionTerms(subscription));
@@ -543,7 +554,6 @@ export class BillingService {
       throw new InvalidInputError('This chapter cannot be billed.');
     }
 
-    // Councils have no price here yet, and the rest are ours (#8877).
     if (chapter.billing_start === 'on_us') {
       throw new InvalidInputError('This chapter has nothing to pay.');
     }
@@ -562,6 +572,7 @@ export class BillingService {
           chapterId: input.chapterId,
           customerId,
           customerEmail: input.customerEmail,
+          plan: billingPlanOf(chapter),
           interval: input.interval,
           successUrl: input.successUrl,
           cancelUrl: input.cancelUrl,
@@ -676,6 +687,7 @@ export class BillingService {
               flow: {
                 kind: input.flow,
                 subscriptionId: chapter.subscription_id,
+                plan: billingPlanOf(chapter),
               },
             }
           : {}),

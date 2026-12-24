@@ -223,8 +223,8 @@ export async function proxy(request: NextRequest) {
  *
  * Every address but the app's own files (`_next`, `brand`, `emoji`, `pdfjs`,
  * the icons), the routes that answer without a page (`auth`, `join-card`,
- * `.well-known`) and the pages that open signed out. So a page added to the
- * app is gated without a line here, and an address with no page is too.
+ * `from`, `.well-known`) and the pages that open signed out. So a page added
+ * to the app is gated without a line here, and an address with no page is too.
  *
  * On Vercel the proxy is its own function invocation, billed as Fluid Active
  * CPU on top of the page it guards. Every visible nav `<Link>` prefetches
@@ -276,7 +276,7 @@ export const config = {
     "/dashboard",
     {
       source:
-        "/((?!(?:_next|_vercel|\\.well-known|auth|brand|emoji|pdfjs)/|(?:favicon\\.ico|icon\\.png|apple-icon\\.png|robots\\.txt|join-card|bid|check-in|council-review|desktop-sign-in|event-code/[^/]+|f/[^/]+|recruitment/confirm|school|withdraw)/?$).+)",
+        "/((?!(?:_next|_vercel|\\.well-known|auth|brand|emoji|pdfjs)/|(?:favicon\\.ico|icon\\.png|apple-icon\\.png|robots\\.txt|join-card|bid|check-in|council-review|desktop-sign-in|event-code/[^/]+|f/[^/]+|from/[^/]+|recruitment/confirm|school|withdraw)/?$).+)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

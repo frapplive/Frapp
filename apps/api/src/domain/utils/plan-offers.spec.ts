@@ -26,6 +26,7 @@ describe('summerOff', () => {
       state: 'open',
       from: new Date('2028-06-01T10:00:00.000Z'),
       ends: new Date('2028-08-01T10:00:00.000Z'),
+      free_months: 0,
     });
   });
 
@@ -115,6 +116,22 @@ describe('cancelTakesEffect', () => {
     expect(cancelTakesEffect(monthly(taken), may)).toEqual(
       new Date('2028-06-01T10:00:00.000Z'),
     );
+  });
+
+  it('keeps free months given over a summer off', () => {
+    const given = monthly({
+      ...taken,
+      current_period_end: '2028-10-01T10:00:00.000Z',
+    });
+    expect(summerOff(given, may)?.free_months).toBe(2);
+    expect(cancelTakesEffect(given, may)).toEqual(
+      new Date('2028-08-01T10:00:00.000Z'),
+    );
+    expect(cancelTakesEffect(given, july)).toEqual(
+      new Date('2028-09-10T16:00:00.000Z'),
+    );
+    // Everything is back on August 1, free or not.
+    expect(summerOff(given, new Date('2028-08-02T16:00:00.000Z'))).toBeNull();
   });
 
   it('is at once for a chapter that owes or is on its summer off', () => {

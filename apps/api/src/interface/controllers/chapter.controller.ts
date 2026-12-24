@@ -129,6 +129,7 @@ export class ChapterController {
                 ? result.org_archetype
                 : null,
             from_directory: !!body.directory_id,
+            from_link: !!body.brought_by,
             sign_in_method: signInMethod ?? null,
           },
     {

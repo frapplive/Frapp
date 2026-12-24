@@ -9,7 +9,8 @@ import { db, miss } from "../harness.mjs";
 //   and 30 days, so the offer can't run past 25;
 // - the count here is the one the apps print (`FOUNDING_CHAPTER_COUNT`);
 // - a chapter whose start failed gives its number back;
-// - a council and a synthetic chapter take no number and have nothing to pay;
+// - a council takes no number, and its free days start when it is approved;
+// - a synthetic chapter takes no number and has nothing to pay;
 // - terms that contradict themselves are refused;
 // - the migration's own backfill numbers the chapter people use first, and
 //   gives a made-up one no number.
@@ -79,17 +80,63 @@ try {
   const [school] = await rows(
     `insert into schools (name, short_name) values ('Billing U', 'BU') returning id`,
   );
-  const council = await start("A council", {
-    kind: "council",
-    council_type: "ifc",
-    council_school_id: school.id,
-    recruitment_model: "none",
-    org_archetype: "council",
-  });
+  const startCouncil = (name, schoolId, type = "ifc") =>
+    start(name, {
+      kind: "council",
+      council_type: type,
+      council_school_id: schoolId,
+      recruitment_model: "none",
+      org_archetype: "council",
+    });
+  const approve = async ({ id }) =>
+    (
+      await rows(
+        `update chapters set council_verified_at = now() where id = $1 returning ${TERMS}`,
+        [id],
+      )
+    )[0];
+  const council = await startCouncil("A council", school.id);
   check(
-    "a council has nothing to pay and takes no number",
+    "a council has no date while it waits for approval, and takes no number",
     [council.billing_start, council.founding_number, council.last_second],
-    ["on_us", null, null],
+    ["council", null, null],
+  );
+  check(
+    "a council's 30 days start when it is approved",
+    (await approve(council)).last_second,
+    `${month_end} 23:59:59`,
+  );
+  await db.query(
+    `update chapters set current_period_end = current_period_end + interval '60 days',
+            council_verified_at = null where id = $1`,
+    [council.id],
+  );
+  check(
+    "approving a council again leaves the date Stripe holds alone",
+    (await approve(council)).last_second.slice(0, 10) > month_end,
+    true,
+  );
+  const [firstSchool] = await rows(
+    `select school_id as id from school_email_domains where domain = 'rpi.edu' and status = 'verified'`,
+  );
+  const [ownSchool] = firstSchool
+    ? [firstSchool]
+    : await rows(
+        `with s as (insert into schools (name, short_name) values ('First Council U', 'FCU') returning id)
+         insert into school_email_domains (school_id, domain, status, verified_via, verified_at)
+         select id, 'rpi.edu', 'verified', 'staff', now() from s returning school_id as id`,
+      );
+  check(
+    "the first council is free as long as the founding chapters",
+    (await approve(await startCouncil("The first council", ownSchool.id)))
+      .last_second,
+    `${founding_end} 23:59:59`,
+  );
+  check(
+    "and only it: another council at that school gets 30 days",
+    (await approve(await startCouncil("A later council", ownSchool.id, "other")))
+      .last_second,
+    `${month_end} 23:59:59`,
   );
   const walk = await start("A synthetic one", {
     synthetic: true,
@@ -137,6 +184,11 @@ try {
   check(
     "a chapter on us with a founding number is refused",
     await refusal({ billing_start: "on_us", founding_number: 25 }),
+    "refused",
+  );
+  check(
+    "a chapter on a council's terms is refused",
+    await refusal({ billing_start: "council" }),
     "refused",
   );
   check(

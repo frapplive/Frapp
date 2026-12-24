@@ -119,6 +119,8 @@ const CHAPTER = {
 };
 let event: object = RUNNING;
 let list: object[] = [RUNNING];
+/** The council itself, as `GET /v1/chapters/current` answers it. */
+let council: object = {};
 
 const draw = () =>
   render(
@@ -149,18 +151,24 @@ beforeEach(() => {
   state.windowForm = "wide";
   event = RUNNING;
   list = [RUNNING];
+  council = { name: "Northfield IFC" };
   api.GET.mockImplementation((path: string) =>
     Promise.resolve({
       data:
-        path === "/v1/council/events"
-          ? list
-          : path === "/v1/council/events/{id}"
-            ? event
-            : path.endsWith("/links")
-              ? { screen: "https://x.test/event-code/k", picture: "https://x" }
-              : path.endsWith("/chapters/{chapterId}")
-                ? CHAPTER
-                : [],
+        path === "/v1/chapters/current"
+          ? council
+          : path === "/v1/council/events"
+            ? list
+            : path === "/v1/council/events/{id}"
+              ? event
+              : path.endsWith("/links")
+                ? {
+                    screen: "https://x.test/event-code/k",
+                    picture: "https://x",
+                  }
+                : path.endsWith("/chapters/{chapterId}")
+                  ? CHAPTER
+                  : [],
     }),
   );
 });
@@ -180,6 +188,20 @@ describe("a council's Calendar", () => {
     state.permissions = ["members:view"];
     draw();
     await screen.findByText("Hazing prevention");
+    expect(screen.queryByRole("button", { name: /New/ })).toBeNull();
+  });
+
+  it("is read only while the council isn't paying", async () => {
+    council = {
+      name: "Northfield IFC",
+      chat_only: true,
+      chat_only_since: "2026-10-31",
+    };
+    draw();
+    expect(
+      await screen.findByText(/^Northfield IFC's plan ended October 31/),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("Hazing prevention")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /New/ })).toBeNull();
   });
 
@@ -264,6 +286,21 @@ describe("one event", () => {
     expect(screen.queryByText("Ana Diaz")).toBeNull();
     await userEvent.click(screen.getByText("Chi Phi"));
     expect(state.push).not.toHaveBeenCalled();
+  });
+
+  it("keeps the names and takes the rest away while it isn't paying", async () => {
+    council = { name: "Northfield IFC", chat_only: true };
+    open("chi");
+    expect(await screen.findByText("Ana Diaz")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: WORDS.checkIn })).toBeNull(),
+    );
+    expect(
+      screen.getByRole("button", { name: WORDS.download }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: moreLabel(RUNNING.name) }),
+    ).toBeNull();
   });
 
   it("ends as Short and Full, with the names to download", async () => {
