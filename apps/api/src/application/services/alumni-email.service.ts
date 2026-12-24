@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SystemRoleKeys } from '#domain/constants/permissions';
+import type { User } from '#domain/entities/user.entity';
 import { DomainError, type DomainErrorBody } from '#domain/errors/domain-error';
 import {
   MEMBER_REPOSITORY,
@@ -42,6 +43,14 @@ export class AlumniEmailService {
     return inItsOwnCodes(this.contactEmails.sendCode(userId, email, ip));
   }
 
+  /** The address those apps show as this setting. */
+  async shown(user: User): Promise<string | null> {
+    // Almost nobody has either, so almost nobody costs the reads.
+    if (!user.alumni_email && !user.contact_email) return null;
+    const alumnus = await this.isAlumnus(user.id);
+    return (alumnus ? user.contact_email : user.alumni_email) ?? null;
+  }
+
   async confirmCode(
     userId: string,
     code: string,
@@ -65,13 +74,14 @@ export class AlumniEmailService {
     return { alumni_email: email };
   }
 
-  /** Repeating it changes nothing. */
+  /** Takes off what {@link shown} answers. Repeating it changes nothing. */
   async remove(userId: string): Promise<void> {
     const user = await this.users.findById(userId);
+    if (user?.contact_email && (await this.isAlumnus(userId))) {
+      await this.contactEmails.remove(userId, user.contact_email);
+    }
     if (user?.alumni_email) {
       await this.users.update(userId, { alumni_email: null });
-    } else if (user?.contact_email) {
-      await this.contactEmails.remove(userId, user.contact_email);
     }
   }
 

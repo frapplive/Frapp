@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL_REFUSAL } from '@repo/validation';
+import type { User } from '#domain/entities/user.entity';
 import { InvalidInputError } from '#domain/errors/domain-error';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
@@ -66,15 +67,30 @@ describe('AlumniEmailService', () => {
     expect(users.update).not.toHaveBeenCalled();
   });
 
-  it('removes the one those apps show, wherever it is kept', async () => {
-    users.findById.mockResolvedValueOnce({ alumni_email: LATER });
+  it.each([
+    ['ALUMNI', 'preferred@example.test'],
+    ['MEMBER', LATER],
+  ])('shows and removes the right address for %s', async (key, address) => {
+    roles.findByIds.mockResolvedValue([{ system_key: key }]);
+    const user = {
+      id: USER_ID,
+      alumni_email: LATER,
+      contact_email: 'preferred@example.test',
+    } as User;
+    users.findById.mockResolvedValue(user);
+    await expect(service.shown(user)).resolves.toBe(address);
+
     await service.remove(USER_ID);
     expect(users.update).toHaveBeenCalledWith(USER_ID, { alumni_email: null });
-    expect(contactEmails.remove).not.toHaveBeenCalled();
+    // An active member's preferred email is their chapter's, not this one.
+    expect(contactEmails.remove.mock.calls).toEqual(
+      key === 'ALUMNI' ? [[USER_ID, 'preferred@example.test']] : [],
+    );
+  });
 
-    users.findById.mockResolvedValueOnce({ contact_email: LATER });
-    await service.remove(USER_ID);
-    expect(contactEmails.remove).toHaveBeenCalledWith(USER_ID, LATER);
+  it('reads no roles for someone with neither address', async () => {
+    await expect(service.shown({ id: USER_ID } as User)).resolves.toBeNull();
+    expect(members.findByUser).not.toHaveBeenCalled();
   });
 
   it('refuses in the codes those apps know, and passes on anything else', async () => {

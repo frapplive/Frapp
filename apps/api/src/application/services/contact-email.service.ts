@@ -176,12 +176,13 @@ export class ContactEmailService {
   /**
    * Checks the typed code and answers its address without adding it, for
    * `alumni-email.service.ts`. With no room to add to, a right code answers
-   * `limit`, and only a right one gets that far.
+   * `limit`, and only a right one gets that far. The code stays open until it
+   * expires, so it still counts toward the ceilings, and typing it again
+   * after a failed save works.
    */
   async proveCode(userId: string, code: string): Promise<string> {
     const { latest, result } = await this.check(userId, code, 0);
     if (!result.ok && result.reason !== 'limit') throw refused(result.reason);
-    await this.codes.discardCode(userId, latest.id);
     return latest.email;
   }
 

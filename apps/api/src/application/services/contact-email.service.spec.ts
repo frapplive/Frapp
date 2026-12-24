@@ -205,14 +205,12 @@ describe('ContactEmailService', () => {
     expect(codes.confirmCode).toHaveBeenCalledWith(
       expect.objectContaining({ maxEmails: 0 }),
     );
-    // Spent: the same code proves nothing twice.
-    expect(codes.discardCode).toHaveBeenCalledWith(USER_ID, 'code-1');
+    // Kept, so it counts toward the ceilings.
+    expect(codes.discardCode).not.toHaveBeenCalled();
 
-    codes.discardCode.mockClear();
     codes.confirmCode.mockResolvedValue({ ok: false, reason: 'wrong_code' });
     await expect(
       refusalCode(service.proveCode(USER_ID, '000000')),
     ).resolves.toBe(CONTACT_EMAIL_REFUSAL.wrongCode);
-    expect(codes.discardCode).not.toHaveBeenCalled();
   });
 });
