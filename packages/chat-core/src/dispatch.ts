@@ -73,6 +73,12 @@ export interface DispatchResult {
    */
   unconfirmed?: boolean;
   /**
+   * An unconfirmed command's own row says so and holds its Retry, and outlives
+   * the reconnect that follows (#1909). Nothing is left for a toast to say,
+   * and one would cover that Retry (#8592).
+   */
+  onRow?: boolean;
+  /**
    * A retry resolved the row it was fired from. Callers report it explicitly —
    * silence after a retry is indistinguishable from a retry that did nothing.
    */
@@ -693,16 +699,16 @@ const HOURS_CARD_LOST_WARNING =
   "Hours were logged, but the chat card couldn't be posted. Check your service hours on your profile to confirm — don't run the command again.";
 
 const POINTS_RECORDED_ROW_NOTE =
-  "Points recorded — the chat card didn't post. Don't run this command again.";
+  "Points recorded. Its card didn't post, so don't send it again.";
 
 const TASK_RECORDED_ROW_NOTE =
-  "Task created — the chat card didn't post. Don't run this command again.";
+  "Task created. Its card didn't post, so don't send it again.";
 
 const EVENT_RECORDED_ROW_NOTE =
-  "Event created — the chat card didn't post. Don't run this command again.";
+  "Event created. Its card didn't post, so don't send it again.";
 
 const HOURS_RECORDED_ROW_NOTE =
-  "Hours logged — the chat card didn't post. Don't run this command again.";
+  "Hours logged. Its card didn't post, so don't send it again.";
 
 const TASK_UNCONFIRMED_WARNING =
   "Couldn't confirm the task was created. Check the task board before you create it again.";
@@ -736,7 +742,7 @@ const RUSH_CARD_LOST_WARNING =
   "Candidate was added, but the chat card couldn't be posted. Don't run the command again.";
 
 const RUSH_RECORDED_ROW_NOTE =
-  "Candidate added — the chat card didn't post. Don't run this command again.";
+  "Candidate added. Its card didn't post, so don't send it again.";
 
 const REPLAY_ACCEPTED_WARNING =
   "These points were already recorded — the retry didn't add a second entry. Whether the original chat card posted isn't something the server can tell us, so check the channel or the points ledger if you need to be sure.";
@@ -756,16 +762,6 @@ const UNCONFIRMED_NO_ROW_WARNING =
   "We couldn't confirm whether these points were recorded. Check the points ledger before running the command again — running it again would record them twice.";
 
 /**
- * The row is on screen and carries the original key, so an explicit Retry is
- * the safe recovery. It does not hedge about the row disappearing: this is
- * `durable: true`, so the row and its replay handle are on disk with at least
- * an hour before their age bound, and the reconnect that follows the outage
- * restores them (#1909).
- */
-const UNCONFIRMED_WARNING =
-  "We couldn't confirm whether these points were recorded. Use Retry on the message rather than running the command again, which would record them twice.";
-
-/**
  * The row is on screen, but nothing guarantees it outlives the next rebuild —
  * likely the reconnect that follows this very outage. This is `durable: false`
  * from `markLocalUnconfirmed`: the write did not land (storage blocked or
@@ -778,14 +774,10 @@ const UNCONFIRMED_VOLATILE_WARNING =
   "We couldn't confirm whether these points were recorded. Use Retry on the message rather than running the command again, which would record them twice. If the message is gone, check the points ledger before re-running.";
 
 /**
- * What the timeline row itself says. Short on purpose: it sits directly above
- * its own Retry button, so the toast's "use Retry on the message" guidance is
- * nonsense in that position — and printing the toast's sentences on the row
- * duplicates them verbatim on screen and, under `aria-atomic`, in the
- * announcement.
+ * What the timeline row itself says. Short on purpose: its own Retry button
+ * stands beside it.
  */
-const UNCONFIRMED_ROW_NOTE =
-  "Not confirmed — these points may or may not have been recorded.";
+const UNCONFIRMED_ROW_NOTE = "Couldn't confirm these points were recorded.";
 
 /**
  * A card POST's status, and whether it succeeded (a 2xx). Read off the
@@ -880,15 +872,15 @@ function unconfirmed(
       : { ok: true };
   }
 
+  if (placement === "optimistic" && durable)
+    return { ok: true, unconfirmed: true, onRow: true };
   return {
     ok: true,
     unconfirmed: true,
     warning:
-      placement !== "optimistic"
-        ? UNCONFIRMED_NO_ROW_WARNING
-        : durable
-          ? UNCONFIRMED_WARNING
-          : UNCONFIRMED_VOLATILE_WARNING,
+      placement === "optimistic"
+        ? UNCONFIRMED_VOLATILE_WARNING
+        : UNCONFIRMED_NO_ROW_WARNING,
   };
 }
 

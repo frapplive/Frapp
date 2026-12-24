@@ -8,7 +8,7 @@ import type { ForwardedFacts } from "./forwarded-card";
 import { spokenFiles } from "./message-files";
 import type { RowFilesState } from "./row-files";
 import type { RowReactions } from "./row-reactions";
-import type { ThreadReplies } from "./row-under";
+import { savedWithoutCard, type ThreadReplies } from "./row-under";
 import type { RowParts } from "./use-row-parts";
 
 /**
@@ -59,6 +59,7 @@ export function spokenRow(
         replies?.spoken,
         parts.sending ? MESSAGE_WORDS.sending : null,
         message._status === "failed" ? MESSAGE_WORDS.notSent : null,
+        savedWithoutCard(message) ? message._error : null,
       ];
   return said.filter(Boolean).join(", ");
 }

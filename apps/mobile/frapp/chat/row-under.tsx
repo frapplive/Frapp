@@ -85,6 +85,13 @@ export function UnderWords({
       {message._status === "failed" ? (
         <NotSentLine message={message} kit={kit} own={own} />
       ) : null}
+      {savedWithoutCard(message) ? (
+        // No Retry, which would save it twice, and no Delete, since this is
+        // its only trace (`message-delivery.md`).
+        <Text style={[styles.saved, own && styles.savedOwn]}>
+          {message._error}
+        </Text>
+      ) : null}
       {hints && !tombstone && isOwnMessage(message, kit.viewerId) ? (
         <ChatHintLine
           messageId={message.id}
@@ -94,6 +101,11 @@ export function UnderWords({
       ) : null}
     </>
   );
+}
+
+/** A form's write whose card won't come: it is saved, or nobody knows. */
+export function savedWithoutCard(message: ChatMessage): boolean {
+  return message._status === "recorded" || message._status === "unconfirmed";
 }
 
 /** A forwarded message's card (#4864), with its GIF drawn as a row's is. */
@@ -282,6 +294,8 @@ const styles = StyleSheet.create({
     marginTop: space[0.5],
   },
   failedOwn: { justifyContent: "flex-end" },
+  saved: { ...text("meta"), color: color.textMuted, marginTop: space[0.5] },
+  savedOwn: { textAlign: "right" },
   notSent: { ...text("small", "semibold"), color: color.bad },
   failedAction: { ...text("small", "semibold"), color: color.text },
 });

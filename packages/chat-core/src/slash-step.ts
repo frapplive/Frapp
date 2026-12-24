@@ -305,7 +305,7 @@ export interface SlashRunFailure {
  */
 export function slashRunOutcome(
   result: DispatchResult,
-  command: SlashCommand,
+  command: Pick<SlashCommand, "name" | "displayName">,
 ): SlashRunFailure | { failure: null; lasting: string | null } {
   const token = command.displayName ?? command.name;
   if (!result.ok) {
@@ -315,6 +315,7 @@ export function slashRunOutcome(
       : { failure };
   }
   if (result.unconfirmed) {
+    if (result.onRow) return { failure: null, lasting: null };
     return {
       failure: null,
       lasting: result.warning ?? SLASH_WORDS.unconfirmed(token),
