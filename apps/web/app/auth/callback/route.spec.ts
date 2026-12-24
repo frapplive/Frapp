@@ -17,11 +17,19 @@ import { GET } from "./route";
 
 const ORIGIN = "https://app.frapp.live";
 
+/** Where a response takes the browser: its redirect, or its page's refresh. */
+async function destination(response: Response): Promise<URL> {
+  const location = response.headers.get("location");
+  if (location) return new URL(location);
+  const page = new DOMParser().parseFromString(await response.text(), "text/html");
+  const refresh = page.querySelector('meta[http-equiv="refresh"]')?.getAttribute("content");
+  expect(refresh).toMatch(/^0;url=https:/);
+  return new URL(refresh!.slice("0;url=".length));
+}
+
 async function callback(query: string) {
   const response = await GET(new Request(`${ORIGIN}/auth/callback?${query}`));
-  const location = response.headers.get("location");
-  expect(location).not.toBeNull();
-  return { status: response.status, url: new URL(location as string) };
+  return { status: response.status, headers: response.headers, url: await destination(response) };
 }
 
 describe("GET /auth/callback", () => {
@@ -34,10 +42,40 @@ describe("GET /auth/callback", () => {
     exchangeCodeForSession.mockResolvedValue({ error: null });
     const { status, url } = await callback("code=abc123&next=%2Fjoin%3Ftoken%3Dinv-1");
     expect(exchangeCodeForSession).toHaveBeenCalledWith("abc123");
-    expect(status).toBeGreaterThanOrEqual(300);
+    expect(status).toBe(200);
     expect(url.origin).toBe(ORIGIN);
     expect(url.pathname).toBe("/join");
     expect(url.searchParams.get("token")).toBe("inv-1");
+  });
+
+  // Safari hands a redirect from Google's or Apple's site to the phone app
+  // when the app claims the address (`APP_LINK_PATHS`), which leaves the tab
+  // the member signed in from behind. A page of this origin first keeps them.
+  it("moves a signed-in member on from a page of its own, never a redirect the phone app could take (#6050)", async () => {
+    exchangeCodeForSession.mockResolvedValue({ error: null });
+    for (const next of ["/chat", "/suggestions?suggestion=s1&view=new", "/events"]) {
+      const { status, headers, url } = await callback(
+        `code=abc123&next=${encodeURIComponent(next)}`,
+      );
+      expect(status).toBe(200);
+      expect(headers.get("location")).toBeNull();
+      expect(headers.get("cache-control")).toBe("no-store");
+      expect(`${url.pathname}${url.search}`).toBe(next);
+    }
+  });
+
+  it("keeps the spent code out of the next page's referrer, and `next` out of the markup", async () => {
+    exchangeCodeForSession.mockResolvedValue({ error: null });
+    const next = `/chat?q="><script>alert(1)</script>&x='`;
+    const response = await GET(
+      new Request(`${ORIGIN}/auth/callback?code=abc123&next=${encodeURIComponent(next)}`),
+    );
+    const html = await response.text();
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("abc123");
+    const page = new DOMParser().parseFromString(html, "text/html");
+    expect(page.querySelector('meta[name="referrer"]')?.getAttribute("content")).toBe("no-referrer");
+    expect(page.querySelectorAll("meta")).toHaveLength(4);
   });
 
   it("lands on the members' address when the beta build answers (#7339)", async () => {
@@ -45,7 +83,7 @@ describe("GET /auth/callback", () => {
     const response = await GET(
       new Request("https://beta.app.frapp.live/auth/callback?code=abc&next=%2Fevents"),
     );
-    expect(response.headers.get("location")).toBe(`${ORIGIN}/events`);
+    expect((await destination(response)).href).toBe(`${ORIGIN}/events`);
   });
 
   it("defaults `next` to the dashboard", async () => {

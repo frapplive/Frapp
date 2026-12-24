@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { cn } from "./cn";
@@ -46,6 +46,20 @@ export function useUnsavedGuard({
     />
   );
   return { attempt, dialog };
+}
+
+/**
+ * Closing or reloading the tab asks first while `losing` is true: something
+ * here would go with it (typing not saved yet, a recording under way). The
+ * browser's own question, in its own words.
+ */
+export function useLeaveWarning(losing: boolean): void {
+  useEffect(() => {
+    if (!losing) return;
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [losing]);
 }
 
 /**

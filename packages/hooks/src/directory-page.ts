@@ -45,6 +45,21 @@ import {
  */
 export type DirectoryList = "actives" | "new" | "alumni" | "all" | "invited";
 
+const DIRECTORY_LISTS: readonly DirectoryList[] = [
+  "actives",
+  "new",
+  "alumni",
+  "all",
+  "invited",
+];
+
+/** The list an address asks for (web's `?tab=`, the phone's `?list=`), if any. */
+export function directoryListAsked(
+  asked: string | null | undefined,
+): DirectoryList | undefined {
+  return DIRECTORY_LISTS.find((list) => list === asked);
+}
+
 /** The lists of people who aren't alumni: each offers Actives' sorts. */
 export function isCurrentList(list: DirectoryList): boolean {
   return list === "actives" || list === "new" || list === "all";

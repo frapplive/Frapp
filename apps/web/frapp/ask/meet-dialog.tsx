@@ -145,6 +145,8 @@ function MeetDialog({
 export function useMeetGate(): {
   ensureConsent: () => Promise<boolean>;
   consentDialog: ReactNode;
+  /** The question is on screen, so another dialog steps aside for it. */
+  asking: boolean;
 } {
   const choice = useFrappAiChoice();
   const { ensureConsent, asking, answer } = useAiConsentPrompt(
@@ -157,5 +159,5 @@ export function useMeetGate(): {
       onDismiss={() => answer(false)}
     />
   ) : null;
-  return { ensureConsent, consentDialog };
+  return { ensureConsent, consentDialog, asking: asking && !!choice.consent };
 }

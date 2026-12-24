@@ -15,9 +15,9 @@ name: Check migration drift
 # endpoint and sends no SQL. It reports drift and never repairs it — reconciling
 # a hosted database is a human action (see frapp-internal/database/migration-drift.mdx).
 #
-# Staging is judged against `main`. Production is judged against the latest
-# `v*` tag, because it only moves when a ship is dispatched: a migration merged
-# since the last ship is unreleased, not drift (DRIFT_RELEASED_TARGETS below).
+# Production is judged against the latest `v*` tag, not `main`: a migration
+# merged since the last ship is unreleased, not drift (DRIFT_RELEASED_TARGETS
+# below).
 #
 # Semantics live in scripts/ci/check-migration-drift.mjs.
 # Unit tests: scripts/ci/__tests__/ (run via `npm run test:ci-scripts`).
@@ -66,9 +66,9 @@ jobs:
         uses: actions/checkout@v7
 
       # The checkout is shallow and holds no tags; production's baseline is the
-      # latest `v*` tag's `supabase/migrations/`, read with `git ls-tree`. A
-      # failed fetch must not stop staging's check: the script reads no tag,
-      # reports production unchecked, and the run still goes red.
+      # latest `v*` tag's `supabase/migrations/`, read with `git ls-tree`. After a
+      # failed fetch the script reads no tag, reports production unchecked, and
+      # the run goes red.
       - name: Fetch the release tags
         run: git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*' || echo "::warning::Could not fetch the v* tags; production will read as not checked."
 
@@ -83,35 +83,7 @@ jobs:
       # disagree — so a divergence has to be observable from BOTH sides to be
       # caught at all. If this workflow switched to the committed file, the pair
       # would agree by construction and the fence would assert nothing.
-      # Both environments are needed in one
-      # job so a single alert issue can speak for the whole fleet, so the
-      # injection runs twice and each ref is captured before being overwritten.
-      # So is each SUPABASE_ACCESS_TOKEN: each environment's reads only its own
-      # project (#2583).
       # NOTE: the Infisical slug for production is `prod`, not `production`.
-      - name: Inject staging secrets from Infisical
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-
-      - name: Capture staging project ref and token
-        run: |
-          for name in SUPABASE_PROJECT_REF SUPABASE_ACCESS_TOKEN; do
-            if [ -z "${!name:-}" ]; then
-              echo "::error::$name is not set in the Infisical 'staging' environment. See docs/internal/environment/SECRETS_MANAGEMENT.md."
-              exit 1
-            fi
-          done
-          echo "STAGING_PROJECT_REF=$SUPABASE_PROJECT_REF" >> "$GITHUB_ENV"
-          echo "SUPABASE_ACCESS_TOKEN_STAGING=$SUPABASE_ACCESS_TOKEN" >> "$GITHUB_ENV"
-          # An injection exports only the keys its environment has, so without
-          # this a key missing from `prod` would keep staging's value and pass
-          # the next step's check as production's.
-          echo "SUPABASE_PROJECT_REF=" >> "$GITHUB_ENV"
-          echo "SUPABASE_ACCESS_TOKEN=" >> "$GITHUB_ENV"
-
       - name: Inject production secrets from Infisical
         uses: ./.github/actions/infisical-secrets
         with:
@@ -134,9 +106,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          # Each label reads with its own SUPABASE_ACCESS_TOKEN_<LABEL>,
-          # captured above.
-          DRIFT_TARGETS: "staging=${{ env.STAGING_PROJECT_REF }},production=${{ env.PRODUCTION_PROJECT_REF }}"
+          # Reads with SUPABASE_ACCESS_TOKEN_PRODUCTION, captured above.
+          DRIFT_TARGETS: "production=${{ env.PRODUCTION_PROJECT_REF }}"
           DRIFT_RELEASED_TARGETS: "production"
           PENDING_GRACE_HOURS: ${{ inputs.grace_hours || '24' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

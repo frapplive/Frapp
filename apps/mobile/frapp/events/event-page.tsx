@@ -77,7 +77,11 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
 type RecorderParts = {
   notes: ReactNode | undefined;
   status: ReactNode | undefined;
-  /** Start minutes, or the recorder, is how the minutes start here. */
+  /**
+   * Start minutes is how the minutes start here, or a recording is on its
+   * way to them, so there is no start card: one opened now would be taken
+   * away mid-sentence when the draft lands.
+   */
   startsMinutes: boolean;
   /** A phone is recording the meeting now: the head says so to everyone. */
   recording: boolean;
@@ -225,6 +229,7 @@ export function EventScreen({
     eventId,
     eventName: page.status === "ready" ? page.event.name : "",
     draftId: draft ? draft.meeting.id : null,
+    draftingShown: minutes.status !== "draft" && minutes.status !== "posted",
     notesShown: () => shownTab.current === "notes",
     onViewNotes: () => openTab("notes"),
   });
@@ -466,8 +471,8 @@ export function EventScreen({
           recorder={{
             notes: recorder.notes,
             status: recorder.status,
-            startsMinutes: !!minutesStart || recorder.holding,
-            recording: recorder.recording || recordingNow,
+            startsMinutes: !!minutesStart || recorder.coming,
+            recording: recorder.recording || (recordingNow && !recorder.here),
             record,
           }}
           onTabsAt={(y) => {

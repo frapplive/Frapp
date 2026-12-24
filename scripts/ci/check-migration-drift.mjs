@@ -23,9 +23,7 @@
 //                (`migration repair --status reverted`) is destructive if applied
 //                without first reading what the row did.
 //
-// As of 2026-08-14 staging is clean and **production exhibits both modes at once**
-// (37 pending + the same foreign February row) — see #832, which owns the
-// remediation. This script only ever *reports*; it never repairs. Repairing a
+// On 2026-08-14 production had both at once (#832). This script only ever *reports*; it never repairs. Repairing a
 // hosted database is a human, E2-class action.
 //
 // Why a schedule and not just a post-deploy assertion: for 71 days no deploy
@@ -38,13 +36,12 @@
 // Read-only by construction: no SQL is sent, so this script cannot mutate a
 // database even if it is wrong.
 //
-// What a database is judged against. Staging deploys on every merge, so it must
-// hold everything on `main` (after the grace window). Production deploys only
-// when the owner dispatches a ship, so a migration merged since the last ship is
-// unreleased, not drift: judging production against `main` opened a P1 the day
-// after any migration merged, every time, until the next ship. A target listed
-// in DRIFT_RELEASED_TARGETS is judged against the migrations in the latest `v*`
-// tag instead. `deploy-production.yml` mints that tag only after its migrate
+// What a database is judged against. Production moves when a deploy ships, not
+// when a migration merges, so one merged since the last ship is unreleased, not
+// drift: judging production against `main` opened a P1 the day after any
+// migration merged, every time, until the next ship. A target listed in
+// DRIFT_RELEASED_TARGETS is judged against the migrations in the latest `v*`
+// tag instead, and any other target against `main`, after the grace window. `deploy-production.yml` mints that tag only after its migrate
 // step succeeded; a tag minted any other way (a `release.yml` dispatch, or by
 // hand) asserts the same thing without having proved it. Foreign rows are still
 // judged against `main` alone: a version renamed or deleted there since the tag
@@ -64,7 +61,7 @@
 //                            against `main`. The checkout must hold the `v*` tags
 //   SUPABASE_ACCESS_TOKEN_<LABEL>
 //                          — each target's Supabase Management API token, e.g.
-//                            SUPABASE_ACCESS_TOKEN_STAGING. Each Infisical
+//                            SUPABASE_ACCESS_TOKEN_PRODUCTION. Each Infisical
 //                            environment's token reads only its own project
 //                            (#2583). SUPABASE_ACCESS_TOKEN stands in for a
 //                            missing one; every target needs one of the two
@@ -559,8 +556,7 @@ export function buildAlertIssueBody({ results, graceHours, runUrl }) {
     "### How to act on this",
     "",
     "**Pending** rows mean migrations the environment should hold never reached its database. For",
-    "staging that is everything on `main`: check whether `Deploy staging` is running at all (#763) before",
-    "assuming a migration problem. For production it is the latest `v*` tag's migrations, which",
+    "production those are the latest `v*` tag's migrations, which",
     "`deploy-production.yml` applies before it mints the tag. A pending row there means the tag was",
     "minted some other way (a `release.yml` dispatch, or by hand) on a commit whose migrations never",
     "shipped, or the history was changed by hand after the ship. Check how the tag was made first.",

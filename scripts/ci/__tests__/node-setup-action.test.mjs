@@ -52,7 +52,7 @@ const ACTION = join(ACTION_DIR, NAME, "action.yml");
 // tagged, `_mobile-build.yml` the one being built for the stores (#3111),
 // `_mobile-update.yml` the one published as an OTA update,
 // `deploy-production.yml`'s `mobile-plan` the one it reads to choose between
-// them, and `desktop-release.yml` the one a staging deploy shipped (its `build`
+// them, and `desktop-release.yml` the one CI passed on (its `build`
 // and `sign`, #6409). Asserted to still do so below, so the list can't outlive
 // its reason.
 const EXCEPTIONS = [

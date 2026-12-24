@@ -127,7 +127,7 @@ import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { TypingRow } from "./typing-row";
-import { useMessageJump } from "./message-jump";
+import { useMessageJump } from "@repo/hooks/message-jump";
 import type { RowKit } from "./message-row";
 import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";

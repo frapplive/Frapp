@@ -11,12 +11,12 @@ import {
   PRESIDENCY_CLAIM_WORDS,
   RESTART_TO_UPDATE_WORDS,
 } from "@repo/validation";
-import type { RecorderState } from "@/lib/minutes/recorder/machine";
+import type { RecorderState } from "@repo/hooks/recorder-machine";
 
 const session = vi.hoisted(() => ({
   state: { phase: "idle", refusal: null } as unknown,
 }));
-vi.mock("@/lib/minutes/recorder/session", () => ({
+vi.mock("@repo/hooks/recorder-session", () => ({
   useMeetingRecorder: () => ({ state: session.state, recorder: null }),
 }));
 // A store, as the real one is, so a change redraws whatever reads it.
