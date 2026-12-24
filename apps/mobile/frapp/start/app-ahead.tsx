@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   useCategories,
+  useChapterChatBackgroundWhile,
   useChannelNotificationPreferences,
   useChannels,
   useChannelUnreadCounts,
@@ -19,8 +20,10 @@ import { HOME_PATH } from "../shell/places";
 export function AppAhead({ onIn }: { onIn?: () => void }) {
   const { verdict } = useAppVerdict(HOME_PATH);
   const channels = useChannels();
-  // Not waited for: the list draws without them, and they are there sooner.
+  // Not waited for: the app draws without them, and they are there sooner. A
+  // conversation that opened before its background changed color as you read.
   useCategories();
+  useChapterChatBackgroundWhile(true);
   useChannelUnreadCounts();
   useChannelNotificationPreferences();
   useSidebarPreferences();

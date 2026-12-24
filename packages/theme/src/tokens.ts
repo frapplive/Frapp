@@ -1503,9 +1503,11 @@ export const timing = {
   startShadeHolds: 600,
   /**
    * The longest the app waits for the house's door to open onto it, for a
-   * member signing back in.
+   * member signing back in. The walk takes under a second: this is for a phone
+   * slow to start drawing it, where half that long cut it off before its first
+   * picture and the app came over a shut door.
    */
-  doorOpens: 1500,
+  doorOpens: 3000,
   /** One turn of the small ring on a row whose file is going up (#7974). */
   spin: 900,
   /**
