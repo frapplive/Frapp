@@ -76,7 +76,7 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in `frapp-internal/releases/desktop-setup.mdx` § 2. Signing secrets | `desktop-release.yml` |
 | `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml`, until staging is deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643)) |
-| `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml`, `backfill-moved-ai-text.yml` (one-time, [#8957](https://github.com/frapplive/Frapp/issues/8957)) |
+| `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml` |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
 
@@ -84,7 +84,7 @@ Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from In
 Infisical's slug for production is `prod`, not `production`.
 How to set or fix the pair: [`SECRETS_MANAGEMENT.md` § 6](../internal/environment/SECRETS_MANAGEMENT.md#6-configure-github).
 
-**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Promote, Roll back, Desktop release, App Review seed and Reopen older Ask chats each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
+**A run a person starts against production waits for the owner's click, in the `promote` environment.** Its required reviewer is the owner. Deploy production, Promote, Roll back, Desktop release and App Review seed each have one small `approve` job there. A deploy that Deploy on merge started asks nobody, because merging was the approval (Paul, 2026-12-21, #7341).
 
 - Never add a reviewer to `production`, because every merge's deploy would then wait for a person. Never add one, or a wait timer, to `automation` or `production-backup` either. On `production-backup` it would stop the nightly backup.
 - A new workflow a person can start against production needs the `approve` job before anything that names `production`. `deploy-production-fence.test.mjs` fails without it. The run also stops if `promote` has no reviewer, because GitHub creates a missing environment with no protection.
