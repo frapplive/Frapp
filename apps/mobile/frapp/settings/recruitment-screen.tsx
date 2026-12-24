@@ -156,7 +156,8 @@ function Rules({ opensAt }: { opensAt?: string }) {
               />
             </Group>
           </View>
-          <View>
+          {/* The whole section, so its heading shows over the row. */}
+          <ScrolledTo when={opensAt === "card-channel"}>
             <SectionHeader
               title={WORDS.signUps.heading}
               action={<AboutMark word={WORDS.signUps.footnote} />}
@@ -177,24 +178,20 @@ function Rules({ opensAt }: { opensAt?: string }) {
                 }
                 onPick={(next) => void page.pick("contacts", next)}
               />
-              <ScrolledTo when={opensAt === "card-channel"}>
-                <PickRow
-                  settingId="card-channel"
-                  title={WORDS.signUps.card}
-                  meta={WORDS.signUps.cardHint}
-                  value={picks.card.value}
-                  options={picks.card.options}
-                  placeholder={WORDS.signUps.pickChannel}
-                  coming={page.channels.isPending}
-                  disabled={
-                    isOffline || page.saving || !page.channels.isSuccess
-                  }
-                  locked={locked}
-                  onPick={(next) => void page.pick("card", next)}
-                />
-              </ScrolledTo>
+              <PickRow
+                settingId="card-channel"
+                title={WORDS.signUps.card}
+                meta={WORDS.signUps.cardHint}
+                value={picks.card.value}
+                options={picks.card.options}
+                placeholder={WORDS.signUps.pickChannel}
+                coming={page.channels.isPending}
+                disabled={isOffline || page.saving || !page.channels.isSuccess}
+                locked={locked}
+                onPick={(next) => void page.pick("card", next)}
+              />
             </Group>
-          </View>
+          </ScrolledTo>
           <ReadNotices screen={RUSH_SETTINGS_NOTIFICATION_SCREEN} />
         </>
       ) : null}

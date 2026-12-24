@@ -3,15 +3,15 @@ import { View } from "react-native";
 import { useScrollToView } from "./screen";
 
 /**
- * The row a link or a notice named: the screen scrolls to it as it is first
- * laid out (Calendar's held posting, #7713; the card channel, #8526). Once,
+ * What a link or a notice named: the screen scrolls to it as it is first laid
+ * out (Calendar's held posting, #7713; the card channel's section, #8526). Once,
  * so a later layout doesn't take the member back to it.
  */
 export function ScrolledTo({
   when = true,
   children,
 }: {
-  /** Whether this row is the one named. */
+  /** Whether this is the one named. */
   when?: boolean;
   children: ReactNode;
 }) {
