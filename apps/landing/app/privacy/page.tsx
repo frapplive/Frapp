@@ -146,7 +146,7 @@ const sections = [
       },
       {
         lead: "If your chapter stops paying.",
-        text: "Its data is kept and you can still read it, but most of Frapp, including deleting what you added, stops until it pays again. If nobody signs in for more than two years after it cancels, we may delete the data, and we email its last known admin at least 30 days before.",
+        text: "You keep chat, and you can still read everything else. If nobody signs in for more than two years after it cancels, we may delete the data, and we email its last known admin at least 30 days before.",
       },
       {
         lead: "Recruitment.",
