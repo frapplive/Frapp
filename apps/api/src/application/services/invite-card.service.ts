@@ -14,10 +14,6 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
-import type {
-  AnonymousHouse,
-  AnonymousHouseRoom,
-} from '@repo/validation/house';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { HouseService, type House, type HouseClass } from './house.service';
 import { InviteService, type InviteDetails } from './invite.service';
@@ -42,10 +38,21 @@ export interface InviteSharer {
  * The house on a live invite's card (#6560): `GET /v1/house`'s shape with
  * every name taken off, each room initials and a face only. Members come in
  * the Directory's fraternal order, since the client has no last names to sort
- * by. The shape is `@repo/validation`'s.
+ * by.
  */
-export type InviteHouseRoom = AnonymousHouseRoom;
-export type InviteHouse = AnonymousHouse;
+export interface InviteHouse {
+  classes: HouseClass[];
+  members: InviteHouseRoom[];
+  invited_pending: number;
+}
+
+export interface InviteHouseRoom {
+  id: string;
+  initials: string;
+  avatar_url: string | null;
+  pledge_class_id: string | null;
+  joined_at: string;
+}
 
 /** `POST /v1/invites/details`: the card's facts, its sharer and its house. */
 export interface InviteCard extends InviteDetails {

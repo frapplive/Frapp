@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  inviteTokenOf,
-  onboardedChapterId,
-  webAppOrigin,
-  webJoinUrl,
-} from "./invite-link";
+import { webAppOrigin, webJoinUrl } from "./invite-link";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -49,14 +44,5 @@ describe("webJoinUrl", () => {
     expect(webJoinUrl("local-token", "http://localhost:3000")).toBe(
       "http://localhost:3000/join?token=local-token",
     );
-  });
-});
-
-describe("inviteTokenOf / onboardedChapterId", () => {
-  it("reads the API fields the web wizard reads", () => {
-    expect(inviteTokenOf({ token: "inv-1", role: "Member" })).toBe("inv-1");
-    expect(inviteTokenOf({ invite_token: "inv-1" })).toBeNull();
-    expect(onboardedChapterId({ id: "ch-1" })).toBe("ch-1");
-    expect(onboardedChapterId({ chapter_id: "ch-1" })).toBeNull();
   });
 });

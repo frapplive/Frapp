@@ -561,7 +561,7 @@ export interface paths {
         };
         /**
          * Chapters at your school
-         * @description Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
+         * @description Live chapters at the caller's school, most members first, at most 10, for Find your chapter (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
          */
         get: operations["SchoolController_listMyChapters_v1"];
         put?: never;
@@ -10566,7 +10566,7 @@ export interface components {
             required: boolean;
         };
         AcceptLegalTermsDto: {
-            /** @description The user ticked "I'm 17 or older and agree to the Terms of Service and Privacy Policy." Must be true. The timestamp and version are recorded server-side, never from this payload. */
+            /** @description The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload. */
             accept_terms_privacy: boolean;
         };
         WhatsNewSeenDto: {
@@ -13098,7 +13098,7 @@ export interface components {
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
             /**
-             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @description `false` brings the card back: the Undo beside "First steps hidden" (#6563).
              * @default true
              */
             dismissed: boolean;
@@ -13367,6 +13367,21 @@ export interface components {
              * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
              */
             sent_at: string;
+            /**
+             * @description The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.
+             * @example Epsilon Chi
+             */
+            designation?: string | null;
+            /**
+             * @description The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.
+             * @example 1919
+             */
+            founded_year?: number | null;
+            /**
+             * @description The school's short name, or null when the chapter has set none. Left out of a link that does not work.
+             * @example RPI
+             */
+            school_short?: string | null;
         };
         InviteFunnelStepDto: {
             /** @description The invite token, as the join link carries it */
@@ -13394,7 +13409,7 @@ export interface components {
              * @description Why the join failed, for `join-failed`.
              * @enum {string}
              */
-            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "wrong_link" | "other";
         };
         HouseMemberDto: {
             /**

@@ -21,7 +21,7 @@ export const WELCOME_NAME_WINDOW_MS = 24 * 60 * 60 * 1000;
  * Whether a member may change their own name, and the record of each change
  * (#5801, #8209; `spec/behavior/members.md` § Profiles).
  *
- * Setup's Your room asks every member for a real first and last name and
+ * The name step asks every member for a real first and last name and
  * stamps `users.name_confirmed_at` when they confirm it. From then on the
  * name is locked (Paul's pick 2026-12-17: "Officers only, every chapter"):
  * an officer holding `roles:manage` corrects it
@@ -35,7 +35,7 @@ export const WELCOME_NAME_WINDOW_MS = 24 * 60 * 60 * 1000;
  * chapter (finished the welcome, or joined over a day ago), so a member
  * from before #8209 can't rename freely until they get round to it. The
  * one save they may make is the one that confirms (`UserService.update`
- * lets it through), and that is Your room's.
+ * lets it through), and that is the name step's.
  */
 @Injectable()
 export class DisplayNameLockService {

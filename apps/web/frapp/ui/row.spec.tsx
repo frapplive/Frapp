@@ -58,6 +58,44 @@ describe("Group", () => {
   });
 });
 
+/**
+ * A row's words stay on one line and cut off, unless it asks for a
+ * second: the same for a row that is pressed as for one that isn't, as the
+ * phone's `Row` has it (#8311: a chapter's name was cut before the part
+ * that tells it from the next).
+ */
+describe("Row's title", () => {
+  it("keeps to one line, pressed or not", () => {
+    render(
+      <Group>
+        <Row title="Plain" />
+        <Row title="Pressed" onOpen={() => {}} />
+        <Row title="Linked" href="/chat" />
+      </Group>,
+    );
+    for (const title of ["Plain", "Pressed", "Linked"]) {
+      expect(screen.getByText(title).className).toContain("fr:truncate");
+      expect(screen.getByText(title).className).not.toContain(
+        "fr:line-clamp-2",
+      );
+    }
+  });
+
+  it("takes a second line with wrap, pressed or not", () => {
+    render(
+      <Group>
+        <Row wrap title="Plain" />
+        <Row wrap title="Pressed" onOpen={() => {}} />
+        <Row wrap title="Linked" href="/chat" />
+      </Group>,
+    );
+    for (const title of ["Plain", "Pressed", "Linked"]) {
+      expect(screen.getByText(title).className).toContain("fr:line-clamp-2");
+      expect(screen.getByText(title).className).not.toContain("fr:truncate");
+    }
+  });
+});
+
 /** The radio row (#6987): a row whose title is a radio, in a radio group. */
 describe("Row", () => {
   it("drops buttons that fold under a title that keeps its floor (#8570)", () => {

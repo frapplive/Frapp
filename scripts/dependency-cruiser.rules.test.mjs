@@ -34,9 +34,8 @@ const DEPCRUISE_BIN = path.join(
   REPO_ROOT,
   "node_modules/dependency-cruiser/bin/dependency-cruiser.mjs",
 );
-const { fenceChainViolations, FENCE_CHAIN_RULE } = await import(
-  "./check-dep-cruiser.mjs"
-);
+const { fenceChainViolations, FENCE_CHAIN_RULE } =
+  await import("./check-dep-cruiser.mjs");
 const { uiFence } = createRequire(import.meta.url)("./ui-fence.cjs");
 
 const FIXTURE = {
@@ -213,10 +212,7 @@ function cruiseFence(workspace, root) {
       .filter((v) => v.rule.name === "new-ui-no-legacy")
       .map((v) => `${v.from} -> ${v.to}`)
       .sort(),
-    [FENCE_CHAIN_RULE]: fenceChainViolations(
-      report.modules,
-      uiFence(workspace),
-    )
+    [FENCE_CHAIN_RULE]: fenceChainViolations(report.modules, uiFence(workspace))
       .map((v) => v.via.join(" -> "))
       .sort(),
   };
@@ -523,7 +519,8 @@ test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for 
   const { exports } = JSON.parse(
     readFileSync(path.join(themeDir, "package.json"), "utf8"),
   );
-  const OPEN = /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts)$/;
+  const OPEN =
+    /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts)$/;
   const subpaths = Object.entries(exports).map(([key, target]) => ({
     specifier: `@repo/theme/${key.slice(2)}`,
     file: path.basename(target),

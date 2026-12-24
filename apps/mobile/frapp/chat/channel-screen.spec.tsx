@@ -269,6 +269,8 @@ vi.mock("@/frapp/ask/ask-access", () => ({
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
 }));
+// What signing in left to settle reads the account's devices (its own spec).
+vi.mock("./signed-in-card", () => ({ SignedInCard: "SignedInCard" }));
 // Asking from the composer (#8076): no Ask unless a test hands one.
 const channelAskSend = vi.hoisted(() => ({
   current: null as ((question: string, after: string | null) => void) | null,
@@ -3844,6 +3846,17 @@ describe("a channel on the phone", () => {
             node.props.accessibilityRole === "menuitem",
         )
         .map((node) => node.props.accessibilityLabel as string);
+
+    it("says nothing about signing in, as a channel does over its box", async () => {
+      const cards = () =>
+        tree!.root.findAll((node) => (node.type as unknown) === "SignedInCard");
+      await draw();
+      expect(cards()).toHaveLength(1);
+      act(() => tree?.unmount());
+      state.channels = [oneToOne];
+      await draw();
+      expect(cards()).toHaveLength(0);
+    });
 
     it("goes by the name Messages shows, with the way back to Messages", async () => {
       state.channels = [oneToOne];

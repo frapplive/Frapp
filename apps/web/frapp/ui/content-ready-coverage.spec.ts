@@ -27,6 +27,7 @@ function files(dir: string): string[] {
 const NOT_A_PAGE: Record<string, string> = {
   "ui/states.tsx": "the shared Skeleton itself",
   "ui/button.tsx": "a pressed button's pending state",
+  "ui/code-boxes.tsx": "a typed code being checked",
   "shell/away-card.tsx":
     "what a member missed being summarized, over a channel list that is there",
   "ask/ask-card.tsx": "an answer streaming in after the page is there",
@@ -43,8 +44,8 @@ const NOT_A_PAGE: Record<string, string> = {
   "chat/album-offer.tsx":
     "a message card's photo tiles; the channel is there without them",
   "photos/tile-menu.tsx": "a photo's action pending",
-  "onboarding/join/your-room.tsx":
-    "your photo dimming while it goes up; the room is there without it",
+  "start/find/schools.tsx":
+    "the last answer's schools dimming while the next one is out",
 };
 
 describe("click to content covers the new web (#7604)", () => {

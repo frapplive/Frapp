@@ -85,7 +85,7 @@ let registerInFlight = false;
 type RegisterDeps = Parameters<typeof registerCurrentPushToken>[0];
 
 /**
- * A register asked for while one was in flight (a grant on s03 landing during
+ * A register asked for while one was in flight (a grant while joining landing during
  * the sign-in register). Run once more when the current one ends, so the grant
  * still counts if the in-flight register fails. Only one follow-up ever runs:
  * a re-entry from inside the follow-up is the recursion the guard exists for.
@@ -98,7 +98,7 @@ const permissionGrantedListeners = new Set<() => void>();
 /**
  * Subscribes to "the member just granted push permission" (#2617).
  *
- * The auth-edge register runs at sign-in, before the s03 primer or Settings'
+ * The auth-edge register runs at sign-in, before joining's step or Settings'
  * push switch has asked the OS. Neither platform's token call checks
  * permission (iOS `registerForRemoteNotifications`, Android's FCM token), so
  * that register should already have a row, but nothing proves it on a device.

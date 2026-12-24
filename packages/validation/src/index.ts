@@ -88,7 +88,6 @@ export * from "./chat-view-words";
 export * from "./check-in-link";
 export * from "./check-in-window";
 // The request headers the SDK sets and the API reads (time zone, client version).
-export * from "./choose-chapter-words";
 export * from "./client-headers";
 // What already tracks each Coming up date: its event and its tasks (#5672).
 export * from "./coming-up-tracking";
@@ -182,7 +181,6 @@ export {
 // The bounds a client or a schema here reads. The API-only ones are in
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
-export * from "./found-words";
 export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
 // invite card (#6529, #6560). See ./fraternal-order.
@@ -197,7 +195,7 @@ export * from "./invite-emails";
 // The invite card funnel (#5663): steps, closed property sets, shapes.
 export * from "./invite-funnel";
 // Invite paste/URL extraction and https minting, shared so web `/join`,
-// mobile s02, the API email helper, and the landing `/join` redirect cannot
+// the phone's, the API email helper, and the landing `/join` redirect cannot
 // drift on what a copied join link is or whether a public http: origin is
 // allowed. See ./invite-token.
 export * from "./invite-token";
@@ -296,7 +294,6 @@ export * from "./onboarding-you";
 // per-surface copy would drift into dismissal entries that suppress nothing.
 export * from "./ops-nudges";
 // The officer setup checklist, web, the phone and the API (#6563).
-// s02's "Already in a chapter?" line, shared by web `/join` and the phone.
 // The People settings pages' words, web and the phone (#6029).
 export * from "./people-settings-copy";
 // What each system permission is called and which module it belongs to. The
@@ -408,10 +405,13 @@ export * from "./setup-checklist";
 export * from "./shell-places";
 // The sign-up hosts Activity gathers, shared by its kind label and the API's title read (#4215).
 export * from "./sign-up-links";
+export * from "./signed-in-card-words";
 export * from "./signed-upload";
 export * from "./similar-task";
 // The start funnel (#8874): steps, closed property sets, why a step failed.
 export * from "./start-funnel";
+// Every word on the screens before the app, web and the phone (#8311).
+export * from "./start-words";
 export * from "./status-labels";
 // Study hours: the timer's cap, what a mark gives, and what can be owed (#8758).
 export * from "./study-hours";
@@ -472,7 +472,5 @@ export * from "./video-embed";
 export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
-export * from "./welcome-back-words";
-export * from "./welcome-card";
 // Point-in-polygon, for event check-in zones.
 export * from "./zone-geometry";

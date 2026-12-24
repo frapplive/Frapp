@@ -13,9 +13,7 @@ import { errorToast, toast, toastLine } from "../ui/toast";
 /**
  * Change photo and Remove photo, the phone's form of web's
  * `frapp/profile/photo-change.tsx`: the pick, the crop to a square, the
- * upload and the confirm are `pickAndSetProfilePhoto`, today's Profile's
- * own, so a photo set from either is the same file. Profile and the join
- * flow's Your room (Cutover 4.2, #6560) both press it.
+ * upload and the confirm are `pickAndSetProfilePhoto`.
  */
 export function usePhotoChange() {
   const chapterId = useActiveChapterId();

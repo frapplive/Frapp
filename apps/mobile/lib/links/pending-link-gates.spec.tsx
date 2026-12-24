@@ -23,6 +23,7 @@ const gate = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/onboarding/use-auth-gate", () => ({
   useAuthGateDestination: () => gate.auth,
+  useChoosesChapter: () => false,
 }));
 vi.mock("@/lib/auth-gate", () => ({
   resolveAuthGate: () => gate.app,
@@ -37,15 +38,18 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@/lib/current-pathname", () => ({
   useTrackCurrentPathname: () => undefined,
 }));
-vi.mock("@/frapp/onboarding/join/join-layout", () => ({
-  JoinLayout: "JoinLayout",
-}));
+vi.mock("@/frapp/start/start-layout", async () => {
+  const { createElement } = await import("react");
+  return {
+    StartLayout: ({ to = null }: { to?: string | null }) =>
+      to && createElement("Redirect", { href: to }),
+  };
+});
 // The signed-in layout draws nothing here: these are the gates' specs.
-vi.mock("@/frapp/fonts", () => ({ FrappFonts: () => null }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-marks", () => ({
   StatusLayer: "StatusLayer",
-  StatusMarksProvider: "StatusMarksProvider",
+  StatusMarksProvider: () => null,
 }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/ui/ask-host", () => ({ AskHost: "AskHost" }));
@@ -114,12 +118,17 @@ describe("a link opened while signed out (#4767, #6050)", () => {
     act(() => tree.unmount());
   });
 
-  it("keeps nothing for the app opened from its icon", () => {
-    const tree = drawApp("/chat");
-    expect(redirectTarget(tree)).toBe("/sign-in");
-    expect(peekPendingLink()).toBeNull();
-    act(() => tree.unmount());
-  });
+  // A phone's first draw is at "/", before the redirect to Chat has landed. Kept
+  // as a link, it opened the app twice over, and on the list (#8984).
+  it.each(["/", "/chat"])(
+    "keeps nothing for the app opened from its icon, at %s",
+    (pathname) => {
+      const tree = drawApp(pathname);
+      expect(redirectTarget(tree)).toBe("/sign-in");
+      expect(peekPendingLink()).toBeNull();
+      act(() => tree.unmount());
+    },
+  );
 
   it("isn't replaced by sign-in, should this layout outlive the way there", () => {
     const tree = drawApp("/event", { id: "event-1" });

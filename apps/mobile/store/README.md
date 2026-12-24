@@ -294,10 +294,10 @@ the work; the detail lives there, not here.
 > subtitle once Ask genuinely ships** — the subtitle is editable on any new version.
 >
 > **The binary now agrees (2026-09-22).** The sign-in screen used to open on the brand
-> tagline, making in the app the claim this listing avoids. It now reads "Your chapter,
-> on this phone." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
-> and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
-> The copy is `SIGN_IN_WORDS` in `packages/hooks/src/sign-in.ts`. When Ask ships, move the listing subtitle and the sign-in line together.
+> tagline, making in the app the claim this listing avoids
+> ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)). Since the house (2026-12-23)
+> it has no line of its own, only the ways in, and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
+> The screen's words are `START_WORDS` in `packages/validation/src/start-words.ts`.
 
 **Paste this** (App Store Connect and Play Console; written 2026-12-18 for the new look,
 [#8191](https://github.com/frapplive/Frapp/issues/8191), not yet entered in either console):
@@ -514,12 +514,13 @@ states what a reviewer will actually be shown.
 ## Review notes (App Store Connect → App Review Information)
 
 **Paste this** into the **Notes** field (written 2026-12-18 for the new look,
-[#8191](https://github.com/frapplive/Frapp/issues/8191)). The email and password go in the
+[#8191](https://github.com/frapplive/Frapp/issues/8191); its first line changed 2026-12-22 with
+sign-in's steps, [#8311](https://github.com/frapplive/Frapp/issues/8311)). The email and password go in the
 **Sign-In Information** fields above it, never in the notes. The bullets after the paste are
 the reasons behind each sentence and the checks to make before submitting.
 
 ```text
-Sign in with the account above. Tap "Have a password?" on the first screen. Don't use Apple or Google sign-in, a new account isn't in a chapter.
+Sign in with the account above. Tap "Continue with email", then "Have a password?". Don't use Apple or Google sign-in, a new account isn't in a chapter.
 
 Demo account is the chapter president.
 
@@ -535,14 +536,21 @@ No in-app purchases.
 > paragraph are gone: the purpose strings in `app.json` carry the permissions. The longer
 > paste that preceded it is in this file's history.
 
+> **The first line changed again (2026-12-22, #8311).** "Have a password?" moved off the
+> first screen: Continue with email opens the address on a screen of its own, and "Have a
+> password?" is under it (`frapp/start/sign-in-steps.tsx`). A build from `main`
+> after that change needs this paste in App Store Connect before it is submitted: with the
+> older line a reviewer looks for a button the first screen no longer has.
+
 > **Why the paste changed (2026-12-18).** The bullets below were written for the app before
 > the new look and walked screens it no longer has: a More screen, Events and Tasks tabs, a
 > "Continue with email" button, Scan code, and a web-only list that is now on the phone.
 > What is true now, each checked in the new tree: the tabs are Chat, Calendar, Messages and
 > Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
 > chapter's page, opened by the chapter's name atop Chat; points and hours are Profile's
-> tabs; the sign-in screen offers Continue with Apple, Continue with Google, Email me a code
-> and "Have a password?" (`frapp/onboarding/join/sign-in-ways.tsx`, `SIGN_IN_WORDS`); the +
+> tabs; the sign-in screen offered Continue with Apple, Continue with Google, Email me a code
+> and "Have a password?" (`frapp/start/sign-in-steps.tsx`, `START_WORDS`; changed
+> 2026-12-22, above); the +
 > shows a president with no saved arrangement its first six actions (`QUICK_ACTION_START`:
 > New minutes, Search, New event, New task, Invite, New message), so the paste names no
 > Upload; a
@@ -561,7 +569,7 @@ The notes below are the earlier answers, kept for the reasons they record. Where
 disagrees with the paste above, the paste wins.
 
 - Members join a chapter by invite. **Give App Review an email and password for a seeded account that is already a member of a chapter — never an invite token.** Put them in the Sign-In Required fields, not prose. Invites cannot work here: `prepareInviteData` hardcodes `expiresAt.setHours(+24)` and `redeem` throws `GoneException` on `used_at` or on a past `expires_at`, with no override parameter anywhere — so a token is dead before a first review answers and certainly dead on a re-review. (Corrected 2026-09-21; this bullet used to hand over a token, and every earlier note about "minting one whose expiry outlasts review" was describing something the API cannot do.)
-- The account signs in as the president of a fictional demo chapter. On first sign-in the app asks the account to agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users; tick the box and continue. Worth trying: Chat (the chapter's channels, the officer composer in #announcements, and a direct message from the chapter's treasurer), Events, Tasks (including New task), and under More: Documents (open one), Directory, Service hours, Study hours, and Profile for points. Study hours lists past sessions; a new one starts only inside one of the chapter's study zones, and the demo chapter's zones are on its campus in Ohio, so elsewhere the app will say the device is outside a zone. These parts of running a chapter are on the web dashboard, not in this app: roles and permissions, service-hour approvals, channels, points, and study zones.
+- The account signs in as the president of a fictional demo chapter. On first sign-in the app asks the account to agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users; tap Agree and continue. Worth trying: Chat (the chapter's channels, the officer composer in #announcements, and a direct message from the chapter's treasurer), Events, Tasks (including New task), and under More: Documents (open one), Directory, Service hours, Study hours, and Profile for points. Study hours lists past sessions; a new one starts only inside one of the chapter's study zones, and the demo chapter's zones are on its campus in Ohio, so elsewhere the app will say the device is outside a zone. These parts of running a chapter are on the web dashboard, not in this app: roles and permissions, service-hour approvals, channels, points, and study zones.
   > **Submitter note, not for the paste (2026-09-23, #2308).** Every screen named above
   > was checked against the binary (tabs in `app/(app)/(tabs)/_layout.tsx`, More in
   > `more.tsx`, the announcements composer and New task per § Description's verdicts)
@@ -581,7 +589,7 @@ disagrees with the paste above, the paste wins.
   - **Run Deploy production (landing, API and web) before submitting; there is no version of this answer to paste without it.** Two of its three sentences describe code that production didn't carry when this was written (2026-09-28: the API and landing both ran `7e47ec55`, built 2026-09-17). The zero-tolerance clause and the acceptance prompt are #2302 (§ Open before submitting, #2261). The officer queue is Chat Admin's Reported messages section and its remove route (#2311, #2492). After the deploy, check that https://frapp.live/terms carries the zero-tolerance clause and that the section renders on `app.frapp.live`. The same applies to the reviewer-account bullet above, whose Terms sentence describes the same clause.
   - The reviewer's account is the demo chapter's president, so it can open that queue, but only on web; the app itself has no report-review screen, so do not describe one.
 - Camera is used only to take a photo the member chooses to send in chapter chat, add to an album, or use as their profile photo, after they tap the camera in chat's message field or Take photo (#6464, 2026-12-01). Location is used only while the member tracks study hours, to confirm they are inside one of the chapter's study zones; there is no background location. These match the permission texts from 0.20.0 (`app.json`, #8227). *2026-12-22 (#8758):* the location sentence is true of builds up to 0.20.0 only. Study hours no longer use location, and nothing else in the new look reads it. *2026-12-18:* this bullet used to describe a Scan code check-in scanner, which the new look has no route to.
-- Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email first) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, `frapp-internal/services/google-apple-sign-in.mdx`); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is free to start and can write everything ([`billing.md` § What a chapter pays](../../../spec/behavior/billing.md#what-a-chapter-pays)). Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
+- Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email, then Have a password?) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, `frapp-internal/services/google-apple-sign-in.mdx`); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is free to start and can write everything ([`billing.md` § What a chapter pays](../../../spec/behavior/billing.md#what-a-chapter-pays)). Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
 - No in-app purchases and no digital goods. **The app takes no payment of any kind.** It has no dues, invoice or payment screen: dues and invoices were removed from both apps on 2026-12-14 ([#7928](https://github.com/frapplive/Frapp/issues/7928)), so nothing in a build from `main` after that opens a payment flow. Do not tell App Review the app takes dues, and do not argue guideline 3.1.5 from it. If a later build adds a payment screen back, this bullet and § Identity's Price row become false statements to App Review: change both in the same sitting as the privacy rows below. Chapter *subscriptions* to Frapp itself are bought on the web dashboard and are not offered, linked or mentioned in the app.
   > *Removed 2026-12-14 (#7936):* a long submitter note here explained the disabled "Pay now"
   > control, the Stripe footer and the EAS Stripe key behind the old Dues tab. That code is

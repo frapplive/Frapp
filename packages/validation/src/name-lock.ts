@@ -6,13 +6,8 @@
  * (`PATCH /v1/members/{id}/profile`); an officer may still change their own
  * (Paul's pick 2026-12-17, "Officers only, every chapter").
  * `spec/behavior/members.md` § Profiles.
- *
- * One copy of the words, so the API's refusal and both apps' Profile and
- * Your room say the same thing.
  */
 export const NAME_LOCK_COPY = {
-  /** Under the member's own name on Profile and Your room while it is locked. */
-  lockedLine: "Your chapter's officers set names.",
   /** The API's 403 for a rename it refuses. */
   refusal: "Ask an officer to change your name.",
 } as const;

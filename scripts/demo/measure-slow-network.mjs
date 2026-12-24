@@ -44,11 +44,12 @@
 import { chromium } from "playwright";
 
 import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "./seed-demo.mjs";
+import { signInOnWeb } from "./web-sign-in.mjs";
 
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:3000";
 const EMAIL = process.env.DEMO_EMAIL ?? LOCAL_DEMO_EMAIL;
 const PASSWORD = process.env.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD;
-const { prefix } = demoIds(TEMPLATE_NAMESPACE);
+const { prefix, chapterId } = demoIds(TEMPLATE_NAMESPACE);
 /** #intramurals, a channel other than the one chat home opens on. */
 const OTHER_CHANNEL_ID = `${prefix}4000000000b4`;
 
@@ -99,23 +100,7 @@ for (const name of screens) {
 async function signIn(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
-  await page.goto(`${WEB_URL}/sign-in`, { waitUntil: "networkidle" });
-  await page.fill("#email", EMAIL);
-  await page.fill("#password", PASSWORD);
-  await Promise.all([
-    page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 30_000 }),
-    page.click('button[type="submit"]'),
-  ]);
-  await page.waitForLoadState("networkidle");
-  const asked = await page
-    .getByText("Agree to the Terms to continue")
-    .waitFor({ timeout: 8000 })
-    .then(() => true, () => false);
-  if (asked) {
-    await page.getByRole("checkbox").first().click();
-    await page.getByText("Agree and continue", { exact: true }).click();
-    await page.waitForTimeout(2000);
-  }
+  await signInOnWeb(page, { url: WEB_URL, email: EMAIL, password: PASSWORD, chapterId });
   // The Calendar screen is Events with its Calendar view picked.
   await page.goto(`${WEB_URL}/events`, { waitUntil: "networkidle" });
   await page.getByText("Calendar", { exact: true }).first().click();

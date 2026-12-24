@@ -1,12 +1,13 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
-import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 
 type Read<T> = {
   data: T | undefined;
   isError: boolean;
   isFetching: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
   error: unknown;
   refetch: () => Promise<unknown>;
 };
@@ -14,6 +15,7 @@ const read = <T,>(data: T | undefined, isError = false): Read<T> => ({
   data,
   isError,
   isFetching: false,
+  fetchStatus: "idle",
   // A request that got no answer: the failure a retry can fix.
   error: isError ? { statusCode: 503, message: "down" } : null,
   refetch: vi.fn(async () => undefined),
@@ -28,13 +30,15 @@ const state = vi.hoisted(() => ({
   permissions: undefined as unknown,
   current: undefined as unknown,
   me: undefined as unknown,
-  welcomeBack: "not-due" as "deciding" | "due" | "not-due",
-  createdAt: [] as unknown[],
   kept: null as unknown,
   keepOpen: vi.fn(),
   forget: vi.fn(),
+  selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
 }));
 
+vi.mock("@/lib/select-chapter", () => ({
+  useSelectChapter: () => state.selectChapter,
+}));
 vi.mock("@repo/hooks", async () => {
   const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
     "@repo/hooks/app-gate",
@@ -42,8 +46,12 @@ vi.mock("@repo/hooks", async () => {
   const steps = await vi.importActual<typeof import("@repo/hooks/join-steps")>(
     "@repo/hooks/join-steps",
   );
+  const only = await vi.importActual<
+    typeof import("@repo/hooks/use-only-chapter")
+  >("@repo/hooks/use-only-chapter");
   return {
     ...gate,
+    ...only,
     NAME_ONLY_PARAM: steps.NAME_ONLY_PARAM,
     NAME_ONLY_VALUE: steps.NAME_ONLY_VALUE,
     useCurrentUser: () => state.me,
@@ -54,12 +62,6 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => state.current,
   };
 });
-vi.mock("@/frapp/onboarding/welcome-back/use-welcome-back-gate", () => ({
-  useWelcomeBackGate: (createdAt: unknown) => {
-    state.createdAt.push(createdAt);
-    return state.welcomeBack;
-  },
-}));
 vi.mock("@repo/hooks/kept-shell", () => ({ useKeptShell: () => state.kept }));
 const keptCopy = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@/lib/launch/kept-shell-provider", () => ({
@@ -111,7 +113,6 @@ describe("the new Frapp's gate on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(usePathname).mockReturnValue("/chat");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({});
     state.chapterId = "c1";
     state.isChapterResolving = false;
     state.chapters = read([member("c1")]);
@@ -119,8 +120,6 @@ describe("the new Frapp's gate on the phone", () => {
     state.permissions = read({ permissions: ["members:view"] });
     state.current = read({ kind: "chapter" });
     state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
-    state.welcomeBack = "not-due";
-    state.createdAt = [];
     state.kept = null;
   });
   afterEach(() => {
@@ -149,6 +148,22 @@ describe("the new Frapp's gate on the phone", () => {
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.dismissTo).not.toHaveBeenCalled();
   };
+
+  it("opens a member's only chapter for them, and asks with it when it won't open", async () => {
+    state.chapterId = null;
+    draw();
+    expect(state.selectChapter).toHaveBeenCalledExactlyOnceWith("c1");
+    expect(showsApp()).toBe(false);
+    await act(async () => undefined);
+    expectNoLeaving();
+    act(() => tree!.unmount());
+
+    state.selectChapter.mockResolvedValueOnce(false);
+    draw();
+    await act(async () => undefined);
+    expect(state.selectChapter).toHaveBeenCalledTimes(2);
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/chapters");
+  });
 
   it("draws the app for a member who is through", () => {
     draw();
@@ -201,17 +216,19 @@ describe("the new Frapp's gate on the phone", () => {
       () => (state.chapters = read([member("c1", false)])),
       "/welcome",
     ],
-    [
-      "a member back on a phone that never held the account (#6564)",
-      () => (state.welcomeBack = "due"),
-      "/welcome-back",
-    ],
-  ])("hands %s to today's screen, once", (_, arrange, path) => {
+  ])("hands %s to the screen that asks it, once", (_, arrange, path) => {
     arrange();
     draw();
     expect(showsApp()).toBe(false);
     act(() => tree!.update(<AppGate>{null}</AppGate>));
     expect(vi.mocked(router.replace).mock.calls).toEqual([[path]]);
+  });
+
+  it("waits for a list of none that is being read again: they may have just got one", () => {
+    state.chapters = { ...read([]), fetchStatus: "fetching" };
+    draw();
+    expect(showsApp()).toBe(false);
+    expectNoLeaving();
   });
 
   it("says Frapp didn't load when a read failed, and tries only the failed read again", () => {
@@ -275,46 +292,13 @@ describe("the new Frapp's gate on the phone", () => {
     expectNoLeaving();
   });
 
-  it("holds while Welcome back is still being decided (#6564)", () => {
-    state.welcomeBack = "deciding";
-    draw();
-    expect(showsApp()).toBe(false);
-    expectNoLeaving();
-  });
-
-  it("asks Welcome back about the chapter being opened (#6564)", () => {
-    state.chapters = read([
-      { ...member("c1"), chapter: { created_at: "2024-01-01T00:00:00Z" } },
-    ]);
-    draw();
-    expect(state.createdAt.at(-1)).toBe("2024-01-01T00:00:00Z");
-    expect(showsApp()).toBe(true);
-  });
-
-  it("keeps the page a member was headed to when it hands them to Welcome back (#6564 review)", () => {
-    vi.mocked(usePathname).mockReturnValue("/event");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "e1" });
-    state.welcomeBack = "due";
-    draw();
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      [`/welcome-back?to=${encodeURIComponent("/event?id=e1")}`],
-    ]);
-  });
-
-  it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
+  it("sends a set-up member who never confirmed their real name to the name step alone (#8209)", () => {
     state.me = read({ id: "u1", name_confirmed_at: null });
     draw();
     expect(showsApp()).toBe(false);
     expect(vi.mocked(router.replace).mock.calls).toEqual([
       ["/welcome?only=name"],
     ]);
-  });
-
-  it("a member who hasn't finished joining gets joining's welcome, not Welcome back (#6564)", () => {
-    state.chapters = read([member("c1", false)]);
-    state.welcomeBack = "due";
-    draw();
-    expect(vi.mocked(router.replace).mock.calls).toEqual([["/welcome"]]);
   });
 
   /**

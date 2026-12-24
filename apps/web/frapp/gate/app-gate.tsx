@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   isOutsideSpace,
   isUnderRoute,
+  membershipsRead,
   NAME_ONLY_PARAM,
   NAME_ONLY_VALUE,
   resolveAppGate,
@@ -13,6 +14,7 @@ import {
   useCurrentUser,
   useLegalAcceptance,
   useMyPermissions,
+  useOpensOnlyChapter,
   type AppGateVerdict,
 } from "@repo/hooks";
 import {
@@ -34,15 +36,13 @@ import {
   WELCOME_PATH,
   WELCOME_QUIET_ROUTES,
 } from "../routes";
-import { WelcomeBackPage } from "../onboarding/welcome-back/welcome-back-page";
-import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
 import { AppFrame } from "../shell/app-frame";
+import { ChaptersPage } from "../start/gate/chapters-page";
+import { TermsPage } from "../start/gate/terms-page";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
-import { ChooseChapterPage } from "./choose-chapter-page";
 import { GateFrame } from "./gate-frame";
 import { NoAccessPage } from "./no-access-page";
-import { TermsPage } from "./terms-page";
 
 /**
  * Where the gate takes an account the shell will not show a page to:
@@ -91,32 +91,13 @@ export function AppGate({ children }: { children: ReactNode }) {
   const me = useCurrentUser();
   const selectChapter = useSelectChapter();
 
-  const memberships = Array.isArray(chapters.data) ? chapters.data : undefined;
-  // A member of one chapter is never asked which: it is opened for them.
-  const onlyChapterId =
-    !activeChapterId && storeRead && memberships?.length === 1
-      ? (memberships[0]?.chapter_id ?? null)
-      : null;
-  const openingOnly = useRef<string | null>(null);
-  // The one chapter that failed to open by itself. The gate then stops
-  // holding and shows the chooser with that one chapter, whose press tries
-  // again and says why it failed, rather than a blank window (#6447 review).
-  const [onlyFailed, setOnlyFailed] = useState<string | null>(null);
-  useEffect(() => {
-    if (!onlyChapterId || openingOnly.current === onlyChapterId) return;
-    openingOnly.current = onlyChapterId;
-    void selectChapter(onlyChapterId).then((opened) => {
-      if (!opened) setOnlyFailed(onlyChapterId);
-    });
-  }, [onlyChapterId, selectChapter]);
-  const openingOnlyChapter =
-    onlyChapterId !== null && onlyFailed !== onlyChapterId;
-
-  // Welcome back (Cutover 4.6, #6564), for the chapter being opened.
-  const welcomeBack = useWelcomeBackGate(
-    memberships?.find((row) => row.chapter_id === activeChapterId)?.chapter
-      ?.created_at,
-  );
+  const read = membershipsRead(chapters);
+  const memberships = read.data;
+  const openingOnlyChapter = useOpensOnlyChapter({
+    memberships,
+    chosen: !!activeChapterId || !storeRead,
+    select: selectChapter,
+  });
 
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
@@ -133,7 +114,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     });
 
   const verdict = resolveAppGate({
-    memberships: { data: memberships, failed: chapters.isError },
+    memberships: read,
     activeChapterId,
     chapterSettling: !storeRead || openingOnlyChapter,
     legal: { data: legal.data, failed: legal.isError },
@@ -148,7 +129,6 @@ export function AppGate({ children }: { children: ReactNode }) {
       isUnderRoute(pathname, route),
     ),
     outsideSpace: outsideFor(kind),
-    welcomeBack,
     realNameOwed: {
       data: me.data === undefined ? undefined : owesRealName(me.data),
       failed: me.isError,
@@ -196,12 +176,21 @@ export function AppGate({ children }: { children: ReactNode }) {
     if (verdict === "elsewhere") router.replace(HOME_PATH);
   }, [verdict, router]);
 
+  // The chapter pressed keeps the page up while its own reads are out: its
+  // door opens onto the app (`ChaptersPage`), not onto the app's empty frame.
+  const [atTheDoor, setAtTheDoor] = useState(false);
+  const choosing = verdict === "choose-chapter";
+  if (choosing ? !atTheDoor : atTheDoor && verdict !== "hold") {
+    setAtTheDoor(choosing);
+  }
+
   if (verdict === "open" || drawKept) {
     return (
       <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
   }
   if (verdict === "terms") return <TermsPage />;
+  if (choosing || atTheDoor) return <ChaptersPage />;
   if (verdict === "no-access") {
     return (
       <NoAccessPage
@@ -209,10 +198,6 @@ export function AppGate({ children }: { children: ReactNode }) {
         onCheckAgain={() => void permissions.refetch()}
       />
     );
-  }
-  if (verdict === "welcome-back") return <WelcomeBackPage />;
-  if (verdict === "choose-chapter") {
-    return <ChooseChapterPage memberships={memberships ?? []} />;
   }
   if (verdict === "failed") {
     return (

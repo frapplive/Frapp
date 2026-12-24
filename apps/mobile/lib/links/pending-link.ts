@@ -37,12 +37,19 @@ export function screenAddress(
 }
 
 /**
- * Keep `address` for the sign-in the gate is about to send the member to. Chat
- * home is where they land anyway, and what opening the app by its icon asks
- * for, so it never takes a link's place.
+ * What opening the app by its icon asks for: its own address (`app/index.tsx`),
+ * which a phone still gives as the gate first draws, or the Chat home that
+ * leads to.
+ */
+const FROM_ITS_ICON: readonly string[] = ["/", HOME_PATH];
+
+/**
+ * Keep `address` for the sign-in the gate is about to send the member to. The
+ * app opened by its icon is no link: signing in opens the app as it always
+ * does, on their channel, and a link kept before stays the one to open.
  */
 export function rememberPendingLink(address: string, now = Date.now()): void {
-  if (address === HOME_PATH) return;
+  if (FROM_ITS_ICON.includes(address)) return;
   // The gate runs more than once on its way to sign-in: the same link keeps
   // the time it was first kept, so the window can't keep sliding.
   if (pending?.address === address) return;

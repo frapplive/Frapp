@@ -22,6 +22,7 @@ export default function NewFrappChannel() {
   // This route's own navigation: its `setParams` names this route.
   const navigation = useNavigation<{
     setParams: (params: Partial<Record<string, string>>) => void;
+    addListener: (event: "transitionEnd", heard: () => void) => () => void;
   }>();
   const params = useLocalSearchParams<{
     [CHAT_LINK_CHANNEL_PARAM]?: string | string[];
@@ -30,11 +31,15 @@ export default function NewFrappChannel() {
     [RESUME_PARAM]?: string | string[];
   }>();
   // `landing` opens the launch jump with no slide (`frapp/shell/stack.ts`).
-  // Dropped once it has, so going back slides as from any other channel
-  // (#7153), as today's thread does.
+  // Dropped once it is up, so going back slides as from any other channel
+  // (#7153). Not as it mounts: an iPhone reads how a screen comes only as it
+  // brings it on, and by then this would have told it to slide.
   const landing = params[LANDING_PARAM] !== undefined;
   useEffect(() => {
-    if (landing) navigation.setParams({ [LANDING_PARAM]: undefined });
+    if (!landing) return;
+    return navigation.addListener("transitionEnd", () =>
+      navigation.setParams({ [LANDING_PARAM]: undefined }),
+    );
   }, [landing, navigation]);
   // `resume` brings the conversation back where the member left it: the
   // swipe left on the Chat list (#7155, `frapp/chat/swipe-to-last.tsx`;

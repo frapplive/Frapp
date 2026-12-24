@@ -57,7 +57,9 @@ export type InviteCardState = (typeof INVITE_CARD_STATES)[number];
  * Why a join from the card failed, for `join-failed`, a closed set so no
  * error text reaches analytics: `gone` (410, the link died after the card
  * read it), `forbidden` (403), `rate_limited` (429), `offline` (no answer
- * while the device reads offline), `server` (5xx) and `other`.
+ * while the device reads offline), `server` (5xx), `wrong_link` (what was
+ * pasted for another link isn't an invite, so nothing was asked of the API, as
+ * the start funnel says it) and `other`.
  */
 export const INVITE_JOIN_FAILURE_REASONS = [
   "gone",
@@ -65,6 +67,7 @@ export const INVITE_JOIN_FAILURE_REASONS = [
   "rate_limited",
   "offline",
   "server",
+  "wrong_link",
   "other",
 ] as const;
 export type InviteJoinFailureReason =

@@ -354,8 +354,8 @@ export function usePushRuntime(): void {
     handlerConfigured = true;
     configureForegroundPresentation();
     // The Android channel is created here, not only inside
-    // `requestPushPermission()`. Its other callers are onboarding's "Turn on
-    // notifications" (`frapp/onboarding/join/notifications-step.tsx`), Chat's
+    // `requestPushPermission()`. Its other callers are joining's "Turn on
+    // notifications" (`frapp/start/invite/notifications-step.tsx`), Chat's
     // card, and Settings' push switch, which a member may never tap — so relying on that alone would leave the
     // `"default"` channel uncreated for them, while `app.json`'s plugin
     // config points FCM's `default_notification_channel_id` at it: a push
@@ -605,7 +605,7 @@ export function usePushRuntime(): void {
 
   // Mid-session token rotation, and a permission grant (#2617). Auth edges
   // above never see either: Expo can roll the token while the member stays
-  // signed in, and the s03 primer or Settings' push switch grants permission
+  // signed in, and joining's step or Settings' push switch grants permission
   // after the sign-in register already ran. Both listeners are subscribed for
   // the process lifetime; the handler no-ops unless the session currently
   // owns a registration, so neither can POST a row for a signed-out member.

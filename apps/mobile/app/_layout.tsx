@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 // Expo web only: lets a swipe back read the focused field without throwing (#5061).
 import "@/lib/text-input-focus-shim";
+// Before anything animated is drawn: nothing falls back behind the keyboard (#9029).
+import "@/lib/keep-animated-places";
 import { useFonts } from "@expo-google-fonts/figtree";
 import * as SplashScreen from "expo-splash-screen";
 import { AppRuntime } from "@/components/app-runtime";
@@ -18,7 +20,9 @@ import { AnalyticsProvider } from "@/lib/analytics-provider";
 import { ObservabilityIdentityProvider } from "@/lib/observability-identity-provider";
 import { AuthSessionProvider } from "@/lib/auth-session";
 import { KeyboardProviderGuarded } from "@/lib/keyboard";
-import { FIGTREE_FACES, FrappThemeProvider, useFrappTheme } from "@/lib/theme";
+import { DoorLight, doorLight } from "@/frapp/house/door-light";
+import { fontFaces } from "@/frapp/theme";
+import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { startRecorder } from "@/lib/observability/recorder";
 import { initMobilePostHog } from "@/lib/posthog/client";
@@ -101,6 +105,20 @@ startRecorder();
 // screen paints in the system font or behind its skeleton first.
 void SplashScreen.preventAutoHideAsync();
 
+/**
+ * The screens before the app and the app take each other's place in a fade. An
+ * iPhone would slide each in from the side: sign-in over nothing, and the app
+ * over the room it opens from.
+ */
+const ROOT_SCREEN = { headerShown: false, animation: "fade" } as const;
+
+/** The light over the app as a member walks in goes once the app is up. */
+const APP_LISTENERS = {
+  transitionEnd: ({ data }: { data: { closing: boolean } }) => {
+    if (!data.closing) doorLight.appIsUp();
+  },
+};
+
 function RootLayoutContent() {
   const { tokens } = useFrappTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(tokens), [tokens]);
@@ -123,26 +141,29 @@ function RootLayoutContent() {
         default (#3699, `lib/navigation-theme.ts`).
       */}
       <ThemeProvider value={navigationTheme}>
-        <Stack>
+        <Stack screenOptions={ROOT_SCREEN}>
           {/* `/`, which sends a cold start on to Chat (`app/index.tsx`). */}
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(app)" options={{ headerShown: false }} />
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(app)" listeners={APP_LISTENERS} />
         </Stack>
       </ThemeProvider>
+      <DoorLight />
     </View>
   );
 }
 
 function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(FIGTREE_FACES);
+  const [fontsLoaded, fontError] = useFonts(fontFaces);
   const appMounted = Boolean(fontsLoaded || fontError);
 
   return (
     <>
       {/* The app mounts once Figtree is registered (a failed load falls back to
           the system face), under the launch logo, which covers it until its
-          first screen is ready. */}
+          first screen is ready. Every face, so no layout below waits for one:
+          a group of routes with nothing drawn in it has no open route, and
+          reads as its first file (`/chapters`, on a cold start at an invite). */}
       {appMounted ? <RootProviders /> : null}
       <LaunchCover appMounted={appMounted} />
     </>

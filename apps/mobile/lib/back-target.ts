@@ -230,7 +230,7 @@ export function useScreenBelow(): ScreenBelow | null {
  *   popped the thread instead would close the conversation under the
  *   member's finger.
  * - A step inside one route that the swipe can't step back through
- *   (create-chapter's confirm and colour steps): the swipe would pop the
+ *   (the steps of finding or starting a chapter): the swipe would pop the
  *   whole flow and drop what was entered, where the drawn ‹ and Android's
  *   back step back one step.
  *

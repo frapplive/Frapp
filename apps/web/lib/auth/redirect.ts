@@ -3,11 +3,6 @@
 // sign-up client pages. A client-marked module imported from server code
 // arrives as a client reference, not as callable functions.
 
-import {
-  STALE_OAUTH_RETURN_CODE,
-  STALE_OAUTH_RETURN_COPY,
-} from "@repo/hooks/auth-error-copy";
-
 const DEFAULT_DASHBOARD_PATH = "/chat";
 const AUTH_ROUTE_PREFIXES = ["/sign-in", "/sign-up"];
 
@@ -140,8 +135,8 @@ export function buildAuthCallbackUrl(
  *
  * - `sign-in`, on an OAuth start from the sign-in screen. Nothing reads it
  *   since the "New account created" notice it drove (#3786) was replaced by
- *   s02's "Already in a chapter?" line (2026-11-15): a provider return with no
- *   intent is handled the same way, a failed code being a real failure.
+ *   the account named on `/join`: a provider return with no intent is
+ *   handled the same way, a failed code being a real failure.
  * - `link`, on Link Google or Apple from Settings → Account (#2223). The member
  *   is already signed in, so a failed return goes back to `next` with
  *   {@link LINK_ERROR_PARAM} rather than to `/sign-in`, which would bounce a
@@ -154,34 +149,3 @@ export type AuthCallbackIntent = "sign-in" | "link";
 /** The GoTrue code a failed link carries back to Settings → Account (#2223). */
 export const LINK_ERROR_PARAM = "linkError";
 export const AUTH_CALLBACK_INTENT_PARAM = "intent";
-
-/** The toast title over {@link describeAuthError}'s line on `/sign-in`. */
-export const AUTH_ERROR_TITLE = "Sign-in didn't finish";
-
-/**
- * Member-facing wording for the `authError` `/auth/callback` hands to
- * `/sign-in` when a Google or Apple return didn't become a session.
- * `access_denied` and the three identity-collision codes are GoTrue's
- * `error_code` values, and `bad_oauth_state` is GoTrue's for a stale return;
- * `exchange_failed` and `missing_code` are this app's own.
- */
-export function describeAuthError(code: string): string {
-  switch (code) {
-    case "access_denied":
-      return "Google or Apple didn't finish signing you in. Try again, or email yourself a code.";
-    case "exchange_failed":
-      // Every exchange error lands here: a stale or used code, a lost
-      // verifier cookie, or an Auth outage. Say none of them as the cause.
-      return "Google or Apple sign-in didn't go through. Try again, or email yourself a code.";
-    case "missing_code":
-      return "Sign-in came back incomplete. Try again, or email yourself a code.";
-    case STALE_OAUTH_RETURN_CODE:
-      return STALE_OAUTH_RETURN_COPY;
-    case "identity_already_exists":
-    case "user_already_exists":
-    case "email_exists":
-      return "An account with this email already exists. Sign in with your password or an email code. Google or Apple can attach to that same account on later visits.";
-    default:
-      return "Email yourself a code below, or sign in with your password.";
-  }
-}

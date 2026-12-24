@@ -27,7 +27,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Where it is offered
 
-- Every signed-in screen that keeps someone out of Settings must offer deletion, because the first sign-in already made the account and Apple 5.1.1(v) asks for deletion wherever an account can be made. The phone's no-chapter screen and the Terms page do. Two don't yet: the no-access screen in both apps, and the web page for an account with no chapter.
+- Every signed-in screen that keeps someone out of Settings must offer deletion, because the first sign-in already made the account and Apple 5.1.1(v) asks for deletion wherever an account can be made. Find your chapter, where an account with no chapter lands, has it in its Account menu on both apps ([`onboarding.md` § Find your chapter](onboarding.md#find-your-chapter), #8311), and the Terms page has it. One doesn't yet: the no-access screen in both apps.
 
 ### What goes
 

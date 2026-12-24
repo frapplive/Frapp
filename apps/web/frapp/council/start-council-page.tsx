@@ -32,8 +32,8 @@ import {
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { AcceptanceLabel } from "../gate/terms-page";
-import { SchoolVerify } from "../onboarding/school-verify";
+import { AcceptanceLabel } from "../gate/acceptance-label";
+import { SchoolVerify } from "./school-verify";
 import { HOME_PATH, JOIN_PATH } from "../routes";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { Button } from "../ui/button";

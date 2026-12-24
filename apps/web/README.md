@@ -63,9 +63,9 @@ leaves for `/sign-in` in the browser (`signInFirst` in
 
 ### Browser tests (375px responsive floor)
 
-`npm run test:floor -w apps/web` runs every spec under `tests/visual/` — today
-just the 375px responsive-floor gate, which stores no baseline and compares no
-pixels. See [`tests/visual/README.md`](tests/visual/README.md) for what the
+`npm run test:floor -w apps/web` runs every spec under `tests/visual/`: the
+signed-out pages' floors, since the specs that need a session skip there. They
+store no baseline and compare no pixels. See [`tests/visual/README.md`](tests/visual/README.md) for what the
 harness does and does not exercise, and for the benign-env rationale that lets
 the Playwright `webServer` boot without real Supabase credentials.
 
