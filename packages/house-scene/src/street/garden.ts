@@ -61,8 +61,16 @@ export function post(stage: Stage, x: number, z: number): void {
 }
 
 /** The pair of posts by the porch, drawn with the house so its steps cover their feet. */
-export function porchPosts(stage: Stage): void {
-  for (const side of SIDES) post(stage, 180 + side * POSTS[0].out, POSTS[0].z);
+export function porchPosts(parts: Parts): void {
+  const { stage } = parts;
+  for (const side of SIDES) {
+    const up = lit(parts, side);
+    if (!up) continue;
+    stage.ctx.save();
+    stage.ctx.globalAlpha *= up;
+    post(stage, 180 + side * POSTS[0].out, POSTS[0].z);
+    stage.ctx.restore();
+  }
 }
 
 function tree(stage: Stage, x: number, z: number, which: 0 | 1, size: number) {

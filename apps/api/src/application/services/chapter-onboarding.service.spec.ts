@@ -810,8 +810,7 @@ describe('ChapterOnboardingService', () => {
         channel_id: 'chan-general',
         sender_id: SYSTEM_SENDER_ID,
         kind: 'system_audit',
-        content:
-          'Welcome to the California Eta chapter of Sigma Phi Epsilon. Invite your chapter to get the conversation started.',
+        content: 'Welcome to the California Eta chapter of Sigma Phi Epsilon.',
       }),
     );
   });
@@ -878,7 +877,7 @@ describe('ChapterOnboardingService', () => {
         });
 
         expect(welcomeContent()).toBe(
-          'Welcome to the Tau Nu chapter of Phi Gamma Delta. Invite your chapter to get the conversation started.',
+          'Welcome to the Tau Nu chapter of Phi Gamma Delta.',
         );
         expect(welcomeContent()).not.toContain('ΦΓΔ');
       },
@@ -890,9 +889,7 @@ describe('ChapterOnboardingService', () => {
         branding: { ...fijiDto.branding, short_name: 'FIJI' },
       });
 
-      expect(welcomeContent()).toBe(
-        'Welcome to the Tau Nu chapter of FIJI. Invite your chapter to get the conversation started.',
-      );
+      expect(welcomeContent()).toBe('Welcome to the Tau Nu chapter of FIJI.');
     });
   });
 

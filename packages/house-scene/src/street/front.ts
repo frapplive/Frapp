@@ -196,7 +196,7 @@ export function house(parts: Parts): void {
   );
 
   doorLights(parts);
-  porchPosts(stage);
+  porchPosts(parts);
   stage.plane(-22, () =>
     sheet(stage, box(117, PORCH, 126, 6, 1), "#a999bb", 1.2, 0.2),
   );

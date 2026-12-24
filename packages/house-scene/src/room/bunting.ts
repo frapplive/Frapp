@@ -90,7 +90,8 @@ export function bunting(parts: Parts): void {
               0.85 *
               (letter.lean > 0.5 ? 1 : -1) +
             Math.sin(time * 1.4 + at.x * 0.05) * 0.03 * (1 - settling) +
-            state.gust * Math.sin(time * 13 + at.x * 0.08) * 0.3;
+            // One after the other, and never one into the next.
+            state.gust * Math.sin(time * 13 + at.x * 0.02) * 0.3;
           ctx.save();
           ctx.translate(at.x, at.y);
           ctx.rotate(stage.reduced ? 0 : swing);

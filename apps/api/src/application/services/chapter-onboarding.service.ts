@@ -621,10 +621,10 @@ export class ChapterOnboardingService {
       typeof branding.designation === 'string'
         ? branding.designation
         : undefined;
-    const welcome = `${welcomeGreeting(
+    const welcome = welcomeGreeting(
       shortName || chapterName?.trim() || undefined,
       designation,
-    )} Invite your chapter to get the conversation started.`;
+    );
 
     await this.messageRepo.create({
       channel_id: channel.id,
