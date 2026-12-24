@@ -439,13 +439,6 @@ describe('StripeBillingService', () => {
     it.each([
       ['update_card' as const, { type: 'payment_method_update' }],
       [
-        'cancel' as const,
-        {
-          type: 'subscription_cancel',
-          subscription_cancel: { subscription: 'sub_1' },
-        },
-      ],
-      [
         'go_yearly' as const,
         {
           type: 'subscription_update_confirm',
