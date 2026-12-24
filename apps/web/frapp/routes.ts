@@ -9,15 +9,16 @@
 export const HOME_PATH = "/messages";
 
 /**
- * The pages a council's space serves (#5933): chat and Messages, its
- * Calendar (#8909), its Chapters (its home, 3H step 3, #7695), the Directory, Settings, your own
- * profile and What's new. Every other page reads a chapter route the API refuses a
+ * The pages a council's space serves (#5933): chat and Messages, its setup
+ * list (#8757), its Calendar (#8909), its Chapters (its home, 3H step 3,
+ * #7695), the Directory, Settings, your own profile and What's new. Every other page reads a chapter route the API refuses a
  * council. The current app's list is `COUNCIL_ROUTES`
  * (`components/layout/council-route-gate.tsx`), at its own addresses.
  */
 export const COUNCIL_ROUTES = [
   "/chat",
   "/messages",
+  "/setup",
   "/council-events",
   "/chapters",
   "/recruitment",
