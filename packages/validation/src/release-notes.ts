@@ -105,6 +105,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Recruitment's name now reads in full at the top of its page.",
       "On Android, photos you pick for a chat message arrive more reliably.",
       "Opening a chat photo while you type puts the keyboard away.",
+      "A chat you open from a notification no longer opens under a sheet or photo you left up.",
     ],
   },
   {
