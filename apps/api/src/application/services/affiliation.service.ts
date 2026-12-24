@@ -93,9 +93,9 @@ export interface InviteCandidateView {
  * Affiliations (#5974, `school-layer.md` § 2.4): a chapter confirms its
  * school, then asks to join the school's council or accepts its invitation;
  * the council accepts, declines, suspends or removes. Both sides see the
- * link; neither side reads the other's data, and a council never reads a
- * chapter live (#4068 decision 11): it sees a chapter's public listing
- * (name, archetype, school), the same a school's listing shows.
+ * link; neither side reads the other's data here. The council sees a chapter's
+ * public listing (name, archetype, school), the same a school's listing
+ * shows; who it can write to is `council-officer.service.ts`'s (#8921).
  *
  * The caller's key on their own side is the controller's
  * (`chapter-config:manage` or `council:chapters_manage`); the pair and the
@@ -392,7 +392,7 @@ function linkView(link: CouncilChapter): CouncilLinkView {
  * A chapter's public listing: its name, kind and school, and its text mark
  * (#6071: its short name, else the Greek letters it shows, the same a
  * pre-sign-in invite card shows), never its branding, its logo or any
- * chapter data (#4068 decision 11).
+ * chapter data.
  */
 function chapterListing(row: TenantListing): ChapterListingView {
   return {

@@ -48,6 +48,7 @@ const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
     billing: { symbol: "billing", track: "Needs you plan" },
     council: { symbol: "council", track: "Needs you council invite" },
     "council-event": { symbol: "event", track: "Needs you council event" },
+    "council-jobs": { symbol: "council", track: "Needs you council roles" },
     reminder: { symbol: "remind", track: "Needs you reminder" },
   };
 
@@ -72,6 +73,11 @@ function pathOf(row: NeedsYouRow): string | null {
   if (row.kind === "bid-vote") return bidVotePath(row.voteId);
   if (row.kind === "council-event") return councilVisitPath(row.eventId);
   if (row.kind === "billing") return settingsPageRoute({ id: "billing" });
+  if (row.kind === "council-jobs")
+    return settingsPageRoute(
+      { id: "chapter-profile" },
+      { view: "council-officers" },
+    );
   if (row.kind === "reminder" && !row.opens) return null;
   return row.threadRootId
     ? threadPath(row.channelId, row.threadRootId, row.messageId)
@@ -144,7 +150,8 @@ export function NeedsYou({
       row.kind === "bid-vote" ||
       row.kind === "billing" ||
       row.kind === "council" ||
-      row.kind === "council-event"
+      row.kind === "council-event" ||
+      row.kind === "council-jobs"
     )
       return undefined;
     const path = pathOf(row);

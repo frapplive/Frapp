@@ -590,6 +590,7 @@ describe("useDirectory", () => {
         count: 1,
         hidden: 1,
         missing: 0,
+        off: 0,
         coming: false,
       });
       pick(result, "city", "boston");

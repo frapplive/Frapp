@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChapterCouncilMatches } from "@repo/hooks/council-officers";
 
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
@@ -60,6 +61,23 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+const matches = vi.hoisted(() => ({
+  toggle: vi.fn(),
+  data: null as ChapterCouncilMatches | null,
+}));
+vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
+  const { councilJobMatches } = await import("@repo/hooks/council-officers");
+  return {
+    ...(await importOriginal<object>()),
+    useCouncilMatches: () => ({
+      query: { data: matches.data, isError: false },
+      jobs: matches.data ? councilJobMatches(matches.data) : [],
+      read: (matches.data?.councils.length ?? 0) > 0,
+      toggle: matches.toggle,
+    }),
+  };
+});
+
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 
 const school = (status: string) => ({
@@ -81,7 +99,20 @@ const council = (
 const READER = ["members:view", "chapter-config:view"];
 const OFFICER = [...READER, "chapter-config:manage"];
 
+const MATCHES: ChapterCouncilMatches = {
+  councils: [{ id: "c-2", name: "Panhellenic" }],
+  jobs: [
+    { job: "President", state: "own", role_ids: ["r1"] },
+    { job: "Recruitment chair", state: "open", role_ids: [] },
+  ],
+  roles: [
+    { id: "r1", name: "Archon", people: ["Jordan Ellis"] },
+    { id: "r2", name: "Rush Chair", people: [] },
+  ],
+};
+
 beforeEach(() => {
+  matches.data = MATCHES;
   plan.chatOnly = false;
 });
 
@@ -269,5 +300,36 @@ describe("Chapter profile › School and council", () => {
       }),
     );
     expect(toast).toHaveBeenCalled();
+  });
+
+  it("matches the council's jobs to the chapter's roles (#8921)", async () => {
+    render(<SchoolAndCouncil />);
+    const section = screen
+      .getByText("Officers your council can email")
+      .closest("section") as HTMLElement;
+    expect(within(section).getByText("Jordan Ellis")).toBeVisible();
+    await userEvent.click(
+      within(section).getByRole("button", { name: /Recruitment chair/ }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: /Rush Chair/ }));
+    expect(matches.toggle).toHaveBeenLastCalledWith("Recruitment chair", "r2");
+    await userEvent.click(
+      screen.getByRole("option", { name: "We don't have this" }),
+    );
+    expect(matches.toggle).toHaveBeenLastCalledWith(
+      "Recruitment chair",
+      "none",
+    );
+  });
+
+  it("shows a reader the matches as facts, and none outside a council (#8921)", () => {
+    state.permissions = READER;
+    const { unmount } = render(<SchoolAndCouncil />);
+    expect(screen.getByText("Not matched yet")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /President/ })).toBeNull();
+    unmount();
+    state.data = { ...state.data, councils: [] };
+    render(<SchoolAndCouncil />);
+    expect(screen.queryByText("Officers your council can email")).toBeNull();
   });
 });

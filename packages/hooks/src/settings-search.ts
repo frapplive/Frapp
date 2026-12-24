@@ -113,6 +113,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "identity",
   "type",
   "vocabulary",
+  // #8921: the roles its council can email, which Needs you opens.
+  "council-officers",
   "new-semester",
   // 3F5 (#7447): Roles and permissions' pages.
   "tier",
@@ -568,6 +570,8 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "council",
       "affiliations",
       "join a council",
+      "officers",
+      "match roles",
       "leave council",
       "ifc",
       "panhellenic",
@@ -1680,6 +1684,8 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
       "second email",
       "personal email",
       "school email",
+      "share email",
+      "council",
     ],
     web: { page: "account", anchor: "account" },
   },

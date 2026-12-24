@@ -1,0 +1,92 @@
+"use client";
+
+import { useCouncilMatches } from "@repo/hooks/use-council-officers";
+import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
+import { ViewOnly } from "../ui/locked";
+import { MultiPicker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { tellAs } from "../ui/toast";
+import { RowValue } from "./notifications-page";
+
+/**
+ * Which of the chapter's roles do each job its council looks for (#8921),
+ * under Councils on School and council, once it is in one. Each tick saves,
+ * and the row says who the council then sees. QuickBooks matches a file's
+ * columns to its own the same way: its field, then a picker of yours. The
+ * phone's: `apps/mobile/frapp/settings/council-matches.tsx`.
+ */
+export function CouncilMatches({
+  manages,
+  alone = false,
+}: {
+  manages: boolean;
+  /** On a page of its own (Needs you opens it), never left blank. */
+  alone?: boolean;
+}) {
+  const { query, jobs, read, toggle } = useCouncilMatches(
+    tellAs("council-matches: line"),
+  );
+  const { isOffline } = useNetwork();
+  if (query.isError && !query.data) {
+    return (
+      <ErrorCard
+        title={WORDS.matchLoadFailed}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  }
+  if (query.data && !read)
+    return alone ? <EmptyLine>{WORDS.noCouncil}</EmptyLine> : null;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader
+        title={WORDS.matchTitle}
+        action={manages ? null : <ViewOnly />}
+      />
+      {query.data ? (
+        <Group>
+          {jobs.map((row) => (
+            <Row
+              key={row.job}
+              title={row.job}
+              meta={row.people}
+              trailing={
+                manages ? (
+                  <MultiPicker<string>
+                    label={row.job}
+                    shown={row.shown}
+                    placeholder={WORDS.choose}
+                    disabled={isOffline}
+                    align="end"
+                    options={row.options}
+                    picked={(value) =>
+                      row.options.some(
+                        (option) => option.value === value && option.picked,
+                      )
+                    }
+                    onToggle={(value) => toggle(row.job, value)}
+                  />
+                ) : (
+                  <RowValue>{row.shown ?? WORDS.states.open}</RowValue>
+                )
+              }
+            />
+          ))}
+        </Group>
+      ) : (
+        <Skeleton label={WORDS.matchLoading}>
+          <Group>
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" />
+            <SkeletonRow lead="none" />
+          </Group>
+        </Skeleton>
+      )}
+    </section>
+  );
+}

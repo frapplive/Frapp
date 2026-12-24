@@ -64,7 +64,7 @@ import {
   useGiveRoleMode,
   type GiveRoleMode,
 } from "./give-role-mode";
-import { CopyEmailsButton } from "./copy-emails-button";
+import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
 import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";

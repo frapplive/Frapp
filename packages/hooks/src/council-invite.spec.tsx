@@ -33,6 +33,7 @@ function setup() {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData<NeedsYouRead>(KEY, {
     asks: [],
+    council_jobs: null,
     council_invites: [
       {
         link_id: "link-1",

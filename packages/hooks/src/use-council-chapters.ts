@@ -407,11 +407,14 @@ export function councilChaptersView(input: {
   council: boolean;
   read: boolean;
   canManage: boolean;
+  /** Whether Frapp has approved it: no chapter's officers show until then. */
+  approved: boolean;
 }): {
   read: boolean;
   requests: boolean;
   invited: boolean;
   invite: boolean;
+  officers: boolean;
 } {
   const officer = input.council && input.canManage;
   return {
@@ -419,6 +422,7 @@ export function councilChaptersView(input: {
     requests: officer,
     invited: officer,
     invite: officer,
+    officers: officer && input.approved,
   };
 }
 

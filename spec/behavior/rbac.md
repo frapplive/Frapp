@@ -8,7 +8,7 @@ A line marked *(untested)* is built but no test pins it.
 
 - Permissions are plain strings. An unknown string is stored, not refused *(untested)*, and on its own it opens nothing.
 - `council:` strings belong to councils. A chapter's role or tier can't hold one.
-- Chapter config, profile, goals and custom field writes ask for `chapter-config:manage` together with `chapter-config:view`, because the Settings pages need `view` to show. The minutes template and the school and council links ask for `manage` alone.
+- Chapter config, profile, goals and custom field writes ask for `chapter-config:manage` together with `chapter-config:view`, because the Settings pages need `view` to show. The minutes template and the school and council links ask for `manage` alone, as does matching roles to a council's jobs.
 - `ai:act` adds no authority. Each action still needs its own permission, checked when it is proposed and again when it is confirmed.
 - `announcements:post` and `alumni:post` no longer decide who posts; a channel's lists do. Both stay until #4286.
 - Nobody can give the Alumni role without holding `alumni:post`, because every role needs its permissions held. No starting tier has it, so until a chapter grants it only the President can (#5729).

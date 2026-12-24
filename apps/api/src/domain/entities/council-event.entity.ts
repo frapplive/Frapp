@@ -124,7 +124,12 @@ export interface CouncilEventGoing {
 export interface ChapterCouncilRoleRow {
   chapter_id: string;
   label: string;
-  user_id: string;
+  /** Chosen for an event (#8909); null when only roles are matched. */
+  user_id: string | null;
+  /** The chapter's roles that do the job (#8921). */
+  role_ids: string[];
+  /** It said it has nobody for the job. */
+  none: boolean;
   set_by: string | null;
   updated_at: string;
 }

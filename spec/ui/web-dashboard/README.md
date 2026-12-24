@@ -69,7 +69,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 - The Service hours panel is always the viewer's alone. An approver's chapter-wide read is filtered to them, which is also what keeps Withdraw, whose `DELETE` an approver may aim at anyone's entry, off other members' rows.
 
 ### Council and school links
-- A council never reads a chapter's data. A chapter shows to a council by its public listing only: its text mark, name, kind and school.
+- A chapter shows to a council by its public listing: its text mark, name, kind and school. The one thing more is who to write to ([`council-officers.md`](../../behavior/council-officers.md)).
 
 ### Two doors: Chapter settings and your Settings
 - Blocked members sit in the chapter group, not the account group the decision named, because `GET /v1/chat/blocks` is the active chapter's list.

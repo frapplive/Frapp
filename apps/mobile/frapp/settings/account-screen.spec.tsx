@@ -107,6 +107,19 @@ vi.mock("@/frapp/ui/toast", async () => {
   };
 });
 
+/** Whether a council gets their email (#8921); null for most people. */
+const council = vi.hoisted(() => ({
+  share: null as {
+    label: string;
+    shared: boolean;
+    pending: boolean;
+    set: (shared: boolean) => void;
+  } | null,
+}));
+vi.mock("@repo/hooks/use-council-officers", () => ({
+  useCouncilEmailSwitch: () => council.share,
+}));
+
 vi.mock("@repo/hooks/use-contact-email", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useContactEmails: () => state.emails,
@@ -354,5 +367,22 @@ describe("the phone's Account settings", () => {
   it("has no My invoices row (#7928)", async () => {
     await draw();
     expect(screenText(tree!)).not.toContain("My invoices");
+  });
+
+  it("lets a council's officer stop sharing their email (#8921)", async () => {
+    const label = "Share your email with Interfraternity Council";
+    await draw();
+    expect(screenText(tree!)).not.toContain(label);
+    act(() => tree?.unmount());
+    const set = vi.fn();
+    council.share = { label, shared: true, pending: false, set };
+    await draw();
+    expect(screenText(tree!)).toContain(label);
+    const control = tree!.root.find(
+      (node) => typeof node.props.onCheckedChange === "function",
+    );
+    await act(async () => control.props.onCheckedChange(false));
+    expect(set).toHaveBeenCalledWith(false);
+    council.share = null;
   });
 });

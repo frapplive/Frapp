@@ -47,6 +47,8 @@ import {
 } from '#domain/repositories/chat.repository.interface';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
+import { COUNCIL_OFFICER_REPOSITORY } from '#domain/repositories/council-officer.repository.interface';
+import { SupabaseCouncilOfficerRepository } from '../../infrastructure/supabase/repositories/supabase-council-officer.repository';
 import { AuthModule } from '../auth/auth.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
@@ -106,6 +108,10 @@ import { TaskModule } from '../task/task.module';
     // What waits on the caller in chat, for Channels (#8301).
     ActivityNeedsYouService,
     // Its council invites (#8875).
+    {
+      provide: COUNCIL_OFFICER_REPOSITORY,
+      useClass: SupabaseCouncilOfficerRepository,
+    },
     {
       provide: AFFILIATION_REPOSITORY,
       useClass: SupabaseAffiliationRepository,

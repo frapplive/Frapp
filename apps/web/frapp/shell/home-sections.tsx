@@ -58,12 +58,15 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   form: { icon: S.signup, track: "Needs you form" },
   council: { icon: S.council, track: "Needs you council invite" },
   "council-event": { icon: S.event, track: "Needs you council event" },
+  "council-jobs": { icon: S.council, track: "Needs you council roles" },
   "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
   billing: { icon: S.billing, track: "Needs you plan" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
 };
 
 const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
+/** Settings › Chapter profile, on the roles its council can email. */
+const COUNCIL_JOBS_PATH = `${settingsPagePath(settingsPageById("chapter-profile"))}?view=council-officers`;
 
 const SAVE_FAILED = {
   onError: (error: unknown) =>
@@ -256,6 +259,7 @@ function NeedsYou() {
     if (row.kind === "task") return taskPagePath(row.taskId);
     if (row.kind === "council-event") return councilVisitWebHref(row.eventId);
     if (row.kind === "billing") return BILLING_PATH;
+    if (row.kind === "council-jobs") return COUNCIL_JOBS_PATH;
     return row.kind === "bid-vote"
       ? bidVoteAddress(row.voteId)
       : chatDeepLink(row);
@@ -268,7 +272,8 @@ function NeedsYou() {
       row.kind === "task" ||
       row.kind === "bid-vote" ||
       row.kind === "billing" ||
-      row.kind === "council-event"
+      row.kind === "council-event" ||
+      row.kind === "council-jobs"
     )
       router.push(address);
     else go(address);
@@ -281,7 +286,8 @@ function NeedsYou() {
       row.kind === "bid-vote" ||
       row.kind === "billing" ||
       row.kind === "council" ||
-      row.kind === "council-event"
+      row.kind === "council-event" ||
+      row.kind === "council-jobs"
     )
       return [];
     if (row.kind !== "reminder") {

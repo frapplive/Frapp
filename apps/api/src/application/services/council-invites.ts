@@ -26,19 +26,29 @@ export function heldInvite(
   );
 }
 
+/** A council the chapter is in, approved, so it reads what a council reads. */
+export interface JoinedCouncil {
+  id: string;
+  name: string;
+}
+
 /**
- * The council invites waiting on a chapter's answer, for Needs you
- * (`activity.md` § Needs you). An unapproved council's is held, as everywhere
- * else. Nothing is read past the links when none waits.
+ * A chapter's councils as its Needs you (`activity.md` § Needs you) and its
+ * officers list (`council-officers.md`) ask: the invites waiting on its
+ * answer, and the approved councils it is in. An unapproved council's invite
+ * is held, as everywhere else. Nothing is read past the links when there is
+ * neither.
  */
-export async function openCouncilInvites(
+export async function councilsOfChapter(
   affiliations: IAffiliationRepository,
   chapterId: string,
-): Promise<CouncilInvite[]> {
+): Promise<{ invites: CouncilInvite[]; joined: JoinedCouncil[] }> {
   const links = (await affiliations.findLiveLinksForChapter(chapterId)).filter(
-    (link) => link.status === 'proposed' && link.proposed_by_side === 'council',
+    (link) =>
+      link.status === 'accepted' ||
+      (link.status === 'proposed' && link.proposed_by_side === 'council'),
   );
-  if (!links.length) return [];
+  if (!links.length) return { invites: [], joined: [] };
   const listings = new Map(
     (
       await affiliations.findListings([
@@ -49,16 +59,24 @@ export async function openCouncilInvites(
   );
   // An NPHC chapter has no interest form, so no council sees a sign-up of its.
   const hasForm = listings.get(chapterId)?.org_archetype !== 'nphc';
-  return links.flatMap((link) => {
+  const invites: CouncilInvite[] = [];
+  const joined: JoinedCouncil[] = [];
+  for (const link of links) {
     const council = listings.get(link.council_id);
-    if (!council || heldInvite(link, council)) return [];
-    return [
-      {
+    if (!council?.council_verified_at) continue;
+    if (link.status === 'accepted') {
+      joined.push({ id: council.id, name: council.name });
+    } else {
+      invites.push({
         link_id: link.id,
         council_name: council.name,
         recruits: hasForm && runsRecruitment(council.recruitment_model),
         created_at: link.created_at,
-      },
-    ];
-  });
+      });
+    }
+  }
+  return {
+    invites,
+    joined: joined.sort((a, b) => a.name.localeCompare(b.name)),
+  };
 }

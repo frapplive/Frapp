@@ -176,7 +176,7 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   leaveSchool: "Unlink school",
   councils: "Councils",
   councilsHint:
-    "A council you join can see who fills out your interest form, how many bids you give and who joins.",
+    "A council you join can see your officers' names and emails, who fills out your interest form, how many bids you give and who joins.",
   noCouncils: "No council at your school is on Frapp yet.",
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
@@ -198,8 +198,8 @@ export const CHAPTER_AFFILIATIONS_COPY = {
 
 /**
  * A council's invite in the chapter's Needs you, and the question it opens
- * (#8875). `sees` is what the officer agrees to; a council that doesn't
- * recruit reads no more than the membership, so there is nothing to say.
+ * (#8875). `sees` is what the officer agrees to; one that doesn't recruit
+ * sees only the officers (#8921).
  */
 export const COUNCIL_INVITE_WORDS = {
   row: "Council invite",
@@ -208,8 +208,8 @@ export const COUNCIL_INVITE_WORDS = {
   title: (council: string) => `Join ${council}?`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council, and your school if it shares with them, will see everyone on your interest form, how many bids you give and who joins."
-      : undefined,
+      ? "The council, and your school if it shares with them, will see everyone on your interest form, how many bids you give and who joins. The council will also see your officers' names and emails."
+      : "The council will see your officers' names and emails.",
   later: "Not now",
   join: "Join",
   decline: "Decline",

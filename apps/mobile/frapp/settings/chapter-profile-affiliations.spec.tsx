@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChapterCouncilMatches } from "@repo/hooks/council-officers";
 
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
@@ -53,6 +54,23 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+const matches = vi.hoisted(() => ({
+  toggle: vi.fn(),
+  data: null as ChapterCouncilMatches | null,
+}));
+vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
+  const { councilJobMatches } = await import("@repo/hooks/council-officers");
+  return {
+    ...(await importOriginal<object>()),
+    useCouncilMatches: () => ({
+      query: { data: matches.data, isError: false },
+      jobs: matches.data ? councilJobMatches(matches.data) : [],
+      read: (matches.data?.councils.length ?? 0) > 0,
+      toggle: matches.toggle,
+    }),
+  };
+});
+
 import { SchoolAndCouncil } from "@/frapp/settings/chapter-profile-affiliations";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -60,11 +78,24 @@ import { screenText } from "@/test/screen-text";
 const READER = ["members:view", "chapter-config:view"];
 const OFFICER = [...READER, "chapter-config:manage"];
 
+const MATCHES: ChapterCouncilMatches = {
+  councils: [{ id: "c-2", name: "Panhellenic" }],
+  jobs: [
+    { job: "President", state: "own", role_ids: ["r1"] },
+    { job: "Recruitment chair", state: "open", role_ids: [] },
+  ],
+  roles: [
+    { id: "r1", name: "Archon", people: ["Jordan Ellis"] },
+    { id: "r2", name: "Rush Chair", people: [] },
+  ],
+};
+
 /** Chapter profile › School and council on the phone, web's mirror. */
 describe("the phone's School and council", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
+    matches.data = MATCHES;
     state.permissions = OFFICER;
     state.chatOnly = false;
     state.data = {
@@ -211,5 +242,27 @@ describe("the phone's School and council", () => {
     );
     await act(async () => row.props.onPress());
     expect(state.link).toHaveBeenCalledWith("s-9");
+  });
+
+  it("matches the council's jobs to the chapter's roles (#8921)", async () => {
+    await draw();
+    expect(screenText(tree!)).toContain("Officers your council can email");
+    expect(screenText(tree!)).toContain("Jordan Ellis");
+    const picker = tree!.root.find(
+      (node) =>
+        node.props.label === "Recruitment chair" &&
+        typeof node.props.onToggle === "function",
+    );
+    await act(async () => picker.props.onToggle("r2"));
+    expect(matches.toggle).toHaveBeenCalledWith("Recruitment chair", "r2");
+  });
+
+  it("shows a reader the matches as facts (#8921)", async () => {
+    state.permissions = READER;
+    await draw();
+    expect(screenText(tree!)).toContain("Not matched yet");
+    expect(
+      tree!.root.findAll((node) => typeof node.props.onToggle === "function"),
+    ).toHaveLength(0);
   });
 });
