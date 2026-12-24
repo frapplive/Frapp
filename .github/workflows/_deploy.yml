@@ -581,7 +581,6 @@ jobs:
           VERCEL_WEB_PROJECT_ID: ${{ steps.ids.outputs.vercel_web_project_id }}
           VERCEL_LANDING_PROJECT_ID: ${{ steps.ids.outputs.vercel_landing_project_id }}
           VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
-          DEPLOY_TARGET: production
           DEPLOY_PHASE: build
           DEPLOY_SHA: ${{ inputs.sha }}
           VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds
@@ -806,7 +805,6 @@ jobs:
           VERCEL_WEB_PROJECT_ID: ${{ steps.ids.outputs.vercel_web_project_id }}
           VERCEL_LANDING_PROJECT_ID: ${{ steps.ids.outputs.vercel_landing_project_id }}
           VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
-          DEPLOY_TARGET: production
           DEPLOY_PHASE: upload
           DEPLOY_SHA: ${{ inputs.sha }}
           VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds

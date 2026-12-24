@@ -361,9 +361,8 @@ async function runVercelStep({ label, args, env, cwd, cliCommand, runCommand, lo
  * with the log still saying the config came from Infisical. That is the filter
  * that silently matches nothing, and it fails here instead.
  */
-async function keepOnlySystemRows({ label, cwd, target, keys, supplied, withheld, envFileFs, logger }) {
-  const file = pulledEnvFileFor(cwd, target);
-  const environment = vercelEnvironmentFor(target);
+async function keepOnlySystemRows({ label, cwd, keys, supplied, withheld, envFileFs, logger }) {
+  const file = pulledEnvFileFor(cwd);
   const text = await envFileFs.read(file);
   if (text === null) {
     throw new Error(
@@ -376,18 +375,18 @@ async function keepOnlySystemRows({ label, cwd, target, keys, supplied, withheld
   // A kept row Vercel could not reveal: nothing the build could use, and the
   // build would load it. Refused before the file is even rewritten, by the same
   // check the environments get.
-  refuseSensitivePlaceholders({ label, source: `The pulled ${environment} env`, env: keptEnv });
+  refuseSensitivePlaceholders({ label, source: `The pulled production env`, env: keptEnv });
   // Names only, so a run's log records which system variables Vercel sent.
   logger.log?.(
-    `[${label}] Kept Vercel's system variables from the pulled ${environment} env: ${kept.join(", ") || "none"}.`,
+    `[${label}] Kept Vercel's system variables from the pulled production env: ${kept.join(", ") || "none"}.`,
   );
   if (removed.length === 0) {
-    logger.log?.(`[${label}] The pulled ${environment} env holds no project rows.`);
+    logger.log?.(`[${label}] The pulled production env holds no project rows.`);
     return;
   }
   await envFileFs.write(file, filtered);
   logger.log?.(
-    `[${label}] Removed ${removed.join(", ")} from the pulled ${environment} env. A build loads only ` +
+    `[${label}] Removed ${removed.join(", ")} from the pulled production env. A build loads only ` +
       `Vercel's system variables from it and takes app config from Infisical; those Vercel rows are unused.`,
   );
   // A key Vercel held but the injection did not supply is one this build now
@@ -398,7 +397,7 @@ async function keepOnlySystemRows({ label, cwd, target, keys, supplied, withheld
   const lost = removed.filter((key) => keys.includes(key) && !(key in supplied) && !withheld.includes(key));
   if (lost.length > 0) {
     logger.warn?.(
-      `::warning::[${label}] Vercel's ${vercelEnvironmentFor(target)} env holds ${lost.join(", ")}, ` +
+      `::warning::[${label}] Vercel's production env holds ${lost.join(", ")}, ` +
         `but the Infisical injection supplied no value, so this build goes without. Add ` +
         `${lost.length === 1 ? "it" : "them"} to Infisical if the app should have ${lost.length === 1 ? "it" : "them"}.`,
     );
@@ -440,7 +439,7 @@ function requireBuildEnv(buildEnv, label) {
  * afterwards, so a later `deployPrebuiltVercelProject` can upload exactly this
  * output, after other projects have built and other steps have run in
  * between. `stashDir` is required: every caller builds in one phase and
- * uploads in another (staging too since #2803), and a build left in place is
+ * uploads in another, and a build left in place is
  * one the next project's build overwrites.
  *
  * `buildEnv` (from `infisicalBuildEnv`) is required: `.vercel` is emptied
@@ -452,7 +451,6 @@ function requireBuildEnv(buildEnv, label) {
  * the wrong environment variables, and a failed build has nothing to upload.
  */
 export async function buildVercelProject({
-  target,
   token,
   orgId,
   projectId,
@@ -480,10 +478,10 @@ export async function buildVercelProject({
   await runVercelStep({
     ...common,
     env: vercelCliEnv({ ...identity, baseEnv }),
-    args: vercelPullArgs({ target }),
+    args: vercelPullArgs(),
   });
 
-  await keepOnlySystemRows({ label, cwd, target, keys: appKeys, supplied: appEnv, withheld, envFileFs, logger });
+  await keepOnlySystemRows({ label, cwd, keys: appKeys, supplied: appEnv, withheld, envFileFs, logger });
 
   // The pulled file is clean by now; this is the environment itself, CLI
   // identity included, the last place a placeholder could come from.
@@ -493,7 +491,7 @@ export async function buildVercelProject({
   await runVercelStep({
     ...common,
     env: buildProcessEnv,
-    args: vercelBuildArgs({ target }),
+    args: vercelBuildArgs(),
   });
 
   const vercelDir = vercelDirFor(cwd);
@@ -522,7 +520,6 @@ export async function buildVercelProject({
  * `.vercel` happens to hold, for the same reason.
  */
 export async function deployPrebuiltVercelProject({
-  target,
   sha,
   ref = "main",
   token,
@@ -565,7 +562,7 @@ export async function deployPrebuiltVercelProject({
     cliCommand,
     runCommand,
     logger,
-    args: vercelDeployArgs({ target, sha, ref }),
+    args: vercelDeployArgs({ sha, ref }),
   });
 
   const host = parseDeploymentHost(result.stdout);

@@ -11,16 +11,12 @@ import {
   classifyVercelState,
   createVercelDeployment as createVercelDeploymentImpl,
   deployVercel as deployVercelImpl,
-  expectedDeploymentTarget,
   parseDeployPhase,
-  parseDeployTarget,
   pollVercelDeployment,
   resolveDeploymentByHost,
   stashDirFor,
 } from "../deploy-vercel.mjs";
 import {
-  VERCEL_TARGET_PREVIEW,
-  VERCEL_TARGET_PRODUCTION,
   vercelDirFor,
 } from "../lib/vercel-cli.mjs";
 
@@ -182,35 +178,6 @@ describe("classifyVercelState", () => {
     assert.equal(classifyVercelState("SOMETHING_NEW"), "pending"));
 });
 
-describe("expectedDeploymentTarget", () => {
-  it("production expects the string production", () =>
-    assert.equal(expectedDeploymentTarget(VERCEL_TARGET_PRODUCTION), "production"));
-
-  // Vercel reports `null`, not "preview", for a preview deployment. Comparing
-  // against the string "preview" would fail every staging deploy.
-  it("preview expects null, not the string preview", () =>
-    assert.equal(expectedDeploymentTarget(VERCEL_TARGET_PREVIEW), null));
-});
-
-describe("parseDeployTarget", () => {
-  it("unset means production — matching the file this replaced", () => {
-    assert.equal(parseDeployTarget(undefined), VERCEL_TARGET_PRODUCTION);
-    assert.equal(parseDeployTarget(""), VERCEL_TARGET_PRODUCTION);
-  });
-
-  it("accepts both known channels", () => {
-    assert.equal(parseDeployTarget("production"), VERCEL_TARGET_PRODUCTION);
-    assert.equal(parseDeployTarget("preview"), VERCEL_TARGET_PREVIEW);
-  });
-
-  // Defaulting an unknown target either silently downgrades a release to
-  // staging or, far worse, promotes a staging run to production.
-  it("throws on anything else rather than guessing a channel", () => {
-    assert.throws(() => parseDeployTarget("staging"), /Refusing to guess/);
-    assert.throws(() => parseDeployTarget("prod"), /Refusing to guess/);
-  });
-});
-
 describe("resolveDeploymentByHost", () => {
   it("resolves the hostname the CLI printed to a deployment id", async () => {
     const { fetchImpl, calls } = makeFetchStub([
@@ -260,7 +227,6 @@ describe("createVercelDeployment", () => {
       projectId: "prj_web",
       label: "frapp-web",
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       stashDir: webStash,
       stashFs: stash.fs,
@@ -296,7 +262,6 @@ describe("createVercelDeployment", () => {
         projectId: "prj_web",
         label: "frapp-web",
         sha: SHA,
-        target: VERCEL_TARGET_PRODUCTION,
         teamId: TEAM_ID,
         stashDir: undefined,
         stashFs: stash.fs,
@@ -324,7 +289,6 @@ describe("createVercelDeployment", () => {
         projectId: "prj_web",
         label: "frapp-web",
         sha: SHA,
-        target: VERCEL_TARGET_PRODUCTION,
         teamId: TEAM_ID,
         runCommand,
         fetchImpl,
@@ -334,50 +298,6 @@ describe("createVercelDeployment", () => {
     );
   });
 
-  it("throws when a staging deploy comes back as production", async () => {
-    // The inverse mistake is worse: a staging run that took production traffic.
-    const { runCommand } = makeRunStub();
-    const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_1", target: "production", meta: { githubCommitSha: SHA } })]);
-
-    await assert.rejects(
-      createVercelDeployment({
-        apiKey: API_KEY,
-        projectId: "prj_web",
-        label: "frapp-web",
-        sha: SHA,
-        target: VERCEL_TARGET_PREVIEW,
-        teamId: TEAM_ID,
-        runCommand,
-        fetchImpl,
-        logger: quiet,
-      }),
-      /not 'null'/,
-    );
-  });
-
-  it("accepts a staging deploy reported with target null", async () => {
-    const { runCommand, calls } = makeRunStub();
-    const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_2", target: null, meta: { githubCommitSha: SHA } })]);
-
-    const result = await createVercelDeployment({
-      apiKey: API_KEY,
-      projectId: "prj_web",
-      label: "frapp-web",
-      sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
-      teamId: TEAM_ID,
-      runCommand,
-      fetchImpl,
-      logger: quiet,
-    });
-
-    assert.equal(result.deploymentId, "dpl_2");
-    assert.deepEqual(
-      calls.map((c) => c.step),
-      ["deploy"],
-    );
-    assert.ok(!calls[0].args.includes("--prod"), "a staging upload must not take production traffic");
-  });
 });
 
 describe("pollVercelDeployment", () => {
@@ -482,12 +402,11 @@ describe("deployVercel", () => {
       if (args[0] === "build") stash.dirs.add(vercelDir);
       return { code: 0, stdout: args[0] === "deploy" ? `https://${HOST}\n` : "", stderr: "" };
     };
-    const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_x", target: null, state: "READY", meta: { githubCommitSha: SHA } })]);
+    const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_x", target: "production", state: "READY", meta: { githubCommitSha: SHA } })]);
     const phase = {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -531,7 +450,7 @@ describe("deployVercel", () => {
     const fetchImpl = async () => {
       call += 1;
       // resolve web, resolve landing, then poll each.
-      if (call <= 2) return okJson({ id: `dpl_${call}`, target: null, meta: { githubCommitSha: SHA } });
+      if (call <= 2) return okJson({ id: `dpl_${call}`, target: "production", meta: { githubCommitSha: SHA } });
       if (call === 3) return okJson({ id: "dpl_1", state: "READY" });
       return okJson({ id: "dpl_2", state: "ERROR" });
     };
@@ -540,7 +459,6 @@ describe("deployVercel", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       clock: makeFakeClock(),
       runCommand,
@@ -560,13 +478,12 @@ describe("deployVercel", () => {
   it("reports a project with no stashed build as a failure rather than skipping it", async () => {
     const stash = makeStashFs([stashDirFor(STASH_ROOT, "frapp-web")]);
     const { runCommand, calls } = makeRunStub();
-    const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_1", target: null, state: "READY", meta: { githubCommitSha: SHA } })]);
+    const { fetchImpl } = makeFetchStub([okJson({ id: "dpl_1", target: "production", state: "READY", meta: { githubCommitSha: SHA } })]);
 
     const outcome = await deployVercel({
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       stashFs: stash.fs,
       clock: makeFakeClock(),
@@ -591,7 +508,7 @@ describe("deployVercel", () => {
 // ── The two phases every deploy runs ───────────────────────────────────────
 //
 // Both deploys build both bundles BEFORE the migration applies and upload them
-// AFTER the API is healthy (production since 2026-09-06, staging since #2803,
+// AFTER the API is healthy (since 2026-09-06,
 // one `_deploy.yml` job since #2805), so a build failure can no longer leave a
 // migrated database under half-updated frontends. These tests pin the contract between the two phases: what `build`
 // leaves behind is exactly what `upload` consumes, per project, and nothing
@@ -639,7 +556,6 @@ describe("buildVercelProjects (the build phase)", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -681,7 +597,6 @@ describe("buildVercelProjects (the build phase)", () => {
     const outcome = await buildVercelProjects({
       apiKey: API_KEY,
       projects,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -702,7 +617,6 @@ describe("buildVercelProjects (the build phase)", () => {
       buildVercelProjects({
         apiKey: API_KEY,
         projects,
-        target: VERCEL_TARGET_PRODUCTION,
         teamId: TEAM_ID,
         cwd: CWD,
         runCommand: async () => ({ code: 0, stdout: "", stderr: "" }),
@@ -710,40 +624,6 @@ describe("buildVercelProjects (the build phase)", () => {
       }),
       /VERCEL_BUILD_STASH_DIR/,
     );
-  });
-
-  // Without --prod the build compiles against preview settings and is then
-  // shipped to the production hostname: the "promoted preview" failure. This
-  // pins that the target reaches the build through this phase, both ways.
-  it("builds production with --prod and staging without", async () => {
-    for (const [target, expected] of [
-      [VERCEL_TARGET_PRODUCTION, ["build", "--prod"]],
-      [VERCEL_TARGET_PREVIEW, ["build"]],
-    ]) {
-      const stash = makeStashFs();
-      const builds = [];
-      const runCommand = async ({ args }) => {
-        if (args[0] === "build") {
-          builds.push(args);
-          stash.dirs.add(vercelDirFor(CWD));
-        }
-        return { code: 0, stdout: "", stderr: "" };
-      };
-      const outcome = await buildVercelProjects({
-        apiKey: API_KEY,
-        projects,
-        sha: SHA,
-        target,
-        teamId: TEAM_ID,
-        cwd: CWD,
-        stashRoot: STASH_ROOT,
-        runCommand,
-        stashFs: stash.fs,
-        logger: quiet,
-      });
-      assert.equal(outcome.ok, true, target);
-      assert.deepEqual(builds, [expected, expected], target);
-    }
   });
 
   // A project whose build never ran must not vanish from the report — a
@@ -762,7 +642,6 @@ describe("buildVercelProjects (the build phase)", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -803,7 +682,6 @@ describe("deployVercel (the upload phase)", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -842,7 +720,6 @@ describe("deployVercel (the upload phase)", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -876,7 +753,6 @@ describe("deployVercel (the upload phase)", () => {
         apiKey: API_KEY,
         projects,
         sha: SHA,
-        target: VERCEL_TARGET_PRODUCTION,
         teamId: TEAM_ID,
         cwd: CWD,
         stashRoot: undefined,
@@ -912,7 +788,6 @@ describe("the commit-metadata assertion", () => {
         projectId: "prj_web",
         label: "frapp-web",
         sha: SHA,
-        target: VERCEL_TARGET_PRODUCTION,
         teamId: TEAM_ID,
         runCommand,
         fetchImpl,
@@ -935,7 +810,6 @@ describe("the commit-metadata assertion", () => {
         projectId: "prj_web",
         label: "frapp-web",
         sha: SHA,
-        target: VERCEL_TARGET_PRODUCTION,
         teamId: TEAM_ID,
         runCommand,
         fetchImpl,
@@ -959,7 +833,6 @@ describe("the commit-metadata assertion", () => {
       projectId: "prj_web",
       label: "frapp-web",
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       runCommand,
       fetchImpl,
@@ -982,7 +855,7 @@ describe("a throwing poll does not collapse the run", () => {
     let call = 0;
     const fetchImpl = async () => {
       call += 1;
-      if (call <= 2) return okJson({ id: `dpl_${call}`, target: null, meta: { githubCommitSha: SHA } });
+      if (call <= 2) return okJson({ id: `dpl_${call}`, target: "production", meta: { githubCommitSha: SHA } });
       throw new Error("ECONNRESET");
     };
 
@@ -993,7 +866,6 @@ describe("a throwing poll does not collapse the run", () => {
         { projectId: "prj_landing", label: "frapp-landing" },
       ],
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       clock: makeFakeClock(),
       runCommand,
@@ -1015,7 +887,7 @@ describe("a throwing poll does not collapse the run", () => {
     let call = 0;
     const fetchImpl = async () => {
       call += 1;
-      if (call <= 2) return okJson({ id: `dpl_${call}`, target: null, meta: { githubCommitSha: SHA } });
+      if (call <= 2) return okJson({ id: `dpl_${call}`, target: "production", meta: { githubCommitSha: SHA } });
       return {
         ok: true,
         status: 200,
@@ -1030,7 +902,6 @@ describe("a throwing poll does not collapse the run", () => {
       apiKey: API_KEY,
       projects: [{ projectId: "prj_web", label: "frapp-web" }],
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       clock: makeFakeClock(),
       runCommand,
@@ -1068,7 +939,6 @@ describe("fail-fast across projects", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -1111,7 +981,6 @@ describe("fail-fast across projects", () => {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       clock: makeFakeClock(),
       runCommand,
@@ -1161,7 +1030,6 @@ describe("fail-fast distinguishes shipped from not-shipped", () => {
         { projectId: "prj_landing", label: "frapp-landing" },
       ],
       sha: SHA,
-      target: VERCEL_TARGET_PRODUCTION,
       teamId: TEAM_ID,
       clock: makeFakeClock(),
       runCommand,
@@ -1184,7 +1052,7 @@ describe("fail-fast distinguishes shipped from not-shipped", () => {
   });
 });
 
-// ── App config from Infisical, staging (#2672) and production (#2673) ─────
+// ── App config from Infisical (#2673) ─────
 
 describe("buildEnvsFor", () => {
   const projects = [
@@ -1194,10 +1062,10 @@ describe("buildEnvsFor", () => {
   const env = {
     PATH: "/usr/bin",
     HOME: "/home/runner",
-    NEXT_PUBLIC_API_URL: "https://api-staging.example",
+    NEXT_PUBLIC_API_URL: "https://api.example",
     NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-    NEXT_PUBLIC_APP_URL: "https://app.staging.example",
+    NEXT_PUBLIC_APP_URL: "https://app.example",
     STRIPE_SECRET_KEY: "sk_test_backend",
   };
   const baseline = () => JSON.stringify(["HOME", "PATH"]);
@@ -1205,7 +1073,7 @@ describe("buildEnvsFor", () => {
   it("gives production a build env from the injection too, never the ambient env", () => {
     // Before #2673 production returned no build env, so every CLI process ran
     // on the whole injected `prod` store.
-    const [web] = buildEnvsFor({ target: VERCEL_TARGET_PRODUCTION, projects, env, readBaseline: baseline });
+    const [web] = buildEnvsFor({ projects, env, readBaseline: baseline });
     assert.deepEqual(web.buildEnv.baseEnv, { HOME: "/home/runner", PATH: "/usr/bin" });
     assert.equal(web.buildEnv.appEnv.STRIPE_SECRET_KEY, undefined);
     assert.equal(web.buildEnv.baseEnv.STRIPE_SECRET_KEY, undefined);
@@ -1262,8 +1130,8 @@ describe("buildEnvsFor", () => {
     assert.match(source, /buildEnvsFor\(\{\s*dryRun,/);
   });
 
-  it("gives each staging project its own app keys", () => {
-    const [web, landing] = buildEnvsFor({ target: VERCEL_TARGET_PREVIEW, projects, env, readBaseline: baseline });
+  it("gives each project its own app keys", () => {
+    const [web, landing] = buildEnvsFor({ projects, env, readBaseline: baseline });
     assert.deepEqual(Object.keys(web.buildEnv.appEnv).sort(), [
       "NEXT_PUBLIC_API_URL",
       "NEXT_PUBLIC_SUPABASE_ANON_KEY",
@@ -1281,7 +1149,6 @@ describe("buildEnvsFor", () => {
     assert.throws(
       () =>
         buildEnvsFor({
-          target: VERCEL_TARGET_PREVIEW,
           projects,
           env: { PATH: "/usr/bin", HOME: "/home/runner" },
           readBaseline: baseline,
@@ -1292,27 +1159,26 @@ describe("buildEnvsFor", () => {
 
   it("refuses a baseline that is not a job environment", () => {
     assert.throws(
-      () => buildEnvsFor({ target: VERCEL_TARGET_PREVIEW, projects, env, readBaseline: () => "[]" }),
+      () => buildEnvsFor({ projects, env, readBaseline: () => "[]" }),
       /no PATH/,
     );
   });
 });
 
-// The staging job end to end since #2803: the build phase, then the upload
-// phase, on one stash root, the way `deploy-staging.yml` runs them.
-describe("deployVercel on the staging path", () => {
+// The deploy job end to end: the build phase, then the upload phase, on one
+// stash root, the way `_deploy.yml` runs them.
+describe("both phases on one stash root", () => {
   it("builds each project on its own app keys, with the rest of the store out of every step", async () => {
     const env = {
       PATH: "/usr/bin",
       HOME: "/home/runner",
-      NEXT_PUBLIC_API_URL: "https://api-staging.example",
+      NEXT_PUBLIC_API_URL: "https://api.example",
       NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-      NEXT_PUBLIC_APP_URL: "https://app.staging.example",
+      NEXT_PUBLIC_APP_URL: "https://app.example",
       STRIPE_SECRET_KEY: "sk_test_backend",
     };
     const projects = buildEnvsFor({
-      target: VERCEL_TARGET_PREVIEW,
       projects: [
         { projectId: "prj_web", label: "frapp-web" },
         { projectId: "prj_landing", label: "frapp-landing" },
@@ -1328,7 +1194,7 @@ describe("deployVercel on the staging path", () => {
     // Every project's pull writes the same stale row for both apps' keys. Each
     // build keeps neither: not its own app's, and not the other app's either,
     // which before #2810 reached the build as an ordinary project row.
-    const envFile = `${vercelDirFor(CWD)}/.env.preview.local`;
+    const envFile = `${vercelDirFor(CWD)}/.env.production.local`;
     const files = new Map();
     const filtered = [];
     const envFileFs = {
@@ -1343,19 +1209,18 @@ describe("deployVercel on the staging path", () => {
       steps.push({ project: stepEnv.VERCEL_PROJECT_ID, step: args[0], env: stepEnv });
       log.push([args[0], stepEnv.VERCEL_PROJECT_ID]);
       if (args[0] === "pull") {
-        files.set(envFile, 'NEXT_PUBLIC_API_URL="stale"\nNEXT_PUBLIC_APP_URL="stale"\nVERCEL_ENV="preview"\n');
+        files.set(envFile, 'NEXT_PUBLIC_API_URL="stale"\nNEXT_PUBLIC_APP_URL="stale"\nVERCEL_ENV="production"\n');
       }
       if (args[0] === "build") stash.dirs.add(vercelDirFor(CWD));
       return { code: 0, stdout: args[0] === "deploy" ? `https://${HOST}\n` : "", stderr: "" };
     };
     const { fetchImpl } = makeFetchStub([
-      okJson({ id: "dpl_x", target: null, state: "READY", meta: { githubCommitSha: SHA } }),
+      okJson({ id: "dpl_x", target: "production", state: "READY", meta: { githubCommitSha: SHA } }),
     ]);
     const phase = {
       apiKey: API_KEY,
       projects,
       sha: SHA,
-      target: VERCEL_TARGET_PREVIEW,
       teamId: TEAM_ID,
       cwd: CWD,
       stashRoot: STASH_ROOT,
@@ -1375,11 +1240,11 @@ describe("deployVercel on the staging path", () => {
       ["prj_web:pull", "prj_web:build", "prj_landing:pull", "prj_landing:build", "prj_web:deploy", "prj_landing:deploy"],
     );
     // Each project's pulled file keeps only Vercel's system variables.
-    assert.deepEqual(filtered, ['VERCEL_ENV="preview"\n', 'VERCEL_ENV="preview"\n']);
+    assert.deepEqual(filtered, ['VERCEL_ENV="production"\n', 'VERCEL_ENV="production"\n']);
     const build = (project) => steps.find((s) => s.project === project && s.step === "build").env;
-    assert.equal(build("prj_web").NEXT_PUBLIC_API_URL, "https://api-staging.example");
-    assert.equal(build("prj_landing").NEXT_PUBLIC_APP_URL, "https://app.staging.example");
-    assert.equal(build("prj_landing").NEXT_PUBLIC_API_URL, "https://api-staging.example");
+    assert.equal(build("prj_web").NEXT_PUBLIC_API_URL, "https://api.example");
+    assert.equal(build("prj_landing").NEXT_PUBLIC_APP_URL, "https://app.example");
+    assert.equal(build("prj_landing").NEXT_PUBLIC_API_URL, "https://api.example");
     assert.equal(build("prj_landing").NEXT_PUBLIC_SUPABASE_URL, undefined, "landing got web's config");
     for (const { project, step, env: stepEnv } of steps) {
       assert.equal(stepEnv.STRIPE_SECRET_KEY, undefined, `${project} ${step} saw a backend secret`);

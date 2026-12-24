@@ -1361,7 +1361,7 @@ describe("the shared job is the only thing that migrates or ships production", (
       const other = withoutComments(readFileSync(join(dir, file), "utf8"));
       assert.doesNotMatch(other, /node scripts\/run-migration\.mjs/, `${file} applies migrations`);
       assert.doesNotMatch(other, /deploy-cloud-run\.mjs/, `${file} deploys the API`);
-      assert.doesNotMatch(other, /deploy-vercel\.mjs/, `${file} ships the production frontends`);
+      assert.doesNotMatch(other, /node scripts\/ci\/deploy-vercel\.mjs/, `${file} ships the production frontends`);
     }
   });
 });

@@ -2,8 +2,6 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  VERCEL_TARGET_PREVIEW,
-  VERCEL_TARGET_PRODUCTION,
   buildVercelProject,
   deployPrebuiltVercelProject,
   normalizeGitSha,
@@ -13,7 +11,6 @@ import {
   vercelCliEnv,
   vercelDeployArgs,
   vercelDirFor,
-  vercelEnvironmentFor,
   vercelPullArgs,
 } from "../lib/vercel-cli.mjs";
 
@@ -104,7 +101,6 @@ function twoPhase(byStep = {}) {
     ...byStep,
   });
   const options = {
-    target: VERCEL_TARGET_PRODUCTION,
     sha: SHA,
     token: TOKEN,
     orgId: TEAM_ID,
@@ -120,45 +116,22 @@ function twoPhase(byStep = {}) {
   return { options, calls, stash };
 }
 
-describe("vercelEnvironmentFor", () => {
-  // The load-bearing line: pulling the wrong environment produces a bundle
-  // with the wrong API URL and Supabase keys inlined, which every status page
-  // then reports as a success.
-  it("production pulls the production environment", () =>
-    assert.equal(vercelEnvironmentFor(VERCEL_TARGET_PRODUCTION), "production"));
-  it("preview pulls the preview environment", () =>
-    assert.equal(vercelEnvironmentFor(VERCEL_TARGET_PREVIEW), "preview"));
-  it("an unknown target does NOT fall through to production", () =>
-    assert.equal(vercelEnvironmentFor("nonsense"), "preview"));
-});
-
 describe("vercelPullArgs", () => {
-  it("pulls production env vars for a production deploy", () => {
-    assert.deepEqual(vercelPullArgs({ target: VERCEL_TARGET_PRODUCTION }), [
+  it("pulls the production environment", () => {
+    assert.deepEqual(vercelPullArgs(), [
       "pull",
       "--yes",
       "--environment=production",
     ]);
   });
 
-  it("pulls preview env vars for a staging deploy", () => {
-    assert.deepEqual(vercelPullArgs({ target: VERCEL_TARGET_PREVIEW }), [
-      "pull",
-      "--yes",
-      "--environment=preview",
-    ]);
-  });
 });
 
 describe("vercelBuildArgs", () => {
   // Without --prod the build compiles against preview env vars and is then
   // shipped to the production hostname — the "promoted preview" failure the
   // production path exists to prevent, arriving by a different door.
-  it("production builds with --prod", () =>
-    assert.deepEqual(vercelBuildArgs({ target: VERCEL_TARGET_PRODUCTION }), ["build", "--prod"]));
-
-  it("staging builds without --prod", () =>
-    assert.deepEqual(vercelBuildArgs({ target: VERCEL_TARGET_PREVIEW }), ["build"]));
+  it("builds with --prod", () => assert.deepEqual(vercelBuildArgs(), ["build", "--prod"]));
 });
 
 describe("vercelDeployArgs", () => {
@@ -167,27 +140,26 @@ describe("vercelDeployArgs", () => {
     // prebuilt Next.js deploy is thousands, and six merges in a day exhausted
     // it (run 34062542629). On the production path that failure lands after
     // the apply. `--archive=tgz` makes a deploy a handful of requests.
-    const args = vercelDeployArgs({ target: VERCEL_TARGET_PREVIEW, sha: SHA });
+    const args = vercelDeployArgs({ sha: SHA });
     assert.ok(args.includes("--archive=tgz"));
     assert.ok(args.indexOf("--archive=tgz") > args.indexOf("--prebuilt"));
   });
 
   it("uploads prebuilt output and never prompts", () => {
-    const args = vercelDeployArgs({ target: VERCEL_TARGET_PREVIEW, sha: SHA });
+    const args = vercelDeployArgs({ sha: SHA });
     assert.ok(args.includes("--prebuilt"), "must upload the output already built on the runner");
     assert.ok(args.includes("--yes"), "a CI runner cannot answer an interactive confirmation");
-    assert.ok(!args.includes("--prod"), "a staging deploy must not take production traffic");
   });
 
-  it("production adds --prod, and leaves the public addresses where they are until Promote", () => {
-    const args = vercelDeployArgs({ target: VERCEL_TARGET_PRODUCTION, sha: SHA });
+  it("ships with --prod, and leaves the public addresses where they are until Promote", () => {
+    const args = vercelDeployArgs({ sha: SHA });
     assert.ok(args.includes("--prod") && args.includes("--skip-domain"), args.join(" "));
   });
 
   // A --prebuilt upload carries NO git metadata of its own, and ADR-19's
   // named-commit guarantee reads the sha back.
   it("stamps the commit sha as deployment metadata", () => {
-    const args = vercelDeployArgs({ target: VERCEL_TARGET_PRODUCTION, sha: SHA });
+    const args = vercelDeployArgs({ sha: SHA });
     const metaIndex = args.indexOf(`githubCommitSha=${SHA}`);
     assert.ok(metaIndex > 0, "githubCommitSha must be present");
     assert.equal(args[metaIndex - 1], "--meta");
@@ -197,13 +169,13 @@ describe("vercelDeployArgs", () => {
     // A branch-scoped lookup matches on this field, and a commit id here
     // matches nothing — the bug the old gitSource.ref comment warned about.
     // Nothing in the repo reads it since the retired observer (#1778).
-    const args = vercelDeployArgs({ target: VERCEL_TARGET_PRODUCTION, sha: SHA });
+    const args = vercelDeployArgs({ sha: SHA });
     assert.ok(args.includes("githubCommitRef=main"));
     assert.ok(!args.includes(`githubCommitRef=${SHA}`));
   });
 
   it("honours an explicit ref", () => {
-    const args = vercelDeployArgs({ target: VERCEL_TARGET_PREVIEW, sha: SHA, ref: "release" });
+    const args = vercelDeployArgs({ sha: SHA, ref: "release" });
     assert.ok(args.includes("githubCommitRef=release"));
   });
 });
@@ -306,12 +278,12 @@ describe("vercelCliEnv extraEnv", () => {
       gitSha: SHA,
       baseEnv: { PATH: "/usr/bin", NEXT_PUBLIC_API_URL: "from-base" },
       extraEnv: {
-        NEXT_PUBLIC_API_URL: "https://api-staging.example",
+        NEXT_PUBLIC_API_URL: "https://api.example",
         VERCEL_TOKEN: "hijack",
         VERCEL_PROJECT_ID: "prj_other",
       },
     });
-    assert.equal(env.NEXT_PUBLIC_API_URL, "https://api-staging.example");
+    assert.equal(env.NEXT_PUBLIC_API_URL, "https://api.example");
     assert.equal(env.VERCEL_TOKEN, TOKEN);
     assert.equal(env.VERCEL_PROJECT_ID, PROJECT_ID);
     assert.equal(env.PATH, "/usr/bin");
@@ -319,9 +291,8 @@ describe("vercelCliEnv extraEnv", () => {
 });
 
 describe("pulledEnvFileFor", () => {
-  it("names the file `vercel pull` writes for the target's Vercel environment", () => {
-    assert.equal(pulledEnvFileFor(CWD, VERCEL_TARGET_PREVIEW), `${VERCEL_DIR}/.env.preview.local`);
-    assert.equal(pulledEnvFileFor(CWD, VERCEL_TARGET_PRODUCTION), `${VERCEL_DIR}/.env.production.local`);
+  it("names the file `vercel pull` writes", () => {
+    assert.equal(pulledEnvFileFor(CWD), `${VERCEL_DIR}/.env.production.local`);
   });
 });
 
@@ -363,7 +334,7 @@ describe("a build then an upload", () => {
 
   it("passes the project id to every step", async () => {
     const t = twoPhase({ deploy: READY_DEPLOY });
-    const options = { ...t.options, target: VERCEL_TARGET_PREVIEW };
+    const options = t.options;
     await buildVercelProject(options);
     await deployPrebuiltVercelProject(options);
     assert.deepEqual(
@@ -433,12 +404,11 @@ describe("a build then an upload", () => {
 });
 
 // The two phases every deploy runs (production since the migration-first
-// release, staging since #2803): build everything before the migration
+// release): build everything before the migration
 // applies, upload after the API is healthy. The stash is what carries the built
 // output across the gap and across the second project's build.
 describe("buildVercelProject", () => {
   const base = {
-    target: VERCEL_TARGET_PRODUCTION,
     token: TOKEN,
     orgId: TEAM_ID,
     projectId: PROJECT_ID,
@@ -551,7 +521,6 @@ describe("buildVercelProject", () => {
 
 describe("deployPrebuiltVercelProject", () => {
   const base = {
-    target: VERCEL_TARGET_PRODUCTION,
     sha: SHA,
     token: TOKEN,
     orgId: TEAM_ID,
@@ -640,11 +609,11 @@ describe("deployPrebuiltVercelProject", () => {
   });
 });
 
-// Every build since #2673 (staging since #2672): app config from Infisical,
+// Every build since #2673: app config from Infisical,
 // handed in as a `buildEnv`, and the pulled env reduced to Vercel's system
 // variables (#2810).
 describe("buildVercelProject with an Infisical build env", () => {
-  const ENV_FILE = pulledEnvFileFor(CWD, VERCEL_TARGET_PREVIEW);
+  const ENV_FILE = pulledEnvFileFor(CWD);
   const INJECTED_SECRET = "sk_live_should_never_reach_the_cli";
 
   // What `infisicalBuildEnv` would return: the pre-injection names only, and
@@ -653,8 +622,8 @@ describe("buildVercelProject with an Infisical build env", () => {
   const buildEnv = {
     baseEnv: { PATH: "/usr/bin", HOME: "/home/runner", CI: "true" },
     appEnv: {
-      NEXT_PUBLIC_API_URL: "https://api-staging.example",
-      NEXT_PUBLIC_SUPABASE_URL: "https://staging-ref.supabase.co",
+      NEXT_PUBLIC_API_URL: "https://api.example",
+      NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co",
     },
     appKeys: ["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_POSTHOG_KEY"],
   };
@@ -669,7 +638,7 @@ describe("buildVercelProject with an Infisical build env", () => {
     'NEXT_PUBLIC_API_URL_V2="a project row the app does not read"',
     'NEXT_PUBLIC_POSTHOG_KEY="phc_stale"',
     'PORT="[SENSITIVE]"',
-    'VERCEL_ENV="preview"',
+    'VERCEL_ENV="production"',
     'VERCEL_OIDC_TOKEN="oidc"',
     "",
   ].join("\n");
@@ -720,7 +689,6 @@ describe("buildVercelProject with an Infisical build env", () => {
     const logged = [];
     const logger = { log: (line) => logged.push(line) };
     const options = {
-      target: VERCEL_TARGET_PREVIEW,
       sha: SHA,
       token: TOKEN,
       orgId: TEAM_ID,
@@ -782,8 +750,8 @@ describe("buildVercelProject with an Infisical build env", () => {
       ["pull", "build", "deploy"],
     );
     const byStep = Object.fromEntries(t.calls.map((c) => [c.args[0], c.env]));
-    assert.equal(byStep.build.NEXT_PUBLIC_API_URL, "https://api-staging.example");
-    assert.equal(byStep.build.NEXT_PUBLIC_SUPABASE_URL, "https://staging-ref.supabase.co");
+    assert.equal(byStep.build.NEXT_PUBLIC_API_URL, "https://api.example");
+    assert.equal(byStep.build.NEXT_PUBLIC_SUPABASE_URL, "https://ref.supabase.co");
     assert.equal(byStep.pull.NEXT_PUBLIC_API_URL, undefined);
     assert.equal(byStep.deploy.NEXT_PUBLIC_API_URL, undefined);
   });
@@ -803,7 +771,7 @@ describe("buildVercelProject with an Infisical build env", () => {
     assert.doesNotMatch(after, /^NEXT_PUBLIC_API_URL_V2=/m, "a project row the app does not read");
     assert.doesNotMatch(after, /^PORT=/m, "a Sensitive project row, written as the placeholder");
     assert.ok(!after.includes("[SENSITIVE]"));
-    assert.match(after, /^VERCEL_ENV="preview"$/m, "next.config.js derives the Sentry environment from it");
+    assert.match(after, /^VERCEL_ENV="production"$/m, "next.config.js derives the Sentry environment from it");
     assert.match(after, /^VERCEL_OIDC_TOKEN=/m);
     assert.match(after, /^# Created by Vercel CLI$/m);
   });
@@ -823,18 +791,18 @@ describe("buildVercelProject with an Infisical build env", () => {
     const t = setup();
     await buildVercelProject(t.options);
     const text = t.logged.join("\n");
-    assert.match(text, /Kept Vercel's system variables from the pulled preview env: VERCEL_ENV, VERCEL_OIDC_TOKEN\./);
+    assert.match(text, /Kept Vercel's system variables from the pulled production env: VERCEL_ENV, VERCEL_OIDC_TOKEN\./);
     assert.match(
       text,
-      /Removed NEXT_PUBLIC_API_URL, NEXT_PUBLIC_API_URL_V2, NEXT_PUBLIC_POSTHOG_KEY, PORT from the pulled preview env/,
+      /Removed NEXT_PUBLIC_API_URL, NEXT_PUBLIC_API_URL_V2, NEXT_PUBLIC_POSTHOG_KEY, PORT from the pulled production env/,
     );
-    for (const value of ["https://stale.example", "phc_stale", "oidc", "https://api-staging.example", "[SENSITIVE]"]) {
+    for (const value of ["https://stale.example", "phc_stale", "oidc", "https://api.example", "[SENSITIVE]"]) {
       assert.ok(!text.includes(value), `the log printed a value: ${value}`);
     }
   });
 
   it("leaves the file untouched when it holds only system rows", async () => {
-    const t = setup({ pulled: '# Created by Vercel CLI\nVERCEL_ENV="preview"\n' });
+    const t = setup({ pulled: '# Created by Vercel CLI\nVERCEL_ENV="production"\n' });
     await buildVercelProject(t.options);
     assert.deepEqual(t.envFiles.writes, []);
     assert.match(t.logged.join("\n"), /holds no project rows/);
@@ -843,10 +811,10 @@ describe("buildVercelProject with an Infisical build env", () => {
   it("refuses to build when a kept system row holds the placeholder", async () => {
     // A Sensitive row under a `VERCEL_` name passes the allowlist. Its value
     // is not one the build can use, and dotenv would load it.
-    const t = setup({ pulled: '# Created by Vercel CLI\nVERCEL_ENV="preview"\nVERCEL_FOO="[SENSITIVE]"\n' });
+    const t = setup({ pulled: '# Created by Vercel CLI\nVERCEL_ENV="production"\nVERCEL_FOO="[SENSITIVE]"\n' });
     await assert.rejects(
       buildVercelProject(t.options),
-      /\[frapp-web\] The pulled preview env holds VERCEL_FOO with the value "\[SENSITIVE\]".*nothing was built/s,
+      /\[frapp-web\] The pulled production env holds VERCEL_FOO with the value "\[SENSITIVE\]".*nothing was built/s,
     );
     assert.deepEqual(t.calls.map((c) => c.args[0]), ["pull"], "nothing was built");
   });
@@ -870,7 +838,7 @@ describe("buildVercelProject with an Infisical build env", () => {
     // elsewhere. Building anyway would load an unstripped file: the strip that
     // silently matches nothing and cannot fail.
     const t = setup({ pulled: null });
-    await assert.rejects(buildVercelProject(t.options), /wrote no .*\.env\.preview\.local.*Refusing to build/s);
+    await assert.rejects(buildVercelProject(t.options), /wrote no .*\.env\.production\.local.*Refusing to build/s);
     assert.deepEqual(t.envFiles.writes, []);
     assert.deepEqual(
       t.calls.map((c) => c.args[0]),
@@ -905,31 +873,5 @@ describe("buildVercelProject with an Infisical build env", () => {
     });
     assert.deepEqual(warned, []);
     assert.doesNotMatch(t.envFiles.files.get(ENV_FILE), /^NEXT_PUBLIC_POSTHOG_KEY=/m, "still removed");
-  });
-
-  it("builds production the same way: system rows only, base env, app keys", async () => {
-    await inAmbient(async () => {
-      const t = setup();
-      const prodFile = pulledEnvFileFor(CWD, VERCEL_TARGET_PRODUCTION);
-      const { runCommand, calls } = makeRunStub({
-        pull: () => {
-          t.envFiles.files.set(prodFile, PULLED.replace('VERCEL_ENV="preview"', 'VERCEL_ENV="production"'));
-          return { code: 0, stdout: "", stderr: "" };
-        },
-        build: () => {
-          t.stash.dirs.add(VERCEL_DIR);
-          return { code: 0, stdout: "", stderr: "" };
-        },
-      });
-      await buildVercelProject({ ...t.options, target: VERCEL_TARGET_PRODUCTION, runCommand });
-      const after = t.envFiles.files.get(prodFile);
-      assert.doesNotMatch(after, /^NEXT_PUBLIC_API_URL=/m);
-      assert.doesNotMatch(after, /^PORT=/m, "a Sensitive project row, the shape run 36458267082 hit");
-      assert.match(after, /^VERCEL_ENV="production"$/m, "assertProductionWebPublicEnv reads it");
-      const build = calls.find((c) => c.args[0] === "build");
-      assert.deepEqual(build.args, ["build", "--prod"]);
-      assert.equal(build.env.NEXT_PUBLIC_API_URL, "https://api-staging.example");
-      assert.equal(build.env.FRAPP_TEST_INJECTED_SECRET, undefined);
-    });
   });
 });
