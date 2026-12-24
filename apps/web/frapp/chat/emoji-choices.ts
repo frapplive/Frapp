@@ -20,14 +20,13 @@ import {
   parseSkinTone,
   type SkinTone,
 } from "@repo/chat-core/emoji-skin";
-import { recordRecentEmoji } from "@/lib/chat/recent-emoji";
 
 /**
  * The member's emoji choices on this browser (#6735): the emoji they use most
  * (`@repo/chat-core/emoji-frequent`), which fill the toolbar's quick slots
  * and the picker's first section, and their skin tone.
  *
- * localStorage, best-effort, as the recents are: a private window or blocked
+ * localStorage, best-effort: a private window or blocked
  * site data reads as a new member's (the four default reactions, no tone),
  * and a choice made there holds for the page. The `storage` event carries a
  * choice made in another tab.
@@ -63,8 +62,7 @@ function localValue<T>(key: string, read: (raw: string | null) => T) {
         if (listeners.size === 0) {
           window.removeEventListener("storage", onStorage);
           // Nothing hears other tabs' writes now, so the next reader reads
-          // storage afresh rather than this page's last copy, as the
-          // recents' store does (`lib/chat/recent-emoji.ts`).
+          // storage afresh rather than this page's last copy.
           snapshot = null;
         }
       };
@@ -166,8 +164,6 @@ export function recordEmojiUse(emoji: string): void {
   // On top of what another tab stored since, not over it.
   const next = withEmojiUse(uses.fresh(), emoji, Date.now());
   uses.set(next, serializeFrequentEmoji(next));
-  // The current look's picker still opens on the recents.
-  recordRecentEmoji(emoji);
 }
 
 /** The member's skin tone, 0 (the default yellow) until they pick one. */

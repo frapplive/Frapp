@@ -1,14 +1,6 @@
-// @vitest-environment jsdom
-import React, { act } from "react";
-import { create } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
-import { FrappThemeProvider } from "@/lib/theme";
-import {
-  pageSurfaces,
-  type RaisedSurfaces,
-  useRaisedSurfaces,
-} from "@/lib/surfaces";
+import { pageSurfaces } from "@/lib/surfaces";
 
 const { surface } = signetDarkTokens.color;
 
@@ -24,22 +16,6 @@ function luminance(hex: string): number {
 function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
-}
-
-function read(): RaisedSurfaces {
-  let captured!: RaisedSurfaces;
-  function Probe() {
-    captured = useRaisedSurfaces();
-    return null;
-  }
-  act(() => {
-    create(
-      <FrappThemeProvider>
-        <Probe />
-      </FrappThemeProvider>,
-    );
-  });
-  return captured;
 }
 
 describe("pageSurfaces", () => {
@@ -61,11 +37,5 @@ describe("pageSurfaces", () => {
       1.075,
     );
     expect(contrast(page.raised, page.card)).toBeGreaterThanOrEqual(1.075);
-  });
-});
-
-describe("useRaisedSurfaces", () => {
-  it("gives a screen's steps", () => {
-    expect(read()).toEqual(pageSurfaces(signetDarkTokens));
   });
 });

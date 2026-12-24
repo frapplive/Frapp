@@ -194,8 +194,8 @@ export default sentryDsn ? Sentry.wrap(RootLayout) : RootLayout;
 
 /**
  * What expo-router renders in place of this layout when anything below it
- * fails to render and no nearer boundary caught it: a provider, the sign-in
- * stack, or the tab group's own fallback. It sits outside every provider
+ * fails to render and no nearer boundary caught it: a provider, or the sign-in
+ * stack. It sits outside every provider
  * above, so `AppErrorScreen` needs none (#3378).
  */
 export function ErrorBoundary(props: ErrorBoundaryProps) {

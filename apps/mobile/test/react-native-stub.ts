@@ -43,9 +43,9 @@ export const reactNativeStub = {
     sendAccessibilityEvent: vi.fn(),
     // The glass menu hands focus back to a row named by its tag on close.
     setAccessibilityFocus: vi.fn(),
-    // The skeleton's pulse follows the Reduce Motion setting live
-    // (`components/state-block.tsx`). Off by default; a spec flips it, or
-    // runs the listener a block registered.
+    // Motion follows the Reduce Motion setting live
+    // (`lib/use-reduce-motion.ts`). Off by default; a spec flips it, or
+    // runs the listener the hook registered.
     isReduceMotionEnabled: vi.fn().mockResolvedValue(false),
     // Glass falls back to solid under Reduce Transparency
     // (`components/glass-surface.tsx`). Off by default.
