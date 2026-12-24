@@ -11,6 +11,7 @@ import type { AgentSession, Caller } from "./agent-door.js";
 import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, type Acts, type Asker } from "./github-act.js";
+import type { NamelessLake } from "./lake.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, type Starts } from "./starts.js";
 import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
@@ -176,6 +177,8 @@ export interface ProviderReads {
   sentryToken(): Promise<string | null>;
   /** PostHog's personal API key and its region's host, as kept on Health; null when none is. */
   posthog(): Promise<{ key: string; host: string } | null>;
+  /** The lake's answers (lake.ts), read with the machine's own identity and kept for an hour. */
+  lake(): Promise<NamelessLake>;
 }
 
 // ── Bounds on a read (#7762) ─────────────────────────────────────────────────

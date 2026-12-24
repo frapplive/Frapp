@@ -28,7 +28,7 @@ const DATA: MetricsData = {
   tiles: [
     { key: "merged", word: "Merged", figure: "131", sub: "9.4 a day", change: { word: "Up 31% from 100", dir: "up", good: true }, href: null },
     { key: "lead", word: "Plan to merged", figure: "2.2 hours", sub: "Slowest tenth 9.5 hours", change: { word: "Down 10% from 2.4 hours", dir: "down", good: true }, href: null },
-    { key: "never", word: "Plans that never merged", figure: "34%", sub: "1 replaced by a re-plan · 2 still going", change: null, href: "/metrics?never=all" },
+    { key: "never", word: "Plans that never merged", figure: "34%", sub: "1 replaced by a re-plan · 2 still going", change: null, href: "/shipping?never=all" },
     { key: "room", word: "Room now", figure: "1 of 2", sub: "", change: null, href: null, outs: [{ name: "Account A", until: "2030-01-01T23:00:00Z", word: "Out of usage" }] },
   ],
   never: [
@@ -59,16 +59,16 @@ const DATA: MetricsData = {
 
 const ONE: MetricsData = { ...DATA, days: 7, account: "Account B", rows: DATA.rows.slice(1), chart: { ...DATA.chart, series: ["Account B"], bands: [] } };
 
-function opened(at = "/metrics", reads: Record<string, unknown> = {}) {
+function opened(at = "/shipping", reads: Record<string, unknown> = {}) {
   liveStream();
-  const asked = answer({ "/shell.json": SHELL, "/metrics.json?days=14": DATA, "/metrics.json?days=7&account=Account+B": ONE, "/metrics.json?days=14&account=Account+B": { ...ONE, days: 14 }, ...reads });
+  const asked = answer({ "/shell.json": SHELL, "/shipping.json?days=14": DATA, "/shipping.json?days=7&account=Account+B": ONE, "/shipping.json?days=14&account=Account+B": { ...ONE, days: 14 }, ...reads });
   const drawn = drawApp(at);
   return { ...drawn, asked };
 }
 
 const here = (router: ReturnType<typeof drawApp>["router"]) => router.state.location.pathname + router.state.location.search;
 
-describe("the Metrics page", () => {
+describe("the Shipping page", () => {
   it("draws four tiles, the merged chart with its finding, the stages and the accounts, with the period and the account as filters", async () => {
     const { container } = opened();
     expect(await screen.findByRole("group", { name: "Merged by day" })).toBeTruthy();
@@ -101,23 +101,23 @@ describe("the Metrics page", () => {
     const { router, asked } = opened();
     await screen.findByRole("group", { name: "Merged by day" });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Account B" } });
-    await waitFor(() => expect(here(router)).toBe("/metrics?account=Account+B"));
+    await waitFor(() => expect(here(router)).toBe("/shipping?account=Account+B"));
     // The links redraw a render after the address moves (#7482): wait for them.
-    await waitFor(() => expect(screen.getByRole("link", { name: "7 days" }).getAttribute("href")).toBe("/metrics?days=7&account=Account+B"));
+    await waitFor(() => expect(screen.getByRole("link", { name: "7 days" }).getAttribute("href")).toBe("/shipping?days=7&account=Account+B"));
     fireEvent.click(screen.getByRole("link", { name: "7 days" }));
-    await waitFor(() => expect(here(router)).toBe("/metrics?days=7&account=Account+B"));
+    await waitFor(() => expect(here(router)).toBe("/shipping?days=7&account=Account+B"));
     await waitFor(() => expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("Account B"));
-    expect(asked).toContain("/metrics.json?days=7&account=Account+B");
+    expect(asked).toContain("/shipping.json?days=7&account=Account+B");
     await act(() => router.navigate(-1));
     await act(() => router.navigate(-1));
-    expect(here(router)).toBe("/metrics");
+    expect(here(router)).toBe("/shipping");
   });
 
   it("lists the plans that never merged by why when their tile is pressed, each opening its issue, and closes them on a second press", async () => {
     const { router } = opened();
     await screen.findByRole("group", { name: "Merged by day" });
     fireEvent.click(screen.getByRole("link", { name: /^Plans that never merged: 34%/ }));
-    await waitFor(() => expect(here(router)).toBe("/metrics?never=all"));
+    await waitFor(() => expect(here(router)).toBe("/shipping?never=all"));
     const going = await screen.findByRole("region", { name: "Still going · 2" });
     expect([...going.querySelectorAll("a.r")].map((row) => [row.getAttribute("href"), row.textContent])).toEqual([
       ["/issues/7004", "#7004 Issue 7004Plan 44 · Pull request open"],
@@ -125,7 +125,7 @@ describe("the Metrics page", () => {
     ]);
     expect(screen.getByRole("region", { name: "Replaced by a re-plan · 1" })).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: /^Plans that never merged: 34%/ }));
-    await waitFor(() => expect(here(router)).toBe("/metrics"));
+    await waitFor(() => expect(here(router)).toBe("/shipping"));
     // The address can move a render before the lists go (#7482): wait for them.
     await waitFor(() => expect(screen.queryByRole("region", { name: "Still going · 2" })).toBeNull());
   });
@@ -134,19 +134,19 @@ describe("the Metrics page", () => {
     const { router } = opened();
     await screen.findByRole("group", { name: "Where a merged plan's time goes" });
     fireEvent.click(screen.getByRole("link", { name: /^Pull request open to merged:/ }));
-    await waitFor(() => expect(here(router)).toBe("/metrics?stage=review"));
+    await waitFor(() => expect(here(router)).toBe("/shipping?stage=review"));
     const list = await screen.findByRole("region", { name: "Pull request open to merged: the slowest plans" });
     expect(list.querySelector("a.r")?.getAttribute("href")).toBe("/issues/7012");
     fireEvent.keyDown(screen.getByRole("link", { name: /^Pull request open to merged:/ }), { key: "Enter" });
-    await waitFor(() => expect(here(router)).toBe("/metrics"));
+    await waitFor(() => expect(here(router)).toBe("/shipping"));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Pull request open to merged: the slowest plans" })).toBeNull());
   });
 
   it("switches the chart to each account's share of the day's merges, keeping the rest of the address", async () => {
-    const { router, container } = opened("/metrics?stage=yes");
+    const { router, container } = opened("/shipping?stage=yes");
     await screen.findByRole("group", { name: "Merged by day" });
     fireEvent.click(screen.getByRole("link", { name: "Share of merges" }));
-    await waitFor(() => expect(here(router)).toBe("/metrics?chart=share&stage=yes"));
+    await waitFor(() => expect(here(router)).toBe("/shipping?chart=share&stage=yes"));
     expect(await screen.findByRole("group", { name: "Share of merges by day" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Share of merges" }).getAttribute("aria-current")).toBe("page");
     const steps = container.querySelectorAll(".chart:not(.bars) rect.hit");
@@ -163,7 +163,7 @@ describe("the Metrics page", () => {
       stages: DATA.stages.map((stage) => ({ ...stage, plans: [] })),
       rows: [],
     };
-    const { container } = opened("/metrics", { "/metrics.json?days=14": empty });
+    const { container } = opened("/shipping", { "/shipping.json?days=14": empty });
     expect(await screen.findByRole("heading", { name: "No pull requests merged in these 14 days" })).toBeTruthy();
     expect(container.querySelector("figure")).toBeNull();
     expect(container.querySelector(".mseg")).toBeNull();

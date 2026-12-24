@@ -2,7 +2,7 @@ import { pruneBefore, type Db } from "./db.js";
 import { refusalWords, SENTRY_ORG } from "./sentry.js";
 
 /**
- * Speed data for Metrics (#7111): how fast the app answers and how often it
+ * Speed data for Health › Speed (#7111): how fast the app answers and how often it
  * fails, read every five minutes and kept in the console's own tables
  * (migration 0030), so the page never waits on a provider.
  *
