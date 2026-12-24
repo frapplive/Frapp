@@ -287,8 +287,9 @@ export class HouseScene {
     stage.width = canvas.clientWidth;
     stage.height = canvas.clientHeight;
     stage.density = this.density;
-    canvas.width = Math.round(stage.width * stage.density);
-    canvas.height = Math.round(stage.height * stage.density);
+    // Down, never up: a last dot only partly covered lets a bright line through.
+    canvas.width = Math.floor(stage.width * stage.density);
+    canvas.height = Math.floor(stage.height * stage.density);
     this.measure();
   }
 

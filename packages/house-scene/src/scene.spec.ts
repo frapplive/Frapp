@@ -200,6 +200,8 @@ describe("how often it draws", () => {
     // A phone that can't keep up.
     run(200, 60);
     expect(canvas.width).toBeLessThan(sharp);
+    // 390 points at 1.25 is 487.5: half a dot would be a bright line down the side.
+    expect(canvas.width).toBe(487);
     run(120);
     pictures = 0;
     run(60);
