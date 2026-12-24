@@ -1,5 +1,5 @@
-import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isSearchRunnable, useSearch } from "./use-search";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
@@ -63,6 +63,24 @@ describe("useSearch", () => {
       timedOut: false,
       timedOutSources: [],
     });
+  });
+
+  it("fails while offline rather than waiting unsaid, and asks again once back", async () => {
+    const mockClient = {
+      GET: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    };
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderHook(() => useSearch("alice"), {
+        wrapper: createWrapper(queryClient, mockClient),
+      });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      mockClient.GET.mockResolvedValue({ data: {}, response: mockResponse() });
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("does not reuse cached results from a different chapter for the same query", async () => {

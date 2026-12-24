@@ -853,7 +853,7 @@ export const SIDE_PANE_WORDS = {
   searchFailed: "The search didn't finish",
   noResults: "No messages match.",
   /** The search stopped before it looked everywhere: not "nothing found". */
-  searchTimedOut: "The search took too long and stopped. Try fewer words.",
+  searchTimedOut: "The search took too long and stopped. Try other words.",
   searchPartial: "The search stopped early. Some messages may be missing.",
   /** On a result from another conversation: "in # Cabinet". */
   resultIn: (name: string, direct: boolean) =>

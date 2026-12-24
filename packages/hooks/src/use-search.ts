@@ -144,5 +144,10 @@ export function useSearch(query: string, filters?: SearchFilters) {
     },
     staleTime: 0,
     enabled: !!chapterId && isSearchRunnable(query, filters),
+    // Offline, a search fails and says so. The other modes pause it, neither
+    // loading nor failed, which each screen drew as "nothing found".
+    networkMode: "always",
+    // That mode turns this off unless it is asked for.
+    refetchOnReconnect: true,
   });
 }

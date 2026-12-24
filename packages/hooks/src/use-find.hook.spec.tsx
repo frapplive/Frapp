@@ -69,13 +69,14 @@ const ACCESS = {
   kind: "chapter",
 } as const;
 
-function typing(words: string, over: Partial<Parameters<typeof useFind>[0]> = {}) {
-  const { result } = renderHook(() =>
+function render(words: string, over: Partial<Parameters<typeof useFind>[0]> = {}) {
+  const view = renderHook(() =>
     useFind({ app: "web", access: ACCESS, recentIds: [], debounceMs: 0, ...over }),
   );
-  act(() => result.current.setTyped(words));
-  return result;
+  act(() => view.result.current.setTyped(words));
+  return view;
 }
+const typing = (...args: Parameters<typeof render>) => render(...args).result;
 
 describe("useFind", () => {
   beforeEach(() => {
@@ -153,6 +154,23 @@ describe("useFind", () => {
     act(() => found.current.toggle("Channels"));
     expect(found.current.failure).toBeNull();
     expect(found.current.filesFailure).toBeNull();
+  });
+
+  it("keeps the failure up while Try again runs, whatever was found (#8591)", () => {
+    const error = new Error("no");
+    Object.assign(state.search, { isError: true, error });
+    for (const words of ["zzzz", "banquet"]) {
+      const { result, rerender } = render(words);
+      act(() => result.current.failure?.retry());
+      // A read with nothing on hand forgets its failure as it asks again.
+      Object.assign(state.search, { isError: false, error: null, isFetching: true });
+      rerender();
+      expect(result.current.failure).toMatchObject({ error, retrying: true });
+      expect(result.current.waiting).toBe(false);
+      act(() => result.current.setTyped(`${words} x`));
+      expect(result.current.failure).toBeNull();
+      Object.assign(state.search, { isError: true, error, isFetching: false });
+    }
   });
 
   it("says when part of the search ran out of time, never a miss, and tries again (#8591)", () => {

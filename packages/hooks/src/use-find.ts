@@ -109,6 +109,11 @@ export function useFind({
     access.kind !== "council" && can("members:view", access.permissions);
   const running = searches && longEnough;
   const search = useSearch(running ? query : "");
+  /** The failure Try again was pressed on; asking again clears `search`'s. */
+  const [retried, setRetried] = useState<{
+    query: string;
+    error: unknown;
+  } | null>(null);
 
   const { permissions, enabledModules, kind } = access;
   const hidden = useMemo(
@@ -175,15 +180,18 @@ export function useFind({
     (search.data?.timedOutSources ?? []).some((source) =>
       looksFor(SOURCE_GROUPS[source]),
     );
-  // A search cut short keeps its card while Try again runs, dimmed in place.
+  const retrying =
+    search.isFetching && !search.data && retried?.query === query;
+  const failed =
+    answered &&
+    (search.isError || retrying) &&
+    Object.values(SOURCE_GROUPS).some((group) => looksFor(group));
+  // The card for either stays while its Try again runs, dimmed in place.
   const waiting =
     none &&
     !cutShort &&
+    !failed &&
     (settling || (running && search.isFetching) || files.loading);
-  const failed =
-    answered &&
-    search.isError &&
-    Object.values(SOURCE_GROUPS).some((group) => looksFor(group));
   const filesFailed = files.failed && looksFor("Documents");
 
   return {
@@ -223,14 +231,17 @@ export function useFind({
     failure:
       failed || cutShort
         ? {
-            error: failed ? search.error : undefined,
+            error: failed ? (search.error ?? retried?.error) : undefined,
             line: failed
               ? undefined
               : none
                 ? SIDE_PANE_WORDS.searchTimedOut
                 : SEARCH_WORDS.someMissing,
             retrying: search.isFetching,
-            retry: () => void search.refetch(),
+            retry: () => {
+              setRetried({ query, error: search.error });
+              void search.refetch();
+            },
           }
         : null,
     /** The same for the library's files. */
