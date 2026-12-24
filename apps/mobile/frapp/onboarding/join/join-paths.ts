@@ -71,6 +71,7 @@ export function isBeforeAppPath(pathname: string): boolean {
   return (
     pathname === SIGN_IN_FLOW_PATH ||
     pathname === TERMS_FLOW_PATH ||
+    pathname === COUNCIL_CHECK_IN_FLOW_PATH ||
     isJoinFlowPath(pathname) ||
     DELIBERATE_NEW_FRAPP_PATHS.includes(pathname)
   );
