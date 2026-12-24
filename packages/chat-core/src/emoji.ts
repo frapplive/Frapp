@@ -5,9 +5,9 @@ import { type SkinTone, withSkinTone, withoutSkinTone } from "./emoji-skin";
 export { canonicalEmoji, emojiKey } from "./emoji-recent";
 
 /**
- * The emoji pickers' rows and search, shared by web's popover
- * (`apps/web/components/chat/emoji-picker-panel.tsx`) and mobile's sheet
- * (`apps/mobile/components/chat/emoji-picker-sheet.tsx`), so both offer the
+ * The emoji pickers' rows and search, shared by web's grid
+ * (`apps/web/frapp/chat/emoji-grid.tsx`) and the phone's picker
+ * (`apps/mobile/frapp/chat/emoji-picker.tsx`), so both offer the
  * same emoji under the same names and a search finds the same thing on each.
  *
  * This module imports the ~110 KB catalog. Anything that only needs the

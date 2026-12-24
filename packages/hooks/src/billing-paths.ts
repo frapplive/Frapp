@@ -1,9 +1,8 @@
 import { BILLING_SETTINGS_PATH } from "@repo/validation";
 
 /**
- * Plan and billing's addresses, with no React and no reads, so both the new
- * Settings (`./plan-billing-settings`, which re-exports these) and today's
- * web (`apps/web/components/billing/billing-paths.ts`) use the one copy.
+ * Plan and billing's addresses, with no React and no reads. Settings reads
+ * them through `./plan-billing-settings`, which re-exports them.
  */
 
 /**

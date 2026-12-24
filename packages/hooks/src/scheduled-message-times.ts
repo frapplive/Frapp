@@ -212,8 +212,7 @@ export function scheduledFailureCopy(
  * The words scheduling says (#4956, #5005): today's web composer's refusals
  * and toasts, and the new look's Send later on both apps (R15Messages),
  * which names the clock beside Send, its sheet, and its "Pick a day and
- * time" row as the board draws them. Today's phone says its own
- * (`apps/mobile/lib/chat/schedule-send.ts`).
+ * time" row as the board draws them.
  */
 export const SCHEDULE_COPY = {
   offline: "Reconnect to schedule a message.",

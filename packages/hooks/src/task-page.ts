@@ -3,8 +3,7 @@
  * apps read it off `GET /v1/tasks` (`toTaskRow`), which controls a viewer
  * gets on its page and in its long-press menu, where the bar puts them, its
  * History, and a group task's copies. Pure, so web's and the phone's task
- * pages compose them and their specs drive them here. The phone's task
- * screen (`apps/mobile/app/(app)/task-details.tsx`) was their first reader.
+ * pages compose them and their specs drive them here.
  *
  * Every control follows `task.controller.ts` exactly. Mark done is the
  * assignee's or a `tasks:manage` holder's (`PATCH /v1/tasks/:id/status`);

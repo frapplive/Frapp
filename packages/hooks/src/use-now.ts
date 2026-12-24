@@ -50,8 +50,7 @@ function getNow(): number {
  *
  * Framework-generic (`setInterval`/`Date.now`/`useSyncExternalStore` all work
  * identically in React Native), so this is the one implementation both web
- * and mobile poll cards read the "is this poll closed yet" clock from —
- * originally web-only (`apps/web/lib/use-now.ts`), moved here for #528.
+ * and mobile poll cards read the "is this poll closed yet" clock from (#528).
  */
 export function useNow(): number {
   return useSyncExternalStore(subscribe, getNow, getNow);

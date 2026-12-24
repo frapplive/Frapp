@@ -8,9 +8,7 @@ import type { SubscriptionStatus } from "@repo/validation";
  * Stripe's return to Plan and billing (`billingReturnUrl`: `?checkout=success`
  * or `cancelled` from Checkout, `returned` from the Portal's card page and
  * `changed` from the rest of it), and the wait for
- * the webhook that follows it (#860), ported from today's plan panel
- * (`apps/web/components/billing/plan-panel.tsx`) with its rules unchanged, so
- * the new Settings (3F10, #7713) waits exactly as today's page does.
+ * the webhook that follows it (#860).
  *
  * Stripe confirms the subscription over a webhook, not on the redirect, so
  * the chapter is briefly still `incomplete` when the officer lands back.
