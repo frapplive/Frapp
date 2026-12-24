@@ -13,6 +13,7 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { measureImage, withImage } from "@/lib/render-image";
+import { openCamera, openLibrary } from "@/lib/system-screens";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   chatPickLinks,
@@ -568,7 +569,7 @@ async function launchLibrary(
     };
   }
 
-  const picked = await ImagePicker.launchImageLibraryAsync({
+  const picked = await openLibrary({
     mediaTypes: ["images"],
     // Read for the capture time alone, which the upload writes back into its
     // re-encode (#7567); the rest goes at once (`capturedAssets`).
@@ -633,7 +634,7 @@ async function launchCamera(
   if (!permission.granted) {
     return { status: "refused", reason: CAMERA_COPY.askAccess };
   }
-  const shot = await ImagePicker.launchCameraAsync({
+  const shot = await openCamera({
     mediaTypes: ["images"],
     // No crop for chat, which draws the photo as taken (on Android a crop
     // re-encodes in the picker). A profile photo is framed square, as the

@@ -29,6 +29,7 @@ import {
 } from "@/lib/chat/gated-upload";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
+import { openFiles } from "@/lib/system-screens";
 
 /**
  * s21: put a photo into the chapter library from the phone (#3399).
@@ -205,20 +206,7 @@ function isPhotoFile(name: string, mimeType: string | undefined): boolean {
  */
 export async function pickDocumentFile(): Promise<ImagePickResult> {
   try {
-    // Loaded here, not at the top: a binary without the module would throw at
-    // import, and `canPickFiles` is the sheet's question to ask first.
-    const DocumentPicker = await import("expo-document-picker");
-    const result = await DocumentPicker.getDocumentAsync({
-      type: documentPickerTypes(),
-      // A copy in the app's cache, so the URI is a plain `file://` the PUT
-      // can read (Android's provider URIs and iOS's security-scoped ones
-      // aren't), and so a file from Drive is downloaded before the sheet
-      // shows it as picked.
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    if (result.canceled) return { status: "cancelled" };
-    const asset = result.assets?.[0];
+    const asset = await openFiles(documentPickerTypes());
     if (!asset) return { status: "cancelled" };
 
     const name = safeBasename(asset.name ?? asset.uri, "file");
