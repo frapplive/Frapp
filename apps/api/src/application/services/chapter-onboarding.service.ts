@@ -575,10 +575,9 @@ export class ChapterOnboardingService {
    * `buildChapterConfigFromArchetype` already materialized the defaults.
    *
    * Written directly rather than through `CustomFieldService.create` on
-   * purpose: that path appends a `chapter_audit_log` row per field, which the
-   * ChatBridgeWorker mirrors into #chapter-audit — so routing 8 seed fields
-   * through it would open every new chapter with 8 audit messages before a
-   * human has touched anything. The two guarantees that matter (a per-chapter
+   * purpose: that path appends a `chapter_audit_log` row per field, so routing
+   * 8 seed fields through it would open every new chapter with 8 audit rows
+   * before a human has touched anything. The two guarantees that matter (a per-chapter
    * `options` structure, and select-requires-choices) are kept by
    * `buildCustomFieldRows`; the audit trail is not, matching how default roles
    * and channels are seeded.

@@ -1,6 +1,6 @@
 /**
  * The word-for-word check behind every citation and every proposal's quote
- * (ADR-28 decision 4, `spec/behavior/ai.md` § Citation requirement).
+ * (`spec/behavior/ai.md` § Citation requirement).
  *
  * One rule, in one place: the AI gateway applies it to what a model cites,
  * the suggestions work applies it to the quote a proposal carries, and the

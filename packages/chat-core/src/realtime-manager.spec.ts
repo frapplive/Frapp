@@ -722,7 +722,7 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
   });
 
   test("the reopened channel keeps the topic the push worker reads presence on", async () => {
-    // ADR-10: `chat:channel:<id>` is a cross-service contract — re-keying the
+    // `chat:channel:<id>` is a cross-service contract — re-keying the
     // topic to dodge the collision would silently disable push suppression.
     chatRealtime.subscribe("channel-1");
     const first = current("channel-1");
@@ -837,7 +837,7 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
   });
 
   test("a changed vote reaches every open client as an UPDATE of its one row (#3793)", () => {
-    // A member's vote is one row (ADR-07): changing it, or adding a pick on a
+    // A member's vote is one row: changing it, or adding a pick on a
     // multi-choice poll, updates that row. Only INSERT and DELETE were
     // subscribed, so nobody but the voter saw it.
     chatRealtime.subscribe("channel-1");
@@ -1395,7 +1395,7 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
       chatMessagesKey("channel-1"),
     );
     expect(cache?.byId["msg-held"]?.content).toBe("after");
-    // Only an INSERT moves the reconnect cursor (ADR-05): the edit of an
+    // Only an INSERT moves the reconnect cursor: the edit of an
     // older message doesn't drag it back.
     expect(window.localStorage.getItem("chat:lastSeen:channel-1")).toBe(
       "msg-newer",

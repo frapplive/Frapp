@@ -2,7 +2,7 @@ import type { AiFeatureFamily } from '../adapters/ai-call-context';
 
 /**
  * What a member's Frapp Intelligence answer is given against (`spec/behavior/ai.md` §
- * Consent, gate 2; ADR-28 decision 5).
+ * Consent, gate 2).
  *
  * Since #4790 (Paul, 2026-11-13) the member answers on Meet Frapp Intelligence, one
  * onboarding screen that names the companies Frapp Intelligence works with in one line
@@ -47,8 +47,7 @@ export interface AiConsentSheet {
  * Version 2 (2026-11-12, #712) added AssemblyAI, which the model catalog
  * routes a meeting's recording to for transcription. Nobody had answered
  * version 1: AI was off on every server. The transcription vendor is still
- * Paul's to pick (ADR-28, "What this record does not decide"); if the
- * bake-off picks Google, AssemblyAI leaves this list and the catalog
+ * Paul's to pick, once a bake-off has run (#712); if the bake-off picks Google, AssemblyAI leaves this list and the catalog
  * together, as another new version.
  */
 export const AI_CONSENT_SHEET = {

@@ -15,7 +15,7 @@
  * upload does not depend on a later env fallback. `release.name` is the
  * same git SHA `next.config.js` inlines as `NEXT_PUBLIC_SENTRY_RELEASE`, so
  * a map upload and a runtime event agree even when git auto-detect is
- * unavailable (ADR-21 `vercel build` on the runner).
+ * unavailable (`vercel build` runs on a CI runner).
  *
  * ESM (`.mjs`) because `@repo/observability` has no `"type": "module"` and
  * Next's `next.config.js` is ESM.

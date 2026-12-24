@@ -15,7 +15,7 @@ git show 57b5c72^:spec/ui/web-dashboard/reference/web-framework.dc.html
 git show d12b766:spec/ui/design-system/components.md
 ```
 
-Naming: the product is **Frapp**. "Signet" was the legacy design system's internal name and never appears on screen ([`brand-identity.md` § 1](brand-identity.md#1-identity), ADR-25). The sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) retires the name in code too.
+Naming: the product is **Frapp**. "Signet" was the legacy design system's internal name and never appears on screen ([`brand-identity.md` § 1](brand-identity.md#1-identity)). The sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) retires the name in code too.
 
 ## Precedence
 

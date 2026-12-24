@@ -5,48 +5,52 @@ import { join } from 'node:path';
  * The API emits nothing to Supabase Realtime Broadcast (#472).
  *
  * `ChatSendService.sendMessage` used to publish a `new_message` broadcast to a
- * bespoke `chapter:<channel_id>` topic — a leftover from the `chat-send` Edge
- * Function that ADR-11 retired. It was dead on both halves independently:
- * clients join `chat:channel:<id>` (ADR-10, `realtime-manager.ts`) and read
- * messages through Postgres Changes, and no `new_message` handler exists
- * anywhere outside `apps/api`. See the ADR-11 amendment (2026-09-02, #472).
+ * bespoke `chapter:<channel_id>` topic, left over from the retired `chat-send`
+ * Edge Function. It was dead on both halves: clients join `chat:channel:<id>`
+ * (`realtime-manager.ts`) and read messages through Postgres Changes, and
+ * nothing outside `apps/api` ever handled `new_message`. It was removed on
+ * 2026-09-02.
  *
- * **Read this before citing an ADR at anyone.** No ADR forbids a message
- * broadcast. ADR-02 chose Broadcast *for* typing and presence; it does not
- * say messages may not also use it. ADR-10 rules out a bespoke topic *for
- * presence* and fixes the chat topic at `chat:channel:<id>`, because the push
- * worker reads Presence on that same topic — that part is load-bearing here.
- * So what this file pins is the **current architecture**, not a prohibition:
- * message delivery is the Postgres Changes subscription on `chat_messages`
- * (`spec/ui/resilience/message-delivery.md#receiving-messages-realtime`), and the API emits no Broadcast at all.
- * Adding a real fast-path is a new design decision (#1613), needing a client
- * handler, de-duplication against the Postgres Changes echo of the same row,
- * and ADR-10's topic coupling respected. Failing this test means "you are
- * making that decision — go make it deliberately," not "you broke a rule."
+ * What this file pins:
  *
- * Broadcast is **not** reserved for typing repo-wide, and nothing here should
- * be read as saying so. Two other producers are legitimate and must not be
- * disturbed: `packages/chat-core/src/realtime-manager.ts` emits `typing` from
- * the client, and the **database** emits contentless change pings via
- * `realtime.send(…, 'change', …)` on `notif:<id>` / `events:<id>` /
- * `attendance:<id>` (`20260816140000_realtime_carrier_repair.sql`), consumed
- * by `apps/web/lib/realtime/use-realtime-table.ts`. That carrier was chosen
- * deliberately in #867 after a two-day silent-delivery bug; do not delete it
- * on the strength of a test that only ever looked at `apps/api/src`.
+ * - **How a message reaches an open thread.** Its row comes from the Postgres
+ *   Changes subscription on `chat_messages`, with polling behind it
+ *   (`spec/ui/resilience/message-delivery.md#receiving-messages-realtime`).
+ *   This is how it works today, not a ban on a faster path. One would be a
+ *   new design decision (#1613). It needs a client handler, and it must not
+ *   show a message twice when the Postgres Changes row for it arrives. If you
+ *   fail the broadcast check below, you are making that decision, so make it on
+ *   purpose.
+ * - **The chat topic stays `chat:channel:<id>`.** Clients publish who has the
+ *   channel open there, and `chat-push-worker` joins the same topic to read
+ *   it. Give either side another topic and the worker sees an empty channel,
+ *   so everyone reading it gets a push for each message.
  *
- * Subscribing is untouched and must stay allowed: `chat-push-worker` opens
- * `postgres_changes` subscriptions and reads Presence. That is
- * exactly how the sanctioned design works — only *emitting* a broadcast from
- * the API is what this catches.
+ * Broadcast itself is in wide use, and nothing here is about the others:
+ *
+ * - Clients send `typing` on `chat:channel:<id>`
+ *   (`packages/chat-core/src/realtime-manager.ts`).
+ * - The database sends each member's chat signals to `inbox:<user id>`, since
+ *   2026-12-23 (#5754, `20261223042534_chat_signals_broadcast.sql`): ids and
+ *   times for a message, never its text, and the row for a reaction or vote.
+ *   So a broadcast does say that a message exists. It comes from a trigger,
+ *   which works out who may read the channel as the row is written.
+ * - The database sends change pings, which carry no row, on `notif:<id>`,
+ *   `events:<id>`, `attendance:<id>` and `house:<id>`, and the vote on bids
+ *   sends its own.
+ *   The pings replaced table changes that no client could receive (#867), so
+ *   don't delete them on the strength of a test that only looks at
+ *   `apps/api/src`. All these topics: `spec/architecture/README.md` § 8.
+ *
+ * Subscribing must stay allowed. `chat-push-worker` listens to Postgres
+ * Changes and reads Presence, and `ChapterPresenceReader` reads Presence too.
+ * Only *emitting* a broadcast from the API is what this catches.
  *
  * Scope note, so the next reader does not overestimate this: it is a source
  * grep over `apps/api/src`, not a structural check. It scans every non-spec
  * `.ts` in the tree, so relocating code does not evade it, but an emit
  * written through an indirection — a constant holding `'broadcast'`, a
  * payload built by a helper, anything in another package — will slip past.
- * If a genuine sub-second broadcast path is ever wanted, that is #1613, and
- * it needs a client handler plus de-duplication against the Postgres Changes
- * echo, not a quiet re-add.
  *
  * The two assertions are deliberately shaped differently, because the two
  * hazards are. An **emit** is local — the `type: 'broadcast'` and the
@@ -136,7 +140,7 @@ describe('API Realtime carrier', () => {
     expect(hits.map(({ rel }) => rel)).toEqual([]);
   });
 
-  it('mints no bespoke chapter:<id> realtime topic (ADR-10 topic coupling)', () => {
+  it('mints no bespoke chapter:<id> realtime topic (the push worker reads presence on chat:channel:<id>)', () => {
     // Deliberately NOT conjoined with `.channel(` in the same file. The
     // hazard here is a topic re-key, and re-keys split across files: a
     // restored `realtimeTopicForChannel` helper in its own module has the

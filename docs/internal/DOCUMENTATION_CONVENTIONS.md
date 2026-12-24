@@ -22,7 +22,7 @@ Take the most specific row that matches. Inside its folder a topic is one file, 
 | Settings behavior (a topic with 2+ files) | `spec/behavior/settings/` |
 | Product features, surfaces, positioning, module catalog | `spec/product/` |
 | Architecture, data model, API patterns | `spec/architecture/README.md` |
-| Architecture Decision Records | `spec/architecture/adr/` |
+| What was picked in the past, by whom and why | The page for its subject in `frapp-internal/decisions/`, in the private repository. A past pick is not a limit. A doc or spec here states the rule as it is today with its reason in words, and never cites a record number |
 | Engineering principles | `spec/engineering.md` |
 | Environments, CI/CD model | `spec/environments/README.md` |
 | UI requirements (brand, assets, resilience) | `spec/ui/` |
@@ -46,7 +46,7 @@ Take the most specific row that matches. Inside its folder a topic is one file, 
 
 - **No hand-kept totals.** Delete the number, or name the command that prints it.
 - **Say whether a line is intent or an observation.** An observation of live state carries a date and how it was checked.
-- **Don't correct intent to match the code** ([`AGENTS.md` § Spec vs code](../../AGENTS.md#spec-vs-code)). Correct a record only when the record itself is wrong, and date the correction.
+- **Don't correct intent to match the code** ([`AGENTS.md` § Spec vs code](../../AGENTS.md#spec-vs-code)). Correct a dated note only when the note itself is wrong, and date the correction.
 - **Don't claim more than was checked,** and say what the page leaves out.
 
 ## When a doc turns out to be wrong
@@ -54,7 +54,7 @@ Take the most specific row that matches. Inside its folder a topic is one file, 
 1. Check the claim against what owns it before you act on it: the file, the generator, or the provider. Read the whole declaration, not the first search hit.
 2. Correct it in its home, or delete it if nobody needs it. Delete a duplicate rather than syncing it. File an issue only when the fix is out of scope, and say what you checked.
 3. When you delete or rename something, search for its name, not only its path, and fix every doc and code comment that cites it in the same change.
-4. Leave shipped migrations alone. A comment in `supabase/migrations/` keeps the old path, because editing one is a migration change. To find where a file went, run `git log -1 --format=%h -- <old path>`, then `git show -M --name-status <that commit>`. If the first prints nothing, run `git fetch --unshallow`.
+4. Leave shipped migrations alone. A comment in `supabase/migrations/` keeps the old path or old record number, because editing one is a migration change. `frapp-internal/decisions/old-numbers.mdx` says which page each number is on now. To find where a file went, run `git log -1 --format=%h -- <old path>`, then `git show -M --name-status <that commit>`. If the first prints nothing, run `git fetch --unshallow`.
 
 ## Naming and formatting
 

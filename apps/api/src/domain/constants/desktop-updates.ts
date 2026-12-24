@@ -1,7 +1,6 @@
 /**
- * Where the desktop apps' releases are kept (#4843, ADR-29 decision 8). There
- * are two apps, Frapp and Frapp Staging (ADR-29, note of 2026-11-30), and
- * each environment keeps its own app's releases in its own private Google
+ * Where the desktop apps' releases are kept (#4843). There are two apps, Frapp
+ * and Frapp Staging (since 2026-11-30), and each environment keeps its own app's releases in its own private Google
  * Cloud Storage bucket, in its own project: the `Desktop release` workflow
  * writes it (`scripts/ci/desktop-publish.mjs`, which names the same buckets
  * and prefix) and it is read only through that environment's

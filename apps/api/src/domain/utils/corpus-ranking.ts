@@ -44,7 +44,7 @@ export const RRF_K = 60;
  * Reciprocal rank fusion: a passage's score is the sum, over the lists it
  * appears in, of 1 / (k + its rank there). It needs no calibration between a
  * cosine distance and a text-search score, which is why it merges the two
- * halves here (ADR-28 decision 3). A null rank is a list the passage is not
+ * halves here. A null rank is a list the passage is not
  * in.
  */
 export function reciprocalRankFusion(

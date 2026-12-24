@@ -1807,7 +1807,7 @@ export class ActivityService {
     const voteRows = votesOn(cards.votes, [...others, ...mine]);
     const votedIds = new Set(voteRows.map((row) => row.message_id));
     // By the vote row's `created_at`, which is when the member last voted:
-    // changing a vote rewrites it (`updateForVote`, ADR-07). So a vote counts
+    // changing a vote rewrites it (`updateForVote`). So a vote counts
     // in the week it was cast or last changed, and a pick changed this week
     // on a poll first answered earlier counts as one done this week.
     const otherIds = new Set(others.map((message) => message.id));

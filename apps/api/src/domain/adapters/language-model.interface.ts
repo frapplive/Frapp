@@ -1,5 +1,5 @@
 /**
- * The provider-neutral port every model call goes through (ADR-28 decision 1).
+ * The provider-neutral port every model call goes through.
  *
  * Adapters under `infrastructure/ai/` implement it: one per provider, and a
  * scripted one that needs no network. Nothing else imports a provider SDK

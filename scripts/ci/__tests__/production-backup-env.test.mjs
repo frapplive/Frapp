@@ -274,6 +274,11 @@ describe("runWatchdog", () => {
     assert.deepEqual(createdBody.assignees, [ALERT_ASSIGNEE]);
     assert.ok(createdBody.labels.includes("P1"));
     assert.doesNotMatch(createdBody.body, /\b(fixes|closes|close)\s+#/i);
+    // The owner reads this: what is wrong, why it matters, what to do.
+    assert.match(createdBody.body, /^The nightly production backup may stop running\./);
+    assert.ok(createdBody.body.includes(`**${failVerdict.reason}**`));
+    assert.match(createdBody.body, /a run waits, then expires, and no backup is written/);
+    assert.match(createdBody.body, /Settings → Environments → production-backup and remove the required reviewers and the wait timer/);
   });
 
   it("comments on an already-open alert instead of filing a second", async () => {
@@ -476,7 +481,7 @@ describe("db-backup.yml GitHub environments", () => {
     assert.equal(
       Object.values(jobs).filter((name) => name === "production").length,
       0,
-      "a job-level environment: production would suspend the nightly dump on the reviewer gate",
+      "a job-level environment: production would hold the nightly dump if production had required reviewers again",
     );
   });
 

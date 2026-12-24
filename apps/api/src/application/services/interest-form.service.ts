@@ -342,7 +342,7 @@ function chapterTakesInterest(chapter: Chapter | null): chapter is Chapter {
  * A chapter's interest form (#5977, `spec/behavior/ifc-recruitment.md`
  * § Chapter interest forms), and a council's (#8802, § The council's form),
  * which is the same page with chapters to tick: its settings for `rush:manage`, the public
- * page at `/f/<form-slug>` (ADR-27), the one-time code that comes first,
+ * page at `/f/<form-slug>`, the one-time code that comes first,
  * the submission, and telling the chapter.
  *
  * The code is #5929's pattern (six digits, salted hash, ceilings counted by
@@ -494,7 +494,7 @@ export class InterestFormService {
 
   /**
    * Replaces the form: its slug and every printed code stop answering, and
-   * a new slug takes their place with the same settings and labels (ADR-27).
+   * a new slug takes their place with the same settings and labels.
    */
   async replace(
     chapterId: string,

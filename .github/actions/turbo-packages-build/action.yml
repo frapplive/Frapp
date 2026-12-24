@@ -1,9 +1,8 @@
 name: Turbo packages build
 description: >
-  Compile `packages/*` through turbo, reusing the `.turbo` build cache that
-  ADR-15 lever (A) introduced. One job produces the cache and the rest consume
-  it read-only; this action is the single definition of the cache key both
-  halves must agree on.
+  Compile `packages/*` through turbo, reusing the `.turbo` build cache. One job
+  produces the cache and the rest consume it read-only; this action is the
+  single definition of the cache key both halves must agree on.
 
 inputs:
   save:

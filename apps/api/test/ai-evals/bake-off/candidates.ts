@@ -10,10 +10,10 @@
  * Prices are US dollars per million tokens, observed on the date given, and
  * are what the table's cost column uses. They are an estimate from token
  * counts, not an invoice. Claude's were read from Anthropic's model table
- * (ADR-28, "Prices the estimates used"). Gemini's, and both Gemini model
- * ids, come from search results: the sessions that wrote ADR-28 and this
- * file could not open Google's pages. Check them in Model Garden before a
- * paid run, and correct this file if they differ.
+ * on 2026-11-11. Gemini's, and both Gemini model ids, come from search
+ * results: the sessions that gathered them could not open Google's pages.
+ * Check them in Model Garden before a paid run, and correct this file if they
+ * differ.
  */
 import type { AiProvider } from '#domain/adapters/language-model.interface';
 import { AI_MODEL_CATALOG } from '#domain/constants/ai-model-catalog';
@@ -61,7 +61,7 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
       },
     ],
     priceSource:
-      "The model catalog's price (Anthropic's model table, read 2026-11-11, ADR-28)",
+      "The model catalog's price (Anthropic's model table, read 2026-11-11)",
     paid: true,
   },
   {
@@ -76,7 +76,7 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
       },
     ],
     priceSource:
-      "The model catalog's price (Anthropic's model table, read 2026-11-11, ADR-28)",
+      "The model catalog's price (Anthropic's model table, read 2026-11-11)",
     paid: true,
   },
   {
@@ -91,7 +91,7 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
       },
     ],
     priceSource:
-      "Anthropic's model table, read 2026-11-11 (ADR-28); 5x above 100k prompt tokens, which no case reaches",
+      "Anthropic's model table, read 2026-11-11; 5x above 100k prompt tokens, which no case reaches",
     paid: true,
   },
   {
@@ -111,7 +111,7 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
       },
     ],
     priceSource:
-      'Search results, 2026-11-11 (ADR-28); not read at Google. Model id unverified',
+      'Search results, 2026-11-11; not read at Google. Model id unverified',
     paid: true,
   },
   {
@@ -126,7 +126,7 @@ export const BAKE_OFF_CANDIDATES: readonly BakeOffCandidate[] = [
       },
     ],
     priceSource:
-      'Search results, 2026-11-11 (ADR-28); not read at Google. Model id unverified',
+      'Search results, 2026-11-11; not read at Google. Model id unverified',
     paid: true,
   },
   {

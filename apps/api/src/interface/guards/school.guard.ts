@@ -19,7 +19,7 @@ import {
 } from '../types/request-context.types';
 import { lookupUnavailable } from './guard-lookup';
 
-/** The header a campus page sends (ADR-27 decision 3). */
+/** The header a campus page sends. */
 export const SCHOOL_HEADER = 'x-school-id';
 
 const LOOKUP_FAILED = 'Could not verify your school membership right now';
@@ -38,8 +38,8 @@ function notAMember(): ForbiddenException {
 }
 
 /**
- * Campus pages aren't chapter tenants (ADR-27 decision 3,
- * `spec/architecture/school-layer.md` § 4.2): a `/s/<school>` request names
+ * Campus pages aren't chapter tenants
+ * (`spec/architecture/school-layer.md` § 4.2): a `/s/<school>` request names
  * its school in `x-school-id`, and this guard serves it only to a live
  * member of that school, a `school_members` row with no `left_at`, at a
  * school that isn't suspended.

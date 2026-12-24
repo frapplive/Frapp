@@ -12,27 +12,32 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
 - The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
 - A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council gets a price of its own, not picked yet (#8877).
-- A chapter in its free period is `active` with no subscription. Every gate and every shipped app reads `active` as "everything works", so the free period needs no status of its own.
-- Not built yet (#8877): chapters have no Stripe subscription, so the date is the one the subscription will start with; nothing happens when it passes; a chapter can't add a card before then, and there is no yearly plan or summer off. What was picked: a chapter that isn't paying keeps chat and can read everything else; a declined card gets 3 days; $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
+- Before the first paid invoice, or a public pricing page, Vercel moves to its paid plan: the free plan is for non-commercial use only. That purchase is Paul's.
+- Every chapter that isn't `on_us` has a real Stripe subscription from the start, with no card, active until its date (Paul, 2026-12-23). With a card, Stripe charges on that date. With none it pauses, and no bill builds up.
+- Credit moves the subscription's date, whether the chapter has paid yet or not. Stripe takes a date up to two years from today, and refuses to move one that is paused.
+- Members never see Stripe's word for free days, `trialing`. It is stored as `active`: every gate and every shipped app reads that as "everything works".
+- Not built yet (#8877): reminders before the date, chat only for a chapter that isn't paying, the 3 days for a declined card, the cancel offer, summer off, a council's own price and free months. What was picked: a chapter that isn't paying keeps chat and can read everything else; a declined card gets 3 days; $390 a year covers all twelve months, and a monthly chapter may take June and July off, with chat only and no charge.
 
 ## The chapter subscription
 
-- One Price, one line item, `quantity: 1`. A new `STRIPE_PRICE_ID` may change the amount and nothing else, because a per-seat or tiered Price would always bill its first tier against a quantity of 1.
-- Checkout still opens a 14-day trial (`TRIAL_PERIOD_DAYS`), from before chapters had a free period. It goes with the new prices (#8877), and nobody can reach it until then, because checkout refuses an `active` chapter. The next three lines hold while it lasts.
-- Set the trial when checkout is created. A Stripe Price cannot carry a trial, so if that argument is dropped the chapter is charged on day zero with no error.
-- `trialing` is stored as `active` on purpose. A chapter on trial is a full one to every gate, so there is no trial status to add.
-- A chapter gets one trial, ever, keyed on our own record that it once held a subscription. Don't key it on status or on what Stripe infers from the customer, because a chapter can return to `canceled` many times and each return would collect another free trial.
-- When there is no trial, send no trial field at all rather than a zero-day trial, so nothing depends on how Stripe treats zero.
+- One Price, one line item, `quantity: 1`. A per-seat or tiered Price would always bill its first tier against a quantity of 1.
+- A sweep opens the subscription a chapter starts with, not the request that makes the chapter, so a chapter can start while Stripe is down. Anything on Plan and billing that needs it opens it first. Both can run at once, so the customer and the subscription are made under a key per chapter, and Stripe answers the second with the first one.
+- Stripe charges at about 6 in the morning in New York, not at midnight. It renews at the same UTC time all year, so a midnight start would fall on the day before once the clocks change.
+- `first_charge_pending` is true from the start until Stripe charges the first time, a pause at the end of the free days included. It is what tells those days from credit given to a chapter that already pays, because Stripe uses the same status for both.
+- Before the first charge a chapter picks monthly or yearly in Frapp, because nothing is charged. After it the switch costs money, so it happens on Stripe's page, which says how much.
+- A new card pays what the chapter owes that day: one that was paused starts, and one whose card was declined pays that bill. Stripe does neither by itself, so the webhook does it when the customer's card changes. Another decline leaves the same bill open.
+- The card lives on the Stripe customer, never on the subscription. Checkout saves it on the subscription, which Stripe charges first, so a card changed in the portal later would never be used; it is moved when the checkout completes, even when that event arrives late.
+- Checkout is only for a chapter whose subscription ended or never finished, and it opens no free days, so canceling and coming back earns none.
 
 ## Webhook Reliability
 
-- Stripe's webhooks are the source of truth for subscription status. No other path writes it, apart from the `active` a new chapter starts with.
+- Stripe's webhooks are the source of truth for subscription status. No other path writes it, apart from the `active` a new chapter starts with. The sweep and the monthly or yearly pick store the plan's dates from Stripe's own answer, never the status.
 - Processing is at least once, on purpose. A crash after the side effects replays the event, because losing a billing event is worse than applying one twice, so every handler must be safe to run again.
 - A delivery that finds the event already being processed gets a 503, never an ack. An ack would tell Stripe it was delivered while the first attempt can still fail, and nothing would retry it.
 - The event-id claim and the `last_stripe_webhook_at` ordering mark are two separate guards. The mark lets a same-second event through on purpose, so it cannot remove duplicates.
 - The claim on an event id is one statement, because a read followed by a write would let two deliveries both run *(untested: the test runs them one after the other)*.
 - Status changes are written only through the `apply_subscription_webhook` RPC, because its staleness check and its write are one `UPDATE`. A read followed by a write lets two deliveries both win.
-- `invoice.paid` may lift only `past_due` and `incomplete`, decided against the live row, so a payment that races a cancellation cannot un-cancel the chapter.
+- `invoice.paid` may lift only `past_due` and `incomplete`, decided against the live row, so a payment that races a cancellation cannot un-cancel the chapter. The one exception is a canceled chapter whose paid subscription Stripe says is live: it came back through a checkout whose own event is still on its way.
 - Always send `past_due_since` when applying `past_due`, even when it looks like a repeat. The RPC keeps a running clock, and leaving the field out would skip restarting the clock after a concurrent cancel cleared it.
 - A subscription event is matched by `subscription_id` first and `stripe_customer_id` second, because Stripe can deliver it before the checkout that writes the subscription id.
 - Never use the customer match while the chapter's stored subscription is live. After a resubscribe, the old subscription's `deleted` event names the same customer, and following it would cancel the live one.
@@ -49,9 +54,9 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 
 ### Duplicate checkout: how the dedup holds (#929)
 
-- `past_due` is refused at checkout like `active`, and sent to the Customer Portal, because the subscription is still live and a second one would bill the chapter twice.
+- `past_due` is refused at checkout like `active`, and sent to the Customer Portal, because the subscription is still live and a second one would bill the chapter twice. A paused subscription is `past_due` too.
 - `canceled` is allowed on purpose. The Portal cannot resume a canceled subscription, so refusing would leave the chapter no way back.
-- Every session opens against the chapter's stored customer, and the checkout parameters have no email field. Stripe makes a new customer for any email it is given, which hides that it is the same chapter. Don't add the field back.
+- Every session opens against the chapter's stored customer, and the session is never given an email. Stripe makes a new customer for any email a session is given, which hides that it is the same chapter. The address goes on the customer instead.
 - When a checkout replaces a different stored subscription, the new one is stored and the swap is logged as an error. Dropping it would hide the subscription that is now billing the chapter.
 
 ## Billing Adapter Pattern
@@ -85,7 +90,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - A hold nobody settled keeps counting in full after it expires, because the call may have run and been billed.
 - Scripted calls skip the platform cap only, because they cost nothing.
 - Only error-level production issues email Paul, so the 90% alert and a platform-cap refusal must stay errors. The 50% and 75% alerts are warnings on purpose.
-- Caps follow the calendar month in UTC, because `chapters` stores no billing period yet (#3281).
+- Caps follow the calendar month in UTC, not the chapter's billing period (#3281).
 
 ### Abandoned and unanswered calls
 

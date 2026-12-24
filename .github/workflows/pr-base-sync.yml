@@ -43,8 +43,8 @@ on:
   # that grace runs out. The schedule re-reads the slot, so a holder that is green
   # but never merges, or whose checks never start, can't hold the queue for good
   # in a quiet repo. A backstop, not a bound: GitHub runs `*/15` here far less
-  # often (ADR-24 measured a median gap of 3.1 h). A sweep with no auto-merge PR
-  # makes one list call.
+  # often (production-uptime.yml, on the same cron, had a median gap of 3.1 h when
+  # read on 2026-09-23). A sweep with no auto-merge PR makes one list call.
   schedule:
     - cron: "*/15 * * * *"
 

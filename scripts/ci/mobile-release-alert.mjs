@@ -13,7 +13,7 @@
 // so a failed store build or OTA after a good ship raised nothing either.
 //
 // It raises one `incident` alert per workflow (lib/alert-issue.mjs), which is
-// assigned to the owner and so reaches him by email, the pager (ADR-24). The
+// assigned to the owner and so reaches him by email, the pager. The
 // alert comments only when what fails changes (the failing jobs and, for the
 // desktop apps, the wrapper), so a merge train behind one broken build is one
 // email, not one per merge. It closes on the first run that proves the release
@@ -66,8 +66,9 @@ export const PRODUCTION_MOBILE_CONFIG = {
   name: "production-mobile",
   workflowLabel: "Deploy production",
   workflowFile: ".github/workflows/deploy-production.yml",
-  // Skipped when nothing shipped, or `mobile_build` was `none`. Deploy
-  // production's own alert covers a failed ship.
+  // Skipped when `mobile_build` was `none`, or the owner didn't approve the run. It runs
+  // beside the deploy, so it can pass when nothing shipped: the workflow starts this
+  // alert only after a tagged ship. Deploy production's own alert covers a failed one.
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",

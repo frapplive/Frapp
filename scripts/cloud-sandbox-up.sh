@@ -330,7 +330,6 @@ write_env_files() {
     printf '%s\n' "$supa"
     echo "STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-sk_test_placeholder_cloud_sandbox}"
     echo "STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-whsec_placeholder_cloud_sandbox}"
-    echo "STRIPE_PRICE_ID=${STRIPE_PRICE_ID:-price_placeholder_cloud_sandbox}"
     echo "PORT=3001"
     echo "NODE_ENV=development"
     # Unset, `GET /v1/events/:eventId/attendance/check-in-token` answers 503 and the host check-in

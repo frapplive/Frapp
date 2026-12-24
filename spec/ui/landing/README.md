@@ -17,7 +17,7 @@ Getting a chapter's president or an officer to start their chapter on Frapp by t
 | Referral | On the Chapters page only, two months each (2026-12-09) | "Refer a chapter" sits on `/chapters` and nowhere else. Nothing tracks a referral yet; it is credited by hand |
 | Apps page | A platforms page, no buttons | iPhone, Mac, Windows and web, with Android as on the way. No store or download link until the stores open |
 
-Two findings bind the copy. GroupMe has Mac and Windows apps, so no page may say otherwise and the compare tables carry no desktop row. And the site's analytics are anonymous by design (ADR-22): a press on a control carries what it was, where it sat and `SITE_VERSION`, and starting a chapter says only whether a name was typed, never the name.
+Two findings bind the copy. GroupMe has Mac and Windows apps, so no page may say otherwise and the compare tables carry no desktop row. And the site's analytics are anonymous by design: a press on a control carries what it was, where it sat and `SITE_VERSION`, and starting a chapter says only whether a name was typed, never the name.
 
 ## Decisions carried from the first site
 

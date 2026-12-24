@@ -4,14 +4,14 @@
 // ── Why staging stopped reading Vercel's Preview env ───────────────────────
 // Staging's app config used to reach Vercel through two Infisical→Vercel syncs
 // (`vercel-web-staging`, `vercel-landing-staging`, deleted 2026-09-28). Those
-// failed from the day ADR-21 unlinked both projects from Git: Infisical scopes a Preview write by
-// git branch, and a Git-less project has no branch to resolve. They also pushed
-// the WHOLE staging store, backend credentials included, into two frontend
-// projects. The owner chose #834's option (b) on 2026-09-24: the staging deploy
-// job injects Infisical `staging` itself and hands each build exactly the keys
-// its app reads. Reconnecting Git (option c) stays off the table, and an
-// unfiltered Preview target (option a) was declined because it keeps fanning the
-// backend store into the frontends.
+// failed from the day both projects were disconnected from Git: Infisical scopes
+// a Preview write by git branch, and a Git-less project has no branch to resolve.
+// They also pushed the WHOLE staging store, backend credentials included, into
+// two frontend projects. The owner chose #834's option (b) on 2026-09-24: the
+// staging deploy job injects Infisical `staging` itself and hands each build
+// exactly the keys its app reads. Reconnecting Git (option c) stays off the
+// table, and an unfiltered Preview target (option a) was declined because it
+// keeps fanning the backend store into the frontends.
 //
 // Production followed on 2026-09-28 (#2673). Its job already injected Infisical
 // `prod` before the Vercel steps, so every production CLI process saw the whole

@@ -10,7 +10,7 @@ Tokens are in [`design-system/tokens.md`](design-system/tokens.md), and a chapte
 
 | Fact | Value |
 | --- | --- |
-| Name | **Frapp** ([ADR-25](../architecture/adr/adr-25.md), 2026-09-23). "Signet" is retired as a product name. |
+| Name | **Frapp** (since 2026-09-23). "Signet" is retired as a product name. |
 | Tagline | "Ask your chapter anything." |
 | Positioning | The AI-first operating system for Greek life: [`../product/positioning.md`](../product/positioning.md) |
 | Lane | Dark-first, warm, **consumer** (Notion / Cash App), with de-Google guardrails. Not Linear/Vercel technical. |
@@ -64,7 +64,7 @@ The mascot idea is a **seal (the animal)**, never a wax seal, a signet ring, or 
 
 ## 3. Decisions recorded as of this doc
 
-- The UI typeface is **Figtree**, a humanist rounded sans that fits the warm consumer lane. **Geist is explicitly rejected.** Do not reopen this without a new decision record.
+- The UI typeface is **Figtree**, a humanist rounded sans that fits the warm consumer lane. **Geist was considered and rejected.** Don't swap the typeface as part of other work.
 
 ---
 

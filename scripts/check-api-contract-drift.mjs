@@ -119,7 +119,7 @@ function run(command) {
     env: {
       ...process.env,
       // Placeholders: the OpenAPI export only builds the Swagger document.
-      // `onModuleInit` would retrieve STRIPE_PRICE_ID when STRIPE_SECRET_KEY
+      // `onModuleInit` would look up Frapp Pro's Prices when STRIPE_SECRET_KEY
       // looks real; `placeholder_value` is a documented skip, so CI still never
       // hits live Stripe. They must be present in the process env up front
       // because some modules read them at import time (export-openapi.ts sets
@@ -131,7 +131,6 @@ function run(command) {
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? "placeholder_value",
       STRIPE_WEBHOOK_SECRET:
         process.env.STRIPE_WEBHOOK_SECRET ?? "placeholder_value",
-      STRIPE_PRICE_ID: process.env.STRIPE_PRICE_ID ?? "placeholder_value",
     },
   });
 }

@@ -11,8 +11,8 @@ allowed-tools: Agent, Task, Workflow, Read, Grep, Glob, Edit, Write, ReportFindi
 # Review this branch's diff
 
 Frapp's pre-push review gate. A branch gets one thorough review with subagents, before its first
-push, which is when its pull request is opened. **That is the only review** (Paul, 2026-11-10;
-[ADR-23](../../../spec/architecture/adr/adr-23.md) amendment 2). Once the branch is on the remote,
+push, which is when its pull request is opened. **That is the only review** (Paul, 2026-11-10).
+Once the branch is on the remote,
 don't run this skill for a push to it: a fix commit, a merge of `main` and a resolved conflict all
 go up on the strength of the tests and CI, and the hook lets them through. That holds for a PR
 another session opened too, where this container has no marker and the scope script would call the
@@ -95,8 +95,7 @@ changed screens as a member would when `ui` is true
 ([`angles.md` § UI and UX](angles.md#ui-and-ux)), reporting as criteria. Each flagged line then goes
 to an independent `claim-verifier`. A finding it refutes goes to a second verifier on a different
 lens, and a finding is dropped only when both refute it. [`frapp-review.js`](../../workflows/frapp-review.js)
-owns the bundles, caps and verify rule, and [ADR-23](../../../spec/architecture/adr/adr-23.md) says
-why.
+owns the bundles, caps and verify rule.
 
 When you are opted into the Workflow tool (a session-level ultracode reminder, `ultracode` in the
 arguments of the command that called you such as `/next ultracode`, or the user invoking

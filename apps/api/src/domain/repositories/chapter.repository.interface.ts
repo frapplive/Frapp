@@ -1,4 +1,5 @@
 import type { CouncilType } from '@repo/validation';
+import type { SubscriptionTerms } from '../adapters/billing.interface';
 import { Chapter, SubscriptionStatus } from '../entities/chapter.entity';
 
 export const CHAPTER_REPOSITORY = 'CHAPTER_REPOSITORY';
@@ -19,7 +20,7 @@ export type SubscriptionWebhookPatch = {
   subscription_id?: string | null;
   stripe_customer_id?: string | null;
   activate_if?: Array<'past_due' | 'incomplete'>;
-};
+} & Partial<SubscriptionTerms>;
 
 /**
  * Row returned by a winning `apply_subscription_webhook` call (#1979).
@@ -105,17 +106,25 @@ export interface IChapterRepository {
    * Compare-and-set the Stripe subscription this chapter bills against.
    *
    * Writes `subscription_id` only while the stored value is still
-   * `expectedSubscriptionId` (including `null`) **and** the chapter is not
-   * holding a live subscription (`active` / `past_due`). Two concurrent
-   * webhook deliveries therefore cannot both claim the row: the loser
-   * updates zero rows and gets `null`. The caller reloads by the incoming
-   * id and continues only when that id owns the chapter.
+   * `expectedSubscriptionId`, and never over a live one: a chapter that
+   * stores an id must not be `active` or `past_due`. With no id stored there
+   * is nothing to take, and a chapter that just started is `active` with none
+   * (#8877). Two concurrent writers therefore cannot both claim the row: the
+   * loser updates zero rows and gets `null`. The caller reloads by the
+   * incoming id and continues only when that id owns the chapter. `terms` land
+   * in the same write.
    */
   claimSubscriptionId(
     chapterId: string,
     subscriptionId: string,
     expectedSubscriptionId: string | null,
+    terms?: Partial<SubscriptionTerms>,
   ): Promise<Chapter | null>;
+  /**
+   * Every chapter that starts with a Stripe subscription and has none yet
+   * (#8877). Across chapters on purpose: it feeds the sweep that opens them.
+   */
+  findAwaitingSubscription(): Promise<Chapter[]>;
   /**
    * Compare-and-set a subscription webhook onto the chapter (#731 / #1979).
    *

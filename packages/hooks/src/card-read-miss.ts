@@ -2,8 +2,8 @@ import { codeOf, statusOf } from "@repo/api-sdk";
 
 /**
  * A 403 for a request whose chapter disagrees with the session's. `ChapterGuard`
- * threw it for a header that disagreed with the token's claim until ADR-27
- * (#5918) made the header authoritative; the chapter-config routes still throw
+ * threw it for a header that disagreed with the token's claim until #5918
+ * made the header authoritative; the chapter-config routes still throw
  * it for a URL chapter id that disagrees with the request's.
  */
 const CHAPTER_CONTEXT_MISMATCH = "chapter.context.mismatch";

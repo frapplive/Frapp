@@ -3,7 +3,7 @@
 The map of the system: its parts, how a request, a message and a job travel through them, and the rules and odd-looking choices that span several of them.
 The old text is in Git history at `89bcc2a`.
 
-How to write code here is [`spec/engineering.md`](../engineering.md). Why a big choice was made is in the [decision records](adr/README.md). For any other subject, see [Which page owns what](#which-page-owns-what).
+How to write code here is [`spec/engineering.md`](../engineering.md). What was picked in the past, and why, is in `frapp-internal/decisions/`, a page per subject. A past pick is not a limit. For any other subject, see [Which page owns what](#which-page-owns-what).
 
 ## 1. High-Level Stack
 
@@ -11,7 +11,7 @@ One repo, npm workspaces with Turborepo.
 
 | Part | Runs on | What it is |
 | --- | --- | --- |
-| API, `apps/api` | Google Cloud Run | NestJS. Every database write goes through it, bar one: a client removes its own reaction directly (ADR-05). Chat clients also read chat straight from Supabase. It also runs the scheduled jobs and the chat push worker |
+| API, `apps/api` | Google Cloud Run | NestJS. Every database write goes through it, bar one: a client removes its own reaction directly. Chat clients also read chat straight from Supabase. It also runs the scheduled jobs and the chat push worker |
 | Web app, `apps/web` | Vercel | Next.js. The whole product for members and officers |
 | Phone app, `apps/mobile` | EAS, the app stores | Expo and React Native |
 | Desktop app, `apps/desktop` | The member's computer | Electron window around the hosted web app |
@@ -33,7 +33,7 @@ Outside services: Stripe takes payments, Expo delivers pushes, Sentry gets error
 What to know before changing this path:
 
 - The API talks to Postgres with a key that skips row level security. The guards and each query's own chapter filter are the only protection on this path. The ways a query may prove its tenant are in `frapp-internal/security/access-model.mdx` § The four tenancy-proof idioms.
-- The header decides the chapter. The token's `active_chapter_id` claim is only the default when there is no header (ADR-27). With neither, a member of exactly one chapter gets that one.
+- The header decides the chapter. The token's `active_chapter_id` claim is only the default when there is no header. With neither, a member of exactly one chapter gets that one.
 - Reads that arrive together may share the guards' lookups. A request that may write always checks again: [`multi-tenancy.md`](../behavior/multi-tenancy.md).
 
 ## How a message travels
@@ -78,7 +78,7 @@ The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.
 
 - The app's screens are in `apps/web/frapp/`. Anything outside that folder may be old code waiting for removal: [`cutover.md`](../ui/cutover.md).
 - Dark only, with no theme provider on purpose.
-- Vercel doesn't deploy a push by itself. CI starts each deploy, so that the database migration goes first (ADR-21).
+- Vercel doesn't deploy a push by itself. CI starts each deploy, so that the database migration goes first.
 
 ### 3.3 Mobile App (`apps/mobile`)
 
@@ -231,14 +231,14 @@ The standards are [`engineering.md`](../engineering.md). Which checks block a me
 
 ## 12. Chat Hot-Path Architecture
 
-- A retry sends the same `client_message_id`. A unique index turns the second insert into the first one's answer (ADR-03).
+- A retry sends the same `client_message_id`. A unique index turns the second insert into the first one's answer.
 - `canAccessChannel` in `apps/api/src/domain/utils/channel-access.ts` decides who may read, post, vote and the rest. The database function `chat_channel_readable_by` is its twin, for reads that come straight from a client (through `can_read_chat_channel`) and for who gets a chat signal. Change both together.
 - A row that arrives by Realtime doesn't know who is looking. `chat-core` hides blocked senders on live rows, and the API hides them on reads. A new way to show messages must do one of the two.
 - A push is sent at most once. The worker claims the message id in `chat_push_dispatches` before it sends, so a crash in between loses that push instead of sending it twice.
 - After every reconnect the worker looks back 15 minutes for messages nobody claimed.
 - The presence topic and payload are a contract between the clients and the worker, held by `packages/chat-core/src/presence-contract.spec.ts`. When they drift, members get pushes for the channel they are looking at.
 - Imported messages send no push and never count as unread.
-- There is no Edge Function. Sending went through one once (ADR-11), and the Discord import's file copy did until the import was removed (ADR-26).
+- There is no Edge Function. Sending went through one once, and the Discord import's file copy did until the import was removed.
 
 What a member is owed when sending fails: [`message-delivery.md`](../ui/resilience/message-delivery.md). Chat's rules: [`chat/`](../behavior/chat/README.md). Who gets a push: [`notifications.md`](../behavior/notifications.md#chat-notification-preferences).
 
@@ -277,13 +277,13 @@ What the AI may read, do and say is [`ai.md`](../behavior/ai.md). How to call a 
 ### Citation protocol
 
 - Every claim points at a quote. The quote must be in the source word for word and be at least 10 characters, or be a whole line of it. A shorter fragment matches almost anywhere, so it proves nothing.
-- We check quotes ourselves instead of using a provider's citation feature, so that any provider can be swapped in (Paul, 2026-11-11, [ADR-28](adr/adr-28.md)).
+- We check quotes ourselves instead of using a provider's citation feature, so that any provider can be swapped in (Paul, 2026-11-11).
 - One call can't return both citations and structured output. A feature that needs both makes two calls.
 
 ### Model access
 
 - Every call goes through `AiGatewayService`. It checks the chapter's consent, sets the spend aside, picks the model from `ai-model-catalog.ts`, checks citations and records the cost. A call around it skips all five.
-- Nothing is stored with a provider: no uploaded files, no provider-side indexes, no saved threads.
+- Nothing is stored with a provider: no uploaded files, no provider-side indexes, no saved threads. Chapter content in a vendor's store is harder to delete, to keep to the people who may read it, and to move to another vendor.
 - A tool names the permission and module of the route it copies, and only reads or proposes. A person confirms every write.
 - An answer streams over a `POST`, and a refusal over consent, a switch or a photo comes before the stream opens, as an ordinary error. A spending cap or a failure comes inside it. The events have a version, in `@repo/validation`, because old phone builds read them.
 - Keep no prompt or answer text anywhere new. The few places that hold it are listed in [`ai.md` § Stored AI text](../behavior/ai.md#stored-ai-text).

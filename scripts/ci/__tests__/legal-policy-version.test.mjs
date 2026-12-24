@@ -36,7 +36,7 @@
 //   only the pin, and the PR says so. This lock doesn't judge what is material. It makes someone
 //   decide. A name-only change doesn't bump the constant: the owner ruled the
 //   Signet-to-Frapp rename of Privacy and FERPA non-material on 2026-09-28
-//   (ADR-25 step 5, #2580), so it moved only their pins. The owner ruled the
+//   (#2580), so it moved only their pins. The owner ruled the
 //   Privacy clause naming the chapter-logo photo pick non-material on
 //   2026-11-04 (#3395), so it moved only the Privacy pin.
 //   Naming the document-photo upload as a photo-library use was ruled
@@ -86,7 +86,7 @@
 //   Intelligence, Frapp's AI features" in the Terms; "Frapp Intelligence is
 //   the name for Frapp's AI features" in Privacy section 4) and the chapter's
 //   Ask switch named "questions and requests", moved only the Terms and
-//   Privacy pins on the ADR-25 rename precedent (#2580). Paul ruled it
+//   Privacy pins on the Signet rename precedent (#2580). Paul ruled it
 //   non-material on 2026-11-24 (#5954): the version and the pages' dates
 //   stay, and nobody is asked to accept again. Both pages also say the features were
 //   "called Frapp AI in earlier versions of the app", because an installed

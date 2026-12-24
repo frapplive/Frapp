@@ -327,7 +327,10 @@ export const FEATURE_EVENTS = {
     feature: 'chapter-settings',
     properties: ['section'],
   },
-  'checkout-started': { feature: 'billing', properties: [] },
+  'checkout-started': { feature: 'billing', properties: ['interval'] },
+  'billing-interval-set': { feature: 'billing', properties: ['interval'] },
+  // `flow`: the task the portal opened on, or `home` for its own page.
+  'billing-portal-opened': { feature: 'billing', properties: ['flow'] },
 } as const satisfies Record<string, FeatureEventDefinition>;
 
 export interface FeatureEventDefinition {
