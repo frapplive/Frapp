@@ -179,11 +179,7 @@ function UploadForm({
               track="resource-upload-screen: done"
               variant="main"
               label={queue.summary.button}
-              unmet={
-                queue.summary.waiting === 0 && !queue.summary.finished
-                  ? UPLOAD_WORDS.noFiles
-                  : null
-              }
+              unmet={queue.summary.unmet}
               pending={queue.sending}
               onPress={() => {
                 if (queue.summary.finished) onClose();

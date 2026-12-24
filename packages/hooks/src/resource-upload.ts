@@ -229,7 +229,8 @@ export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
     /** Refused rows Try again would send. */
     retryable: rows.filter((row) => row.state === "refused" && row.retryable).length,
     finished,
-    /** The main button's words. */
+    /** The main button's words, and why it can't be pressed yet. */
     button: finished ? UPLOAD_WORDS.done : UPLOAD_WORDS.send(waiting + sending),
+    unmet: rows.length === 0 ? UPLOAD_WORDS.noFiles : null,
   };
 }

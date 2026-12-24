@@ -1,1 +1,1 @@
-In a narrow window, a right-click menu no longer runs off the edge of the screen.
+A right-click menu now opens inside the screen in a narrow window.

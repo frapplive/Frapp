@@ -101,9 +101,10 @@ describe("uploadSummary", () => {
 
   it("names its button by the files left, counting none before one is added (#9014)", () => {
     const row = (state: UploadRowState) => ({ key: state, name: "a", file: "a", state, reason: null, retryable: false });
-    expect(uploadSummary([]).button).toBe("Upload");
+    expect(uploadSummary([])).toMatchObject({ button: "Upload", unmet: "No files yet" });
     expect(uploadSummary([row("filed"), row("sending"), row("waiting")]).button).toBe("Upload 2 files");
-    expect(uploadSummary([row("filed"), row("sending")]).button).toBe("Upload 1 file");
+    // The last one on its way is still a file to upload.
+    expect(uploadSummary([row("filed"), row("sending")])).toMatchObject({ button: "Upload 1 file", unmet: null });
     expect(uploadSummary([row("filed")]).button).toBe("Done");
   });
 });
