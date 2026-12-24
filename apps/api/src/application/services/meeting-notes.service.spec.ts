@@ -50,6 +50,8 @@ const meeting = (overrides: Partial<Meeting> = {}): Meeting => ({
 /** `meeting_notes`, in memory. */
 class FakeNotes implements IMeetingNotesRepository {
   rows: MeetingNote[] = [];
+  /** Another save landing just before this one. */
+  beforeWrite: () => void = () => undefined;
   findByMeeting() {
     return Promise.resolve(this.rows.map((r) => ({ ...r })));
   }
@@ -60,8 +62,16 @@ class FakeNotes implements IMeetingNotesRepository {
   findByUser(_c: string, userId: string) {
     return Promise.resolve(this.rows.filter((r) => r.user_id === userId));
   }
-  upsert(row: Omit<MeetingNote, 'created_at' | 'updated_at'>) {
+  upsert(
+    row: Omit<MeetingNote, 'created_at' | 'updated_at'>,
+    expected?: string | null,
+  ) {
     const at = this.rows.findIndex((r) => r.user_id === row.user_id);
+    this.beforeWrite();
+    const stands = at >= 0 ? this.rows[at].updated_at : null;
+    if (expected !== undefined && expected !== stands) {
+      return Promise.resolve(null);
+    }
     const saved: MeetingNote = {
       ...row,
       added_by: at >= 0 ? this.rows[at].added_by : row.added_by,
@@ -316,6 +326,58 @@ describe('MeetingNotesService', () => {
       expect(officer.others_count).toBe(1);
       expect(officer.mine.notes).toBe('their notes');
       expect(JSON.stringify(officer)).not.toContain('my notes');
+    });
+  });
+
+  describe('a save over notes saved somewhere else since (#8747)', () => {
+    const stale = { body: { code: 'meeting.stale' } };
+    const first = async () => {
+      const made = setup();
+      const state = await made.service.save(CHAPTER, MEETING, OFFICER, 'one');
+      return { ...made, at: state.mine.updated_at };
+    };
+    const elsewhere = (notes: FakeNotes) => {
+      notes.rows[0] = {
+        ...notes.rows[0],
+        notes: 'one, and two from the phone',
+        updated_at: '2026-11-08T22:00:00.000Z',
+      };
+    };
+
+    it('stores one written on the notes as they stand', async () => {
+      const { service, notes, at } = await first();
+      await service.save(CHAPTER, MEETING, OFFICER, 'one, two', at);
+      expect(notes.rows[0].notes).toBe('one, two');
+    });
+
+    it('refuses one written on older notes, a clear included', async () => {
+      const { service, notes, at } = await first();
+      elsewhere(notes);
+      for (const text of ['one, two', '']) {
+        await expect(
+          service.save(CHAPTER, MEETING, OFFICER, text, at),
+        ).rejects.toMatchObject(stale);
+      }
+      await expect(
+        service.save(CHAPTER, MEETING, OFFICER, 'mine', null),
+      ).rejects.toMatchObject(stale);
+      expect(notes.rows[0].notes).toBe('one, and two from the phone');
+    });
+
+    it('refuses one the other save beat by a moment', async () => {
+      const { service, notes, at } = await first();
+      notes.beforeWrite = () => elsewhere(notes);
+      await expect(
+        service.save(CHAPTER, MEETING, OFFICER, 'one, two', at),
+      ).rejects.toMatchObject(stale);
+      expect(notes.rows[0].notes).toBe('one, and two from the phone');
+    });
+
+    it('still stores one from a phone build that names no version', async () => {
+      const { service, notes } = await first();
+      elsewhere(notes);
+      await service.save(CHAPTER, MEETING, OFFICER, 'one, two');
+      expect(notes.rows[0].notes).toBe('one, two');
     });
   });
 

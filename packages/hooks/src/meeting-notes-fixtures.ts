@@ -19,6 +19,15 @@ export const notesServer = {
   notes: "",
   /** Every text saved, in order. */
   puts: [] as string[],
+  /** Counts the saves: the notes' `updated_at`. */
+  version: 0,
+  /** The next save lands and its answer is lost. */
+  loseAnswer: false,
+  /** The member's other device saves `notes`; nothing tells this one. */
+  saveElsewhere(notes: string) {
+    notesServer.notes = notes;
+    notesServer.version += 1;
+  },
   /** The notes and draft reads fail: the member's connection dropped. */
   readsFail: false,
 
@@ -27,6 +36,8 @@ export const notesServer = {
     notesServer.notes = notes;
     notesServer.puts = [];
     notesServer.readsFail = false;
+    notesServer.version = notes ? 1 : 0;
+    notesServer.loseAnswer = false;
   },
 
   GET: async (path: string) => {
@@ -52,10 +63,26 @@ export const notesServer = {
     }
     return answer([]);
   },
-  PUT: async (_path: string, init: { body: { notes: string } }) => {
+  PUT: async (
+    _path: string,
+    init: { body: { notes: string; expected_updated_at?: string | null } },
+  ) => {
+    const expected = init.body.expected_updated_at;
+    if (expected !== undefined && expected !== version()) {
+      return {
+        data: undefined,
+        error: { code: "meeting.stale", message: "no" },
+        response: { status: 409 },
+      };
+    }
     // As the API keeps them: no blank space at the end.
     notesServer.notes = init.body.notes.replace(/\s+$/u, "");
+    notesServer.version += 1;
     notesServer.puts.push(notesServer.notes);
+    if (notesServer.loseAnswer) {
+      notesServer.loseAnswer = false;
+      throw new TypeError("Failed to fetch");
+    }
     return answer(state());
   },
   POST: async (path: string) => {
@@ -71,8 +98,10 @@ export const notesServer = {
   },
 };
 
+const version = () =>
+  notesServer.version > 0 ? `v${notesServer.version}` : null;
 const state = () => ({
-  mine: { notes: notesServer.notes, updated_at: null, held: null },
+  mine: { notes: notesServer.notes, updated_at: version(), held: null },
   takers: [],
   can_add: true,
 });

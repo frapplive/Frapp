@@ -29915,7 +29915,7 @@
             "bearer": []
           }
         ],
-        "summary": "Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused`",
+        "summary": "Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused`",
         "tags": [
           "Meetings"
         ]
@@ -61954,6 +61954,12 @@
             "type": "string",
             "maxLength": 160000,
             "description": "The caller’s own notes, as typed. Empty clears them. Kept only while the minutes are a draft, and 30 days at most."
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there."
           }
         },
         "required": [

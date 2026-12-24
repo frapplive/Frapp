@@ -23,14 +23,20 @@ export interface IMeetingNotesRepository {
   /**
    * Writes the member's notes, making them a note-taker if they weren't.
    * `addedBy` is kept when the row exists.
+   *
+   * With `expected`, only over the row as it stood then (`updated_at`, or null
+   * for no row yet): answers null, writing nothing, when it has moved on.
    */
-  upsert(row: {
-    meeting_id: string;
-    chapter_id: string;
-    user_id: string;
-    notes: string;
-    added_by: string | null;
-  }): Promise<MeetingNote>;
+  upsert(
+    row: {
+      meeting_id: string;
+      chapter_id: string;
+      user_id: string;
+      notes: string;
+      added_by: string | null;
+    },
+    expected?: string | null,
+  ): Promise<MeetingNote | null>;
   /** Adds a member with empty notes; a member already there is left as is. */
   add(row: {
     meeting_id: string;

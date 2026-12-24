@@ -165,15 +165,21 @@ export class MeetingNotesService {
   /**
    * Saves the caller's notes, making them a note-taker if they weren't.
    * Empty notes clear them, and take with them a draft written from them.
+   *
+   * The whole text is replaced, so a save says which text it was written on
+   * (`expected`, the `updated_at` it read): one made over notes the member
+   * has since saved on another device is refused as stale (#8747). A phone
+   * build from before that says nothing, and its save lands as it always did.
    */
   async save(
     chapterId: string,
     meetingId: string,
     userId: string,
     text: string,
+    expected?: string | null,
   ): Promise<MeetingNotesState> {
     const access = await this.access(chapterId, meetingId, userId);
-    await this.write(chapterId, access, userId, text);
+    await this.write(chapterId, access, userId, text, expected);
     return this.stateOf(chapterId, userId, access);
   }
 
@@ -488,6 +494,7 @@ export class MeetingNotesService {
     access: NotesAccess,
     userId: string,
     text: string,
+    expected?: string | null,
   ): Promise<void> {
     const notes = text.replace(/\s+$/u, '');
     if (notes.length > MEETING_NOTES_MAX_LENGTH) {
@@ -496,6 +503,9 @@ export class MeetingNotesService {
       );
     }
     const { meeting, own } = access;
+    if (expected !== undefined && (own?.updated_at ?? null) !== expected) {
+      throw notesStale();
+    }
     if (notes.trim().length === 0) {
       // A member someone added stays on as a note-taker with empty notes;
       // anyone else's row goes.
@@ -513,13 +523,18 @@ export class MeetingNotesService {
       await this.dropDraftsFrom(chapterId, meeting.id, userId);
       return;
     }
-    await this.notes.upsert({
-      meeting_id: meeting.id,
-      chapter_id: chapterId,
-      user_id: userId,
-      notes,
-      added_by: own?.added_by ?? null,
-    });
+    const saved = await this.notes.upsert(
+      {
+        meeting_id: meeting.id,
+        chapter_id: chapterId,
+        user_id: userId,
+        notes,
+        added_by: own?.added_by ?? null,
+      },
+      expected,
+    );
+    // The other device's save landed between the read above and this one.
+    if (!saved) throw notesStale();
   }
 
   private async stateOf(
@@ -635,6 +650,14 @@ export class MeetingNotesService {
     }
     return { rank: tierRank, label: tier?.name ?? 'member' };
   }
+}
+
+/** The member saved these notes somewhere else since this save's text. */
+function notesStale(): ConflictError {
+  return new ConflictError({
+    code: 'meeting.stale',
+    message: 'You saved these notes on another device. Open them again.',
+  });
 }
 
 /**

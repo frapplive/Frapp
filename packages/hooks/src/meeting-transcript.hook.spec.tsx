@@ -83,7 +83,6 @@ describe("useSendMeetingTranscript", () => {
     const joined = "Dues talk\n\nTess: Call to order";
     expect(api.PUT.mock.calls[0]![1].body).toEqual({ notes: joined });
     expect(api.POST.mock.calls[0]![1].body).toMatchObject({
-      notes: joined,
       expected_updated_at: "2026-12-16T01:00:00Z",
     });
   });

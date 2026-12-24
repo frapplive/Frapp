@@ -83,6 +83,19 @@ describe('SupabaseMeetingNotesRepository — tenant scope', () => {
     expect(rowOf('notes-b')?.notes).toBe('new notes');
   });
 
+  it('upsert with a version writes only over that version', async () => {
+    const mine = {
+      meeting_id: MEETING,
+      chapter_id: CHAPTER_B,
+      user_id: MEMBER,
+      notes: 'new notes',
+      added_by: null,
+    };
+    expect(await repo.upsert(mine, '2026-11-09T00:00:00.000Z')).toBeNull();
+    expect(rowOf('notes-b')?.notes).toBe('Secret notes');
+    expect((await repo.upsert(mine, AT))?.notes).toBe('new notes');
+  });
+
   it("delete leaves another chapter's notes alone", async () => {
     await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.delete(CHAPTER_B, MEETING, MEMBER),

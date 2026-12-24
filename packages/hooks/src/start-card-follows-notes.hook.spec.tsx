@@ -29,7 +29,8 @@ vi.mock("./use-members", () => ({
 
 import { useSendMeetingTranscript } from "./meeting-transcript";
 import { useMinutesStartCard } from "./minutes-not-yet";
-import { mergeNotes, NOTES_SAVE_AFTER_MS } from "./notes-autosave";
+import { mergeNotes } from "./merge-notes";
+import { NOTES_SAVE_AFTER_MS } from "./notes-autosave";
 
 /**
  * The start card and the head's Start minutes menu write one member's notes
@@ -111,6 +112,59 @@ describe("the start card, when its notes are written somewhere else", () => {
     type(page, "Dues talk, then crews");
     await settle(NOTES_SAVE_AFTER_MS + 10);
     expect(server.puts).toEqual(["Dues talk, then crews"]);
+  });
+
+  describe("saved on the member's other device since (#8747)", () => {
+    it("puts both texts together, on the server and in the box", async () => {
+      const page = await mount();
+      server.saveElsewhere("Dues talk\n7:02 PM Vote on dues");
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      const both = "Dues talk, crews\n7:02 PM Vote on dues";
+      expect(server.notes).toBe(both);
+      expect(page.result.current.card.notes).toBe(both);
+      expect(page.result.current.card.unsaved).toBe(false);
+      expect(page.result.current.card.saveStatus).toBe("saved");
+      // The box holding what was saved is not a reason to save again.
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.puts).toEqual([both]);
+      type(page, `${both}!`);
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe(`${both}!`);
+    });
+
+    it("sends both when the member leaves before the save", async () => {
+      const page = await mount();
+      server.saveElsewhere("Dues talk\n7:02 PM Vote on dues");
+      type(page, "Dues talk, crews");
+      page.unmount();
+      await settle(10);
+      expect(server.notes).toBe("Dues talk, crews\n7:02 PM Vote on dues");
+    });
+
+    it("writes nothing twice when a save landed and its answer was lost", async () => {
+      const page = await mount();
+      server.loseAnswer = true;
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(page.result.current.card.saveStatus).toBe("failed");
+      type(page, "Dues talk, crews, vote");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe("Dues talk, crews, vote");
+      expect(page.result.current.card.notes).toBe("Dues talk, crews, vote");
+      expect(page.result.current.card.saveStatus).toBe("saved");
+    });
+
+    it("keeps the box and says so when the two are too long together", async () => {
+      const page = await mount();
+      server.saveElsewhere(`Dues talk\n${"b".repeat(MEETING_NOTES_MAX_LENGTH - 20)}`);
+      type(page, `Dues talk, ${"a".repeat(40)}`);
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.puts).toEqual([]);
+      expect(page.result.current.card.saveStatus).toBe("failed");
+      expect(page.result.current.card.notes).toContain("a".repeat(40));
+      expect(page.result.current.card.notes).toContain("bbbb");
+    });
   });
 
   it("keeps a transcript the head menu sent when the member types after it", async () => {

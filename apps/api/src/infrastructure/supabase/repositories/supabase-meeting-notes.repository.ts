@@ -52,34 +52,46 @@ export class SupabaseMeetingNotesRepository implements IMeetingNotesRepository {
     return data ?? [];
   }
 
-  async upsert(row: {
-    meeting_id: string;
-    chapter_id: string;
-    user_id: string;
-    notes: string;
-    added_by: string | null;
-  }): Promise<MeetingNote> {
+  async upsert(
+    row: {
+      meeting_id: string;
+      chapter_id: string;
+      user_id: string;
+      notes: string;
+      added_by: string | null;
+    },
+    expected?: string | null,
+  ): Promise<MeetingNote | null> {
     const now = new Date().toISOString();
     // An update first, so `added_by` and `created_at` (the 30-day clock)
     // stay as they were for a member already taking notes.
-    const { data: updated, error: updateError } = await this.supabase
-      .from('meeting_notes')
-      .update({ notes: row.notes, updated_at: now })
-      .eq('chapter_id', row.chapter_id)
-      .eq('meeting_id', row.meeting_id)
-      .eq('user_id', row.user_id)
-      .select()
-      .maybeSingle();
-    if (updateError) throw new SupabaseQueryError(updateError);
-    if (updated) return updated;
+    if (expected !== null) {
+      const write = this.supabase
+        .from('meeting_notes')
+        .update({ notes: row.notes, updated_at: now })
+        .eq('chapter_id', row.chapter_id)
+        .eq('meeting_id', row.meeting_id)
+        .eq('user_id', row.user_id);
+      const { data: updated, error: updateError } = await (
+        expected === undefined ? write : write.eq('updated_at', expected)
+      )
+        .select()
+        .maybeSingle();
+      if (updateError) throw new SupabaseQueryError(updateError);
+      if (updated || expected !== undefined) return updated;
+    }
     const { data, error } = await this.supabase
       .from('meeting_notes')
       .upsert(
         { ...row, created_at: now, updated_at: now },
-        { onConflict: 'meeting_id,user_id' },
+        {
+          onConflict: 'meeting_id,user_id',
+          // "None yet" writes over nothing: a row there now is someone's save.
+          ignoreDuplicates: expected === null,
+        },
       )
       .select()
-      .single();
+      .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
   }
