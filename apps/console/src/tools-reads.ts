@@ -134,7 +134,7 @@ export function tagsOf(event: unknown, allowed: readonly string[] = SENTRY_TAGS)
 const SENTRY_ID = /^(?:[0-9]{1,20}|[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+){1,4})$/;
 /** One event as an agent names it: Sentry's 32-hex event id, or which one of the issue's. */
 const EVENT_ID = /^(?:[0-9a-fA-F]{32}|latest|oldest|recommended)$/;
-/** A release as Sentry names it ("live.frapp.mobile.staging@0.17.0+34"), for the events filter. */
+/** A release as Sentry names it ("live.frapp.mobile@0.17.0+34"), for the events filter. */
 const RELEASE = /^[A-Za-z0-9._@+-]{1,120}$/;
 
 const NO_CONNECTOR = "Use it instead of a Sentry connector.";
@@ -423,11 +423,11 @@ const sentryEvents = tool({
   input: {
     id: ID_INPUT,
     environment: { type: "string", description: "Only this environment's events.", enum: SENTRY_ENVIRONMENTS, optional: true },
-    release: { type: "string", description: 'Only this release\'s events ("live.frapp.mobile.staging@0.17.0+34").', max: 120, optional: true },
+    release: { type: "string", description: 'Only this release\'s events ("live.frapp.mobile@0.17.0+34").', max: 120, optional: true },
     most: { type: "integer", description: `How many, from 1 to ${EVENTS_MOST}. 10 when left out.`, min: 1, max: EVENTS_MOST, optional: true },
   },
   async run(context, args) {
-    if (args.release !== undefined && !RELEASE.test(args.release)) throw new NotValid('"release" is not a release name ("live.frapp.mobile.staging@0.17.0+34").');
+    if (args.release !== undefined && !RELEASE.test(args.release)) throw new NotValid('"release" is not a release name ("live.frapp.mobile@0.17.0+34").');
     const { token, issue, sentryId } = await issueNamed(context, args.id);
     const query = new URLSearchParams();
     if (args.environment) query.append("environment", args.environment);
@@ -542,7 +542,7 @@ const sentryUsage = tool({
   title: "How much Sentry took",
   description:
     "How many errors, spans, transactions or replays Sentry took over the last days, per project and day (UTC): accepted, and dropped (rate-limited, filtered or invalid), with the org's reserved quota where Sentry answers it. " +
-    'Give "environment" ("staging", "production") to count only that environment\'s, per day (Sentry counts those from what it stored, so dropped is not known there). Use it to answer "what span volume did staging send yesterday".',
+    'Give "environment" ("production") to count only that environment\'s, per day (Sentry counts those from what it stored, so dropped is not known there). Use it to answer "what span volume did production send yesterday".',
   writes: false,
   family: "sentry",
   bounded: true,
@@ -550,11 +550,11 @@ const sentryUsage = tool({
     days: DAYS,
     category: { type: "string", description: 'What to count. "error" when left out.', enum: USAGE_CATEGORIES, optional: true },
     project: { type: "string", description: "Only this project.", enum: Object.keys(SENTRY_PROJECTS), optional: true },
-    environment: { type: "string", description: 'Only this environment ("staging", "production"); not for replays.', max: 40, optional: true },
+    environment: { type: "string", description: 'Only this environment ("production"); not for replays.', max: 40, optional: true },
   },
   async run(context, args) {
     const category: UsageCategory = args.category ?? "error";
-    if (args.environment !== undefined && !/^[a-z0-9_-]{1,40}$/.test(args.environment)) throw new NotValid('"environment" is not an environment\'s name ("staging", "production").');
+    if (args.environment !== undefined && !/^[a-z0-9_-]{1,40}$/.test(args.environment)) throw new NotValid('"environment" is not an environment\'s name ("production").');
     const token = await sentryToken(context);
     const slugs = await projectIds(context, token);
     const projectId = args.project ? ([...slugs].find(([, slug]) => slug === args.project)?.[0] ?? null) : null;

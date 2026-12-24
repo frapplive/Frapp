@@ -29,7 +29,7 @@ const symbolOf = (error: Pick<SentryError, "level">): [StatusSymbol, string] =>
 const people = (n: number) => `${count(n)} ${n === 1 ? "person" : "people"}`;
 const events = (n: number) => `${count(n)} ${n === 1 ? "event" : "events"}`;
 
-/** "FRAPP-API-1A · frapp-api · staging · 3 events · 1 person · new 2h ago": the facts under a row's title. */
+/** "FRAPP-API-1A · frapp-api · production · 3 events · 1 person · new 2h ago": the facts under a row's title. */
 function errorFacts(error: SentryError, now: Date): string {
   const back = error.seenNewAt.getTime() > error.firstSeen.getTime() + 60_000;
   return [error.shortId, error.project, ...(error.environment ? [error.environment] : []), events(error.events), people(error.users), `${back ? "back" : "new"} ${agoInline(error.seenNewAt, now)}`].join(" · ");

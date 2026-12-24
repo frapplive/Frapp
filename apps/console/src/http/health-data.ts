@@ -9,7 +9,7 @@ import { commitUrl, githubUrl, type Deploy, type DeployState, type Loaded, type 
 import type { InvestigateView } from "../investigate-view.js";
 import { ACCOUNT_SYMBOL, meterOf, rowWords, type AccountFacts as RowFacts } from "../health.js";
 import { stripDays, type ChipState, type UptimeRow } from "../uptime.js";
-import { UPTIME_PATH, type DeploysData, type HealthData, type HealthLine, type IncidentAction, type LineAction, type StatusSymbol, type UptimeData } from "../../web/routes.js";
+import { UPTIME_PATH, type DeploysData, type HealthData, type HealthLine, type IncidentAction, type StatusSymbol, type UptimeData } from "../../web/routes.js";
 import { dayWord, upClass, upShare } from "./charts.js";
 import { healthLine, shortSha, syncedWords, worstOf } from "./health-lines.js";
 import { ago, agoInline, findingHref } from "./pages.js";
@@ -21,44 +21,28 @@ const DOMAIN: Record<ChipState, { symbol: StatusSymbol; word: string }> = {
   warn: { symbol: "wt", word: "Slow or missed a check" },
   down: { symbol: "bad", word: "Down" },
   none: { symbol: "idle", word: "No data yet" },
-  access: { symbol: "hand", word: "Needs access" },
 };
 
-const latestMs = (row: UptimeRow) => (row.latest && row.latest.status !== null && row.chip !== "access" ? `${count(row.latest.ms)} ms` : null);
-
-const cadence = (every: number) => (every === 1 ? "Every minute" : `Every ${every} minutes`);
-
-/** What a target's rule needs said on each of its cells. */
-const NOTE: Record<string, string> = {
-  "behind-wall": "Vercel's sign-in wall answering counts as up",
-  serving: "Read from Google Cloud: the revisions taking traffic are ready. The service is never sent a request",
-};
+const latestMs = (row: UptimeRow) => (row.latest && row.latest.status !== null ? `${count(row.latest.ms)} ms` : null);
 
 /** The anchor a domain's row has on Uptime. */
 export const uptimeHref = (key: string) => `${UPTIME_PATH}#uptime-${key}`;
 
-/** `GET /health/uptime.json`: each domain's state, its 30 days, its share up and its newest round trip. `grantIssue` is where a row that needs access is put right. */
-export function uptimeData(rows: readonly UptimeRow[], now: Date, grantIssue: number): UptimeData {
+/** `GET /health/uptime.json`: each domain's state, its 30 days, its share up and its newest round trip. */
+export function uptimeData(rows: readonly UptimeRow[], now: Date): UptimeData {
   const days = stripDays(now);
-  const fix: LineAction = { label: "Set up", href: githubUrl(grantIssue), outside: true };
   return {
-    rows: rows.map((row) => {
-      const note = NOTE[row.target.rule] ?? null;
-      return {
-        key: row.target.key,
-        name: row.target.name,
-        cadence: cadence(row.target.every),
-        ...DOMAIN[row.chip],
-        share: row.share === null ? "No data" : upShare(row.share),
-        ms: latestMs(row),
-        note,
-        fix: row.chip === "access" ? fix : null,
-        days: row.days.map((one) => {
-          const said = one.checks ? `${dayWord(one.day)}: ${upShare(one.ups / one.checks)} up, ${count(one.checks)} ${one.checks === 1 ? "check" : "checks"}` : `${dayWord(one.day)}: no data`;
-          return { day: one.day, level: upClass(one.checks, one.ups), said: note ? `${said}. ${note}` : said };
-        }),
-      };
-    }),
+    rows: rows.map((row) => ({
+      key: row.target.key,
+      name: row.target.name,
+      ...DOMAIN[row.chip],
+      share: row.share === null ? "No data" : upShare(row.share),
+      ms: latestMs(row),
+      days: row.days.map((one) => {
+        const said = one.checks ? `${dayWord(one.day)}: ${upShare(one.ups / one.checks)} up, ${count(one.checks)} ${one.checks === 1 ? "check" : "checks"}` : `${dayWord(one.day)}: no data`;
+        return { day: one.day, level: upClass(one.checks, one.ups), said };
+      }),
+    })),
     from: `${days.length} days ago`,
     to: "Today",
   };
@@ -151,12 +135,12 @@ const deployRow = (deploy: Deploy, now: Date) => ({
   label: deploy.href === commitUrl(deploy.sha) ? "Commit" : "Run",
 });
 
-/** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran, then the commits production does not have. */
+/** `GET /health/deploys.json`: production's newest deploys and where each one ran, then the commits it does not have. */
 export function deploysData(loaded: Loaded<RepoHealth>, now: Date): DeploysData {
   const repo = loaded.data;
-  const env = (key: string, name: string, deploys: readonly Deploy[]) => ({ key, name, deploys: deploys.map((deploy) => deployRow(deploy, now)), none: deploys.length ? null : "No deploy found" });
   return {
-    envs: repo ? [env("staging", "Staging", repo.stagingRecent), env("production", "Production", repo.productionRecent)] : [],
+    deploys: repo ? repo.productionRecent.map((deploy) => deployRow(deploy, now)) : [],
+    none: repo && !repo.productionRecent.length ? "No deploy found" : null,
     waiting: repo && repo.waiting !== null && repo.waiting > 0 ? `${count(repo.waiting)} ${repo.waiting === 1 ? "commit" : "commits"} waiting on main, not in production` : null,
     synced: syncedWords(loaded),
     unread: repo ? null : "The deploys are not loaded yet: GitHub has not been read.",

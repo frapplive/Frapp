@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  API_PROJECTS,
+  API_PROJECT,
   bucketRange,
   cloudRunPass,
   LoadRefused,
@@ -73,13 +73,13 @@ const ANSWER: Record<(typeof METRICS)[number]["key"], TimeSeries[]> = {
   startup: [{ points: [point(0, distribution([0, 0, 1], { explicitBuckets: { bounds: [0, 1000, 4000] } }))] }],
 };
 
-describe("the API's projects", () => {
-  it("are the ones .github/environments.json names for Cloud Run", () => {
+describe("the API's project", () => {
+  it("is the one .github/environments.json names for Cloud Run", () => {
     const file = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", ".github", "environments.json"), "utf8")) as {
       environments: Record<string, { cloudRun: { projectId: string } }>;
       console: { projectId: string };
     };
-    for (const env of ["staging", "production"] as const) expect(API_PROJECTS[env]).toBe(file.environments[env]?.cloudRun.projectId);
+    expect(API_PROJECT).toBe(file.environments.production?.cloudRun.projectId);
     expect(SCOPING_PROJECT).toBe(file.console.projectId);
   });
 });
@@ -130,7 +130,7 @@ describe("Cloud Monitoring's answer", () => {
   });
 
   it("is asked of the console's own project for one service in one API project, a minute at a time", () => {
-    const url = new URL(timeSeriesUrl("production", METRICS[0], new Date(end(15)), new Date(end(0))));
+    const url = new URL(timeSeriesUrl(METRICS[0], new Date(end(15)), new Date(end(0))));
     expect(`${url.origin}${url.pathname}`).toBe(`${MONITORING}/projects/frapp-console/timeSeries`);
     expect(url.searchParams.get("filter")).toBe(
       'metric.type = "run.googleapis.com/container/cpu/utilizations" AND resource.type = "cloud_run_revision" AND resource.labels.service_name = "frapp-api" AND resource.labels.project_id = "cs-project-nyit2x59"',
@@ -147,7 +147,7 @@ describe("Cloud Monitoring's answer", () => {
       const key = METRICS.find((one) => one.type === type)?.key;
       return new Response(JSON.stringify({ timeSeries: key ? ANSWER[key] : [] }), { status: 200 });
     }) as typeof fetch;
-    const minutes = await readCloudRun("staging", { fetchImpl, token: async () => "the-token", now: NOW });
+    const minutes = await readCloudRun({ fetchImpl, token: async () => "the-token", now: NOW });
     expect(asked).toHaveLength(METRICS.length);
     expect(asked.every(({ url, init }) => url.startsWith(`${MONITORING}/`) && init.redirect === "error" && (init.headers as Record<string, string>).Authorization === "Bearer the-token")).toBe(true);
     expect(minutes).toHaveLength(2);
@@ -160,60 +160,53 @@ describe("Cloud Monitoring's answer", () => {
       return new Response(JSON.stringify({ timeSeries: [], nextPageToken: "more" }), { status: 200 });
     }) as unknown as typeof fetch;
     // Every page empty: the whole read is said to have no figures, after three pages of each metric.
-    await expect(readCloudRun("staging", { fetchImpl, token: async () => "t", now: NOW })).rejects.toBeInstanceOf(NoFigures);
+    await expect(readCloudRun({ fetchImpl, token: async () => "t", now: NOW })).rejects.toBeInstanceOf(NoFigures);
     expect(calls).toBe(3 * METRICS.length);
   });
 
   it("says a 403 is the owner's step, not a failure", async () => {
     const fetchImpl = (async () => new Response("{}", { status: 403 })) as unknown as typeof fetch;
-    await expect(readCloudRun("staging", { fetchImpl, token: async () => "t", now: NOW })).rejects.toBeInstanceOf(LoadRefused);
+    await expect(readCloudRun({ fetchImpl, token: async () => "t", now: NOW })).rejects.toBeInstanceOf(LoadRefused);
   });
 });
 
 describe("the Cloud Run pass", () => {
-  it("stores each environment on its own: one refused, the other read", async () => {
+  it("stores what it read, and says a refusal without a word of the token", async () => {
     const db = await database();
-    const fetchImpl = (async (url: string) => {
-      if (url.includes("cs-project-nyit2x59")) return new Response("{}", { status: 403 });
+    const answers = (async (url: string) => {
       const type = new URL(url).searchParams.get("filter")?.match(/metric.type = "([^"]+)"/)?.[1];
       const key = METRICS.find((one) => one.type === type)?.key;
       return new Response(JSON.stringify({ timeSeries: key ? ANSWER[key] : [] }), { status: 200 });
     }) as typeof fetch;
+    const reads = async () => (await db.query<{ env: string; ok: boolean; refused: boolean }>("select env, ok, refused from console.api_load_reads where source = 'cloud-run'")).rows;
     const lines: string[] = [];
-    await cloudRunPass(db, { fetchImpl, token: async () => "t", now: NOW, log: (line) => lines.push(line) });
-    const { rows: reads } = await db.query<{ env: string; ok: boolean; refused: boolean }>("select env, ok, refused from console.api_load_reads where source = 'cloud-run' order by env");
-    expect(reads).toEqual([
-      { env: "production", ok: false, refused: true },
-      { env: "staging", ok: true, refused: false },
-    ]);
-    const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.api_load_minutes where env = 'staging'");
+    const log = (line: string) => lines.push(line);
+    await cloudRunPass(db, { fetchImpl: answers, token: async () => "t", now: NOW, log });
+    expect(await reads()).toEqual([{ env: "production", ok: true, refused: false }]);
+    const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.api_load_minutes where env = 'production'");
     expect(Number(rows[0]?.n)).toBe(2);
-    expect(lines.join("\n")).toContain('"env":"production"');
+    expect(lines).toEqual([]);
+    await cloudRunPass(db, { fetchImpl: (async () => new Response("{}", { status: 403 })) as unknown as typeof fetch, token: async () => "t", now: NOW, log });
+    expect(await reads()).toEqual([{ env: "production", ok: false, refused: true }]);
+    expect(lines).toHaveLength(1);
     expect(lines.join("\n")).not.toContain("Bearer");
   });
 
-  it("calls an empty answer from an environment never heard from the owner's step, and one after figures a quiet span", async () => {
+  it("calls an empty answer the owner's step until figures have come once, and a quiet span after that", async () => {
     const db = await database();
     const empty = (async () => new Response(JSON.stringify({}), { status: 200 })) as unknown as typeof fetch;
+    const reads = async () => (await db.query<{ ok: boolean; refused: boolean }>("select ok, refused from console.api_load_reads where source = 'cloud-run'")).rows;
     await cloudRunPass(db, { fetchImpl: empty, token: async () => "t", now: NOW });
-    const reads = async () => (await db.query<{ env: string; ok: boolean; refused: boolean }>("select env, ok, refused from console.api_load_reads where source = 'cloud-run' order by env")).rows;
-    expect(await reads()).toEqual([
-      { env: "production", ok: false, refused: true },
-      { env: "staging", ok: false, refused: true },
-    ]);
-    // Staging once sent figures; its next empty answer is staging asleep, not a step left undone.
-    await storeLoadMinutes(db, "staging", [minute(new Date("2026-12-13T10:00:00Z"))]);
+    expect(await reads()).toEqual([{ ok: false, refused: true }]);
+    await storeLoadMinutes(db, [minute(new Date("2026-12-13T10:00:00Z"))]);
     await cloudRunPass(db, { fetchImpl: empty, token: async () => "t", now: NOW });
-    expect(await reads()).toEqual([
-      { env: "production", ok: false, refused: true },
-      { env: "staging", ok: true, refused: false },
-    ]);
+    expect(await reads()).toEqual([{ ok: true, refused: false }]);
   });
 
   it("never throws when the machine has no Google identity", async () => {
     const db = await database();
     await cloudRunPass(db, { token: async () => Promise.reject(new Error("The metadata server answered HTTP 404 for a token.")), now: NOW });
-    const { rows } = await db.query<{ ok: boolean; refused: boolean; reason: string }>("select ok, refused, reason from console.api_load_reads where env = 'staging'");
+    const { rows } = await db.query<{ ok: boolean; refused: boolean; reason: string }>("select ok, refused, reason from console.api_load_reads where env = 'production'");
     expect(rows[0]).toEqual({ ok: false, refused: false, reason: "The metadata server answered HTTP 404 for a token." });
   });
 });
@@ -234,12 +227,12 @@ describe("storage", () => {
   it("replaces a minute read again, and rolls the hour up from all its minutes, keeping its members' count", async () => {
     const db = await database();
     const hour = new Date("2026-12-13T14:00:00Z");
-    await storeActiveMembers(db, "staging", [{ at: hour, members: 4 }]);
-    await storeLoadMinutes(db, "staging", [minute(new Date("2026-12-13T14:10:00Z")), minute(new Date("2026-12-13T14:11:00Z"), { cpuP95: 0.9, requests: [30, 0, 0, 1], latencyP95Ms: 600 })]);
+    await storeActiveMembers(db, [{ at: hour, members: 4 }]);
+    await storeLoadMinutes(db, [minute(new Date("2026-12-13T14:10:00Z")), minute(new Date("2026-12-13T14:11:00Z"), { cpuP95: 0.9, requests: [30, 0, 0, 1], latencyP95Ms: 600 })]);
     // Read again once complete: the minute is replaced, not added.
-    await storeLoadMinutes(db, "staging", [minute(new Date("2026-12-13T14:10:00Z"), { requests: [20, 0, 0, 0], latencyP95Ms: 300, coldStarts: 1 })]);
+    await storeLoadMinutes(db, [minute(new Date("2026-12-13T14:10:00Z"), { requests: [20, 0, 0, 0], latencyP95Ms: 300, coldStarts: 1 })]);
     const { rows } = await db.query<Record<string, unknown>>(
-      "select minutes, cpu_p95_peak, instances_peak, requests_2xx, requests_5xx, latency_p95_ms, latency_p95_peak, cold_starts, active_members from console.api_load_hours where env = 'staging'",
+      "select minutes, cpu_p95_peak, instances_peak, requests_2xx, requests_5xx, latency_p95_ms, latency_p95_peak, cold_starts, active_members from console.api_load_hours where env = 'production'",
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ minutes: 2, cpu_p95_peak: 0.9, instances_peak: 1, latency_p95_peak: 600, cold_starts: 1, active_members: 4 });
@@ -252,8 +245,8 @@ describe("storage", () => {
   it("prunes minutes past 8 days and hours past 90", async () => {
     const db = await database();
     const now = new Date("2026-12-13T15:00:00Z");
-    await storeLoadMinutes(db, "staging", [minute(new Date("2026-12-01T10:00:00Z")), minute(new Date("2026-12-13T10:00:00Z"))]);
-    await storeActiveMembers(db, "staging", [{ at: new Date("2026-08-01T10:00:00Z"), members: 1 }]);
+    await storeLoadMinutes(db, [minute(new Date("2026-12-01T10:00:00Z")), minute(new Date("2026-12-13T10:00:00Z"))]);
+    await storeActiveMembers(db, [{ at: new Date("2026-08-01T10:00:00Z"), members: 1 }]);
     expect(await pruneApiLoad(db, now)).toBe(2);
     const { rows } = await db.query<{ n: string | number }>("select (select count(*) from console.api_load_minutes) + (select count(*) from console.api_load_hours) as n");
     // One minute and two hours (the old minute's hour and today's) are left.
@@ -264,43 +257,41 @@ describe("storage", () => {
 describe("the page's read", () => {
   it("steps a day by ten minutes and a week by hours, with the hours for the verdict and each source's last read", async () => {
     const db = await database();
-    await storeLoadMinutes(db, "staging", [
+    await storeLoadMinutes(db, [
       minute(new Date("2026-12-13T14:01:00Z")),
       minute(new Date("2026-12-13T14:05:00Z"), { cpuP95: 0.8, instances: 2 }),
       minute(new Date("2026-12-13T14:12:00Z"), { requests: [5, 0, 0, 2] }),
     ]);
-    await storeActiveMembers(db, "staging", [{ at: new Date("2026-12-13T14:00:00Z"), members: 3 }]);
+    await storeActiveMembers(db, [{ at: new Date("2026-12-13T14:00:00Z"), members: 3 }]);
     const since = new Date("2026-12-12T16:00:00Z");
-    const day = await readApiLoad(db, "staging", "24h", since);
+    const day = await readApiLoad(db, "24h", since);
     expect(day.steps.map((step) => step.at.toISOString())).toEqual(["2026-12-13T14:00:00.000Z", "2026-12-13T14:10:00.000Z"]);
     expect(day.steps[0]).toMatchObject({ requests: 20, cpuP95: 0.8, instances: 2 });
     expect(day.steps[1]).toMatchObject({ requests: 7, failed: 2 });
     expect(day.hours).toEqual([expect.objectContaining({ requests: 27, cpuPeak: 0.8, activeMembers: 3 })]);
-    const week = await readApiLoad(db, "staging", "7d", since);
+    const week = await readApiLoad(db, "7d", since);
     expect(week.steps).toEqual([expect.objectContaining({ requests: 27, activeMembers: 3 })]);
     // A day's ten-minute steps carry their hour's members for the tooltip.
     expect(day.steps.map((step) => step.activeMembers)).toEqual([3, 3]);
-    // Production has nothing; staging's rows are not its.
-    expect((await readApiLoad(db, "production", "24h", since)).steps).toEqual([]);
   });
 });
 
 describe("an hour with members counted but no Cloud Run figures", () => {
   it("is no step and no hour of the week: the page says there are no figures instead of drawing zeros", async () => {
     const db = await database();
-    await storeActiveMembers(db, "production", [{ at: new Date("2026-12-13T14:00:00Z"), members: 9 }]);
-    const week = await readApiLoad(db, "production", "7d", new Date("2026-12-06T16:00:00Z"));
+    await storeActiveMembers(db, [{ at: new Date("2026-12-13T14:00:00Z"), members: 9 }]);
+    const week = await readApiLoad(db, "7d", new Date("2026-12-06T16:00:00Z"));
     expect(week.steps).toEqual([]);
     expect(week.hours).toEqual([]);
   });
 });
 
 describe("members active", () => {
-  it("counts people per hour in one environment, the landing site's visitors left out, and never reads an id", () => {
+  it("counts people per hour in production, the landing site's visitors left out, and never reads an id", () => {
     const hogql = membersHogql();
     expect(hogql).toContain("count(distinct person_id) as members");
     expect(hogql).toContain("properties.environment = {env}");
-    expect(hogql).toContain("'frapp.live', 'www.frapp.live', 'staging.frapp.live'");
+    expect(hogql).toContain("'frapp.live', 'www.frapp.live'");
     expect(hogql).not.toMatch(/select[^,]*person_id\s*,/);
   });
 
@@ -311,7 +302,7 @@ describe("members active", () => {
       if (url.endsWith("/api/projects/")) return new Response(JSON.stringify({ results: [{ id: 569878, name: "Frapp production" }] }), { status: 200 });
       return new Response(JSON.stringify({ results: [["2026-12-13 14:00:00", 3], ["2026-12-13T15:00:00Z", "5"]] }), { status: 200 });
     }) as typeof fetch;
-    const hours = await readActiveMembers("production", { key: "phx_key", host: "us.posthog.com" }, fetchImpl);
+    const hours = await readActiveMembers({ key: "phx_key", host: "us.posthog.com" }, fetchImpl);
     expect(hours).toEqual([
       { at: new Date("2026-12-13T14:00:00Z"), members: 3 },
       { at: new Date("2026-12-13T15:00:00Z"), members: 5 },
@@ -323,7 +314,7 @@ describe("members active", () => {
   it("says PostHog needs connecting when no key is kept", async () => {
     const db = await database();
     await membersPass(db, null, { now: NOW });
-    const { rows } = await db.query<{ refused: boolean; reason: string }>("select refused, reason from console.api_load_reads where source = 'members' and env = 'staging'");
+    const { rows } = await db.query<{ refused: boolean; reason: string }>("select refused, reason from console.api_load_reads where source = 'members' and env = 'production'");
     expect(rows[0]).toEqual({ refused: true, reason: "PostHog is not connected: connect it on Health." });
   });
 });

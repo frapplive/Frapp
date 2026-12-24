@@ -17,11 +17,11 @@
 import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { MEMBER_WAIT_WORD, SPEED_MEANS, SPEED_WORD } from "../facts.js";
-import { keyMissing, keyNotStored, MEMBER_PROJECTS, MEMBER_SOURCES, type MemberSource, type SpeedRead } from "../speed.js";
+import { ENV, keyMissing, keyNotStored, MEMBER_PROJECTS, MEMBER_SOURCES, type MemberSource, type SpeedRead } from "../speed.js";
 import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
 import type { OpenRow } from "../opens.js";
-import { speedHref, SPEED_ENVS, SPEED_RANGES, SPEED_SOURCES, type ApiLoadView, type ApiRecordView, type LoadChart, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedRange, type SpeedSource } from "../../web/routes.js";
+import { speedHref, SPEED_RANGES, SPEED_SOURCES, type ApiLoadView, type ApiRecordView, type LoadChart, type SpeedBar, type SpeedBars, type SpeedData, type SpeedRange, type SpeedSource } from "../../web/routes.js";
 import { rangeStart, readApiRecord, type ApiRecord } from "../api-speed.js";
 import { CLOUD_RUN_SETUP_ISSUE, DAY_STEP_MINUTES, readApiLoad, type ApiLoad, type LoadHour, type LoadSource } from "../api-load.js";
 import { SENTRY_ORG } from "../sentry.js";
@@ -34,12 +34,12 @@ export const BAD_MS = 1_000;
 export const BARS_MOST = 12;
 /**
  * The line's floor: a window or bucket with fewer calls is not drawn. With one or two calls a window, one cold start
- * (838 ms on staging's `/`) was the whole point and the line swung 0 to 800 ms; at 10, one call is a tenth of a point.
+ * (838 ms on the web app's `/`) was the whole point and the line swung 0 to 800 ms; at 10, one call is a tenth of a point.
  */
 export const LINE_FLOOR = 10;
 /**
  * The line's buckets, smallest first: the first at which at least half the last 24 hours' buckets reach the floor is
- * drawn, so production keeps five-minute points and thin staging traffic is summed into hours.
+ * drawn, so busy traffic keeps five-minute points and thin traffic is summed into hours.
  */
 export const LINE_BUCKETS = [
   { minutes: 5, every: "every 5 minutes", unit: "5-minute windows" },
@@ -47,11 +47,10 @@ export const LINE_BUCKETS = [
   { minutes: 60, every: "hourly", unit: "hours" },
   { minutes: 180, every: "every 3 hours", unit: "3-hour spans" },
 ] as const;
-/** A kind of member wait with fewer than this many timed in 24 hours is shown over 7 days instead (staging). */
+/** A kind of member wait with fewer than this many timed in 24 hours is shown over 7 days instead. */
 export const MEMBERS_FLOOR = 20;
 
 const SOURCE_WORD: Record<SpeedSource, string> = { console: "Console pages", api: "API", web: "Web" };
-const ENV_WORD: Record<SpeedEnv, string> = { staging: "Staging", production: "Production" };
 
 const ms = (value: number) => `${count(value < 10 ? Math.round(value * 10) / 10 : Math.round(value))} ms`;
 const TIME = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "2-digit" });
@@ -86,11 +85,10 @@ const twoBar = (key: string, label: string, median: number, slowest: number | nu
 
 const LEGEND: readonly [string, string] = [SPEED_WORD.median, SPEED_WORD.slowest];
 
-/** The switches: every source, and for the app's sources, each environment, each keeping the span read (the API's alone has one). */
-function switches(source: SpeedSource, env: SpeedEnv, range: SpeedRange = "24h"): Pick<SpeedData, "sources" | "envs" | "goalMs" | "goal"> {
+/** The switch: every source, each keeping the span read (the API's alone has one). */
+function switches(source: SpeedSource, range: SpeedRange = "24h"): Pick<SpeedData, "sources" | "goalMs" | "goal"> {
   return {
-    sources: SPEED_SOURCES.map((one) => ({ label: SOURCE_WORD[one], href: speedHref(one, env, range), on: one === source })),
-    envs: source === "console" ? null : SPEED_ENVS.map((one) => ({ label: ENV_WORD[one], href: speedHref(source, one, range), on: one === env })),
+    sources: SPEED_SOURCES.map((one) => ({ label: SOURCE_WORD[one], href: speedHref(one, range), on: one === source })),
     goalMs: GOAL_MS,
     goal: `Goal ${ms(GOAL_MS)}`,
   };
@@ -120,7 +118,7 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>, opens: readonly 
     ...(read.pool ? [{ label: "Wait for a database connection", value: `${ms(read.pool.medianMs)} median · ${ms(read.pool.p95Ms)} slowest 5%` }] : []),
   ];
   return {
-    ...switches("console", "staging"),
+    ...switches("console"),
     stats,
     members: null,
     routes: {
@@ -163,10 +161,10 @@ const percent = (part: number, whole: number) => {
 const perCall = (value: number) => (value < 10 ? (Math.round(value * 10) / 10).toFixed(1) : count(Math.round(value)));
 const callsOf = (calls: readonly number[]) => calls.reduce((sum, one) => sum + one, 0);
 
-/** A route's sample requests in Sentry's trace explorer, for the same environment and span. Not for the routes the recorder could not name. */
-export function sentryTracesHref(route: string, env: SpeedEnv, range: SpeedRange): string | null {
+/** A route's sample requests in Sentry's trace explorer, for the same span. Not for the routes the recorder could not name. */
+export function sentryTracesHref(route: string, range: SpeedRange): string | null {
   if (route.endsWith("(unmatched)") || route === "(other)") return null;
-  const query = new URLSearchParams({ query: `transaction:"${route}"`, environment: env, statsPeriod: range === "7d" ? "7d" : "24h" });
+  const query = new URLSearchParams({ query: `transaction:"${route}"`, environment: ENV, statsPeriod: range === "7d" ? "7d" : "24h" });
   return `https://${SENTRY_ORG}.sentry.io/explore/traces/?${query}`;
 }
 
@@ -174,7 +172,7 @@ export function sentryTracesHref(route: string, env: SpeedEnv, range: SpeedRange
  * The API's own record as Speed › API draws it (#7512): the totals, where each of the busiest routes' time went, the
  * routes by their share of the API's time, and who called. Every word is written here.
  */
-export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange, now: Date): ApiRecordView {
+export function recordedView(record: ApiRecord, range: SpeedRange, now: Date): ApiRecordView {
   const span = RANGE_SPAN[range];
   const all = record.all;
   const last = record.lastAt ? (dayIn(record.lastAt) === dayIn(now) ? TIME : DAY_TIME).format(record.lastAt) : "Never";
@@ -207,7 +205,7 @@ export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange
     return {
       key: row.route,
       route: row.route,
-      href: sentryTracesHref(row.route, env, range),
+      href: sentryTracesHref(row.route, range),
       cells: [
         count(calls),
         percent(row.totalMs, all.ms),
@@ -231,7 +229,7 @@ export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange
   return {
     title: `Every request, counted by the API, ${span}`,
     note: SPEED_MEANS.recorded,
-    ranges: SPEED_RANGES.map((one) => ({ label: RANGE_WORD[one], href: speedHref("api", env, one), on: one === range })),
+    ranges: SPEED_RANGES.map((one) => ({ label: RANGE_WORD[one], href: speedHref("api", one), on: one === range })),
     stats,
     empty: record.lastAt
       ? all.calls
@@ -310,7 +308,7 @@ function loadNeeds(load: ApiLoad, posthogConnect: readonly LineAction[]): ApiLoa
 }
 
 /** Load beside speed as Speed › API draws it (#7513). Every word is written here. */
-export function loadView(load: ApiLoad, env: SpeedEnv, range: SpeedRange, posthogConnect: readonly LineAction[] = []): ApiLoadView {
+export function loadView(load: ApiLoad, range: SpeedRange, posthogConnect: readonly LineAction[] = []): ApiLoadView {
   const span = RANGE_SPAN[range];
   const stepMinutes = range === "24h" ? DAY_STEP_MINUTES : 60;
   const labels = windowLabels(load.steps.map((step) => step.at));
@@ -436,14 +434,13 @@ export function memberBars(rows: readonly MemberRow[]): SpeedBar[] {
 }
 
 /**
- * Speed for the app's API or web in one environment: two queries, both on the collector's tables. `connect` is the
+ * Speed for the app's API or web: two queries, both on the collector's tables. `connect` is the
  * owner's press for a source whose key is missing ("Connect Vercel", #7401); nothing for anyone else. A source that
  * read before its key went missing still has its last 24-hour figures, so it says it is not reading above them.
  */
 export async function appSpeed(
   db: Db,
   source: Exclude<SpeedSource, "console">,
-  env: SpeedEnv,
   reads: readonly SpeedRead[],
   now: Date,
   connect: (source: Exclude<SpeedSource, "console">) => readonly LineAction[] = () => [],
@@ -457,21 +454,21 @@ export async function appSpeed(
       "(select 'r' as kind, source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source = $1 and env = $2 and range = '24h' and p50_ms is not null order by p50_ms desc, route limit $3) " +
         "union all " +
         "(select 'm', source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source = any($4::text[]) and env = $2 and range in ('24h', '7d') and p50_ms is not null)",
-      [source, env, BARS_MOST, MEMBER_SOURCES],
+      [source, ENV, BARS_MOST, MEMBER_SOURCES],
     ),
     db.query<{ at: Date | string; calls: number | string; ms: number | string }>(
       "select at, sum(calls) as calls, sum(calls::float8 * p50_ms) / sum(calls) as ms from console.speed_windows where source = $1 and env = $2 and at >= $3 and p50_ms is not null and calls > 0 group by at order by at",
-      [source, env, new Date(now.getTime() - 86_400_000)],
+      [source, ENV, new Date(now.getTime() - 86_400_000)],
     ),
-    source === "api" ? readApiRecord(db, env, range, now) : null,
-    source === "api" ? readApiLoad(db, env, range, rangeStart(range, now)) : null,
+    source === "api" ? readApiRecord(db, range, now) : null,
+    source === "api" ? readApiLoad(db, range, rangeStart(range, now)) : null,
   ]);
   // A union keeps no order, so the slowest-first order is put back here.
   const routes = { rows: summaries.rows.filter((row) => row.kind === "r").sort((a, b) => b.p50_ms - a.p50_ms || a.route.localeCompare(b.route)) };
   const members = { rows: summaries.rows.filter((row) => row.kind === "m") };
-  const read = reads.find((one) => one.source === source && one.env === env);
+  const read = reads.find((one) => one.source === source);
   const missing = Boolean(read && !read.ok && keyMissing(read.reason));
-  const memberRead = reads.find((one) => one.source === "members" && one.env === env);
+  const memberRead = reads.find((one) => one.source === "members");
   const waits = memberBars(members.rows);
   const line = lineOf(
     windows.rows.map((row) => ({ at: new Date(row.at), calls: Number(row.calls), ms: Number(row.ms) })),
@@ -488,10 +485,10 @@ export async function appSpeed(
     }),
   };
   return {
-    ...switches(source, env, range),
+    ...switches(source, range),
     stats: [],
     members: {
-      title: `What members wait for in ${ENV_WORD[env]}, last 24 hours`,
+      title: "What members wait for, last 24 hours",
       note: `${SPEED_MEANS.members} ${SPEED_MEANS.median} ${SPEED_MEANS.slowest}`,
       legend: LEGEND,
       bars: waits,
@@ -504,7 +501,7 @@ export async function appSpeed(
     },
     routes: routesBars,
     line: {
-      title: `${SOURCE_WORD[source]} ${serverWord} median, ${line.bucket.every}, ${line.bucket.unit} with ${LINE_FLOOR}+ calls, ${ENV_WORD[env]}, last 24 hours`,
+      title: `${SOURCE_WORD[source]} ${serverWord} median, ${line.bucket.every}, ${line.bucket.unit} with ${LINE_FLOOR}+ calls, last 24 hours`,
       points: pointsOf(line.points),
       note:
         line.points.length > 1
@@ -518,7 +515,7 @@ export async function appSpeed(
     empty: routes.rows.length ? (missing ? `${whyEmpty(read)} These are the last figures read.` : null) : whyEmpty(read),
     emptyAction: missing ? (connect(source)[0] ?? null) : null,
     opens: null,
-    recorded: record ? recordedView(record, env, range, now) : null,
-    load: load ? loadView(load, env, range, posthogConnect) : null,
+    recorded: record ? recordedView(record, range, now) : null,
+    load: load ? loadView(load, range, posthogConnect) : null,
   };
 }

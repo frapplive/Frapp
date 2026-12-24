@@ -23,7 +23,7 @@ import {
   storeWindow,
   topRoutes,
   vercelAnswer,
-  WEB_HOSTS,
+  WEB_HOST,
   type RouteSpeed,
 } from "./speed.js";
 import { loadVercelToken } from "./secrets.js";
@@ -82,18 +82,18 @@ describe("reading Sentry", () => {
     const rows = sentryRows({ data: [{ transaction: `${long}a`, "count()": 5 }, { transaction: `${long}b`, "count()": 3 }, { transaction: " GET /a ", "count()": 2 }, { transaction: "GET /a", "count()": 1 }] });
     expect(rows.map((row) => [row.route.length, row.calls])).toEqual([[200, 5], [6, 2]]);
     const db = await database();
-    await storeWindow(db, "api", "staging", lastWindow(NOW), rows.map((row) => ({ ...row, failed: 0 })));
-    await storeSummary(db, "api", "staging", "1h", rows.map((row) => ({ ...row, failed: 0 })), NOW);
+    await storeWindow(db, "api", lastWindow(NOW), rows.map((row) => ({ ...row, failed: 0 })));
+    await storeSummary(db, "api", "1h", rows.map((row) => ({ ...row, failed: 0 })), NOW);
   });
 
-  it("asks the API project's transactions for one environment and range, and counts 5xx from a second read", async () => {
+  it("asks the API project's transactions in production for one range, and counts 5xx from a second read", async () => {
     const { fetchImpl, asked } = provider(sentryAnswers);
-    const rows = await readSentry("tok", "staging", { range: "24h" }, fetchImpl);
+    const rows = await readSentry("tok", { range: "24h" }, fetchImpl);
     expect(asked).toHaveLength(2);
     const [timed, broken] = asked.map((one) => one.url);
     expect(timed?.origin + (timed?.pathname ?? "")).toBe("https://sentry.io/api/0/organizations/frapp-live/events/");
     expect(timed?.searchParams.get("dataset")).toBe("spans");
-    expect(timed?.searchParams.get("environment")).toBe("staging");
+    expect(timed?.searchParams.get("environment")).toBe("production");
     expect(timed?.searchParams.get("statsPeriod")).toBe("24h");
     expect(timed?.searchParams.getAll("field")).toEqual(["transaction", "count()", "p50(span.duration)", "p95(span.duration)"]);
     expect(broken?.searchParams.get("query")).toBe("is_transaction:true span.status_code:5*");
@@ -108,7 +108,7 @@ describe("reading Sentry", () => {
   it("reads a window by its start and end", async () => {
     const { fetchImpl, asked } = provider(sentryAnswers);
     const start = lastWindow(NOW);
-    await readSentry("tok", "production", { start, end: new Date(start.getTime() + 300_000) }, fetchImpl);
+    await readSentry("tok", { start, end: new Date(start.getTime() + 300_000) }, fetchImpl);
     expect(asked[0]?.url.searchParams.get("start")).toBe("2026-12-06T22:45:00.000Z");
     expect(asked[0]?.url.searchParams.get("end")).toBe("2026-12-06T22:50:00.000Z");
     expect(asked[0]?.url.searchParams.has("statsPeriod")).toBe(false);
@@ -127,31 +127,31 @@ describe("reading Vercel", () => {
     const answers = (refuse: boolean) => (url: URL, body: Record<string, unknown> | null) =>
       (body?.groupBy as string[] | undefined)?.includes("function_start_type") ? (refuse ? json("{}", 400) : json(JSON.stringify(cold))) : vercelAnswers(url, body);
     const read = provider(answers(false));
-    const { summary } = await readVercel("tok", "staging", "24h", NOW, read.fetchImpl);
+    const { summary } = await readVercel("tok", "24h", NOW, read.fetchImpl);
     expect(read.asked).toHaveLength(4);
     expect(summary.find((row) => row.route === "/")?.cold).toBe(6);
     // A route the answer leaves out is unknown, never 0%.
     expect(summary.find((row) => row.route === "/events")?.cold).toBeNull();
-    const refused = await readVercel("tok", "staging", "24h", NOW, provider(answers(true)).fetchImpl);
+    const refused = await readVercel("tok", "24h", NOW, provider(answers(true)).fetchImpl);
     expect(refused.summary.find((row) => row.route === "/")).toMatchObject({ calls: 9, p50Ms: 41 });
     expect(refused.summary.find((row) => row.route === "/")?.cold).toBeUndefined();
     // Only the 24 hours ask.
     const hour = provider(answers(false));
-    await readVercel("tok", "staging", "1h", NOW, hour.fetchImpl);
+    await readVercel("tok", "1h", NOW, hour.fetchImpl);
     expect(hour.asked).toHaveLength(3);
   });
 
   it("filters by the environment's hostname and merges calls, 5xx, p50 and p95 by route and bucket", async () => {
     const { fetchImpl, asked } = provider(vercelAnswers);
-    const { summary, buckets } = await readVercel("tok", "staging", "1h", NOW, fetchImpl);
+    const { summary, buckets } = await readVercel("tok", "1h", NOW, fetchImpl);
     expect(asked).toHaveLength(3);
     const first = JSON.parse(String(asked[0]?.init.body)) as Record<string, unknown>;
     expect(asked[0]?.url.toString()).toBe("https://api.vercel.com/v2/observability/query?teamId=team_j9XLIANou5EpvALrr4bM9Nee");
-    expect(first).toMatchObject({ filter: `request_hostname eq '${WEB_HOSTS.staging}'`, groupBy: ["route", "http_status"], granularity: { minutes: 5 }, endTime: "2026-12-06T22:50:00.000Z", startTime: "2026-12-06T21:50:00.000Z" });
+    expect(first).toMatchObject({ filter: `request_hostname eq '${WEB_HOST}'`, groupBy: ["route", "http_status"], granularity: { minutes: 5 }, endTime: "2026-12-06T22:50:00.000Z", startTime: "2026-12-06T21:50:00.000Z" });
     expect(asked.every((one) => one.init.redirect === "error")).toBe(true);
     // The body is the shared one the Connect dialog's test call sends too (connections.ts), byte for byte as before #7401.
     expect(String(asked[0]?.init.body)).toBe(
-      '{"metric":"vercel.function_invocation.count","aggregation":"sum","scope":{"type":"project","ownerId":"team_j9XLIANou5EpvALrr4bM9Nee","projectIds":["prj_xkn32taKrJCgYRZoN6pZRfGfPT9T"]},"filter":"request_hostname eq \'app.staging.frapp.live\'","groupBy":["route","http_status"],"startTime":"2026-12-06T21:50:00.000Z","endTime":"2026-12-06T22:50:00.000Z","granularity":{"minutes":5},"limit":100}',
+      '{"metric":"vercel.function_invocation.count","aggregation":"sum","scope":{"type":"project","ownerId":"team_j9XLIANou5EpvALrr4bM9Nee","projectIds":["prj_xkn32taKrJCgYRZoN6pZRfGfPT9T"]},"filter":"request_hostname eq \'app.frapp.live\'","groupBy":["route","http_status"],"startTime":"2026-12-06T21:50:00.000Z","endTime":"2026-12-06T22:50:00.000Z","granularity":{"minutes":5},"limit":100}',
     );
     expect(summary).toEqual(
       expect.arrayContaining([
@@ -172,7 +172,7 @@ describe("reading what members wait for", () => {
     const { fetchImpl, asked } = provider(() =>
       json(JSON.stringify({ data: [{ "span.op": "ui.load", "count()": 60, "p50(span.duration)": 1_312.6, "p95(span.duration)": 4_600 }, { "span.op": "http.client", "count()": 9, "p50(span.duration)": 1 }, { "span.op": "navigation", "count()": "12", "p50(span.duration)": null }] })),
     );
-    const rows = await readMembers("s-tok", "members-mobile", "staging", "7d", fetchImpl);
+    const rows = await readMembers("s-tok", "members-mobile", "7d", fetchImpl);
     expect(rows).toEqual([
       { route: "ui.load", calls: 60, p50Ms: 1_313, p95Ms: 4_600, failed: 0 },
       { route: "navigation", calls: 12, p50Ms: null, p95Ms: null, failed: 0 },
@@ -182,7 +182,7 @@ describe("reading what members wait for", () => {
     expect(Object.fromEntries([...url.searchParams].filter(([name]) => name !== "field"))).toEqual({
       dataset: "spans",
       project: MEMBER_PROJECTS["members-mobile"].project,
-      environment: "staging",
+      environment: "production",
       query: "is_transaction:true span.op:[ui.load,navigation]",
       sort: "-count()",
       per_page: "2",
@@ -196,8 +196,8 @@ describe("reading what members wait for", () => {
   });
 
   it("refuses an answer that is not a success or has no rows, naming only the status", async () => {
-    await expect(readMembers("s-tok", "members-web", "production", "24h", provider(() => json("{}", 403)).fetchImpl)).rejects.toThrow(/403/);
-    await expect(readMembers("s-tok", "members-web", "production", "24h", provider(() => json("{}")).fetchImpl)).rejects.toThrow("Sentry's answer had no rows.");
+    await expect(readMembers("s-tok", "members-web", "24h", provider(() => json("{}", 403)).fetchImpl)).rejects.toThrow(/403/);
+    await expect(readMembers("s-tok", "members-web", "24h", provider(() => json("{}")).fetchImpl)).rejects.toThrow("Sentry's answer had no rows.");
   });
 });
 
@@ -216,22 +216,21 @@ describe("storing", () => {
 
   it("replaces a range's summary whole, and a window route by route", async () => {
     const db = await database();
-    await storeSummary(db, "api", "staging", "24h", [row("a", 1, 10), row("b", 1, 10)], NOW);
-    await storeSummary(db, "api", "staging", "24h", [row("c", 1, 10)], NOW);
-    await storeSummary(db, "api", "production", "24h", [row("z", 1, 10)], NOW);
-    const { rows: summaries } = await db.query<{ env: string; route: string }>("select env, route from console.speed_summaries order by env, route");
-    expect(summaries).toEqual([{ env: "production", route: "z" }, { env: "staging", route: "c" }]);
+    await storeSummary(db, "api", "24h", [row("a", 1, 10), row("b", 1, 10)], NOW);
+    await storeSummary(db, "api", "24h", [row("c", 1, 10)], NOW);
+    const { rows: summaries } = await db.query<{ env: string; route: string }>("select env, route from console.speed_summaries");
+    expect(summaries).toEqual([{ env: "production", route: "c" }]);
     const at = lastWindow(NOW);
-    await storeWindow(db, "web", "staging", at, [row("/", 3, 100)]);
-    await storeWindow(db, "web", "staging", at, [row("/", 5, 200)]);
+    await storeWindow(db, "web", at, [row("/", 3, 100)]);
+    await storeWindow(db, "web", at, [row("/", 5, 200)]);
     const { rows: windows } = await db.query<{ calls: number; p95_ms: number }>("select calls, p95_ms from console.speed_windows");
     expect(windows).toEqual([{ calls: 5, p95_ms: 200 }]);
   });
 
   it("prunes windows older than 31 days", async () => {
     const db = await database();
-    await storeWindow(db, "api", "staging", new Date(NOW.getTime() - 32 * 86_400_000), [row("old", 1, 1)]);
-    await storeWindow(db, "api", "staging", new Date(NOW.getTime() - 30 * 86_400_000), [row("kept", 1, 1)]);
+    await storeWindow(db, "api", new Date(NOW.getTime() - 32 * 86_400_000), [row("old", 1, 1)]);
+    await storeWindow(db, "api", new Date(NOW.getTime() - 30 * 86_400_000), [row("kept", 1, 1)]);
     expect(await pruneSpeed(db, NOW)).toBe(1);
     const { rows } = await db.query<{ route: string }>("select route from console.speed_windows");
     expect(rows).toEqual([{ route: "kept" }]);
@@ -245,14 +244,11 @@ describe("a pass", () => {
     expect(await speedPass(db, { sentry: null, vercel: null }, { fetchImpl, now: () => NOW })).toBe(true);
     expect(asked).toHaveLength(0);
     const reads = await speedReads(db);
-    expect(reads.map((read) => [read.source, read.env, read.ok, read.reason])).toEqual([
-      ["api", "production", false, "SENTRY_API_TOKEN not stored"],
-      ["api", "staging", false, "SENTRY_API_TOKEN not stored"],
+    expect(reads.map((read) => [read.source, read.ok, read.reason])).toEqual([
+      ["api", false, "SENTRY_API_TOKEN not stored"],
       // What members wait for is read with the API's key, so it names that one.
-      ["members", "production", false, "SENTRY_API_TOKEN not stored"],
-      ["members", "staging", false, "SENTRY_API_TOKEN not stored"],
-      ["web", "production", false, "VERCEL_READ_TOKEN not stored"],
-      ["web", "staging", false, "VERCEL_READ_TOKEN not stored"],
+      ["members", false, "SENTRY_API_TOKEN not stored"],
+      ["web", false, "VERCEL_READ_TOKEN not stored"],
     ]);
     // Nothing changed the second time, so Health is not told again.
     expect(await speedPass(db, { sentry: null, vercel: null }, { fetchImpl, now: () => NOW })).toBe(false);
@@ -270,10 +266,10 @@ describe("a pass", () => {
     const { fetchImpl, asked } = provider(both);
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => NOW });
     expect(new Set(asked.map((one) => one.url.hostname))).toEqual(new Set(["sentry.io", "api.vercel.com"]));
-    // Per environment: Sentry 2 × (3 windows + 4 ranges) and the members' 2 apps × 2 ranges; Vercel 3 × 4 ranges and the 24 hours' cold starts.
-    expect(asked).toHaveLength(2 * (14 + 4 + 12 + 1));
+    // Sentry 2 × (3 windows + 4 ranges) and the members' 2 apps × 2 ranges; Vercel 3 × 4 ranges and the 24 hours' cold starts.
+    expect(asked).toHaveLength(14 + 4 + 12 + 1);
     const { rows: members } = await db.query<{ source: string; range: string; route: string; calls: number; p50_ms: number }>(
-      "select source, range, route, calls, p50_ms from console.speed_summaries where source like 'members-%' and env = 'staging' and range = '24h' order by source, route",
+      "select source, range, route, calls, p50_ms from console.speed_summaries where source like 'members-%' and env = 'production' and range = '24h' order by source, route",
     );
     expect(members.map((row) => [row.source, row.route, row.calls, row.p50_ms])).toEqual([
       ["members-mobile", "navigation", 41, 1_300],
@@ -281,9 +277,9 @@ describe("a pass", () => {
       ["members-web", "navigation", 41, 1_300],
       ["members-web", "pageload", 40, 1_300],
     ]);
-    const { rows: summaries } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_summaries where source = 'api' and env = 'staging' and range = '7d'");
+    const { rows: summaries } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_summaries where source = 'api' and env = 'production' and range = '7d'");
     expect(summaries[0]?.n).toBe(5);
-    const { rows: windows } = await db.query<{ source: string; at: Date }>("select distinct source, at from console.speed_windows where env = 'staging' order by source, at");
+    const { rows: windows } = await db.query<{ source: string; at: Date }>("select distinct source, at from console.speed_windows where env = 'production' order by source, at");
     // The API's last three windows; the web's closed buckets of the last hour, never the open 22:50 one.
     expect(windows.map((one) => [one.source, new Date(one.at).toISOString()])).toEqual([
       ["api", "2026-12-06T22:35:00.000Z"],
@@ -295,14 +291,14 @@ describe("a pass", () => {
     const reads = await speedReads(db);
     expect(reads.every((read) => read.ok && read.reason === null)).toBe(true);
     expect(speedDataLine(reads, NOW)).toContain("[ok]");
-    // Five minutes on, only the last hour is due: Sentry 2 × (3 windows + 1h), Vercel 3 × 1h, per environment; the members' read waits.
+    // Five minutes on, only the last hour is due: Sentry 2 × (3 windows + 1h), Vercel 3 × 1h; the members' read waits.
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 300_000) });
-    expect(asked).toHaveLength(2 * (8 + 3));
+    expect(asked).toHaveLength(8 + 3);
     // An hour on, every range is due again.
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 3_600_000) });
-    expect(asked).toHaveLength(2 * (14 + 4 + 12 + 1));
+    expect(asked).toHaveLength(14 + 4 + 12 + 1);
   });
 
   it("waits out the members' refresh when Sentry timed nothing, instead of asking again every pass", async () => {
@@ -311,39 +307,39 @@ describe("a pass", () => {
     const { fetchImpl, asked } = provider(empty);
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => NOW });
     const members = () => asked.filter((one) => one.url.searchParams.get("query")?.includes("span.op:")).length;
-    expect(members()).toBe(2 * 4);
+    expect(members()).toBe(4);
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 300_000) });
     expect(members()).toBe(0);
     // The row that says so has no times, so the Speed tab draws nothing from it.
-    const { rows } = await db.query<{ route: string; p50_ms: number | null }>("select route, p50_ms from console.speed_summaries where source = 'members-web' and env = 'staging' and range = '24h'");
+    const { rows } = await db.query<{ route: string; p50_ms: number | null }>("select route, p50_ms from console.speed_summaries where source = 'members-web' and env = 'production' and range = '24h'");
     expect(rows).toEqual([{ route: NOTHING_TIMED, p50_ms: null }]);
   });
 
   it("shows a failing members' read on Health's line as Members, not as the API", () => {
     const at = new Date(NOW.getTime() - 60_000);
     const reads = [
-      { source: "api" as const, env: "staging" as const, at, ok: true, reason: null },
-      { source: "web" as const, env: "staging" as const, at, ok: true, reason: null },
-      { source: "members" as const, env: "staging" as const, at, ok: false, reason: "Sentry answered HTTP 403" },
+      { source: "api" as const, at, ok: true, reason: null },
+      { source: "web" as const, at, ok: true, reason: null },
+      { source: "members" as const, at, ok: false, reason: "Sentry answered HTTP 403" },
     ];
     const line = speedDataLine(reads, NOW);
     expect(line).toContain("[bad]");
-    expect(line).toContain("Members (Sentry) failing in staging: Sentry answered HTTP 403");
+    expect(line).toContain("Members (Sentry) failing: Sentry answered HTTP 403");
     expect(line).toContain("API (Sentry) read");
   });
 
   it("stores nothing for a source when a read part way fails, leaving the last whole pass's figures", async () => {
     const db = await database();
-    await storeSummary(db, "api", "staging", "24h", [{ route: "kept", calls: 1, p50Ms: 1, p95Ms: 1, failed: 0 }], new Date(NOW.getTime() - 86_400_000));
+    await storeSummary(db, "api", "24h", [{ route: "kept", calls: 1, p50Ms: 1, p95Ms: 1, failed: 0 }], new Date(NOW.getTime() - 86_400_000));
     let sentryCalls = 0;
     const { fetchImpl } = provider((url) => (++sentryCalls > 8 ? json("{}", 429) : sentryAnswers(url)));
     await speedPass(db, { sentry: "s-tok", vercel: null }, { fetchImpl, now: () => NOW });
-    const { rows } = await db.query<{ route: string }>("select route from console.speed_summaries where env = 'staging'");
+    const { rows } = await db.query<{ route: string }>("select route from console.speed_summaries where env = 'production'");
     expect(rows).toEqual([{ route: "kept" }]);
-    const { rows: windows } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_windows where env = 'staging'");
+    const { rows: windows } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_windows where env = 'production'");
     expect(windows[0]?.n).toBe(0);
-    expect((await speedReads(db)).find((read) => read.source === "api" && read.env === "staging")?.reason).toBe("Sentry's rate limit is used up (HTTP 429).");
+    expect((await speedReads(db)).find((read) => read.source === "api")?.reason).toBe("Sentry's rate limit is used up (HTTP 429).");
   });
 
   it("says a key could not be read, in red, rather than that it is not stored", async () => {
@@ -409,10 +405,8 @@ describe("Health's line", () => {
     const old = new Date(NOW.getTime() - 20 * 60_000);
     const html = speedDataLine(
       [
-        { source: "api", env: "staging", at: old, ok: true, reason: null },
-        { source: "api", env: "production", at: NOW, ok: true, reason: null },
-        { source: "web", env: "staging", at: NOW, ok: true, reason: null },
-        { source: "web", env: "production", at: NOW, ok: true, reason: null },
+        { source: "api", at: old, ok: true, reason: null },
+        { source: "web", at: NOW, ok: true, reason: null },
       ],
       NOW,
     );

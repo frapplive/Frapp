@@ -70,11 +70,9 @@ export interface Deploy {
 
 export interface RepoHealth {
   incidents: Incident[];
-  /** The newest deploy of each, the first of its `…Recent`. */
-  staging: Deploy | null;
+  /** The newest deploy, the first of `productionRecent`. */
   production: Deploy | null;
-  /** The newest `RECENT_DEPLOYS` of each, newest first. */
-  stagingRecent: Deploy[];
+  /** The newest `RECENT_DEPLOYS`, newest first. */
   productionRecent: Deploy[];
   /** Commits on main past production's newest deploy that went out; null when it could not be counted. */
   waiting: number | null;
@@ -138,9 +136,9 @@ export function createGithub({
   }
 
   async function loadHealth(): Promise<RepoHealth> {
-    const recent = async (environment: string): Promise<Deploy[]> => {
+    const recent = async (): Promise<Deploy[]> => {
       const records = await get<{ id: number; sha: string; created_at: string }[]>(
-        `/repos/${REPOSITORY}/deployments?environment=${environment}&per_page=${DEPLOYMENTS_READ}`,
+        `/repos/${REPOSITORY}/deployments?environment=production&per_page=${DEPLOYMENTS_READ}`,
       );
       // Each job that names the environment is a record of its own: a release writes several, and jobs that ship nothing
       // (the nightly backups, Vercel's prune) write more at the commit already out. One row per commit, from its first
@@ -155,15 +153,13 @@ export function createGithub({
         }),
       );
     };
-    const [incidents, stagingRecent, productionRecent, runs] = await Promise.all([
+    const [incidents, productionRecent, runs] = await Promise.all([
       get<ApiIssue[]>(`/repos/${REPOSITORY}/issues?state=open&labels=incident&sort=updated&per_page=100`),
-      recent("staging"),
-      recent("production"),
+      recent(),
       get<{ workflow_runs: { head_sha: string; status: string; conclusion: string | null; updated_at: string }[] }>(
         `/repos/${REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=1`,
       ),
     ]);
-    const staging = stagingRecent[0] ?? null;
     const production = productionRecent[0] ?? null;
     // What production runs is its newest deploy that went out: not one waiting for approval or one that failed.
     const live = productionRecent.find((deploy) => deploy.state === "deployed") ?? null;
@@ -180,9 +176,7 @@ export function createGithub({
       incidents: incidents
         .filter((issue) => !issue.pull_request)
         .map((issue) => ({ number: issue.number, title: issue.title, changedAt: new Date(issue.updated_at) })),
-      staging,
       production,
-      stagingRecent,
       productionRecent,
       waiting,
       checks: run

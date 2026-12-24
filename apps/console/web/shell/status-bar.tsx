@@ -106,7 +106,7 @@ function Panel({ id, accounts, sites, now }: { id: string; accounts: readonly Ac
 }
 
 /**
- * The bar across the top of every page (#7467): each site's state as a dot, prod and staging apart; a small meter per
+ * The bar across the top of every page (#7467): each site's state as a dot; a small meter per
  * Claude account; and a circle with how many agents run, which opens the panel over the page and leaves the page as
  * it is. The same reads as Health › Uptime and Health › Agents, so the two never disagree.
  */
@@ -141,26 +141,16 @@ export function StatusBar() {
     };
   }, [open]);
   const sites = uptime?.rows ?? [];
-  const live = sites.filter((site) => !site.key.endsWith("-staging"));
-  const staging = sites.filter((site) => site.key.endsWith("-staging"));
   const accounts = agents?.accounts ?? [];
   const running = shell ? shell.agents.length + shell.moreAgents : 0;
   const ringSaid = `${running} ${running === 1 ? "agent" : "agents"} running`;
   return (
     <div className="sbb" ref={box}>
       <div className="sbu">
-        {live.length ? (
+        {sites.length ? (
           <span className="sbs" role="group" aria-label="Live sites">
             <span className="mu">Live</span>
-            {live.map((site) => (
-              <SiteDot key={site.key} site={site} />
-            ))}
-          </span>
-        ) : null}
-        {staging.length ? (
-          <span className="sbs" role="group" aria-label="Staging sites">
-            <span className="mu">Staging</span>
-            {staging.map((site) => (
+            {sites.map((site) => (
               <SiteDot key={site.key} site={site} />
             ))}
           </span>

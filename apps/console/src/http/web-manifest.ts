@@ -28,7 +28,7 @@ export const MANIFEST_ICONS = [
   { src: MARK_MASKABLE_PATH, sizes: "512x512", type: "image/png", purpose: "maskable" },
 ] as const;
 
-/** The manifest as JSON. It names no address but the console's own, so it is the same on staging, production and a laptop. */
+/** The manifest as JSON. It names no address but the console's own, so it is the same on production and a laptop. */
 export function webManifest(): string {
   return JSON.stringify({
     id: "/",

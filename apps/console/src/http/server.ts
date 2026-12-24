@@ -49,7 +49,7 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRange, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedRange, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, egressLine, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { egressDays, type EgressMeter } from "../db-egress.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
@@ -99,9 +99,9 @@ import { MANIFEST_PATH, MARK_512_PATH, MARK_MASKABLE_PATH, webManifest } from ".
 import { createOpens, parseOpens, type Opens } from "../opens.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
-import { BadReport, INGEST_API_SPEED, MAX_REPORT_BYTES, parseReport, RUNTIME_ACCOUNTS, storeReport } from "../api-speed.js";
+import { BadReport, INGEST_API_SPEED, MAX_REPORT_BYTES, parseReport, RUNTIME_ACCOUNT, storeReport } from "../api-speed.js";
 import { googleIdentity, type IdentityCheck } from "../google-identity.js";
-import { GRANT_ISSUE, uptimeView } from "../uptime.js";
+import { uptimeView } from "../uptime.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -639,9 +639,9 @@ export function createApp(options: AppOptions) {
   }
 
   /**
-   * The API's speed report (#7512, api-speed.ts): let in by a Google identity token for the API's own runtime account in
-   * the environment the report names, under the same bounds as a hook's body (`signedDelivery`): a stated length over the
-   * cap, no read, and only a few read at one moment. The log names the environment and the counts, never the token.
+   * The API's speed report (#7512, api-speed.ts): let in by a Google identity token for the API's own runtime account,
+   * under the same bounds as a hook's body (`signedDelivery`): a stated length over the
+   * cap, no read, and only a few read at one moment. The log names the counts, never the token.
    */
   let reportsBeingRead = 0;
   async function ingestApiSpeed(request: IncomingMessage, response: ServerResponse) {
@@ -656,9 +656,8 @@ export function createApp(options: AppOptions) {
       log(JSON.stringify({ event: "api_speed_refused", reason: checked.refused }));
       return plain(401, { Connection: "close" });
     }
-    // Only the API's runtime accounts get as far as a read slot and the body; which environment it may write is checked
-    // once the report names one.
-    if (!Object.values(RUNTIME_ACCOUNTS).includes(checked.identity.email)) {
+    // Only the API's runtime account gets as far as a read slot and the body.
+    if (checked.identity.email !== RUNTIME_ACCOUNT) {
       log(JSON.stringify({ event: "api_speed_refused", reason: "another account" }));
       return plain(403, { Connection: "close" });
     }
@@ -678,13 +677,8 @@ export function createApp(options: AppOptions) {
       log(JSON.stringify({ event: "api_speed_refused", reason }));
       return plain(400);
     }
-    // The account must be the one that runs the API in the environment the report names: staging cannot write production's.
-    if (checked.identity.email !== RUNTIME_ACCOUNTS[report.env]) {
-      log(JSON.stringify({ event: "api_speed_refused", reason: "another account", env: report.env }));
-      return plain(403);
-    }
     const { added, repeated } = await storeReport(db, report);
-    log(JSON.stringify({ event: "api_speed_report", env: report.env, revision: report.revision.slice(0, 100), added, repeated, skipped: report.skipped }));
+    log(JSON.stringify({ event: "api_speed_report", revision: report.revision.slice(0, 100), added, repeated, skipped: report.skipped }));
     return plain(204);
   }
 
@@ -936,7 +930,7 @@ export function createApp(options: AppOptions) {
     if (path === HEALTH_READ.url) return keptJson(request, response, HEALTH_READ, String(person.owner), () => overviewData(session), by(HEALTH_READ));
     // Access (#7600): each reader may grant only some gaps, so the answer is kept per person.
     if (path === ACCESS_READ.url) return keptJson(request, response, ACCESS_READ, `${person.githubId}:${person.owner}`, async () => accessData(await openGaps(db), person, now()), by(ACCESS_READ));
-    if (path === UPTIME_READ.url) return keptJson(request, response, UPTIME_READ, "anyone", async () => uptimeData(await uptimeView(db, now()), now(), GRANT_ISSUE), by(UPTIME_READ));
+    if (path === UPTIME_READ.url) return keptJson(request, response, UPTIME_READ, "anyone", async () => uptimeData(await uptimeView(db, now()), now()), by(UPTIME_READ));
     if (path === AGENTS_READ.url) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
       return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
@@ -956,13 +950,12 @@ export function createApp(options: AppOptions) {
     if (path === `${SPEED_PATH}.json`) {
       const read = speedRead(url.searchParams);
       const source = speedSource(url.searchParams.get("source"));
-      const env = speedEnv(url.searchParams.get("env"));
       // The console's own pages are read from memory; the app's from the collector's tables, with why a source has none.
       // The owner's answer carries "Connect Vercel" when its key is not stored, so it is kept apart from everyone else's.
       return keptJson(request, response, read, String(person.owner), async () =>
         source === "console"
           ? consoleSpeed(timings.read(), opens.read())
-          : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner), speedRange(url.searchParams.get("range")), connectAction("posthog", person.owner)), by(read));
+          : appSpeed(db, source, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner), speedRange(url.searchParams.get("range")), connectAction("posthog", person.owner)), by(read));
     }
     if (path === `${ERRORS_PATH}.json`) {
       const read = errorsRead(url.searchParams);

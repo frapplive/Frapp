@@ -104,7 +104,7 @@ export function speedDataLine(reads: readonly SpeedRead[], now: Date, connect: (
     if (failing) {
       worse("bad");
       if (keyMissing(failing.reason)) press(source);
-      return `${SPEED_SOURCE[source]} failing in ${failing.env}: ${failing.reason ?? ""}`;
+      return `${SPEED_SOURCE[source]} failing: ${failing.reason ?? ""}`;
     }
     if (missing) {
       worse("idle");

@@ -81,7 +81,7 @@ export async function loadSecrets({
  * Optional values from Secret Manager: all of them, or null when any one is
  * not stored, so half a setup never half works. Any other failure (Secret
  * Manager down, access refused) throws. Shared by the GitHub App's three,
- * the manager's key, the Vercel token and staging's read string.
+ * the manager's key and the Vercel token.
  */
 async function loadOptional<const N extends readonly string[]>(
   projectId: string,

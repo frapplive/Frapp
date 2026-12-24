@@ -11,7 +11,7 @@ import {
   pruneApiSpeed,
   quantileOf,
   readApiRecord,
-  RUNTIME_ACCOUNTS,
+  RUNTIME_ACCOUNT,
   speedBucket,
   storeReport,
   SPEED_BUCKETS,
@@ -58,7 +58,7 @@ function route(name: string, times: number[], extra: Partial<Record<string, unkn
   };
 }
 
-function report(minutes: unknown[], env = "staging", instance = "0a1b2c3d") {
+function report(minutes: unknown[], env = "production", instance = "0a1b2c3d") {
   return { v: 1, env, instance, revision: "frapp-api-00042-abc", minutes };
 }
 
@@ -91,15 +91,13 @@ describe("the time buckets", () => {
   });
 });
 
-describe("the runtime accounts", () => {
-  it("are the ones .github/environments.json gives the API in each environment", () => {
+describe("the runtime account", () => {
+  it("is the one .github/environments.json gives the API in production", () => {
     const file = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", ".github", "environments.json"), "utf8")) as {
       environments: Record<string, { cloudRun: { projectId: string } }>;
     };
-    for (const env of ["staging", "production"] as const) {
-      // scripts/ci/lib/environments.mjs `cloudRunRuntime`.
-      expect(RUNTIME_ACCOUNTS[env]).toBe(`frapp-api-runtime@${file.environments[env]?.cloudRun.projectId}.iam.gserviceaccount.com`);
-    }
+    // scripts/ci/lib/environments.mjs `cloudRunRuntime`.
+    expect(RUNTIME_ACCOUNT).toBe(`frapp-api-runtime@${file.environments.production?.cloudRun.projectId}.iam.gserviceaccount.com`);
   });
 });
 
@@ -108,7 +106,6 @@ describe("a report's check", () => {
 
   it("takes what the recorder sends", () => {
     const parsed = parseReport(good(), NOW);
-    expect(parsed.env).toBe("staging");
     expect(parsed.minutes[0]?.routes[0]?.calls).toEqual([2, 0, 0, 0]);
   });
 
@@ -182,7 +179,7 @@ describe("the record", () => {
     );
     expect(await storeReport(db, again)).toEqual({ added: 1, repeated: 1 });
 
-    const record = await readApiRecord(db, "staging", "24h", NOW);
+    const record = await readApiRecord(db, "24h", NOW);
     expect(record.all).toEqual({ calls: 14, failed: 1, ms: expect.closeTo([...fast, ...slow, 700, 300].reduce((a, b) => a + b, 0), 6) });
     const bootstrap = record.routes.find((one) => one.route === "GET /v1/bootstrap");
     expect(bootstrap?.calls).toEqual([11, 0, 0, 1]);
@@ -202,8 +199,6 @@ describe("the record", () => {
     ]);
     expect(record.starts).toBe(1);
     expect(record.lastAt?.toISOString()).toBe(minuteAgo(0));
-    // Production has nothing: staging's report is staging's.
-    expect((await readApiRecord(db, "production", "24h", NOW)).all.calls).toBe(0);
   });
 
   it("forgets minutes after 8 days and hours after 31", async () => {
@@ -280,9 +275,9 @@ describe("the Google identity check", () => {
   it("lets in Google's token for this console and names its account", async () => {
     const signer = google();
     const verify = check(signer);
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, NOW)))).toEqual({ identity: { email: RUNTIME_ACCOUNTS.staging } });
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, NOW)))).toEqual({ identity: { email: RUNTIME_ACCOUNT } });
     // The keys are kept: a second token reads none.
-    await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, NOW)));
+    await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, NOW)));
     expect(signer.reads()).toBe(1);
   });
 
@@ -293,7 +288,7 @@ describe("the Google identity check", () => {
     ["an unverified account", (claims: Record<string, unknown>) => ({ ...claims, email_verified: false })],
   ])("refuses %s", async (_, change) => {
     const signer = google();
-    const result = await check(signer)(signer.token(change(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, NOW))));
+    const result = await check(signer)(signer.token(change(claimsFor(AUD, RUNTIME_ACCOUNT, NOW))));
     expect(result).toHaveProperty("refused");
   });
 
@@ -301,9 +296,9 @@ describe("the Google identity check", () => {
     const signer = google();
     const verify = check(signer);
     const { privateKey: stranger } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, NOW), stranger))).toEqual({ refused: "the signature" });
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, NOW), stranger, "made-up"))).toEqual({ refused: "an unknown signing key" });
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, NOW), stranger, "made-up-2"))).toEqual({ refused: "an unknown signing key" });
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, NOW), stranger))).toEqual({ refused: "the signature" });
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, NOW), stranger, "made-up"))).toEqual({ refused: "an unknown signing key" });
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, NOW), stranger, "made-up-2"))).toEqual({ refused: "an unknown signing key" });
     expect(signer.reads()).toBe(1);
     expect(await verify("not.a.token")).toEqual({ refused: "not a token" });
     // A header or claims that decode to JSON's null are refused, not a crash.
@@ -325,11 +320,11 @@ describe("the Google identity check", () => {
       }) as typeof fetch,
       () => clock,
     );
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, clock)))).toHaveProperty("identity");
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, clock)))).toHaveProperty("identity");
     down = true;
     clock = new Date(NOW.getTime() + 2 * 3_600_000);
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, clock)))).toHaveProperty("identity");
-    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNTS.staging, clock)))).toHaveProperty("identity");
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, clock)))).toHaveProperty("identity");
+    expect(await verify(signer.token(claimsFor(AUD, RUNTIME_ACCOUNT, clock)))).toHaveProperty("identity");
     expect(reads).toBe(2);
   });
 });
@@ -348,29 +343,28 @@ describe(`POST ${INGEST_API_SPEED}`, () => {
     });
   const minute = () => report([{ at: minuteAgo(1), cold: false, routes: [route("GET /v1/bootstrap", [40, 60])], callers: [] }]);
 
-  it("stores the staging API's report, sent with its own account's token", async () => {
+  it("stores the API's report, sent with its own account's token", async () => {
     const signer = google();
     const app = await console_(signer);
-    const response = await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNTS.staging, NOW)), minute());
+    const response = await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNT, NOW)), minute());
     expect(response.status).toBe(204);
-    expect((await readApiRecord(app.db, "staging", "24h", NOW)).all.calls).toBe(2);
+    expect((await readApiRecord(app.db, "24h", NOW)).all.calls).toBe(2);
     expect(app.logs.some((line) => line.includes('"event":"api_speed_report"') && line.includes('"added":1'))).toBe(true);
   });
 
-  it("refuses a report without a token, with a stranger's token, or for the other environment's account", async () => {
+  it("refuses a report without a token, with a stranger's token, or for another environment", async () => {
     const signer = google();
     const app = await console_(signer);
     expect((await post(app, null, minute())).status).toBe(401);
-    expect((await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNTS.staging, NOW), generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey), minute())).status).toBe(401);
+    expect((await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNT, NOW), generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey), minute())).status).toBe(401);
     const stranger = await post(app, signer.token(claimsFor(app.origin, "someone@example.com", NOW)), minute());
     expect(stranger.status).toBe(403);
     // Refused before its body is read.
     expect(app.logs.some((line) => line.includes('"reason":"another account"') && !line.includes('"env"'))).toBe(true);
-    // Staging's account cannot write production's record.
-    expect((await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNTS.staging, NOW)), { ...minute(), env: "production" })).status).toBe(403);
-    expect((await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNTS.staging, NOW)), { ...minute(), v: 9 })).status).toBe(400);
-    expect((await readApiRecord(app.db, "staging", "24h", NOW)).all.calls).toBe(0);
-    expect((await readApiRecord(app.db, "production", "24h", NOW)).all.calls).toBe(0);
+    // Only production's figures are kept.
+    expect((await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNT, NOW)), { ...minute(), env: "staging" })).status).toBe(400);
+    expect((await post(app, signer.token(claimsFor(app.origin, RUNTIME_ACCOUNT, NOW)), { ...minute(), v: 9 })).status).toBe(400);
+    expect((await readApiRecord(app.db, "24h", NOW)).all.calls).toBe(0);
     // Nothing logged carries the token.
     expect(app.logs.join("\n")).not.toMatch(/eyJ/);
   });

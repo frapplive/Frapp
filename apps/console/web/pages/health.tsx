@@ -200,23 +200,16 @@ export function UptimePage() {
               <StatusMark symbol={row.symbol} word={row.word} />
               <span className="upn">
                 <span className="tt el">{row.name}</span>
-                <span className="mt">{row.fix ? row.word : row.cadence}</span>
               </span>
               <span className="ups" role="group" aria-label={`${row.name}, uptime by day`}>
                 {row.days.map((day) => (
                   <span key={day.day} className={`uc ${day.level}`} role="img" aria-label={day.said} title={day.said} />
                 ))}
               </span>
-              {row.fix ? (
-                <LinkButton to={row.fix.href} quiet>
-                  {row.fix.label}
-                </LinkButton>
-              ) : (
-                <span className="upv">
-                  <span>{row.share}</span>
-                  {row.ms ? <span className="mt">{row.ms}</span> : null}
-                </span>
-              )}
+              <span className="upv">
+                <span>{row.share}</span>
+                {row.ms ? <span className="mt">{row.ms}</span> : null}
+              </span>
             </div>
           ))}
         </Section>

@@ -9,9 +9,7 @@ import { refusalWords, SENTRY_ORG } from "./sentry.js";
  * - API: the `frapp-api` project's transactions in Sentry's traces (the spans
  *   dataset), by route.
  * - Web: the web app's server responses (Vercel function invocations, time to
- *   first byte) by route, with staging and production told apart by hostname.
- *   Staging web is a branch of Vercel's `preview` environment, which also
- *   holds every pull request's preview, so the hostname is the exact filter.
+ *   first byte) by route, filtered by hostname.
  *
  * - Members (#7464): what a member waits for, from Sentry's browser and phone
  *   transactions, by kind (`MEMBER_PROJECTS`): page load and screen change on the
@@ -36,10 +34,10 @@ export type Source = "api" | "web";
 export type ReadSource = Source | "members";
 /** The two members' kinds of row in `speed_summaries`: the web's and the phone's. */
 export type MemberSource = "members-web" | "members-mobile";
-export type Env = "staging" | "production";
 export type Range = "1h" | "6h" | "24h" | "7d";
 
-export const ENVS: readonly Env[] = ["staging", "production"];
+/** The one deployed environment: what every row is stored under, and what Sentry and PostHog are asked for. */
+export const ENV = "production";
 export const RANGES: readonly Range[] = ["1h", "6h", "24h", "7d"];
 const RANGE_MS: Record<Range, number> = { "1h": 3_600_000, "6h": 6 * 3_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000 };
 
@@ -76,21 +74,21 @@ export const MEMBER_PROJECTS: Record<MemberSource, { project: string; ops: reado
   "members-web": { project: "4511920505225216", ops: ["pageload", "navigation"] },
   "members-mobile": { project: "4511991231676416", ops: ["ui.load", "navigation"] },
 };
-/** The members' ranges: 24 hours, and 7 days for a kind with too few in a day (staging). */
+/** The members' ranges: 24 hours, and 7 days for a kind with too few in a day. */
 export const MEMBER_RANGES: readonly Range[] = ["24h", "7d"];
 export const MEMBER_SOURCES = Object.keys(MEMBER_PROJECTS) as MemberSource[];
 /**
  * The row an app's members' read keeps when Sentry timed nothing in its range: no times, so no reader draws it, but its
  * `read_at` says the range was read, so an empty range waits its `REFRESH_MS` like any other instead of being asked
- * again on every pass (an environment with no members yet is the usual case, and New errors shares Sentry's limit).
+ * again on every pass (New errors shares Sentry's limit).
  */
 export const NOTHING_TIMED = "(nothing timed)";
 const SENTRY_EVENTS = `https://sentry.io/api/0/organizations/${SENTRY_ORG}/events/`;
 
-/** Vercel: the team and the web project (frapp-web), and the hostname each environment answers on. */
+/** Vercel: the team and the web project (frapp-web), and the hostname members use. */
 export const VERCEL_TEAM = "team_j9XLIANou5EpvALrr4bM9Nee";
 export const VERCEL_WEB_PROJECT = "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T";
-export const WEB_HOSTS: Record<Env, string> = { staging: "app.staging.frapp.live", production: "app.frapp.live" };
+export const WEB_HOST = "app.frapp.live";
 export const VERCEL_QUERY = `https://api.vercel.com/v2/observability/query?teamId=${VERCEL_TEAM}`;
 /** Vercel's bucket per range: five minutes for the last hour (those are the chart's windows), coarser beyond. */
 const VERCEL_MINUTES: Record<Range, number> = { "1h": 5, "6h": 60, "24h": 60, "7d": 1440 };
@@ -168,9 +166,9 @@ export function sentryRows(body: unknown): { route: string; calls: number; p50Ms
  * The API's routes in Sentry over a span of time: one read for counts and times, one for the 5xx answers
  * (`span.status_code` is text, so they are matched as `5*`).
  */
-export async function readSentry(token: string, env: Env, span: { range: Range } | { start: Date; end: Date }, fetchImpl: Fetch = fetch): Promise<RouteSpeed[]> {
+export async function readSentry(token: string, span: { range: Range } | { start: Date; end: Date }, fetchImpl: Fetch = fetch): Promise<RouteSpeed[]> {
   const base = (query: string, fields: readonly string[]) => {
-    const params = new URLSearchParams({ dataset: "spans", project: SENTRY_API_PROJECT, environment: env, query, sort: "-count()", per_page: String(ASKED_ROWS), referrer: "frapp-console.speed" });
+    const params = new URLSearchParams({ dataset: "spans", project: SENTRY_API_PROJECT, environment: ENV, query, sort: "-count()", per_page: String(ASKED_ROWS), referrer: "frapp-console.speed" });
     for (const field of fields) params.append("field", field);
     if ("range" in span) params.set("statsPeriod", span.range);
     else {
@@ -190,12 +188,12 @@ export async function readSentry(token: string, env: Env, span: { range: Range }
  * What members wait for in one app over a range: each of its ops' transactions (`MEMBER_PROJECTS`), counted, with
  * their p50 and p95. One read; `route` is the op. A member's wait has no 5xx, so `failed` is 0.
  */
-export async function readMembers(token: string, source: MemberSource, env: Env, range: Range, fetchImpl: Fetch = fetch): Promise<RouteSpeed[]> {
+export async function readMembers(token: string, source: MemberSource, range: Range, fetchImpl: Fetch = fetch): Promise<RouteSpeed[]> {
   const { project, ops } = MEMBER_PROJECTS[source];
   const params = new URLSearchParams({
     dataset: "spans",
     project,
-    environment: env,
+    environment: ENV,
     query: `is_transaction:true span.op:[${ops.join(",")}]`,
     sort: "-count()",
     per_page: String(ops.length),
@@ -269,17 +267,17 @@ function merged(counts: readonly VercelRow[], p50: readonly VercelRow[], p95: re
  * For "1h" the buckets are the chart's five-minute windows. Three reads: calls by route and status, p50, p95.
  */
 /**
- * One observability query's body: a metric of the web project (frapp-web) on one environment's hostname, over a
+ * One observability query's body: a metric of the web project (frapp-web) on its hostname, over a
  * range ending on the five-minute mark at or before `now`. The Connect dialog's test call (connections.ts) sends
  * the first of `readVercel`'s bodies, so a token that passes its test reads speed.
  */
-export function vercelQueryBody(metric: string, aggregation: string, groupBy: readonly string[], env: Env, range: Range, now: Date): string {
+export function vercelQueryBody(metric: string, aggregation: string, groupBy: readonly string[], range: Range, now: Date): string {
   const end = new Date(Math.floor(now.getTime() / WINDOW_MS) * WINDOW_MS);
   return JSON.stringify({
     metric,
     aggregation,
     scope: { type: "project", ownerId: VERCEL_TEAM, projectIds: [VERCEL_WEB_PROJECT] },
-    filter: `request_hostname eq '${WEB_HOSTS[env]}'`,
+    filter: `request_hostname eq '${WEB_HOST}'`,
     groupBy,
     startTime: new Date(end.getTime() - RANGE_MS[range]).toISOString(),
     endTime: end.toISOString(),
@@ -288,8 +286,8 @@ export function vercelQueryBody(metric: string, aggregation: string, groupBy: re
   });
 }
 
-export async function readVercel(token: string, env: Env, range: Range, now: Date, fetchImpl: Fetch = fetch): Promise<{ summary: RouteSpeed[]; buckets: Map<string, RouteSpeed[]> }> {
-  const body = (metric: string, aggregation: string, groupBy: string[]) => vercelQueryBody(metric, aggregation, groupBy, env, range, now);
+export async function readVercel(token: string, range: Range, now: Date, fetchImpl: Fetch = fetch): Promise<{ summary: RouteSpeed[]; buckets: Map<string, RouteSpeed[]> }> {
+  const body = (metric: string, aggregation: string, groupBy: string[]) => vercelQueryBody(metric, aggregation, groupBy, range, now);
   const post = (payload: string) =>
     ask<unknown>("Vercel", fetchImpl, VERCEL_QUERY, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: payload }).then(vercelAnswer);
   const counts = await post(body("vercel.function_invocation.count", "sum", ["route", "http_status"]));
@@ -323,36 +321,36 @@ export async function readVercel(token: string, env: Env, range: Range, now: Dat
 
 // ── Storing ──────────────────────────────────────────────────────────────────
 
-/** Stores one window's routes for a source and environment; a window read again is replaced route by route. */
-export async function storeWindow(db: Db, source: Source, env: Env, at: Date, rows: readonly RouteSpeed[]): Promise<void> {
+/** Stores one window's routes for a source; a window read again is replaced route by route. */
+export async function storeWindow(db: Db, source: Source, at: Date, rows: readonly RouteSpeed[]): Promise<void> {
   if (!rows.length) return;
   await db.query(
     `insert into console.speed_windows (source, env, route, at, calls, p50_ms, p95_ms, failed)
      select $1, $2, route, $3, calls, p50, p95, failed from unnest($4::text[], $5::integer[], $6::integer[], $7::integer[], $8::integer[]) as r(route, calls, p50, p95, failed)
      on conflict (source, env, route, at) do update set calls = excluded.calls, p50_ms = excluded.p50_ms, p95_ms = excluded.p95_ms, failed = excluded.failed`,
-    [source, env, at, rows.map((row) => row.route), rows.map((row) => row.calls), rows.map((row) => row.p50Ms), rows.map((row) => row.p95Ms), rows.map((row) => row.failed)],
+    [source, ENV, at, rows.map((row) => row.route), rows.map((row) => row.calls), rows.map((row) => row.p50Ms), rows.map((row) => row.p95Ms), rows.map((row) => row.failed)],
   );
 }
 
-/** Replaces a range's summary for a source and environment with the most costly routes. */
-export async function storeSummary(db: Db, source: Source | MemberSource, env: Env, range: Range, rows: readonly RouteSpeed[], readAt: Date): Promise<void> {
+/** Replaces a range's summary for a source with the most costly routes. */
+export async function storeSummary(db: Db, source: Source | MemberSource, range: Range, rows: readonly RouteSpeed[], readAt: Date): Promise<void> {
   const top = topRoutes(rows);
   await db.transaction(async (tx) => {
-    await tx.query("delete from console.speed_summaries where source = $1 and env = $2 and range = $3", [source, env, range]);
+    await tx.query("delete from console.speed_summaries where source = $1 and env = $2 and range = $3", [source, ENV, range]);
     if (!top.length) return;
     await tx.query(
       `insert into console.speed_summaries (source, env, range, route, calls, p50_ms, p95_ms, failed, cold, read_at)
        select $1, $2, $3, route, calls, p50, p95, failed, cold, $4 from unnest($5::text[], $6::integer[], $7::integer[], $8::integer[], $9::integer[], $10::integer[]) as r(route, calls, p50, p95, failed, cold)`,
-      [source, env, range, readAt, top.map((row) => row.route), top.map((row) => row.calls), top.map((row) => row.p50Ms), top.map((row) => row.p95Ms), top.map((row) => row.failed), top.map((row) => row.cold ?? null)],
+      [source, ENV, range, readAt, top.map((row) => row.route), top.map((row) => row.calls), top.map((row) => row.p50Ms), top.map((row) => row.p95Ms), top.map((row) => row.failed), top.map((row) => row.cold ?? null)],
     );
   });
 }
 
-/** Records how a source's read for one environment went. */
-export async function storeRead(db: Db, source: ReadSource, env: Env, at: Date, reason: string | null): Promise<void> {
+/** Records how a source's read went. */
+export async function storeRead(db: Db, source: ReadSource, at: Date, reason: string | null): Promise<void> {
   await db.query(
     "insert into console.speed_reads (source, env, at, ok, reason) values ($1, $2, $3, $4, $5) on conflict (source, env) do update set at = excluded.at, ok = excluded.ok, reason = excluded.reason",
-    [source, env, at, reason === null, reason?.slice(0, 300) ?? null],
+    [source, ENV, at, reason === null, reason?.slice(0, 300) ?? null],
   );
 }
 
@@ -381,11 +379,11 @@ function reasonOf(error: unknown): string {
   return "The provider did not answer.";
 }
 
-/** The ranges whose summary is due for a source and environment: never read, or older than its `REFRESH_MS`. */
-async function dueRanges(db: Db, sources: readonly (Source | MemberSource)[], env: Env, now: Date, ranges: readonly Range[] = RANGES): Promise<Range[]> {
+/** The ranges whose summary is due for a source: never read, or older than its `REFRESH_MS`. */
+async function dueRanges(db: Db, sources: readonly (Source | MemberSource)[], now: Date, ranges: readonly Range[] = RANGES): Promise<Range[]> {
   const { rows } = await db.query<{ range: Range; read_at: Date | string }>(
     "select range, max(read_at) as read_at from console.speed_summaries where source = any($1::text[]) and env = $2 group by range",
-    [sources, env],
+    [sources, ENV],
   );
   const readAt = new Map(rows.map((row) => [row.range, new Date(row.read_at).getTime()]));
   return ranges.filter((range) => !readAt.has(range) || now.getTime() - (readAt.get(range) as number) >= REFRESH_MS[range] - 30_000);
@@ -396,25 +394,25 @@ interface Read {
   summaries: { source?: MemberSource; range: Range; rows: RouteSpeed[] }[];
 }
 
-/** The API's due reads for one environment, all read before anything is stored. */
-async function readApi(token: string, env: Env, ranges: readonly Range[], now: Date, fetchImpl: Fetch): Promise<Read> {
+/** The API's due reads, all read before anything is stored. */
+async function readApi(token: string, ranges: readonly Range[], now: Date, fetchImpl: Fetch): Promise<Read> {
   const newest = lastWindow(now).getTime();
   const windows: Read["windows"] = [];
   for (let back = WINDOWS_READ - 1; back >= 0; back--) {
     const at = new Date(newest - back * WINDOW_MS);
-    windows.push({ at, rows: await readSentry(token, env, { start: at, end: new Date(at.getTime() + WINDOW_MS) }, fetchImpl) });
+    windows.push({ at, rows: await readSentry(token, { start: at, end: new Date(at.getTime() + WINDOW_MS) }, fetchImpl) });
   }
   const summaries: Read["summaries"] = [];
-  for (const range of ranges) summaries.push({ range, rows: await readSentry(token, env, { range }, fetchImpl) });
+  for (const range of ranges) summaries.push({ range, rows: await readSentry(token, { range }, fetchImpl) });
   return { windows, summaries };
 }
 
-/** The web's due reads for one environment. The last hour (always due) carries the chart's windows; only closed ones are kept. */
-async function readWeb(token: string, env: Env, ranges: readonly Range[], now: Date, fetchImpl: Fetch): Promise<Read> {
+/** The web's due reads. The last hour (always due) carries the chart's windows; only closed ones are kept. */
+async function readWeb(token: string, ranges: readonly Range[], now: Date, fetchImpl: Fetch): Promise<Read> {
   const closedBy = lastWindow(now).getTime();
   const read: Read = { windows: [], summaries: [] };
   for (const range of ranges) {
-    const { summary, buckets } = await readVercel(token, env, range, now, fetchImpl);
+    const { summary, buckets } = await readVercel(token, range, now, fetchImpl);
     read.summaries.push({ range, rows: summary });
     if (range !== "1h") continue;
     for (const [at, rows] of buckets) if (Date.parse(at) <= closedBy) read.windows.push({ at: new Date(at), rows });
@@ -422,12 +420,12 @@ async function readWeb(token: string, env: Env, ranges: readonly Range[], now: D
   return read;
 }
 
-/** The members' due reads for one environment: each app's ops over each due range. */
-async function readMembersDue(token: string, env: Env, ranges: readonly Range[], _now: Date, fetchImpl: Fetch): Promise<Read> {
+/** The members' due reads: each app's ops over each due range. */
+async function readMembersDue(token: string, ranges: readonly Range[], _now: Date, fetchImpl: Fetch): Promise<Read> {
   const summaries: Read["summaries"] = [];
   for (const range of ranges) {
     for (const source of MEMBER_SOURCES) {
-      const rows = await readMembers(token, source, env, range, fetchImpl);
+      const rows = await readMembers(token, source, range, fetchImpl);
       summaries.push({ source, range, rows: rows.length ? rows : [{ route: NOTHING_TIMED, calls: 0, p50Ms: null, p95Ms: null, failed: 0 }] });
     }
   }
@@ -435,19 +433,19 @@ async function readMembersDue(token: string, env: Env, ranges: readonly Range[],
 }
 
 /**
- * One pass: for each source with a key, each environment, read the API's last three windows (or the web's last
+ * One pass: for each source with a key, read the API's last three windows (or the web's last
  * hour of them) and each due range's summary, and only once every read answered, store them all; then record how it
  * went. So a refusal part way leaves the tables as the last whole pass left them. A source with no key stores only
  * that its key is not stored, or could not be read. Returns whether a read's outcome changed from the one stored,
  * so Health redraws only then.
  */
 export async function speedPass(db: Db, keys: SpeedKeys, { fetchImpl = fetch, now = () => new Date(), log = () => {} }: { fetchImpl?: Fetch; now?: () => Date; log?: (line: string) => void } = {}): Promise<boolean> {
-  const { rows: before } = await db.query<{ source: ReadSource; env: Env; ok: boolean; reason: string | null }>("select source, env, ok, reason from console.speed_reads");
-  const was = new Map(before.map((row) => [`${row.source}/${row.env}`, `${row.ok}/${row.reason ?? ""}`]));
+  const { rows: before } = await db.query<{ source: ReadSource; ok: boolean; reason: string | null }>("select source, ok, reason from console.speed_reads where env = $1", [ENV]);
+  const was = new Map(before.map((row) => [row.source, `${row.ok}/${row.reason ?? ""}`]));
   let changed = false;
-  const record = async (source: ReadSource, env: Env, reason: string | null) => {
-    await storeRead(db, source, env, now(), reason);
-    if (was.get(`${source}/${env}`) !== `${reason === null}/${reason ?? ""}`) changed = true;
+  const record = async (source: ReadSource, reason: string | null) => {
+    await storeRead(db, source, now(), reason);
+    if (was.get(source) !== `${reason === null}/${reason ?? ""}`) changed = true;
   };
   // The members' read uses the API's key (Sentry) and is recorded apart, so a key that can't read the browser's or the
   // phone's project never marks the API's speed as failing. Its two apps' rows decide together what is due.
@@ -456,28 +454,26 @@ export async function speedPass(db: Db, keys: SpeedKeys, { fetchImpl = fetch, no
     { source: "web" as const, keyOf: "web" as const, key: keys.vercel, stored: ["web"] as const, ranges: RANGES, read: readWeb },
     { source: "members" as const, keyOf: "api" as const, key: keys.sentry, stored: ["members-web", "members-mobile"] as const, ranges: MEMBER_RANGES, read: readMembersDue },
   ];
-  for (const env of ENVS) {
-    for (const { source, keyOf, key, stored, ranges, read } of sources) {
-      if (!key) {
-        const blocked = keys.blocked?.[keyOf];
-        await record(source, env, blocked ? `Can't read ${KEY_NAMES[keyOf]}: ${blocked}` : `${KEY_NAMES[keyOf]} not stored`);
-        continue;
-      }
+  for (const { source, keyOf, key, stored, ranges, read } of sources) {
+    if (!key) {
+      const blocked = keys.blocked?.[keyOf];
+      await record(source, blocked ? `Can't read ${KEY_NAMES[keyOf]}: ${blocked}` : `${KEY_NAMES[keyOf]} not stored`);
+      continue;
+    }
+    try {
+      const got = await read(key, await dueRanges(db, stored, now(), ranges), now(), fetchImpl);
       try {
-        const got = await read(key, env, await dueRanges(db, stored, env, now(), ranges), now(), fetchImpl);
-        try {
-          for (const window of got.windows) await storeWindow(db, source as Source, env, window.at, window.rows);
-          for (const summary of got.summaries) await storeSummary(db, summary.source ?? (source as Source), env, summary.range, summary.rows, now());
-        } catch (error) {
-          throw new StoreFailed(error instanceof Error ? error.message : String(error));
-        }
-        await record(source, env, null);
+        for (const window of got.windows) await storeWindow(db, source as Source, window.at, window.rows);
+        for (const summary of got.summaries) await storeSummary(db, summary.source ?? (source as Source), summary.range, summary.rows, now());
       } catch (error) {
-        // The log keeps a store's own error, for whoever looks into it; Health and the table keep the console's words.
-        const detail = error instanceof StoreFailed ? { detail: error.message.slice(0, 300) } : {};
-        log(JSON.stringify({ event: "speed_read_failed", source, env, reason: reasonOf(error), ...detail }));
-        await record(source, env, reasonOf(error));
+        throw new StoreFailed(error instanceof Error ? error.message : String(error));
       }
+      await record(source, null);
+    } catch (error) {
+      // The log keeps a store's own error, for whoever looks into it; Health and the table keep the console's words.
+      const detail = error instanceof StoreFailed ? { detail: error.message.slice(0, 300) } : {};
+      log(JSON.stringify({ event: "speed_read_failed", source, reason: reasonOf(error), ...detail }));
+      await record(source, reasonOf(error));
     }
   }
   return changed;
@@ -517,14 +513,13 @@ export function oneAtATime(run: () => Promise<void>): { tick(): Promise<void>; n
 
 export interface SpeedRead {
   source: ReadSource;
-  env: Env;
   at: Date;
   ok: boolean;
   reason: string | null;
 }
 
-/** How each source's last read went, per environment: Health's "Speed data" line. One query. */
+/** How each source's last read went: Health's "Speed data" line. One query. */
 export async function speedReads(db: Db): Promise<SpeedRead[]> {
-  const { rows } = await db.query<{ source: ReadSource; env: Env; at: Date | string; ok: boolean; reason: string | null }>("select source, env, at, ok, reason from console.speed_reads order by source, env");
-  return rows.map((row) => ({ source: row.source, env: row.env, at: new Date(row.at), ok: row.ok, reason: row.reason }));
+  const { rows } = await db.query<{ source: ReadSource; at: Date | string; ok: boolean; reason: string | null }>("select source, at, ok, reason from console.speed_reads where env = $1 order by source", [ENV]);
+  return rows.map((row) => ({ source: row.source, at: new Date(row.at), ok: row.ok, reason: row.reason }));
 }

@@ -38,17 +38,14 @@ const AGENTS: AgentsData = {
 const site = (key: string, name: string, symbol: "ok" | "bad" = "ok"): UptimeData["rows"][number] => ({
   key,
   name,
-  cadence: "Every minute",
   symbol,
   word: symbol === "ok" ? "Up" : "Down",
   share: symbol === "ok" ? "100%" : "97.2%",
   ms: "120 ms",
-  note: null,
-  fix: null,
   days: [{ day: "2026-12-09", level: symbol === "ok" ? "u1" : "u3", said: `${name}, Dec 9` }],
 });
 
-const UPTIME: UptimeData = { rows: [site("api", "api.frapp.live"), site("web", "app.frapp.live"), site("api-staging", "api-staging.frapp.live", "bad")], from: "Nov 10", to: "Dec 9" };
+const UPTIME: UptimeData = { rows: [site("api", "api.frapp.live"), site("web", "app.frapp.live", "bad")], from: "Nov 10", to: "Dec 9" };
 const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [{ id: "a", label: "Burner Account", on: "#7289", words: "Working", symbol: "run", needsPerson: false }], moreAgents: 4 };
 
 function drawBar() {
@@ -69,11 +66,10 @@ describe("the bar on top of every page", () => {
     expect(shortName("Shawn")).toBe("Shawn");
   });
 
-  it("draws the sites as dots, live apart from staging, and a meter per account", async () => {
+  it("draws the sites as dots, and a meter per account", async () => {
     drawBar();
     const live = await screen.findByRole("group", { name: "Live sites" });
-    expect(within(live).getAllByRole("img").map((dot) => dot.getAttribute("aria-label"))).toEqual(["api.frapp.live: Up · 100%", "app.frapp.live: Up · 100%"]);
-    expect(within(screen.getByRole("group", { name: "Staging sites" })).getByRole("img", { name: "api-staging.frapp.live: Down · 97.2%" })).toBeTruthy();
+    expect(within(live).getAllByRole("img").map((dot) => dot.getAttribute("aria-label"))).toEqual(["api.frapp.live: Up · 100%", "app.frapp.live: Down · 97.2%"]);
     // Used, then what running agents still need, then the percent.
     expect(screen.getByRole("img", { name: /^Burner Account: 5-hour 60% used, 25% still needed by running agents, resets .* · Room for 2 more builds$/ })).toBeTruthy();
     // A full week is red with "wk", and says until when.
@@ -92,7 +88,7 @@ describe("the bar on top of every page", () => {
     expect(circle.getAttribute("aria-expanded")).toBe("true");
     expect(within(panel).getByText("Burner Account")).toBeTruthy();
     expect(within(panel).getByText("2 agents · Room for 2 more builds")).toBeTruthy();
-    expect(within(panel).getByRole("group", { name: "api-staging.frapp.live, uptime by day" })).toBeTruthy();
+    expect(within(panel).getByRole("group", { name: "app.frapp.live, uptime by day" })).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "Health › Agents" }).getAttribute("href")).toBe("/health/agents");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();

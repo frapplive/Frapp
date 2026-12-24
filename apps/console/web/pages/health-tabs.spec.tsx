@@ -16,7 +16,6 @@ const SOURCES: [string, string][] = [
 
 const CONSOLE_SPEED: SpeedData = {
   sources: choices("Console pages", SOURCES),
-  envs: null,
   stats: [
     { label: "Database round trip", value: "3 ms" },
     { label: "Event loop delay", value: "2.5 ms at worst for 99%" },
@@ -44,22 +43,18 @@ const CONSOLE_SPEED: SpeedData = {
 const API_SPEED: SpeedData = {
   ...CONSOLE_SPEED,
   sources: choices("API", SOURCES),
-  envs: choices("Production", [
-    ["Staging", "/health/speed?source=api"],
-    ["Production", "/health/speed?source=api&env=production"],
-  ]),
   stats: [],
-  members: { title: "What members wait for in Production, last 24 hours", note: "Page load: …", legend: ["Median", "Slowest 5%"], bars: [], empty: "Not reading: SENTRY_API_TOKEN not stored." },
+  members: { title: "What members wait for, last 24 hours", note: "Page load: …", legend: ["Median", "Slowest 5%"], bars: [], empty: "Not reading: SENTRY_API_TOKEN not stored." },
   routes: { title: "Server time by route, last 24 hours", note: "Server time: …", legend: ["Median", "Slowest 5%"], bars: [] },
-  line: { title: "API server time median, every 3 hours, 3-hour spans with 10+ calls, Production, last 24 hours", points: [], note: null },
+  line: { title: "API server time median, every 3 hours, 3-hour spans with 10+ calls, last 24 hours", points: [], note: null },
   empty: "Not reading: SENTRY_API_TOKEN not stored.",
 };
 
 const WEB_SPEED: SpeedData = {
   ...API_SPEED,
   sources: choices("Web", SOURCES),
-  members: { title: "What members wait for in Staging, last 24 hours", note: "Page load: from opening the web app until the page is drawn.", legend: ["Median", "Slowest 5%"], bars: [], empty: "Not read yet." },
-  line: { title: "Web server first byte median, hourly, hours with 10+ calls, Staging, last 24 hours", points: [], note: null },
+  members: { title: "What members wait for, last 24 hours", note: "Page load: from opening the web app until the page is drawn.", legend: ["Median", "Slowest 5%"], bars: [], empty: "Not read yet." },
+  line: { title: "Web server first byte median, hourly, hours with 10+ calls, last 24 hours", points: [], note: null },
   empty: "Not reading: VERCEL_READ_TOKEN not stored.",
   emptyAction: { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false },
   opens: null,
@@ -77,18 +72,11 @@ const ERRORS: ErrorsData = {
 };
 
 const DEPLOYS: DeploysData = {
-  envs: [
-    {
-      key: "staging",
-      name: "Staging",
-      deploys: [
-        { id: "1", symbol: "run", word: "Deploying", sha: "aaaaaaa", when: "5m ago", href: "https://github.com/frapplive/Frapp/actions/runs/1/job/2", label: "Run" },
-        { id: "2", symbol: "ok", word: "Deployed", sha: "bbbbbbb", when: "2h ago", href: "https://github.com/frapplive/Frapp/commit/bbb", label: "Commit" },
-      ],
-      none: null,
-    },
-    { key: "production", name: "Production", deploys: [], none: "No deploy found" },
+  deploys: [
+    { id: "1", symbol: "run", word: "Deploying", sha: "aaaaaaa", when: "5m ago", href: "https://github.com/frapplive/Frapp/actions/runs/1/job/2", label: "Run" },
+    { id: "2", symbol: "ok", word: "Deployed", sha: "bbbbbbb", when: "2h ago", href: "https://github.com/frapplive/Frapp/commit/bbb", label: "Commit" },
   ],
+  none: null,
   waiting: "12 commits waiting on main, not in production",
   synced: "Last synced December 8, 2026 at 1:00 AM Eastern",
   unread: null,
@@ -100,8 +88,8 @@ function opened(at: string, reads: Record<string, unknown> = {}, write?: Paramet
     {
       "/shell.json": SHELL,
       "/health/speed.json?source=console": CONSOLE_SPEED,
-      "/health/speed.json?source=api&env=production&range=24h": API_SPEED,
-      "/health/speed.json?source=web&env=staging": WEB_SPEED,
+      "/health/speed.json?source=api&range=24h": API_SPEED,
+      "/health/speed.json?source=web": WEB_SPEED,
       "/health/errors.json": ERRORS,
       "/health/deploys.json": DEPLOYS,
       ...reads,
@@ -126,21 +114,17 @@ describe("Health › Speed", () => {
     expect(screen.getAllByText("Goal 300 ms").length).toBe(2);
     expect(screen.getByText("Database round trip").nextSibling?.textContent).toBe("3 ms");
     expect(screen.getByText("Event loop delay").nextSibling?.textContent).toBe("2.5 ms at worst for 99%");
-    // The tab is marked, and the source switch marks the console's pages; the console has no environment switch.
+    // The tab is marked, and the source switch marks the console's pages.
     expect(within(screen.getByRole("navigation", { name: "Health views" })).getByRole("link", { name: "Speed" }).getAttribute("aria-current")).toBe("page");
     expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Console pages" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByRole("navigation", { name: "Environment" })).toBeNull();
     // The title is set in an effect, after the bars are drawn: wait for it rather than read it in the same tick.
     await waitFor(() => expect(document.title).toBe("Speed · Health · Frapp Console"));
   });
 
-  it("reads another source and environment from the address, and says why it has nothing", async () => {
-    const asked = opened("/health/speed?source=api&env=production");
+  it("reads another source from the address, and says why it has nothing", async () => {
+    const asked = opened("/health/speed?source=api");
     expect(await screen.findByText("Not reading: SENTRY_API_TOKEN not stored.")).toBeTruthy();
-    expect(asked).toContain("/health/speed.json?source=api&env=production&range=24h");
-    const envs = screen.getByRole("navigation", { name: "Environment" });
-    expect(within(envs).getByRole("link", { name: "Production" }).getAttribute("aria-current")).toBe("page");
-    expect(within(envs).getByRole("link", { name: "Staging" }).getAttribute("href")).toBe("/health/speed?source=api");
+    expect(asked).toContain("/health/speed.json?source=api&range=24h");
     // No bars and no points: no chart is drawn, and the members' why, the same as the source's, is said once.
     expect(screen.getAllByText("Not reading: SENTRY_API_TOKEN not stored.")).toHaveLength(1);
     expect(screen.queryByRole("group", { name: "Server time by route, last 24 hours" })).toBeNull();
@@ -149,15 +133,11 @@ describe("Health › Speed", () => {
 
   it("leads the app's sources with what members wait for, median and slowest 5% both drawn, then the routes' bars, then a line that names its bucket and floor", async () => {
     const WAIT = (key: string, label: string, ms: number, slow: number, tip: string) => ({ key, label, ms, said: `${ms / 1_000} s · ${slow / 1_000} s`, bad: true, tip, slowMs: slow });
-    opened("/health/speed?source=web&env=production", {
-      "/health/speed.json?source=web&env=production": {
+    opened("/health/speed?source=web", {
+      "/health/speed.json?source=web": {
         ...WEB_SPEED,
-        envs: choices("Production", [
-          ["Staging", "/health/speed?source=web"],
-          ["Production", "/health/speed?source=web&env=production"],
-        ]),
         members: {
-          title: "What members wait for in Production, last 24 hours",
+          title: "What members wait for, last 24 hours",
           note: "Page load: from opening the web app until the page is drawn.",
           legend: ["Median", "Slowest 5%"],
           bars: [WAIT("members-web/pageload", "Web page load", 3_800, 7_400, "40 timed in 24 hours"), WAIT("members-mobile/ui.load", "Phone app open (7 days)", 1_300, 4_600, "60 timed in 7 days")],
@@ -170,7 +150,7 @@ describe("Health › Speed", () => {
           bars: [{ key: "/", label: "/", ms: 815, said: "815 ms · 1.9 s", bad: false, tip: "120 calls in 24 hours · 68% cold starts", slowMs: 1_900 }],
         },
         line: {
-          title: "Web server first byte median, every 5 minutes, 5-minute windows with 10+ calls, Production, last 24 hours",
+          title: "Web server first byte median, every 5 minutes, 5-minute windows with 10+ calls, last 24 hours",
           points: [
             { label: "9:00 AM", ms: 120 },
             { label: "9:05 AM", ms: 140 },
@@ -182,7 +162,7 @@ describe("Health › Speed", () => {
         opens: null,
       } satisfies SpeedData,
     });
-    const members = await screen.findByRole("region", { name: "What members wait for in Production, last 24 hours" });
+    const members = await screen.findByRole("region", { name: "What members wait for, last 24 hours" });
     const routes = screen.getByRole("region", { name: "Server first byte by route, last 24 hours" });
     const line = screen.getByRole("region", { name: /^Web server first byte median, every 5 minutes/ });
     // Members first, then the routes, then the line.
@@ -201,7 +181,7 @@ describe("Health › Speed", () => {
 
   it("says why there is no line when too few windows had enough calls", async () => {
     opened("/health/speed?source=web", {
-      "/health/speed.json?source=web&env=staging": {
+      "/health/speed.json?source=web": {
         ...WEB_SPEED,
         line: { ...WEB_SPEED.line, note: "No line: fewer than two 3-hour spans in the last 24 hours had 10 calls or more." },
       } satisfies SpeedData,
@@ -210,10 +190,10 @@ describe("Health › Speed", () => {
     expect(screen.getByText("Not read yet.")).toBeTruthy();
   });
 
-  it("opens on the web's members' waits in staging when the address names no source (#7464)", async () => {
+  it("opens on the web's members' waits when the address names no source (#7464)", async () => {
     const asked = opened("/health/speed");
-    expect(await screen.findByRole("region", { name: "What members wait for in Staging, last 24 hours" })).toBeTruthy();
-    expect(asked).toContain("/health/speed.json?source=web&env=staging");
+    expect(await screen.findByRole("region", { name: "What members wait for, last 24 hours" })).toBeTruthy();
+    expect(asked).toContain("/health/speed.json?source=web");
     expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Web" }).getAttribute("aria-current")).toBe("page");
   });
 
@@ -229,7 +209,7 @@ describe("Health › Speed", () => {
     const api = await within(await screen.findByRole("navigation", { name: "Source" })).findByRole("link", { name: "API" });
     expect(api.getAttribute("href")).toBe("/health/speed?source=api");
     fireEvent.click(api);
-    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&env=staging&range=24h"));
+    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&range=24h"));
   });
 });
 
@@ -280,7 +260,7 @@ const RECORDED: NonNullable<SpeedData["recorded"]> = {
 describe("Health › Speed › API's own record (#7512)", () => {
   it("draws the totals, each busy route's time split with its key, the routes table linking to Sentry, and who calls with idle tabs flagged", async () => {
     const members = { ...(API_SPEED.members as NonNullable<SpeedData["members"]>), bars: [{ key: "members-web/pageload", label: "Web page load", ms: 900, said: "900 ms · 2 s", bad: false, tip: "40 timed in 24 hours", slowMs: 2_000 }], empty: null };
-    opened("/health/speed?source=api", { "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, members, empty: null, recorded: RECORDED } satisfies SpeedData });
+    opened("/health/speed?source=api", { "/health/speed.json?source=api&range=24h": { ...API_SPEED, members, empty: null, recorded: RECORDED } satisfies SpeedData });
     const record = await screen.findByRole("region", { name: RECORDED.title });
     expect(within(record).getByText("Requests").nextSibling?.textContent).toBe("12,480");
     expect(within(record).getByText("Last report").nextSibling?.textContent).toBe("3:31 PM");
@@ -308,16 +288,16 @@ describe("Health › Speed › API's own record (#7512)", () => {
   });
 
   it("moves to the last 7 days, the switch changing the read's address", async () => {
-    const asked = opened("/health/speed?source=api", { "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, recorded: RECORDED } satisfies SpeedData });
+    const asked = opened("/health/speed?source=api", { "/health/speed.json?source=api&range=24h": { ...API_SPEED, recorded: RECORDED } satisfies SpeedData });
     const span = await screen.findByRole("navigation", { name: "Span" });
     expect(within(span).getByRole("link", { name: "Last 24 hours" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(within(span).getByRole("link", { name: "Last 7 days" }));
-    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&env=staging&range=7d"));
+    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&range=7d"));
   });
 
   it("says the API has not reported, with no charts", async () => {
     opened("/health/speed?source=api", {
-      "/health/speed.json?source=api&env=staging&range=24h": {
+      "/health/speed.json?source=api&range=24h": {
         ...API_SPEED,
         recorded: { ...RECORDED, empty: "The API has not sent its own count yet.", split: { ...RECORDED.split, bars: [] }, routes: { ...RECORDED.routes, rows: [] }, callers: { ...RECORDED.callers, rows: [] } },
       } satisfies SpeedData,
@@ -344,7 +324,7 @@ const LOAD: NonNullable<SpeedData["load"]> = {
 
 describe("Health › Speed › API's load beside speed (#7513)", () => {
   it("draws after the API's own record: the step for a source not read, the verdict and the charts on one axis", async () => {
-    opened("/health/speed?source=api", { "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, recorded: RECORDED, load: LOAD } satisfies SpeedData });
+    opened("/health/speed?source=api", { "/health/speed.json?source=api&range=24h": { ...API_SPEED, recorded: RECORDED, load: LOAD } satisfies SpeedData });
     const load = await screen.findByRole("region", { name: LOAD.title });
     const record = screen.getByRole("region", { name: RECORDED.title });
     expect(record.compareDocumentPosition(load) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -360,7 +340,7 @@ describe("Health › Speed › API's load beside speed (#7513)", () => {
 
   it("says why there is nothing to draw, with no charts", async () => {
     opened("/health/speed?source=api", {
-      "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, load: { ...LOAD, empty: "No Cloud Run figures for the last 24 hours yet.", charts: [] } } satisfies SpeedData,
+      "/health/speed.json?source=api&range=24h": { ...API_SPEED, load: { ...LOAD, empty: "No Cloud Run figures for the last 24 hours yet.", charts: [] } } satisfies SpeedData,
     });
     expect(await screen.findByText("No Cloud Run figures for the last 24 hours yet.")).toBeTruthy();
     expect(screen.queryByRole("group", { name: LOAD.charts[0]?.title as string })).toBeNull();
@@ -447,10 +427,10 @@ describe("Health › Errors", () => {
 });
 
 describe("Health › Deploys", () => {
-  it("lists each environment's deploys, each leading to where it ran in a new tab, then what production does not have", async () => {
+  it("lists production's deploys, each leading to where it ran in a new tab, then what production does not have", async () => {
     opened("/health/deploys");
-    const staging = await screen.findByRole("region", { name: "Staging" });
-    const runs = within(staging).getAllByRole("link");
+    const production = await screen.findByRole("region", { name: "Production" });
+    const runs = within(production).getAllByRole("link");
     expect(runs.map((link) => [link.getAttribute("href"), link.getAttribute("target")])).toEqual([
       ["https://github.com/frapplive/Frapp/actions/runs/1/job/2", "_blank"],
       ["https://github.com/frapplive/Frapp/commit/bbb", "_blank"],
@@ -458,15 +438,14 @@ describe("Health › Deploys", () => {
     expect(within(runs[0]!).getByText("aaaaaaa")).toBeTruthy();
     expect(within(runs[0]!).getByText("Deploying · 5m ago · Run")).toBeTruthy();
     expect(within(runs[0]!).getByRole("img", { name: "Opens in a new tab" })).toBeTruthy();
-    expect(within(staging).getByRole("img", { name: "Deploying" })).toBeTruthy();
-    expect(within(screen.getByRole("region", { name: "Production" })).getByText("No deploy found")).toBeTruthy();
+    expect(within(production).getByRole("img", { name: "Deploying" })).toBeTruthy();
     expect(screen.getByText("12 commits waiting on main, not in production")).toBeTruthy();
     expect(screen.getByText(DEPLOYS.synced)).toBeTruthy();
   });
 
   it("says GitHub has not been read, rather than showing no deploys", async () => {
-    opened("/health/deploys", { "/health/deploys.json": { envs: [], waiting: null, synced: "Last synced: never.", unread: "The deploys are not loaded yet: GitHub has not been read." } satisfies DeploysData });
+    opened("/health/deploys", { "/health/deploys.json": { deploys: [], none: null, waiting: null, synced: "Last synced: never.", unread: "The deploys are not loaded yet: GitHub has not been read." } satisfies DeploysData });
     expect(await screen.findByText("The deploys are not loaded yet: GitHub has not been read.")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Staging" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Production" })).toBeNull();
   });
 });

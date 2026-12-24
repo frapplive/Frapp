@@ -416,7 +416,7 @@ describe("connecting from Health", () => {
     const { db, fake, as, changed, providersChanged } = await console_();
     const owner = await as(OWNER);
     // No pass has read yet; once one finds no token, the Speed data line offers the owner Connect Vercel.
-    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored'), ('api', 'staging', $1, true, null), ('members', 'staging', $1, true, null)", [NOON]);
+    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'production', $1, false, 'VERCEL_READ_TOKEN not stored'), ('api', 'production', $1, true, null), ('members', 'production', $1, true, null)", [NOON]);
     const before = await owner.page("/health.json");
     expect(linesOf(before.html)).toMatch(/Vercel key Not connected Connect/);
     expect(linesOf(before.html)).toMatch(/Speed data API \(Sentry\) read just now · Web \(Vercel\) not reading: VERCEL_READ_TOKEN not stored · Members \(Sentry\) read just now Connect Vercel/);
@@ -457,11 +457,11 @@ describe("connecting from Health", () => {
   it("offers Connect Vercel on Speed's Web view to the owner alone, with reads kept, so no one is served the owner's press", async () => {
     const db = await database();
     running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], connectionKey: () => KEY, fetchFor: providers().answer, keptMs: 60_000 });
-    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored')", [NOON]);
+    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'production', $1, false, 'VERCEL_READ_TOKEN not stored')", [NOON]);
     const read = async (account: { id: number; login: string }) => {
       const browser = running!.browser();
       await browser.signIn(account);
-      return (await (await browser.get("/health/speed.json?source=web&env=staging")).json()) as SpeedData;
+      return (await (await browser.get("/health/speed.json?source=web")).json()) as SpeedData;
     };
     expect((await read(OWNER)).emptyAction).toEqual({ label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false });
     // Read after the owner's answer was kept: theirs has the words and no press.

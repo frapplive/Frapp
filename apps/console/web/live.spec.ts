@@ -158,23 +158,22 @@ describe("the table of moved routes", () => {
     for (const path of ["/", "/find/", "/find.json", "/finder", "/work.json", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/cards/12/answer", "/gaps/granted", "/stalls/12/restart", "/health/access.json", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });
 
-  it("reads Speed by its source and environment, and Errors by whether all are asked for", () => {
-    // No source is the web in staging (#7464): Speed opens on what members wait for.
-    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "web", "staging"], url: "/health/speed.json?source=web&env=staging", facts: ["health"] });
-    expect(speedRead(new URLSearchParams("source=console"))).toEqual({ key: ["health", "speed", "console", ""], url: "/health/speed.json?source=console", facts: ["health"] });
+  it("reads Speed by its source, and Errors by whether all are asked for", () => {
+    // No source is the web (#7464): Speed opens on what members wait for.
+    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "web"], url: "/health/speed.json?source=web", facts: ["health"] });
+    expect(speedRead(new URLSearchParams("source=console"))).toEqual({ key: ["health", "speed", "console"], url: "/health/speed.json?source=console", facts: ["health"] });
     // The API's source also names the span its own record is read over (#7512): the last 24 hours unless 7 days is asked.
-    expect(speedRead(new URLSearchParams("source=api&env=production"))).toMatchObject({ key: ["health", "speed", "api", "production", "24h"], url: "/health/speed.json?source=api&env=production&range=24h" });
-    expect(speedRead(new URLSearchParams("source=api&range=7d"))).toMatchObject({ key: ["health", "speed", "api", "staging", "7d"], url: "/health/speed.json?source=api&env=staging&range=7d" });
-    expect(speedRead(new URLSearchParams("source=web&range=7d")).url).toBe("/health/speed.json?source=web&env=staging");
-    expect([speedHref("api", "staging", "7d"), speedHref("api", "production", "24h"), speedHref("web", "staging", "7d")]).toEqual(["/health/speed?source=api&range=7d", "/health/speed?source=api&env=production", "/health/speed"]);
-    // An unknown source is the web; an unknown environment is Staging.
-    expect(speedRead(new URLSearchParams("source=nope&env=nope")).url).toBe("/health/speed.json?source=web&env=staging");
-    expect(speedRead(new URLSearchParams("source=web&env=nope")).url).toBe("/health/speed.json?source=web&env=staging");
-    expect([speedHref("console", "production"), speedHref("web"), speedHref("web", "production"), speedHref("api", "production")]).toEqual([
-      "/health/speed?source=console",
+    expect(speedRead(new URLSearchParams("source=api"))).toMatchObject({ key: ["health", "speed", "api", "24h"], url: "/health/speed.json?source=api&range=24h" });
+    expect(speedRead(new URLSearchParams("source=api&range=7d"))).toMatchObject({ key: ["health", "speed", "api", "7d"], url: "/health/speed.json?source=api&range=7d" });
+    expect(speedRead(new URLSearchParams("source=web&range=7d")).url).toBe("/health/speed.json?source=web");
+    // An unknown source is the web; an old link's environment is ignored.
+    expect(speedRead(new URLSearchParams("source=nope&env=production")).url).toBe("/health/speed.json?source=web");
+    expect([speedHref("api", "7d"), speedHref("api", "24h"), speedHref("web", "7d"), speedHref("web"), speedHref("console")]).toEqual([
+      "/health/speed?source=api&range=7d",
+      "/health/speed?source=api",
       "/health/speed",
-      "/health/speed?env=production",
-      "/health/speed?source=api&env=production",
+      "/health/speed",
+      "/health/speed?source=console",
     ]);
     expect(errorsRead(new URLSearchParams("errors=all"))).toEqual({ key: ["health", "errors", "all"], url: "/health/errors.json?errors=all", facts: ["errors"] });
     expect(errorsRead(new URLSearchParams("")).url).toBe("/health/errors.json");

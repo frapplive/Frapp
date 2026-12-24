@@ -94,7 +94,7 @@ function repositoryAnswer(repository: FakeRepository, url: URL): unknown {
       .filter((issue) => (issue.labels ?? []).includes(query.get("labels") ?? ""))
       .map((issue) => ({ number: issue.number, title: issue.title, updated_at: issue.updatedAt ?? "2026-12-04T11:00:00Z" }));
   }
-  const deployments = Object.entries(repository.deployments).flatMap(([env, list]) => list.map((one, index) => ({ env, ...one, id: one.id ?? (env === "staging" ? 1000 : 2000) + index })));
+  const deployments = Object.entries(repository.deployments).flatMap(([env, list]) => list.map((one, index) => ({ env, ...one, id: one.id ?? 1000 + index })));
   if (path === `${REPO}/deployments`) return deployments.filter((one) => one.env === (query.get("environment") ?? "")).slice(0, Number(query.get("per_page") ?? 30)).map(({ id, sha, created_at }) => ({ id, sha, created_at }));
   const statuses = /^\/repos\/frapplive\/Frapp\/deployments\/(\d+)\/statuses$/.exec(path);
   if (statuses) {

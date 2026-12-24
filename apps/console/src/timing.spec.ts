@@ -143,7 +143,7 @@ const PAGES = [
   "/health/uptime.json",
   "/health/agents.json",
   "/health/speed.json?source=console",
-  "/health/speed.json?source=api&env=staging",
+  "/health/speed.json?source=api",
   "/health/errors.json",
   "/health/deploys.json",
 ] as const;
@@ -202,7 +202,7 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // one more, beside those two: its own record (#7512), in one query; and one more again, its load beside speed (#7513),
   // in one query too.
   "/health/speed.json?source=console": 1,
-  "/health/speed.json?source=api&env=staging": 6,
+  "/health/speed.json?source=api": 6,
   "/health/errors.json": 3,
   "/health/deploys.json": 1,
 };

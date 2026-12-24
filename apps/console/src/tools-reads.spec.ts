@@ -60,7 +60,7 @@ const EVENT = {
   release: { version: "api@1.2.3" },
   user: { email: "member@example.com", ip_address: "10.0.0.1" },
   tags: [
-    { key: "environment", value: "staging" },
+    { key: "environment", value: "production" },
     { key: "user.email", value: "member@example.com" },
     { key: "handled", value: "no" },
     { key: "url", value: "https://api.example.com/x?token=abc" },
@@ -95,17 +95,17 @@ const PHONE_ISSUE = { ...ISSUE, id: "8001", shortId: "FRAPP-MOBILE-9Z", title: "
 const PHONE_EVENT = {
   eventID: "4c872d4f70714596a8175ad1b920155a",
   dateCreated: "2026-12-11T16:00:00Z",
-  release: { version: "live.frapp.mobile.staging@0.17.0+34" },
+  release: { version: "live.frapp.mobile@0.17.0+34" },
   user: { email: "member@example.com", ip_address: "10.0.0.1" },
   tags: [
-    { key: "environment", value: "staging" },
+    { key: "environment", value: "production" },
     { key: "os.name", value: "iOS" },
   ],
   contexts: {
     device: { family: "iOS", model: "iPhone15,2", name: "Sam's iPhone", memory_size: 6_000_000_000, simulator: false, timezone: "America/New_York", locale: "en_US", boot_time: "2026-12-01T00:00:00Z" },
     os: { name: "iOS", version: "18.1", build: "22B83", kernel_version: "Darwin Kernel Version 24" },
-    app: { app_version: "0.17.0", app_build: "34", app_identifier: "live.frapp.mobile.staging", in_foreground: true, device_app_hash: "abc123" },
-    expo_updates: { update_id: "update-1", channel: "staging", runtime_version: "0.17.0" },
+    app: { app_version: "0.17.0", app_build: "34", app_identifier: "live.frapp.mobile", in_foreground: true, device_app_hash: "abc123" },
+    expo_updates: { update_id: "update-1", channel: "production", runtime_version: "0.17.0" },
     culture: { timezone: "America/New_York" },
     trace: { trace_id: "a".repeat(32) },
   },
@@ -116,7 +116,7 @@ const PHONE_EVENT = {
       data: {
         values: [
           { timestamp: "2026-12-11T15:59:50.000Z", type: "navigation", category: "navigation", level: "info", message: "Navigation to /chat-thread", data: { from: "/", to: "/chat-thread" } },
-          { timestamp: "2026-12-11T15:59:51.000Z", type: "http", category: "fetch", level: "info", data: { method: "GET", status_code: 200, url: "https://api-staging.frapp.live/v1/search?q=Sam%20Smith&token=abc" } },
+          { timestamp: "2026-12-11T15:59:51.000Z", type: "http", category: "fetch", level: "info", data: { method: "GET", status_code: 200, url: "https://api.frapp.live/v1/search?q=Sam%20Smith&token=abc" } },
           { timestamp: "2026-12-11T15:59:52.000Z", type: "navigation", category: "ui.lifecycle", level: "info", data: { screen: "RNSScreen", parentViewController: "RNSNavigationController", title: "Sam Smith", window: "<UIWindow: 0x0000000105066080; opaque = true>" } },
           {
             timestamp: "2026-12-11T15:59:53.000Z",
@@ -142,8 +142,8 @@ const PHONE_EVENTS = Array.from({ length: 12 }, (_, at) => ({
   dateCreated: `2026-12-11T${String(15 - (at % 10)).padStart(2, "0")}:00:00Z`,
   user: { email: "member@example.com", ip_address: "10.0.0.1" },
   tags: [
-    { key: "environment", value: "staging" },
-    { key: "release", value: "live.frapp.mobile.staging@0.17.0+34" },
+    { key: "environment", value: "production" },
+    { key: "release", value: "live.frapp.mobile@0.17.0+34" },
     { key: "device", value: "iPhone15,2" },
     { key: "os", value: "iOS 18.1" },
     { key: "user", value: "email:member@example.com" },
@@ -254,9 +254,9 @@ describe("sentry_error", () => {
       people: 7,
       last_release: "api@1.2.3",
       latest_event: {
-        environment: "staging",
+        environment: "production",
         release: "api@1.2.3",
-        tags: { environment: "staging", handled: "no" },
+        tags: { environment: "production", handled: "no" },
         contexts: { device: { model: "iPhone" } },
         exception: "TypeError",
         mechanism: "onunhandledrejection",
@@ -313,18 +313,18 @@ describe("sentry_event", () => {
     expect(said.value).toMatchObject({
       short_id: "FRAPP-MOBILE-9Z",
       event_id: PHONE_EVENT.eventID,
-      environment: "staging",
-      release: "live.frapp.mobile.staging@0.17.0+34",
+      environment: "production",
+      release: "live.frapp.mobile@0.17.0+34",
       contexts: {
         device: { family: "iOS", model: "iPhone15,2", memory_size: 6_000_000_000, simulator: false },
         os: { name: "iOS", version: "18.1", build: "22B83" },
-        app: { app_version: "0.17.0", app_build: "34", app_identifier: "live.frapp.mobile.staging", in_foreground: true },
-        expo_updates: { update_id: "update-1", channel: "staging", runtime_version: "0.17.0" },
+        app: { app_version: "0.17.0", app_build: "34", app_identifier: "live.frapp.mobile", in_foreground: true },
+        expo_updates: { update_id: "update-1", channel: "production", runtime_version: "0.17.0" },
       },
       exception: "App Hang Fully Blocked",
       breadcrumbs: [
         { kind: "navigation", category: "navigation", message: "Navigation to /chat-thread", from: "/", to: "/chat-thread", at: "2026-12-11T15:59:50.000Z" },
-        { kind: "network", method: "GET", status: 200, url: "api-staging.frapp.live/v1/search" },
+        { kind: "network", method: "GET", status: 200, url: "api.frapp.live/v1/search" },
         { kind: "screen", screen: "RNSScreen", parent: "RNSNavigationController" },
         { kind: "tap", message: "Touch event within element: TextInput", path: ["TextInput", "BottomSheetTextInput (sheet.tsx)", "BottomSheetView"] },
         { kind: "tap", message: "Touch event within element: [hidden]" },
@@ -355,18 +355,18 @@ describe("sentry_events", () => {
   it("lists an issue's events newest first with the allowed tags, and never the user or a server's name", async () => {
     const { db, stand } = await console_();
     const agent = await session(await account(db, "Account A"));
-    const said = await call(agent, "sentry_events", { id: "FRAPP-MOBILE-9Z", environment: "staging", release: "live.frapp.mobile.staging@0.17.0+34", most: 3 });
+    const said = await call(agent, "sentry_events", { id: "FRAPP-MOBILE-9Z", environment: "production", release: "live.frapp.mobile@0.17.0+34", most: 3 });
     expect(said.isError).toBe(false);
     expect(said.value).toMatchObject({
       short_id: "FRAPP-MOBILE-9Z",
       more: true,
-      events: [{ event_id: PHONE_EVENTS[0]?.eventID, environment: "staging", release: "live.frapp.mobile.staging@0.17.0+34", tags: { device: "iPhone15,2", os: "iOS 18.1" } }, {}, {}],
+      events: [{ event_id: PHONE_EVENTS[0]?.eventID, environment: "production", release: "live.frapp.mobile@0.17.0+34", tags: { device: "iPhone15,2", os: "iOS 18.1" } }, {}, {}],
     });
     expect((said.value as { events: unknown[] }).events).toHaveLength(3);
     for (const never of ["member@example.com", "10.0.0.1", "Sams-iPhone", "email:"]) expect(said.text).not.toContain(never);
     const asked = stand.asked.find((one) => one.url.pathname.endsWith("/issues/8001/events/"));
-    expect(asked?.url.searchParams.get("environment")).toBe("staging");
-    expect(asked?.url.searchParams.get("query")).toBe('release:"live.frapp.mobile.staging@0.17.0+34"');
+    expect(asked?.url.searchParams.get("environment")).toBe("production");
+    expect(asked?.url.searchParams.get("query")).toBe('release:"live.frapp.mobile@0.17.0+34"');
     expect((await call(agent, "sentry_events", { id: "8001" })).value).toMatchObject({ more: true });
     expect(((await call(agent, "sentry_events", { id: "8001" })).value as { events: unknown[] }).events).toHaveLength(10);
     expect((await call(agent, "sentry_events", { id: "8001", release: 'x" OR user:*' })).text).toContain('"release" is not a release name');
@@ -419,16 +419,16 @@ describe("sentry_usage", () => {
     expect(stats?.url.searchParams.get("statsPeriod")).toBe("2d");
   });
 
-  it("counts one environment per day: what span volume staging sent", async () => {
+  it("counts one environment per day: what span volume production sent", async () => {
     const { db, stand } = await console_();
     const agent = await session(await account(db, "Account A"));
-    const said = await call(agent, "sentry_usage", { days: 1, category: "span", environment: "staging", project: "frapp-api" });
-    expect(said.value).toMatchObject({ category: "span", environment: "staging", project: "frapp-api", days: [{ day: "2026-12-10", count: 900 }, { day: "2026-12-11", count: 1200 }], total: 2100 });
+    const said = await call(agent, "sentry_usage", { days: 1, category: "span", environment: "production", project: "frapp-api" });
+    expect(said.value).toMatchObject({ category: "span", environment: "production", project: "frapp-api", days: [{ day: "2026-12-10", count: 900 }, { day: "2026-12-11", count: 1200 }], total: 2100 });
     const query = stand.asked.find((one) => one.url.pathname.endsWith("/events-stats/"))?.url.searchParams;
     expect(query?.get("dataset")).toBe("spans");
-    expect(query?.get("environment")).toBe("staging");
+    expect(query?.get("environment")).toBe("production");
     expect(query?.getAll("project")).toEqual(["11"]);
-    expect((await call(agent, "sentry_usage", { days: 1, category: "replay", environment: "staging" })).text).toContain("does not count replays by environment");
+    expect((await call(agent, "sentry_usage", { days: 1, category: "replay", environment: "production" })).text).toContain("does not count replays by environment");
   });
 
   it("says the quota is not readable where the subscription is refused", async () => {

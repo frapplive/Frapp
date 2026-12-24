@@ -1,5 +1,5 @@
 import { pruneBefore, type Db } from "./db.js";
-import type { Env } from "./speed.js";
+import { ENV } from "./speed.js";
 import type { SpeedRange } from "../web/routes.js";
 
 /**
@@ -21,11 +21,8 @@ import type { SpeedRange } from "../web/routes.js";
  */
 
 export const INGEST_API_SPEED = "/ingest/api-speed";
-/** The API's runtime accounts (`scripts/ci/lib/environments.mjs` `cloudRunRuntime`); api-speed.spec.ts holds them to `.github/environments.json`. */
-export const RUNTIME_ACCOUNTS: Readonly<Record<Env, string>> = {
-  staging: "frapp-api-runtime@cs-project-6vw9f5xp.iam.gserviceaccount.com",
-  production: "frapp-api-runtime@cs-project-nyit2x59.iam.gserviceaccount.com",
-};
+/** The API's runtime account (`scripts/ci/lib/environments.mjs` `cloudRunRuntime`); api-speed.spec.ts holds it to `.github/environments.json`. */
+export const RUNTIME_ACCOUNT = "frapp-api-runtime@cs-project-nyit2x59.iam.gserviceaccount.com";
 /** The largest report taken: thirty held minutes of a busy instance fit well inside it. */
 export const MAX_REPORT_BYTES = 4 * 1024 * 1024;
 /** The recorder holds at most 30 minutes for a console it cannot reach; a little room over that. */
@@ -120,7 +117,6 @@ export interface MinuteReport {
 }
 
 export interface SpeedReport {
-  env: Env;
   instance: string;
   revision: string;
   minutes: MinuteReport[];
@@ -183,7 +179,7 @@ function callerOf(value: unknown): CallerMinute {
 export function parseReport(body: unknown, now: Date): SpeedReport {
   if (!isRecord(body) || body.v !== 1) bad("not a version 1 report");
   const { env, instance, revision, minutes } = body;
-  if (env !== "staging" && env !== "production") bad("its environment");
+  if (env !== ENV) bad("its environment");
   if (typeof instance !== "string" || !/^[0-9a-f]{8}$/.test(instance)) bad("its instance");
   if (!text(revision, 100, 0)) bad("its revision");
   if (!Array.isArray(minutes) || minutes.length > MOST_MINUTES) bad("its minutes");
@@ -211,7 +207,7 @@ export function parseReport(body: unknown, now: Date): SpeedReport {
     }
     parsed.push({ at, cold: minute.cold, routes, callers });
   }
-  return { env, instance, revision, minutes: parsed, skipped };
+  return { instance, revision, minutes: parsed, skipped };
 }
 
 export const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
@@ -279,7 +275,7 @@ export async function storeReport(db: Db, report: SpeedReport): Promise<{ added:
       `insert into console.api_speed_minutes (env, instance, at, cold, revision)
        select $1, $2, m.at, m.cold, $3 from jsonb_to_recordset($4::jsonb) as m(at timestamptz, cold boolean) order by m.at
        on conflict do nothing returning at`,
-      [report.env, report.instance, report.revision, JSON.stringify(minutes.map((minute) => ({ at: minute.at.toISOString(), cold: minute.cold })))],
+      [ENV, report.instance, report.revision, JSON.stringify(minutes.map((minute) => ({ at: minute.at.toISOString(), cold: minute.cold })))],
     );
     const added = new Set(rows.map((row) => new Date(row.at).getTime()));
     const fresh = minutes.filter((minute) => added.has(minute.at.getTime()));
@@ -304,7 +300,7 @@ export async function storeReport(db: Db, report: SpeedReport): Promise<{ added:
            held_hits = h.held_hits + excluded.held_hits, held_misses = h.held_misses + excluded.held_misses,
            hidden = h.hidden + excluded.hidden`,
         [
-          report.env,
+          ENV,
           JSON.stringify(
             routes.map((one) => {
               const buckets = [...one.buckets.entries()].sort((a, b) => a[0] - b[0]);
@@ -352,7 +348,7 @@ export async function storeReport(db: Db, report: SpeedReport): Promise<{ added:
          insert into console.api_speed_callers as c (env, at, app, version, calls, hidden)
          select $1, f.at, f.app, f.version, sum(f.calls), sum(f.hidden) from f group by f.at, f.app, f.version order by f.at, f.app, f.version
          on conflict (env, at, app, version) do update set calls = c.calls + excluded.calls, hidden = c.hidden + excluded.hidden`,
-        [report.env, JSON.stringify(callers.map((one) => ({ ...one, at: one.at.toISOString() }))), VERSIONS_PER_APP],
+        [ENV, JSON.stringify(callers.map((one) => ({ ...one, at: one.at.toISOString() }))), VERSIONS_PER_APP],
       );
     }
     return { added: fresh.length, repeated: minutes.length - fresh.length };
@@ -440,7 +436,7 @@ const QUANTILE = (name: string, q: number) =>
  * its summed time buckets (the bucket where the rank falls, and how far into it, read on a log scale here as the API
  * reads one), the callers, and the minutes' cold starts. Only the rows the page draws come back.
  */
-export async function readApiRecord(db: Db, env: Env, range: SpeedRange, now: Date): Promise<ApiRecord> {
+export async function readApiRecord(db: Db, range: SpeedRange, now: Date): Promise<ApiRecord> {
   const since = rangeStart(range, now);
   const { rows } = await db.query<{ record: Raw | string }>(
     `with h as (select * from console.api_speed_hours where env = $1 and at >= $2),
@@ -470,7 +466,7 @@ export async function readApiRecord(db: Db, env: Env, range: SpeedRange, now: Da
        'starts', (select count(*) from console.api_speed_minutes where env = $1 and at >= $2 and cold),
        'last', (select max(at) from console.api_speed_minutes where env = $1)
      ) as record`,
-    [env, since, RECORD_ROUTES, RECORD_CALLERS],
+    [ENV, since, RECORD_ROUTES, RECORD_CALLERS],
   );
   const raw = rows[0]?.record;
   const read: Raw = typeof raw === "string" ? (JSON.parse(raw) as Raw) : (raw as Raw);

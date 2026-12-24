@@ -233,7 +233,6 @@ export function SpeedPage() {
           <>
             <div className="hsws">
               <Switch label="Source" choices={data.sources} />
-              {data.envs ? <Switch label="Environment" choices={data.envs} /> : null}
             </div>
             <Stats stats={data.stats} />
             {data.empty ? <p className="note">{data.empty}</p> : null}
@@ -350,7 +349,7 @@ export function ErrorsPage() {
   );
 }
 
-/** Health › Deploys: Staging and Production, each deploy leading to where it ran, and what production does not have yet. */
+/** Health › Deploys: each deploy leading to where it ran, and what production does not have yet. */
 export function DeploysPage() {
   useTitle("Deploys");
   const { data, isError } = useQuery(queryOf<DeploysData>(DEPLOYS_READ));
@@ -365,10 +364,10 @@ export function DeploysPage() {
           </p>
         ) : null}
         {data?.waiting ? <p className="note">{data.waiting}</p> : null}
-        {(data?.envs ?? []).map((env) => (
-          <Section key={env.key} title={env.name}>
-            {env.none ? <Row mark={<StatusMark symbol="idle" word={env.none} />} title={env.none} /> : null}
-            {env.deploys.map((deploy) => (
+        {data ? (
+          <Section title="Production">
+            {data.none ? <Row mark={<StatusMark symbol="idle" word={data.none} />} title={data.none} /> : null}
+            {data.deploys.map((deploy) => (
               <Row
                 key={deploy.id}
                 to={deploy.href}
@@ -378,7 +377,7 @@ export function DeploysPage() {
               />
             ))}
           </Section>
-        ))}
+        ) : null}
         {data ? <p className="note">{data.synced}</p> : null}
       </div>
     </>

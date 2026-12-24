@@ -1,7 +1,7 @@
 import { pruneBefore, type Db } from "./db.js";
 import { firstProject, posthogRequest } from "./posthog-http.js";
 import { metadataToken } from "./secrets.js";
-import type { Env } from "./speed.js";
+import { ENV } from "./speed.js";
 import type { SpeedRange } from "../web/routes.js";
 
 /**
@@ -11,9 +11,9 @@ import type { SpeedRange } from "../web/routes.js";
  * - **Cloud Run**, from Cloud Monitoring, every 10 minutes: the API service's CPU and memory (the slowest-5% share
  *   across instances), its instances, requests by class, Cloud Run's own slowest-5% latency, and cold starts, per
  *   minute. The console reads as its own runtime account through the metrics scope of `frapp-console`, which holds the
- *   staging and production projects (the owner's step, #7866): it holds `monitoring.viewer` on its own project only,
- *   never a role on an API project (console-bootstrap.sh's check).
- * - **PostHog**, hourly: members active per hour in each environment, a count and never an id, with the key connected
+ *   API's project (the owner's step, #7866): it holds `monitoring.viewer` on its own project only,
+ *   never a role on the API's (console-bootstrap.sh's check).
+ * - **PostHog**, hourly: members active per hour, a count and never an id, with the key connected
  *   on Health (connections.ts).
  *
  * It read the app databases' costliest statements too, until Paul took every console login to them back on 2026-12-14
@@ -25,13 +25,12 @@ import type { SpeedRange } from "../web/routes.js";
 
 /** The Cloud Monitoring API; the console's token goes nowhere else from here, and a redirect is refused. */
 export const MONITORING = "https://monitoring.googleapis.com/v3";
-/** The scoping project whose metrics scope holds both API projects (#7866). */
+/** The scoping project whose metrics scope holds the API's project (#7866). */
 export const SCOPING_PROJECT = "frapp-console";
-/** The API's Cloud Run service, the same name in both projects (scripts/gcp/bootstrap.sh). */
+/** The API's Cloud Run service (scripts/gcp/bootstrap.sh). */
 export const API_SERVICE = "frapp-api";
-/** The API's Google Cloud projects (`.github/environments.json` `cloudRun.projectId`); api-load.spec.ts holds them to it. */
-export const API_PROJECTS: Readonly<Record<Env, string>> = { staging: "cs-project-6vw9f5xp", production: "cs-project-nyit2x59" };
-export const ENVS: readonly Env[] = ["staging", "production"];
+/** The API's Google Cloud project (`.github/environments.json` `cloudRun.projectId`); api-load.spec.ts holds it to that. */
+export const API_PROJECT = "cs-project-nyit2x59";
 /** The owner's step: the metrics scope and `monitoring.viewer` (#7866). */
 export const CLOUD_RUN_SETUP_ISSUE = 7866;
 
@@ -47,7 +46,7 @@ const MOST_PAGES = 3;
 export type LoadSource = "cloud-run" | "members";
 
 /**
- * The six metrics read, each once a pass per environment (12 calls every 10 minutes, about 52,000 a month: inside
+ * The six metrics read, each once a pass (6 calls every 10 minutes, about 26,000 a month: inside
  * Cloud Monitoring's free first million read calls). Every distribution is merged across its series here, never by
  * Monitoring, so nothing hangs on which reducers a distribution takes. CPU and memory are shares, 0 to 1.
  */
@@ -233,13 +232,13 @@ export function minutesOf(read: Readonly<Record<MetricKey, readonly TimeSeries[]
     });
 }
 
-/** The `timeSeries.list` address for one metric of one environment over `[start, end)`, aligned to the minute. */
-export function timeSeriesUrl(env: Env, metric: (typeof METRICS)[number], start: Date, end: Date, pageToken?: string): string {
+/** The `timeSeries.list` address for one metric over `[start, end)`, aligned to the minute. */
+export function timeSeriesUrl(metric: (typeof METRICS)[number], start: Date, end: Date, pageToken?: string): string {
   const filter = [
     `metric.type = "${metric.type}"`,
     'resource.type = "cloud_run_revision"',
     `resource.labels.service_name = "${API_SERVICE}"`,
-    `resource.labels.project_id = "${API_PROJECTS[env]}"`,
+    `resource.labels.project_id = "${API_PROJECT}"`,
   ].join(" AND ");
   const query = new URLSearchParams({
     filter,
@@ -258,8 +257,8 @@ export interface LoadReadOptions {
   now?: Date;
 }
 
-/** One environment's last `LOAD_SPAN_MS` of Cloud Run, as minutes. Throws `LoadRefused` on a 401 or 403. */
-export async function readCloudRun(env: Env, { fetchImpl = fetch, token, now = new Date() }: LoadReadOptions = {}): Promise<LoadMinute[]> {
+/** The last `LOAD_SPAN_MS` of Cloud Run, as minutes. Throws `LoadRefused` on a 401 or 403. */
+export async function readCloudRun({ fetchImpl = fetch, token, now = new Date() }: LoadReadOptions = {}): Promise<LoadMinute[]> {
   const bearer = await (token ?? (() => metadataToken(fetchImpl)))();
   const end = new Date(Math.floor(now.getTime() / 60_000) * 60_000);
   const start = new Date(end.getTime() - LOAD_SPAN_MS);
@@ -269,7 +268,7 @@ export async function readCloudRun(env: Env, { fetchImpl = fetch, token, now = n
     const series: TimeSeries[] = [];
     let pageToken: string | undefined;
     for (let page = 0; page < MOST_PAGES; page += 1) {
-      const response = await fetchImpl(timeSeriesUrl(env, metric, start, end, pageToken), {
+      const response = await fetchImpl(timeSeriesUrl(metric, start, end, pageToken), {
         headers: { Authorization: `Bearer ${bearer}`, Accept: "application/json" },
         redirect: "error",
         signal: AbortSignal.timeout(10_000),
@@ -290,9 +289,9 @@ export async function readCloudRun(env: Env, { fetchImpl = fetch, token, now = n
     }
     read[metric.key] = series;
   }
-  // An answer with no series at all: the service sent nothing (staging asleep), or the API project is not in the
+  // An answer with no series at all: the service sent nothing, or the API project is not in the
   // metrics scope yet, which Monitoring answers the same way, with 200 and nothing (#7866). The pass tells them apart.
-  if (!answered) throw new NoFigures(`Cloud Monitoring answered with no figures for ${API_SERVICE} in ${API_PROJECTS[env]}.`);
+  if (!answered) throw new NoFigures(`Cloud Monitoring answered with no figures for ${API_SERVICE} in ${API_PROJECT}.`);
   return minutesOf(read);
 }
 
@@ -302,14 +301,14 @@ export class NoFigures extends Error {}
 // ── PostHog: members active per hour ─────────────────────────────────────────
 
 /** The landing site's hosts: its visitors are not members, and it never names who they are. */
-export const LANDING_HOSTS = ["frapp.live", "www.frapp.live", "staging.frapp.live"] as const;
+export const LANDING_HOSTS = ["frapp.live", "www.frapp.live"] as const;
 /** Hours read back each time, so the hour just ended is read once complete. */
 export const MEMBER_HOURS_READ = 26;
 
 /**
- * The HogQL for members active per hour in one environment: distinct people per hour among the events that environment
- * sent (`properties.environment`, one PostHog project for both, observability.md § Provider ownership), the landing
- * site's left out. Only the count comes back, never an id; the environment is a placeholder's value.
+ * The HogQL for members active per hour: distinct people per hour among the events production sent
+ * (`properties.environment`: a laptop's reach the same PostHog project, observability.md § Provider ownership), the
+ * landing site's left out. Only the count comes back, never an id; the environment is a placeholder's value.
  */
 export function membersHogql(): string {
   return [
@@ -323,8 +322,8 @@ export function membersHogql(): string {
   ].join(" ");
 }
 
-/** Members active per hour in `env`, with the PostHog key connected on Health. Throws `LoadRefused` on a 401 or 403. */
-export async function readActiveMembers(env: Env, key: { key: string; host: string }, fetchImpl: typeof fetch = fetch): Promise<{ at: Date; members: number }[]> {
+/** Members active per hour, with the PostHog key connected on Health. Throws `LoadRefused` on a 401 or 403. */
+export async function readActiveMembers(key: { key: string; host: string }, fetchImpl: typeof fetch = fetch): Promise<{ at: Date; members: number }[]> {
   const call = async (path: string, body?: unknown) => {
     const response = await fetchImpl(...posthogRequest(key, path, body, AbortSignal.timeout(20_000)));
     if (response.status === 401 || response.status === 403) {
@@ -339,7 +338,7 @@ export async function readActiveMembers(env: Env, key: { key: string; host: stri
   };
   const project = firstProject(await call("/api/projects/"));
   if (!project) throw new Error("PostHog's key sees no project.");
-  const answer = await call(`/api/projects/${project.id}/query/`, { query: { kind: "HogQLQuery", query: membersHogql(), values: { env } } });
+  const answer = await call(`/api/projects/${project.id}/query/`, { query: { kind: "HogQLQuery", query: membersHogql(), values: { env: ENV } } });
   const rows = Array.isArray(answer.results) ? answer.results : [];
   return rows.flatMap((row) => {
     if (!Array.isArray(row)) return [];
@@ -352,7 +351,7 @@ export async function readActiveMembers(env: Env, key: { key: string; host: stri
 // ── Storage ──────────────────────────────────────────────────────────────────
 
 /** Stores minutes (a minute read again replaces the one before) and rolls up the hours they touch. */
-export async function storeLoadMinutes(db: Db, env: Env, minutes: readonly LoadMinute[]): Promise<void> {
+export async function storeLoadMinutes(db: Db, minutes: readonly LoadMinute[]): Promise<void> {
   if (!minutes.length) return;
   await db.transaction(async (tx) => {
     await tx.query(
@@ -364,7 +363,7 @@ export async function storeLoadMinutes(db: Db, env: Env, minutes: readonly LoadM
          requests_2xx = excluded.requests_2xx, requests_3xx = excluded.requests_3xx, requests_4xx = excluded.requests_4xx, requests_5xx = excluded.requests_5xx,
          latency_p95_ms = excluded.latency_p95_ms, cold_starts = excluded.cold_starts, startup_p95_ms = excluded.startup_p95_ms`,
       [
-        env,
+        ENV,
         JSON.stringify(
           minutes.map((one) => ({
             at: one.at.toISOString(),
@@ -397,27 +396,27 @@ export async function storeLoadMinutes(db: Db, env: Env, minutes: readonly LoadM
          memory_p95_peak = excluded.memory_p95_peak, instances_peak = excluded.instances_peak,
          requests_2xx = excluded.requests_2xx, requests_3xx = excluded.requests_3xx, requests_4xx = excluded.requests_4xx, requests_5xx = excluded.requests_5xx,
          latency_p95_ms = excluded.latency_p95_ms, latency_p95_peak = excluded.latency_p95_peak, cold_starts = excluded.cold_starts`,
-      [env, new Date(first), new Date(last)],
+      [ENV, new Date(first), new Date(last)],
     );
   });
 }
 
 /** Stores members active per hour; the hour's load figures, written apart, are kept. */
-export async function storeActiveMembers(db: Db, env: Env, hours: readonly { at: Date; members: number }[]): Promise<void> {
+export async function storeActiveMembers(db: Db, hours: readonly { at: Date; members: number }[]): Promise<void> {
   if (!hours.length) return;
   await db.query(
     `insert into console.api_load_hours as h (env, at, active_members)
      select $1, r.at, r.members from jsonb_to_recordset($2::jsonb) as r(at timestamptz, members int) order by r.at
      on conflict (env, at) do update set active_members = excluded.active_members`,
-    [env, JSON.stringify(hours.map((one) => ({ at: one.at.toISOString(), members: one.members })))],
+    [ENV, JSON.stringify(hours.map((one) => ({ at: one.at.toISOString(), members: one.members })))],
   );
 }
 
 /** How a source's last read went: null for a good read. */
-export async function storeLoadRead(db: Db, source: LoadSource, env: Env, at: Date, failure: { refused: boolean; reason: string } | null): Promise<void> {
+export async function storeLoadRead(db: Db, source: LoadSource, at: Date, failure: { refused: boolean; reason: string } | null): Promise<void> {
   await db.query(
     "insert into console.api_load_reads (source, env, at, ok, refused, reason) values ($1, $2, $3, $4, $5, $6) on conflict (source, env) do update set at = excluded.at, ok = excluded.ok, refused = excluded.refused, reason = excluded.reason",
-    [source, env, at, failure === null, failure?.refused ?? false, failure?.reason.slice(0, 300) ?? null],
+    [source, ENV, at, failure === null, failure?.refused ?? false, failure?.reason.slice(0, 300) ?? null],
   );
 }
 
@@ -426,41 +425,37 @@ const reasonOf = (error: unknown) => (error instanceof Error ? error.message : S
 /** A read's failure as stored: refused for the owner's step, failed otherwise. */
 export const failureOf = (error: unknown) => ({ refused: error instanceof LoadRefused, reason: reasonOf(error) });
 
-/** The Cloud Run pass, both environments, each on its own: one refused or failing never stops the other. Never throws. */
+/** The Cloud Run pass. Never throws. */
 export async function cloudRunPass(db: Db, options: LoadReadOptions & { log?: (line: string) => void } = {}): Promise<void> {
   const now = options.now ?? new Date();
-  for (const env of ENVS) {
+  try {
+    let minutes: LoadMinute[];
     try {
-      let minutes: LoadMinute[];
-      try {
-        minutes = await readCloudRun(env, { ...options, now });
-      } catch (error) {
-        if (!(error instanceof NoFigures)) throw error;
-        // Nothing, ever, from an environment is the owner's step not done yet; nothing after figures is a quiet span.
-        const { rows } = await db.query<{ any: boolean }>("select exists (select 1 from console.api_load_minutes where env = $1) as any", [env]);
-        if (!rows[0]?.any) throw new LoadRefused(`${error.message} None has ever come: the project is not in ${SCOPING_PROJECT}'s metrics scope yet.`);
-        minutes = [];
-      }
-      await storeLoadMinutes(db, env, minutes);
-      await storeLoadRead(db, "cloud-run", env, now, null);
+      minutes = await readCloudRun({ ...options, now });
     } catch (error) {
-      options.log?.(JSON.stringify({ event: "api_load_failed", source: "cloud-run", env, reason: reasonOf(error) }));
-      await storeLoadRead(db, "cloud-run", env, now, failureOf(error)).catch(() => {});
+      if (!(error instanceof NoFigures)) throw error;
+      // Nothing, ever, is the owner's step not done yet; nothing after figures is a quiet span.
+      const { rows } = await db.query<{ any: boolean }>("select exists (select 1 from console.api_load_minutes where env = $1) as any", [ENV]);
+      if (!rows[0]?.any) throw new LoadRefused(`${error.message} None has ever come: the project is not in ${SCOPING_PROJECT}'s metrics scope yet.`);
+      minutes = [];
     }
+    await storeLoadMinutes(db, minutes);
+    await storeLoadRead(db, "cloud-run", now, null);
+  } catch (error) {
+    options.log?.(JSON.stringify({ event: "api_load_failed", source: "cloud-run", reason: reasonOf(error) }));
+    await storeLoadRead(db, "cloud-run", now, failureOf(error)).catch(() => {});
   }
 }
 
-/** The members pass, both environments; with no PostHog key connected, both say so. Never throws. */
+/** The members pass; with no PostHog key connected it says so. Never throws. */
 export async function membersPass(db: Db, key: { key: string; host: string } | null, { fetchImpl = fetch, now = new Date(), log }: { fetchImpl?: typeof fetch; now?: Date; log?: (line: string) => void } = {}): Promise<void> {
-  for (const env of ENVS) {
-    try {
-      if (!key) throw new LoadRefused("PostHog is not connected: connect it on Health.");
-      await storeActiveMembers(db, env, await readActiveMembers(env, key, fetchImpl));
-      await storeLoadRead(db, "members", env, now, null);
-    } catch (error) {
-      log?.(JSON.stringify({ event: "api_load_failed", source: "members", env, reason: reasonOf(error) }));
-      await storeLoadRead(db, "members", env, now, failureOf(error)).catch(() => {});
-    }
+  try {
+    if (!key) throw new LoadRefused("PostHog is not connected: connect it on Health.");
+    await storeActiveMembers(db, await readActiveMembers(key, fetchImpl));
+    await storeLoadRead(db, "members", now, null);
+  } catch (error) {
+    log?.(JSON.stringify({ event: "api_load_failed", source: "members", reason: reasonOf(error) }));
+    await storeLoadRead(db, "members", now, failureOf(error)).catch(() => {});
   }
 }
 
@@ -516,7 +511,7 @@ type RawLoad = {
  * The load over a range in one query: the chart's steps (ten minutes over a day, hours over a week), the hours for the
  * verdict, and how each source's last read went.
  */
-export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Date): Promise<ApiLoad> {
+export async function readApiLoad(db: Db, range: SpeedRange, since: Date): Promise<ApiLoad> {
   const step = range === "24h" ? `${DAY_STEP_MINUTES} minutes` : "1 hour";
   const { rows } = await db.query<{ load: RawLoad | string }>(
     `with h as (select * from console.api_load_hours where env = $1 and at >= $2),
@@ -541,7 +536,7 @@ export async function readApiLoad(db: Db, env: Env, range: SpeedRange, since: Da
        'reads', (select coalesce(json_agg(json_build_object('source', source, 'at', at, 'ok', ok, 'refused', refused, 'reason', reason) order by source), '[]'::json)
            from console.api_load_reads where env = $1)
      ) as load`,
-    [env, since, step, range === "24h"],
+    [ENV, since, step, range === "24h"],
   );
   const raw = rows[0]?.load;
   const read: RawLoad = typeof raw === "string" ? (JSON.parse(raw) as RawLoad) : (raw as RawLoad);

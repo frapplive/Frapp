@@ -323,17 +323,12 @@ export interface UptimeData {
   rows: readonly {
     key: string;
     name: string;
-    cadence: string;
     symbol: StatusSymbol;
     word: string;
     /** "99.9%", or the words for no data. */
     share: string;
     /** The newest round trip, "212 ms"; null with none. */
     ms: string | null;
-    /** What the target's rule needs said ("Vercel's sign-in wall answering counts as up"); null when nothing does. */
-    note: string | null;
-    /** Where the person who can put the row right goes, while it needs access: the `[human]` issue. */
-    fix: LineAction | null;
     /** One cell a day, oldest first: its level (u0 no data, u1 99.9% or more, u2 99%, u3 less) and what it says. */
     days: readonly { day: string; level: "u0" | "u1" | "u2" | "u3"; said: string }[];
   }[];
@@ -406,20 +401,16 @@ export interface UsageHistory {
 /** Web first and the default (#7464): Speed opens on what members wait for, not on the console's own pages. */
 export const SPEED_SOURCES = ["web", "api", "console"] as const;
 export type SpeedSource = (typeof SPEED_SOURCES)[number];
-export const SPEED_ENVS = ["staging", "production"] as const;
-export type SpeedEnv = (typeof SPEED_ENVS)[number];
 export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "web";
-export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
 /** The spans the API's own record is read over (#7512): the last 24 hours by default, or the last 7 days. */
 export const SPEED_RANGES = ["24h", "7d"] as const;
 export type SpeedRange = (typeof SPEED_RANGES)[number];
 export const speedRange = (asked: string | null): SpeedRange => SPEED_RANGES.find((range) => range === asked) ?? "24h";
 
-/** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
-export function speedHref(source: SpeedSource, env: SpeedEnv = "staging", range: SpeedRange = "24h"): string {
+/** Speed's address for a source, without the parts that are the default. */
+export function speedHref(source: SpeedSource, range: SpeedRange = "24h"): string {
   const query = new URLSearchParams();
   if (source !== "web") query.set("source", source);
-  if (source !== "console" && env !== "staging") query.set("env", env);
   if (source === "api" && range !== "24h") query.set("range", range);
   const search = query.toString();
   return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;
@@ -513,8 +504,6 @@ export interface ApiLoadView {
 /** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
 export interface SpeedData {
   sources: readonly SwitchChoice[];
-  /** Staging and Production, for the app's sources; null for the console's own pages. */
-  envs: readonly SwitchChoice[] | null;
   /** Small numbers above the bars: the database round trip and the event loop's delay, for the console's own pages. */
   stats: readonly { label: string; value: string }[];
   goalMs: number;
@@ -556,13 +545,12 @@ export type OpenKind = (typeof OPEN_KINDS)[number];
 /** Where the browser sends what it measured: a form of `opens` (JSON, at most 20) and the session's token. */
 export const OPENS_PATH = "/speed/opens";
 
-/** Speed's read for an address: its source, and its environment for the app's. Speed is announced with Health's own changes. */
+/** Speed's read for an address: its source, and the API's span. Speed is announced with Health's own changes. */
 export function speedRead(search: URLSearchParams): Read {
   const source = speedSource(search.get("source"));
-  const env = speedEnv(search.get("env"));
   const range = speedRange(search.get("range"));
-  const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams(source === "api" ? { source, env, range } : { source, env });
-  const key = ["health", "speed", source, source === "console" ? "" : env];
+  const query = new URLSearchParams(source === "api" ? { source, range } : { source });
+  const key = ["health", "speed", source];
   return { key: source === "api" ? [...key, range] : key, url: `${SPEED_PATH}.json?${query}`, facts: ["health"] };
 }
 
@@ -599,15 +587,11 @@ export function errorsRead(search: URLSearchParams): Read {
   return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, facts: ["errors"] };
 }
 
-/** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran. */
+/** `GET /health/deploys.json`: production's newest deploys and where each one ran. */
 export interface DeploysData {
-  envs: readonly {
-    key: string;
-    name: string;
-    deploys: readonly { id: string; symbol: StatusSymbol; word: string; sha: string; when: string; href: string; label: string }[];
-    /** Said when no deploy was found. */
-    none: string | null;
-  }[];
+  deploys: readonly { id: string; symbol: StatusSymbol; word: string; sha: string; when: string; href: string; label: string }[];
+  /** Said when no deploy was found. */
+  none: string | null;
   /** "12 commits waiting on main, not in production", or null for none or not counted. */
   waiting: string | null;
   synced: string;

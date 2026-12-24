@@ -68,7 +68,7 @@ function apiIssue(id: string, over: Record<string, unknown> = {}) {
   };
 }
 
-/** Sentry's API, in memory: the list, one issue, and its environment tag (staging unless a test says otherwise). `hold` keeps every answer waiting until it resolves. */
+/** Sentry's API, in memory: the list, one issue, and its environment tag (production unless a test says otherwise). `hold` keeps every answer waiting until it resolves. */
 function fakeSentry() {
   const issues = new Map<string, ReturnType<typeof apiIssue>>();
   const environments = new Map<string, string[]>();
@@ -86,7 +86,7 @@ function fakeSentry() {
       return json(200, listed.flatMap((id) => (issues.get(id) && issues.get(id)?.status === "unresolved" ? [issues.get(id)] : [])));
     }
     const tag = new RegExp(`^${base}(\\d+)/tags/environment/$`).exec(url.pathname);
-    if (tag) return json(200, { key: "environment", topValues: (environments.get(tag[1] as string) ?? ["staging"]).map((value) => ({ value, name: value, count: 1 })) });
+    if (tag) return json(200, { key: "environment", topValues: (environments.get(tag[1] as string) ?? ["production"]).map((value) => ({ value, name: value, count: 1 })) });
     const one = new RegExp(`^${base}(\\d+)/$`).exec(url.pathname);
     const found = one ? issues.get(one[1] as string) : undefined;
     return found ? json(200, found) : json(404, { detail: "The requested resource does not exist" });
@@ -176,17 +176,17 @@ describe("reading Sentry", () => {
     const sentry = fakeSentry();
     sentry.issues.set("7000000010", apiIssue("7000000010", { firstSeen: "2026-12-04T16:00:00Z" }));
     sentry.issues.set("7000000011", apiIssue("7000000011", { firstSeen: "2026-11-01T12:00:00Z", substatus: "ongoing" }));
-    sentry.environments.set("7000000010", ["staging", "test-lab"]);
-    sentry.environments.set("7000000011", ["production", "staging"]);
+    sentry.environments.set("7000000010", ["production", "test-lab"]);
+    sentry.environments.set("7000000011", ["production"]);
     const { reader: read, changes } = reader(db, sentry);
     expect(await read.refresh()).toBe(true);
     expect(changes).toHaveLength(1);
-    // The list asks for unresolved issues seen in the last day, in production and staging only.
+    // The list asks for unresolved issues seen in the last day, in production only.
     const list = sentry.state.asked.find((asked) => asked.startsWith("/api/0/organizations/frapp-live/issues/?")) ?? "";
-    expect(new URL(list, "https://sentry.io").searchParams.getAll("environment")).toEqual(["production", "staging"]);
+    expect(new URL(list, "https://sentry.io").searchParams.getAll("environment")).toEqual(["production"]);
     expect(new URL(list, "https://sentry.io").searchParams.get("query")).toBe("is:unresolved lastSeen:-24h");
     const fresh = await newErrors(db, NOON);
-    expect(fresh.rows.map((error) => [error.shortId, error.environment])).toEqual([["FRAPP-API-10", "staging"]]);
+    expect(fresh.rows.map((error) => [error.shortId, error.environment])).toEqual([["FRAPP-API-10", "production"]]);
     expect((await sentryState(db)).lastReadAt).toEqual(NOON);
     // A read that finds nothing new changes nothing and tells no page.
     expect(await read.refresh()).toBe(false);
@@ -235,7 +235,7 @@ describe("reading Sentry", () => {
     expect((await newErrors(db, at)).rows[0]?.seenNewAt).toEqual(at);
   });
 
-  it("keeps nothing from a delivery for an error seen only outside production and staging", async () => {
+  it("keeps nothing from a delivery for an error seen only outside production", async () => {
     const db = await database();
     const sentry = fakeSentry();
     sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A" }));
@@ -244,9 +244,9 @@ describe("reading Sentry", () => {
     expect(read.deliver("issue", JSON.parse(DELIVERY.toString("utf8")) as unknown)).toEqual({ taken: true });
     await read.settled();
     expect((await newErrors(db, NOON)).total).toBe(0);
-    // Its counts are asked for the members' environments only, as the list's are.
+    // Its counts are asked for production only, as the list's are.
     const one = sentry.state.asked.find((asked) => /issues\/7000000001\/\?/.test(asked)) ?? "";
-    expect(new URL(one, "https://sentry.io").searchParams.getAll("environment")).toEqual(["production", "staging"]);
+    expect(new URL(one, "https://sentry.io").searchParams.getAll("environment")).toEqual(["production"]);
   });
 
   it("leaves a refused sign-in out of New errors, but not a failed one (#7807)", async () => {
@@ -381,7 +381,7 @@ describe("what is filed", () => {
       shortId: "FRAPP-API-1A",
       title: "Boom for someone@example.com",
       project: "frapp-api",
-      environment: "staging",
+      environment: "production",
       level: "error",
       status: "unresolved",
       substatus: "new",

@@ -425,8 +425,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   setTimeout(() => void keepSentry(), 10_000).unref();
   setInterval(() => void keepSentry(), 60_000).unref();
 
-  // Every minute: check each domain due (uptime.ts TARGETS, #7071, #7183): production and the console every minute,
-  // the staging API's Cloud Run state every 5 and the staging sites every 15. A changed state reaches an open Health page.
+  // Every minute: check each domain (uptime.ts TARGETS, #7071). A changed state reaches an open Health page.
   const lastUp = new Map<string, boolean>();
   const keepUptime = async () => {
     try {
@@ -440,8 +439,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       console.error(JSON.stringify({ event: "uptime_failed", reason: reason(error) }));
     }
   };
-  // On the minute, so a 15-minute target falls on its quarter hour: each pass sets the next for the next minute's
-  // start, so the timer never drifts across a minute (`dueAt` takes the nearest minute for the same reason).
+  // On the minute: each pass sets the next for the next minute's start, so the timer never drifts across a minute.
   // A timer that fired just before the minute has already done that minute's pass, so the next waits for the one after.
   const untilNextMinute = () => {
     const wait = 60_000 - (Date.now() % 60_000);

@@ -11,7 +11,7 @@ const line = (label: string, value: string, over: Partial<HealthLine> = {}): Hea
 const OVERVIEW: HealthData = {
   domains: [
     { key: "api", name: "api.frapp.live", symbol: "ok", word: "Up", ms: "140 ms", href: "/health/uptime#uptime-api" },
-    { key: "api-staging", name: "api-staging.frapp.live", symbol: "hand", word: "Needs access", ms: null, href: "/health/uptime#uptime-api-staging" },
+    { key: "web", name: "app.frapp.live", symbol: "bad", word: "Down", ms: null, href: "/health/uptime#uptime-web" },
   ],
   incidents: [
     { number: 13, title: "Push is failing", href: "/issues/13", outside: false, detail: "Changed yesterday · #13", symbol: "bad", word: "Open incident", investigate: { kind: "press" } },
@@ -37,17 +37,14 @@ const day = (n: number, level: "u0" | "u1" | "u2" | "u3" = "u1") => ({ day: `202
 
 const UPTIME: UptimeData = {
   rows: [
-    { key: "api", name: "api.frapp.live", cadence: "Every minute", symbol: "ok", word: "Up", share: "99.9%", ms: "140 ms", note: null, fix: null, days: [day(5), day(6, "u2")] },
+    { key: "api", name: "api.frapp.live", symbol: "ok", word: "Up", share: "99.9%", ms: "140 ms", days: [day(5), day(6, "u2")] },
     {
-      key: "api-staging",
-      name: "api-staging.frapp.live",
-      cadence: "Every 5 minutes",
-      symbol: "hand",
-      word: "Needs access",
+      key: "web",
+      name: "app.frapp.live",
+      symbol: "bad",
+      word: "Down",
       share: "No data",
       ms: null,
-      note: "Read from Google Cloud",
-      fix: { label: "Set up", href: "https://github.com/frapplive/Frapp/issues/7380", outside: true },
       days: [day(5, "u0"), day(6, "u0")],
     },
   ],
@@ -159,7 +156,7 @@ describe("Health › Overview", () => {
   it("shows each domain, the incidents, the console's lines, the checks and the accounts not Ready, every word from the read", async () => {
     opened("/health");
     expect(await screen.findByRole("link", { name: /api\.frapp\.live/ })).toHaveProperty("pathname", "/health/uptime");
-    expect(screen.getByRole("img", { name: "Needs access" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Down" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Push is failing" }).getAttribute("href")).toBe("/issues/13");
     expect(screen.getByRole("button", { name: "Investigate #13" })).toBeTruthy();
     // An investigation under way is words, not a button.
@@ -244,15 +241,12 @@ describe("Health › Overview", () => {
 });
 
 describe("Health › Uptime", () => {
-  it("draws each domain's strip with each day's words, and a Set up link instead of a share while it needs access", async () => {
+  it("draws each domain's strip with each day's words, and its share", async () => {
     opened("/health/uptime");
     const strip = await screen.findByRole("group", { name: "api.frapp.live, uptime by day" });
     expect(within(strip).getAllByRole("img").map((cell) => cell.getAttribute("aria-label"))).toEqual(["Dec 5: 100% up, 1,440 checks", "Dec 6: 100% up, 1,440 checks"]);
     expect(screen.getByText("99.9%")).toBeTruthy();
-    const setUp = screen.getByRole("link", { name: /Set up/ });
-    expect(setUp.getAttribute("href")).toBe("https://github.com/frapplive/Frapp/issues/7380");
-    expect(setUp.getAttribute("target")).toBe("_blank");
-    expect(document.getElementById("uptime-api-staging")).toBeTruthy();
+    expect(document.getElementById("uptime-web")).toBeTruthy();
   });
 });
 

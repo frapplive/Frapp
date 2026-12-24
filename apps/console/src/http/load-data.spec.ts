@@ -73,8 +73,8 @@ describe("what is not read yet", () => {
   it("links Cloud Run's Needs access to the owner's step and PostHog's to its connect page", () => {
     const reads = (["cloud-run", "members"] as const).map((source) => ({ source, at: new Date(), ok: false, refused: true, reason: "Refused." }));
     const connect = [{ label: "Connect PostHog", href: "/health/connect/posthog", outside: false }];
-    const staging = loadView({ ...EMPTY, reads }, "staging", "24h", connect).needs;
-    expect(staging.map((one) => [one.key, one.words, one.action?.href])).toEqual([
+    const needs = loadView({ ...EMPTY, reads }, "24h", connect).needs;
+    expect(needs.map((one) => [one.key, one.words, one.action?.href])).toEqual([
       ["cloud-run", "Cloud Run: Needs access. Refused.", "https://github.com/frapplive/Frapp/issues/7866"],
       ["members", "Members active: Needs access. Refused.", "/health/connect/posthog"],
     ]);
@@ -83,7 +83,6 @@ describe("what is not read yet", () => {
   it("says a source never read is not read yet, a failing one why, and nothing for one that read", () => {
     const needs = loadView(
       { ...EMPTY, reads: [{ source: "cloud-run", at: new Date(), ok: false, refused: false, reason: "Cloud Monitoring answered HTTP 500 for cpu." }, { source: "members", at: new Date(), ok: true, refused: false, reason: null }] },
-      "staging",
       "24h",
     ).needs;
     expect(needs).toEqual([{ key: "cloud-run", words: "Cloud Run: the last read failed. Cloud Monitoring answered HTTP 500 for cpu.", action: null }]);
@@ -99,7 +98,6 @@ describe("the charts", () => {
         steps: [{ at, requests: 600, failed: 3, cpuP95: 0.456, latencyP95Ms: 812.4, instances: 2, coldStarts: 1, activeMembers: 12 }],
         hours: [hour(14, 600, 812, 0.456, 12)],
       },
-      "staging",
       "7d",
     );
     expect(view.charts.map((chart) => [chart.key, chart.kind, chart.points.map((point) => point.value)])).toEqual([
@@ -110,7 +108,7 @@ describe("the charts", () => {
     ]);
     expect(view.charts[0]?.points[0]?.said).toEqual(["600 requests, 3 failed", "1 cold start", "12 members active, 50 requests each"]);
     // A day's ten-minute step names its hour's members, not a share of them.
-    const daySaid = loadView({ ...EMPTY, steps: [{ at, requests: 60, failed: 0, cpuP95: 0.1, latencyP95Ms: 100, instances: 1, coldStarts: 0, activeMembers: 12 }] }, "staging", "24h").charts[0]?.points[0]?.said;
+    const daySaid = loadView({ ...EMPTY, steps: [{ at, requests: 60, failed: 0, cpuP95: 0.1, latencyP95Ms: 100, instances: 1, coldStarts: 0, activeMembers: 12 }] }, "24h").charts[0]?.points[0]?.said;
     expect(daySaid).toEqual(["60 requests", "12 members active that hour"]);
     expect(view.verdictNote).toMatch(/^A slow hour is one whose slowest 5%/);
     expect(view.stats).toEqual([
@@ -124,7 +122,7 @@ describe("the charts", () => {
   });
 
   it("says when there are no Cloud Run figures to draw", () => {
-    expect(loadView(EMPTY, "production", "24h").empty).toBe("No Cloud Run figures for the last 24 hours yet.");
+    expect(loadView(EMPTY, "24h").empty).toBe("No Cloud Run figures for the last 24 hours yet.");
   });
 });
 
@@ -134,13 +132,13 @@ describe("Speed › API", () => {
     open.push(db);
     const now = new Date("2026-12-13T15:30:00Z");
     const minute = (at: string): LoadMinute => ({ at: new Date(at), cpuP95: 0.3, memoryP95: 0.2, instances: 1, requests: [20, 0, 0, 0], latencyP95Ms: 250, coldStarts: 0, startupP95Ms: null });
-    await storeLoadMinutes(db, "staging", [minute("2026-12-13T15:00:00Z"), minute("2026-12-13T15:10:00Z")]);
-    await storeActiveMembers(db, "staging", [{ at: new Date("2026-12-13T15:00:00Z"), members: 2 }]);
-    await storeLoadRead(db, "cloud-run", "staging", now, null);
-    const api = await appSpeed(db, "api", "staging", [], now);
+    await storeLoadMinutes(db, [minute("2026-12-13T15:00:00Z"), minute("2026-12-13T15:10:00Z")]);
+    await storeActiveMembers(db, [{ at: new Date("2026-12-13T15:00:00Z"), members: 2 }]);
+    await storeLoadRead(db, "cloud-run", now, null);
+    const api = await appSpeed(db, "api", [], now);
     expect(api.load?.charts[0]?.points.map((point) => point.value)).toEqual([2, 2]);
     expect(api.load?.stats.at(-1)).toEqual({ label: "Requests per active member", value: "20 an hour" });
     expect(api.load?.needs.map((one) => one.key)).toEqual(["members"]);
-    expect((await appSpeed(db, "web", "staging", [], now)).load).toBeNull();
+    expect((await appSpeed(db, "web", [], now)).load).toBeNull();
   });
 });
