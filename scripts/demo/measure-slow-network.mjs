@@ -108,11 +108,10 @@ async function signIn(browser) {
   ]);
   await page.waitForLoadState("networkidle");
   const asked = await page
-    .getByText("Agree to the Terms to continue")
+    .getByText("Agree and continue", { exact: true })
     .waitFor({ timeout: 8000 })
     .then(() => true, () => false);
   if (asked) {
-    await page.getByRole("checkbox").first().click();
     await page.getByText("Agree and continue", { exact: true }).click();
     await page.waitForTimeout(2000);
   }

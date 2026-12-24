@@ -5,6 +5,7 @@
  * One home, so the two can't drift apart.
  */
 
+import { firstNameOf } from "./name-parts";
 import { SHELL_WORDS, SWITCH_CHAPTER_FAILED } from "./shell-places";
 
 export const CHOOSE_CHAPTER_WORDS = {
@@ -20,4 +21,19 @@ export const CHOOSE_CHAPTER_WORDS = {
   /** The phone's way to another chapter: joining, or founding one. */
   another: "Join or start another",
   signOut: SHELL_WORDS.signOut,
+} as const;
+
+/** The old chapter list, drawn as doors on a street. */
+export const CHAPTER_STREET_WORDS = {
+  eyebrow: "Your chapters",
+  /** "Where to, Jordan?" */
+  title: (name: string | null | undefined) => {
+    const first = firstNameOf(name);
+    return first ? `Where to, ${first}?` : "Where to?";
+  },
+  members: (count: number) => `${count} ${count === 1 ? "member" : "members"}`,
+  /** "12 new": unread across the chapter's channels. */
+  unread: (count: number) => `${count} new`,
+  open: (chapter: string) => `Open ${chapter}`,
+  another: "Join another chapter",
 } as const;

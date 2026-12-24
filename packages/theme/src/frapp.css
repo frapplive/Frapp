@@ -29,6 +29,8 @@
   --color-control-edge: rgba(255, 255, 255, 0.36);
   --color-sheet-grabber: rgba(255, 255, 255, 0.26);
   --color-control-mark: rgba(255, 255, 255, 0.46);
+  --color-on-house-field: rgba(20, 19, 23, 0.78);
+  --color-on-house-button: rgba(11, 10, 13, 0.28);
   --color-fill-field: rgba(255, 255, 255, 0.04);
   --color-fill-control: rgba(255, 255, 255, 0.09);
   --color-clear: rgba(0, 0, 0, 0);
@@ -195,6 +197,9 @@
   --spacing-control-large: 2.75rem;
   --spacing-control-inset: 14px;
   --spacing-composer: 48px;
+  --spacing-start-words: 480px;
+  --spacing-start-column: 352px;
+  --spacing-code-box: 56px;
   --spacing-chip: 1.625rem;
   --spacing-touch: 44px;
   --spacing-icon: 20px;
@@ -223,6 +228,8 @@
   --spacing-toast: 440px;
   --spacing-field-area: 6rem;
   --spacing-field-area-tall: 11.75rem;
+  --spacing-field-message: 4.25rem;
+  --spacing-link-picture: 72px;
   --spacing-list-pane: 340px;
   --spacing-board-column: 168px;
   --spacing-side-pane: 364px;

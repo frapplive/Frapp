@@ -7,9 +7,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { HOUSE_SMALLEST } from "@repo/validation/house";
-import { SYSTEM_AVATAR_SRC } from "../../chat/row-people";
 import { useWindowForm } from "../../shell/use-window-form";
 import { cn } from "../../ui/cn";
 import { Window } from "../../ui/window";
@@ -148,7 +146,7 @@ export function JoinHeading({
   line?: string | null;
   /** The face or mark beside the line. */
   lead?: ReactNode;
-  /** A mark over the words, which centres them (`FrappMark`, `ChapterMark`). */
+  /** A mark over the words, which centres them (`ChapterMark`). */
   mark?: ReactNode;
   /** Frapp speaking, before it knows the chapter: the eyebrow is gold. */
   gold?: boolean;
@@ -190,22 +188,5 @@ export function JoinHeading({
         </p>
       ) : null}
     </>
-  );
-}
-
-/**
- * Frapp's mark, the crest gold on charcoal as the app icon draws it, over
- * the first screen's words before Frapp knows the chapter. The mark keeps
- * its own colours, never the chapter's (`spec/ui/brand-identity.md` § 2).
- * The phone's `FrappMark` likewise.
- */
-export function FrappMark() {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- a fixed 180px brand raster, as chat's system avatar draws it.
-    <img
-      src={SYSTEM_AVATAR_SRC}
-      alt={SIGN_IN_WORDS.eyebrow}
-      className="fr:size-face-large fr:rounded-tile"
-    />
   );
 }

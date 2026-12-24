@@ -13,9 +13,9 @@ import {
   useSetOwnNickname,
   useUpdateOnboarding,
   useUpdateUser,
-  useYourRoomName,
+  useNameBoxes,
   yourRoomClassLine,
-  type YourRoomAccount,
+  type NamedAccount,
 } from "@repo/hooks";
 import {
   JOIN_WORDS,
@@ -93,10 +93,10 @@ export function YourRoom({
   const photo = usePhotoChange();
   const lastBox = useRef<TextInput>(null);
   const [leaving, setLeaving] = useState(false);
-  const me = userQuery.data as YourRoomAccount | undefined;
+  const me = userQuery.data as NamedAccount | undefined;
   const nicknames = useOwnNickname({ enabled: !!me }).data;
   const keepNickname = useSetOwnNickname();
-  const room = useYourRoomName(me, nicknames);
+  const room = useNameBoxes(me, nicknames);
   const house = useHouse();
   const updateUser = useUpdateUser();
   const classLine = yourRoomClassLine(house.data);
@@ -180,60 +180,48 @@ export function YourRoom({
           onPress={() => void leave()}
         />
       }
-      picture={
-        <View style={styles.room}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto
-            }
-            accessibilityState={{
-              disabled: photo.busy || leaving,
-              busy: photo.busy,
-            }}
-            disabled={photo.busy || leaving}
-            onPress={() => photo.pick("library")}
-            style={photo.busy ? styles.inFlight : undefined}
-          >
-            {me.avatar_url ? (
-              <View>
-                <Face
-                  name={shown || null}
-                  src={me.avatar_url}
-                  size="portrait"
-                />
-                <View
-                  style={styles.badge}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  <Symbol
-                    name="camera"
-                    size="small"
-                    tint={color.onMainButton}
-                  />
-                </View>
-              </View>
-            ) : (
-              <View style={styles.empty}>
-                <Symbol name="camera" size="large" tint={color.textMuted} />
-                <Text style={styles.addPhoto}>{JOIN_WORDS.addPhoto}</Text>
-              </View>
-            )}
-          </Pressable>
-          <View style={styles.plate}>
-            {shown ? (
-              <Text numberOfLines={1} style={styles.name}>
-                {shown}
-              </Text>
-            ) : null}
-            {classLine ? (
-              <Text style={styles.placeLine}>{classLine}</Text>
-            ) : null}
-          </View>
-        </View>
-      }
     >
+      <View style={styles.room}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto
+          }
+          accessibilityState={{
+            disabled: photo.busy || leaving,
+            busy: photo.busy,
+          }}
+          disabled={photo.busy || leaving}
+          onPress={() => photo.pick("library")}
+          style={photo.busy ? styles.inFlight : undefined}
+        >
+          {me.avatar_url ? (
+            <View>
+              <Face name={shown || null} src={me.avatar_url} size="portrait" />
+              <View
+                style={styles.badge}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Symbol name="camera" size="small" tint={color.onMainButton} />
+              </View>
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Symbol name="camera" size="large" tint={color.textMuted} />
+              <Text style={styles.addPhoto}>{JOIN_WORDS.addPhoto}</Text>
+            </View>
+          )}
+        </Pressable>
+        <View style={styles.plate}>
+          {shown ? (
+            <Text numberOfLines={1} style={styles.name}>
+              {shown}
+            </Text>
+          ) : null}
+          {classLine ? <Text style={styles.placeLine}>{classLine}</Text> : null}
+        </View>
+      </View>
       <Field label={REAL_NAME_COPY.firstLabel} error={lineFor("first")}>
         <TextField
           value={name.first}

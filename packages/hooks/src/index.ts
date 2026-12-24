@@ -86,6 +86,7 @@ export * from "./member-avatar-paint";
 export * from "./member-phone-reach";
 export * from "./member-threads";
 export * from "./members-settings";
+export * from "./name-boxes";
 export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./needs-you";
@@ -290,12 +291,9 @@ export * from "./use-tasks";
 export * from "./use-typing-row";
 export * from "./use-user";
 export * from "./use-warm-settings-pages";
-export * from "./use-welcome-back";
 export * from "./use-who-can";
-export * from "./welcome-back";
 export * from "./whats-new-seen";
 export * from "./whats-new-seen-query";
-export * from "./your-room-name";
 // The chapter house's drawing lives in @repo/validation; exported from here
 // too.
 export * from "@repo/validation/house";

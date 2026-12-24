@@ -33,7 +33,9 @@ const sameHex = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * tapped, the organization's own colours first, an optional logo that
  * waits in the browser until the chapter exists (the logo routes are the
  * chapter's), and Open <chapter> with the Terms line under it, which is the
- * founder's acceptance, as today's wizard's checkbox was.
+ * founder's acceptance, as today's wizard's checkbox was. The page is gone
+ * the moment it is pressed, for the chapter being set up
+ * (`setup-screen.tsx`), so nothing here has a waiting look.
  */
 export function ColourStep({
   choice,
@@ -41,7 +43,6 @@ export function ColourStep({
   logo,
   logoUrl,
   accent,
-  opening,
   onAccent,
   onLogo,
   onBack,
@@ -53,7 +54,6 @@ export function ColourStep({
   /** The waiting logo's preview address, for the mark. */
   logoUrl: string | null;
   accent: CSSProperties | undefined;
-  opening: boolean;
   onAccent: (hex: string) => void;
   onLogo: (logo: ChapterLogoUpload | null) => void;
   onBack: () => void;
@@ -118,7 +118,7 @@ export function ColourStep({
                 key={`${swatch.name}-${swatch.hex}`}
                 swatch={swatch}
                 picked={sameHex(swatch.hex, choice.identity.colorAccent)}
-                disabled={opening}
+                disabled={false}
                 onPick={() => onAccent(swatch.hex)}
               />
             ))}
@@ -126,17 +126,12 @@ export function ColourStep({
           <div className="fr:flex fr:gap-2">
             <Button
               className="fr:flex-1"
-              disabled={opening}
               onClick={() => input.current?.click()}
             >
               {logo ? FOUND_WORDS.changeLogo : FOUND_WORDS.addLogo}
             </Button>
             {logo ? (
-              <Button
-                variant="quietDanger"
-                disabled={opening}
-                onClick={() => onLogo(null)}
-              >
+              <Button variant="quietDanger" onClick={() => onLogo(null)}>
                 {FOUND_WORDS.removeLogo}
               </Button>
             ) : null}
@@ -158,17 +153,15 @@ export function ColourStep({
             track="colour-step: opening"
             variant="main"
             className="fr:w-full"
-            pending={opening}
             onClick={onOpen}
           >
-            {opening ? FOUND_WORDS.opening(name) : FOUND_WORDS.open(name)}
+            {FOUND_WORDS.open(name)}
           </Button>
           <TermsLine />
           <Button
             variant="plain"
             size="small"
             className="fr:self-center"
-            disabled={opening}
             onClick={onBack}
           >
             {FOUND_WORDS.back}

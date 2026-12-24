@@ -95,6 +95,15 @@ export const color = {
    */
   controlMark: "rgba(255, 255, 255, 0.46)",
 
+  /**
+   * On the drawn house before the app: what a field, and what a quiet button,
+   * stand on. The picture moves behind them, so each is a floor of its own
+   * with `controlEdge` round it, where everywhere else a control is one light
+   * fill with no outline.
+   */
+  onHouseField: "rgba(20, 19, 23, 0.78)",
+  onHouseButton: "rgba(11, 10, 13, 0.28)",
+
   /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
   /**
@@ -572,6 +581,14 @@ export const size = {
   controlInset: 14,
   /** The composer. */
   composer: 48,
+  /**
+   * The words over the house, on the screens before the app: how wide they
+   * get on a wide phone or a tablet, and one box of an emailed code there.
+   */
+  startWords: 480,
+  /** The same, in the column beside the house on a computer. */
+  startColumn: 352,
+  codeBox: 56,
   /** A chip. */
   chip: 26,
   /** The smallest thing a finger is asked to hit. */
@@ -657,6 +674,10 @@ export const size = {
    * before it scrolls: a long request stays readable as it is written.
    */
   fieldAreaTall: 188,
+  /** A message written over the house: two lines, before it grows. */
+  fieldMessage: 68,
+  /** The picture on the card a link is sent as. */
+  linkPicture: 72,
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
   /**
@@ -1375,6 +1396,8 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /** How long a search may take before the page says it isn't working. */
+  searchSlow: 6000,
   /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).
@@ -1399,6 +1422,57 @@ export const timing = {
    * never strands a joiner on a blank step (today's welcome waits as long).
    */
   pushAskWait: 4000,
+  /**
+   * The phone: how long the launch logo waits for the house to be drawn. After
+   * it a still picture stands in, so signing in never waits on a slow phone.
+   */
+  houseLaunchWait: 1500,
+  /**
+   * The screens before the app. How long a step that has just come up takes no
+   * tap: the second half of a double tap was meant for the step before it.
+   */
+  stepTakesTaps: 350,
+  /** Signed in: the longest the door waits to hear whether there is an app to open. */
+  chapterKnown: 2000,
+  /**
+   * The web: the longest a room waits for the street to be drawn, when Apple or
+   * Google has just sent someone back to be walked in from there.
+   */
+  streetDrawn: 2500,
+  /** The web: how long after leaving for Apple or Google a return is walked in. */
+  providerReturns: 600_000,
+  /**
+   * Starting a chapter: how long its name is up on the wall before its
+   * school's pennant and its plaque follow, and its color is asked.
+   */
+  chapterHangs: 520,
+  /**
+   * Starting a chapter: how far apart what it now has is ticked off, so three
+   * answers landing at once still read as three things.
+   */
+  setUpBeat: 430,
+  /**
+   * The most a founder waits for a read once the chapter exists: nothing after
+   * it needs the read, and the way back is held.
+   */
+  setUpLongest: 8000,
+  /** How long "Copied" is read before the app opens. */
+  copiedThenIn: 900,
+  /**
+   * The phone: how long the last step's field stays, out of sight, while the
+   * next step's takes the keyboard from it, so the keyboard never goes down.
+   */
+  fieldRelay: 400,
+  /**
+   * The phone: how long the keyboard takes to come to rest, before what it
+   * moved is measured.
+   */
+  keyboardRests: 450,
+  /**
+   * The longest the app waits for the house's door to open onto it, for a
+   * member signing back in.
+   */
+  doorOpens: 1500,
   /** One turn of the small ring on a row whose file is going up (#7974). */
   spin: 900,
   /**

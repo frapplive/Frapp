@@ -86,8 +86,8 @@ export const EMAIL_CODE_LENGTH = 6;
 /**
  * The email code, web and phone alike: every Auth email carries a 6-digit
  * code and no link (#6134, Paul 2026-11-26), typed where it was asked for.
- * The invite card's Continue with email (#5625), sign-in's Email me a code,
- * and sign-up's and an unconfirmed sign-in's Confirm your email all ask for
+ * Continue with email on the invite and on sign-in (#5625, #8311), and
+ * sign-up's and an unconfirmed sign-in's Confirm your email all ask for
  * it in the same words.
  */
 export const EMAIL_CODE_COPY = {
@@ -102,7 +102,7 @@ export const EMAIL_CODE_COPY = {
    */
   unconfirmed: (email: string) =>
     `Confirm ${email} first. Enter the code from your sign-up email, or send a new one.`,
-  wrongCode: "That code didn't work. Use the newest email, or send a new code.",
+  wrongCode: "Wrong code. Check your latest email.",
   invalidEmail: "Enter a valid email address.",
   differentEmail: "Use a different email",
   sendAgain: "Send a new code",
@@ -143,8 +143,7 @@ export const EMAIL_SEND_CAPPED_COPY =
 export const UNCONFIRMED_EMAIL_COPY =
   "Confirm your email first. Enter the code we sent when you created your account.";
 
-export const WRONG_CREDENTIALS_COPY =
-  "That email and password don't match. Check them and try again, or email yourself a code instead.";
+export const WRONG_CREDENTIALS_COPY = "That email and password don't match.";
 
 export const SIGN_IN_FAILED = "Couldn't sign in.";
 

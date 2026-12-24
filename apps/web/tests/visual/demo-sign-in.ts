@@ -25,8 +25,9 @@ const SENT_ON = /ERR_ABORTED|interrupted by another navigation/;
 export async function signInAsDemoPresident(page: Page) {
   await rememberDemoAccount(page.context());
   await page.goto("/sign-in", { waitUntil: "networkidle" });
-  // The demo accounts have passwords: the new sign-in tucks that way in
-  // behind "Have a password?" (`SignInWays`, #6460).
+  // The demo accounts have passwords: sign-in keeps that way in under the
+  // address, behind "Have a password?" (`SignInWays`, #6460, #8311).
+  await page.getByRole("button", { name: "Continue with email" }).click();
   await page.getByRole("button", { name: "Have a password?" }).click();
   await page.fill('input[type="email"]', DEMO_EMAIL);
   await page.fill('input[type="password"]', DEMO_PASSWORD);
@@ -75,7 +76,6 @@ export async function signInAsDemoPresident(page: Page) {
  * (agreed to, as above) and What's new.
  */
 export async function dismissNewAppDialogs(page: Page) {
-  await passWelcomeBack(page);
   const agree = page.getByRole("button", { name: "Agree and continue" });
   if (await agree.isVisible().catch(() => false)) {
     await page.getByRole("checkbox").first().check();
@@ -91,23 +91,10 @@ export async function dismissNewAppDialogs(page: Page) {
 }
 
 /**
- * Welcome back (Cutover 4.6, #6564) shows once when an account that has a
- * chapter signs in on a browser that has never held it, which is every fresh
- * test browser. A member presses Continue; so does the test.
- */
-export async function passWelcomeBack(page: Page) {
-  const heading = page.getByRole("heading", { name: /^Welcome back/ });
-  if (!(await heading.isVisible().catch(() => false))) return;
-  await page.getByRole("button", { name: "Continue" }).click();
-  await heading.waitFor({ state: "detached" });
-}
-
-/**
- * Marks every page of `context` as a browser that has held the demo account,
- * before any of the app's code runs, so the new look's Welcome back (#6564),
- * which a browser new to an account shows once, stays out of the way of what
- * a test looks at. A test that wants a browser new to the account leaves this
- * out and meets Welcome back (`passWelcomeBack`).
+ * Marks every page of `context` as a browser with nothing more to say to the
+ * demo account about having just signed in, before any of the app's code runs,
+ * so "Your iPhone is still signed in" (`chat/signed-in-card.tsx`) stays out of
+ * what a test looks at.
  */
 export async function rememberDemoAccount(context: BrowserContext) {
   await context.addInitScript((userId) => {
@@ -117,7 +104,7 @@ export async function rememberDemoAccount(context: BrowserContext) {
         JSON.stringify([userId]),
       );
     } catch {
-      // A page without storage meets Welcome back instead.
+      // A page without storage may show the card instead.
     }
   }, DEMO_USER_ID);
 }

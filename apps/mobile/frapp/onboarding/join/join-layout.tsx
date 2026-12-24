@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { Stack } from "expo-router";
 import { FrappFonts } from "../../fonts";
 import { frappStackScreenLayout } from "../../root/frapp-error";
+import { HouseProvider } from "../../house/house";
 import { color } from "../../theme";
 import { AskHost } from "../../ui/ask-host";
 import { FrappUi } from "../../ui/provider";
@@ -28,10 +29,12 @@ export function JoinLayout({ covered = false }: { covered?: boolean }) {
           importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
           aria-hidden={covered}
         >
-          <Stack
-            screenOptions={{ headerShown: false, animation: "fade" }}
-            screenLayout={frappStackScreenLayout}
-          />
+          <HouseProvider>
+            <Stack
+              screenOptions={{ headerShown: false, animation: "fade" }}
+              screenLayout={frappStackScreenLayout}
+            />
+          </HouseProvider>
         </View>
         {covered ? (
           <View

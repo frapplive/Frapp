@@ -7,7 +7,7 @@ import {
   JOIN_FLOW_PATH,
   TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
-} from "@/frapp/onboarding/join/join-paths";
+} from "@/frapp/start/paths";
 import { useAuthGateDestination } from "./use-auth-gate";
 
 /**
@@ -17,11 +17,10 @@ import { useAuthGateDestination } from "./use-auth-gate";
  * can't keep posting (#2302). The app's own gate (`frapp/gate/app-gate.tsx`)
  * holds every screen until the same answers are in.
  *
- * The Terms prompt spares founding (`/found`, Cutover 4.4, #6562), whose
- * Open <chapter> records the acceptance. Founding flips the membership
- * count mid-flow, so join spares it too, and the chapter list (`/chapters`).
- * Joining's arrival beat plays on `/join` once the join has landed, so it
- * counts as the welcome too.
+ * The Terms prompt spares starting a chapter (`/found`), which records the
+ * acceptance itself. Starting one flips the membership count mid-flow, so join
+ * spares it too, and the chapter list (`/chapters`). A name is asked for on
+ * `/join` once the join has landed, so it counts as the welcome too.
  */
 export function useOnboardingRedirect(): void {
   const destination = useAuthGateDestination();

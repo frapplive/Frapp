@@ -174,6 +174,9 @@ export {
 // The bounds a client or a schema here reads. The API-only ones are in
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
+// Find your chapter: signed in with no chapter, web and the phone (#8311).
+export * from "./find-chapter-words";
+export * from "./first-screen-scene";
 export * from "./found-words";
 export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
@@ -396,10 +399,13 @@ export * from "./setup-checklist";
 export * from "./shell-places";
 // The sign-up hosts Activity gathers, shared by its kind label and the API's title read (#4215).
 export * from "./sign-up-links";
+export * from "./signed-in-card-words";
 export * from "./signed-upload";
 export * from "./similar-task";
 // The start funnel (#8874): steps, closed property sets, why a step failed.
 export * from "./start-funnel";
+// Every word on the screens before the app, web and the phone (#8311).
+export * from "./start-words";
 export * from "./status-labels";
 // Study hours: the timer's cap, what a mark gives, and what can be owed (#8758).
 export * from "./study-hours";
@@ -460,7 +466,6 @@ export * from "./video-embed";
 export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
-export * from "./welcome-back-words";
 export * from "./welcome-card";
 // Point-in-polygon, for event check-in zones.
 export * from "./zone-geometry";

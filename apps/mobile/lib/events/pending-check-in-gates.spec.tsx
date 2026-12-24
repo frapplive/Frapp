@@ -24,6 +24,7 @@ const gate = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/onboarding/use-auth-gate", () => ({
   useAuthGateDestination: () => gate.auth,
+  useChoosesChapter: () => false,
 }));
 vi.mock("@/lib/auth-gate", () => ({
   resolveAuthGate: () => gate.app,
@@ -38,9 +39,13 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@/lib/current-pathname", () => ({
   useTrackCurrentPathname: () => undefined,
 }));
-vi.mock("@/frapp/onboarding/join/join-layout", () => ({
-  JoinLayout: "JoinLayout",
-}));
+vi.mock("@/frapp/start/start-layout", async () => {
+  const { createElement } = await import("react");
+  return {
+    StartLayout: ({ to = null }: { to?: string | null }) =>
+      to && createElement("Redirect", { href: to }),
+  };
+});
 // The signed-in layout draws nothing here: these are the gates' specs.
 vi.mock("@/frapp/fonts", () => ({ FrappFonts: () => null }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));

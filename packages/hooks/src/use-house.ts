@@ -3,7 +3,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import type { HouseCounts } from "@repo/validation/house";
-import { newFacesSince } from "./welcome-back";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -20,6 +19,21 @@ export type House = components["schemas"]["HouseDto"];
  */
 export const houseKey = (chapterId: string | null | undefined) =>
   ["house", chapterId] as const;
+
+/** How many members joined after `since`, the viewer aside. */
+function newFacesSince(
+  members: readonly { id: string; joined_at?: string | null }[],
+  since: string | null,
+  viewerMemberId: string | null | undefined,
+): number {
+  const from = Date.parse(since ?? "");
+  if (!Number.isFinite(from)) return 0;
+  return members.filter((member) => {
+    if (member.id === viewerMemberId) return false;
+    const joined = Date.parse(member.joined_at ?? "");
+    return Number.isFinite(joined) && joined > from;
+  }).length;
+}
 
 /** The read useHouse makes, for a screen that loads it ahead. */
 export function houseQuery(client: FrappClient, chapterId: string | null) {

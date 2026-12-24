@@ -1,0 +1,425 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Keyboard,
+  type LayoutChangeEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import Animated, {
+  type SharedValue,
+  useAnimatedStyle,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { HouseFrame, HouseView } from "@repo/house-scene/view";
+import { START_WORDS } from "@repo/validation";
+import { useKeyboardRoom } from "@/lib/keyboard";
+import { FrappLockup } from "./frapp-lockup";
+import { useHouse } from "../house/house";
+import { motion, opacity, size, space, timing } from "../theme";
+import { IconButton } from "../ui/button";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { OnHouseProvider } from "../ui/on-house";
+import { useUi } from "../ui/provider";
+import { useAway } from "./away";
+
+/** Between the last thing in the panel and the keyboard. */
+const OVER_KEYBOARD = space[3.5];
+/** Between one thing in the panel and the next. */
+const GAP = space[3.5];
+/** The strip along the top, with Back or Frapp's name in it. */
+const BAR = size.touch + space[2];
+
+type Typing = {
+  /** How far up the keyboard is, 0 to 1. */
+  open: SharedValue<number>;
+  up: boolean;
+  /** Says how much room this takes, which the keyboard takes back. */
+  takes: (id: string, height: number) => void;
+};
+
+const TypingContext = createContext<Typing | null>(null);
+
+/**
+ * One step of the screens before the app, over the house (`useHouse`): what it
+ * says and asks in one panel at the foot, and the house in the space above.
+ *
+ * **The keyboard.** The panel rests above the home bar, and rises only by what
+ * the keyboard needs beyond that, on every frame of its movement, so a field is
+ * never under it and never floats over it. What isn't needed to type (`Aside`)
+ * steps away as the keyboard comes, and the house is told once, as the keyboard
+ * starts to move, where the space above will be when it has.
+ *
+ * **Walking.** The words wait while you walk into a room, and a tap gets you
+ * there now. Between the street and the door they are up at once.
+ */
+export function Stage({
+  step,
+  label,
+  view,
+  brand = false,
+  back = null,
+  menu,
+  above,
+  children,
+}: {
+  /** Names this step among the others on its screen. */
+  step: string;
+  /** What this step is, for a screen reader: its title, where it has one. */
+  label: string;
+  view: HouseView;
+  /** Frapp's mark and name at the top, outside the house. */
+  brand?: boolean;
+  back?: (() => void) | null;
+  /** The account's menu, in the corner. */
+  menu?: readonly MenuEntry[];
+  /** Over the panel, with its foot on it: a search's results. */
+  above?: ReactNode;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const { reduceMotion, screenReader } = useUi();
+  const away = useAway();
+  const { through } = away;
+  const { up, rest, height, open } = useKeyboardRoom();
+  const foot = insets.bottom + space[4];
+  const panel = usePanel(up);
+
+  const lifted = Math.max(foot, rest > 0 ? rest + OVER_KEYBOARD : 0);
+  const free: HouseFrame | null =
+    panel.height === null
+      ? null
+      : {
+          // A chapter's flag flies under Frapp's name, not behind it.
+          top: insets.top + (brand && view.letters ? BAR : 0),
+          right: 0,
+          bottom: Math.round(panel.height + lifted),
+          left: 0,
+        };
+  const { arrived, hurry } = useHouse(
+    {
+      ...view,
+      place: through ? "through" : view.place,
+      // Only what is being typed is looked at up close.
+      look: up ? view.look : null,
+    },
+    free,
+  );
+  const shown = !away.words && (view.place !== "room" || arrived);
+  useEffect(() => {
+    if (arrived) through?.();
+  }, [arrived, through]);
+
+  // The second half of a double tap was meant for the step before this one.
+  const takesTapsAt = useRef(0);
+  useLayoutEffect(() => {
+    takesTapsAt.current = Date.now() + timing.stepTakesTaps;
+  }, [step, shown]);
+
+  useEffect(() => {
+    if (shown && screenReader) AccessibilityInfo.announceForAccessibility(label);
+  }, [shown, screenReader, label]);
+
+  useEffect(() => {
+    if (away.words) Keyboard.dismiss();
+  }, [away.words]);
+
+  useEffect(() => {
+    if (!back) return;
+    const heard = BackHandler.addEventListener("hardwareBackPress", () => {
+      back();
+      return true;
+    });
+    return () => heard.remove();
+  }, [back]);
+
+  const rise = useAnimatedStyle(() => ({
+    paddingBottom: Math.max(
+      foot,
+      height.get() > 0 ? height.get() + OVER_KEYBOARD : 0,
+    ),
+  }));
+  const fade = useAnimatedStyle(() => ({
+    opacity: withTiming(shown ? opacity.shown : opacity.hidden, {
+      duration: reduceMotion ? 0 : motion.standard.duration,
+    }),
+  }));
+  const typing = useMemo(
+    () => ({ open, up, takes: panel.takes }),
+    [open, up, panel.takes],
+  );
+
+  return (
+    <OnHouseProvider value>
+      <View
+        style={styles.fill}
+        accessibilityLabel={label}
+        onStartShouldSetResponderCapture={() =>
+          Date.now() < takesTapsAt.current
+        }
+      >
+        <Pressable
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+          onPress={() => (up ? Keyboard.dismiss() : hurry())}
+        />
+        <Animated.View
+          pointerEvents="box-none"
+          style={[styles.fill, { paddingTop: insets.top }, rise]}
+        >
+          <Animated.View
+            style={[styles.bar, fade]}
+            pointerEvents={shown ? "box-none" : "none"}
+          >
+            {back ? (
+              <IconButton
+                symbol="back"
+                surface="glass"
+                label={START_WORDS.back}
+                onPress={back}
+              />
+            ) : null}
+            {brand ? (
+              <View style={styles.brand} pointerEvents="none">
+                <FrappLockup />
+              </View>
+            ) : null}
+            {menu ? (
+              <View style={styles.menu}>
+                {/* On glass, as Back is: the moon can be right behind it. */}
+                <MoreMenu
+                  surface="glass"
+                  label={START_WORDS.menu}
+                  entries={menu}
+                />
+              </View>
+            ) : null}
+          </Animated.View>
+          <View style={styles.above} pointerEvents="box-none">
+            {shown ? above : null}
+          </View>
+          <Animated.View
+            style={[styles.panel, fade]}
+            onLayout={panel.onLayout}
+            pointerEvents={shown ? "box-none" : "none"}
+            accessibilityElementsHidden={!shown}
+            importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
+          >
+            <ScrollView
+              style={styles.words}
+              contentContainerStyle={styles.wordsInside}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              alwaysBounceVertical={false}
+              overScrollMode="never"
+            >
+              <TypingContext.Provider value={typing}>
+                {children}
+              </TypingContext.Provider>
+            </ScrollView>
+          </Animated.View>
+        </Animated.View>
+      </View>
+    </OnHouseProvider>
+  );
+}
+
+/**
+ * How tall the panel is, or is about to be. It is measured at rest: while the
+ * keyboard moves, it is what was measured less (or more) what steps aside, so
+ * the house hears where to go once, at the start, and not on every frame.
+ */
+function usePanel(up: boolean) {
+  const [asides, setAsides] = useState<Readonly<Record<string, number>>>({});
+  const [rested, setRested] = useState<{ height: number; up: boolean } | null>(
+    null,
+  );
+  const measured = useRef(0);
+  const moving = useRef(false);
+  const was = useRef(up);
+
+  useLayoutEffect(() => {
+    if (was.current === up) return;
+    was.current = up;
+    moving.current = true;
+    const timer = setTimeout(() => {
+      moving.current = false;
+      setRested({ height: measured.current, up });
+    }, timing.keyboardRests);
+    return () => clearTimeout(timer);
+  }, [up]);
+
+  const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
+    const height = Math.round(nativeEvent.layout.height);
+    measured.current = height;
+    if (moving.current) return;
+    const next = { height, up: was.current };
+    setRested((last) =>
+      last && last.height === next.height && last.up === next.up ? last : next,
+    );
+  }, []);
+  const takes = useCallback((id: string, height: number) => {
+    setAsides((last) => ({ ...last, [id]: height }));
+  }, []);
+
+  const aside = Object.values(asides).reduce((sum, one) => sum + one, 0);
+  const height =
+    rested === null
+      ? null
+      : rested.up === up
+        ? rested.height
+        : rested.height + (up ? -aside : aside);
+  return { height, onLayout, takes };
+}
+
+/**
+ * Part of the panel that isn't needed to type: a title over a field that says
+ * the same, a way out, the Terms. It gives its room to the keyboard as that
+ * comes, and has it back as the keyboard goes.
+ */
+export function Aside({ children }: { children: ReactNode }) {
+  const typing = useContext(TypingContext);
+  if (!typing) return <>{children}</>;
+  return <SteppingAside {...typing}>{children}</SteppingAside>;
+}
+
+function SteppingAside({
+  open,
+  up,
+  takes,
+  children,
+}: Typing & { children: ReactNode }) {
+  const id = useId();
+  const [height, setHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (height !== null) takes(id, height + GAP);
+    return () => takes(id, 0);
+  }, [takes, id, height]);
+  const style = useAnimatedStyle(() => {
+    const away = open.get();
+    // Not measured yet: all there, or not there at all.
+    if (height === null && away === 0) return {};
+    const left = (height ?? 0) * (1 - away);
+    return {
+      height: left,
+      marginTop: -GAP * away,
+      // Gone by the time what is under it has come halfway up.
+      opacity: Math.max(opacity.hidden, 1 - away * 2),
+    };
+  });
+  return (
+    <Animated.View
+      style={style}
+      pointerEvents={up ? "none" : "box-none"}
+      accessibilityElementsHidden={up}
+      importantForAccessibility={up ? "no-hide-descendants" : "auto"}
+    >
+      <View
+        style={styles.aside}
+        onLayout={({ nativeEvent }) =>
+          setHeight(Math.round(nativeEvent.layout.height))
+        }
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+/**
+ * Fields that follow each other with the keyboard up: the last one stays, out
+ * of sight, until the next has taken the keyboard from it, so the keyboard
+ * never goes down between two steps. The next one takes it with `autoFocus`.
+ */
+export function FieldRelay({
+  at,
+  children,
+}: {
+  at: string;
+  children: (at: string) => ReactNode;
+}) {
+  const [{ now, last }, setRunning] = useState({
+    now: at,
+    last: null as string | null,
+  });
+  if (at !== now) setRunning({ now: at, last: now });
+  useEffect(() => {
+    if (last === null) return;
+    const timer = setTimeout(
+      () => setRunning((running) => ({ ...running, last: null })),
+      timing.fieldRelay,
+    );
+    return () => clearTimeout(timer);
+  }, [last]);
+  return [last, at]
+    .filter((step) => step !== null)
+    .map((step) => (
+      <View
+        key={step}
+        style={step === at ? styles.aside : styles.leaving}
+        pointerEvents={step === at ? "box-none" : "none"}
+        accessibilityElementsHidden={step !== at}
+        importantForAccessibility={step === at ? "auto" : "no-hide-descendants"}
+      >
+        {children(step)}
+      </View>
+    ));
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  bar: {
+    minHeight: BAR,
+    paddingTop: space[2],
+    paddingHorizontal: space[3],
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  brand: { ...StyleSheet.absoluteFill, top: space[2], alignItems: "center" },
+  menu: { marginLeft: "auto" },
+  above: {
+    flex: 1,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: size.startWords,
+    justifyContent: "flex-end",
+    paddingHorizontal: space[3],
+  },
+  panel: {
+    flexShrink: 1,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: size.startWords,
+  },
+  words: { flexGrow: 0 },
+  wordsInside: {
+    gap: GAP,
+    paddingTop: space[2],
+    paddingHorizontal: space[4],
+  },
+  aside: { gap: GAP, flexShrink: 0 },
+  leaving: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 0,
+    overflow: "hidden",
+    opacity: opacity.hidden,
+  },
+});

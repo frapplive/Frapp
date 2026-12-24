@@ -1,16 +1,22 @@
-import { Redirect, usePathname } from "expo-router";
-import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
+import { useEffect, useState } from "react";
+import { usePathname } from "expo-router";
+import { launchFromSignIn } from "@/lib/chat/last-channel";
+import {
+  useAuthGateDestination,
+  useChoosesChapter,
+} from "@/lib/onboarding/use-auth-gate";
 import { peekPendingCheckIn } from "@/lib/events/pending-check-in";
 import {
-  DELIBERATE_NEW_FRAPP_PATHS,
+  CHOOSE_CHAPTER_PATH,
+  DELIBERATE_START_PATHS,
   FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
   SIGN_IN_FLOW_PATH,
   TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
   isJoinFlowPath,
-} from "@/frapp/onboarding/join/join-paths";
-import { JoinLayout } from "@/frapp/onboarding/join/join-layout";
+} from "@/frapp/start/paths";
+import { StartLayout } from "@/frapp/start/start-layout";
 import { landingThenPath } from "@/frapp/shell/land-in-app";
 import { HOME_PATH, eventPath } from "@/frapp/shell/places";
 
@@ -29,80 +35,95 @@ export const unstable_settings = {
 /**
  * The `(auth)` group is the screens before the app, not merely the
  * signed-out ones: sign-in, the Terms prompt, joining and its welcome,
- * founding a chapter, the chapter list and Welcome back, all in the new
- * look's frame (`JoinLayout`), outside the shell and its gate.
+ * founding a chapter and the chapter list, over one house (`StartLayout`),
+ * outside the shell and its gate.
  *
  * Join and the welcome are *routed to* from `resolveAuthGate` once
- * `GET /v1/chapters` is in, not merely reachable. Founding, the chapter list
- * and Welcome back are deliberate destinations every answer lets stand
- * (`DELIBERATE_NEW_FRAPP_PATHS`): founding flips the membership count under
- * the founder, and the others are reached on purpose. Join and welcome are
- * *not* on that list: once onboarding is marked complete, staying on the
- * welcome would strand them (the #957 finding). Joining handles a member's
- * invite itself ("Open <chapter>").
+ * `GET /v1/chapters` is in, not merely reachable. Founding and the chapter
+ * list are deliberate destinations every answer lets stand
+ * (`DELIBERATE_START_PATHS`): founding flips the membership count under the
+ * founder, and the list is reached on purpose. Join and welcome are *not* on
+ * that list: once onboarding is marked complete, staying on the welcome would
+ * strand them (the #957 finding). Joining handles a member's invite itself
+ * ("Open <chapter>").
  *
- * While the gate is still reading (`hold`), whatever is open stays mounted
- * under a cover. Unmounting it would drop the route and its params, such as
- * the invite someone signs in on (#8621).
+ * The layout itself always stands, whatever the gate says: unmounting it would
+ * drop the open route and its params, such as the invite someone signs in on
+ * (#8621), and the house with them.
  */
 export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
-  const deliberate = DELIBERATE_NEW_FRAPP_PATHS.includes(pathname);
+  const chooses = useChoosesChapter();
+  // Signed out on this visit: what follows is them signing in, at the house,
+  // and not a member opening the app.
+  const [signedOutHere, setSignedOutHere] = useState(false);
+  if (destination === "sign-in" && !signedOutHere) setSignedOutHere(true);
+
+  const to =
+    destination === "hold" ? null : whereTo(destination, pathname, chooses);
+  const goesIn = signedOutHere && to === HOME_PATH;
+  useEffect(() => {
+    if (goesIn) launchFromSignIn();
+  }, [goesIn]);
 
   if (destination === "hold") {
-    return <JoinLayout covered />;
+    return <StartLayout screen={signedOutHere ? "away" : "covered"} />;
   }
+  if (to === null) return <StartLayout />;
+  return (
+    <StartLayout
+      to={to}
+      screen={signedOutHere ? "away" : "covered"}
+      opens={
+        signedOutHere &&
+        destination === "tabs" &&
+        !chooses &&
+        pathname === SIGN_IN_FLOW_PATH
+      }
+    />
+  );
+}
 
-  if (destination === "sign-in") {
-    return <JoinLayout />;
-  }
+/** Where this account belongs instead of `pathname`, or null when it may stand. */
+function whereTo(
+  destination: Exclude<ReturnType<typeof useAuthGateDestination>, "hold">,
+  pathname: string,
+  chooses: boolean,
+): string | null {
+  const deliberate = DELIBERATE_START_PATHS.includes(pathname);
+  switch (destination) {
+    case "sign-in":
+      return null;
 
-  if (destination === "join") {
-    if (pathname === JOIN_FLOW_PATH || deliberate) {
-      return <JoinLayout />;
+    case "join":
+      return pathname === JOIN_FLOW_PATH || deliberate ? null : JOIN_FLOW_PATH;
+
+    // A member who hasn't accepted the current Terms (#2302). Founding is
+    // spared because its last button is the acceptance (the line by it says
+    // so); nothing else in this group is.
+    case "terms":
+      return pathname === TERMS_FLOW_PATH || pathname === FOUND_FLOW_PATH
+        ? null
+        : TERMS_FLOW_PATH;
+
+    // Joining's own last step plays on `/join`, after the join has landed.
+    case "welcome":
+      return isJoinFlowPath(pathname) ? null : WELCOME_FLOW_PATH;
+
+    // Joining holds a member's invite itself, and the deliberate screens
+    // stand; anything else here goes into the app.
+    case "tabs": {
+      if (isJoinFlowPath(pathname) || deliberate) return null;
+      if (chooses) return CHOOSE_CHAPTER_PATH;
+      // A check-in link that sent a signed-out member to sign-in (#4767):
+      // open its event now instead of home, over Chat home, so the event's
+      // Back has somewhere in Frapp to go (`landInApp`). Only straight from
+      // sign-in: the welcome and founding end with their own navigation home,
+      // which would replace the event a moment after it opened.
+      const checkIn =
+        pathname === SIGN_IN_FLOW_PATH ? peekPendingCheckIn() : null;
+      return checkIn ? landingThenPath(eventPath(checkIn.eventId)) : HOME_PATH;
     }
-    return <Redirect href={JOIN_FLOW_PATH} />;
   }
-
-  // A member who hasn't accepted the current Terms (#2302). Founding is
-  // spared because Open <chapter> is the acceptance (the line under it says
-  // so); nothing else in this group is.
-  if (destination === "terms") {
-    if (pathname === TERMS_FLOW_PATH || pathname === FOUND_FLOW_PATH) {
-      return <JoinLayout />;
-    }
-    return <Redirect href={TERMS_FLOW_PATH} />;
-  }
-
-  // The join's arrival beat plays on `/join` after the join has landed,
-  // before it goes on to `/welcome` itself.
-  if (destination === "welcome") {
-    if (isJoinFlowPath(pathname)) {
-      return <JoinLayout />;
-    }
-    return <Redirect href={WELCOME_FLOW_PATH} />;
-  }
-
-  // `tabs`: joining holds a member's invite itself, and the deliberate
-  // screens stand; anything else here bounces into the app.
-  if (isJoinFlowPath(pathname) || deliberate) {
-    return <JoinLayout />;
-  }
-
-  // A check-in link that sent a signed-out member to sign-in (#4767): open
-  // its event now instead of home. Only straight from sign-in: the welcome
-  // and founding end with their own navigation home, which would replace the
-  // event a moment after it opened.
-  const pendingCheckIn =
-    pathname === SIGN_IN_FLOW_PATH ? peekPendingCheckIn() : null;
-  if (pendingCheckIn) {
-    // Over Chat home, so the event's Back has somewhere in Frapp to go
-    // (`landInApp`).
-    return (
-      <Redirect href={landingThenPath(eventPath(pendingCheckIn.eventId))} />
-    );
-  }
-
-  return <Redirect href={HOME_PATH} />;
 }

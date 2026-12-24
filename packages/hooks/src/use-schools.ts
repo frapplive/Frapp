@@ -55,7 +55,7 @@ export function useMySchools(options?: { enabled?: boolean }) {
 }
 
 /**
- * The live chapters at the caller's school, for the no-chapter page (#7767):
+ * The live chapters at the caller's school, for Find your chapter (#7767):
  * where they verified a school address, or else the school their email's
  * domain belongs to. Empty when no school is found. Under `MINE_KEY`, so a
  * newly verified school refreshes it.

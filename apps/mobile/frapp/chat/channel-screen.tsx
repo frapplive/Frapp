@@ -164,7 +164,7 @@ import {
 import { BlockListLine } from "./block-list-line";
 import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
-import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
+import { SignedInCard } from "./signed-in-card";
 import { JumpLine, Timeline } from "./timeline";
 
 /**
@@ -1135,6 +1135,7 @@ function Conversation({
   // under its glass.
   const foot = (
     <>
+      {direct ? null : <SignedInCard />}
       {/* What the member scheduled here, over the box, even where they
           can't post now, so it can still be changed (R15Messages). */}
       {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
@@ -1261,14 +1262,6 @@ function Conversation({
             important.markSeen([messageId]);
             jumping.jumpTo(messageId);
           }}
-        />
-        {/* Once, after Welcome back on a new phone (#6564). */}
-        <SignedInCard
-          hidden={
-            jumping.notice !== null ||
-            blockNotice !== null ||
-            (important.total > 0 && important.next !== null)
-          }
         />
       </ConversationStage>
       {messageActions.node}

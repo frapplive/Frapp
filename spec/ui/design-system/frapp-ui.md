@@ -584,7 +584,7 @@ It is never also written on the page. These stay where they are:
 
 ### House
 
-The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
+The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on every onboarding screen that knows a chapter (invites, founding, Welcome back, the chapter picker; not sign-in since 2026-12-22, #8311), and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
 It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
 One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`), so no member's face or name is in it.
 

@@ -35,7 +35,6 @@ export const HOUSE_SAMPLES: readonly {
     counts: null,
   },
   { label: "Empty: no chapter yet", state: "empty", counts: null },
-  { label: "Lights on: sign-in", state: "lightsOn", counts: null },
   {
     label: "Founding day: you alone",
     state: "lit",

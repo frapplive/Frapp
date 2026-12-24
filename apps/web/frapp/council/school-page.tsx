@@ -20,9 +20,10 @@ import {
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { downloadBlob } from "../download";
 import { useLeaveAccount } from "../gate/use-leave-account";
-import { FrappMark, JoinHeading } from "../onboarding/join/join-frame";
+import { JoinHeading } from "../onboarding/join/join-frame";
 import { useJoinSession } from "../onboarding/join/join-session";
 import { SignInWays } from "../onboarding/join/sign-in-ways";
+import { FrappLockup } from "../onboarding/onboarding-frame";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Button } from "../ui/button";
 import { MoreMenu } from "../ui/menu";
@@ -61,7 +62,7 @@ export function CouncilSchoolPage() {
     return (
       <Frame narrow>
         <JoinHeading
-          mark={<FrappMark />}
+          mark={<FrappLockup />}
           title={WORDS.title}
           line={WORDS.signInLine}
         />
@@ -244,7 +245,7 @@ function NothingShared({
   return (
     <Frame narrow>
       <JoinHeading
-        mark={<FrappMark />}
+        mark={<FrappLockup />}
         title={WORDS.noneTitle}
         line={email ? WORDS.signedInAs(email) : null}
       />

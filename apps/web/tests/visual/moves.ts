@@ -167,11 +167,7 @@ export async function openNewLook(page: Page) {
   await page.waitForLoadState("networkidle");
   const sidebar = page.getByRole("navigation").first();
   const terms = page.getByRole("button", { name: "Agree and continue" });
-  // A fresh browser is a new one to the account: Welcome back comes first.
-  const welcomeBack = page.getByRole("heading", { name: /^Welcome back/ });
-  await expect(sidebar.or(terms).or(welcomeBack)).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(sidebar.or(terms)).toBeVisible({ timeout: 15_000 });
   await dismissNewAppDialogs(page);
   await expect(sidebar).toBeVisible({ timeout: 15_000 });
   await settled(page, /./);

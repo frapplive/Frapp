@@ -46,7 +46,6 @@ import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
-import { HouseSection } from "./gallery-house";
 
 /**
  * The gallery's sections: every component of the new web tree in every
@@ -1657,7 +1656,6 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },
-  { name: "Chapter house", body: <HouseSection /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },
   { name: "Toast", body: <Toasts /> },
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },

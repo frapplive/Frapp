@@ -306,22 +306,3 @@ describe("the front door after Your room", () => {
     expect(state.markSeen).toHaveBeenCalledTimes(1);
   });
 });
-
-describe("Welcome back after joining (#6564)", () => {
-  it("joining in this browser marks the account held, so Welcome back never follows", () => {
-    window.localStorage.removeItem("frapp.web.accounts-held");
-    render(<WelcomePage />);
-    expect(window.localStorage.getItem("frapp.web.accounts-held")).toContain(
-      "u1",
-    );
-  });
-
-  it("a name-only visit leaves Welcome back to come on a new browser (#8209)", () => {
-    window.localStorage.removeItem("frapp.web.accounts-held");
-    state.only = "name";
-    render(<WelcomePage />);
-    expect(
-      window.localStorage.getItem("frapp.web.accounts-held") ?? "",
-    ).not.toContain("u1");
-  });
-});

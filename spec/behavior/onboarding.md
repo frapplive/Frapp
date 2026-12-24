@@ -2,6 +2,35 @@
 
 What someone changing founding, invites, joining or signed-in devices has to know and can't get from the code or the tests: who an invite admits and on whose authority, choices that look wrong but were made on purpose, and accepted gaps. The code and its tests are the record of the rest. The old text is in Git history at `c731e38`.
 
+## Sign-in
+- The first screen has no title and no slogan: Frapp's name and mark, a chapter using Frapp, and the ways in. It replaced the house and "Your chapter, on this phone." (Paul, 2026-12-19: "No branding. Nothing special", then "We could show frapp in use", #8311). The house stays on invites, founding and Welcome back.
+- The chapter in the picture is made up, from the TV show Greek, never a real chapter or member. It is a picture: nothing in it can be pressed, and a screen reader hears one line for all of it.
+- The picture gives way whole. On a short screen the newest post isn't drawn, and nothing is ever cut through or shrunk to fit.
+- The address and the code are each a step that asks one thing, with its way back in the bar. On web the step has its own address (`/sign-in?step=email`), and the browser's Back from it is the first screen.
+- Continue with email is the same words on sign-in and on an invite.
+- Today's password accounts sign in from "Have a password?" under the address, not from the first screen. The App Review notes walk a reviewer through that route by its words ([`apps/mobile/store/README.md` § Review notes](../../apps/mobile/store/README.md#review-notes-app-store-connect--app-review-information)), and so do the emulator flows in `apps/mobile/.maestro/`: moving or renaming it changes all of them in the same change, and the paste in App Store Connect is Paul's to update before the next build is submitted.
+
+## Find your chapter
+- A signed-in account with no chapter lands on one search (`/join` with no invite), with what is already waiting above the other ways in: its invites, then the chapters at its school. It replaced a page of four buttons and the founder's own search step (Paul, 2026-12-19, #8311).
+- A chapter already on Frapp never leads to founding, only to pasting an invite.
+- The last row always adds what was typed, while the search loads and after it fails too, so adding a chapter never depends on the directory answering. It replaced "Not listed", which Paul said "makes no sense" (2026-12-19).
+- The examples in empty fields are made up, from the TV show Greek (Kappa Tau Gamma, Cyprus-Rhodes University), never a real chapter or school (Paul, 2026-12-19).
+- Start a council leaves the phone for the browser, so its row says "In your browser". On web it is a page of the same site, so it doesn't.
+- Sign out and Delete account are in the bar's menu and not buttons on the page. They are here at all because an account with no chapter can't reach Settings ([`data-retention.md` § Where it is offered](data-retention.md#where-it-is-offered)).
+- The chapter picked to start is kept in memory only, and every sign-out lets it go, because `/found` opens on it and the next account on the device would found it under its own name.
+- On web the search and Add your chapter are in the address (`?q=`, `?add=1`), so Back from the founder's path lands where it left. The search leaves the address when the account signs out, for the same reason.
+- A member here for a second chapter gets no search, because founding is for an account with no chapter.
+- What the page shows and when is decided once, in `@repo/hooks/find-chapter`, and both apps draw it.
+
+## While the chapter is made
+- Between Open <chapter> and the open house the founder watches the chapter being set up: its mark, name and school, then one row for each thing it now has (Paul, 2026-12-19: "We could show frapp in use or a chapter being set up as something waits", #8311). It replaced a spinner on the colour step's button.
+- Every row is read from the chapter, never scripted: the founder as President once the chapter exists and is the session's, its channels once they are read, the founder's invite link once it is made. A row that is still being made shows a turning ring for as long as that takes.
+- The rows arrive one at a time and the finished list is held a moment, so the screen lasts about two seconds after the chapter is made even when every answer comes at once. That wait is on purpose: without it the screen flashes by unread. The pace is one constant (`FOUNDING_SETUP_PACE`); shorten it there, never by skipping rows.
+- The screen never waits more than eight seconds on a read once the chapter exists, because it has no way back and nothing to press. The house, the channels and Bring them in all work without the read it gave up on.
+- The invite link is asked for here, as soon as the chapter exists, and handed to Bring them in. Asking for it a second time from the sheet could make a second link while the first was still being made.
+- The mark keeps the colour picked on the step before, not the active chapter's, because the chapter becomes the active one partway through the screen.
+- A chapter that couldn't be made goes back to the colour step with its colour and logo kept.
+
 ## First-Officer Onboarding Wizard
 - "This account has no chapter" is the only safe reason to offer founding by itself. No client can tell a chapter that was never set up from one that kept the defaults.
 - The founder is always the signed-in account, never an id from the request.
@@ -59,9 +88,13 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Whoever closed the old card, when it asked only once, isn't asked again.
 
 ## Back on a new device
-- Welcome back is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
-- A session older than a day, or of unknown age, is added to that list without the screen, so a device that already held the account never shows it.
-- If the device list can't be read, the member goes straight in.
+- A member who signs in goes straight into their chapter. What Welcome back asked on the way is a card over the message box: another phone that is still signed in, and on the phone, notifications that are off (Paul, 2026-12-23). It isn't in a direct conversation, and steps away while they type.
+- The card is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
+- It is there for two days from signing in, or until it is closed. A session older than that, or of unknown age, is added to the list without it, so a device that already held the account never shows it. Two days ends before the second ask for notifications can come, so there are never two of them.
+- If the device list can't be read, there is no card, and the next channel opened asks again.
+- Whoever made the account today isn't back, so they are never told their notifications are off here: they were just asked.
+- An account in several chapters with none open picks one from the list, and its first press opens it. A chapter that has since removed them leaves the list and says so.
+- When the Terms change they are agreed to by the button over the line that says so, with no box to tick, as on the ways in. Signing out and deleting the account are both there, because an account that won't agree can't reach Settings.
 
 ### Signed-in devices
 - A device row shows no location, and no IP address is stored, unless Paul says yes.

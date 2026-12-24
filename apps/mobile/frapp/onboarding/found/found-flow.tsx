@@ -17,13 +17,17 @@ import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   foundChapterBody,
+  foundingChannelNames,
   foundingChapterName,
   foundingChoiceIsComplete,
   foundingMarkChapter,
+  heldFoundingChoice,
+  holdFoundingChoice,
   isAlreadyOnFrapp,
   type FoundStep,
   type FoundingChoice,
 } from "@repo/hooks/founding";
+import { useFoundingSetup } from "@repo/hooks/founding-setup";
 import { FOUND_WORDS } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useAuthSession } from "@/lib/auth-session";
@@ -45,11 +49,12 @@ import {
   useFailureToast,
 } from "../../ui/failure-toast";
 import { errorToast, toastLine } from "../../ui/toast";
+import { JOIN_FLOW_PATH } from "../join/join-paths";
 import { ColourStep } from "./colour-step";
-import { FindStep } from "./find-step";
 import { MovingStep } from "./moving-step";
 import { OpenStep } from "./open-step";
-import { ShareSheet } from "./share-sheet";
+import { SetupStep } from "./setup-step";
+import { ShareSheet, useFoundingLink } from "./share-sheet";
 import { useHouseLive } from "./use-house-live";
 
 /** Today's sign-in, for a visit here with no account. */
@@ -57,28 +62,32 @@ const SIGN_IN_PATH = "/sign-in";
 
 /**
  * The founder's path on the phone (Cutover 4.4, #6562; `M-Found` and the
- * "Marcus founding" lane of `O-Paths`): Find your chapter, its colour, the
- * house opening, Bring them in, and their rooms lighting as they join. Web's
- * `found-page.tsx`, on the same steps (`FOUND_STEPS`).
+ * "Marcus founding" lane of `O-Paths`): the chapter's colour, the chapter
+ * being set up while it is made (#8311), the house opening, Bring them in,
+ * and their rooms lighting as they join. Web's
+ * `found-page.tsx`, on the same steps (`FOUND_STEPS`). It starts from the
+ * chapter picked on Find your chapter (`heldFoundingChoice`, #8311), the
+ * page before it; opened with nothing picked, it goes back there.
  *
  * One route, the steps as state: `POST /v1/chapters/onboard` flips the
  * membership count to 1 mid-flow, and every gate spares `/found` by its
  * exact name (`FOUND_FLOW_PATH`), as it spares today's `/create-chapter`.
- * Open <chapter> makes the chapter, makes it the active one, then sends the
- * logo picked on the colour step (the logo routes act on the active
- * chapter). Billing is off: the path ends at the chapter. There is no chat
+ * Open <chapter> shows the chapter being set up, makes the chapter, makes
+ * it the active one, then sends the logo picked on the colour step (the
+ * logo routes act on the active chapter). The setup screen moves on to the
+ * open house by itself (`useFoundingSetup`). Billing is off: the path ends at the chapter. There is no chat
  * display step (`G-Found`, #6459). The officer checklist that follows
  * founding is #6563, not built yet.
  *
- * Going back: the steps are one route, so the iOS swipe is held off them
- * (it would pop the whole flow and drop the choice) and Android's back steps
- * through them instead: the colour step back to Find, as its Back does. Once
- * the chapter exists there is no before to go back to, so back goes into
- * the app at it, as Later does; with Bring
- * them in up, back closes the sheet (the sheet's own).
+ * Going back: from the colour step, Back, Android's back and the iOS swipe
+ * all leave for Find your chapter, which still holds the search. While the
+ * chapter is being made and shown set up the way back is held, since it may
+ * exist a moment later. Once the chapter exists there is no before to go
+ * back to, so back goes into the app at it, as Later does; with Bring them
+ * in up, back closes the sheet (the sheet's own).
  *
- * It records the start funnel's steps from finding the chapter to opening
- * it (#8874).
+ * It records the start funnel's last two steps, the chapter's look and
+ * opening it (#8874); Find your chapter records the ones before.
  */
 export function FoundFlow() {
   const router = useRouter();
@@ -96,10 +105,11 @@ export function FoundFlow() {
     enabled: status === "authenticated" && !isFirebaseTestLab(),
   });
 
-  const [step, setStep] = useState<FoundStep>("find");
-  const [choice, setChoice] = useState<FoundingChoice | null>(null);
+  const [step, setStep] = useState<FoundStep>("colour");
+  const [choice, setChoice] = useState<FoundingChoice | null>(
+    heldFoundingChoice,
+  );
   const [logo, setLogo] = useState<PickedImage | null>(null);
-  const [opening, setOpening] = useState(false);
   // Why the chapter didn't open: the founder stays on the colour step to
   // try again, or goes back to finding it when someone else opened it first.
   const [failure, setFailure] = useState<ActionFailure | null>(null);
@@ -112,6 +122,24 @@ export function FoundFlow() {
   const open = chapterId !== null && activeChapterId === chapterId;
   const house = useHouse({ enabled: open }).data;
   const channels = useChannels({ enabled: open });
+  // Asked for as soon as the chapter exists, so the setup screen can tick
+  // it and Bring them in opens with it ready.
+  const link = useFoundingLink(open);
+  const founder = me.data as
+    { display_name?: string | null; avatar_url?: string | null } | undefined;
+  const setupRows = useFoundingSetup(
+    {
+      founder: founder?.display_name ?? null,
+      made: open,
+      channels: channels.isSuccess
+        ? foundingChannelNames(channels.data)
+        : channels.isError
+          ? []
+          : null,
+      link: link.state,
+    },
+    () => setStep((now) => (now === "setup" ? "open" : now)),
+  );
   // The sheet too: a brother can tap the link while it's still up.
   useHouseLive(chapterId, {
     enabled: open && (step === "share" || step === "moving"),
@@ -131,6 +159,16 @@ export function FoundFlow() {
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
   }, [status, router]);
 
+  /** Back to Find your chapter, the page this one is pushed from. */
+  const toFind = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace(JOIN_FLOW_PATH);
+  }, [router]);
+  // Opened with no chapter picked (a link straight here): pick one first.
+  useEffect(() => {
+    if (!choice) router.replace(JOIN_FLOW_PATH);
+  }, [choice, router]);
+
   /** Into the app, at the chapter. */
   const intoApp = useCallback(
     (path?: string) => landInApp(router, path),
@@ -144,23 +182,25 @@ export function FoundFlow() {
   );
 
   const founded = chapterId !== null;
+  // The chapter is being made, or has been and is being shown set up.
+  const opening = step === "setup";
   const goBack = useCallback(() => {
+    // Held while the chapter is being made and shown set up: it may exist
+    // a moment later, and the screen moves on by itself.
+    if (opening) return;
     if (founded) {
       enterChapter();
       return;
     }
-    // Held while the chapter is being made: it may exist a moment later.
-    if (opening) return;
-    setFailure(null);
-    setStep("find");
-  }, [founded, enterChapter, opening]);
-  // Android's back: the colour step's, and the open and moving screens'.
-  // Bring them in's sheet answers it itself while it is up.
+    toFind();
+  }, [founded, enterChapter, opening, toFind]);
+  // Android's back while the chapter is being made, and on the open and
+  // moving screens. Bring them in's sheet answers it itself while it is up.
   useBackToClose(
-    step === "colour" || (founded && (step === "open" || step === "moving")),
+    opening || (founded && (step === "open" || step === "moving")),
     goBack,
   );
-  useHoldSwipeBack(step === "colour" || founded);
+  useHoldSwipeBack(opening || founded);
 
   const pickLogo = async () => {
     const picked = await pickChapterLogo();
@@ -174,7 +214,7 @@ export function FoundFlow() {
     // After a failure the look is already chosen: only the asking is again.
     if (!failure) record({ step: "choose-look", outcome: "finished" });
     record({ step: "open-chapter", outcome: "reached" });
-    setOpening(true);
+    setStep("setup");
     setFailure(null);
     let exists = false;
     try {
@@ -182,6 +222,8 @@ export function FoundFlow() {
       // The chapter exists from here, whether or not it opens.
       exists = true;
       record({ step: "open-chapter", outcome: "finished" });
+      // The next visit to Find starts clean.
+      holdFoundingChoice(null);
       const id = onboardedChapterId(made);
       const active = id ? await selectChapter(id) : false;
       if (!id || !active) {
@@ -193,8 +235,9 @@ export function FoundFlow() {
       // The channel list is keyed without the chapter: a list read before
       // the chapter existed would stand in for its seeded channels.
       queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
+      // Still on the setup screen: it ticks what the chapter now has, then
+      // hands over to the open house.
       setChapterId(id);
-      setStep("open");
       if (logo) {
         const sent = await setPickedChapterLogo(logo, {
           requestUploadUrl: requestLogoUrl.mutateAsync,
@@ -216,16 +259,21 @@ export function FoundFlow() {
       }
       if (isAlreadyOnFrapp(caught)) {
         // Someone founded this row while the founder picked a colour: back
-        // to Find, where its row now leads to joining.
-        setFailure({ line: FOUND_WORDS.alreadyOnFrapp, retry: false });
-        setStep("find");
+        // to Find, where its row now leads to joining once the search is
+        // asked again (`useOnboardChapter` reads the directory again).
+        holdFoundingChoice(null);
+        errorToast({
+          line: FOUND_WORDS.alreadyOnFrapp,
+          track: "found-flow: already on Frapp",
+        });
+        toFind();
         return;
       }
+      // Back to the colour step, which keeps the colour and the logo.
+      setStep("colour");
       setFailure(
         actionFailure(caught, failureLine(caught, FOUND_WORDS.openFailed)),
       );
-    } finally {
-      setOpening(false);
     }
   };
 
@@ -234,19 +282,7 @@ export function FoundFlow() {
     retry: () => void openChapter(),
   });
 
-  if (step === "find" || !choice) {
-    return (
-      <FindStep
-        previous={choice}
-        record={record}
-        onChoose={(next) => {
-          setChoice(next);
-          setFailure(null);
-          setStep("colour");
-        }}
-      />
-    );
-  }
+  if (!choice) return null;
 
   const name = foundingChapterName(choice.identity);
   const school = choice.identity.university.trim();
@@ -259,7 +295,6 @@ export function FoundFlow() {
         choice={choice}
         record={record}
         logoUri={logo?.uri ?? null}
-        opening={opening}
         onPick={(hex) =>
           setChoice({
             ...choice,
@@ -268,19 +303,26 @@ export function FoundFlow() {
         }
         onLogo={() => void pickLogo()}
         onRemoveLogo={() => setLogo(null)}
-        onBack={() => {
-          setFailure(null);
-          setStep("find");
-        }}
+        onBack={goBack}
         onOpen={() => void openChapter()}
       />
     );
   }
 
   const logoUrl = logo?.uri ?? null;
-  const founder =
-    (me.data as { display_name?: string | null } | undefined)?.display_name ??
-    null;
+  if (step === "setup") {
+    return (
+      <SetupStep
+        name={name}
+        school={school}
+        logoUrl={logoUrl}
+        mark={mark}
+        accent={choice.identity.colorAccent}
+        founderPhoto={founder?.avatar_url ?? null}
+        rows={setupRows}
+      />
+    );
+  }
   if (step === "moving") {
     return (
       <MovingStep
@@ -314,10 +356,11 @@ export function FoundFlow() {
       <ShareSheet
         open={step === "share"}
         name={name}
-        founder={founder}
+        founder={founder?.display_name ?? null}
         house={house}
         mark={mark}
         logoUrl={logoUrl}
+        link={link}
         onClose={() => setStep(shared ? "moving" : "open")}
         onShared={() => {
           setShared(true);

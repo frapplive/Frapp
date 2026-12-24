@@ -32,9 +32,8 @@ describe("JOIN_WORDS", () => {
     );
   });
 
-  it("speaks to a member and to an account with no chapter by first name", () => {
+  it("speaks to a member by first name", () => {
     expect(JOIN_WORDS.memberTitle("Jordan")).toBe("Your room is here, Jordan.");
-    expect(JOIN_WORDS.noChapterTitle(null)).toBe("No room yet.");
     expect(JOIN_WORDS.doorTitle("Jordan")).toBe("You're in, Jordan.");
     expect(JOIN_WORDS.movedIn("Jordan Reyes")).toBe("Jordan Reyes moved in");
   });

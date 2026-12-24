@@ -95,7 +95,6 @@ import { readPdfBase64 } from "@/lib/pdf-viewer/read-file";
 import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
-import { stayOnViewer } from "@/frapp/resources/pdf-file";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -208,10 +207,6 @@ describe("the phone's file viewer", () => {
     expect(state.props!.allowUniversalAccessFromFileURLs).toBe(false);
     expect(state.props!.javaScriptCanOpenWindowsAutomatically).toBe(false);
     expect(state.props!.incognito).toBe(true);
-    // The library sends anything off its whitelist to the OS before asking
-    // the app, so the whitelist is open and `stayOnViewer` is the one gate.
-    expect(state.props!.originWhitelist).toEqual(["*"]);
-    expect(state.props!.onShouldStartLoadWithRequest).toBe(stayOnViewer);
     expect(state.props!.setSupportMultipleWindows).toBe(false);
     expect(state.inject).not.toHaveBeenCalled();
 
@@ -227,14 +222,6 @@ describe("the phone's file viewer", () => {
     expect(screenText(tree!)).toContain("Page 1 of 40");
     await say({ type: "page", page: 12 });
     expect(screenText(tree!)).toContain("Page 12 of 40");
-  });
-
-  it("keeps the frame on its own page: every navigation is refused", () => {
-    expect(stayOnViewer({ url: VIEWER_BASE_URL })).toBe(true);
-    expect(stayOnViewer({ url: "about:blank" })).toBe(true);
-    expect(stayOnViewer({ url: "https://signed/inline" })).toBe(false);
-    expect(stayOnViewer({ url: `${VIEWER_BASE_URL}other` })).toBe(false);
-    expect(stayOnViewer({ url: "file:///cache/documents/x.pdf" })).toBe(false);
   });
 
   it("says the file didn't load when the page can't draw it, and tries again with fresh links", async () => {

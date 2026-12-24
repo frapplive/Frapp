@@ -31,21 +31,13 @@ export const FOUND_FLOW_PATH = "/found";
 export const CHOOSE_CHAPTER_PATH = "/chapters";
 
 /**
- * Back on a new phone (Cutover 4.6, #6564): Welcome back, then
- * Notifications, for a member whose account this phone has never held. The
- * new Frapp's gate sends them here (`welcome-back`).
- */
-export const WELCOME_BACK_PATH = "/welcome-back";
-
-/**
  * The routes in `(auth)` that every gate lets stand, whatever it says:
  * founding changes the gate's answer under the founder, and choosing a
- * chapter and Welcome back are reached on purpose.
+ * chapter is reached on purpose.
  */
 export const DELIBERATE_NEW_FRAPP_PATHS: readonly string[] = [
   FOUND_FLOW_PATH,
   CHOOSE_CHAPTER_PATH,
-  WELCOME_BACK_PATH,
 ];
 
 /** The join flow, on an invite when there is one. */

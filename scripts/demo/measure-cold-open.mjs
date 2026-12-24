@@ -70,8 +70,7 @@ const API_ORIGINS = (() => {
   return new Set([api.origin, `${api.protocol}//${swap}${api.port ? `:${api.port}` : ""}`]);
 })();
 
-/** Terms copy, as in capture-mobile.mjs / capture-screenshots.mjs. */
-const TERMS_PROMPT_TITLE = "Agree to the Terms to continue";
+/** The Terms prompt's button, as in capture-mobile.mjs. */
 const TERMS_PROMPT_CTA = "Agree and continue";
 
 const SURFACES = {
@@ -99,10 +98,8 @@ async function waitForText(page, text, timeout = 60_000) {
 }
 
 async function agreeToTermsIfAsked(page) {
-  const asked = await page.evaluate((t) => document.body.innerText.includes(t), TERMS_PROMPT_TITLE);
+  const asked = await page.evaluate((t) => document.body.innerText.includes(t), TERMS_PROMPT_CTA);
   if (!asked) return;
-  // `click`, not `check`: react-native-web's checkbox is not a native input.
-  await page.getByRole("checkbox").first().click();
   await page.getByText(TERMS_PROMPT_CTA, { exact: true }).last().click();
 }
 
@@ -130,14 +127,17 @@ async function signInMobile(page) {
   await page.goto(`${MOBILE_URL}/sign-in`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await waitForText(page, "Continue with email", 120_000);
   await page.getByText("Continue with email", { exact: true }).click();
-  await waitForText(page, "Sign in with email");
+  // The password form is under the address, behind "Have a password?".
+  await waitForText(page, "Have a password?");
+  await page.getByText("Have a password?", { exact: true }).click();
+  await page.locator('input[type="password"]').first().waitFor();
   await page.locator('input[type="email"], input[inputmode="email"]').first().fill(EMAIL);
   await page.locator('input[type="password"]').first().fill(PASSWORD);
   await page.getByText("Sign in", { exact: true }).last().click();
   await page.waitForFunction(
-    (prompt) =>
-      Boolean(document.querySelector('[aria-label^="#"]')) || document.body.innerText.includes(prompt),
-    TERMS_PROMPT_TITLE,
+    (cta) =>
+      Boolean(document.querySelector('[aria-label^="#"]')) || document.body.innerText.includes(cta),
+    TERMS_PROMPT_CTA,
     { timeout: 120_000 },
   );
   await agreeToTermsIfAsked(page);

@@ -105,6 +105,9 @@ export const CHAPTER_SHORT_NAME_MAX_LENGTH = 6;
  */
 export const YEAR_MAX = 9_999;
 
+/** The earliest year a chapter can have been founded (`branding.founded_at`). */
+export const FOUNDED_YEAR_MIN = 1776;
+
 /**
  * A member's graduation year (`users.graduation_year`), which they set
  * themselves on web `/profile` and mobile s15 (#3387). The API refuses

@@ -20,6 +20,7 @@ vi.mock("@repo/hooks", async () => {
     typeof import("@repo/hooks/landing-channel")
   >("@repo/hooks/landing-channel");
   return {
+    landingChannelId: landing.landingChannelId,
     lastChannelLandingId: landing.lastChannelLandingId,
     lastChannelStorageKey: landing.lastChannelStorageKey,
     useViewerUserId: () => state.viewerId,
@@ -31,7 +32,8 @@ vi.mock("@/lib/notifications/push", () => ({
   hasLaunchNotificationTap: () => state.tapPending,
 }));
 
-const { resetChatLaunchForTests } = await import("@/lib/chat/last-channel");
+const { launchFromSignIn, resetChatLaunchForTests } =
+  await import("@/lib/chat/last-channel");
 const { useLaunchChannel } = await import("./launch-channel");
 
 const { __blur, __refocus } = router as unknown as {
@@ -123,6 +125,22 @@ describe("the launch into the last channel", () => {
     await settle();
     expect(open).not.toHaveBeenCalled();
     expect(held.at(-1)).toBe(false);
+  });
+
+  it("lands where the chapter does for someone who just signed in here", async () => {
+    state.stored = null;
+    launchFromSignIn();
+    render();
+    await settle();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith("general");
+  });
+
+  it("keeps the last channel over that, where this phone has one", async () => {
+    launchFromSignIn();
+    render();
+    await settle();
+    expect(open).toHaveBeenCalledWith("rush");
   });
 
   it("lets the list show at once when the list read fails", async () => {

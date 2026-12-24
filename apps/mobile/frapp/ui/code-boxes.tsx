@@ -7,8 +7,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { color, opacity, radius, size, space, text } from "../theme";
-import { useAccent } from "./provider";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+import { color, motion, radius, size, space, text } from "../theme";
+import { useUi } from "./provider";
 
 /** Only the digits, at most `length` of them. */
 export function codeDigits(text: string, length: number): string {
@@ -25,90 +31,91 @@ export const ONE_TIME_CODE_AUTOFILL = {
   autoComplete: Platform.OS === "android" ? "sms-otp" : "one-time-code",
 } as const;
 
+/** How far the boxes go each way when a code is wrong. */
+const SHAKE = [-space[2], space[1.5], -space[1], space[0.5], 0];
+
 /**
- * An emailed code as one box per digit (`N-PhoneStates` 1), web's
- * `frapp/ui/code-boxes.tsx` on the phone. One field holds the code under
- * the boxes, so the keyboard's suggestion from Mail, a paste or typing all
- * fill it the same way; a press on any box puts the caret back in it.
- * `glow="gold"` lights the last filled box in Frapp's gold, where Frapp
- * speaks before it knows the chapter, never the chapter colour.
+ * An emailed code as one box per digit, across the whole width (Paul,
+ * 2026-12-23: "Email code should take full width not be left justified"). One
+ * field holds the code under the boxes, so the keyboard's suggestion from Mail,
+ * a paste or typing all fill it the same way; a press on any box puts the caret
+ * back in it. A box with a digit in it is edged in Frapp's gold, since Frapp
+ * speaks before it knows the chapter, and all of them are while it is checked.
+ *
+ * The field keeps the keyboard while a code is checked and after a wrong one:
+ * it is never made read-only, which on a phone puts the keyboard away. Whoever
+ * holds `value` leaves out what is typed meanwhile (`useSignInFlow`).
  */
 export function CodeBoxes({
   value,
   onChange,
   length,
   label,
-  invalid = false,
-  disabled = false,
+  checking = false,
+  wrong = 0,
   autoFocus = false,
-  glow,
-  onComplete,
 }: {
   value: string;
   onChange: (value: string) => void;
   length: number;
   /** What the code is, for a screen reader: "6-digit code". */
   label: string;
-  invalid?: boolean;
-  disabled?: boolean;
+  /** The whole code is in, and on its way to being checked. */
+  checking?: boolean;
+  /** How many codes were wrong. Each one more shakes the boxes. */
+  wrong?: number;
   autoFocus?: boolean;
-  glow?: "gold";
-  /** Called with the code once the last box is filled. */
-  onComplete?: (code: string) => void;
 }) {
-  const accent = useAccent();
+  const { reduceMotion } = useUi();
   const field = useRef<TextInput>(null);
   const [focused, setFocused] = useState(autoFocus);
-  // The box the last digit went into, while the code is being typed.
-  const lit = glow === "gold" && value.length > 0 ? value.length - 1 : null;
   // The box the next digit goes into.
   const next = Math.min(value.length, length - 1);
-  // Back into the field when the code is cleared and it answers again (a
-  // wrong code), so the keyboard returns without a tap: making the field
-  // not editable while it was checked dropped it (#6564 review).
+
+  const aside = useSharedValue(0);
+  const shaken = useRef(wrong);
   useEffect(() => {
-    if (autoFocus && !disabled && value === "") field.current?.focus();
-  }, [autoFocus, disabled, value]);
+    if (shaken.current === wrong) return;
+    shaken.current = wrong;
+    if (reduceMotion) return;
+    const step = { duration: motion.context.duration / SHAKE.length };
+    aside.set(withSequence(...SHAKE.map((to) => withTiming(to, step))));
+  }, [wrong, reduceMotion, aside]);
+  const shake = useAnimatedStyle(() => ({
+    transform: [{ translateX: aside.get() }],
+  }));
 
   return (
-    <Pressable
-      accessible={false}
-      disabled={disabled}
-      onPress={() => field.current?.focus()}
-      style={[styles.row, disabled && styles.disabled]}
-    >
-      {Array.from({ length }, (_, at) => (
-        <View
-          key={at}
-          testID={lit === at ? "code-box-lit" : `code-box-${at}`}
-          style={[
-            styles.box,
-            focused && at === next && { borderColor: accent.text },
-            lit === at && styles.lit,
-            invalid && styles.invalid,
-          ]}
-        >
-          <Text style={styles.digit}>{value[at] ?? ""}</Text>
-        </View>
-      ))}
+    <Pressable accessible={false} onPress={() => field.current?.focus()}>
+      <Animated.View style={[styles.row, shake]}>
+        {Array.from({ length }, (_, at) => (
+          <View
+            key={at}
+            testID={`code-box-${at}`}
+            style={[
+              styles.box,
+              (checking || at < value.length) && styles.filled,
+              focused && !checking && at === next && styles.current,
+            ]}
+          >
+            <Text style={styles.digit}>{value[at] ?? ""}</Text>
+          </View>
+        ))}
+      </Animated.View>
       <TextInput
         ref={field}
         accessibilityLabel={label}
+        accessibilityState={{ busy: checking }}
         value={value}
         autoFocus={autoFocus}
-        editable={!disabled}
         keyboardType="number-pad"
+        keyboardAppearance="dark"
         {...ONE_TIME_CODE_AUTOFILL}
         maxLength={length}
         caretHidden
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        onChangeText={(typed) => {
-          const digits = codeDigits(typed, length);
-          onChange(digits);
-          // Six digits typed, pasted or filled go at once.
-          if (digits.length === length) onComplete?.(digits);
-        }}
+        onChangeText={(typed) => onChange(codeDigits(typed, length))}
         style={styles.field}
       />
     </Pressable>
@@ -116,22 +123,24 @@ export function CodeBoxes({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", justifyContent: "center", gap: space[2] },
-  disabled: { opacity: opacity.disabled },
+  row: { flexDirection: "row", gap: space[2] },
   box: {
-    width: size.controlLarge,
-    height: size.controlLarge,
+    flex: 1,
+    height: size.codeBox,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.control,
+    borderRadius: radius.group,
     borderWidth: 1,
-    // The field's fill, no outline at rest (#8315).
-    borderColor: color.clear,
-    backgroundColor: color.fillControl,
+    borderColor: color.controlEdge,
+    backgroundColor: color.onHouseField,
   },
-  lit: { borderColor: color.houseGold, backgroundColor: color.houseGoldWash },
-  invalid: { borderColor: color.badEdge },
-  digit: { ...text("bodyLarge", "bold"), color: color.text },
+  filled: { borderColor: color.houseGold },
+  current: { borderColor: color.text },
+  digit: {
+    ...text("displaySmall", "semibold"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
   // Over the boxes and see-through, so a press lands in it and the
   // keyboard's suggestion fills it; nothing of it is drawn.
   field: { ...StyleSheet.absoluteFill, opacity: 0 },

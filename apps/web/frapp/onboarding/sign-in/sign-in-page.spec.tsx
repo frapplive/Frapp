@@ -9,12 +9,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
-import { JOIN_WORDS } from "@repo/validation";
+import {
+  FIRST_SCREEN_SCENE,
+  JOIN_WORDS,
+} from "@repo/validation";
 
 /**
- * Sign-in in the new Frapp (Cutover 4.6, #6564; redrawn for Paul, 2026-12-18):
- * Frapp's crest over a gold house with its lights on, and the ways in, each
- * with its own mark. No paste row and no university note.
+ * Sign-in in the new Frapp (#8311): Frapp's name over a chapter using it and
+ * the ways in, then the address and the code as steps of their own at
+ * `/sign-in?step=email`. No house, no title, no paste row.
  */
 const state = vi.hoisted(() => ({
   params: new URLSearchParams(),
@@ -24,7 +27,6 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   clearShellCache: vi.fn(),
   replace: vi.fn(),
-  desktop: null as object | null,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -44,9 +46,6 @@ vi.mock("@/lib/auth/oauth", () => ({
   describeOAuthKickoffError: () => "Unable to start sign-in.",
   DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
 }));
-vi.mock("@/lib/desktop/bridge", () => ({
-  desktopBridge: () => state.desktop,
-}));
 vi.mock("@/lib/sentry/auth-failures", () => ({ reportAuthFailure: vi.fn() }));
 vi.mock("@/lib/shell-cache/shell-cache-clear", () => ({
   clearShellCache: state.clearShellCache,
@@ -59,28 +58,120 @@ vi.mock("../../ui/toast", async (importOriginal) => ({
 const { SignInPage } = await import("./sign-in-page");
 
 const assign = vi.fn();
+/** The page's own address, which a step's history entry moves. */
+const address = window.location;
+const emailField = () =>
+  screen.getByRole("textbox", { name: JOIN_WORDS.emailLabel });
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.params = new URLSearchParams();
-  state.desktop = null;
+  window.history.replaceState(null, "", "/sign-in");
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { ...window.location, assign, origin: "https://app.frapp.test" },
+    value: {
+      assign,
+      origin: "https://app.frapp.test",
+      get href() {
+        return address.href;
+      },
+    },
   });
 });
 afterEach(cleanup);
 
 describe("SignInPage", () => {
-
-  it("says this computer in the desktop app", async () => {
-    state.desktop = { openExternal: vi.fn() };
+  it("shows Frapp's name over a chapter using it, with the ways in and nothing else", async () => {
     render(<SignInPage />);
     expect(
-      await screen.findByRole("heading", {
-        name: SIGN_IN_WORDS.title.computer,
-      }),
+      await screen.findByRole("main", { name: SIGN_IN_WORDS.label }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: SIGN_IN_WORDS.eyebrow }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: FIRST_SCREEN_SCENE.label }),
+    ).toBeInTheDocument();
+    // The house is gone from sign-in (Paul, 2026-12-19).
+    expect(document.querySelector("[data-house-state]")).toBeNull();
+    const names = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent);
+    expect(names).toEqual([
+      JOIN_WORDS.apple,
+      JOIN_WORDS.google,
+      JOIN_WORDS.email,
+    ]);
+    // Password sign-up is gone (Paul, 2026-12-17, #6460).
+    expect(screen.queryByText(/with a password/i)).toBeNull();
+    // No paste row (Paul, 2026-12-18).
+    expect(screen.queryByText(/paste/i)).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();
+    expect(screen.queryByText(/old phone/i)).toBeNull();
+    expect(state.clearShellCache).toHaveBeenCalled();
+  });
+
+  it("asks for the address on a page of its own, at its own address", async () => {
+    state.params = new URLSearchParams({ redirectTo: "/events" });
+    window.history.replaceState(null, "", "/sign-in?redirectTo=%2Fevents");
+    render(<SignInPage />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: JOIN_WORDS.email }),
+    );
+    expect(
+      screen.getByRole("heading", { name: SIGN_IN_WORDS.emailTitle }),
+    ).toBeInTheDocument();
+    expect(emailField()).toHaveFocus();
+    // One thing asked: the picture and the other ways in step aside.
+    expect(screen.queryByRole("img", { name: FIRST_SCREEN_SCENE.label })).toBeNull();
+    expect(screen.queryByRole("button", { name: JOIN_WORDS.apple })).toBeNull();
+    expect(address.search).toBe("?redirectTo=%2Fevents&step=email");
+    // Today's password accounts, under the address.
+    await userEvent.click(
+      screen.getByRole("button", { name: SIGN_IN_WORDS.havePassword }),
+    );
+    expect(
+      screen.getByRole("heading", { name: SIGN_IN_WORDS.passwordTitle }),
+    ).toBeInTheDocument();
+    // The bar's Back is the browser's: the first screen is the entry under.
+    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.back }));
+    expect(
+      await screen.findByRole("button", { name: JOIN_WORDS.apple }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(address.search).toBe("?redirectTo=%2Fevents"));
+  });
+
+  it("follows the browser's Back to the first screen and Forward to the step", async () => {
+    render(<SignInPage />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: JOIN_WORDS.email }),
+    );
+    await userEvent.type(emailField(), "jordan@state.edu");
+    window.history.back();
+    expect(
+      await screen.findByRole("button", { name: JOIN_WORDS.apple }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    window.history.forward();
+    expect(
+      await screen.findByRole("heading", { name: SIGN_IN_WORDS.emailTitle }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens on the step its address names, and Back from it is the first screen", async () => {
+    state.params = new URLSearchParams({ step: "email" });
+    window.history.replaceState(null, "", "/sign-in?step=email");
+    render(<SignInPage />);
+    expect(
+      await screen.findByRole("heading", { name: SIGN_IN_WORDS.emailTitle }),
+    ).toBeInTheDocument();
+    // No entry of this visit's under it: the address is put right in place.
+    const entries = window.history.length;
+    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.back }));
+    expect(screen.getByRole("button", { name: JOIN_WORDS.apple })).toBeInTheDocument();
+    expect(address.search).toBe("");
+    expect(window.history.length).toBe(entries);
   });
 
   it("sends Google back to the guarded redirectTo", async () => {

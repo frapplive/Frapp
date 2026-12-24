@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { useConfirmAvatar, useRequestAvatarUploadUrl } from "@repo/hooks";
+import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
+import type { PickedImage } from "@/lib/chat/attachment-upload";
+import {
+  pickProfilePhoto,
+  setPickedProfilePhoto,
+} from "@/lib/more/profile-photo";
+import { errorToast, toastLine } from "../ui/toast";
+
+/** As wide as the largest frame on the wall is drawn, on the sharpest phone. */
+const PRINT = 336;
+
+/**
+ * Your photo, picked before you are in a chapter: it goes in your frame at
+ * once and stays on the phone, since a photo is kept in a chapter's folder,
+ * and `send` sets it once there is one.
+ */
+export function useHeldPhoto() {
+  const requestUrl = useRequestAvatarUploadUrl();
+  const confirm = useConfirmAvatar();
+  const [picking, setPicking] = useState(false);
+  const [held, setHeld] = useState<{
+    image: PickedImage;
+    print: string | null;
+  } | null>(null);
+
+  return {
+    picking,
+    /** It, as the drawing can show it. */
+    print: held?.print ?? null,
+    picked: held !== null,
+    async pick() {
+      if (picking) return;
+      setPicking(true);
+      const result = await pickProfilePhoto();
+      if (result.status === "picked") {
+        setHeld({ image: result.image, print: await printOf(result.image) });
+      } else if (result.status === "refused") {
+        say(result.reason);
+      }
+      setPicking(false);
+    },
+    /** Never in the way: a photo that fails is said so, and can be set later. */
+    async send() {
+      if (!held) return;
+      const result = await setPickedProfilePhoto(held.image, {
+        requestUploadUrl: requestUrl.mutateAsync,
+        confirm: confirm.mutateAsync,
+      });
+      if (result.status === "refused") say(result.reason);
+    },
+  };
+}
+
+export type HeldPhoto = ReturnType<typeof useHeldPhoto>;
+
+function say(reason: string) {
+  errorToast({
+    line: toastLine(WORDS.photoFailed, reason),
+    track: "start: photo failed",
+  });
+}
+
+/** The drawing's page can't read a file on the phone, so it is handed the picture. */
+async function printOf(image: PickedImage): Promise<string | null> {
+  try {
+    const small = await ImageManipulator.manipulate(image.uri)
+      .resize({ width: PRINT })
+      .renderAsync();
+    const { base64 } = await small.saveAsync({
+      base64: true,
+      compress: 0.8,
+      format: SaveFormat.JPEG,
+    });
+    return base64 ? `data:image/jpeg;base64,${base64}` : null;
+  } catch {
+    return null;
+  }
+}

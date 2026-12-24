@@ -1,0 +1,331 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Keyboard,
+  Text,
+  TextInput,
+} from "react-native";
+
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+const house = vi.hoisted(() => ({
+  view: null as unknown,
+  free: null as { bottom: number } | null,
+  /** Every place it was told to leave free. */
+  told: [] as number[],
+  arrived: true,
+  hurry: vi.fn(),
+}));
+vi.mock("../house/house", () => ({
+  useHouse: (view: unknown, free: { bottom: number } | null) => {
+    house.view = view;
+    house.free = free;
+    if (free && house.told.at(-1) !== free.bottom) house.told.push(free.bottom);
+    return { arrived: house.arrived, hurry: house.hurry };
+  },
+}));
+/** The keyboard: where it comes to rest, and how far up it is. */
+const keys = vi.hoisted(() => {
+  const value = () => {
+    let now = 0;
+    return { get: () => now, set: (next: number) => void (now = next) };
+  };
+  return { rest: 0, height: value(), open: value() };
+});
+vi.mock("@/lib/keyboard", () => ({
+  useKeyboardRoom: () => ({
+    up: keys.rest > 0,
+    rest: keys.rest,
+    height: keys.height,
+    open: keys.open,
+  }),
+}));
+
+import { BARE_ROOM } from "@repo/hooks/start-house";
+import { FRAPP_HOUSE } from "@repo/house-scene/view";
+import { START_WORDS } from "@repo/validation";
+import { flatStyle } from "@/test/flat-style";
+import { pressByLabel } from "@/test/press-by-label";
+import { screenText } from "@/test/screen-text";
+import { space, timing } from "../theme";
+import { FrappUi } from "../ui/provider";
+import { AwayProvider, type Away } from "./away";
+import { Aside, FieldRelay, Stage } from "./stage";
+
+const STAYS: Away = { words: false, through: null };
+const KEYBOARD = 300;
+
+describe("one step over the house", () => {
+  let tree: ReactTestRenderer | undefined;
+  const { find, press } = pressByLabel(() => tree!);
+
+  type Step = Partial<Parameters<typeof Stage>[0]> & { away?: Away };
+  const draw = ({ away = STAYS, ...step }: Step = {}) =>
+    act(() => {
+      const drawn = (
+        <FrappUi>
+          <AwayProvider value={away}>
+            <Stage
+              step="one"
+              label="What's your email?"
+              view={FRAPP_HOUSE}
+              {...step}
+            >
+              {step.children ?? <Text>Words</Text>}
+            </Stage>
+          </AwayProvider>
+        </FrappUi>
+      );
+      if (tree) tree.update(drawn);
+      else tree = create(drawn);
+    });
+  const natives = () =>
+    tree!.root.findAll((node) => typeof node.type === "string");
+  /** The panel the words are in, the last thing that says how tall it is. */
+  const panel = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Animated.View" && !!node.props.onLayout,
+    )[0]!;
+  const tall = (height: number, part = panel()) =>
+    act(() =>
+      part.props.onLayout({
+        nativeEvent: { layout: { x: 0, y: 0, width: 390, height } },
+      }),
+    );
+  /** The keyboard on its way, which it says once and then takes its time. */
+  const keyboard = (rest: number) => {
+    keys.rest = rest;
+    draw();
+    keys.height.set(rest);
+    keys.open.set(rest > 0 ? 1 : 0);
+  };
+  const said = vi.mocked(AccessibilityInfo.announceForAccessibility);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    Object.assign(house, { view: null, free: null, told: [], arrived: true });
+    keys.rest = 0;
+    keys.height.set(0);
+    keys.open.set(0);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    vi.useRealTimers();
+  });
+
+  describe("the panel and the keyboard", () => {
+    it("leaves the house what the words don't take, once they are measured", () => {
+      draw();
+      expect(house.free).toBeNull();
+      tall(200);
+      expect(house.free).toMatchObject({ top: 0, bottom: 200 + space[4] });
+    });
+
+    it("rises by what the keyboard needs, which the house hears as it starts and not on the way", () => {
+      draw();
+      tall(200);
+      house.told = [];
+      keyboard(KEYBOARD);
+      // It is told as the keyboard starts; the panel's own measures on the
+      // way are the same words moving.
+      tall(180);
+      tall(160);
+      act(() => void vi.advanceTimersByTime(timing.keyboardRests));
+      expect(house.told[0]).toBe(200 + KEYBOARD + space[3.5]);
+      expect(house.told).toHaveLength(2);
+      expect(house.told[1]).toBe(160 + KEYBOARD + space[3.5]);
+
+      const lifted = natives().map(
+        (node) => flatStyle(node.props.style).paddingBottom,
+      );
+      expect(lifted).toContain(KEYBOARD + space[3.5]);
+    });
+
+    it("puts away what isn't needed to type, and tells the house without it", () => {
+      const children = (
+        <>
+          <Aside>
+            <Text>By continuing</Text>
+          </Aside>
+          <TextInput />
+        </>
+      );
+      draw({ children });
+      const aside = () =>
+        tree!.root
+          .findAllByType(Aside)[0]!
+          .findAll((node) => typeof node.type === "string");
+      act(() =>
+        aside()
+          .find((node) => node.props.onLayout)!
+          .props.onLayout({ nativeEvent: { layout: { height: 40 } } }),
+      );
+      tall(200);
+      house.told = [];
+      keys.rest = KEYBOARD;
+      draw({ children });
+      expect(house.told).toEqual([
+        200 - 40 - space[3.5] + KEYBOARD + space[3.5],
+      ]);
+      keys.open.set(1);
+      draw({ children });
+      const [stepped] = aside();
+      expect(flatStyle(stepped!.props.style)).toMatchObject({
+        height: 0,
+        opacity: 0,
+      });
+      expect(stepped!.props).toMatchObject({
+        pointerEvents: "none",
+        accessibilityElementsHidden: true,
+      });
+    });
+
+    it("looks closely at what is being typed only while it is", () => {
+      const view = { ...BARE_ROOM, look: "you" } as const;
+      draw({ view });
+      expect(house.view).toMatchObject({ look: null });
+      keys.rest = KEYBOARD;
+      draw({ view });
+      expect(house.view).toMatchObject({ look: "you" });
+    });
+  });
+
+  describe("walking", () => {
+    const words = () =>
+      panel().props as {
+        pointerEvents: string;
+        accessibilityElementsHidden: boolean;
+      };
+
+    it("keeps the words back until you are in the room, and a tap gets you there", () => {
+      house.arrived = false;
+      draw({ view: BARE_ROOM });
+      expect(words()).toMatchObject({
+        pointerEvents: "none",
+        accessibilityElementsHidden: true,
+      });
+      const behind = tree!.root.findAll(
+        (node) => node.props.accessible === false && node.props.onPress,
+      )[0]!;
+      act(() => behind.props.onPress());
+      expect(house.hurry).toHaveBeenCalledTimes(1);
+
+      house.arrived = true;
+      draw({ view: BARE_ROOM });
+      expect(words().pointerEvents).toBe("box-none");
+    });
+
+    it("has them up at once between the street and the door", () => {
+      house.arrived = false;
+      draw({ view: { ...FRAPP_HOUSE, place: "porch" } });
+      expect(words().pointerEvents).toBe("box-none");
+    });
+
+    it("puts the keyboard away with a tap beside the words", () => {
+      keys.rest = KEYBOARD;
+      draw();
+      const behind = tree!.root.findAll(
+        (node) => node.props.accessible === false && node.props.onPress,
+      )[0]!;
+      act(() => behind.props.onPress());
+      expect(Keyboard.dismiss).toHaveBeenCalledTimes(1);
+      expect(house.hurry).not.toHaveBeenCalled();
+    });
+
+    it("goes through the door when the frame says so, and says once it is", () => {
+      const through = vi.fn();
+      house.arrived = false;
+      draw({ away: { words: true, through } });
+      expect(house.view).toMatchObject({ place: "through" });
+      expect(words().pointerEvents).toBe("none");
+      expect(Keyboard.dismiss).toHaveBeenCalled();
+      expect(through).not.toHaveBeenCalled();
+      house.arrived = true;
+      draw({ away: { words: true, through } });
+      expect(through).toHaveBeenCalled();
+    });
+  });
+
+  describe("taps", () => {
+    const takes = () =>
+      !tree!.root
+        .findAll((node) => !!node.props.onStartShouldSetResponderCapture)[0]!
+        .props.onStartShouldSetResponderCapture();
+
+    it("lets go of the second half of a double tap, and of nothing after it", () => {
+      draw();
+      act(() => void vi.advanceTimersByTime(timing.stepTakesTaps));
+      expect(takes()).toBe(true);
+      draw({ step: "two" });
+      expect(takes()).toBe(false);
+      act(() => void vi.advanceTimersByTime(timing.stepTakesTaps));
+      expect(takes()).toBe(true);
+    });
+  });
+
+  describe("the way back", () => {
+    it("is a button, and Android's own Back", async () => {
+      const back = vi.fn();
+      draw({ back });
+      await press(START_WORDS.back);
+      const [event, heard] = vi.mocked(BackHandler.addEventListener).mock
+        .calls[0]!;
+      expect(event).toBe("hardwareBackPress");
+      expect(heard()).toBe(true);
+      expect(back).toHaveBeenCalledTimes(2);
+    });
+
+    it("isn't there where there is none, and Android's Back is the phone's", () => {
+      draw();
+      expect(find(START_WORDS.back)).toHaveLength(0);
+      expect(BackHandler.addEventListener).not.toHaveBeenCalled();
+    });
+  });
+
+  it("tells a screen reader what each step is as it comes up, and not the walk to it", async () => {
+    vi.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(true);
+    house.arrived = false;
+    draw({ view: BARE_ROOM });
+    await act(async () => undefined);
+    expect(said).not.toHaveBeenCalled();
+    house.arrived = true;
+    draw({ view: BARE_ROOM });
+    expect(said).toHaveBeenLastCalledWith("What's your email?");
+    draw({ view: BARE_ROOM, label: "Check your email" });
+    expect(said).toHaveBeenLastCalledWith("Check your email");
+    expect(said).toHaveBeenCalledTimes(2);
+    vi.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(false);
+  });
+
+  it("shows what stands over the panel only with the words", () => {
+    const above = <Text>Results</Text>;
+    draw({ above });
+    expect(screenText(tree!)).toContain("Results");
+    draw({ above, away: { words: true, through: null } });
+    expect(screenText(tree!)).not.toContain("Results");
+  });
+
+  it("keeps the last field until the next has taken the keyboard from it", () => {
+    const relay = (at: string) =>
+      draw({
+        children: (
+          <FieldRelay at={at}>
+            {(step) => <TextInput accessibilityLabel={step} />}
+          </FieldRelay>
+        ),
+      });
+    const fields = () =>
+      natives()
+        .filter((node) => (node.type as unknown) === "TextInput")
+        .map((node) => node.props.accessibilityLabel);
+    relay("email");
+    relay("code");
+    expect(fields()).toEqual(["email", "code"]);
+    act(() => void vi.advanceTimersByTime(timing.fieldRelay));
+    expect(fields()).toEqual(["code"]);
+  });
+});

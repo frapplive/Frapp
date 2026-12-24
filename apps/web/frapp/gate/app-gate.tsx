@@ -34,8 +34,6 @@ import {
   WELCOME_PATH,
   WELCOME_QUIET_ROUTES,
 } from "../routes";
-import { WelcomeBackPage } from "../onboarding/welcome-back/welcome-back-page";
-import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
 import { AppFrame } from "../shell/app-frame";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
@@ -112,12 +110,6 @@ export function AppGate({ children }: { children: ReactNode }) {
   const openingOnlyChapter =
     onlyChapterId !== null && onlyFailed !== onlyChapterId;
 
-  // Welcome back (Cutover 4.6, #6564), for the chapter being opened.
-  const welcomeBack = useWelcomeBackGate(
-    memberships?.find((row) => row.chapter_id === activeChapterId)?.chapter
-      ?.created_at,
-  );
-
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
       ? (current.data as { kind: "chapter" | "council" }).kind
@@ -148,7 +140,6 @@ export function AppGate({ children }: { children: ReactNode }) {
       isUnderRoute(pathname, route),
     ),
     outsideSpace: outsideFor(kind),
-    welcomeBack,
     realNameOwed: {
       data: me.data === undefined ? undefined : owesRealName(me.data),
       failed: me.isError,
@@ -210,7 +201,6 @@ export function AppGate({ children }: { children: ReactNode }) {
       />
     );
   }
-  if (verdict === "welcome-back") return <WelcomeBackPage />;
   if (verdict === "choose-chapter") {
     return <ChooseChapterPage memberships={memberships ?? []} />;
   }

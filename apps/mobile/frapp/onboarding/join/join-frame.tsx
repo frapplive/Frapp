@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import {
-  Image,
   type LayoutChangeEvent,
   ScrollView,
   StyleSheet,
@@ -9,13 +8,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { JOIN_WORDS } from "@repo/validation";
 import { HOUSE_SMALLEST } from "@repo/validation/house";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
 import { color, opacity, radius, size, space, text } from "../../theme";
-import { systemAvatar } from "../../chat/system-avatar";
 import { Skeleton, SkeletonLine } from "../../ui/states";
 import { Wash } from "../../ui/wash";
 import { House } from "../house";
@@ -191,7 +188,7 @@ export function JoinHeading({
   line?: string | null;
   /** The face or mark beside the line. */
   lead?: ReactNode;
-  /** A mark over the words, which centres them (`FrappMark`, `ChapterMark`). */
+  /** A mark over the words, which centres them (`ChapterMark`). */
   mark?: ReactNode;
   /** Frapp speaking, before it knows the chapter: the eyebrow is gold. */
   gold?: boolean;
@@ -229,33 +226,21 @@ export function JoinHeading({
   );
 }
 
-/**
- * Frapp's mark, the crest gold on charcoal as the app icon draws it, over
- * the first screen's words before Frapp knows the chapter. The mark keeps
- * its own colours, never the chapter's (`spec/ui/brand-identity.md` § 2).
- */
-export function FrappMark() {
-  return (
-    <Image
-      source={systemAvatar()}
-      accessibilityLabel={SIGN_IN_WORDS.eyebrow}
-      style={styles.frappMark}
-    />
-  );
-}
-
 /** A line in the panel: the count, a case's own sentence. */
 export function PanelLine({
   children,
   tone = "muted",
+  start = false,
 }: {
   children: string;
   tone?: "muted" | "faint" | "bad" | "ok";
+  /** At the leading edge, under a title that starts there (sign-in's steps). */
+  start?: boolean;
 }) {
   return (
     <Text
       accessibilityRole={tone === "bad" ? "alert" : undefined}
-      style={[styles.panelLine, TONE[tone]]}
+      style={[styles.panelLine, start && styles.panelLineStart, TONE[tone]]}
     >
       {children}
     </Text>
@@ -335,11 +320,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.pane,
   },
   mark: { alignItems: "center", marginBottom: space[2] },
-  frappMark: {
-    width: size.quickAction,
-    height: size.quickAction,
-    borderRadius: radius.group,
-  },
   centred: { textAlign: "center" },
   lineCentred: { justifyContent: "center" },
   eyebrow: { ...text("meta", "semibold"), color: color.textMuted },
@@ -348,6 +328,7 @@ const styles = StyleSheet.create({
   lineRow: { flexDirection: "row", alignItems: "center", gap: space[2] },
   line: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
   panelLine: { ...text("meta"), textAlign: "center" },
+  panelLineStart: { textAlign: "left" },
   holding: { gap: space[3] },
   // The panel's own gap, its lines centred as `PanelLine` and the Terms line are.
   holdingPanel: { gap: space[3], alignItems: "center" },

@@ -1,3 +1,6 @@
+import { createRef } from "react";
+import type { TextInput } from "react-native";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("react-native", async () => {
@@ -6,7 +9,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { fieldRowStacks } from "./form-rows";
+import { fieldRowStacks, TypeRow } from "./form-rows";
 import { whenRowWords } from "./when-row";
 
 // A Sunday afternoon on this device's clock, so it reads the same in any zone.
@@ -38,5 +41,59 @@ describe("a day and a time on a row, written out", () => {
   it("says a time alone, and nothing while neither is picked", () => {
     expect(whenRowWords(null, "19:00", sunday)).toBe("7:00 PM");
     expect(whenRowWords(null, null, sunday)).toBeNull();
+  });
+});
+
+describe("a type row's keyboard key", () => {
+  const drawn = (row: React.ReactElement, handle: object | null = null) => {
+    let tree: ReactTestRenderer | undefined;
+    act(() => {
+      tree = create(row, {
+        createNodeMock: (element) =>
+          (element.type as unknown) === "TextInput" ? handle : null,
+      });
+    });
+    return tree!.root.findByType("TextInput" as never);
+  };
+
+  it("reads Done and closes the keyboard on a row with nothing after it", () => {
+    const field = drawn(<TypeRow title="Where" value="" onChange={vi.fn()} />);
+    expect(field.props.returnKeyType).toBe("done");
+    expect(field.props.submitBehavior).toBeUndefined();
+    expect(field.props.onSubmitEditing).toBeUndefined();
+    expect(field.props.autoCapitalize).toBeUndefined();
+  });
+
+  it("reads Next, keeps the keyboard up and moves on, on a row that hands the cursor down (#8311)", () => {
+    const onNext = vi.fn();
+    const handle = { focus: vi.fn() };
+    const fieldRef = createRef<TextInput>();
+    const field = drawn(
+      <TypeRow
+        title="Organization"
+        value=""
+        onChange={vi.fn()}
+        names
+        fieldRef={fieldRef}
+        onNext={onNext}
+      />,
+      handle,
+    );
+    expect(field.props.returnKeyType).toBe("next");
+    expect(field.props.submitBehavior).toBe("submit");
+    expect(field.props.autoCapitalize).toBe("words");
+    act(() => field.props.onSubmitEditing());
+    expect(onNext).toHaveBeenCalledTimes(1);
+    // The form holds the field, to put the cursor in it from the row above.
+    expect(fieldRef.current).toBe(handle);
+  });
+
+  it("leaves a long row's Return writing a new line", () => {
+    const field = drawn(
+      <TypeRow title="Details" value="" onChange={vi.fn()} long />,
+    );
+    expect(field.props.returnKeyType).toBe("default");
+    expect(field.props.submitBehavior).toBeUndefined();
+    expect(field.props.multiline).toBe(true);
   });
 });

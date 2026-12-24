@@ -484,24 +484,21 @@ function SchoolCode({
       <p className="fr:m-0 fr:text-meta fr:text-text-muted">
         {schoolCodeSentLine(sentLine)}
       </p>
-      <div className="fr:flex fr:justify-center">
-        <CodeBoxes
-          key={round}
-          value={code}
-          length={SCHOOL_CODE_LENGTH}
-          label={WORDS.codeLabel}
-          glow="gold"
-          autoFocus
-          invalid={error !== null}
-          disabled={confirm.isPending}
-          onChange={(next) => {
-            setCode(next);
-            setError(null);
-            setFailure(null);
-          }}
-          onComplete={(value) => void verify(value)}
-        />
-      </div>
+      <CodeBoxes
+        key={round}
+        value={code}
+        length={SCHOOL_CODE_LENGTH}
+        label={WORDS.codeLabel}
+        autoFocus
+        invalid={error !== null}
+        checking={confirm.isPending}
+        onChange={(next) => {
+          setCode(next);
+          setError(null);
+          setFailure(null);
+        }}
+        onComplete={(value) => void verify(value)}
+      />
       {error ? (
         <p
           role="alert"

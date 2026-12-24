@@ -17,7 +17,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { FrappFonts } from "@/frapp/fonts";
 import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { AppGate } from "@/frapp/gate/app-gate";
-import { SIGN_IN_FLOW_PATH } from "@/frapp/onboarding/join/join-paths";
+import { SIGN_IN_FLOW_PATH } from "@/frapp/start/paths";
 import {
   FrappLayoutError,
   frappStackScreenLayout,
@@ -91,7 +91,7 @@ export default function AppLayout() {
   const onEvent = pathname === SHELL_PATHS.event;
   // A kept check-in lands on Chat home carrying its event (`landInApp`):
   // delivered as surely as on the event itself, so a detour the gate takes
-  // first (Welcome back, Terms) never leaves it kept.
+  // first (the Terms) never leaves it kept.
   const then = params[LANDING_THEN_PARAM];
   const landingOnEvent =
     pathname === TABS.chat.path &&

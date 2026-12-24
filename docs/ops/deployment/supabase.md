@@ -220,8 +220,7 @@ app (which loads the web pages), and the phone. The code boxes are
 `apps/mobile/components/onboarding/email-code-step.tsx`.
 
 **Which emails.** The apps send two: **Magic Link** (Supabase's name for the sign-in code
-email: Email me a code on sign-in, and the
-invite card's Continue with email, to a confirmed address) and **Confirm signup** (web
+email: Continue with email, on sign-in and on the invite, to a confirmed address) and **Confirm signup** (web
 sign-up, its Send a new code, and GoTrue's answer to a sign-in code for an address that isn't
 confirmed). Both clients check either code with one call, `verifyOtp({ email, token,
 type: "email" })`: GoTrue's `email` type checks the address's confirmation token and then its

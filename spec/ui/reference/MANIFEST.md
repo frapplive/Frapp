@@ -102,6 +102,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
   - _Changed in #8823 by pdcarlson, 2026-12-22:_ nobody answers a bid in Frapp. Someone given one joins from the normal invite.
 - The front door opens by itself, and Go inside skips the wait. It shows once per member, never on a new phone or in a second chapter (2026-12-01).
 - The sign-in screen was redrawn, and welcome back is one sentence with no chips. M-Phone 1, M-Phone 3 and N-PhoneStates 1 are replaced where they differ (2026-12-18).
+  - Changed in #8736 by pdcarlson, 2026-12-22: sign-in's first screen is Frapp's name over a chapter using Frapp, with no house and no headline, and the address and the code are steps of their own ([`onboarding.md` § Sign-in](../../behavior/onboarding.md#sign-in)). The boards' "Email me a code" reads "Continue with email" everywhere.
 - Your room shows your photo filling the room, with no line saying where the room is and no Class box. M-Join 2 and N-WebDesktop's Web first run are replaced there (2026-12-18).
 - Founding has no chat display step (2026-11-30).
 - Planned: on a new phone, sign-in comes first and the old phone's code sits below it (2026-11-30).
@@ -264,7 +265,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | picked |
 | [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | picked |
 | [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | picked |
-| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | picked |
+| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | picked; since #8736 its find step is Find your chapter, and the chapter is shown being set up between `mf1` and `mf2` ([`onboarding.md` § While the chapter is made](../../behavior/onboarding.md#while-the-chapter-is-made)) |
 | [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | superseded (#8823) |
 | [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | picked; Use your old phone is **planned** (#6565) |
 | [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png) | The officer's first-day checklist | **planned** (#6563) |
