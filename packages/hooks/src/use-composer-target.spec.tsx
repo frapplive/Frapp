@@ -1,27 +1,10 @@
-import { act, create } from "react-test-renderer";
+/** @vitest-environment jsdom */
+import { act, cleanup, render } from "@testing-library/react";
 import { useCallback, useEffect, useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AskPostStage } from "@repo/hooks/ask-channel-turns";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { NO_DRAFT_PICKS } from "@repo/validation";
+import type { AskPostStage } from "./ask-channel-turns";
 import { useComposerTarget } from "./use-composer-target";
-
-const errorToast = vi.hoisted(() => vi.fn());
-vi.mock("../ui/toast", () => ({ errorToast }));
-vi.mock("@repo/hooks", async () => {
-  const [turns, names] = await Promise.all([
-    vi.importActual<typeof import("@repo/hooks/ask-channel-turns")>(
-      "@repo/hooks/ask-channel-turns",
-    ),
-    vi.importActual<typeof import("@repo/hooks/display-names")>(
-      "@repo/hooks/display-names",
-    ),
-  ]);
-  return {
-    useAskPostInComposer: turns.useAskPostInComposer,
-    resolveAuthorLabel: names.resolveAuthorLabel,
-  };
-});
 
 type Phase = AskPostStage["flow"]["stage"];
 type Box = ReturnType<typeof useComposerTarget>;
@@ -41,8 +24,8 @@ const FORWARD = {
 } as const;
 
 const send = vi.fn(async () => true);
-const setDraft = vi.fn();
-const setDraftPicks = vi.fn();
+const clearDraft = vi.fn();
+const errorToast = vi.fn();
 /** The screen's box as last drawn, and what the specs change under it. */
 const live = {} as {
   box: Box;
@@ -94,15 +77,13 @@ function Screen() {
     },
   } as unknown as AskPostStage;
   const box = useComposerTarget({
-    chat: { messages, send, setDraft, setDraftPicks } as unknown as Parameters<
-      typeof useComposerTarget
-    >[0]["chat"],
+    messages,
+    send,
+    clearDraft,
     stage,
     nameFor: () => "Jordan Ellis",
-    authorOf: (() => ({
-      src: "https://a.test/face",
-      tint: null,
-    })) as unknown as Parameters<typeof useComposerTarget>[0]["authorOf"],
+    authorOf: () => ({ src: "https://a.test/face", tint: null }),
+    errorToast,
   });
   useEffect(() => {
     Object.assign(live, { box, turnId: at.id, setAt, setMessages });
@@ -124,8 +105,9 @@ const press = (work: () => unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   send.mockImplementation(async () => true);
-  act(() => void create(<Screen />));
+  render(<Screen />);
 });
+afterEach(cleanup);
 
 describe("what waits in the box", () => {
   it("counts as waiting, whatever it is", async () => {
@@ -164,7 +146,7 @@ describe("what waits in the box", () => {
     answer(null, "idle", 1);
     await press(() => undefined);
     expect(send).not.toHaveBeenCalled();
-    expect(setDraft).not.toHaveBeenCalled();
+    expect(clearDraft).not.toHaveBeenCalled();
     expect(waiting()).toBe("reply m1");
   });
 
@@ -241,7 +223,7 @@ describe("the remove, with an answer on its way", () => {
     answer(null, "idle", 1);
     await press(() => undefined);
     expect(send).not.toHaveBeenCalled();
-    expect(setDraft).not.toHaveBeenCalled();
+    expect(clearDraft).not.toHaveBeenCalled();
   });
 
   it("on a reply, leaves an answer being checked to arrive", async () => {
@@ -323,10 +305,7 @@ describe("an answer posted here", () => {
       mentionPicks: PICKS,
       keepDraft: true,
     });
-    expect(setDraft).toHaveBeenCalledExactlyOnceWith("");
-    expect(setDraftPicks).toHaveBeenCalledOnce();
-    const change = setDraftPicks.mock.calls[0]![0] as (was: unknown) => unknown;
-    expect(change({ people: PICKS, links: [] })).toEqual(NO_DRAFT_PICKS);
+    expect(clearDraft).toHaveBeenCalledOnce();
     expect(waiting()).toBeNull();
   });
 

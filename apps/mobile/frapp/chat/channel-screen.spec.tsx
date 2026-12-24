@@ -292,6 +292,13 @@ const askWire = vi.hoisted(() => ({
   failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
 }));
+vi.mock("@repo/hooks/ask-channel-turns", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-channel-turns")>()),
+  useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+    askWire.setTarget = input.setTarget;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
+}));
 // The background's reads (`@repo/hooks/conversation-background`).
 // A document card's reach line (#8187) reads the API; set per test.
 const reach = vi.hoisted(() => ({
@@ -417,10 +424,6 @@ vi.mock("@repo/hooks", async () => {
       stage: () => undefined,
       cancel: () => undefined,
     }),
-    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
-      askWire.setTarget = input.setTarget;
-      return { askPost: askWire.askPost, cancel: askWire.cancel };
-    },
     ...names,
     ...hide,
     ...naming,

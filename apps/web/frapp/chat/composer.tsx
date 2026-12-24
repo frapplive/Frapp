@@ -215,7 +215,8 @@ export function Composer({
   /**
    * Sends a new message, or a reply to `target`, with the photos and files
    * waiting in the box. Answering `false` says they weren't taken, and
-   * the box keeps them.
+   * the box keeps them. A promise of `false` says the send couldn't be
+   * queued, and what the box held comes back unless something new is in it.
    */
   onSend: (
     text: string,
@@ -224,7 +225,7 @@ export function Composer({
     mentionPicks: MentionPick[],
     /** The roles picked from the `@` list that the words still name. */
     rolePicks: MentionRolePick[],
-  ) => void | false;
+  ) => void | false | Promise<boolean>;
   /**
    * Saves the change to `target`'s message, with the people picked while
    * editing (the server keeps the ones it was sent with). Rejects to keep
@@ -554,11 +555,29 @@ export function Composer({
       create?.onOpen(step.form, step.seed ?? undefined);
     },
     onSend: ({ body, mentionPicks, rolePicks }) => {
-      if (onSend(body, staged.ready, mentionPicks, rolePicks) === false) {
-        return false;
+      const picks = mention.heldPicks();
+      const sent = onSend(body, staged.ready, mentionPicks, rolePicks);
+      if (sent === false) return false;
+      composer.emptyDraft();
+      if (!sent) {
+        staged.clear();
+        return;
       }
-      onDraftChange("");
-      staged.clear();
+      const files = staged.take();
+      void sent.then((queued) => {
+        const comesBack =
+          !queued &&
+          composer.isShown() &&
+          composer.isEmptyNow() &&
+          staged.waitingNow() === 0;
+        if (!comesBack) {
+          staged.drop(files);
+          return;
+        }
+        staged.putBack(files);
+        onDraftChange(text);
+        mention.restorePicks(picks);
+      });
     },
     onSaveEdit,
     onSendCard: card?.onSend,

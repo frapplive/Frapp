@@ -471,6 +471,14 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
     useChapterRoster: () => ({ data: page.roster }),
   };
 });
+// What the post wiring is handed, and hands back (#7370).
+vi.mock("@repo/hooks/ask-channel-turns", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-channel-turns")>()),
+  useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+    askWire.setTarget = input.setTarget;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
+}));
 vi.mock("@repo/hooks", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -492,11 +500,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       stage: () => undefined,
       cancel: () => undefined,
     }),
-    // What the post wiring is handed, and hands back (#7370).
-    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
-      askWire.setTarget = input.setTarget;
-      return { askPost: askWire.askPost, cancel: askWire.cancel };
-    },
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
     useCategories: () => ({ data: [] }),
@@ -2526,7 +2529,7 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     token: "signed",
   };
 
-  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", () => {
+  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", async () => {
     render(<Conversation channel={CHANNEL} />);
     const composer = page.composer!;
     expect(composer.uploadTo).toBe(CHANNEL.id);
@@ -2539,14 +2542,14 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       id: "00000000-0000-4000-8000-000000000001",
       label: "Officers",
     };
-    act(() =>
+    await act(async () =>
       (
         composer.onSend as (
           text: string,
           files: unknown[],
           picks: unknown[],
           roles: unknown[],
-        ) => void
+        ) => Promise<boolean>
       )("work party pics @Maya Kim @Officers", [photo], [pick], [role]),
     );
     // A person picked from the `@` list goes with the send (#6450 step 3d),
@@ -3989,6 +3992,80 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
         line: "Couldn't link the event. Formal planning is on the calendar, but Find a time couldn't link to it.",
       }),
     );
+  });
+});
+
+describe("what a waiting reply survives (#9020)", () => {
+  const target = () => page.composer!.target as { messageId: string } | null;
+  const send = (words: string) =>
+    act(
+      async () =>
+        void (await (
+          page.composer!.onSend as (...args: unknown[]) => Promise<boolean>
+        )(words, [], [], [])),
+    );
+  const sendGif = () =>
+    act(async () => (page.composer!.onSendGif as (gif: unknown) => void)({}));
+  const refuse = async () => {
+    throw new Error("storage is full");
+  };
+
+  it("gives up an answer still being checked, so it can't take the reply's place", () => {
+    askWire.cancel.mockReset();
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    expect(askWire.cancel).toHaveBeenCalledOnce();
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+  });
+
+  it("goes with its message when that is deleted, and an edit does too", () => {
+    const theirs = message("m1");
+    const own = { ...theirs, sender_id: page.viewer };
+    for (const [row, on] of [
+      ["Reply", theirs],
+      ["Edit", own],
+    ] as const) {
+      page.messages = [on];
+      const { rerender, unmount } = render(<Conversation channel={CHANNEL} />);
+      pickRow(row, on);
+      expect(target()).toMatchObject({ messageId: "m1" });
+      page.messages = [{ ...on, is_deleted: true }];
+      rerender(<Conversation channel={{ ...CHANNEL }} />);
+      expect(target()).toBeNull();
+      unmount();
+    }
+  });
+
+  it("goes with the send, and comes back when it couldn't be queued", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.send.mockImplementationOnce(refuse);
+    await send("on it");
+    expect(page.send).toHaveBeenLastCalledWith(
+      "on it",
+      expect.objectContaining({ replyToId: "m1" }),
+    );
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    await send("on it");
+    expect(page.send).toHaveBeenLastCalledWith(
+      "on it",
+      expect.objectContaining({ replyToId: "m1" }),
+    );
+    expect(target()).toBeNull();
+  });
+
+  it("does the same for a GIF", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.sendGif.mockImplementationOnce(refuse);
+    await sendGif();
+    expect(page.sendGif).toHaveBeenLastCalledWith({}, { replyToId: "m1" });
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    await sendGif();
+    expect(target()).toBeNull();
   });
 });
 

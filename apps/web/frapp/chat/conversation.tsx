@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import { useRouter } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -10,10 +10,7 @@ import {
   visibleReactions,
   withForwardedMasked,
 } from "@repo/chat-core/blocks";
-import {
-  replyTarget,
-  type ComposerTarget,
-} from "@repo/chat-core/composer-target";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { setChannelLocked } from "@repo/chat-core/density";
 import type { ForwardTarget } from "@repo/chat-core/forward";
 import {
@@ -27,9 +24,7 @@ import { chatMessagesKey, type ChatMessage } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useAskPostInComposer,
   useAskPostStage,
-  resolveAuthorLabel,
   useChannelMembers,
   useMemberDisplayNames,
   useMyPermissions,
@@ -129,6 +124,7 @@ import { useMovedIn } from "@repo/hooks/use-moved-in";
 import { useConversationRows } from "@repo/hooks/use-conversation-rows";
 import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
 import { useComposerCard } from "@repo/hooks/use-composer-card";
+import { useComposerTarget } from "@repo/hooks/use-composer-target";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import { ConversationHeader } from "./conversation-header";
 import { ConversationSide } from "./conversation-side";
@@ -281,7 +277,32 @@ export function Conversation({
     authorOf: people.authorOf,
   });
 
-  const [target, setTarget] = useState<ComposerTarget | null>(null);
+  // "Post for everyone here": checked from the turn, then waiting in the
+  // box until Send posts it, with what was written going after it.
+  const askPostStage = useAskPostStage({
+    channelId,
+    store: useChannelAskStore(),
+    dismiss: useDismissChannelTurn(),
+  });
+  useFailureToast(askPostStage.flow.failure, {
+    track: "Post an Ask answer: failed",
+    retry: askPostStage.flow.start,
+  });
+  // The one thing waiting in the box: a reply, an edit, a forward or an
+  // answer to post.
+  const waits = useComposerTarget({
+    messages: chat.messages,
+    send: chat.send,
+    clearDraft: () => {
+      chat.setDraft("");
+      chat.setDraftPicks(NO_DRAFT_PICKS);
+    },
+    stage: askPostStage,
+    nameFor,
+    authorOf: people.authorOf,
+    errorToast,
+  });
+  const { target, startReply, takeReply, giveBack } = waits;
   // The card waiting in the box (#8187), shown when no reply, edit or
   // forward holds it.
   const waiting = useComposerCard({
@@ -326,34 +347,6 @@ export function Conversation({
         : null,
     [channelAsk, direct, channel.name, newestKey],
   );
-  // "Post for everyone here": checked from the turn, then waiting in the
-  // strip until Send posts it, with what was written going after it.
-  const askPostStage = useAskPostStage({
-    channelId,
-    store: useChannelAskStore(),
-    dismiss: useDismissChannelTurn(),
-  });
-  useFailureToast(askPostStage.flow.failure, {
-    track: "Post an Ask answer: failed",
-    retry: askPostStage.flow.start,
-  });
-  const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
-    stage: askPostStage,
-    target,
-    setTarget,
-    // Its own message, the draft left alone: `clearDraft` empties the box
-    // once the answer has posted, whatever the note's tokens turned into.
-    sendNote: (note, mentionPicks) =>
-      void chat
-        .send(note, { mentionPicks, keepDraft: true })
-        .catch((error: unknown) =>
-          errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
-        ),
-    clearDraft: () => {
-      chat.setDraft("");
-      chat.setDraftPicks(NO_DRAFT_PICKS);
-    },
-  });
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);
   // A file dropped where nothing takes it (the thread beside, a read-only
@@ -453,12 +446,6 @@ export function Conversation({
     ? [askAbout, "separator", ...channelRows]
     : channelRows;
 
-  const authorName = useCallback(
-    (message: Pick<ChatMessage, "sender_id" | "author_name">) =>
-      resolveAuthorLabel(message, nameFor, null),
-    [nameFor],
-  );
-
   // New message's first words, words sent here from an answer, and Mention.
   const mentionSender = useConversationDraft({
     channelId,
@@ -497,7 +484,7 @@ export function Conversation({
     canWait: canPost,
     inFront: true,
     nameFor,
-    setTarget,
+    setTarget: waits.replace,
     errorToast,
   });
   const forwardTo = (
@@ -528,14 +515,6 @@ export function Conversation({
       router.push(minutesWebHref(card.recordId));
     }
   };
-  const startReply = useCallback(
-    (message: ChatMessage) =>
-      setTarget(
-        replyTarget(message, authorName(message), people.authorOf(message)),
-      ),
-    [authorName, people, setTarget],
-  );
-
   const menu = useConversationMenu({
     channelId,
     viewerId,
@@ -554,7 +533,7 @@ export function Conversation({
     markUnread,
     openThread,
     startReply,
-    startEdit: setTarget,
+    startEdit: waits.replace,
     forwardTo,
   });
   const { menuOf, remind, remindPick, report, startForward } = menu;
@@ -944,9 +923,7 @@ export function Conversation({
             draft={chat.draft}
             onDraftChange={chat.setDraft}
             target={composerTarget}
-            onCancelTarget={() =>
-              target?.kind === "ask" ? cancelAskPost() : setTarget(null)
-            }
+            onCancelTarget={waits.cancel}
             card={{
               editing: cardFormOpen,
               warn: waiting.warn,
@@ -970,34 +947,41 @@ export function Conversation({
               onStageGif: (gif) => setWaitingCard(gifComposerCard(gif)),
             }}
             ask={composerAsk}
-            askPost={askPost}
+            askPost={waits.askPost}
             onTyping={chat.emitTyping}
-            onSend={(text, attachments, mentionPicks, rolePicks) => {
-              const replyToId =
-                target?.kind === "reply" ? target.messageId : undefined;
-              setTarget(null);
-              void chat
-                .send(text, { replyToId, attachments, mentionPicks, rolePicks })
-                .catch((error: unknown) =>
-                  errorToast({
-                    line: failureLine(error, COMPOSER_WORDS.sendFailed),
-                    track: "conversation: send refused",
-                  }),
-                );
+            onSend={async (text, attachments, mentionPicks, rolePicks) => {
+              const reply = takeReply();
+              try {
+                await chat.send(text, {
+                  replyToId: reply?.messageId,
+                  attachments,
+                  mentionPicks,
+                  rolePicks,
+                });
+                return true;
+              } catch (error) {
+                errorToast({
+                  line: failureLine(error, COMPOSER_WORDS.sendFailed),
+                  track: "conversation: send refused",
+                });
+                if (reply) giveBack(reply);
+                return false;
+              }
             }}
             uploadTo={channelId}
             dropZone={pane}
             // A GIF goes as its own message, a reply when one is staged.
             onSendGif={(gif) => {
-              const replyToId =
-                target?.kind === "reply" ? target.messageId : null;
-              if (replyToId) setTarget(null);
-              void chat.sendGif(gif, { replyToId }).catch((error: unknown) =>
-                errorToast({
-                  line: failureLine(error, COMPOSER_WORDS.gifFailed),
-                  track: "conversation: GIF refused",
-                }),
-              );
+              const reply = takeReply();
+              void chat
+                .sendGif(gif, { replyToId: reply?.messageId ?? null })
+                .catch((error: unknown) => {
+                  errorToast({
+                    line: failureLine(error, COMPOSER_WORDS.gifFailed),
+                    track: "conversation: GIF refused",
+                  });
+                  if (reply) giveBack(reply);
+                });
             }}
             onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
               chat.edit(messageId, text, null, mentionPicks, rolePicks)

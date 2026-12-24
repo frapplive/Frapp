@@ -30,6 +30,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useComposerCard } from "@repo/hooks/use-composer-card";
+import { useComposerTarget } from "@repo/hooks/use-composer-target";
 import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
 import { useConversationRows } from "@repo/hooks/use-conversation-rows";
 import { useMovedIn } from "@repo/hooks/use-moved-in";
@@ -71,6 +72,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   MESSAGE_MENU_WORDS,
+  NO_DRAFT_PICKS,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -115,7 +117,6 @@ import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
-import { useComposerTarget } from "./use-composer-target";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -533,10 +534,16 @@ function Conversation({
   // The one thing waiting in the box: a reply, an edit, a forward or an
   // answer to post.
   const waits = useComposerTarget({
-    chat,
+    messages: chat.messages,
+    send: chat.send,
+    clearDraft: () => {
+      chat.setDraft("");
+      chat.setDraftPicks(() => NO_DRAFT_PICKS);
+    },
     stage: askPostStage,
     nameFor,
     authorOf: people.authorOf,
+    errorToast,
   });
   const { target, isOut, takeReply, giveBack, isWaiting, whileOut } = waits;
   // Forward (#7028): the message waits in the box, where there is one.

@@ -3,43 +3,49 @@ import {
   type ComposerTarget,
   editTargetFor,
   replyTarget,
+  targetDeleted,
 } from "@repo/chat-core/composer-target";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { resolveAuthorLabel, useAskPostInComposer } from "@repo/hooks";
-import type { AskPostStage } from "@repo/hooks/ask-channel-turns";
-import type { NameResolver } from "@repo/hooks/display-names";
-import { failureLine } from "@repo/hooks/error-copy";
-import { COMPOSER_WORDS, NO_DRAFT_PICKS } from "@repo/validation";
-import type { useChatChannel } from "@/lib/chat/use-chat-channel";
-import { errorToast } from "../ui/toast";
-import type { RowKit } from "./message-row";
+import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
+import { type AskPostStage, useAskPostInComposer } from "./ask-channel-turns";
+import { type NameResolver, resolveAuthorLabel } from "./display-names";
+import { failureLine } from "./error-copy";
+import type { SaysToasts } from "./use-failure-line";
 
 type Reply = Extract<ComposerTarget, { kind: "reply" }>;
 
 /**
- * What waits in this conversation's composer: a reply or an edit (#6990), a
- * forward (#7028), or a Frapp answer to post here (#7370). One slot, so
- * starting one is what gives up another.
+ * What waits in one conversation's composer, on web and the phone: a reply or
+ * an edit (#6990), a forward (#7028), or a Frapp answer to post here (#7370).
+ * One slot, so starting one is what gives up another.
  *
  * A card from the plus isn't in it: it waits underneath
  * (`useComposerCard`), and shows again once the slot is empty.
  */
 export function useComposerTarget({
-  chat,
+  messages,
+  send,
+  clearDraft,
   stage,
   nameFor,
   authorOf,
+  errorToast,
 }: {
-  chat: Pick<
-    ReturnType<typeof useChatChannel>,
-    "messages" | "send" | "setDraft" | "setDraftPicks"
-  >;
+  messages: readonly ChatMessage[];
+  /** The conversation's send, for a note that follows a posted answer. */
+  send: (
+    note: string,
+    options: { mentionPicks: MentionPick[]; keepDraft: true },
+  ) => Promise<unknown>;
+  /** Empties the draft and its picks. */
+  clearDraft: () => void;
   /** The conversation's "Post for everyone here". */
   stage: AskPostStage;
   nameFor: NameResolver;
-  authorOf: RowKit["authorOf"];
+  /** The row kit's: what a row draws its author with. */
+  authorOf: (message: ChatMessage) => Parameters<typeof replyTarget>[2];
+  errorToast: SaysToasts["errorToast"];
 }) {
-  const { messages, send, setDraft, setDraftPicks } = chat;
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
     stage,
@@ -52,10 +58,7 @@ export function useComposerTarget({
         (error: unknown) =>
           errorToast({ line: failureLine(error, COMPOSER_WORDS.sendFailed) }),
       ),
-    clearDraft: () => {
-      setDraft("");
-      setDraftPicks(() => NO_DRAFT_PICKS);
-    },
+    clearDraft,
   });
 
   /**
@@ -87,12 +90,7 @@ export function useComposerTarget({
 
   // A reply or an edit goes when its message is deleted underneath it: only
   // that one, since an answer can arrive in the same draw.
-  if (
-    (target?.kind === "reply" || target?.kind === "edit") &&
-    messages.some(
-      (message) => message.id === target.messageId && message.is_deleted,
-    )
-  ) {
+  if (targetDeleted(target, messages)) {
     setTarget((waiting) => (waiting === target ? null : waiting));
   }
 
@@ -119,9 +117,10 @@ export function useComposerTarget({
   }, []);
   const isWaiting = useCallback(() => now.current !== null, []);
 
-  // A forward or an edit on its way stays until its answer. The screen
+  // A forward or an edit on its way stays until its answer. The phone
   // offers no Reply, Edit or Forward meanwhile (`isOut`), so a remove never
-  // looks like a cancel the request didn't hear.
+  // looks like a cancel the request didn't hear. Web's composer holds the
+  // quote itself.
   const [out, setOut] = useState(0);
   const whileOut = useCallback(<T>(work: Promise<T>) => {
     setOut((count) => count + 1);
