@@ -202,7 +202,7 @@ export function ComparePage({ other }: { other: Other }) {
               <h3>
                 <Link href="/tasks">Tasks</Link>
               </h3>
-              <p>For a committee, for one person, or for whoever claims it.</p>
+              <p>For a committee, one person, or whoever claims it.</p>
             </div>
             <div>
               <div className="ob tk">
@@ -237,10 +237,7 @@ export function ComparePage({ other }: { other: Other }) {
             <h3>
               <Link href="/minutes">Meetings</Link>
             </h3>
-            <p>
-              Record the meeting, and Frapp drafts the minutes and pulls out the
-              tasks.
-            </p>
+            <p>Record the meeting, and Frapp drafts the minutes.</p>
             <FrappCard title="Frapp found four tasks in it">
               <div className="fr">
                 <div>

@@ -30,9 +30,7 @@ const sections = [
   },
   {
     heading: "3. Notifications",
-    paragraphs: [
-      "You can turn notifications off, set quiet hours or mute one channel in the app.",
-    ],
+    paragraphs: ["You can set quiet hours or mute one channel in the app."],
   },
   {
     heading: "4. Deleting your account",

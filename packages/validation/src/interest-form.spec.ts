@@ -28,7 +28,6 @@ describe("the interest form's consent text", () => {
       "By submitting, you share this information with Phi Gamma Delta at RPI so they can contact you about joining. " +
         "Your name, email, class year and phone also go to RPI IFC. " +
         "The council sees which chapters you picked and which one you join, and can share these details with staff at RPI. " +
-        "You'd sign a release before the council checks your eligibility. " +
         "You can withdraw or delete your answers from the link we email you.",
     );
   });
@@ -75,7 +74,6 @@ describe("the interest form's consent text", () => {
     ).toBe(
       "By signing up, you share this information with RPI IFC at RPI and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. " +
         "The council sees which chapters you picked and which one you join, and can share these details with staff at RPI. " +
-        "You'd sign a release before the council checks your eligibility. " +
         "You can change your chapters, withdraw, or delete your answers from the links we email you.",
     );
   });

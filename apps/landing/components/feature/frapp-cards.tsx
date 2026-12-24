@@ -168,8 +168,7 @@ const FromFile = (
 const Private = (
   <FrappCard key="private" title="Frapp checked who can open it">
     <div className="ft">
-      Only the recruitment committee can open the recruitment budget, so only
-      they get answers from it.
+      Only the recruitment committee can open the recruitment budget.
     </div>
   </FrappCard>
 );

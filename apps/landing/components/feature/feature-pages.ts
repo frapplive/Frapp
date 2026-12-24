@@ -46,8 +46,7 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     sub: "Give a task to a committee or to one person, or leave it up for grabs.",
     aiLine: "Frapp can set the task up for you.",
     you: "Say who has it and when it is due.",
-    frapp:
-      "Sets up the task, gives out the ones from the minutes, and can give somebody one more day.",
+    frapp: "Sets up the task, and gives out the ones from the minutes.",
   },
   minutes: {
     name: "Meetings",

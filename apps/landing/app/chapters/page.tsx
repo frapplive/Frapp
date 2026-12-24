@@ -145,9 +145,6 @@ export default function ChaptersPage() {
               <div className="li">
                 <div>
                   <div className="h">New features first</div>
-                  <div className="s">
-                    Founding chapters get new features before other chapters.
-                  </div>
                 </div>
               </div>
               <div className="li">

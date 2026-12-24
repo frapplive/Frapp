@@ -34,9 +34,7 @@ export default function AppsPage() {
         <h1 className="d" id="apps-title">
           Phone, computer and web.
         </h1>
-        <p className="page-lead">
-          The same chapter on all of them. Sign in once and it is all there.
-        </p>
+        <p className="page-lead">The same chapter on all of them.</p>
         <div className="feature-join">
           <StartLink href={landingAuthUrls().startUrl} surface="hero" />
         </div>

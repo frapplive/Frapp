@@ -134,7 +134,7 @@ export function interestFormConsentText(names: ConsentNames): ConsentRun[] {
         : { text: `the council ${names.chapter} joins` },
     );
     runs.push({
-      text: `. The council sees which chapters you picked and which one you join, and can share these details with staff at ${names.school}. You'd sign a release before the council checks your eligibility.`,
+      text: `. The council sees which chapters you picked and which one you join, and can share these details with staff at ${names.school}.`,
     });
   }
   runs.push({
@@ -157,7 +157,7 @@ export function councilFormConsentText(names: {
     { text: "By signing up, you share this information with " },
     { text: names.council, strong: true },
     {
-      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked and which one you join, and can share these details with staff at ${names.school}. You'd sign a release before the council checks your eligibility. You can change your chapters, withdraw, or delete your answers from the links we email you.`,
+      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked and which one you join, and can share these details with staff at ${names.school}. You can change your chapters, withdraw, or delete your answers from the links we email you.`,
     },
   ];
 }
@@ -344,15 +344,13 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   chapterLine: (chapter: string) =>
     `${chapter} stops recruiting you and loses the details you gave them.`,
   councilLine: (council: string) =>
-    `Takes you off ${council}'s list and out of every chapter on it, except one you've joined.`,
+    `Takes you off ${council}'s list and its chapters' lists.`,
   everywhere: "Delete my information everywhere",
-  everywhereLine:
-    "Deletes every answer you gave. Chapters keep their own record of you.",
-  everywhereLineNoSchool: (chapter: string) =>
-    `Deletes every form answer you gave on Frapp, starting with ${chapter}'s.`,
+  everywhereLine: "Chapters keep their own record of you.",
+  everywhereLineNoSchool: "Deletes every answer you gave.",
   continue: "Continue",
   confirmChapter: (chapter: string) =>
-    `Withdraw from ${chapter}? This can't be undone. You can fill in the form again later.`,
+    `Withdraw from ${chapter}? This can't be undone.`,
   confirmEverywhere:
     "Delete your recruitment information everywhere? This can't be undone.",
   confirm: "Confirm",
@@ -361,8 +359,7 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   doneChapter: (chapter: string) => `You've withdrawn from ${chapter}.`,
   doneEverywhere: "Your recruitment information is deleted.",
   invalidTitle: "This link doesn't work",
-  invalidBody:
-    "It may have expired or been used already. Write to team@frapp.live and we'll remove your information.",
+  invalidBody: "Write to team@frapp.live and we'll remove your information.",
   loadFailedTitle: "Couldn't open this link",
   failed: "Couldn't do that.",
 } as const;
