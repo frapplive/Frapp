@@ -1072,14 +1072,14 @@ describe("MemberCard", () => {
     it("hands Escape its way back only while the history shows (#8216)", async () => {
       state.permissions = ["points:view_all"];
       state.memberPoints = LEDGER;
-      const stepBack: { current: (() => void) | null } = { current: null };
-      open({}, { stepBack });
-      expect(stepBack.current).toBeNull();
+      const stepBackRef: { current: (() => void) | null } = { current: null };
+      open({}, { stepBackRef });
+      expect(stepBackRef.current).toBeNull();
       await userEvent.click(screen.getByRole("button", { name: /^212/ }));
-      act(() => stepBack.current?.());
+      act(() => stepBackRef.current?.());
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
       expect(screen.getByRole("button", { name: /^212/ })).toHaveFocus();
-      expect(stepBack.current).toBeNull();
+      expect(stepBackRef.current).toBeNull();
     });
 
     it("shows a member no one's ledger, only the place every member sees", () => {

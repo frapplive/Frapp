@@ -82,7 +82,7 @@ export function MemberPopout({
   const pressedOutside = useRef(false);
   /** Whether a press or a focus outside is what is closing it. */
   const left = useRef(false);
-  const stepBack: MemberCardStepBack = useRef(null);
+  const stepBackRef: MemberCardStepBack = useRef(null);
   if (!target) return null;
   return (
     <Popover
@@ -126,9 +126,9 @@ export function MemberPopout({
       }}
       // In a step inside the card, Escape goes back a step first.
       onEscapeKeyDown={(event) => {
-        if (!stepBack.current) return;
+        if (!stepBackRef.current) return;
         event.preventDefault();
-        stepBack.current();
+        stepBackRef.current();
       }}
       // Escape, Close and a pick give focus back to the name or row it came
       // from; a press elsewhere leaves it where the press put it.
@@ -147,14 +147,14 @@ export function MemberPopout({
           dir={dir}
           gone={gone}
           onClose={onClose}
-          stepBack={stepBack}
+          stepBackRef={stepBackRef}
         />
       ) : (
         <ChatMemberCard
           key={target.userId}
           userId={target.userId}
           onClose={onClose}
-          stepBack={stepBack}
+          stepBackRef={stepBackRef}
         />
       )}
     </Popover>
@@ -165,11 +165,11 @@ export function MemberPopout({
 function ChatMemberCard({
   userId,
   onClose,
-  stepBack,
+  stepBackRef,
 }: {
   userId: string;
   onClose: () => void;
-  stepBack: MemberCardStepBack;
+  stepBackRef: MemberCardStepBack;
 }) {
   const modules = useChapterModules();
   const dir = useDirectory({
@@ -183,7 +183,7 @@ function ChatMemberCard({
       dir={dir}
       gone={false}
       onClose={onClose}
-      stepBack={stepBack}
+      stepBackRef={stepBackRef}
     />
   );
 }

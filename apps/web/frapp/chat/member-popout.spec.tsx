@@ -28,19 +28,19 @@ vi.mock("../directory/member-card", () => ({
   MemberCard: ({
     userId,
     onClose,
-    stepBack,
+    stepBackRef,
   }: {
     userId: string;
     onClose: () => void;
-    stepBack: { current: (() => void) | null };
+    stepBackRef: { current: (() => void) | null };
   }) => (
     <div>
       <p>Card for {userId}</p>
       <button
         type="button"
         onClick={() => {
-          stepBack.current = () => {
-            stepBack.current = null;
+          stepBackRef.current = () => {
+            stepBackRef.current = null;
           };
         }}
       >

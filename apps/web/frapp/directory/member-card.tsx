@@ -121,7 +121,7 @@ export function MemberCard({
   dir,
   gone,
   onClose,
-  stepBack,
+  stepBackRef,
 }: {
   userId: string;
   dir: Directory;
@@ -129,7 +129,7 @@ export function MemberCard({
   gone: boolean;
   onClose: () => void;
   /** Filled while the card shows a step inside it: what Escape does there. */
-  stepBack?: MemberCardStepBack;
+  stepBackRef?: MemberCardStepBack;
 }) {
   const router = useRouter();
   const modules = useChapterModules();
@@ -236,7 +236,7 @@ export function MemberCard({
           givable.length > 0 && profile ? () => setAsking("role") : undefined
         }
         more={page.entries}
-        stepBack={stepBack}
+        stepBackRef={stepBackRef}
         onClose={onClose}
       />
       {profile ? (
@@ -336,7 +336,7 @@ function MemberBody({
   messaging,
   onAddRole,
   more,
-  stepBack,
+  stepBackRef,
   onClose,
 }: {
   member: MemberPageMember;
@@ -349,7 +349,7 @@ function MemberBody({
   onAddRole?: () => void;
   /** Their "..." on the band. */
   more: readonly MenuEntry[];
-  stepBack?: MemberCardStepBack;
+  stepBackRef?: MemberCardStepBack;
   onClose: () => void;
 }) {
   const words = usePointWords();
@@ -386,12 +386,12 @@ function MemberBody({
   // Escape in the history steps back to the card, as Back does (#8216).
   const inHistory = showsHistory && history.shown;
   useEffect(() => {
-    if (!stepBack || !inHistory) return;
-    stepBack.current = () => swapTo(false);
+    if (!stepBackRef || !inHistory) return;
+    stepBackRef.current = () => swapTo(false);
     return () => {
-      stepBack.current = null;
+      stepBackRef.current = null;
     };
-  }, [stepBack, inHistory]);
+  }, [stepBackRef, inHistory]);
   const points = memberCardPoints(body.points, history.shown);
   const custom = presence.lineOf(userId);
   const { state: messageState, pending: messagePending, message } = messaging;
