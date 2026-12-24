@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: council events (20261223231253, #8909) ────────────────────
+// ─── Functional: council events (20261223235731, #8909) ────────────────────
 //
 // `spec/behavior/council-events.md`, on the functions the API calls:
 //
@@ -14,7 +14,7 @@ import { db, miss } from "../harness.mjs";
 //   - a role is filled by whoever holds it, or whoever the chapter chose,
 //     even after they scanned;
 //   - a chapter reads the events of an approved council it joined.
-console.log("\n=== Functional: council events (20261223231253) ===");
+console.log("\n=== Functional: council events (20261223235731) ===");
 try {
   const P = "c8909000-0000-4000-8000-0000000000";
   const [COUNCIL, CH_A, CH_B, CH_OUT] = ["d1", "c1", "c2", "c3"].map(

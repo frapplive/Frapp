@@ -57,6 +57,7 @@ the targets resolve — so add the row in the same change that adds the topic fi
 | AI features (corpus scope, citations, non-goals)     | [`ai.md`](ai.md)                           |
 | Chapter config endpoints                             | [`chapter-config.md`](chapter-config.md)   |
 | Council types: IFC, Panhellenic, NPHC, MGC (partly built) | [`council-types.md`](council-types.md)     |
+| Council events: what each chapter sends, scan check-in | [`council-events.md`](council-events.md)   |
 
 ## Error Handling Standards
 - A 500 never shows database details or a stack trace. It carries a `requestId` that finds the full error in the logs.
