@@ -17,6 +17,7 @@ import {
   useScreenOnHouse,
   type HouseBehind,
   type HouseStage,
+  type HouseWhere,
 } from "@repo/hooks/house-behind";
 import { HouseLink } from "@repo/house-scene/link";
 import type { HouseEvent, HouseFrame, HouseView } from "@repo/house-scene/view";
@@ -52,7 +53,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const canDraw = useMemo(() => loadWebView() !== null && !!housePage(), []);
   const [asked, setAsked] = useState(false);
   const [inFront, setInFront] = useState(0);
-  const [inside, setInside] = useState(false);
+  const [where, setWhere] = useState<HouseWhere>("street");
   const [standing, setStanding] = useState<string | null>(null);
   const [page, setPage] = useState({ lost: 0, drawn: false });
   const web = useRef<WebViewHandle | null>(null);
@@ -76,9 +77,9 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     };
   }, [holding]);
 
-  const enter = useCallback((isInside: boolean) => {
+  const enter = useCallback((isWhere: HouseWhere) => {
     setAsked(true);
-    setInside(isInside);
+    setWhere(isWhere);
     setInFront((count) => count + 1);
     return () => setInFront((count) => count - 1);
   }, []);
@@ -130,7 +131,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             // A page that was lost is never opened again: a new one is.
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
-          {stage === "up" ? null : <Still inside={inside} />}
+          {stage === "up" ? null : <Still where={where} />}
         </View>
       ) : null}
       {children}
@@ -171,7 +172,7 @@ function HousePage({
 }
 
 /** The house as a picture, for before the drawing is up and where it can't be. */
-function Still({ inside }: { inside: boolean }) {
+function Still({ where }: { where: HouseWhere }) {
   return (
     <Animated.View
       testID="house-still"
@@ -179,7 +180,7 @@ function Still({ inside }: { inside: boolean }) {
       exiting={FadeOut.duration(motion.standard.duration)}
     >
       <Image
-        source={houseStill(inside)}
+        source={houseStill(where)}
         style={styles.still}
         resizeMode="cover"
         fadeDuration={0}
