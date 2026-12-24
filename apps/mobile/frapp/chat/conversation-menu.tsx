@@ -241,7 +241,6 @@ function NameConversationDialog({
       open
       onClose={onClose}
       title={CONVERSATION_MENU_WORDS.nameTitle}
-      line={CONVERSATION_MENU_WORDS.nameLine}
       actions={
         <>
           {form.canRemove ? (

@@ -43,8 +43,8 @@ export const CHAT_MUTE_COPY = {
   // What the form says about what a mute does, once, under its title.
   effect: (channelName: string | null) =>
     channelName === null
-      ? "They can still read and send DMs, but can't post, reply or react in any channel until you unmute them."
-      : "They can still read this channel and send DMs, but can't post, reply or react here until you unmute them.",
+      ? "They can't post in channels until you unmute them."
+      : "They can't post here until you unmute them.",
   unmuteConfirmTitle: (name: string, channelName: string | null) =>
     `Unmute ${name} in ${mutePlace(channelName)}?`,
   unmuteConfirmBody: "They can post and react there again right away.",

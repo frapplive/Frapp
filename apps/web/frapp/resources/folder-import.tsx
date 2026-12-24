@@ -63,7 +63,7 @@ import { S } from "../ui/symbol";
 export const FOLDER_IMPORT_WORDS = {
   title: UPLOAD_WORDS.importFolder,
   dropHere: "Drop a folder here",
-  dropLine: `Nothing uploads until you've checked each file's folder, type and title. PDFs, Office files, text, CSV or images, up to ${MAX_UPLOAD_LABEL} each.`,
+  dropLine: `PDFs, Office files, text, CSV or images, up to ${MAX_UPLOAD_LABEL} each.`,
   chooseFolder: "Choose a folder",
   chooseFiles: "Choose files",
   addMore: "Add more",
@@ -103,8 +103,7 @@ export const FOLDER_IMPORT_WORDS = {
   imported: (done: number, total: number) =>
     `Imported ${done.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${total === 1 ? "file" : "files"}`,
   progress: "Import progress",
-  keepOpen:
-    "Keep this tab open until it finishes. You can go back to Documents meanwhile.",
+  keepOpen: "Keep this tab open until it finishes.",
   didntImport: "Didn't import",
   tryAgain: "Try again",
   tryAllAgain: "Try all again",

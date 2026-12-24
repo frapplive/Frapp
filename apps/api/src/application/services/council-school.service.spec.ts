@@ -111,6 +111,18 @@ function setup(
     findVerifiedDomains: jest
       .fn()
       .mockResolvedValue(new Map([['school-1', ['northfield.edu']]])),
+    // The database's rule: `d.northfield.edu` is another campus's.
+    findSchoolIdsForEmail: jest
+      .fn()
+      .mockImplementation((address: string) =>
+        Promise.resolve(
+          address.endsWith('@northfield.edu')
+            ? ['school-1']
+            : address.endsWith('@d.northfield.edu')
+              ? ['school-2']
+              : [],
+        ),
+      ),
   };
   const affiliations = {
     findLiveLinksForCouncil: jest.fn().mockResolvedValue([
@@ -182,6 +194,7 @@ describe('CouncilSchoolService', () => {
       'dean@notnorthfield.edu',
       '"dean@x"@northfield.edu',
       'northfield.edu',
+      'dean@d.northfield.edu',
     ])('refuses %s, which is not at the school', async (email) => {
       const { service, repo } = setup();
       await expect(

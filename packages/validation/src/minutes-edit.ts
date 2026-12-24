@@ -206,7 +206,6 @@ export const MINUTES_EDITOR_COPY = {
   loadFailedBody: "Check your connection and try again.",
   savedToast: "Minutes saved",
   discardTitle: "Discard your changes?",
-  discardBody: "What you changed in these minutes isn't saved.",
   discard: "Discard",
   keepEditing: "Keep editing",
   /** A draft's line from the officer's own notes, when no note-taker is named. */

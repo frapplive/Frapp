@@ -21,11 +21,11 @@ describe("canHideConversation", () => {
 });
 
 describe("hide confirmation copy", () => {
-  it("names the member and promises nothing is deleted", () => {
+  it("names the member and says when it comes back", () => {
     expect(hideConversationConfirmTitle("Alice Chen")).toBe(
       "Hide your conversation with Alice Chen?",
     );
-    expect(HIDE_CONVERSATION_CONFIRM_BODY).toMatch(/nothing in it is deleted/);
+    expect(HIDE_CONVERSATION_CONFIRM_BODY).toMatch(/comes back/);
   });
 });
 

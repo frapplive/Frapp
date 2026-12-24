@@ -10,6 +10,7 @@ import {
 } from "@repo/hooks/use-council-review";
 import {
   chapterInviteCount,
+  COUNCIL_REVIEW_NO_EMAIL_CODE,
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_PATH,
   COUNCIL_REVIEW_WORDS as WORDS,
@@ -160,7 +161,10 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
     decide.mutate(decision, {
       onError: (error) =>
         errorToast({
-          line: failureLine(error, WORDS.failed),
+          line:
+            codeOf(error) === COUNCIL_REVIEW_NO_EMAIL_CODE
+              ? WORDS.noEmail
+              : failureLine(error, WORDS.failed),
           track: "council-review-page: not saved",
         }),
     });
@@ -175,6 +179,7 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
       councilStarterLine(review.started_by_name, review.started_title),
     ],
     [WORDS.schoolEmail, review.started_by_email],
+    [WORDS.addsDomain, review.adds_domain],
     [WORDS.toCheck, review.reference && <Reference text={review.reference} />],
     [WORDS.sentSince, review.proof && <Reference text={review.proof} />],
     [WORDS.otherCouncils, others || WORDS.none],

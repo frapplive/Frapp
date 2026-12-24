@@ -176,9 +176,6 @@ export function BackworkCleanupPane({
   } else {
     body = (
       <>
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">
-          {BACKWORK_WORDS.cleanUpLine}
-        </p>
         {lists.courses.length > 0
           ? section(BACKWORK_WORDS.courses, lists.courses, <S.study aria-hidden="true" />)
           : null}

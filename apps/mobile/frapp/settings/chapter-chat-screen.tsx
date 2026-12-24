@@ -463,7 +463,7 @@ function BirthdayPosts() {
           />
         </Group>
       )}
-      <GroupNote>{line}</GroupNote>
+      {line ? <GroupNote>{line}</GroupNote> : null}
       <MenuSheet
         open={picking}
         onClose={() => setPicking(false)}

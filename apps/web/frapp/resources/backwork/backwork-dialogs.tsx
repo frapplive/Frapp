@@ -304,7 +304,6 @@ export function TaxonomyRenameDialog({
             : BACKWORK_WORDS.renameProfessor(target.label)
           : ""
       }
-      line={BACKWORK_WORDS.renameLine}
     >
       {target ? (
         <RenameForm
