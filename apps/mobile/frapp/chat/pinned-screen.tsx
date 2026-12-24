@@ -21,13 +21,13 @@ import {
   MentionChipTargetsContext,
   useMentionChips,
 } from "@repo/hooks/mention-chips";
+import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
 import {
   can,
   isDirectChannel,
   MESSAGE_MENU_WORDS,
   moreLabel,
   SIDE_PANE_WORDS,
-  TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { withFailureMessage } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
@@ -164,7 +164,7 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
 function useUnpin(channelId: string) {
   const ctx = useChatActionContext().ctx;
   const queryClient = useQueryClient();
-  const write = (messageId: string, pinned: boolean) => {
+  const setPinned = (messageId: string, pinned: boolean) => {
     const failed = pinned
       ? SIDE_PANE_WORDS.repinFailed
       : SIDE_PANE_WORDS.unpinFailed;
@@ -177,7 +177,7 @@ function useUnpin(channelId: string) {
     }, failed)
       .catch((error: unknown) => {
         errorToast({ line: failureLine(error, failed) });
-        return false as const;
+        throw error;
       })
       .finally(
         () =>
@@ -186,22 +186,7 @@ function useUnpin(channelId: string) {
           }),
       );
   };
-  return (messageId: string) => {
-    void write(messageId, false).then((result) => {
-      if (result === false) return;
-      // The row leaves the list: say so, with the way back.
-      toast({
-        line: SIDE_PANE_WORDS.unpinned,
-        action: {
-          label: TOAST_UNDO_WORD,
-          onAction: () =>
-            void write(messageId, true).then((again) => {
-              if (again !== false) toast({ line: SIDE_PANE_WORDS.repinned });
-            }),
-        },
-      });
-    });
-  };
+  return (messageId: string) => unpinWithUndo(messageId, setPinned, toast);
 }
 
 /** One pin: who wrote it and when, the whole message, and when it was pinned. */

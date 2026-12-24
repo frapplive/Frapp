@@ -175,11 +175,26 @@ export type MessageMenuFor = {
   /**
    * The rows' inputs every conversation shares. Each app sets what only it
    * knows on top (Close poll, Flag, the moderation rows) and narrows a row
-   * it has no handler for; a thread narrows pin, Copy link, Mark unread and
-   * its own thread.
+   * it has no handler for; a thread narrows pin, Mark unread and its own
+   * thread.
    */
   rows: MessageMenuRowsInput;
 };
+
+/**
+ * Whether the member may edit a message as what it is: a thread's reply as a
+ * reply, anything else, a thread's first message included, as a post in the
+ * channel. A read-only channel's thread can still take replies.
+ */
+export function mayWriteAs(
+  messageId: string,
+  /** The thread the menu is in, or `null` outside one. */
+  threadRootId: string | null,
+  { canPost, canReply }: { canPost: boolean; canReply: boolean },
+): boolean {
+  const isReply = threadRootId !== null && messageId !== threadRootId;
+  return isReply ? canReply : canPost;
+}
 
 /**
  * One place for the rules behind a message's menu (#6997): what it offers,

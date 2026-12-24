@@ -4,6 +4,7 @@ import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,
   PLUS_MENU_ROWS,
+  plusCreateContext,
   plusCreateForms,
   plusCreateHold,
   plusCreateRows,
@@ -316,6 +317,39 @@ describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
       "unknown",
       "unknown",
     ]);
+  });
+});
+
+describe("what both apps' plus reads (#8917)", () => {
+  const isEnabled = (key: string) => key === "polls";
+  const read = (role: Parameters<typeof plusCreateContext>[0]["role"]) =>
+    plusCreateContext({
+      role,
+      modules: { status: "offline", isEnabled },
+      offline: true,
+      roleRetryHint: "Reload to try again.",
+    });
+
+  it("hands on the app's modules, connection and hint with the board's rows", () => {
+    expect(
+      read({ data: { permissions: ["polls:create"] }, isError: false }),
+    ).toEqual({
+      rows: PLUS_MENU_CREATE_ROWS,
+      forms: plusCreateForms(["polls:create"], false),
+      moduleStatus: "offline",
+      isModuleEnabled: isEnabled,
+      offline: true,
+      roleRetryHint: "Reload to try again.",
+    });
+  });
+
+  it("tells a role still being read from one that couldn't be", () => {
+    expect(read({ isError: false }).forms).toEqual(
+      plusCreateForms(undefined, false),
+    );
+    expect(read({ isError: true }).forms).toEqual(
+      plusCreateForms(undefined, true),
+    );
   });
 });
 
