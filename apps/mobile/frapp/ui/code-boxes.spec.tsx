@@ -7,22 +7,28 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { color } from "../theme";
 import { codeDigits, CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
+import { OnHouseProvider } from "./on-house";
 import { FrappUi } from "./provider";
 
 describe("an emailed code, a box for each digit", () => {
   let tree: ReactTestRenderer | undefined;
   const onChange = vi.fn();
-  const draw = (props: Partial<Parameters<typeof CodeBoxes>[0]> = {}) =>
+  const draw = (
+    props: Partial<Parameters<typeof CodeBoxes>[0]> = {},
+    onHouse = true,
+  ) =>
     act(() => {
       const drawn = (
         <FrappUi>
-          <CodeBoxes
-            value=""
-            onChange={onChange}
-            length={6}
-            label="6-digit code"
-            {...props}
-          />
+          <OnHouseProvider value={onHouse}>
+            <CodeBoxes
+              value=""
+              onChange={onChange}
+              length={6}
+              label="6-digit code"
+              {...props}
+            />
+          </OnHouseProvider>
         </FrappUi>
       );
       if (tree) tree.update(drawn);
@@ -83,6 +89,28 @@ describe("an emailed code, a box for each digit", () => {
     expect(new Set(edges())).toEqual(new Set([color.houseGold]));
     expect(field().props.editable).not.toBe(false);
     expect(field().props.accessibilityState).toEqual({ busy: true });
+  });
+
+  it("is a plain field away from the house, edged where the next digit goes or when it is wrong", () => {
+    draw({ value: "48", autoFocus: true }, false);
+    const [first, , next, after] = edges();
+    expect([first, after]).toEqual([color.clear, color.clear]);
+    expect([color.clear, color.text]).not.toContain(next);
+    draw({ value: "", invalid: true }, false);
+    expect(new Set(edges())).toEqual(new Set([color.badEdge]));
+  });
+
+  it("hands over the code as its last digit goes in, and takes no more while it is checked", () => {
+    const onComplete = vi.fn();
+    draw({ value: "48291", onComplete });
+    act(() => field().props.onChangeText("48291"));
+    expect(onComplete).not.toHaveBeenCalled();
+    act(() => field().props.onChangeText("482913"));
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith("482913");
+    onChange.mockClear();
+    draw({ value: "482913", checking: true, onComplete });
+    act(() => field().props.onChangeText("48291"));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("shakes once for each wrong code, and not at all with Reduce Motion", async () => {

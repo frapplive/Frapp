@@ -14,7 +14,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { color, motion, radius, size, space, text } from "../theme";
-import { useUi } from "./provider";
+import { useOnHouse } from "./on-house";
+import { useAccent, useUi } from "./provider";
 
 /** Only the digits, at most `length` of them. */
 export function codeDigits(text: string, length: number): string {
@@ -39,12 +40,13 @@ const SHAKE = [-space[2], space[1.5], -space[1], space[0.5], 0];
  * 2026-12-23: "Email code should take full width not be left justified"). One
  * field holds the code under the boxes, so the keyboard's suggestion from Mail,
  * a paste or typing all fill it the same way; a press on any box puts the caret
- * back in it. A box with a digit in it is edged in Frapp's gold, since Frapp
- * speaks before it knows the chapter, and all of them are while it is checked.
+ * back in it. A box with a digit in it is edged in Frapp's gold over the house,
+ * since Frapp speaks there before it knows the chapter, and all of them are
+ * while it is checked.
  *
  * The field keeps the keyboard while a code is checked and after a wrong one:
- * it is never made read-only, which on a phone puts the keyboard away. Whoever
- * holds `value` leaves out what is typed meanwhile (`useSignInFlow`).
+ * it is never made read-only, which on a phone puts the keyboard away. What is
+ * typed while it is checked is left out.
  */
 export function CodeBoxes({
   value,
@@ -53,7 +55,9 @@ export function CodeBoxes({
   label,
   checking = false,
   wrong = 0,
+  invalid = false,
   autoFocus = false,
+  onComplete,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -64,9 +68,14 @@ export function CodeBoxes({
   checking?: boolean;
   /** How many codes were wrong. Each one more shakes the boxes. */
   wrong?: number;
+  invalid?: boolean;
   autoFocus?: boolean;
+  /** Called with the code once the last box is filled. */
+  onComplete?: (code: string) => void;
 }) {
   const { reduceMotion } = useUi();
+  const accent = useAccent();
+  const onHouse = useOnHouse();
   const field = useRef<TextInput>(null);
   const [focused, setFocused] = useState(autoFocus);
   // The box the next digit goes into.
@@ -85,6 +94,15 @@ export function CodeBoxes({
     transform: [{ translateX: aside.get() }],
   }));
 
+  const edge = (at: number) => {
+    if (invalid) return color.badEdge;
+    if (focused && !checking && at === next) {
+      return onHouse ? color.text : accent.text;
+    }
+    if (!onHouse) return color.clear;
+    return checking || at < value.length ? color.houseGold : color.controlEdge;
+  };
+
   return (
     <Pressable accessible={false} onPress={() => field.current?.focus()}>
       <Animated.View style={[styles.row, shake]}>
@@ -94,8 +112,8 @@ export function CodeBoxes({
             testID={`code-box-${at}`}
             style={[
               styles.box,
-              (checking || at < value.length) && styles.filled,
-              focused && !checking && at === next && styles.current,
+              onHouse && styles.onHouse,
+              { borderColor: edge(at) },
             ]}
           >
             <Text style={styles.digit}>{value[at] ?? ""}</Text>
@@ -115,7 +133,12 @@ export function CodeBoxes({
         caretHidden
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        onChangeText={(typed) => onChange(codeDigits(typed, length))}
+        onChangeText={(typed) => {
+          if (checking) return;
+          const digits = codeDigits(typed, length);
+          onChange(digits);
+          if (digits.length === length) onComplete?.(digits);
+        }}
         style={styles.field}
       />
     </Pressable>
@@ -131,11 +154,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.group,
     borderWidth: 1,
-    borderColor: color.controlEdge,
-    backgroundColor: color.onHouseField,
+    backgroundColor: color.fillControl,
   },
-  filled: { borderColor: color.houseGold },
-  current: { borderColor: color.text },
+  onHouse: { backgroundColor: color.onHouseField },
   digit: {
     ...text("displaySmall", "semibold"),
     color: color.text,

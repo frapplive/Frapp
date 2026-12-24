@@ -173,16 +173,18 @@ export function AlumniEmailGroup() {
         ) : (
           <View style={styles.code}>
             <Text style={styles.line}>{schoolCodeSentLine(form.sentTo)}</Text>
-            <CodeBoxes
-              value={form.code}
-              length={ALUMNI_EMAIL_CODE_LENGTH}
-              label={WORDS.alumniEmailCode}
-              autoFocus
-              invalid={form.error !== null}
-              disabled={form.checking}
-              onChange={form.setCode}
-              onComplete={form.check}
-            />
+            <View style={styles.boxes}>
+              <CodeBoxes
+                value={form.code}
+                length={ALUMNI_EMAIL_CODE_LENGTH}
+                label={WORDS.alumniEmailCode}
+                autoFocus
+                invalid={form.error !== null}
+                checking={form.checking}
+                onChange={form.setCode}
+                onComplete={form.check}
+              />
+            </View>
             {form.error ? (
               <Text accessibilityLiveRegion="polite" style={styles.error}>
                 {form.error}
@@ -209,6 +211,7 @@ export function AlumniEmailGroup() {
 const styles = StyleSheet.create({
   address: { gap: space[3] },
   code: { alignItems: "center", gap: space[3] },
+  boxes: { alignSelf: "stretch" },
   line: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   error: { ...text("meta"), color: color.bad, textAlign: "center" },
 });
