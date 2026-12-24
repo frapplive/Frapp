@@ -319,7 +319,7 @@ export const COUNCIL_INVITE_WORDS = {
     by ? `Invited ${day} by ${by}` : `Invited ${day}`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council, and your school if it shares with them, will see everyone on your interest form, how many bids you give and who joins."
+      ? "The council sees everyone on your interest form, how many bids you give and who joins, and can share it with your school."
       : undefined,
   later: "Not now",
   join: "Join",

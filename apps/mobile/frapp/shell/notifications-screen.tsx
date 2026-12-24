@@ -150,6 +150,7 @@ export function NotificationsScreen() {
                     )}
                   </View>
                 }
+                wrap
                 title={item.title}
                 meta={item.body ?? undefined}
                 trailing={
