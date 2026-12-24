@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useFrappAiChoice, failureLine } from "@repo/hooks";
@@ -44,6 +44,12 @@ function MeetSheet({
     (ActionFailure & { on: boolean }) | null
   >(null);
   const [pending, setPending] = useState<"on" | "off" | null>(null);
+  // Each opening starts clean: a save that failed last time isn't news now.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setFailure(null);
+  }
 
   async function submit(on: boolean) {
     if (pending !== null) return;
@@ -134,27 +140,14 @@ export function useMeetGate(): {
   const { ensureConsent, asking, answer } = useAiConsentPrompt(
     choice.readConsent,
   );
-  // Each ask is a sheet of its own, over the page it was asked on: the last
-  // one may be waiting on a page another covers (#9064), and a save that
-  // failed there isn't news here.
-  const [ask, setAsk] = useState(0);
-  const askAgain = useCallback(() => {
-    setAsk((count) => count + 1);
-    return ensureConsent();
-  }, [ensureConsent]);
   const consentSheet = choice.consent ? (
     <MeetSheet
-      key={ask}
       open={asking}
       onAnswered={answer}
       onDismiss={() => answer(false)}
     />
   ) : null;
-  return {
-    ensureConsent: askAgain,
-    consentSheet,
-    asking: asking && !!choice.consent,
-  };
+  return { ensureConsent, consentSheet, asking: asking && !!choice.consent };
 }
 
 const styles = StyleSheet.create({

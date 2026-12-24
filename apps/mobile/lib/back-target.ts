@@ -234,8 +234,8 @@ export function useScreenBelow(): ScreenBelow | null {
  *   whole flow and drop what was entered, where the drawn ‹ and Android's
  *   back step back one step.
  *
- * Android's back is the screen's own there (`useAndroidBack` in
- * `frapp/ui/android-back.ts`). Held on this screen's navigator and every one it is
+ * Android's back is the screen's own there (`useBackToClose` in
+ * `lib/back-to-close.ts`). Held on this screen's navigator and every one it is
  * nested in, since the swipe that pops a flow pushed as a group (`(auth)`
  * over the app) belongs to the outer stack. Released when `hold` turns false
  * or the caller unmounts. A no-op outside a navigator.

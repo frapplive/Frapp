@@ -167,10 +167,6 @@ export default class SharedWorkerRunner extends VitestTestRunner {
       findReactWaiting();
     }
     await page?.open();
-    // Vitest looks once a process, when its timers are first asked for, which
-    // ones there are to fake. Asked after a file that left a
-    // `requestAnimationFrame` of its own, it faked one in every later file.
-    vi.useRealTimers();
   }
 
   // An import still loading would run in the next file. One that never ends, such

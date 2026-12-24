@@ -8,13 +8,17 @@ import {
   useRef,
   useState,
 } from "react";
-import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  BackHandler,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, glass, motion, opacity } from "../theme";
-import { useAndroidBack } from "./android-back";
-import { BehindPage, useInFront, usePagePlace } from "./in-front";
+import { color, glass, motion } from "../theme";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -36,8 +40,6 @@ type Entry = {
   dim?: () => void;
   /** The dim under it stays sharp (`Layer`'s `sharp`). */
   sharp: boolean;
-  /** Another page covers the one it came up over, so it isn't drawn. */
-  away: boolean;
 };
 
 type Layers = {
@@ -100,14 +102,14 @@ export function LayerHost({
   const entries = [...layers];
   // A passive layer (a word shown over a control, a toast) takes nothing
   // over: the screen under it stays reachable and pressable.
-  const taken = entries.some(([, entry]) => takesScreen(entry));
+  const taken = entries.some(([, entry]) => !entry.passive);
   // One dim, under the top layer that asks for one: two sheets, or a sheet
   // and its "Discard your changes?", darken the screen once, and a swap from
   // one sheet to the next keeps the dim where it is instead of fading it out
   // and in again (#8192). Its key moves it, never remounts it.
   let dimmed = -1;
   entries.forEach(([, entry], index) => {
-    if (entry.dim && !entry.away) dimmed = index;
+    if (entry.dim) dimmed = index;
   });
   const dim = dimmed === -1 ? undefined : entries[dimmed]![1].dim;
   const sharp = plainDim || (dimmed !== -1 && entries[dimmed]![1].sharp);
@@ -132,30 +134,26 @@ export function LayerHost({
         {entries.flatMap(([id, entry], index) => {
           // Under another layer that takes the screen: hidden from a screen
           // reader, as the screen is.
-          const hidden =
-            entry.away ||
-            entries.slice(index + 1).some(([, above]) => takesScreen(above));
+          const under = entries
+            .slice(index + 1)
+            .some(([, above]) => !above.passive);
           const layer = (
             <View
               key={id}
-              style={[styles.layer, entry.away && styles.away]}
+              style={styles.layer}
               collapsable={false}
-              pointerEvents={entry.away ? "none" : "box-none"}
-              accessibilityElementsHidden={hidden}
-              importantForAccessibility={
-                hidden ? "no-hide-descendants" : "auto"
-              }
+              pointerEvents="box-none"
+              accessibilityElementsHidden={under}
+              importantForAccessibility={under ? "no-hide-descendants" : "auto"}
               testID={entry.passive ? "passive-layer" : "layer"}
             >
-              <BehindPage value={entry.away}>
-                <InLayer value>{entry.node}</InLayer>
-              </BehindPage>
+              <InLayer value>{entry.node}</InLayer>
             </View>
           );
           // The dim goes under its layer, and from a screen reader with it.
           return index === dimmed && dim
             ? [
-                <Dim key="dim" onPress={dim} hidden={hidden} sharp={sharp} />,
+                <Dim key="dim" onPress={dim} hidden={under} sharp={sharp} />,
                 layer,
               ]
             : [layer];
@@ -173,9 +171,6 @@ export function LayerHost({
     </LayerContext>
   );
 }
-
-/** Whether a layer takes the screen under it over: a toast doesn't. */
-const takesScreen = (entry: Entry) => !entry.passive && !entry.away;
 
 /**
  * The host's one dim: a tap on it is a tap outside the top layer. On an
@@ -231,18 +226,9 @@ function Dim({
  * Android's back button does while the layer is up (close it): the top
  * layer answers first, and the screen under it doesn't go back.
  *
- * It belongs to the page it came up over. While another page covers that one
- * (a tapped notification's, a link's), it isn't drawn and answers nothing,
- * and it is back as it was left when its page is (#9064). A page gone for
- * good closes it: `onGone`, or `onBack` where closing asks nothing.
- *
- * `stays` is for a question the app itself asks, which waits over every page
- * until it is answered, as the phone's own alert does (`AskHost`).
- *
  * `passive` is for something that only shows and never takes the screen: a
  * control's word, a toast. A screen reader still reaches the screen under
- * it, and it must leave touches outside itself alone. It goes over every
- * page too.
+ * it, and it must leave touches outside itself alone.
  *
  * `onOutside` asks for the host's dim under the layer (a sheet, a dialog),
  * and is what a tap on it does. The host draws one dim, under the top layer
@@ -253,43 +239,42 @@ function Dim({
 export function Layer({
   children,
   onBack,
-  onGone = onBack,
   onOutside,
   passive = false,
-  stays = false,
   sharp = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
-  onGone?: () => void;
   onOutside?: () => void;
   passive?: boolean;
-  stays?: boolean;
   sharp?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
-  const place = usePagePlace();
-  const page = passive || stays ? "front" : place;
-  const away = !useInFront() || page !== "front";
   useEffect(() => {
-    host?.put(id, { node: children, passive, dim: onOutside, sharp, away });
-  }, [host, id, children, passive, onOutside, sharp, away]);
+    host?.put(id, { node: children, passive, dim: onOutside, sharp });
+  }, [host, id, children, passive, onOutside, sharp]);
   useEffect(() => () => host?.drop(id), [host, id]);
-  // What was typed in it stays, but not the keyboard.
-  const wasAway = useRef(away);
+  // One subscription for the layer's life, reading the latest `onBack`.
+  // Android calls the handler registered last first, so the layer opened
+  // last answers; re-subscribing whenever a caller's inline `onClose`
+  // changed identity would move a lower layer's handler above the top one's.
+  const back = useRef(onBack);
   useEffect(() => {
-    if (away && !wasAway.current && !passive) Keyboard.dismiss();
-    wasAway.current = away;
-  }, [away, passive]);
-  const close = useRef(onGone);
+    back.current = onBack;
+  }, [onBack]);
+  const answersBack = onBack !== undefined;
   useEffect(() => {
-    close.current = onGone;
-  }, [onGone]);
-  useEffect(() => {
-    if (page === "gone") close.current?.();
-  }, [page]);
-  useAndroidBack(onBack, away);
+    if (!answersBack) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        back.current?.();
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [answersBack]);
   // No host (a component drawn outside the provider, as a spec may): in place.
   return host ? null : (
     <>
@@ -302,9 +287,6 @@ export function Layer({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   layer: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
-  // Clear, not `display: "none"`: that lays it out at no size, and a pager in
-  // it would come back on its first page.
-  away: { opacity: opacity.hidden },
   dim: {
     position: "absolute",
     top: 0,

@@ -3,14 +3,12 @@ import React, { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { BackHandler, Platform } from "react-native";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NavigationContext } from "expo-router/react-navigation";
-import { useAndroidBack } from "@/frapp/ui/android-back";
-import { fakeScreen } from "@/test/fake-screen";
+import { useBackToClose } from "./back-to-close";
 
-/** Android's back, for a layer or a step of a flow (the founding flow's). */
+/** Android's back closing what a flow has open (the founding flow's steps). */
 
 function BackHarness({ open, close }: { open: boolean; close: () => void }) {
-  useAndroidBack(open ? close : undefined);
+  useBackToClose(open, close);
   return null;
 }
 
@@ -39,7 +37,7 @@ beforeEach(() => {
   addListener().mockClear();
 });
 
-describe("useAndroidBack", () => {
+describe("useBackToClose", () => {
   it("holds nothing while the overlay is closed", () => {
     render(<BackHarness open={false} close={vi.fn()} />);
     expect(addListener()).not.toHaveBeenCalled();
@@ -102,23 +100,5 @@ describe("useAndroidBack", () => {
 
     expect(current).toHaveBeenCalledTimes(1);
     expect(stale).not.toHaveBeenCalled();
-  });
-
-  it("passes the press on while its screen is behind, and keeps its place in line", () => {
-    const close = vi.fn();
-    const screen = fakeScreen();
-    render(
-      <NavigationContext.Provider value={screen.navigation as never}>
-        <BackHarness open close={close} />
-      </NavigationContext.Provider>,
-    );
-    const { handler } = latestListener();
-    act(() => screen.blur());
-    expect(handler()).toBe(false);
-    act(() => screen.focus());
-    expect(handler()).toBe(true);
-    expect(close).toHaveBeenCalledTimes(1);
-    // Added again, it would answer before a sheet opened since.
-    expect(addListener()).toHaveBeenCalledTimes(1);
   });
 });

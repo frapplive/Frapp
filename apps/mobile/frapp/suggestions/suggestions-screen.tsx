@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useIsFocused } from "expo-router";
 import { suggestionsEmptyLine } from "@repo/hooks/suggestions-board";
 import {
   useSuggestionBoard,
@@ -8,11 +9,11 @@ import {
   SUGGESTION_WORDS as WORDS,
   type SuggestionView,
 } from "@repo/validation";
+import { useBackToClose } from "@/lib/back-to-close";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { editSuggestionPath, suggestionScreenPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ActionBar } from "../ui/action-bar";
-import { useAndroidBack } from "../ui/android-back";
 import { IconButton } from "../ui/button";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -36,6 +37,7 @@ const TELL_UPVOTE = tellAs("suggestions: upvote");
  */
 export function SuggestionsScreen() {
   const nav = useShellNav();
+  const focused = useIsFocused();
   const [chosen, setChosen] = useState<SuggestionView | null>(null);
   /** What is typed in the search, or null while it is shut. */
   const [typed, setTyped] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function SuggestionsScreen() {
   };
   const shutSearch = useCallback(() => setTyped(null), []);
   // Android's back shuts the search first, as the header's arrow does.
-  useAndroidBack(typed !== null ? shutSearch : undefined);
+  useBackToClose(focused && typed !== null, shutSearch);
   const menus = useSuggestionMenus({
     team: board.team,
     onEdit: (id) => nav(editSuggestionPath(id)),

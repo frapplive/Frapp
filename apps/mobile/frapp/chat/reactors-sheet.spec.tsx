@@ -12,15 +12,6 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
-// The card a row opens: what it holds is its own spec's.
-let card: { userId: string; onClose: () => void; onLeave: () => void } | null =
-  null;
-vi.mock("@/frapp/directory/member-card", () => ({
-  MemberCard: (props: NonNullable<typeof card>) => {
-    card = props;
-    return null;
-  },
-}));
 
 import * as router from "expo-router";
 import type { BlockState } from "@repo/chat-core/blocks";
@@ -28,8 +19,12 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { REACTORS_WORDS } from "@repo/validation";
 import { useReactorsSheet } from "@/frapp/chat/reactors-sheet";
 import type { PersonFace } from "@/frapp/chat/row-people";
-import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
+
+const { __blur, __refocus } = router as unknown as {
+  __blur: () => void;
+  __refocus: () => void;
+};
 
 const NAMES: Record<string, string> = {
   u1: "Alex Brandt",
@@ -83,16 +78,19 @@ function Host({
 }
 
 const draw = async (props: Parameters<typeof Host>[0]) => {
-  const ui = (
-    <FrappUi>
-      <MemberSheetProvider>
-        <Host {...props} />
-      </MemberSheetProvider>
-    </FrappUi>
-  );
   await act(async () => {
-    if (tree) tree.update(ui);
-    else tree = create(ui);
+    if (tree)
+      tree.update(
+        <FrappUi>
+          <Host {...props} />
+        </FrappUi>,
+      );
+    else
+      tree = create(
+        <FrappUi>
+          <Host {...props} />
+        </FrappUi>,
+      );
   });
 };
 const open = async (messageId: string, actionType: string) => {
@@ -206,8 +204,14 @@ describe("who reacted", () => {
     expect(isOpen()).toBe(false);
   });
 
-  it("closes when the conversation changes", async () => {
+  it("closes when the screen goes out of view, or the conversation changes", async () => {
     await draw({ messages: [reacted] });
+    await open("m1", "reaction:👍");
+    act(() => __blur());
+    expect(isOpen()).toBe(false);
+    act(() => __refocus());
+    expect(isOpen()).toBe(false);
+
     await open("m1", "reaction:👍");
     expect(isOpen()).toBe(true);
     await draw({ messages: [reacted], scope: "ch2" });
@@ -233,7 +237,8 @@ describe("who reacted", () => {
     expect(vi.mocked(router.useRouter().push)).not.toHaveBeenCalled();
   });
 
-  it("opens a person's card from their row, and comes back on the same tab once it is put away", async () => {
+  it("opens a person's page from their row, and comes back on the same tab", async () => {
+    vi.mocked(router.useRouter().push).mockClear();
     await draw({ messages: [reacted] });
     await open("m1", "reaction:🎉");
     const row = tree!.root.find(
@@ -242,26 +247,19 @@ describe("who reacted", () => {
         node.props.accessibilityLabel === "Sam Ortiz",
     );
     await act(async () => row.props.onPress());
-    expect(card?.userId).toBe("u2");
+    expect(vi.mocked(router.useRouter().push)).toHaveBeenCalledWith(
+      "/directory?member=u2",
+    );
+    // The page is in front: the sheet stepped aside.
     expect(isOpen()).toBe(false);
-    act(() => card!.onClose());
+    act(() => __blur());
+    expect(isOpen()).toBe(false);
+    // Back from the page: the sheet is there again, on 🎉.
+    act(() => __refocus());
     expect(isOpen()).toBe(true);
     expect(tabs().find(({ on }) => on)?.label).toBe(
       REACTORS_WORDS.tab("🎉", 1),
     );
-  });
-
-  it("stays closed when the card leaves for another screen", async () => {
-    await draw({ messages: [reacted] });
-    await open("m1", "reaction:🎉");
-    const row = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "button" &&
-        node.props.accessibilityLabel === "Sam Ortiz",
-    );
-    await act(async () => row.props.onPress());
-    act(() => card!.onLeave());
-    expect(isOpen()).toBe(false);
   });
 
   it("closes from its round glass X, since it only shows who reacted", async () => {

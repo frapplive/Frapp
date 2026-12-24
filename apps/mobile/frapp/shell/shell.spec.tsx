@@ -528,21 +528,6 @@ describe("the phone's shell", () => {
       expect(tiles).not.toContain("Log hours");
     });
 
-    it("opens the plus sheet on another tab while it waits on the last (#9064)", async () => {
-      await bar("chat");
-      await press("New");
-      await act(async () =>
-        tree!.update(
-          <FrappUi>
-            <ShellTabBar current="calendar" onTab={vi.fn()} />
-          </FrappUi>,
-        ),
-      );
-      expect(labels("button")).not.toContain("New message");
-      await press("New");
-      expect(labels("button")).toContain("New message");
-    });
-
     it("starts a new thread from the Frapp Intelligence line, under a fixed press name (#8548)", async () => {
       await bar();
       await press("New");

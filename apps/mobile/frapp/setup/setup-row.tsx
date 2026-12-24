@@ -4,7 +4,7 @@ import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { HomePlace } from "../chat/home-place";
 import { SHELL_PATHS } from "../shell/places";
 import { color, size, space } from "../theme";
-import { useInFront } from "../ui/in-front";
+import { useInFront } from "../ui/header-marks";
 import type { MenuEntry } from "../ui/menu";
 import { ProgressRing } from "../ui/progress";
 import { useUi } from "../ui/provider";

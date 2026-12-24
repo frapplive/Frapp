@@ -309,7 +309,6 @@ export function Sheet({
       />
       <Layer
         onBack={onStepBack ?? close}
-        onGone={onClose}
         onOutside={() => closeBy("outside")}
         sharp={height === "short"}
       >

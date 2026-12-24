@@ -1,6 +1,6 @@
 import { useMarkNotificationScreensSeen } from "@repo/hooks";
 import { useAppActive } from "@/lib/use-app-active";
-import { useInFront } from "../ui/in-front";
+import { useInFront } from "../ui/header-marks";
 
 /**
  * Reads the notifications about a view while its screen is in front and the

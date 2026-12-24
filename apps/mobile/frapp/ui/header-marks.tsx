@@ -1,11 +1,12 @@
+import { NavigationContext } from "expo-router/react-navigation";
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useSyncExternalStore,
 } from "react";
-import { useInFront } from "./in-front";
 import { InLayer } from "./layer";
 
 /**
@@ -41,6 +42,28 @@ const hostStore = {
 /** Whether a header in front draws the marks: see `hostStore`. */
 export function useHeaderHostsMarks(): boolean {
   return useSyncExternalStore(hostStore.subscribe, hostStore.read) > 0;
+}
+
+/**
+ * Whether the screen around this view is the one in front, as
+ * `useIsFocused` says, but true off any screen (a view outside a navigator,
+ * or a spec), where `useIsFocused` would throw.
+ */
+export function useInFront(): boolean {
+  const navigation = useContext(NavigationContext);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!navigation) return () => {};
+      const offFocus = navigation.addListener("focus", listener);
+      const offBlur = navigation.addListener("blur", listener);
+      return () => {
+        offFocus();
+        offBlur();
+      };
+    },
+    [navigation],
+  );
+  return useSyncExternalStore(subscribe, () => navigation?.isFocused() ?? true);
 }
 
 /**

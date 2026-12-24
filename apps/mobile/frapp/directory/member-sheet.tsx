@@ -22,12 +22,7 @@ import { MemberCard } from "./member-card";
  * the Directory with it). Your own name opens your Profile tab, as a row
  * naming you always has (#7546).
  */
-type Opened = {
-  /** Counts the opens: each is a card of its own, over the page in front. */
-  id: number;
-  userId: string;
-  onClosed?: () => void;
-};
+type Opened = { userId: string; onClosed?: () => void };
 
 type MemberSheetApi = {
   open: (userId: string, options?: { onClosed?: () => void }) => void;
@@ -44,11 +39,7 @@ export function MemberSheetProvider({ children }: { children: ReactNode }) {
   const api = useMemo<MemberSheetApi>(
     () => ({
       open: (userId, options) =>
-        setOpened((before) => ({
-          id: (before?.id ?? 0) + 1,
-          userId,
-          onClosed: options?.onClosed,
-        })),
+        setOpened({ userId, onClosed: options?.onClosed }),
     }),
     [],
   );
@@ -64,9 +55,7 @@ export function MemberSheetProvider({ children }: { children: ReactNode }) {
       {children}
       {opened ? (
         <MemberCard
-          // Not by the person: their card may be waiting on a page another one
-          // covers, and opening them there has to show it (#9064).
-          key={opened.id}
+          key={opened.userId}
           userId={opened.userId}
           onClose={close}
           onLeave={leave}

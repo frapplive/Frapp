@@ -680,7 +680,6 @@ vi.mock("expo-web-browser", () => ({
 // `undefined`, as they do in a sheet on a device, and a spec that needs a
 // screen provides them.
 vi.mock("expo-router/react-navigation", () => ({
-  NavigationContainerRefContext: React.createContext(undefined),
   NavigationContext: React.createContext(undefined),
   NavigationRouteContext: React.createContext(undefined),
   // Asks before leaving unsaved posted minutes (#4412); a no-op off a stack.

@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useIsFocused } from "expo-router";
 import { visibleReactions, type BlockState } from "@repo/chat-core/blocks";
 import {
   ALL_REACTORS_TAB,
@@ -33,7 +34,9 @@ import type { PersonFace } from "./row-people";
  * any more shows All.
  *
  * A row names a person and, on All, what they reacted with, and opens
- * their card (`useReactorsSheet`).
+ * their page (3D3, #7435), as legacy's rows do: the sheet steps aside while
+ * the page is pushed, and comes back on the same tab when the member comes
+ * back (`useReactorsSheet`).
  */
 function ReactorsSheet({
   open,
@@ -54,7 +57,7 @@ function ReactorsSheet({
   onSelectTab: (key: string) => void;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
-  /** Opens a person's card. */
+  /** Opens a person's page. */
   onOpen?: (userId: string) => void;
 }) {
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
@@ -157,8 +160,8 @@ function Reactors({
  * (`SeeReactionsContext`). It reads the message from the screen's own
  * messages on every render, so the list follows the chips: a reaction added
  * or taken back while it is up shows at once, and a message with none left
- * (or deleted) closes it. It closes when `scope` changes, so it never sits
- * over another conversation.
+ * (or deleted) closes it. It closes when the screen goes out of view or
+ * `scope` changes, so it never sits over another conversation.
  *
  * A row opens that person's profile sheet in its place (`useOpenMember`;
  * yours, your Profile). Putting the card away opens this one again, on
@@ -185,6 +188,7 @@ export function useReactorsSheet({
   open: (messageId: string, actionType: string) => void;
   sheet: ReactNode;
 } {
+  const focused = useIsFocused();
   const [target, setTarget] = useState<{
     scope: string;
     messageId: string;
@@ -198,17 +202,37 @@ export function useReactorsSheet({
     },
     [scope],
   );
+  // While a person opened from it is in front, as their card: the sheet to
+  // bring back, and whether the screen has gone out of view yet (the push
+  // is not instant, so coming back is only a return once it has left).
+  const [away, setAway] = useState<{
+    target: { scope: string; messageId: string; tab: string };
+    outOfView: boolean;
+  } | null>(null);
   const openProfile = useOpenMember(viewerId);
   const close = useCallback(() => setTarget(null), []);
   const openMember = useCallback(
     (userId: string) => {
-      // Their card takes this one's place, and putting it away brings this
-      // one back; yours opens your Profile tab (#7546).
+      const back = target;
+      if (back) setAway({ target: back, outOfView: false });
       setTarget(null);
-      openProfile(userId, { onClosed: () => setTarget(target) });
+      // Their profile sheet takes this one's place, and putting it away
+      // brings this one back; yours opens your Profile tab (#7546).
+      openProfile(userId, {
+        onClosed: () => {
+          setAway(null);
+          if (back) setTarget(back);
+        },
+      });
     },
     [target, openProfile],
   );
+  if (away && !focused && !away.outOfView)
+    setAway({ ...away, outOfView: true });
+  if (away && focused && away.outOfView) {
+    setAway(null);
+    if (away.target.scope === scope) setTarget(away.target);
+  }
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
     [],
@@ -225,13 +249,13 @@ export function useReactorsSheet({
     viewerId,
   );
   const empty = tabs.length === 0;
-  // Nothing left to list, or another conversation: closed, so it doesn't
-  // come back on its own when a reaction returns.
-  if (target && empty) setTarget(null);
+  // Nothing left to list, another conversation, or out of view: closed, so
+  // it doesn't come back on its own when a reaction returns.
+  if (target && (empty || !focused)) setTarget(null);
 
   const sheet = (
     <ReactorsSheet
-      open={target !== null && !empty}
+      open={target !== null && focused && !empty}
       onClose={close}
       tabs={tabs}
       tab={target?.tab ?? ALL_REACTORS_TAB}
