@@ -1,3 +1,4 @@
+import Image, { type StaticImageData } from "next/image";
 import styles from "./phone-frame.module.css";
 
 /** The status bar's signal, wifi and battery. */
@@ -64,5 +65,30 @@ export function PhoneFrame({
         {children}
       </div>
     </div>
+  );
+}
+
+/** The same iPhone with a picture of a screen under its status bar. */
+export function PhonePicture({
+  picture,
+  label,
+  className,
+  "data-pipe": pipe,
+}: {
+  picture: StaticImageData;
+  label: string;
+  className?: string;
+  "data-pipe"?: string;
+}) {
+  return (
+    <PhoneFrame time="9:41" label={label} className={className}>
+      <Image
+        className={styles.picture}
+        src={picture}
+        alt=""
+        unoptimized
+        data-pipe={pipe}
+      />
+    </PhoneFrame>
   );
 }

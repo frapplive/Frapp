@@ -45,3 +45,7 @@
   z-index: 3;
   width: calc(76 * var(--pt));
 }
+.picture {
+  width: 100%;
+  margin-top: calc(54 * var(--pt));
+}

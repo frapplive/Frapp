@@ -1,8 +1,7 @@
-import { ROUTES } from "../../lib/site";
-import { Lawn } from "../building/lawn";
-import words from "../building/words.module.css";
 import { WashField } from "../site/wash-field";
+import { Lawn } from "./lawn";
 import styles from "./night.module.css";
+import words from "./words.module.css";
 
 /** The windows across the lawn, floor by floor: a warm one, a teal one, or nobody in (a space). */
 const WINDOWS = ["wwwwww  twwwwww ", "   wwtt  wwtwwww", "  ww w  wwwwww w"];
@@ -30,8 +29,19 @@ function FarBuilding() {
   );
 }
 
-/** Outside at night: the sign on the lawn, lit, with your chapter's name. */
-export function Night({ startUrl }: { startUrl: string }) {
+/** Outside at night, which a page ends on: what to do next, and the sign on the lawn, lit. */
+export function Night({
+  title,
+  say,
+  sign,
+  children,
+}: {
+  title: string;
+  say: React.ReactNode;
+  sign: React.ReactNode;
+  /** The buttons under the sign. */
+  children: React.ReactNode;
+}) {
   return (
     <section
       className={`${words.words} ${styles.outside}`}
@@ -39,14 +49,11 @@ export function Night({ startUrl }: { startUrl: string }) {
     >
       <WashField tone="night" />
       <div className={styles.start}>
-        <h2 id="start-title">Set up your chapter</h2>
-        <p>
-          You can do it tonight by yourself, and invite your exec board when you
-          like how it&nbsp;looks.
-        </p>
+        <h2 id="start-title">{title}</h2>
+        <p>{say}</p>
       </div>
       <FarBuilding />
-      <Lawn startUrl={startUrl} sharePath={ROUTES.pricing} />
+      <Lawn sign={sign}>{children}</Lawn>
     </section>
   );
 }

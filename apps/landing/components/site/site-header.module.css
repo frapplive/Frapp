@@ -123,6 +123,13 @@
   display: none;
 }
 
+/* Home has the little building in here too. */
+@media (min-width: 900px) and (max-width: 999px) {
+  .bar {
+    gap: 22px;
+  }
+}
+
 @media (max-width: 899px) {
   .top {
     height: 68px;

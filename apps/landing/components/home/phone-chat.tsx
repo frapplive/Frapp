@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { useSeen, useSequence } from "../scenes/motion";
 import styles from "./phone-chat.module.css";
-import { PhoneFrame } from "./phone-frame";
+import { PhoneFrame } from "../building/phone-frame";
 import composer from "./pictures/chat-composer.webp";
 import messages from "./pictures/chat-messages.webp";
 import top from "./pictures/chat-top.webp";

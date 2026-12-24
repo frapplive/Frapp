@@ -1,5 +1,9 @@
 import type { NavGlyphName } from "@repo/theme/nav-glyphs";
-import { FOUNDING_CHAPTER_COUNT } from "@repo/validation";
+import {
+  BILLING_PLANS,
+  FOUNDING_CHAPTER_COUNT,
+  planPrice,
+} from "@repo/validation";
 
 /**
  * The site's version stamp (#6138). Every page view and call to action
@@ -44,6 +48,9 @@ export const PRICE_HEADING = PRICE_LINE.replace(
 );
 export const PRICE_DETAIL = `The ${PRICE} covers everybody in your chapter, with Frapp Intelligence included, and ${YEARLY_PRICE} pays for the whole year. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.`;
 
+/** What a council that runs recruitment pays; the amounts are the app's own. */
+export const COUNCIL_PRICE_LINE = `${BILLING_PLANS.council.name} is ${planPrice("council", "month")} a month or ${planPrice("council", "year")} a year, and the first 30 days are free. Chapter plans are separate.`;
+
 /** What Frapp is, under the brand in the footer. */
 export const FOOTER_LINE =
   "A chat app for your chapter with the calendar, meetings, tasks and files in it.";
@@ -76,6 +83,7 @@ export const PLATFORMS = ["iPhone", "Mac", "Windows", "Web"] as const;
 export const ROUTES = {
   home: "/",
   pricing: "/pricing",
+  councils: "/councils",
   chapters: "/chapters",
   apps: "/apps",
   about: "/about",
