@@ -1,32 +1,33 @@
-import { FOUNDING_CHAPTER_COUNT } from "@repo/validation";
+import { landingAuthUrls } from "../../lib/auth-urls";
+import { PRICE_DETAIL, PRICE_HEADING } from "../../lib/site";
+import styles from "./closing-band.module.css";
+import { NamedRoom } from "./named-room";
 import { ShareButton } from "./share-button";
 import { SiteFooter } from "./site-footer";
-import { WaitlistForm } from "./waitlist-form";
 import { WashField } from "./wash-field";
 
 /**
- * "Be a founding chapter." over the wash, the form and the share button, then
- * the footer. A page that already states the founding offer passes
- * `offer={false}`, so the offer is said once per page.
+ * The price, a room with your chapter's name on it, the share button, and the
+ * footer. A page that already states the founding offer passes
+ * `offer={false}`, so the offer is said once per page. Home has its own
+ * ending (`components/home/ending.tsx`).
  */
 export function ClosingBand({ offer = true }: { offer?: boolean }) {
   return (
-    <section className="closing" aria-labelledby="closing-title">
+    <section className={styles.closing} aria-labelledby="closing-title">
       <WashField fade="in" />
-      <div className="wrap inner">
-        <h2 className="d" id="closing-title">
-          Be a founding chapter.
-        </h2>
-        {offer ? (
-          <p className="clo">
-            The first {FOUNDING_CHAPTER_COUNT} chapters on Frapp get their first semester free.
-          </p>
-        ) : null}
-        <div className="acts">
-          <WaitlistForm surface="cta-band" />
-          <ShareButton surface="cta-band" tall />
+      <div className={styles.inside}>
+        <div className={styles.price}>
+          <h2 id="closing-title">
+            {offer ? PRICE_HEADING : "Set up your chapter"}
+          </h2>
+          <p>{PRICE_DETAIL}</p>
         </div>
-        <div className="foot-wrap">
+        <NamedRoom startUrl={landingAuthUrls().startUrl} />
+        <div className={styles.share}>
+          <ShareButton surface="cta-band" />
+        </div>
+        <div className={styles.footer}>
           <SiteFooter />
         </div>
       </div>
@@ -37,7 +38,7 @@ export function ClosingBand({ offer = true }: { offer?: boolean }) {
 /** The footer alone, for pages that end without the closing band. */
 export function FooterOnly() {
   return (
-    <div className="wrap foot-only">
+    <div className={styles.footerOnly}>
       <SiteFooter />
     </div>
   );

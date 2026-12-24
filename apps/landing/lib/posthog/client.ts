@@ -14,9 +14,10 @@ import {
   LANDING_CTA_EVENT,
   LANDING_CTA_SET,
   LANDING_CTA_SURFACE_SET,
-  LANDING_WAITLIST_EVENT,
+  LANDING_SHARE_EVENT,
   type LandingCta,
   type LandingCtaSurface,
+  type LandingShareResult,
 } from "./events";
 import { SITE_VERSION } from "../site";
 
@@ -91,10 +92,7 @@ export function getPostHogReplayId(): string | undefined {
   return currentAdapter()?.getReplayId();
 }
 
-function capture(
-  event: string,
-  properties: Record<string, unknown>,
-): void {
+function capture(event: string, properties: Record<string, unknown>): void {
   const adapter = currentAdapter();
   if (!adapter) return;
   adapter.capture(
@@ -120,22 +118,24 @@ export function captureLandingPageview(pathname: string): void {
 export function captureLandingCta(
   cta: LandingCta | string,
   surface: LandingCtaSurface | string,
+  /** For a form that takes the chapter's name: whether one was typed. */
+  detail?: { named: boolean },
 ): void {
   if (!LANDING_CTA_SET.has(cta) || !LANDING_CTA_SURFACE_SET.has(surface)) {
     return;
   }
-  capture(LANDING_CTA_EVENT, { cta, surface });
+  capture(
+    LANDING_CTA_EVENT,
+    detail ? { cta, surface, named: detail.named } : { cta, surface },
+  );
 }
 
-/**
- * A sign-up the API took. Only where it happened and the site version; the
- * email never reaches analytics.
- */
-export function captureWaitlistJoined(
-  surface: LandingCtaSurface | string,
+/** How sharing the site ended: sent, copied, closed by the visitor, or failed. */
+export function captureShareEnded(
+  result: LandingShareResult,
+  surface: LandingCtaSurface,
 ): void {
-  if (!LANDING_CTA_SURFACE_SET.has(surface)) return;
-  capture(LANDING_WAITLIST_EVENT, { surface });
+  capture(LANDING_SHARE_EVENT, { result, surface });
 }
 
 /**

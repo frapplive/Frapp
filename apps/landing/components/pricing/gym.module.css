@@ -1,0 +1,161 @@
+.gym {
+  --paint: #1d5661;
+  --floor: #17363d;
+  --floor-height: 74px;
+  --lamp: radial-gradient(
+    60% 60% at 60% 30%,
+    rgba(92, 198, 214, 0.42),
+    transparent
+  );
+  --room-foot: 36px;
+}
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  align-items: end;
+  gap: clamp(40px, 5.5vw, 92px);
+}
+
+.people {
+  max-width: 440px;
+  margin-top: 34px;
+}
+.people label {
+  display: block;
+  font-weight: 600;
+  font-size: 17px;
+}
+.people input {
+  --thumb: 28px;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 4px 0 0;
+  background: none;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.people input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9px;
+  background: linear-gradient(
+    90deg,
+    #fff calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--along)),
+    rgba(255, 255, 255, 0.3) 0
+  );
+}
+.people input::-moz-range-track {
+  height: 6px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.3);
+}
+.people input::-moz-range-progress {
+  height: 6px;
+  border-radius: 9px;
+  background: #fff;
+}
+.people input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: -11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+.people input::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+/* The scoreboard, hanging from the ceiling on two rods. */
+.score {
+  position: relative;
+  display: grid;
+  grid-template-columns: 0.9fr 1fr 1.25fr;
+  margin: 0 9px 9px;
+  padding: 26px 0 24px;
+  border-radius: 10px;
+  background: #0d1417;
+  box-shadow:
+    0 0 0 8px #123b44,
+    0 0 0 9.5px #4f8f9b,
+    0 26px 50px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+.score::before {
+  content: "";
+  position: absolute;
+  right: 22%;
+  bottom: calc(100% + 9px);
+  left: 22%;
+  z-index: -1;
+  height: 900px;
+  border: solid #0e363f;
+  border-width: 0 3px;
+}
+.score p + p {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+.score b {
+  display: block;
+  color: #ffcf5c;
+  font-weight: 600;
+  font-size: clamp(38px, 4.2vw, 60px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 22px rgba(255, 190, 70, 0.45);
+}
+.score span {
+  display: block;
+  margin-top: 10px;
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .gym {
+    --floor-height: 60px;
+    --room-foot: 30px;
+  }
+  .top {
+    display: block;
+  }
+  .people {
+    max-width: none;
+    margin-top: 26px;
+  }
+  .score {
+    margin: 30px 8px 0;
+    padding: 20px 0 18px;
+  }
+  .score::before {
+    display: none;
+  }
+  .score b {
+    font-size: clamp(28px, 8.8vw, 46px);
+  }
+  .score span {
+    margin-top: 7px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 379px) {
+  .score span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 343px) {
+  .score {
+    grid-template-columns: 0.8fr 0.85fr 1.45fr;
+  }
+}

@@ -31,11 +31,11 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
-import { useBackToClose } from "@/lib/back-to-close";
 import { useKeyboardRoom } from "@/lib/keyboard";
 import { FrappLockup } from "./frapp-lockup";
 import { useHouse } from "../house/house";
 import { layer, motion, opacity, size, space, timing } from "../theme";
+import { useAndroidBack } from "../ui/android-back";
 import { IconButton } from "../ui/button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "../ui/on-house";
@@ -51,7 +51,6 @@ const GAP = space[3.5];
 const BAR = size.touch + space[2];
 /** How far into the screen the buttons in its top corners come. */
 const CORNER = space[3] + size.touch;
-const STAY = () => undefined;
 
 type Typing = {
   /** How far up the keyboard is, 0 to 1. */
@@ -168,7 +167,7 @@ export function Stage({
   // and no longer knows it for a field by then. This runs before that.
   useLayoutEffect(() => () => Keyboard.dismiss(), []);
 
-  useBackToClose(back !== null, back ?? STAY);
+  useAndroidBack(back ?? undefined);
 
   const rise = useAnimatedStyle(() => ({
     paddingBottom: Math.max(

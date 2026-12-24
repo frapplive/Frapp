@@ -1,0 +1,39 @@
+/* The page's ending says what time of day it is: --grass, --grass-edge and --ground. */
+
+.lawn {
+  display: flow-root;
+  position: relative;
+  padding: 0 var(--site-gutter) 60px;
+  background: linear-gradient(var(--grass), var(--ground));
+  box-shadow: 0 -1px 0 var(--grass-edge);
+}
+.share {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+.end {
+  position: relative;
+  isolation: isolate;
+  background: var(--ground);
+}
+.footer {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 70px var(--site-gutter) 0;
+}
+
+@media (max-width: 899px) {
+  .lawn {
+    padding: 0 16px 46px;
+  }
+  .share button {
+    width: 100%;
+    max-width: 400px;
+  }
+  .footer {
+    padding-top: 44px;
+  }
+}

@@ -52,7 +52,7 @@ function Answer({ index, current }: { index: number; current: number }) {
  */
 export function AskScene({ narrow = false, tall = false }: { narrow?: boolean; tall?: boolean }) {
   const [ref, run] = useSeen<HTMLDivElement>();
-  const { index, pick } = usePicker(run, QUESTIONS.length, 6200);
+  const { index, pick } = usePicker(run, QUESTIONS.length, 6200, "ask-example");
 
   const questions = QUESTIONS.map((item, n) => (
     <button

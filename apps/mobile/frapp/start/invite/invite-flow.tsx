@@ -11,7 +11,6 @@ import { useNameStep } from "@repo/hooks/use-name-step";
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/back-to-close";
 import { useConnection } from "@/lib/connection/use-connection";
 import { successHaptic } from "@/lib/haptics";
 import { usePushPrimer } from "@/lib/notifications/use-push-primer";
@@ -27,6 +26,7 @@ import { useSelectChapter } from "@/lib/select-chapter";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH } from "../../shell/places";
+import { useAndroidBack } from "../../ui/android-back";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { useHeldPhoto } from "../held-photo";
@@ -91,7 +91,7 @@ export function InviteFlow({ token }: { token: string }) {
   });
   useInviteInHand(token);
   // Leaving would not stop what is on its way, and would lose what follows it.
-  useBackToClose(flow.doing, stay);
+  useAndroidBack(flow.doing ? stay : undefined);
   // An iPhone's swipe would leave the whole flow, and not go back a step.
   useHoldSwipeBack(flow.doing || HELD.includes(flow.step));
   // A Google or Apple return that couldn't become a session, as sign-in says it.

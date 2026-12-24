@@ -1,0 +1,64 @@
+.outside {
+  --grass: #1f3a37;
+  --grass-edge: #35564f;
+  --ground: #122024;
+  --sign-rise: -64px;
+  --sign-light: radial-gradient(
+    80% 90% at 50% 110%,
+    rgba(255, 206, 120, 0.35),
+    transparent
+  );
+  --sign-glow: rgba(255, 206, 120, 0.28);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-top: 14px solid #15121b;
+}
+.start {
+  position: relative;
+  z-index: 2;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(92px, 9vw, 130px) var(--site-gutter) 0;
+  text-align: center;
+}
+.start h2 {
+  font-size: clamp(38px, 5vw, 72px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.start p {
+  max-width: 37em;
+  margin: 22px auto 0;
+  font-size: clamp(18px, 1.5vw, 20.5px);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.building {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: min(760px, 100%);
+  height: auto;
+  /* Its foot is a little behind the top of the lawn. */
+  margin: 61px auto -3px;
+}
+
+@media (max-width: 899px) {
+  .outside {
+    --sign-rise: -46px;
+    border-top-width: 10px;
+  }
+  .start {
+    padding-top: 72px;
+  }
+  .building {
+    width: min(480px, calc(100% - 8px));
+    margin-top: 57px;
+  }
+}
+@media (max-width: 599px) {
+  .start p {
+    max-width: 18em;
+  }
+}

@@ -3,27 +3,54 @@ import {
   LANDING_CTA_EVENT,
   LANDING_CTAS,
   LANDING_CTA_SURFACES,
-  LANDING_WAITLIST_EVENT,
+  LANDING_SHARE_EVENT,
+  LANDING_SHARE_RESULTS,
 } from "./events";
 
 describe("landing analytics event names", () => {
   it("uses kebab-case event names and closed allowlists", () => {
     expect(LANDING_CTA_EVENT).toBe("landing-cta-clicked");
-    expect(LANDING_WAITLIST_EVENT).toBe("landing-waitlist-joined");
+    expect(LANDING_SHARE_EVENT).toBe("landing-share-ended");
     expect(LANDING_CTAS).toEqual([
+      "go-home",
+      "back-to-top",
       "log-in",
-      "join-waitlist",
-      "add-chapter",
+      "start-chapter",
+      "see-pricing",
+      "see-compare",
+      "open-features",
+      "open-menu",
+      "ask-formal",
+      "ask-buses",
+      "ask-bylaws",
+      "ask-example",
+      "pick-channel",
+      "pick-folder",
+      "mark-attendance",
+      "try-card",
+      "set-people",
+      "suggest",
+      "send-feedback",
+      "email-us",
       "share-exec-board",
+      "share-treasurer",
       "refer-chapter",
     ]);
     expect(LANDING_CTA_SURFACES).toEqual([
       "header",
       "hero",
+      "library",
+      "front-hall",
+      "scene",
       "cta-band",
       "footer",
       "page",
-      "joined",
+    ]);
+    expect(LANDING_SHARE_RESULTS).toEqual([
+      "shared",
+      "copied",
+      "closed",
+      "failed",
     ]);
   });
 
@@ -34,10 +61,10 @@ describe("landing analytics event names", () => {
     expect(LANDING_CTAS).not.toContain("sign-in");
   });
 
-  it("drops the sign-up and pricing ids the waitlist site no longer renders", () => {
-    for (const gone of ["get-started", "join-chapter", "start-free-trial"]) {
+  it("drops the waitlist's ids, which no page renders any more (#8871)", () => {
+    for (const gone of ["join-waitlist", "add-chapter"]) {
       expect(LANDING_CTAS).not.toContain(gone);
     }
-    expect(LANDING_CTA_SURFACES).not.toContain("pricing");
+    expect(LANDING_CTA_SURFACES).not.toContain("joined");
   });
 });

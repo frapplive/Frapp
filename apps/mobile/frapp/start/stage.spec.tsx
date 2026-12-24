@@ -52,6 +52,7 @@ import { withDelay, withTiming } from "react-native-reanimated";
 import { BARE_ROOM } from "@repo/hooks/start-house";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
+import { fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";
 import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
@@ -460,12 +461,11 @@ describe("one step over the house", () => {
 
     it("is the screen's in front, while this one is under it", () => {
       const back = vi.fn();
-      let front = false;
-      const under = { isFocused: () => front } as never;
+      const screen = fakeScreen();
       act(() => {
         tree = create(
           <FrappUi>
-            <NavigationContext.Provider value={under}>
+            <NavigationContext.Provider value={screen.navigation as never}>
               <Stage step="one" label="One" view={FRAPP_HOUSE} back={back}>
                 <Text>Words</Text>
               </Stage>
@@ -474,9 +474,10 @@ describe("one step over the house", () => {
         );
       });
       const [, heard] = vi.mocked(BackHandler.addEventListener).mock.lastCall!;
+      act(() => screen.blur());
       expect(heard({} as never)).toBe(false);
       expect(back).not.toHaveBeenCalled();
-      front = true;
+      act(() => screen.focus());
       expect(heard({} as never)).toBe(true);
       expect(back).toHaveBeenCalledOnce();
     });

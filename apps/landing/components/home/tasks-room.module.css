@@ -1,0 +1,118 @@
+.office {
+  --paint: #7c4232;
+  --floor: #3b1f1a;
+  --lamp:
+    radial-gradient(50% 62% at 76% 44%, rgba(255, 176, 96, 0.42), transparent),
+    radial-gradient(44% 60% at 12% 66%, rgba(224, 128, 92, 0.5), transparent);
+  --floor-height: 84px;
+  --room-head: clamp(70px, 6.5vw, 96px);
+  --room-foot: 78px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: end;
+  gap: clamp(36px, 5vw, 76px);
+}
+.words {
+  align-self: start;
+}
+
+.monitor {
+  position: relative;
+  margin-bottom: 58px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #120e14;
+  box-shadow:
+    0 0 0 1.5px #a08a86,
+    0 34px 60px rgba(0, 0, 0, 0.35);
+}
+/* Its stand. */
+.monitor::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 170px;
+  height: 58px;
+  margin-left: -85px;
+  background: linear-gradient(90deg, #8d7d84, #c0afb4 45%, #8d7d84);
+  clip-path: polygon(
+    22% 0,
+    78% 0,
+    84% 88%,
+    100% 88%,
+    100% 100%,
+    0 100%,
+    0 88%,
+    16% 88%
+  );
+}
+.picture {
+  position: relative;
+}
+.picture img {
+  width: 100%;
+  border-radius: 6px;
+}
+/* Where each pipe ends: beside its task in the picture. */
+.route,
+.buses {
+  position: absolute;
+  left: 54.5%;
+}
+.route {
+  top: 75.5%;
+}
+.buses {
+  top: 95.1%;
+}
+
+/* The desk runs along the whole wall. */
+.desk {
+  position: relative;
+  height: 24px;
+  margin: 0 calc(var(--site-gutter) * -1);
+  background: linear-gradient(#e0a07c, #b06d4e 34%, #8a4f39);
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 32px;
+  }
+}
+@media (max-width: 899px) {
+  .office {
+    --floor-height: 54px;
+    --room-head: 62px;
+    --room-foot: 50px;
+  }
+  .columns {
+    display: block;
+  }
+  .words p {
+    padding-right: 12px;
+  }
+  .monitor {
+    margin: 40px 0 46px;
+    padding: 9px;
+  }
+  .monitor::after {
+    width: 140px;
+    height: 46px;
+    margin-left: -70px;
+  }
+}
+/* Where the closer crop of the picture is used (`tasks-room.tsx`). */
+@media (max-width: 599px), (min-width: 900px) and (max-width: 1239px) {
+  .route {
+    top: 46.7%;
+    left: 70%;
+  }
+  .buses {
+    top: 90.5%;
+    left: 71%;
+  }
+}
