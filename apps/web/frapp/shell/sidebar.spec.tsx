@@ -66,6 +66,9 @@ vi.mock("./account-menu", () => ({
 vi.mock("./channel-list", () => ({
   ChannelList: () => <span>The channel list</span>,
 }));
+vi.mock("./recording-row", () => ({
+  RecordingRow: ({ form }: { form: string }) => <span>Recording, {form}</span>,
+}));
 vi.mock("./home-sections", () => ({ OnDot: () => <i data-on-dot /> }));
 
 import { CHANNEL_LIST_WORDS, CHANNELS_HOME_WORDS } from "@repo/validation";
@@ -93,6 +96,15 @@ const places = () =>
   within(screen.getByRole("navigation", { name: "Frapp" }))
     .getAllByRole("link")
     .map((link) => link.getAttribute("aria-label") ?? link.textContent);
+
+// On every page but the meeting's own, it is the one way back to a recording.
+it.each(["full", "rail"] as const)(
+  "holds the recording's row (#8011): %s",
+  (form) => {
+    draw(form);
+    expect(screen.getByText(`Recording, ${form}`)).toBeTruthy();
+  },
+);
 
 /** The sidebar by place (R10ChapterWeb, R10MenuB): what each person has. */
 describe("the sidebar's places", () => {

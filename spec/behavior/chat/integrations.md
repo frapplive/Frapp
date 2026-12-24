@@ -66,7 +66,7 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 - An announcement card draws the message's text, not its payload, because the text is what the push showed.
 
 ## The team's Dev log channel
-- It is a tool for the people who build Frapp, not a feature. It lives on staging only (Paul, 2026-11-16: "move, not copy").
+- It is a tool for the people who build Frapp, not a feature. It lived on staging only (Paul, 2026-11-16: "move, not copy"), and nothing posts to it since staging stopped being deployed (#7643). The route goes next.
 - The route takes facts, and the server writes the sentence and every link. A request can't name a channel, a sender or an address.
 - Titles lose their brackets and links before they are posted, because anyone can title an issue in a public repository.
 - Its posts are ordinary text, not system notices, because a notice draws no links.

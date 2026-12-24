@@ -2,11 +2,8 @@ import { useEffect, useState } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { MEETING_RECORDER_COPY } from "@repo/validation";
-import type { RecordingStatus } from "@/lib/minutes/recorder/row-view";
-import {
-  RECORDER_LEVEL_SAMPLES,
-  type RecorderNotice,
-} from "@/lib/minutes/recorder/use-recorder-row";
+import type { RecordingStatus } from "@repo/hooks/recorder-row-view";
+import { RECORDER_LEVEL_SAMPLES } from "@repo/hooks/recorder-row";
 import { color, motion, opacity, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { useUi } from "../ui/provider";
@@ -30,19 +27,19 @@ const dim = opacity.disabled;
  *
  * It opens at the press on Record, before the meeting's reads say whether
  * the recording will be written out or stay on this phone (Paul: five to
- * ten seconds with nothing on screen). Until they do (`notice` is null)
+ * ten seconds with nothing on screen). Until they do (`start` is null)
  * Record is grey in its place: a recording that could be written out is
  * never started as one kept on the phone (#5289).
  */
 export function RecordAsk({
   open,
   onClose,
-  notice,
+  start,
 }: {
   open: boolean;
   onClose: () => void;
-  /** What Record will start, once the meeting's reads have settled it. */
-  notice: RecorderNotice | null;
+  /** Starts the recording, once the meeting's reads have settled it. */
+  start: (() => void) | null;
 }) {
   return (
     <Sheet
@@ -54,18 +51,15 @@ export function RecordAsk({
       commit={{
         label: RECORDING_SCREEN_WORDS.record,
         symbol: "mic",
-        pending: !notice,
+        pending: !start,
         onPress: () => {
-          if (!notice) return;
+          if (!start) return;
           onClose();
-          notice.start();
+          start();
         },
       }}
       options={
-        <Button
-          label={RECORDING_SCREEN_WORDS.notNow}
-          onPress={onClose}
-        />
+        <Button label={RECORDING_SCREEN_WORDS.notNow} onPress={onClose} />
       }
     >
       <View style={styles.notice}>

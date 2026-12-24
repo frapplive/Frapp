@@ -39,7 +39,10 @@ import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import { meetingRetentionCutoff } from '#domain/constants/meeting-retention';
 import { linkSettled, MeetingService } from './meeting.service';
 import { uploadTokenOf } from './chapter-upload';
-import { assertMeetingDraftable } from './meeting-draft.service';
+import {
+  assertMeetingDraftable,
+  MeetingDraftService,
+} from './meeting-draft.service';
 import { AiRunService } from './ai-run.service';
 import {
   AiRunFailure,
@@ -212,6 +215,7 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     private readonly registry: AiRunRegistry,
     private readonly transcription: AiTranscriptionService,
     private readonly consent: AiConsentService,
+    private readonly drafts: MeetingDraftService,
   ) {}
 
   onModuleInit(): void {
@@ -777,9 +781,11 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
     // now that the transcript is stored: a try that died before this line
     // reads the same job again.
     if (!written) await this.deleteAudioUnlessNamed(path);
-    if (jobId) {
-      await this.transcription.discard(MEETING_TRANSCRIPTION_TASK, jobId);
-    }
+    await Promise.all([
+      jobId && this.transcription.discard(MEETING_TRANSCRIPTION_TASK, jobId),
+      // At once: whoever has the page open sees one wait, not two.
+      written && this.drafts.requestForRecording(chapterId, meetingId, userId),
+    ]);
     if (!written) return;
     return {
       meeting_id: meetingId,

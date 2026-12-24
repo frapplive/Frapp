@@ -4,6 +4,7 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { useGlobalSearchParams, usePathname } from "expo-router";
 import {
@@ -20,6 +21,11 @@ import {
   createRouteViewRecorder,
   namedAnalyticsEventBody,
 } from "@repo/observability/identified-posthog";
+import {
+  openedLinksWaiting,
+  settleOpenedLinks,
+  subscribeOpenedLinks,
+} from "./links/link-opened";
 import { isFirebaseTestLab } from "./test-lab";
 
 /**
@@ -78,6 +84,18 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     recordRouteView(pathname, visitKey);
   }, [optedOut, pathname, visitKey, recordRouteView]);
+
+  // Web links that opened the app (#6050), read before this chapter's answer
+  // was in. After the opt-out effect too, for the same reason.
+  const openedLinks = useSyncExternalStore(
+    subscribeOpenedLinks,
+    openedLinksWaiting,
+    openedLinksWaiting,
+  );
+  const answered = chapterQuery.data != null;
+  useEffect(() => {
+    if (answered) settleOpenedLinks(optedOut);
+  }, [answered, optedOut, openedLinks]);
 
   const track = useCallback<TrackFn>(
     (name, properties) => {

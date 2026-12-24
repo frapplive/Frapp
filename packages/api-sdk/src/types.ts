@@ -9138,7 +9138,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put a draft that waited (`ready`) into the minutes at the version the editor has. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits */
+        /** Put a draft that waited (`ready`) into the minutes at the version the editor has. None waits any more: a finished draft goes in by itself, under what is there. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits */
         post: operations["MeetingDraftController_use_v1"];
         delete?: never;
         options?: never;
@@ -20700,7 +20700,7 @@ export interface components {
             /** @enum {string|null} */
             failure: "chapter_off" | "consent_required" | "spend_limit" | "unavailable" | "refused" | "not_permitted" | "stopped" | "failed" | null;
             failure_message: string | null;
-            /** @description The drafted sections, only while `ready`: the minutes changed while the draft was written, so the officer chooses to use it. */
+            /** @description The drafted sections, only while `ready`. A finished draft no longer waits there: it goes into the minutes by itself, under what is there. */
             content: components["schemas"]["MeetingContentPatchDto"] | null;
             review: components["schemas"]["MeetingDraftReviewDto"];
             /** Format: date-time */

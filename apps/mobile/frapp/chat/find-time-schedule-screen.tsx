@@ -8,7 +8,7 @@ import {
 } from "@repo/chat-core/find-time-schedule";
 import {
   FIND_TIME_LINK_FAILED_TITLE,
-  findTimeNotLinkedLine,
+  findTimeNotLinkedToast,
 } from "@repo/chat-core/find-times";
 import { MemberFacingError, failureLine } from "@repo/hooks/error-copy";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { NewEventScreen } from "../events/event-form-screen";
-import { errorToast, toastLine } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /**
  * New event as a Schedule opens it (#7590): the card's draft under the
@@ -87,10 +87,7 @@ export function ScheduledNewEventScreen({
           // can't point at it, so say where it is.
           if (name) {
             errorToast({
-              line: toastLine(
-                FIND_TIME_LINK_FAILED_TITLE,
-                findTimeNotLinkedLine(name),
-              ),
+              line: findTimeNotLinkedToast(name),
               track: "find-time-schedule-screen: toast line",
             });
           }

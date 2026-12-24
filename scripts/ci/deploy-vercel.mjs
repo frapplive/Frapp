@@ -77,9 +77,8 @@
 // projects and stashes each `.vercel` directory under `VERCEL_BUILD_STASH_DIR`,
 // and `DEPLOY_PHASE=upload` after the API reports healthy, which restores each
 // stash and uploads it. A build failure then costs nothing; only the upload —
-// a far smaller surface — can still fail after the apply. Staging does the
-// same since #2803 (`deploy-staging.yml`: build, migrate, API, then upload),
-// so every caller runs two phases and there is no single-phase path any more.
+// a far smaller surface — can still fail after the apply. Every
+// caller runs two phases; there is no single-phase path.
 // See `lib/vercel-cli.mjs` for why the whole `.vercel` directory is what
 // moves.
 //

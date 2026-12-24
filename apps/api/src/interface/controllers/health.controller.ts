@@ -114,7 +114,7 @@ export class HealthController {
     return this.buildPayload(await this.cachedProbes());
   }
 
-  // Strict readiness: the deploy smoke checks (deploy-staging.yml, deploy-production.yml)
+  // Strict readiness: the deploy smoke checks (deploy-production.yml)
   // hit this path instead of /health so a degraded dependency actually fails the gate.
   //
   // The global AllExceptionsFilter sends only its documented error body
