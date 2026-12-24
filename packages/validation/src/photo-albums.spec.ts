@@ -27,14 +27,14 @@ describe("Photos' words (#6263)", () => {
     expect(addPickedPhotosLabel(3)).toBe("Add 3 photos");
   });
 
-  it("says what a delete takes and what stays", () => {
+  it("says what a delete takes", () => {
     expect(deleteAlbumConfirm("Formal")).toEqual({
       title: "Delete Formal?",
-      body: "Photos uploaded to it are deleted too. Photos from chat stay in chat.",
+      body: "Photos uploaded to it are deleted too.",
       action: "Delete album",
     });
     expect(removeAlbumPhotoConfirm(true).body).toBe("It stays in chat.");
-    expect(removeAlbumPhotoConfirm(false).body).toMatch(/deleted/);
+    expect(removeAlbumPhotoConfirm(false).body).toMatch(/deletes/);
   });
 
   it("says what failed, then why", () => {

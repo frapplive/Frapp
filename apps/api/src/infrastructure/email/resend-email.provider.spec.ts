@@ -81,7 +81,7 @@ describe('ResendEmailProvider', () => {
       'href="https://app.frapp.live/join?token=abc&amp;x=1"',
     );
     expect(html).toContain('>Open the invite</a>');
-    expect(html).toContain('The invite works once, for 7 days.');
+    expect(html).toContain('It works for 7 days.');
     expect(body.text).toMatch(/^Phi Gamma Delta Tau Nu\n/);
   });
 
@@ -100,8 +100,8 @@ describe('ResendEmailProvider', () => {
     await provider.sendInviteEmail({ ...params, validDays });
 
     const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
-    expect(body.html).toContain(`The invite works once, ${words}.`);
-    expect(body.text).toContain(`The invite works once, ${words}.`);
+    expect(body.html).toContain(`It works ${words}.`);
+    expect(body.text).toContain(`It works ${words}.`);
   });
 
   it('names no role for an invite that grants only Everyone', async () => {

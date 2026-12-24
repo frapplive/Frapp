@@ -251,6 +251,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     isMember: () => true,
     canManage: false,
     canReply: true,
+    closedLine: COMPOSER_WORDS.readOnly("Brothers"),
     canPost: true,
     held: null,
     isAuditLog: false,

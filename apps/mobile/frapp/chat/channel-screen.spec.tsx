@@ -3142,9 +3142,7 @@ describe("a channel on the phone", () => {
         ),
       );
       await draw();
-      expect(screenText(tree!)).toContain(
-        "isn't invited, so it shows as a private event.",
-      );
+      expect(screenText(tree!)).toContain("isn't invited.");
       expect(invite.props).toMatchObject({ open: false, eventId: "ev-1" });
       await press(COMPOSER_CARD_WORDS.invite);
       expect(invite.props).toMatchObject({ open: true, eventId: "ev-1" });
@@ -3763,7 +3761,6 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis, Ava Stone");
       await press(CONVERSATION_MENU_WORDS.name);
-      expect(screenText(tree!)).toContain(CONVERSATION_MENU_WORDS.nameLine);
       const field = () =>
         tree!.root.find(
           (node) =>

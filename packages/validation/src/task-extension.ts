@@ -122,11 +122,9 @@ export const TASK_EXTENSION_COPY = {
   reasonLabel: "Why do you need more time?",
   reasonPlaceholder: "A shift ran late, waiting on keys…",
   send: "Send",
-  /** Under the fields, before sending. */
-  hint: "Up to a day with a good reason is approved right away. Anything more goes to an officer.",
   /** The switch on a task's form. */
   fixedDeadline: "Fixed deadline",
-  fixedDeadlineHint: "No extensions. It shows as urgent to whoever has it.",
+  fixedDeadlineHint: "No extensions.",
   /** In the action's place on a task with a fixed deadline. */
   fixedNoExtensions: "Fixed deadline · no extensions",
   /** What the assignee sees while their request waits. */
@@ -134,7 +132,7 @@ export const TASK_EXTENSION_COPY = {
   /** After an automatic approval. */
   approvedNow: "More time granted",
   declined: "Not extended",
-  blocked: `You've had ${TASK_EXTENSION_BLOCK_COUNT} extensions in ${TASK_EXTENSION_BLOCK_DAYS} days, so an officer needs to restore extension requests before you ask again.`,
+  blocked: `You've had ${TASK_EXTENSION_BLOCK_COUNT} extensions in ${TASK_EXTENSION_BLOCK_DAYS} days. Ask an officer.`,
   /** A missing or wrong field, before sending, and a send that failed. */
   reasonMissing: "Say why you need more time.",
   dueNotLater: "Pick a due later than this one.",

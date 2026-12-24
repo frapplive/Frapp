@@ -57,6 +57,7 @@ import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
 import {
+  ARCHIVED_CHANNEL_LINE,
   can,
   channelTakesCardAnswers,
   isDirectChannel,
@@ -228,6 +229,13 @@ export function Conversation({
   const hold = useComposerHold(channel);
   const held = openToRole ? hold : null;
   const canPost = openToRole && !held;
+  // What stands where the composer would, here and in a thread. Archived comes
+  // first, as on the phone: no role can post there.
+  const closedLine = channel.archived_at
+    ? ARCHIVED_CHANNEL_LINE
+    : isAuditLog
+      ? AUDIT_LOG_COMPOSER_NOTE
+      : COMPOSER_WORDS.readOnly(title);
   const canReply = channelAllowsReplies({
     can_post: canPost,
     is_read_only: channel.is_read_only,
@@ -471,7 +479,6 @@ export function Conversation({
     permissions,
     canManage,
     nameFor,
-    isMember,
     onNotAMember: markDeparted,
     flag: chat.flag,
     removePreview: chat.removePreview,
@@ -698,6 +705,7 @@ export function Conversation({
       canReply: canReplyInThread,
       canPost,
       held: threadHeld,
+      closedLine,
       isAuditLog,
       react,
       unreact,
@@ -736,6 +744,7 @@ export function Conversation({
       canReplyInThread,
       canPost,
       threadHeld,
+      closedLine,
       isAuditLog,
       react,
       unreact,
@@ -995,13 +1004,7 @@ export function Conversation({
         ) : held ? (
           <ComposerHeld hold={held} />
         ) : (
-          <ComposerClosed
-            line={
-              isAuditLog
-                ? AUDIT_LOG_COMPOSER_NOTE
-                : COMPOSER_WORDS.readOnly(title)
-            }
-          />
+          <ComposerClosed line={closedLine} />
         )}
       </Pane>
       {sidePane}

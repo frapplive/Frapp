@@ -48,15 +48,14 @@ export function closeAction(choice: CloseChoice | null, platform: string): "away
 }
 
 /** The first-close question. Keep running is button 0, which Esc also picks. */
-export function closeQuestion(appName: string, platform: string): {
+export function closeQuestion(appName: string): {
   message: string;
   detail: string;
   buttons: [string, string];
 } {
-  const where = platform === "win32" ? "the Frapp icon by the clock" : "the Frapp icon in the tray";
   return {
     message: `Keep ${appName} running when you close the window?`,
-    detail: `Badges and notifications keep coming while it runs, and ${where} opens it again. You can change this from there too.`,
+    detail: "Notifications keep coming.",
     buttons: ["Keep running", "Quit"],
   };
 }
