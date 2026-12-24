@@ -1,10 +1,7 @@
 name: Offsite Storage backup
 description: >
   Mirror one Supabase project's Storage objects to the offsite bucket under a
-  per-environment prefix (or run the restore rehearsal against them). The
-  preflight + run sequence used to be written once, for staging, inside
-  db-backup.yml; extracting it is what lets a production job run the same code
-  path rather than a second copy (#1435, #1383).
+  per-environment prefix.
 
   Expects the job to have ALREADY injected the environment's secrets (the
   `infisical-secrets` action): SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for
@@ -16,24 +13,16 @@ description: >
 inputs:
   environment:
     description: >
-      `staging` or `production`. The injected SUPABASE_URL must be that
+      The environment being mirrored. The injected SUPABASE_URL must be that
       environment's project (asserted against `.github/environments.json`) —
       the same mislabelling guard as the database action, for the same reason.
     required: true
   prefix:
     description: >
-      Bucket prefix the mirror lives under. Staging keeps the pre-existing
-      `storage` so its history and tombstones stay continuous; production uses
-      its own so neither environment's manifest can overwrite the other's.
+      Bucket prefix the mirror lives under. Production's is
+      `storage-production`; `storage` holds the last mirror of staging, which
+      nothing writes to.
     required: true
-  rehearsal:
-    description: >
-      `"true"` runs the restore rehearsal instead of a plain backup: write a
-      canary object, back it up, delete it from Storage, restore it from the
-      offsite copy, and assert the bytes match. Writes and deletes only its own
-      canary.
-    required: false
-    default: "false"
   new-destination:
     description: >
       `"true"` accepts an offsite destination with no manifest under the
@@ -105,7 +94,6 @@ runs:
       env:
         BACKUP_ENVIRONMENT: ${{ inputs.environment }}
         STORAGE_PREFIX: ${{ inputs.prefix }}
-        REHEARSAL: ${{ inputs.rehearsal }}
       run: |
         set -euo pipefail
         node --input-type=module -e '
@@ -113,7 +101,7 @@ runs:
           const target = assertStorageBackupTarget({
             supabaseUrl: process.env.SUPABASE_URL,
             prefix: process.env.STORAGE_PREFIX,
-            mode: process.env.REHEARSAL === "true" ? "rehearse" : "backup",
+            mode: "backup",
             expectedEnvironment: process.env.BACKUP_ENVIRONMENT,
           });
           console.log(
@@ -127,7 +115,6 @@ runs:
       env:
         BACKUP_ENVIRONMENT: ${{ inputs.environment }}
         STORAGE_PREFIX: ${{ inputs.prefix }}
-        REHEARSAL: ${{ inputs.rehearsal }}
         # Read by storage-backup-run.mjs (`assertManifestDestination`,
         # `checkDeletionSanity`); only the literal "true" enables either.
         STORAGE_BACKUP_NEW_DESTINATION: ${{ inputs.new-destination }}
@@ -139,11 +126,7 @@ runs:
         export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"
         export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
         export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
-        if [ "$REHEARSAL" = "true" ]; then
-          node scripts/storage-backup-run.mjs rehearse --prefix "$STORAGE_PREFIX"
-        else
-          node scripts/storage-backup-run.mjs backup --prefix "$STORAGE_PREFIX"
-        fi
+        node scripts/storage-backup-run.mjs backup --prefix "$STORAGE_PREFIX"
 
     - name: Summary
       shell: bash

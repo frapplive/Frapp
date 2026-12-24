@@ -1,22 +1,23 @@
 name: Nightly Backup
 
-# Offsite backup of BOTH deployed environments: the database (#852) and Storage
-# objects (#1290), for staging and — since 2026-09-06 — for production (#1435,
-# #1383 stage 5).
+# Offsite backup of production: the database (#852) and Storage objects (#1290),
+# since 2026-09-06 (#1435, #1383 stage 5).
 #
-# Two mechanisms per environment, because they are two genuinely different things
-# and neither is a flag on the other. The `backup-*` jobs dump Postgres with the
-# Supabase CLI. The `backup-*-storage` jobs mirror Storage objects, which a
-# database dump cannot cover -- "Database backups do not include objects you store
-# via the Storage API, as the database only includes metadata about these objects."
-# A restore needs both halves or it produces rows referencing files nobody kept.
+# Two mechanisms, because they are two genuinely different things and neither is a
+# flag on the other. `backup-production` dumps Postgres with the Supabase CLI.
+# `backup-production-storage` mirrors Storage objects, which a database dump cannot
+# cover -- "Database backups do not include objects you store via the Storage API, as
+# the database only includes metadata about these objects." A restore needs both
+# halves or it produces rows referencing files nobody kept.
 #
 # Since 2026-09-28 the `Frapp Live` org is on Supabase Pro (#1403), which keeps its
 # own daily backups for 7 days. Those live inside Supabase: they are deleted with the
 # project and hold no Storage files. This workflow is still the ONLY copy outside
-# Supabase, and the only backup of Storage, for either project. Before Pro it was the
-# only restorable backup of any kind, as Supabase's free-tier guidance says:
-# https://supabase.com/docs/guides/platform/backups
+# Supabase, and the only backup of Storage.
+#
+# Staging was backed up here too until its database was deleted (#7643). Its last dump
+# and mirror stay in the same bucket, under `staging/` and `storage/`, and nothing here
+# prunes them.
 #
 # ── Why the production jobs do NOT say `environment: production` ─────────────
 # ADR-19 put Required reviewers on the `production` GitHub environment, and that
@@ -32,11 +33,11 @@ name: Nightly Backup
 # at repository scope (#2518). The deploy gate on `production` is untouched.
 #
 # ── Where the dumps go ──────────────────────────────────────────────────────
-# Each job injects one Infisical environment, its own, for both the source and
-# the offsite destination (`BACKUP_S3_*`, ENV_REFERENCE.md § Offsite Backup
-# Secrets). Each backup action also asserts the injected project ref / URL
-# against `.github/environments.json` before it links, so a wrong value can
-# only fail the job, never dump one database under the other's label.
+# Each job injects Infisical's `prod` for both the source and the offsite
+# destination (`BACKUP_S3_*`, ENV_REFERENCE.md § Offsite Backup Secrets). Each backup
+# action also asserts the injected project ref / URL against
+# `.github/environments.json` before it links, so a wrong value can only fail the job,
+# never dump another database under production's label.
 #
 # Restoring what this produces: frapp-internal/database/restore-from-dump.mdx.
 
@@ -61,37 +62,23 @@ on:
     - cron: "30 6 * * *"
   workflow_dispatch:
     inputs:
-      storage_rehearsal:
-        description: >-
-          Run the Storage restore rehearsal instead of a plain backup, on STAGING
-          only: write a canary object, back it up, delete it from Storage, restore
-          it from the offsite copy, and assert the bytes match. This is the drill
-          that turns a copy into a backup -- it writes and deletes only its own
-          canary. The production Storage job ignores this input on purpose: it
-          runs with no reviewer, and the rehearsal is a write.
-        type: boolean
-        default: false
       storage_new_destination:
         description: >-
-          One Storage job: its offsite destination is new or moved on purpose.
+          The Storage job's offsite destination is new or moved on purpose.
           Accept a prefix with no manifest, or a manifest recording another
           bucket, project or prefix, and record this destination. Without it
           the job refuses both, because on a mirror that has run before they
           mean BACKUP_S3_BUCKET or the prefix changed and the job would start a
-          fresh mirror nobody restores from (#2335). Names the environment so a
-          fix for staging never disarms production's check in the same run;
-          `both` is for a change to the shared bucket, made in both environments.
-        type: choice
-        options: [none, staging, production, both]
-        default: none
+          fresh mirror nobody restores from (#2335).
+        type: boolean
+        default: false
       storage_allow_mass_delete:
         description: >-
-          One Storage job: the deletion is genuine. Let that run tombstone what
-          the deletion guard refuses (frapp-internal/database/backup-job-failed.mdx). Tombstoned bytes stay offsite until retention prunes
-          them. Names the environment for the same reason as above.
-        type: choice
-        options: [none, staging, production, both]
-        default: none
+          The deletion in Storage is genuine. Let the Storage job tombstone what
+          the deletion guard refuses (frapp-internal/database/backup-job-failed.mdx).
+          Tombstoned bytes stay offsite until retention prunes them.
+        type: boolean
+        default: false
       restore_production:
         description: >-
           After production's dump, load it into a throwaway database on the
@@ -112,73 +99,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ── Staging ───────────────────────────────────────────────────────────────
-  backup-staging:
-    runs-on: ubuntu-latest
-    environment: staging
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Inject staging secrets from Infisical
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-
-      - name: Dump, upload, verify and prune
-        uses: ./.github/actions/db-offsite-backup
-        with:
-          environment: staging
-
-  # Storage objects. Runs independently of the dump above: a failure to back up
-  # the database must not skip Storage, and vice versa -- two half-backups are
-  # more recoverable than one that never ran. Reads Storage over its REST API
-  # with the service-role key, so unlike the S3-protocol route it needs no
-  # credential that does not already exist. Rationale in scripts/storage-backup.mjs.
-  backup-staging-storage:
-    runs-on: ubuntu-latest
-    environment: staging
-    # Stays well above DEFAULT_BUDGET_MINUTES (scripts/storage-backup.mjs): past
-    # its budget a run stops copying and writes what it did, and this is the
-    # margin that write needs. A run cut off here records nothing (#2916).
-    timeout-minutes: 60
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Inject staging secrets from Infisical
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-
-      - name: Mirror Storage objects (or rehearse a restore)
-        uses: ./.github/actions/storage-offsite-backup
-        id: storage
-        with:
-          environment: staging
-          # The pre-existing prefix, kept so staging's mirror history and
-          # tombstones stay continuous.
-          prefix: storage
-          rehearsal: ${{ inputs.storage_rehearsal == true && 'true' || 'false' }}
-          new-destination: ${{ contains(fromJSON('["staging","both"]'), inputs.storage_new_destination) && 'true' || 'false' }}
-          allow-mass-delete: ${{ contains(fromJSON('["staging","both"]'), inputs.storage_allow_mass_delete) && 'true' || 'false' }}
-
-      # Runs only when the mirror stopped at its budget while converging
-      # (#3099). The freshness watch reads this step on a green job as "catching
-      # up": a pass that never closes an alert (CATCHING_UP_STEP,
-      # scripts/ci/lib/backup-job-freshness.mjs). Keep the name in step with it.
-      - name: Storage mirror catching up
-        if: steps.storage.outputs.behind == 'true'
-        run: echo "::warning::The staging Storage mirror is behind and catching up; the next run carries on. frapp-internal/database/backup-job-failed.mdx."
-
-  # ── Production ────────────────────────────────────────────────────────────
   # See the header for why this is `production-backup`, not `production`.
   backup-production:
     runs-on: ubuntu-latest
@@ -240,12 +160,6 @@ jobs:
           client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
 
-      # Never the rehearsal here. The rehearsal WRITES a canary object into the
-      # project's Storage and deletes it again, and this job runs with no
-      # reviewer — a `workflow_dispatch` tick would otherwise perform a write
-      # against production without the ADR-19 approval every other production
-      # write has. The staging job above is where #1421's rehearsal runs; a
-      # production Storage rehearsal is a deliberate human step for now.
       - name: Mirror Storage objects
         uses: ./.github/actions/storage-offsite-backup
         id: storage
@@ -255,13 +169,11 @@ jobs:
           # lists `production/` and skips anything that is not a dump label, but
           # keeping the two namespaces apart means it never has to.
           prefix: storage-production
-          rehearsal: "false"
-          # Unlike the rehearsal, these two write nothing into production
-          # Storage: they only relax a refusal on the offsite side, and a
-          # tombstoned object's bytes stay restorable for the retention window.
-          # Each takes effect only when the dispatch names `production` or `both`.
-          new-destination: ${{ contains(fromJSON('["production","both"]'), inputs.storage_new_destination) && 'true' || 'false' }}
-          allow-mass-delete: ${{ contains(fromJSON('["production","both"]'), inputs.storage_allow_mass_delete) && 'true' || 'false' }}
+          # These two write nothing into Storage: they only relax a refusal on
+          # the offsite side, and a tombstoned object's bytes stay restorable for
+          # the retention window.
+          new-destination: ${{ inputs.storage_new_destination == true && 'true' || 'false' }}
+          allow-mass-delete: ${{ inputs.storage_allow_mass_delete == true && 'true' || 'false' }}
 
       # Runs only when the mirror stopped at its budget while converging
       # (#3099). The freshness watch reads this step on a green job as "catching

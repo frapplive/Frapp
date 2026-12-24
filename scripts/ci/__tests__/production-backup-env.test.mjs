@@ -438,8 +438,6 @@ export function githubJobEnvironments(yaml) {
 const EXPECTED_DUMP_JOB_ENVS = {
   "backup-production": "production-backup",
   "backup-production-storage": "production-backup",
-  "backup-staging": "staging",
-  "backup-staging-storage": "staging",
   "restore-production": "production-backup",
 };
 
@@ -480,9 +478,7 @@ describe("db-backup.yml GitHub environments", () => {
     );
   });
 
-  it("keeps staging jobs on staging and still passes production as the dump source slug", () => {
-    assert.equal(jobs["backup-staging"], "staging");
-    assert.equal(jobs["backup-staging-storage"], "staging");
+  it("still passes production as the dump source slug", () => {
     assert.match(
       uncommented(backup),
       /^          environment:\s*production\s*$/m,

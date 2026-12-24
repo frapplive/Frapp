@@ -116,15 +116,13 @@ describe("the newest run decides alone", () => {
     assert.equal(skipped.fresh, true, "the step skipped means the mirror finished");
   });
 
-  it("db-backup.yml runs the catching-up step after both Storage jobs' mirror step, on its output (#3099)", () => {
+  it("db-backup.yml runs the catching-up step after the Storage job's mirror step, on its output (#3099)", () => {
     const workflow = readFileSync(".github/workflows/db-backup.yml", "utf8");
-    for (const jobName of ["backup-staging-storage", "backup-production-storage"]) {
-      const start = workflow.indexOf(`\n  ${jobName}:\n`);
-      const next = workflow.indexOf("\n  backup-", start + 1);
-      const block = workflow.slice(start, next === -1 ? undefined : next);
-      assert.match(block, /uses: \.\/\.github\/actions\/storage-offsite-backup\n\s+id: storage\n/, jobName);
-      assert.match(block, new RegExp(`- name: ${CATCHING_UP_STEP}\\n\\s+if: steps\\.storage\\.outputs\\.behind == 'true'\\n`), jobName);
-    }
+    const start = workflow.indexOf("\n  backup-production-storage:\n");
+    assert.notEqual(start, -1);
+    const block = workflow.slice(start, workflow.indexOf("\n  restore-production:\n", start));
+    assert.match(block, /uses: \.\/\.github\/actions\/storage-offsite-backup\n\s+id: storage\n/);
+    assert.match(block, new RegExp(`- name: ${CATCHING_UP_STEP}\\n\\s+if: steps\\.storage\\.outputs\\.behind == 'true'\\n`));
     const action = readFileSync(".github/actions/storage-offsite-backup/action.yml", "utf8");
     assert.match(action, /outputs:\n  behind:\n[\s\S]*value: \$\{\{ steps\.backup\.outputs\.behind \}\}/);
     assert.match(action, /- name: Back up Storage objects\n\s+id: backup\n/);

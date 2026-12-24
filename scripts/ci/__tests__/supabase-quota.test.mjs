@@ -29,11 +29,9 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."
 const WORKFLOW = join(REPO_ROOT, ".github", "workflows", "supabase-quota.yml");
 
 const ENVIRONMENTS = {
-  staging: { supabaseProjectRef: "stagingref00000001", supabaseProjectName: "frapp-staging" },
   production: { supabaseProjectRef: "prodref0000000001", supabaseProjectName: "frapp-prod" },
 };
 const TOKENS = {
-  SUPABASE_ACCESS_TOKEN_STAGING: "sbp_staging_token",
   SUPABASE_ACCESS_TOKEN_PRODUCTION: "sbp_production_token",
 };
 const REPO = "pdcarlson/Frapp";
@@ -43,22 +41,18 @@ function diskBody(usedBytes) {
 }
 
 /**
- * Management API routes for both projects, then the GitHub issue routes.
+ * Management API routes for production's project, then the GitHub issue routes.
  * `openAlerts` are what the alert lookup returns.
  */
 function supabaseRoutes({
-  stagingDisk = 2e9,
   prodDisk = 1e9,
-  stagingStorage = "1000",
   prodStorage = "0",
-  stagingDiskStatus = 200,
+  prodDiskStatus = 200,
   prodStorageStatus = 201,
   openAlerts = [],
 } = {}) {
   return makeFetchMock([
-    { method: "GET", path: "/v1/projects/stagingref00000001/config/disk/util", status: stagingDiskStatus, body: stagingDiskStatus === 200 ? diskBody(stagingDisk) : { message: "Forbidden resource" } },
-    { method: "GET", path: "/v1/projects/prodref0000000001/config/disk/util", body: diskBody(prodDisk) },
-    { method: "POST", path: "/v1/projects/stagingref00000001/database/query/read-only", status: 201, body: [{ bytes: stagingStorage }] },
+    { method: "GET", path: "/v1/projects/prodref0000000001/config/disk/util", status: prodDiskStatus, body: prodDiskStatus === 200 ? diskBody(prodDisk) : { message: "Forbidden resource" } },
     { method: "POST", path: "/v1/projects/prodref0000000001/database/query/read-only", status: prodStorageStatus, body: prodStorageStatus === 201 ? [{ bytes: prodStorage }] : { message: "Unauthorized" } },
     { method: "GET", path: `/repos/${REPO}/issues?state=all`, body: openAlerts },
     { method: "POST", path: `/repos/${REPO}/issues/`, status: 201, body: { id: 1 } },
@@ -124,14 +118,14 @@ describe("thresholdLine", () => {
 describe("readDiskBytes", () => {
   it("reads fs_used_bytes from the disk utilization endpoint, with the project's token", async () => {
     const mock = makeFetchMock([{ method: "GET", path: "/config/disk/util", body: diskBody(3e9) }]);
-    const result = await readDiskBytes({ projectRef: "stagingref00000001", token: "t", fetchImpl: mock.fetchImpl });
+    const result = await readDiskBytes({ projectRef: "prodref0000000001", token: "t", fetchImpl: mock.fetchImpl });
     assert.deepEqual(result, { ok: true, bytes: 3e9 });
-    assert.equal(mock.calls[0].url, "https://api.supabase.com/v1/projects/stagingref00000001/config/disk/util");
+    assert.equal(mock.calls[0].url, "https://api.supabase.com/v1/projects/prodref0000000001/config/disk/util");
   });
 
   it("is unread, without a request, when the project has no token", async () => {
     const mock = makeFetchMock([]);
-    const result = await readDiskBytes({ projectRef: "stagingref00000001", token: "", fetchImpl: mock.fetchImpl });
+    const result = await readDiskBytes({ projectRef: "prodref0000000001", token: "", fetchImpl: mock.fetchImpl });
     assert.equal(result.ok, false);
     assert.match(result.detail, /no Supabase access token/);
     assert.equal(mock.calls.length, 0);
@@ -167,10 +161,10 @@ describe("readDiskBytes", () => {
 describe("readStorageBytes", () => {
   it("sums storage.objects through the read-only query endpoint", async () => {
     const mock = makeFetchMock([{ method: "POST", path: "/database/query/read-only", status: 201, body: [{ bytes: "2850000000" }] }]);
-    const result = await readStorageBytes({ projectRef: "stagingref00000001", token: "t", fetchImpl: mock.fetchImpl });
+    const result = await readStorageBytes({ projectRef: "prodref0000000001", token: "t", fetchImpl: mock.fetchImpl });
     assert.deepEqual(result, { ok: true, bytes: 2.85e9 });
     const call = mock.calls[0];
-    assert.equal(call.url, "https://api.supabase.com/v1/projects/stagingref00000001/database/query/read-only");
+    assert.equal(call.url, "https://api.supabase.com/v1/projects/prodref0000000001/database/query/read-only");
     assert.deepEqual(JSON.parse(call.body), { query: STORAGE_SIZE_SQL });
   });
 
@@ -210,8 +204,10 @@ describe("readStorageBytes", () => {
 });
 
 describe("evaluateUsage", () => {
+  // Two projects, though the watch reads one: a second one in the organization
+  // shares its Storage quota.
   const projects = (overrides = {}) => [
-    { name: "staging", projectName: "frapp-staging", disk: { ok: true, bytes: 1e9 }, storage: { ok: true, bytes: 30e9 }, ...overrides.staging },
+    { name: "other", projectName: "frapp-other", disk: { ok: true, bytes: 1e9 }, storage: { ok: true, bytes: 30e9 }, ...overrides.other },
     { name: "production", projectName: "frapp-prod", disk: { ok: true, bytes: 1e9 }, storage: { ok: true, bytes: 30e9 }, ...overrides.production },
   ];
 
@@ -222,9 +218,9 @@ describe("evaluateUsage", () => {
     assert.deepEqual(
       rows.map((r) => [r.quota, r.scope, r.status]),
       [
-        ["Disk", "frapp-staging", "ok"],
+        ["Disk", "frapp-other", "ok"],
         ["Disk", "frapp-prod", "ok"],
-        ["Storage", "organization (frapp-staging + frapp-prod)", "ok"],
+        ["Storage", "organization (frapp-other + frapp-prod)", "ok"],
       ],
     );
     assert.equal(rows[2].usedBytes, 60e9);
@@ -238,7 +234,7 @@ describe("evaluateUsage", () => {
 
   it("finds the organization's storage over when neither project is over alone", () => {
     const { over } = evaluateUsage({
-      projects: projects({ staging: { storage: { ok: true, bytes: 40e9 } }, production: { storage: { ok: true, bytes: 35e9 } } }),
+      projects: projects({ other: { storage: { ok: true, bytes: 40e9 } }, production: { storage: { ok: true, bytes: 35e9 } } }),
       threshold: 0.7,
     });
     assert.deepEqual(over.map((r) => r.quota), ["Storage"]);
@@ -264,7 +260,7 @@ describe("runSupabaseQuota", () => {
     assert.equal(exitCodeFor(result), 0);
   });
 
-  it("reads each project with its own token", async () => {
+  it("reads production only, with production's own token", async () => {
     const mock = makeFetchMock([
       { method: "GET", path: "/config/disk/util", body: diskBody(1) },
       { method: "POST", path: "/database/query/read-only", status: 201, body: [{ bytes: "1" }] },
@@ -277,7 +273,6 @@ describe("runSupabaseQuota", () => {
     };
     await runSupabaseQuota({ token: "g", repo: REPO, env: TOKENS, fetchImpl, environments: ENVIRONMENTS, writeSummary: () => {}, logger: quiet });
     assert.deepEqual([...new Set(seen.map((s) => s.join(" ")))], [
-      "stagingref00000001 Bearer sbp_staging_token",
       "prodref0000000001 Bearer sbp_production_token",
     ]);
   });
@@ -303,16 +298,16 @@ describe("runSupabaseQuota", () => {
   });
 
   it("raises the alert when a figure is over, and names it", async () => {
-    const mock = supabaseRoutes({ stagingDisk: 6e9 });
+    const mock = supabaseRoutes({ prodDisk: 6e9 });
     const result = await run({ mock });
     assert.equal(result.outcome, "alert");
     const body = JSON.parse(issueCreates(mock.calls)[0].body).body;
-    assert.match(body, /\| Disk \| frapp-staging \| 6\.00 GB of 8\.00 GB \(75\.0%\) \| \*\*over\*\* \|/);
-    assert.match(body, /restricts \*\*every\*\* project/);
+    assert.match(body, /\| Disk \| frapp-prod \| 6\.00 GB of 8\.00 GB \(75\.0%\) \| \*\*over\*\* \|/);
+    assert.match(body, /restricts production after a grace period/);
   });
 
   it("raises the alert when a figure can't be read, rather than passing on what it could", async () => {
-    const mock = supabaseRoutes({ stagingDiskStatus: 403 });
+    const mock = supabaseRoutes({ prodDiskStatus: 403 });
     const result = await run({ mock });
     assert.equal(result.outcome, "alert");
     const body = JSON.parse(issueCreates(mock.calls)[0].body).body;
@@ -321,7 +316,7 @@ describe("runSupabaseQuota", () => {
 
   it("treats a missing token as unreadable, so a project can't drop out of the watch", async () => {
     const mock = supabaseRoutes();
-    const result = await run({ mock, env: { SUPABASE_ACCESS_TOKEN_STAGING: "sbp_staging_token" } });
+    const result = await run({ mock, env: {} });
     assert.equal(result.outcome, "alert");
     assert.deepEqual(
       result.rows.filter((r) => r.status === "unread").map((r) => r.quota),
@@ -350,7 +345,7 @@ describe("runSupabaseQuota", () => {
     const patch = mock.calls.find((c) => c.method === "PATCH" && c.url.endsWith("/issues/42"));
     const body = JSON.parse(patch.body).body;
     assert.match(body, /Threshold: 70% of each quota\./);
-    assert.match(body, /\| Storage \| organization \(frapp-staging \+ frapp-prod\) \| could not be read/);
+    assert.match(body, /\| Storage \| organization \(frapp-prod\) \| could not be read/);
     assert.doesNotMatch(body, /lowered for this run/);
   });
 
@@ -359,7 +354,7 @@ describe("runSupabaseQuota", () => {
       { method: "GET", path: "/config/disk/util", body: diskBody(1) },
       {
         method: "POST",
-        path: "/v1/projects/stagingref00000001/database/query/read-only",
+        path: "/v1/projects/prodref0000000001/database/query/read-only",
         status: 400,
         body: { message: "Failed to run sql query: ERROR: x | y\nLINE 1: select\n       ^\n" },
       },
@@ -421,7 +416,7 @@ describe("runSupabaseQuota, reopening", () => {
         labels: [{ name: ALERT_LOOKUP_LABEL }],
       },
     ];
-    const mock = supabaseRoutes({ stagingDisk: 6e9, openAlerts: closed });
+    const mock = supabaseRoutes({ prodDisk: 6e9, openAlerts: closed });
     const result = await run({ mock });
     assert.equal(result.alert.action, "reopened");
     const patch = mock.calls.find((c) => c.method === "PATCH" && c.url.endsWith("/issues/42"));
@@ -429,7 +424,7 @@ describe("runSupabaseQuota, reopening", () => {
     assert.equal(body.state, "open");
     assert.match(body.body, /^The daily Supabase quota watch/);
     assert.match(body.body, /Threshold: 70% of each quota\./);
-    assert.match(body.body, /\| Disk \| frapp-staging \| 6\.00 GB of 8\.00 GB \(75\.0%\) \| \*\*over\*\* \|/);
+    assert.match(body.body, /\| Disk \| frapp-prod \| 6\.00 GB of 8\.00 GB \(75\.0%\) \| \*\*over\*\* \|/);
     assert.doesNotMatch(body.body, /lowered for this run/);
   });
 });
@@ -457,7 +452,7 @@ describe("main", () => {
     const code = await main({ env: { ...ENV, SUPABASE_QUOTA_THRESHOLD_PERCENT: "0" }, run: fakeRun, log: () => {} });
     assert.equal(seen.length, 1);
     assert.equal(seen[0].threshold, 0);
-    assert.equal(seen[0].env.SUPABASE_ACCESS_TOKEN_STAGING, "sbp_staging_token", "the run reads tokens from the same env");
+    assert.equal(seen[0].env.SUPABASE_ACCESS_TOKEN_PRODUCTION, "sbp_production_token", "the run reads tokens from the same env");
     assert.deepEqual([seen[0].token, seen[0].repo], ["g", REPO]);
     assert.equal(code, 1);
   });
@@ -507,12 +502,10 @@ describe("supabase-quota.yml", () => {
     assert.doesNotMatch(code, /environment:\s*["']?production/);
   });
 
-  it("injects staging then prod, and hands the script each project's token by name", () => {
+  it("injects prod, and hands the script its token by name", () => {
     const steps = workflowSteps(WORKFLOW);
     const names = steps.map((s) => s.name);
     const order = [
-      "Inject staging secrets from Infisical",
-      "Keep the staging token",
       "Inject production secrets from Infisical",
       "Keep the production token",
       "Check Supabase quotas",
@@ -522,9 +515,7 @@ describe("supabase-quota.yml", () => {
     assert.match(keepProduction, /echo "SUPABASE_ACCESS_TOKEN_PRODUCTION=\$SUPABASE_ACCESS_TOKEN" >> "\$GITHUB_ENV"/);
     assert.match(keepProduction, /echo "SUPABASE_ACCESS_TOKEN=" >> "\$GITHUB_ENV"/);
     // A missing token is the script's to report, as an unreadable project.
-    for (const name of ["Keep the staging token", "Keep the production token"]) {
-      assert.doesNotMatch(steps.find((s) => s.name === name).body, /exit 1/, name);
-    }
+    assert.doesNotMatch(keepProduction, /exit 1/);
   });
 
   it("passes the dispatch threshold through env, never into the shell", () => {

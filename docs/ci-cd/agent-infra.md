@@ -64,7 +64,7 @@ It says nothing about the repository's settings or a token's scopes, so don't as
 
 ## GitHub environments and bootstrap secrets
 
-Every GitHub secret sits in one of these four environments. They and `promote`, which holds no secret, admit `main` only.
+Every GitHub secret sits in one of these three environments. They and `promote`, which holds no secret, admit `main` only.
 
 | Environment | Reviewers | Secrets | Read by |
 | --- | --- | --- | --- |
@@ -75,7 +75,6 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in `frapp-internal/releases/desktop-setup.mdx` § 2. Signing secrets | `desktop-release.yml` |
-| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml`, until staging is deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643)) |
 | `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml` |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
@@ -110,7 +109,7 @@ An environment that admits only `main` is what stops that.
 
 [`workflow-secrets-scope.test.mjs`](../../scripts/ci/__tests__/workflow-secrets-scope.test.mjs) checks those three.
 It can't see GitHub's settings, and nothing watches them yet ([#2585](https://github.com/frapplive/Frapp/issues/2585)).
-Someone with admin access can check them on a laptop. The first must print `0`, and each of the four environments above, and `promote`, must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
+Someone with admin access can check them on a laptop. The first must print `0`, and each of the three environments above, and `promote`, must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
 
 ```bash
 gh api repos/frapplive/Frapp/actions/secrets --jq .total_count

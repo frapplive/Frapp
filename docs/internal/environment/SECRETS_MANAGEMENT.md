@@ -131,7 +131,7 @@ Add these as **environment** secrets (Settings → Environments → the environm
 | `INFISICAL_CLIENT_SECRET` | Same panel → **Add Client Secret**. Shown once |
 
 - **The first one wants the Client ID, not the ID on the identity's Details page,** whatever its name says. The wrong one gives `401 Invalid credentials`, which looks like a revoked credential.
-- The same pair goes in all four environments: `automation`, `staging`, `production` and `production-backup`. A new client secret has to be updated in each.
+- The same pair goes in all three environments: `automation`, `production` and `production-backup`. A new client secret has to be updated in each.
 
 Everything else a workflow needs, such as `SUPABASE_ACCESS_TOKEN`, comes from Infisical. Don't make GitHub copies.
 

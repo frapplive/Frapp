@@ -147,21 +147,21 @@ To make the token: https://supabase.com/dashboard/account/tokens → **Generate 
 
 - `SUPABASE_ACCESS_TOKEN`: the **Read-only** preset. `supabase-quota.yml` also needs **Disk Config** and **Database** read; without one its alert reports HTTP 403.
 
-Supabase tokens expire, so note the date when you make one. Staging's current `SUPABASE_ACCESS_TOKEN` expires on 2027-09-01. Staging should be gone by then ([#7643](https://github.com/frapplive/Frapp/issues/7643)).
+Supabase tokens expire, so note the date when you make one.
 
 ### Offsite Backup Secrets
 
-The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these. Each environment's jobs read its own column. Both hold the same values, one bucket and one token (#8663), so whoever holds staging's copy can delete production's dumps. When staging is deleted, roll the token and set the new one in `prod` only.
+The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these, from `prod`. Staging's last dump and mirror are in the same bucket.
 
-| Variable | `staging`, `prod` | What it is |
+| Variable | `prod` | What it is |
 | --- | --- | --- |
-| `BACKUP_S3_ENDPOINT` | set, the same | Cloudflare dashboard → R2 → Account Details → the S3 API address, with no trailing slash and no bucket name |
-| `BACKUP_S3_BUCKET` | set, the same | The private backup bucket's name alone, with no `s3://` |
-| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | set, the same | An R2 API token with Object Read & Write on that one bucket. The secret is shown once |
+| `BACKUP_S3_ENDPOINT` | set | Cloudflare dashboard → R2 → Account Details → the S3 API address, with no trailing slash and no bucket name |
+| `BACKUP_S3_BUCKET` | set | The private backup bucket's name alone, with no `s3://` |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | set | An R2 API token with Object Read & Write on that one bucket. The secret is shown once |
 | `BACKUP_S3_REGION` | optional | Default `auto` |
 | `BACKUP_RETENTION_DAYS` | optional | Default 30 |
 
-After you change an environment's bucket, run **Nightly Backup** once with `storage_new_destination` set to that environment. Without it the next Storage run refuses. Restoring: `frapp-internal/database/backups.mdx` § Backups: what exists.
+After you change the bucket, run **Nightly Backup** once with `storage_new_destination` ticked. Without it the next Storage run refuses. Restoring: `frapp-internal/database/backups.mdx` § Backups: what exists.
 
 ---
 

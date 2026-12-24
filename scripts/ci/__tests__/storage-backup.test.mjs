@@ -1195,16 +1195,19 @@ test("an earlier run's loss is carried forward untouched by a deferral", () => {
   assert.deepEqual(settle(plan, previous, { uploaded: [] }).last_offsite_loss, earlier);
 });
 
-test("both Storage jobs leave the budget at least 15 minutes to write before the job timeout", () => {
+/** The Storage job's text in db-backup.yml. */
+function storageJob() {
   const workflow = readFileSync(".github/workflows/db-backup.yml", "utf8");
-  for (const job of ["backup-staging-storage", "backup-production-storage"]) {
-    const start = workflow.indexOf(`  ${job}:`);
-    const next = workflow.indexOf("\n  backup-", start + 1);
-    const block = workflow.slice(start, next === -1 ? undefined : next);
-    const timeout = Number(block.match(/timeout-minutes: (\d+)/)?.[1]);
-    assert.ok(timeout >= DEFAULT_BUDGET_MINUTES + 15, `${job}: timeout ${timeout} vs budget ${DEFAULT_BUDGET_MINUTES}`);
-    assert.doesNotMatch(block, /STORAGE_BACKUP_BUDGET_MINUTES/, `${job} overrides the budget; keep the check above in step with it`);
-  }
+  const start = workflow.indexOf("\n  backup-production-storage:\n");
+  const end = workflow.indexOf("\n  restore-production:\n", start);
+  assert.ok(start !== -1 && end !== -1, "the Storage job, then the restore job");
+  return workflow.slice(start, end);
+}
+
+test("the Storage job leaves the budget at least 15 minutes to write before the job timeout", () => {
+  const timeout = Number(storageJob().match(/timeout-minutes: (\d+)/)?.[1]);
+  assert.ok(timeout >= DEFAULT_BUDGET_MINUTES + 15, `timeout ${timeout} vs budget ${DEFAULT_BUDGET_MINUTES}`);
+  assert.doesNotMatch(storageJob(), /STORAGE_BACKUP_BUDGET_MINUTES/, "the job overrides the budget; keep the check above in step with it");
 });
 
 // -- The CLI and the workflow wire the #2335 checks --------------------------
@@ -1248,26 +1251,14 @@ test("a failed manifest read is a failure; only a missing key is 'no manifest'",
   assert.doesNotMatch(body, /allowFailure: true/);
 });
 
-test("each override reaches only the Storage job its dispatch input names", () => {
-  // One tick for staging must not also disarm production's guard (#2335 review).
+test("each override is off unless its dispatch input is ticked", () => {
   const workflow = readFileSync(".github/workflows/db-backup.yml", "utf8");
-  for (const input of ["storage_new_destination", "storage_allow_mass_delete"]) {
+  for (const [param, input] of [["new-destination", "storage_new_destination"], ["allow-mass-delete", "storage_allow_mass_delete"]]) {
     const start = workflow.indexOf(`\n      ${input}:\n`);
     assert.ok(start !== -1, `${input} is a dispatch input`);
-    assert.match(workflow.slice(start, start + 1400), /type: choice\n\s+options: \[none, staging, production, both\]\n\s+default: none/);
-  }
-  for (const [job, env] of [["backup-staging-storage", "staging"], ["backup-production-storage", "production"]]) {
-    const start = workflow.indexOf(`  ${job}:`);
-    const next = workflow.indexOf("\n  backup-", start + 1);
-    const block = workflow.slice(start, next === -1 ? undefined : next);
-    for (const [param, input] of [["new-destination", "storage_new_destination"], ["allow-mass-delete", "storage_allow_mass_delete"]]) {
-      const line = block.split("\n").find((l) => l.trim().startsWith(`${param}:`));
-      assert.equal(
-        line?.trim(),
-        `${param}: \${{ contains(fromJSON('["${env}","both"]'), inputs.${input}) && 'true' || 'false' }}`,
-        `${job} ${param}`,
-      );
-    }
+    assert.match(workflow.slice(start), /^\n {6}\w+:\n {8}description: >-\n(?: {10}.*\n)+ {8}type: boolean\n {8}default: false\n/);
+    const line = storageJob().split("\n").find((l) => l.trim().startsWith(`${param}:`));
+    assert.equal(line?.trim(), `${param}: \${{ inputs.${input} == true && 'true' || 'false' }}`);
   }
 
   const action = readFileSync(".github/actions/storage-offsite-backup/action.yml", "utf8");

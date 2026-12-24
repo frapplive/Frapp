@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
-// Scheduled watches: the nightly backup jobs, production's and staging's, must
-// keep succeeding.
+// Scheduled watches: production's nightly backup jobs must keep succeeding.
 //
 // Launch bar 2 needs both halves of a restore: the Postgres dump
 // (`backup-production`) and the Storage mirror (`backup-production-storage`),
@@ -11,17 +10,11 @@
 // never starts, or concludes anything other than success, would leave
 // recoverability looking covered.
 //
-// Staging needs the same two halves (`backup-staging`,
-// `backup-staging-storage`): `frapp-staging` holds the owner's real chapter
-// permanently, so a lost staging backup loses real member data, not fixtures.
-// Until these watches, nothing alerted on those two jobs; the staging mirror
-// failed on 2026-11-17 and nobody was told.
-//
-// One script, four watches (#2328 for the first two). `WATCHES` below holds
-// what differs between them: the job, its timeout, the environment its copy
-// names, its alert and the alert's copy. `backup-freshness.yml` runs it once
-// per watch, naming each in `BACKUP_WATCH`; an unknown or missing name throws,
-// so a mis-wired run is loud rather than silently watching another job.
+// One script, two watches (#2328). `WATCHES` below holds what differs between
+// them: the job, its timeout, its alert and the alert's copy.
+// `backup-freshness.yml` runs it once per watch, naming each in
+// `BACKUP_WATCH`; an unknown or missing name throws, so a mis-wired run is loud
+// rather than silently watching another job.
 // When it runs: docs/ci-cd/agent-infra.md § Scheduled conformance.
 //
 // This script GETs recent `db-backup.yml` runs and their jobs and judges the
@@ -29,17 +22,14 @@
 // the canonical statement, so it isn't restated here.
 //
 // It does not name any GitHub `environment:` itself. A schedule job that
-// named `production` would hang on the ADR-19 reviewer gate (#1435), and one
-// that named `staging` would be handed secrets it never needs. It never PUTs
-// an environment, a workflow, or a backup.
+// named `production` would hang on the ADR-19 reviewer gate (#1435). It never
+// PUTs an environment, a workflow, or a backup.
 //
 // Each watch has its own alert title. A recovered pin, uptime, backup-env run
-// or another watch must not close it; above all, a recovered staging backup
-// must not close production's alert, or the reverse. The hosted restore
-// leftover stays on its own issue (1861).
+// or another watch must not close it. The hosted restore leftover stays on its
+// own issue (1861).
 //
-// What a Storage job's `success` proves (both environments run the same
-// action, `storage-offsite-backup`): the job verifies content, not just
+// What the Storage job's `success` proves: the job verifies content, not just
 // that no command failed (#2335). It refuses a prefix with no manifest or one
 // recording another destination, a listing that would tombstone every object
 // (unless that bucket lists at least as many as before: a turnover, #3099),
@@ -56,14 +46,10 @@
 // uploads when this landed, and a P1 open until launch would teach everyone to
 // ignore it), which also covers one emptied by a run someone allowed with
 // `storage_allow_mass_delete`. And below 20 objects only a total wipe is
-// refused, not a partial drop (#2702). On staging only, a dispatch with
-// `storage_rehearsal` runs the restore rehearsal in place of the mirror, and
-// its success counts here as that night's: a manual run, accepted rather than
-// read apart by step.
+// refused, not a partial drop (#2702).
 //
 // Semantics: `lib/backup-job-freshness.mjs`. Tests: its own suite, and
 // `scripts/ci/__tests__/production-backup-freshness.test.mjs` for every watch.
-
 
 import {
   defineAlert,
@@ -86,12 +72,8 @@ export const DEFAULT_BRANCH = "main";
 export const STALE_AFTER_MS = 36 * 60 * 60 * 1000;
 export const HUNG_AFTER_MS = 3 * 60 * 60 * 1000;
 
-// The Storage watches' shared why: a red job can be a refusal, not a crash.
+// Why a red Storage job needs reading first: it can be a refusal, not a crash.
 const STORAGE_REFUSAL_LINE = `A failed job may be the job refusing bad content rather than crashing: no manifest under the prefix (BACKUP_S3_BUCKET or the prefix changed), a manifest recording another destination, a listing that would tombstone every object, or objects the manifest lists missing offsite. Read the job's \`::error::\` first, then [what to do when the backup job fails](${privateDocUrl(BACKUP_JOB_FAILED)}), which says which re-run input, if any, is the fix.`;
-
-// Why a staging backup is not a test artifact, said once for both staging watches.
-const STAGING_STAKES_LINE =
-  "`frapp-staging` holds the owner's real chapter permanently, with its real members, so a lost staging backup loses real member data, not test fixtures. Treat this alert like its production twin.";
 
 // The test suite pins each key to its `jobName` on the source text, and checks
 // each watch's job, timeout, environment, title and alert copy against
@@ -105,10 +87,9 @@ export const WATCHES = {
   dump: {
     jobName: "backup-production",
     timeoutMs: 30 * 60 * 1000,
-    // "The nightly <environment> <subject> is missing, failed, ..."
-    environment: "production",
+    // "The nightly production <subject> is missing, failed, ..."
     subject: "Postgres dump",
-    // "Nightly <environment> <noun> is fresh again", "the nightly <noun> is ..."
+    // "Nightly production <noun> is fresh again", "the nightly <noun> is ..."
     noun: "dump",
     recoverWhat: "the dump",
     alert: defineAlert({
@@ -122,7 +103,6 @@ export const WATCHES = {
   storage: {
     jobName: "backup-production-storage",
     timeoutMs: 60 * 60 * 1000,
-    environment: "production",
     subject: "Storage mirror",
     noun: "Storage mirror",
     recoverWhat: "the mirror",
@@ -132,42 +112,6 @@ export const WATCHES = {
     }),
     whyLines: [
       "Launch bar 2 needs both halves of a restore. Nightly Backup (`db-backup.yml`) `backup-production-storage` is the Storage half for `frapp-prod`. The Postgres freshness watch (1963) does not see this job. The reviewer watch (1956) only sees GitHub environment `production-backup`. The hosted restore leftover stays on its own issue (1861).",
-      "",
-      STORAGE_REFUSAL_LINE,
-    ],
-  },
-  "staging-dump": {
-    jobName: "backup-staging",
-    timeoutMs: 30 * 60 * 1000,
-    environment: "staging",
-    subject: "Postgres dump",
-    noun: "dump",
-    recoverWhat: "the dump",
-    alert: defineAlert({
-      title: "Nightly staging dump is stale or failed — recoverability is unproven",
-      labels: ["area:ci", "P1"],
-    }),
-    whyLines: [
-      STAGING_STAKES_LINE,
-      "",
-      "Nightly Backup (`db-backup.yml`) `backup-staging` is the only copy of `frapp-staging` outside Supabase: Supabase's own daily backups (7 days, Pro) are deleted with the project and hold no Storage files. The production watches do not see this job, and the staging Storage mirror has its own watch and alert.",
-    ],
-  },
-  "staging-storage": {
-    jobName: "backup-staging-storage",
-    timeoutMs: 60 * 60 * 1000,
-    environment: "staging",
-    subject: "Storage mirror",
-    noun: "Storage mirror",
-    recoverWhat: "the mirror",
-    alert: defineAlert({
-      title: "Nightly staging Storage mirror is stale or failed — recoverability is unproven",
-      labels: ["area:ci", "P1"],
-    }),
-    whyLines: [
-      STAGING_STAKES_LINE,
-      "",
-      "Nightly Backup (`db-backup.yml`) `backup-staging-storage` is the Storage half for `frapp-staging`, and the only backup of its Storage files anywhere. The staging dump watch does not see this job, nor do the production watches.",
       "",
       STORAGE_REFUSAL_LINE,
     ],
@@ -245,7 +189,7 @@ export async function readBackupFreshness({
 
 function buildAlertIssueBody({ watch, verdict, runUrl }) {
   return [
-    `The nightly ${watch.environment} ${watch.subject} is missing, failed, hung, or older than 36 hours.`,
+    `The nightly production ${watch.subject} is missing, failed, hung, or older than 36 hours.`,
     "",
     `**${verdict.reason}**`,
     "",
@@ -291,7 +235,7 @@ export async function runWatchdog({
     fetchImpl,
     alert: watch.alert,
     buildRecoveryBody: () =>
-      `Nightly ${watch.environment} ${watch.noun} is fresh again: ${verdict.reason}${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
+      `Nightly production ${watch.noun} is fresh again: ${verdict.reason}${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
   });
   // A clean run that cannot read or close its alert is red. One failed read is
   // usually transient, but a lasting one means the job's token lost issues
