@@ -10,7 +10,7 @@ import {
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
-  START_COUNCIL_ENTRY,
+  START_WORDS,
   SWITCH_CHAPTER_FAILED,
   hasCouncilCalendar,
   hasCouncilChapters,
@@ -212,7 +212,7 @@ export function ChapterPage() {
             key="start-council"
             size="base"
             lead={<Symbol name="council" tint={color.textMuted} />}
-            title={START_COUNCIL_ENTRY.action}
+            title={START_WORDS.startCouncil}
             trailing={
               <Symbol name="open" size="small" tint={color.textFaint} />
             }

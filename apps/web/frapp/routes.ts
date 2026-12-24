@@ -58,7 +58,7 @@ export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
  * redirects today's address (`AUTH_FLIP_MAP`).
  */
 export const JOIN_PATH = "/join";
-/** Start a council (#7695): the new tree's page outside the shell, at today's address. */
+/** Starting a council, outside the shell. */
 export const START_COUNCIL_PATH = "/start-council";
 export const WELCOME_PATH = "/welcome";
 /** The founder's path (Cutover 4.4, #6562): one spelling, the phone's too. */

@@ -13,65 +13,24 @@ import {
   type CouncilFlow,
   type CouncilStep,
 } from "./use-council-flow";
-import { FrappClientProvider, type FrappClient } from "./use-frapp-client";
+import {
+  CRU,
+  fakeCouncilApi,
+  NORTH,
+  PANHELLENIC,
+  provedAt,
+  refuse,
+  SOUTH,
+} from "./test-council-api";
+import { FrappClientProvider } from "./use-frapp-client";
 
 /*
  * Starting a council, which web and the phone both draw, over an API that
- * answers as the real one does. Schools and people are made up (the TV show
- * Greek's).
+ * answers as the real one does (`test-council-api.ts`).
  */
 
-const CRU = {
-  id: "s-cru",
-  name: "Cyprus-Rhodes University",
-  short_name: "CRU",
-};
-const NORTH = { id: "s-north", name: "Hudson State North", short_name: "HSN" };
-const SOUTH = { id: "s-south", name: "Hudson State South", short_name: "HSS" };
-const PANHELLENIC = {
-  id: "c-pan",
-  name: "CRU Panhellenic",
-  council_type: "panhellenic",
-  started_by_name: "Ashleigh Howard",
-  standing: "none",
-};
-const CHANNELS = [
-  { id: "ch-1", name: "general", type: "PUBLIC" },
-  { id: "ch-2", name: "announcements", type: "PUBLIC" },
-];
-
-type Refusal = { status: number; code?: string; message?: string };
-class Refused extends Error {
-  constructor(readonly refusal: Refusal) {
-    super(refusal.message ?? "refused");
-  }
-}
-const refuse = (refusal: Refusal) => {
-  throw new Refused(refusal);
-};
-const provedAt = (school: object, email: string) => ({
-  school,
-  status: "active",
-  verified_email: email,
-  verified_at: "2026-12-24T00:00:00Z",
-});
-
 describe("useCouncilFlow", () => {
-  /** What the API knows, and everything it was asked to do. */
-  let api = {
-    mine: [] as unknown[],
-    domains: {} as Record<string, unknown[]>,
-    found: [] as unknown[],
-    councils: [PANHELLENIC] as unknown[],
-    signIn: () => undefined as void,
-    send: () => undefined as void,
-    confirm: () => undefined as void,
-    name: () => undefined as void,
-    create: () => undefined as void,
-    ask: () => undefined as void,
-  };
-  let sent: { path: string; school?: string; body?: unknown }[] = [];
-  let funnel: string[] = [];
+  let { api, sent, funnel, client } = fakeCouncilApi();
   let active: string | null = null;
   const say = vi.fn();
   const go = { back: vi.fn(), toSetup: vi.fn(), intoApp: vi.fn() };
@@ -80,86 +39,6 @@ describe("useCouncilFlow", () => {
     return true;
   });
   const mayLeave = vi.fn(async () => true);
-
-  const answer = async (work: () => unknown) => {
-    try {
-      return { data: await work() };
-    } catch (cause) {
-      if (cause instanceof Refused) return { error: cause.refusal };
-      throw cause;
-    }
-  };
-  const client = {
-    GET: (
-      path: string,
-      init: { params?: { query?: Record<string, string> } },
-    ) =>
-      answer(() => {
-        const query = init.params?.query ?? {};
-        if (path === "/v1/schools/mine") return api.mine;
-        if (path === "/v1/schools/by-domain") {
-          return api.domains[query.domain!] ?? [];
-        }
-        if (path === "/v1/schools") return api.found;
-        if (path.endsWith("/councils")) return api.councils;
-        if (path === "/v1/users/me") {
-          return {
-            id: "u-casey",
-            first_name: "Casey",
-            last_name: "Cartwright",
-            display_name: "Casey Cartwright",
-          };
-        }
-        if (path === "/v1/channels") return CHANNELS;
-        return null;
-      }),
-    POST: (
-      path: string,
-      init: { params?: { path?: { schoolId?: string } }; body?: unknown },
-    ) =>
-      answer(() => {
-        const school = init.params?.path?.schoolId;
-        if (path === "/v1/analytics/events") {
-          const { name, properties } = init.body as {
-            name: string;
-            properties: { outcome: string };
-          };
-          funnel.push(`${name} ${properties.outcome}`);
-          return null;
-        }
-        sent.push({ path, school, body: init.body });
-        const email = (init.body as { email?: string } | undefined)?.email;
-        const where = [CRU, NORTH, SOUTH].find(({ id }) => id === school)!;
-        if (path.endsWith("/verification/sign-in")) {
-          api.signIn();
-          return provedAt(where, "casey@cru.edu");
-        }
-        if (path.endsWith("/verification/confirm")) {
-          api.confirm();
-          return provedAt(where, "casey@students.edu");
-        }
-        if (path.endsWith("/verification")) {
-          api.send();
-          return { email, resend_after_seconds: 60 };
-        }
-        if (path.endsWith("/join-requests")) {
-          api.ask();
-          return null;
-        }
-        if (path === "/v1/councils") {
-          api.create();
-          const { name } = init.body as { name: string };
-          return { id: "c-new", name };
-        }
-        return null;
-      }),
-    PATCH: (path: string, init: { body?: unknown }) =>
-      answer(() => {
-        sent.push({ path, body: init.body });
-        api.name();
-        return init.body;
-      }),
-  } as unknown as FrappClient;
 
   let queries = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -211,20 +90,7 @@ describe("useCouncilFlow", () => {
   }
 
   beforeEach(() => {
-    api = {
-      mine: [],
-      domains: { "cru.edu": [CRU] },
-      found: [],
-      councils: [PANHELLENIC],
-      signIn: () => undefined,
-      send: () => undefined,
-      confirm: () => undefined,
-      name: () => undefined,
-      create: () => undefined,
-      ask: () => undefined,
-    };
-    sent = [];
-    funnel = [];
+    ({ api, sent, funnel, client } = fakeCouncilApi());
     active = null;
     vi.clearAllMocks();
     mayLeave.mockImplementation(async () => true);

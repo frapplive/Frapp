@@ -291,7 +291,7 @@ Captured from the app's own components, not from a canvas. Paul had said yes to 
 | [P3HPhoneChapter](app/P3HPhoneChapter.png) | Photos on the chapter's page, phone | picked |
 | [P3HPhonePhotos](app/P3HPhonePhotos.png) · [P3HPhoneAlbum](app/P3HPhoneAlbum.png) | Photos and an album, phone | picked |
 | [P3HCouncil](app/P3HCouncil.png) | A council's Chapters | picked |
-| [P3HStartCouncil](app/P3HStartCouncil.png) | Start a council | picked |
+| [P3HStartCouncil](app/P3HStartCouncil.png) | Start a council | superseded (#8757): a track of the house, in the same drawing as the rest of the screens before the app |
 | [P3HWhatsNew](app/P3HWhatsNew.png) · [P3HPhoneWhatsNew](app/P3HPhoneWhatsNew.png) | What's new | picked |
 | [P3HError](app/P3HError.png) · [P3HNotFound](app/P3HNotFound.png) · [P3HLoading](app/P3HLoading.png) | Error, not found, loading | picked |
 | [P3HPhoneError](app/P3HPhoneError.png) · [P3HPhoneNotFound](app/P3HPhoneNotFound.png) · [P3HPhoneLoading](app/P3HPhoneLoading.png) | The same, phone | picked |
@@ -302,7 +302,7 @@ Captured from the app's own components, not from a canvas. Paul had said yes to 
 | [P3HShellNotices](app/P3HShellNotices.png) | Desktop app and role preview notices | picked |
 | [P3HGetTheApp](app/P3HGetTheApp.png) | Get the app, in a phone's browser | picked |
 
-- Start a council is on the web only (2026-12-11).
+- Start a council is on web and the phone (Paul, 2026-12-23, #8757). It was on the web only.
 - A row on a council's Chapters is the mark and the name, with "Suspended" marked. The school is said once, in the header (2026-12-21).
 - Arrange channels has no line saying that everyone sees the order (2026-12-11).
 

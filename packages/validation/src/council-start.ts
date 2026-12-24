@@ -1,9 +1,4 @@
-/** The words around starting a council, and on its own pages, on web and phone. */
-
-/** The way in, wherever a chapter can be started or joined. */
-export const START_COUNCIL_ENTRY = {
-  action: "Start a council",
-} as const;
+/** The words on a council's own pages, on web and phone. */
 
 /** The officer setup checklist's heading in a council's chat. */
 export const COUNCIL_SETUP_TITLE = "Set up your council";

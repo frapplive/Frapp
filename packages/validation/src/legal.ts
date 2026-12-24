@@ -22,14 +22,6 @@ export const MINIMUM_AGE = 17;
 export const AI_MINIMUM_AGE = 18;
 
 /**
- * The checkbox Start a council shows (the other screens have the Terms line,
- * `START_WORDS.terms`). The owner approved this wording with the Terms of 2026-09
- * (#2261), so change it only with them, and with the Terms; the age moved to
- * 17 with them on 2026-11-19 (#5627).
- */
-export const LEGAL_ACCEPTANCE_LABEL = `I'm ${MINIMUM_AGE} or older and agree to the Terms of Service and Privacy Policy.`;
-
-/**
  * The 403 the API answers with when a caller who hasn't accepted the current
  * Terms tries to join or create a chapter without agreeing (#2302). It
  * throws both; `isTermsRequiredError` in `@repo/hooks` recognises either.

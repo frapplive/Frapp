@@ -25,7 +25,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The search lists three at most, because the next letter finds the rest and a longer list would cover the room.
 - A chapter added by hand is typed one thing at a time, each going up on the wall. Its school is offered from Frapp's own list, so a council there can find it, and what was typed is kept when it isn't on that list.
 - The examples in empty fields are made up, from the TV show Greek (Kappa Tau Gamma, Cyprus-Rhodes University), never a real chapter or school (Paul, 2026-12-19).
-- Start a council is a page of the web app, so on the phone it opens the browser.
+- Start a council is on Find a chapter and behind a chapter's name, on web and the phone ([§ Starting a council](#starting-a-council)).
 - Sign out and Delete account are in the corner menu, here, on Your chapters and on `/welcome`, because an account that isn't in the app yet can't reach Settings ([`data-retention.md` § Where it is offered](data-retention.md#where-it-is-offered)).
 - The chapter picked to start and the search are kept only while the page is, and every sign-out lets them go, because the next account on the device would found that chapter under its own name.
 - `?chapter=` starts the search with that name, through the sign-in too. The website's "Start your chapter" uses it.
