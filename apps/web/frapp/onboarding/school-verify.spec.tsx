@@ -99,7 +99,7 @@ describe("School email step", () => {
     expect(screen.getByText("Rensselaer Polytechnic Institute")).toBeVisible();
   });
 
-  it("a school that can't verify yet says so and stays on the search", async () => {
+  it("a school with no domain on record asks for its email too", async () => {
     render(<SchoolVerify onDone={onDone} />);
     await userEvent.type(
       screen.getByRole("searchbox", { name: "School" }),
@@ -109,9 +109,9 @@ describe("School email step", () => {
       screen.getByRole("button", { name: /Example College/ }),
     );
     expect(
-      screen.getByText("Your school isn't set up for verification yet."),
+      screen.getByRole("textbox", { name: "School email" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "School email" })).toBeNull();
+    expect(screen.getByText("Example College")).toBeVisible();
   });
 
   it("says when nothing matches", async () => {
@@ -299,16 +299,6 @@ describe("the start funnel's school check (#8874)", () => {
     await find();
     funnel.rerender();
     expect(funnel.events()).toEqual([failed("server")]);
-  });
-
-  it("counts a school Frapp can't check yet", async () => {
-    const funnel = funnelled();
-    await find();
-    await userEvent.click(
-      screen.getByRole("button", { name: /Example College/ }),
-    );
-    expect(funnel.events()).toEqual([failed("not_set_up")]);
-    expect(funnel.sent()).not.toContain("Example");
   });
 
   it("counts a code not sent and a code refused, each with its reason", async () => {

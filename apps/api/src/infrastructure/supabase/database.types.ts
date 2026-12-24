@@ -2277,8 +2277,8 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261216054843` (#7767). The schools whose verified domain covers
-       * an address (`school_accepts_email_domain`); suspended schools
+       * `20261224030340` (#8915). The schools an address proves: its closest
+       * verified domain, several when they share it; suspended schools
        * included. Service role only.
        */
       school_ids_for_email: {
