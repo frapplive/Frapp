@@ -525,6 +525,7 @@ export function pickFailed(
   console.warn(
     `gc probe: ${(error instanceof Error ? error.message : name).replaceAll("\n", " | ")}`,
   );
+  (globalThis as { probeLost?: () => void }).probeLost?.();
   return { status: "refused", reason };
 }
 
@@ -1242,38 +1243,6 @@ type PreparedChatPhoto = {
  * bytes it will send. Never throws: a failure is a sentence for its tile.
  */
 async function prepareChatPhoto(
-  photo: PickedChatPhoto,
-): ReturnType<typeof prepareChatPhotoNow> {
-  // TEMPORARY, for one emulator run of #9010: garbage collected a few times.
-  const collect = (globalThis as { gc?: () => void }).gc;
-  const began = Date.now();
-  let times = 0;
-  let spent = 0;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const next = (wait: number) => {
-    timer = setTimeout(() => {
-      const from = Date.now();
-      collect?.();
-      spent += Date.now() - from;
-      times += 1;
-      if (times < 15) next(times < 3 ? 80 : 300);
-    }, wait);
-  };
-  next(40);
-  let status = "threw";
-  try {
-    const made = await prepareChatPhotoNow(photo);
-    status = made.status;
-    return made;
-  } finally {
-    clearTimeout(timer);
-    console.warn(
-      `gc probe: a photo came out ${status} in ${Date.now() - began} ms, garbage collected ${times} times in ${spent} ms (gc is ${typeof collect})`,
-    );
-  }
-}
-
-async function prepareChatPhotoNow(
   photo: PickedChatPhoto,
 ): Promise<
   PreparedChatPhoto | { status: "refused"; reason: string; retryable: boolean }

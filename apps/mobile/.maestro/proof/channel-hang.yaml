@@ -170,6 +170,7 @@ tags:
       - extendedWaitUntil:
           visible: "Add to the message"
           timeout: 15000
+      - assertNotVisible: "Pick lost"
 # The photos mobile-emulator-proof.sh put in the gallery, picked as a member
 # picks them (#8707): the plus, Photo, Android's own photo picker, whose tiles
 # read "Photo taken on <when>". Two at once, because a pick asks for its upload
