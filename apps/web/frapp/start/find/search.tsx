@@ -162,11 +162,7 @@ function Results({
           </div>
         </Skeleton>
       ) : null}
-      <div
-        data-testid="find-results"
-        aria-busy={behind}
-        className={behind ? "fr:opacity-in-flight" : undefined}
-      >
+      <div data-testid="find-results" aria-busy={behind}>
         {rows.map((chapter, index) => (
           <Found
             key={chapter.id}

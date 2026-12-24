@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DUSK, aim } from "./camera";
+import { aim } from "./camera";
 import { HouseScene } from "./scene";
 import type { Parts } from "./scene-parts";
+import { DUSK } from "./stands";
 import {
   FRAPP_HOUSE,
   type HouseCommand,
@@ -279,6 +280,38 @@ it("comes to rest over the words after the walk without a lurch", () => {
     [at, step] = [words(), next];
   }
   expect(words()).toBeCloseTo(470, 0);
+});
+
+it("makes room for the words in the same time on a phone that draws few pictures", () => {
+  const typed = { ...PHONE, bottom: 470 };
+  const after = (pictures: number, gap: number) => {
+    scene.send({ type: "frame", frame: PHONE });
+    scene.send({ type: "view", view: FRAPP_HOUSE });
+    run(120);
+    scene.send({ type: "frame", frame: typed });
+    run(pictures, gap);
+    return words();
+  };
+  const quick = after(20, 15);
+  expect(quick).toBeGreaterThan(PHONE.bottom + 50);
+  expect(Math.abs(after(2, 150) - quick)).toBeLessThan(4);
+  // However late one is, it never goes past where it was going.
+  expect(after(1, 5000)).toBeCloseTo(typed.bottom, 0);
+});
+
+it("takes a chapter's flag down as the words come up, not once they are there", () => {
+  const theirs: HouseView = { ...FRAPP_HOUSE, letters: "KTG", place: "porch" };
+  scene.send({ type: "frame", frame: { ...PHONE, bottom: 250 } });
+  scene.send({ type: "view", view: theirs });
+  run(240);
+  const flies = () => parts().state.flies?.at;
+  expect(flies()).toBe(1);
+  scene.send({ type: "frame", frame: { ...PHONE, bottom: 520 } });
+  run(3);
+  expect(words()).toBeLessThan(400);
+  expect(flies()).toBeLessThan(1);
+  run(240);
+  expect(flies()).toBeCloseTo(0);
 });
 
 /** The heights of the porch: the point of its gable, the top of the code's lights, and its step. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DUSK, aim, inSight } from "./camera";
+import { aim, inSight } from "./camera";
 import { Stage } from "./draw/stage";
 import {
   type Aside,
@@ -15,6 +15,7 @@ import {
   onSideWall,
 } from "./room/place";
 import { CAPITAL, FELT, NAME, fitPennant } from "./room/wall";
+import { DUSK } from "./stands";
 import { SceneState } from "./state";
 import { LIGHTS } from "./street/door-lights";
 import { COLUMNS } from "./street/front";

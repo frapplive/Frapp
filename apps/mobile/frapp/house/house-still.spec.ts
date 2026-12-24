@@ -1,11 +1,13 @@
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import drawn from "../../scripts/house-stills.json";
-import { STILL, stillRise } from "./house-still";
+import { phoneUnit, streetStands } from "@repo/house-scene/stands";
+import { stillPlace } from "./house-still";
+import drawn from "./house-stills.json";
 
-const { stamp, still } = createRequire(import.meta.url)(
+const { stamp } = createRequire(import.meta.url)(
   "../../scripts/house-stills.cjs",
-) as { stamp: () => string; still: typeof STILL };
+) as { stamp: () => string };
+const STILL = drawn.still;
 
 describe("the house's still pictures", () => {
   it("are of the house packages/house-scene draws now", () => {
@@ -13,16 +15,45 @@ describe("the house's still pictures", () => {
       drawn.stamp,
       "The house changed. Draw its stills again, look at them, and commit them: node scripts/house-stills.cjs, in apps/mobile",
     ).toBe(stamp());
-    expect(STILL).toEqual(still);
   });
 
-  it("go up with the words, so none is read on the house itself", () => {
-    const own = { width: STILL.wide, height: STILL.high };
-    expect(stillRise(own, STILL.words)).toBe(0);
-    expect(stillRise(own, 260)).toBe(0);
-    expect(stillRise(own, 520)).toBe(200);
-    // Wider for its height: the picture is bigger, and cut at its top and foot.
-    const small = { width: 375, height: 667 };
-    expect(stillRise(small, 500)).toBeGreaterThan(200);
+  const WINDOWS = [
+    { width: 375, height: 667 },
+    { width: 402, height: 874 },
+    { width: 412, height: 915 },
+    { width: 360, height: 800 },
+  ];
+
+  it("have the house where the drawing will put it, with no gap over it", () => {
+    const { high, top, bottom } = STILL.street;
+    const own = streetStands(phoneUnit(STILL.wide), high, {
+      top,
+      bottom,
+      left: 0,
+    });
+    for (const window of WINDOWS)
+      for (const words of [250, 320]) {
+        const free = { top: 40, bottom: words };
+        const at = stillPlace(window, free, false);
+        const live = streetStands(phoneUnit(window.width), window.height, {
+          ...free,
+          left: 0,
+        });
+        const by = at.width / STILL.wide;
+        expect(at.top + own.top * by).toBeCloseTo(live.top, 0);
+        expect(own.scale * by).toBeCloseTo(live.scale, 5);
+        expect(at.top).toBeLessThanOrEqual(0);
+        expect(at.top + at.height).toBeGreaterThan(window.height - words);
+      }
+  });
+
+  it("have the room's dark where the words start, or over them", () => {
+    const { high, bottom } = STILL.room;
+    for (const window of WINDOWS)
+      for (const words of [250, 320, 520]) {
+        const at = stillPlace(window, { top: 40, bottom: words }, true);
+        const dark = at.top + ((high - bottom) * at.width) / STILL.wide;
+        expect(dark).toBeLessThanOrEqual(window.height - words + 1);
+      }
   });
 });

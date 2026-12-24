@@ -26,8 +26,10 @@ export function ShareStep({ flow }: { flow: FoundFlow }) {
       <Field label={START_WORDS.messageLabel}>
         <TextArea
           value={flow.message}
-          // Its names are all spelled their own way.
+          // Its names are all spelled their own way. An iPhone stops underlining
+          // them for the one, and Android only for the other.
           spellCheck={false}
+          autoCorrect={false}
           onChangeText={flow.typeMessage}
         />
       </Field>

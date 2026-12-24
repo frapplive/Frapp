@@ -119,11 +119,7 @@ export function Schools({
   useSaidAloud(behind ? null : START_WORDS.schoolCount(rows.length));
   return (
     <Card>
-      <View
-        testID="find-schools"
-        accessibilityState={{ busy: behind }}
-        style={behind && styles.behind}
-      >
+      <View testID="find-schools" accessibilityState={{ busy: behind }}>
         {rows.map((school, index) => (
           <View key={school.id} style={index > 0 && styles.ruled}>
             <CardRow
@@ -205,11 +201,7 @@ export function Results({ flow }: { flow: FindFlow }) {
           </View>
         </Skeleton>
       ) : null}
-      <View
-        testID="find-results"
-        accessibilityState={{ busy: behind }}
-        style={behind && styles.behind}
-      >
+      <View testID="find-results" accessibilityState={{ busy: behind }}>
         {rows.map((chapter, index) => (
           <View key={chapter.id} style={index > 0 && styles.ruled}>
             <Found chapter={chapter} onPress={() => flow.pick(chapter)} />
@@ -385,7 +377,6 @@ const styles = StyleSheet.create({
   },
   line: { ...text("label"), color: color.textMuted },
   none: { paddingTop: space[3], paddingHorizontal: space[3.5] },
-  behind: { opacity: opacity.inFlight },
   unanswered: { opacity: opacity.hidden },
   relay: { gap: space[2], padding: space[3.5] },
   link: {

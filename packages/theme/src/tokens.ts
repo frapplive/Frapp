@@ -1272,6 +1272,20 @@ export type LiftLevel = keyof typeof lift;
 export const liftShine = "rgba(255, 255, 255, 0.09)";
 
 /** Stacking order, bottom to top. */
+/**
+ * The dark that goes with the words over the house, on the screens before the
+ * app, while they move. The picture has one of its own, which comes after them.
+ * `over` is how far up over the words it starts, and `into` how far down in them
+ * it is all there, in points; `line` and `words` are how much of the picture it
+ * takes at the words' own line, and under them.
+ */
+export const startShade = {
+  over: 26,
+  into: 10,
+  line: 0.72,
+  words: 0.86,
+} as const;
+
 export const layer = {
   /** Behind everything in the window: the wash. */
   wash: -1,
@@ -1470,6 +1484,12 @@ export const timing = {
    * moved is measured.
    */
   keyboardRests: 450,
+  /**
+   * The screens before the app: how long the dark that goes with the words
+   * (`startShade`) stays once they are still. The house comes after them, later
+   * on a slow phone, and until it is there they would be read on it.
+   */
+  startShadeHolds: 600,
   /**
    * The longest the app waits for the house's door to open onto it, for a
    * member signing back in.

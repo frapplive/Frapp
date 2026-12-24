@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./link": "./src/link.ts",
     "./view": "./src/view.ts",
+    "./stands": "./src/stands.ts",
     "./colours": "./src/draw/colours.ts",
     "./link-picture": "./src/link-picture.ts",
     "./build-page": "./scripts/build-page.cjs",

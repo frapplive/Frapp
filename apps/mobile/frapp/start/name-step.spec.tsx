@@ -302,7 +302,9 @@ describe("who you are", () => {
     draw({ named: { keepOld: { label, offered: true, checked: true, set } } });
     const place = () =>
       tree!.root.findAll(
-        (node) => node.props.importantForAccessibility !== undefined,
+        (node) =>
+          node.props.importantForAccessibility !== undefined &&
+          node.props.testID !== "start-shade",
       );
     const hidden = () =>
       place().some(

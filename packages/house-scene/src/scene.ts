@@ -8,6 +8,7 @@ import { Pace } from "./pace";
 import { picture } from "./picture";
 import { Photos } from "./room/photos";
 import type { Parts } from "./scene-parts";
+import { phoneUnit, WIDE } from "./stands";
 import { type Outside, SceneState } from "./state";
 import type {
   HouseCommand,
@@ -17,8 +18,6 @@ import type {
   HouseView,
 } from "./view";
 
-/** The narrowest free space that is laid out as a computer's. */
-const WIDE = 600;
 /** The narrowest the house is ever drawn for. A window can shrink before the app says what is left free in it. */
 const NARROWEST = 160;
 /** Standing still, the fire and the leaves need no more than 30 pictures a second. */
@@ -199,9 +198,10 @@ export class HouseScene {
     this.last = now;
     this.stale = false;
 
-    const seconds = Math.min(0.05, gap / 1000);
-    if (!stage.reduced) stage.time += seconds;
-    stage.elapsed = stage.reduced || !this.drawn ? 1 : seconds;
+    // What sways picks up where it was after a late picture, and what is on its
+    // way somewhere is as far along as it would have been.
+    if (!stage.reduced) stage.time += Math.min(0.05, gap / 1000);
+    stage.elapsed = stage.reduced || !this.drawn ? 1 : gap / 1000;
     director.advance(now);
     this.settleFrame(stage.elapsed);
     this.settleGlance(stage.elapsed);
@@ -252,6 +252,7 @@ export class HouseScene {
     keep("porch", state.porch === 0, place === "porch");
     keep("words", false, place === "street" || place === "porch");
     state.frame = framing.of(target);
+    state.heading = target;
   }
 
   /** The picture turns after the mouse. */
@@ -325,7 +326,7 @@ export class HouseScene {
     stage.centre = left + stage.half;
     stage.unit =
       free < WIDE
-        ? Math.min(free / 390, 1.15)
+        ? phoneUnit(free)
         : clamp(Math.min(free / 390, stage.height / 462), 1, 2.4);
   }
 
