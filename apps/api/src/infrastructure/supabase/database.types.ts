@@ -948,7 +948,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261223230801` (#8922). Checks a code against the account's open one
+       * `20261224000503` (#8922). Checks a code against the account's open one
        * and stores its address in `users.alumni_email` on a match. Answers
        * `{ ok, reason, email }`.
        */
@@ -2511,7 +2511,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261223230801` (#8922). Counts the ceilings and stores a new code
+       * `20261224000503` (#8922). Counts the ceilings and stores a new code
        * for `users.alumni_email`. Answers
        * `{ ok, reason, id, expires_at, retry_after_seconds }`.
        */
