@@ -21,8 +21,8 @@ export {
   FORBIDDEN_ANALYTICS_PROPERTY_KEYS,
   RESERVED_ANALYTICS_PROPERTY_KEYS_TEXT,
 } from "./analytics";
-// Client-side analytics opt-out. Fourth shared client gate alongside `can`,
-// `isModuleEnabled`, and `subscriptionWriteState`.
+// Client-side analytics opt-out. One of the shared client gates,
+// alongside `can` and `isModuleEnabled`.
 export * from "./analytics-opt-out";
 export * from "./api-error-codes";
 export * from "./app-moved";

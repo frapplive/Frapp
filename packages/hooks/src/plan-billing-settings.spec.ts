@@ -7,16 +7,13 @@ vi.mock("@repo/validation", async (importOriginal) => ({
 }));
 
 import {
-  PLAN_BILLING_WORDS as WORDS,
   billingReturnUrl,
   firstCharge,
-  lapseBanner,
   planAction,
   planLines,
   planMatrixModuleCount,
   planMatrixRows,
   planMatrixTitle,
-  planMeta,
   planName,
   subscriptionStatusLabel,
   subscriptionStatusSymbol,
@@ -40,23 +37,6 @@ describe("Plan and billing's rules", () => {
     expect(subscriptionStatusSymbol("canceled")).toBe("absent");
     expect(subscriptionStatusSymbol("incomplete")).toBe("waiting");
     expect(subscriptionStatusSymbol(null)).toBe("excused");
-  });
-
-  it("banners a lapse only, and never an unresolved status", () => {
-    expect(lapseBanner("past_due")).toBe(WORDS.pastDueBanner);
-    expect(lapseBanner("past_due", true)).toBe(WORDS.freeEndedBanner);
-    expect(lapseBanner("canceled")).toBe(WORDS.canceledBanner);
-    expect(lapseBanner("incomplete")).toBeNull();
-    expect(lapseBanner("active")).toBeNull();
-    expect(lapseBanner(null)).toBeNull();
-  });
-
-  it("dates the lapse after the status", () => {
-    expect(
-      planMeta({ status: "past_due", pastDueSince: "2026-10-01T12:00:00Z" }),
-    ).toMatch(/^Past due · Past due since /);
-    expect(planMeta({ status: "active", pastDueSince: null })).toBe("Active");
-    expect(planMeta({ status: null, pastDueSince: null })).toBe("Unknown");
   });
 
   describe("what a chapter pays, and when (#8877)", () => {
@@ -137,9 +117,9 @@ describe("Plan and billing's rules", () => {
         "canceled, still running",
         ending,
         "Ends October 31, 2027",
-        "Read-only after that",
+        "Chat only after that",
         "Ends October 31, 2027",
-        "Read-only after that",
+        "Chat only after that",
       ],
       [
         "on us",
@@ -160,25 +140,47 @@ describe("Plan and billing's rules", () => {
       },
     );
 
-    it("keeps the last day free, and says it ended once Stripe paused it", () => {
-      const at = (status: "active" | "past_due", day: number, month: number) =>
-        planLines(status, founding, true, new Date(2027, month, day, 23))?.meta;
-      expect(at("active", 31, 7)).toBe("Free until August 31");
-      expect(at("active", 1, 8)).toBe("Free period ended August 31");
-      expect(at("past_due", 1, 8)).toBe("Free period ended August 31");
-    });
-
-    it("says when a past-due plan that was canceled ends", () => {
-      const canceled = { ...monthly, ends_on: "2027-10-31" };
-      expect(planLines("past_due", canceled, true, now)?.name).toBe(
-        "Ends October 31, 2027",
+    it("says what an unpaid chapter owes, and how long everything works", () => {
+      const lines = (terms: PlanTerms) =>
+        planLines(
+          "past_due",
+          { ...terms, works_until: "2027-11-04" },
+          true,
+          now,
+        );
+      const meta = "Everything works until November 4, 2027";
+      expect(lines(monthly)).toEqual({
+        name: "The card didn't go through",
+        meta,
+      });
+      expect(lines({ ...monthly, ends_on: "2027-10-31" })?.name).toBe(
+        "The card didn't go through",
       );
+      expect(lines(founding)).toEqual({
+        name: "Free period ended August 31, 2027",
+        meta,
+      });
     });
 
-    it("says nothing for a lapsed plan, or before the terms are read", () => {
-      expect(planLines("past_due", monthly, true, now)).toBeNull();
-      expect(planLines("canceled", monthly, true, now)).toBeNull();
+    it("says a chat only chapter is, whatever its plan was", () => {
+      const since = { chatOnly: true, since: "2027-10-31" };
+      const said = {
+        name: "Chat only since October 31, 2027",
+        meta: "Everything is saved",
+      };
+      expect(planLines("canceled", monthly, true, now, since)).toEqual(said);
+      expect(planLines("past_due", undefined, false, now, since)).toEqual(said);
+      expect(
+        planLines("incomplete", undefined, true, now, {
+          chatOnly: true,
+          since: null,
+        })?.name,
+      ).toBe("Chat only");
+    });
+
+    it("says nothing before the terms are read", () => {
       expect(planLines("active", undefined, true, now)).toBeNull();
+      expect(planLines("past_due", undefined, true, now)).toBeNull();
     });
 
     it("says when a card added now is charged, and what", () => {
@@ -217,14 +219,19 @@ describe("Plan and billing's rules", () => {
         ],
         ["active", ending, { to: "portal" }, "Keep plan"],
         ["past_due", founding, card, "Add card"],
-        ["past_due", monthly, card, "Update payment method"],
-        ["past_due", undefined, card, "Update payment method"],
-        ["canceled", monthly, checkout, "Restart subscription"],
+        ["past_due", monthly, card, "Fix card"],
+        ["past_due", undefined, card, "Fix card"],
+        ["canceled", monthly, checkout, "Bring it back"],
         ["incomplete", undefined, checkout, "Complete checkout"],
       ];
       for (const [status, terms, to, label] of cases) {
         expect(planAction(status, terms)).toMatchObject({ to, label });
       }
+      // Paused, then chat only: the card is what brings it back.
+      expect(planAction("past_due", founding, true)).toMatchObject({
+        to: card,
+        label: "Bring it back",
+      });
     });
 
     it("offers nothing to a chapter on us, or while it reads", () => {

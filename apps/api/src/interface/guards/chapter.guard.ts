@@ -20,24 +20,24 @@ import {
   getActiveChapterClaim,
   getHeaderValue,
 } from '../types/request-context.types';
-import {
-  SUBSCRIPTION_EXEMPT_KEY,
-  SUBSCRIPTION_FREE_TIER_KEY,
-  SUBSCRIPTION_GRACE_BLOCKED_KEY,
-} from '../decorators/subscription.decorator';
+import { SUBSCRIPTION_FREE_TIER_KEY } from '../decorators/subscription.decorator';
 import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
 import {
   DEFAULT_TENANT_KINDS,
   TENANT_KINDS_KEY,
 } from '../decorators/tenant-kinds.decorator';
-import { isTenantKind, type TenantKind } from '@repo/validation';
-import type { SubscriptionStatus } from '#domain/entities/chapter.entity';
+import {
+  isChatOnly,
+  isTenantKind,
+  SUBSCRIPTION_REFUSALS,
+  type ChapterPlanState,
+  type TenantKind,
+} from '@repo/validation';
 import {
   assertModuleEnabled,
   type EnabledModules,
 } from '../../application/services/module-gate';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
-import { isWithinSubscriptionGrace } from '#domain/constants/subscription-grace';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { lookupUnavailable } from './guard-lookup';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
@@ -68,18 +68,12 @@ import { ServerError } from '#domain/errors/domain-error';
  */
 const LOOKUP_FAILED = 'Could not verify your chapter membership right now';
 
-// A `RegExp` rather than a literal: `subscription-refusal-parity.test.mjs`
-// scans this file and cannot read regex literals.
-const UUID_PATTERN = new RegExp(
-  '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-  'i',
-);
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-type ChapterRow = {
-  subscription_status: SubscriptionStatus;
-  past_due_since: string | null;
+type ChapterRow = ChapterPlanState & {
   enabled_modules: Record<string, boolean> | null;
   /** `chapters.kind` (ADR-27): which routes may serve this tenant. */
   kind: TenantKind;
@@ -175,7 +169,9 @@ function lookupChapter(
     chapterLookups.run(chapterId, () =>
       supabase
         .from('chapters')
-        .select('subscription_status, past_due_since, enabled_modules, kind')
+        .select(
+          'subscription_status, past_due_since, billing_start, first_charge_pending, enabled_modules, kind',
+        )
         .eq('id', chapterId)
         .maybeSingle<ChapterRow>(),
     );
@@ -585,12 +581,7 @@ export class ChapterGuard implements CanActivate {
     request.subscriptionStatus = chapter.subscription_status;
     request.enabledModules = structuredClone(chapter.enabled_modules);
 
-    this.enforceSubscription(
-      context,
-      request.method,
-      chapter.subscription_status,
-      chapter.past_due_since,
-    );
+    this.enforceSubscription(context, request.method, chapter);
 
     // After the subscription check: a lapsed chapter's billing state is the
     // more actionable error, and a module toggle is meaningless while every
@@ -694,81 +685,28 @@ export class ChapterGuard implements CanActivate {
   }
 
   /**
-   * The 3-day grace rule lives in `#domain/constants/subscription-grace` so
-   * the one unguarded write that has to evaluate it (invite redemption,
-   * #1546) reads the same window this guard does.
+   * Chat only (Paul, 2026-12-23): a chapter that isn't paying keeps chat, and
+   * everything else can be read and not changed. `@FreeTier()` marks what it
+   * keeps.
    */
-  private isWithinGrace(pastDueSince: string | null): boolean {
-    return isWithinSubscriptionGrace(pastDueSince, this.currentTime());
-  }
-
   private enforceSubscription(
     context: ExecutionContext,
     method: string,
-    status: SubscriptionStatus,
-    pastDueSince: string | null,
+    chapter: ChapterPlanState,
   ): void {
-    const isExempt = this.reflector.getAllAndOverride<boolean>(
-      SUBSCRIPTION_EXEMPT_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-    if (isExempt) return;
-
     if (READ_METHODS.has(method.toUpperCase())) return;
-
-    if (status === 'canceled') {
-      throw new ForbiddenException({
-        code: 'chapter.subscription.canceled',
-        message: 'Chapter subscription is canceled; this chapter is read-only.',
-      });
+    const { subscription_status: status } = chapter;
+    if (status === 'active' || !isChatOnly(chapter, this.currentTime())) return;
+    if (
+      this.reflector.getAllAndOverride<boolean>(SUBSCRIPTION_FREE_TIER_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ])
+    ) {
+      return;
     }
-
-    if (status === 'active') return;
-
-    const isFreeTier = this.reflector.getAllAndOverride<boolean>(
-      SUBSCRIPTION_FREE_TIER_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-
-    // past_due: grace-aware. Evaluate the window before consulting free-tier so
-    // invite/create stays blocked during grace and ALL writes stop after it.
-    if (status === 'past_due') {
-      if (this.isWithinGrace(pastDueSince)) {
-        const isGraceBlocked = this.reflector.getAllAndOverride<boolean>(
-          SUBSCRIPTION_GRACE_BLOCKED_KEY,
-          [context.getHandler(), context.getClass()],
-        );
-        // @GraceBlocked only carves invite/create out of the free-tier wedge.
-        // On a non-free-tier (paid-ops) route it is meaningless — that route is
-        // already write_locked below — so only emit invite_blocked for a
-        // free-tier route to avoid a misleading code on a misconfigured handler.
-        if (isGraceBlocked && isFreeTier) {
-          throw new ForbiddenException({
-            code: 'chapter.subscription.invite_blocked',
-            message:
-              'Chapter subscription is past due; new invites are blocked until payment is resolved.',
-          });
-        }
-        if (isFreeTier) return;
-      }
-
-      // Paid-ops writes during grace, and every write after grace, are blocked.
-      throw new ForbiddenException({
-        code: 'chapter.subscription.write_locked',
-        message:
-          'Chapter subscription is past due; write actions are blocked until payment is resolved.',
-      });
-    }
-
-    if (isFreeTier) return;
-
-    if (status === 'incomplete') {
-      throw new ForbiddenException({
-        code: 'chapter.subscription.required',
-        message:
-          'Chapter subscription is not active; complete checkout to use this feature.',
-      });
-    }
+    const { code, reason } = SUBSCRIPTION_REFUSALS[status];
+    throw new ForbiddenException({ code, message: reason });
   }
 
   /**

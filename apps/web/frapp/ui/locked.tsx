@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { useFieldControl } from "./field";
@@ -17,6 +17,22 @@ import { S } from "./symbol";
  *
  * The phone's are `apps/mobile/frapp/ui/locked.tsx`.
  */
+
+/**
+ * Why nothing under here can be changed ("Read only" on a chat only
+ * chapter's settings page, #8877), or `null`. Every control that can be
+ * `locked` reads it, so a page that locks whole says so once.
+ */
+const LockedHereContext = createContext<string | null>(null);
+export const LockedHere = LockedHereContext.Provider;
+
+/** The page's lock, or else the control's own. */
+export function useLock(
+  locked?: string | boolean | null,
+): string | boolean | null {
+  const here = useContext(LockedHereContext);
+  return here ?? locked ?? null;
+}
 
 /**
  * The lock alone, after a value or a row's title. A button, so the reason

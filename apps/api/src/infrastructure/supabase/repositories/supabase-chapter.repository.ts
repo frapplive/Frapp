@@ -158,7 +158,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
         this.supabase
           .from('chapters')
           .select(
-            'id, birthday_channel_id, subscription_status, past_due_since',
+            'id, birthday_channel_id',
             withCount ? { count: 'exact' } : undefined,
           )
           .not('birthday_channel_id', 'is', null)
@@ -173,8 +173,6 @@ export class SupabaseChapterRepository implements IChapterRepository {
       chapters.push({
         id: row.id,
         birthday_channel_id: row.birthday_channel_id,
-        subscription_status: row.subscription_status,
-        past_due_since: row.past_due_since,
       });
     }
     return chapters;
@@ -191,6 +189,20 @@ export class SupabaseChapterRepository implements IChapterRepository {
           .in('billing_start', ['founding', 'new'])
           .eq('synthetic', false)
           .not('current_period_end', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: AWAITING_SUBSCRIPTION_PAGE },
+    );
+  }
+
+  async findBilled(): Promise<Chapter[]> {
+    return fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chapters')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .in('billing_start', ['founding', 'new'])
+          .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to),
       { pageSize: AWAITING_SUBSCRIPTION_PAGE },

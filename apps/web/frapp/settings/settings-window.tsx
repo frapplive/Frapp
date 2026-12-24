@@ -25,6 +25,7 @@ import {
   settingNewWebPath,
   settingsMatchCount,
   settingsPageBySlug,
+  settingsPageLocks,
   settingsPagePath,
   settingsPagesToWarm,
   useCurrentChapter,
@@ -40,13 +41,16 @@ import {
   type SettingsPageId,
   type SettingsPageView,
   type SettingsPagesContext,
+  useChatOnly,
 } from "@repo/hooks";
 import { timing } from "@repo/theme/tokens";
-import { SHELL_WORDS } from "@repo/validation";
+import { CHAT_ONLY_HOLD_WORD, SHELL_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { lit } from "../chat/search-pane";
 import { CHAT_PATH, shellPageFor } from "../shell/pages";
+import { LockedHere } from "../ui/locked";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useOpenedOver, useReturnTo } from "../shell/place-address";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
@@ -568,18 +572,25 @@ function OpenPage({
   item?: string;
 }) {
   const Built = BUILT_PAGE_VIEWS[page.id]!;
+  const chatOnly = useChatOnly();
+  const locked = chatOnly && settingsPageLocks(page.id, view);
   return (
-    // Keyed by its list, so a search that lands on the list opens it even
-    // while the page is already showing. Study hours moves between its list
-    // and a person by itself, and keeps the week it was on.
-    <Built
-      key={
-        view === "study-hours" ? view : `${view ?? "page"}:${item ?? ""}`
-      }
-      context={context}
-      view={view}
-      item={item}
-    />
+    <LockedHere value={locked ? CHAT_ONLY_HOLD_WORD : null}>
+      {locked ? (
+        <div className="fr:mb-4">
+          <ReadOnlyRow />
+        </div>
+      ) : null}
+      {/* Keyed by its list, so a search that lands on the list opens it even
+      while the page is already showing. Study hours moves between its list
+      and a person by itself, and keeps the week it was on. */}
+      <Built
+        key={view === "study-hours" ? view : `${view ?? "page"}:${item ?? ""}`}
+        context={context}
+        view={view}
+        item={item}
+      />
+    </LockedHere>
   );
 }
 

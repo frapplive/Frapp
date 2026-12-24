@@ -1,11 +1,19 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { can, isModuleEnabled } from '@repo/validation';
+import {
+  can,
+  isModuleEnabled,
+  NEEDS_YOU_BILLING_KINDS,
+  type NeedsYouBillingKind,
+} from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import { ACTIVITY_ITEM_READ_REPOSITORY } from '#domain/repositories/activity-item-read.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityItemKind } from '#domain/entities/activity-item-read.entity';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import { billingReminder } from '#domain/utils/billing-reminders';
 import { CHAT_MESSAGE_REPOSITORY } from '#domain/repositories/chat.repository.interface';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type {
@@ -62,19 +70,27 @@ export interface NeedsYouAsk {
   created_at: string;
 }
 
+/** What the chapter's plan waits on an officer for (#8877). */
+export interface NeedsYouBilling {
+  kind: NeedsYouBillingKind;
+  on: string;
+}
+
 export interface NeedsYou {
   asks: NeedsYouAsk[];
   council_invites: CouncilInvite[];
   reminders: ActivityReminder[];
   /** The running vote on bids (#7674) while names in it wait on them, else null. */
   bid_vote: RushBidVoteWaiting | null;
+  billing: NeedsYouBilling | null;
 }
 
 /**
  * What waits on the caller in chat (#8301, `spec/behavior/activity.md` § Needs
  * you): the cards they haven't answered, the council invites they can answer
- * for the chapter, the vote on bids they haven't finished and the reminders
- * they set. Their tasks are not here; both apps already hold those.
+ * for the chapter, the vote on bids they haven't finished, what the chapter's
+ * plan needs from its officers and the reminders they set. Their tasks are not
+ * here; both apps already hold those.
  *
  * Its own small read, so the first screen of the app doesn't read the whole
  * Activity page. Which card waits on whom is Activity's own rule
@@ -98,6 +114,8 @@ export class ActivityNeedsYouService {
     private readonly affiliations: IAffiliationRepository,
     private readonly rbac: RbacService,
     private readonly bidVotes: RushBidVoteService,
+    @Inject(CHAPTER_REPOSITORY)
+    private readonly chapters: IChapterRepository,
   ) {}
 
   async getNeedsYou(
@@ -106,7 +124,7 @@ export class ActivityNeedsYouService {
     enabledModules: EnabledModules,
     now: Date,
   ): Promise<NeedsYou> {
-    const [channels, blockedUserIds, cards, member, invites, bidVote] =
+    const [channels, blockedUserIds, cards, member, invites, bidVote, billing] =
       await Promise.all([
         this.chatChannelLists.getChannels(chapterId, userId),
         this.chatBlocks.listBlockedUserIds(chapterId, userId),
@@ -123,6 +141,7 @@ export class ActivityNeedsYouService {
         }),
         this.councilInvites(chapterId, userId),
         this.bidVote(chapterId, userId, enabledModules),
+        this.billing(chapterId, userId, now),
       ]);
     const reads = { channels, blockedUserIds };
     const hidden = snoozesAt(member.snoozes, now.getTime()).active;
@@ -166,6 +185,7 @@ export class ActivityNeedsYouService {
         reads,
       ),
       bid_vote: bidVote,
+      billing,
     };
   }
 
@@ -188,6 +208,40 @@ export class ActivityNeedsYouService {
     return can(SystemPermissions.CHAPTER_CONFIG_MANAGE, permissions)
       ? invites
       : [];
+  }
+
+  /**
+   * From the first reminder until somebody acts. Permissions are read only
+   * while one is due, as for a council's invite.
+   */
+  private async billing(
+    chapterId: string,
+    userId: string,
+    now: Date,
+  ): Promise<NeedsYouBilling | null> {
+    try {
+      const chapter = await this.chapters.findById(chapterId);
+      const reminder = chapter && billingReminder(chapter, now);
+      const kind = NEEDS_YOU_BILLING_KINDS.find(
+        (known) => known === reminder?.kind,
+      );
+      if (!reminder || !kind) return null;
+      const permissions = await this.rbac.getEffectivePermissions(
+        chapterId,
+        userId,
+      );
+      return can(SystemPermissions.BILLING_VIEW, permissions)
+        ? { kind, on: reminder.on }
+        : null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'needs-you-billing',
+        message: `Could not read chapter ${chapterId}'s plan for Needs you`,
+        error,
+      });
+      return null;
+    }
   }
 
   /** Null too when Recruitment is off, and for a council, which runs no votes. */

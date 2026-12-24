@@ -20,6 +20,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { BackworkService } from '../../application/services/backwork.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
@@ -267,6 +268,7 @@ export class BackworkController {
   }
 
   @Delete('drafts/:id')
+  @FreeTier()
   @RequirePermissions(SystemPermissions.BACKWORK_UPLOAD)
   @ApiOperation({ summary: "Delete one of the caller's drafts and its file" })
   async deleteDraft(
@@ -450,6 +452,7 @@ export class BackworkController {
   }
 
   @Delete(':id')
+  @FreeTier()
   @RequirePermissions(SystemPermissions.BACKWORK_ADMIN)
   @ApiOperation({ summary: 'Delete a backwork resource' })
   async delete(

@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   retry: vi.fn(),
   warm: vi.fn(),
   ring: undefined as string | undefined,
+  chatOnly: false,
 }));
 
 // Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
@@ -38,6 +39,7 @@ vi.mock("@repo/hooks", async () => {
     ...report,
     useChapterAccent: () => null,
     useWarmSettingsPages: () => state.warm,
+    useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
     useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
     useSettingsPages: () => {

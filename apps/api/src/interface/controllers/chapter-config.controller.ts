@@ -14,7 +14,6 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -69,7 +68,6 @@ function configSection(body: unknown): string | null {
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_VIEW)
-@FreeTier()
 @Controller('chapters')
 export class ChapterConfigController {
   constructor(private readonly configService: ChapterConfigService) {}

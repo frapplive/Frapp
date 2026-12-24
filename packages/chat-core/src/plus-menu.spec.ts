@@ -294,6 +294,12 @@ describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
     ]);
   });
 
+  it("offers a chat only chapter Poll alone (#8877)", () => {
+    expect(
+      plusCreateForms(["*"], false, true).map((form) => form.command),
+    ).toEqual(["poll"]);
+  });
+
   it("offers Task to a role that can make a task, not to one that can only read them", () => {
     const reader = plusCreateForms(["members:view"], false);
     expect(reader.find((form) => form.command === "task")!.roleAllows).toBe(

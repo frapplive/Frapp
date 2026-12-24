@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { isChatOnly } from '@repo/validation';
 import type {
   AiCallDescriptor,
   AiFeatureFamily,
@@ -25,6 +26,10 @@ import {
   ROLE_REPOSITORY,
   type IRoleRepository,
 } from '#domain/repositories/role.repository.interface';
+import {
+  CHAPTER_REPOSITORY,
+  type IChapterRepository,
+} from '#domain/repositories/chapter.repository.interface';
 import { ChapterAuditLogService } from '../chapter-audit-log.service';
 import { ConflictError, NotAllowedError } from '#domain/errors/domain-error';
 
@@ -134,6 +139,7 @@ export class AiConsentService implements IAiConsentCheck {
     private readonly consents: IAiConsentRepository,
     @Inject(ROLE_REPOSITORY) private readonly roles: IRoleRepository,
     private readonly auditLog: ChapterAuditLogService,
+    @Inject(CHAPTER_REPOSITORY) private readonly chapters: IChapterRepository,
   ) {}
 
   /**
@@ -151,9 +157,10 @@ export class AiConsentService implements IAiConsentCheck {
   }
 
   async check(call: AiCallDescriptor): Promise<AiConsentDecision> {
-    const [settings, consent] = await Promise.all([
+    const [settings, consent, chapter] = await Promise.all([
       this.consents.findChapterSettings(call.chapterId),
       this.consents.findConsent(call.actingUserId, AI_CONSENT_SHEET.version),
+      this.chapters.findById(call.chapterId),
     ]);
     if (!switchOn(settings, AI_FAMILY_SWITCH[call.family])) {
       return { allowed: false, reason: 'chapter_off' };
@@ -165,6 +172,12 @@ export class AiConsentService implements IAiConsentCheck {
     // are not records: their messages are filtered by author
     // (`chatAuthorsWhoSaidYes`), and their question is the Ask family's.
     if (CHAPTER_RECORD_FAMILIES.has(call.family)) return { allowed: true };
+    // Off while the chapter isn't paying (#8877), and asked here because chat,
+    // where a question can be typed, stays open. The index above keeps up, so
+    // it is all there the day the chapter pays.
+    if (chapter && isChatOnly(chapter)) {
+      return { allowed: false, reason: 'chapter_off' };
+    }
     if (consent?.accepted !== true) {
       return { allowed: false, reason: 'member_declined' };
     }

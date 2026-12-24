@@ -77,6 +77,7 @@ const list = (
       council_invites: [],
       reminders: [],
       bid_vote: null,
+      billing: null,
       ...read,
     },
     now,
@@ -237,6 +238,34 @@ describe("needsYouList (#8301)", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("says what the chapter's plan needs, and by when (#8877)", () => {
+    const row = (kind: NonNullable<NeedsYouRead["billing"]>["kind"]) =>
+      list({ billing: { kind, on: "2027-08-31" } }).rows[0];
+    expect(row("free_ending")).toEqual({
+      kind: "billing",
+      key: "billing:free_ending",
+      title: "Frapp's free period ends",
+      detail: "August 31, 2027 · no card added",
+      day: "August 31, 2027",
+    });
+    expect(row("plan_ending")).toMatchObject({
+      title: "Frapp ends",
+      detail: "August 31, 2027 · chat only after that",
+      day: "August 31, 2027",
+    });
+    // These two already happened: a day beside them would read as when.
+    expect(row("free_ended")).toMatchObject({
+      title: "Frapp's free period ended",
+      detail: "No card added · everything works until August 31, 2027",
+      day: null,
+    });
+    expect(row("card_failed")).toMatchObject({
+      title: "The card didn't go through",
+      detail: "Everything works until August 31, 2027",
+      day: null,
+    });
+  });
+
   it("holds reminders to come apart until they are due", () => {
     const read = {
       reminders: [
@@ -291,6 +320,7 @@ function setup(write: ReturnType<typeof vi.fn>) {
     council_invites: [],
     reminders: [reminder("contract")],
     bid_vote: null,
+    billing: null,
   });
   const wrapper = createHookWrapper({
     client: { PUT: write, DELETE: write },

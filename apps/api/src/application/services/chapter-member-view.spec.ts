@@ -79,11 +79,10 @@ describe('toChapterMemberView', () => {
 
   describe('AC #3 — the entitlement mirror cannot be broken silently', () => {
     /*
-     * These two assertions are the whole reason this file exists. The client
-     * subscription gate reads both fields off this payload, and
-     * `isWithinSubscriptionGrace(null)` fails OPEN — so dropping either one
-     * throws nothing, breaks no type, and leaves every client rendering
-     * grace-window affordances while the server hard-locks the same writes.
+     * These two assertions are the whole reason this file exists. Installed
+     * builds work out the subscription gate from both fields, and fail OPEN
+     * on a missing `past_due_since` — so dropping either one throws nothing,
+     * breaks no type, and leaves them offering writes the server refuses.
      * If you are here because one of these failed: you removed a field the
      * client depends on, and the failure is the design working.
      */
@@ -112,6 +111,34 @@ describe('toChapterMemberView', () => {
     });
   });
 
+  describe('chat_only (#8877)', () => {
+    const view = (overrides: Partial<Chapter>) =>
+      toChapterMemberView({ ...fullChapterRow(), ...overrides });
+
+    it('is off while everything works, a declined card included', () => {
+      expect(view({ subscription_status: 'active' })).toMatchObject({
+        chat_only: false,
+        chat_only_since: null,
+      });
+      expect(
+        view({
+          subscription_status: 'past_due',
+          past_due_since: new Date().toISOString(),
+        }),
+      ).toMatchObject({ chat_only: false, chat_only_since: null });
+    });
+
+    it('names the last day everything worked once it is on', () => {
+      expect(
+        view({
+          subscription_status: 'canceled',
+          past_due_since: null,
+          subscription_ends_at: '2027-11-01T04:00:00.000Z',
+        }),
+      ).toMatchObject({ chat_only: true, chat_only_since: '2027-10-31' });
+    });
+  });
+
   describe('AC #4 — a new column is not exposed by default', () => {
     it('drops a column the projection has never heard of', () => {
       // Simulates the next migration adding a private column. The allowlist is
@@ -132,7 +159,7 @@ describe('toChapterMemberView', () => {
       const view = toChapterMemberView(fullChapterRow());
 
       expect(Object.keys(view).sort()).toEqual(
-        [...CHAPTER_MEMBER_VIEW_FIELDS].sort(),
+        [...CHAPTER_MEMBER_VIEW_FIELDS, 'chat_only', 'chat_only_since'].sort(),
       );
     });
   });

@@ -10,6 +10,7 @@ import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { OutgoingGif } from "@repo/chat-core/types";
 import {
   gifToSend,
+  useChatOnly,
   useGifAvailability,
   useMyPermissions,
   useRequestChatUploadUrls,
@@ -374,9 +375,10 @@ export function usePlusCreateContext(): PlusCreateContext {
   const permissions = permissionsRead.data?.permissions as
     readonly string[] | undefined;
   const modules = useChapterModules();
+  const chatOnly = useChatOnly();
   return {
     rows: PLUS_MENU_CREATE_ROWS,
-    forms: plusCreateForms(permissions, permissionsRead.isError),
+    forms: plusCreateForms(permissions, permissionsRead.isError, chatOnly),
     moduleStatus: modules.status,
     isModuleEnabled: modules.isEnabled,
     offline: isOffline,

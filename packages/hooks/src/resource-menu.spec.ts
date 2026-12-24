@@ -111,6 +111,34 @@ describe("fileMenu, as R4Menus draws each one", () => {
       ),
     ).toEqual(["Open", "Download", "Copy link", "Send in chat", "Details"]);
   });
+
+  it("in a chat only chapter, reads and copies, and an officer still deletes (#8877)", () => {
+    const folder = folderRow("Rush", { my_level: "manage", my_can_add: true });
+    const doc = documentRow("Flyer", { folder: "Rush" });
+    const readOnly = {
+      ...MEMBER,
+      manages: true,
+      uploads: true,
+      readOnly: true,
+    };
+    const reads = ["Open", "Download", "Copy link", "Send in chat", "Details"];
+    const menuOf = (viewer: ResourceViewer, level = folder) =>
+      labels(
+        fileMenu(doc, {
+          folder: level,
+          folders: [folder, ELSEWHERE],
+          viewer,
+          starred: false,
+        }),
+      );
+    expect(menuOf(readOnly)).toEqual([...reads, "Delete"]);
+    expect(menuOf({ ...MEMBER, readOnly: true }, folderRow("Rush"))).toEqual(
+      reads,
+    );
+    expect(
+      labels(folderMenu(folder, { starred: false, readOnly: true })),
+    ).toEqual(["Open", "Copy link"]);
+  });
 });
 
 describe("fileMenu, by level (R4Levels)", () => {
@@ -412,17 +440,28 @@ describe("Star and Rename in Google Drive (#7900, as today's Documents has them)
     });
     expect(
       labels(
-        fileMenu(minutes, { folder, folders: [folder], viewer: MEMBER, starred: false }),
+        fileMenu(minutes, {
+          folder,
+          folders: [folder],
+          viewer: MEMBER,
+          starred: false,
+        }),
       ),
     ).toEqual(["Open", "Copy link", "Star"]);
   });
 
   it("offers Rename in Google Drive in Rename's place, at every level, on a file from Drive", () => {
     const driveFolderRow = driveFolder("Drive / Rush");
-    const drive = driveCopy("Bylaws", driveFolderRow.name, "2026-08-01T00:00:00Z");
+    const drive = driveCopy(
+      "Bylaws",
+      driveFolderRow.name,
+      "2026-08-01T00:00:00Z",
+    );
     for (const level of ["view", "edit", "manage"] as const) {
       const at = { ...driveFolderRow, my_level: level };
-      const rows = labels(fileMenu(drive, { folder: at, folders: [at], viewer: MEMBER }));
+      const rows = labels(
+        fileMenu(drive, { folder: at, folders: [at], viewer: MEMBER }),
+      );
       expect(rows).toContain("Rename in Google Drive");
       expect(rows).not.toContain("Rename");
     }

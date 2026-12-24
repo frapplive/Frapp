@@ -277,6 +277,7 @@ export class ActivityController {
   }
 
   @Put('unread-since')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary:
@@ -293,6 +294,7 @@ export class ActivityController {
   }
 
   @Post('reads')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Record that the caller opened these items from Activity',

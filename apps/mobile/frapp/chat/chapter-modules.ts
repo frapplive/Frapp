@@ -4,6 +4,7 @@ import {
   paidWriteHold,
   useChapterModulesRead,
   useCurrentChapter,
+  type PaidWriteHold,
 } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 
@@ -45,6 +46,6 @@ export function usePollsGate(): { gate: PollsGate; retry: () => void } {
  * (`paidWriteHold` in `@repo/hooks`, as on web), with the phone's
  * connection state.
  */
-export function usePaidWriteHold(): { hold: string | null; loading: boolean } {
+export function usePaidWriteHold(): PaidWriteHold {
   return paidWriteHold(useCurrentChapter(), useConnection().isOffline);
 }

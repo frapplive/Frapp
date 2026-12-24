@@ -4,11 +4,16 @@ import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
   status: "active" as string | undefined,
+  chatOnly: false,
   chapterPending: false,
   chapterError: false,
   billing: {
     data: { stripe_customer_id: "cus_1", subscription_id: "sub_1" } as
-      ({ stripe_customer_id?: string | null } & PlanTerms) | undefined,
+      | ({
+          stripe_customer_id?: string | null;
+          contact?: { name: string; role: string } | null;
+        } & PlanTerms)
+      | undefined,
     isPending: false,
     isSuccess: true,
     isError: false,
@@ -44,7 +49,11 @@ vi.mock("@repo/hooks/use-chapters", () => ({
       data:
         state.chapterPending || state.chapterError
           ? undefined
-          : { subscription_status: state.status, past_due_since: null },
+          : {
+              subscription_status: state.status,
+              chat_only: state.chatOnly,
+              chat_only_since: state.chatOnly ? "2020-10-31" : null,
+            },
       isPending: state.chapterPending,
       isError: state.chapterError,
       fetchStatus: state.chapterPending ? "fetching" : "idle",
@@ -97,6 +106,7 @@ describe("the phone's Plan and billing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.status = "active";
+    state.chatOnly = false;
     state.chapterPending = false;
     state.chapterError = false;
     state.billing = {
@@ -196,7 +206,7 @@ describe("the phone's Plan and billing", () => {
       await draw();
       for (const name of controlNames()) expect(name).not.toMatch(PURCHASE);
       expect(said()).not.toMatch(
-        /Manage in Stripe|Complete checkout|Update payment method|Restart subscription/,
+        /Manage in Stripe|Complete checkout|Fix card|Bring it back/,
       );
       act(() => tree?.unmount());
       tree = undefined;
@@ -205,13 +215,17 @@ describe("the phone's Plan and billing", () => {
     expect(state.portal).not.toHaveBeenCalled();
   });
 
-  it("banners a lapse and dates nothing it doesn't know", async () => {
+  it("says a chat only chapter is, since when, and who to ask", async () => {
     state.status = "canceled";
+    state.chatOnly = true;
+    state.billing = {
+      ...state.billing,
+      data: { contact: { name: "Dana Whitlow", role: "Treasurer" } },
+    };
     await draw();
-    expect(said()).toContain(
-      "This chapter's subscription is canceled and the chapter is read-only.",
-    );
-    expect(said()).toContain("No subscription");
+    expect(said()).toContain("Chat only since October 31, 2020");
+    expect(said()).toContain("Everything is saved");
+    expect(said()).toContain("Dana Whitlow · Treasurer");
   });
 
   it("holds the plan's shape while it loads, and offers a retry when it failed", async () => {

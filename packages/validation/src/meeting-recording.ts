@@ -135,7 +135,7 @@ export const MEETING_RECORDING_FAILURE_COPY: Readonly<
   Record<MeetingRecordingFailure, string>
 > = {
   chapter_off:
-    "Meeting notes are turned off for your chapter. The president can turn them on in Chapter settings.",
+    "Meeting notes are off for your chapter. The recording was deleted. You can type your notes instead.",
   consent_required: "Turn on Frapp Intelligence to transcribe the recording.",
   spend_limit:
     "Your chapter has reached its AI limit for now. The recording was deleted. You can type your notes instead.",

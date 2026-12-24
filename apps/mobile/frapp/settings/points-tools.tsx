@@ -115,7 +115,7 @@ export function PointsLedgerRow() {
 
 export function PointsLedgerScreen() {
   const ledger = usePointsLedger();
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const [adjusting, setAdjusting] = useState(false);
   const { words, query } = ledger;
 
@@ -149,7 +149,7 @@ export function PointsLedgerScreen() {
             onChange={(show) => ledger.set({ show })}
           />
         </View>
-        {ledger.canAdjust ? (
+        {ledger.canAdjust && !chatOnly ? (
           <View testID={settingTestId("adjust-points")}>
             <Button
               track="points-tools: adjust"

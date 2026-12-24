@@ -17,6 +17,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChannels: () => ({ data: undefined }),
   useChapterRoster: () => ({ data: [] }),
+  useChatOnly: () => false,
   useMyPermissions: () => ({ data: { permissions: [] }, isError: false }),
 }));
 

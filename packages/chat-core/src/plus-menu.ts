@@ -171,13 +171,17 @@ export function plusMenuForms(
  * The forms the new look's plus offers ({@link PLUS_MENU_CREATE_ROWS}), each
  * with its role check: Poll and Event as {@link plusMenuForms} checks them,
  * and Task by {@link TASK_CREATE_PERMISSIONS}, since its row makes a task
- * rather than linking one.
+ * rather than linking one. A chat only chapter keeps Poll, which is chat's
+ * own; an event and a task aren't (#8877).
  */
 export function plusCreateForms(
   granted: readonly string[] | undefined,
   failed: boolean,
+  chatOnly = false,
 ): PlusMenuForm[] {
-  return PLUS_MENU_CREATE_ROWS.map((command) => {
+  return PLUS_MENU_CREATE_ROWS.filter(
+    (command) => !chatOnly || command === "poll",
+  ).map((command) => {
     const needs =
       command === "task"
         ? TASK_CREATE_PERMISSIONS

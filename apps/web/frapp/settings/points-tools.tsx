@@ -107,7 +107,7 @@ export function PointsLedgerRow({ onOpen }: { onOpen: () => void }) {
 
 export function PointsLedgerView() {
   const ledger = usePointsLedger();
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const [adjusting, setAdjusting] = useState(false);
   const { words, query } = ledger;
 
@@ -158,7 +158,7 @@ export function PointsLedgerView() {
           <S.download aria-hidden="true" className="fr:size-icon-small" />
           {POINTS_LEDGER_WORDS.exportCsv}
         </Button>
-        {ledger.canAdjust ? (
+        {ledger.canAdjust && !chatOnly ? (
           <Button
             {...settingMark("adjust-points")}
             track="Adjust points"

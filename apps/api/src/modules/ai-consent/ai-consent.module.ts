@@ -10,6 +10,8 @@ import {
 import { SupabaseAiConsentRepository } from '../../infrastructure/supabase/repositories/supabase-ai-consent.repository';
 import { SupabaseChapterAuditLogRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-audit-log.repository';
 import { SupabaseRoleRepository } from '../../infrastructure/supabase/repositories/supabase-role.repository';
+import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { AI_CONSENT_REPOSITORY } from '#domain/repositories/ai-consent.repository.interface';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -33,6 +35,7 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
     { provide: AI_CONSENT_REPOSITORY, useClass: SupabaseAiConsentRepository },
     // The president check resolves the chapter's `PRESIDENT` role.
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
+    { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
     // A switch change is audited and mirrored to #chapter-audit.
     ChapterAuditLogService,
     {

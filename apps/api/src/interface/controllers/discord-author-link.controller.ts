@@ -37,11 +37,7 @@ import {
  * officer route that links anyone (spec/behavior/chat/README.md § Imported
  * archive messages).
  *
- * `@FreeTier()`, like the chat it attributes: a member can link or unlink in
- * a chapter whose billing has lapsed for as long as they can still delete the
- * same messages through `ChatController`. Not `@SubscriptionExempt()`, which
- * is kept for billing recovery and member safety; account deletion, which
- * removes the Discord identity outright, is never gated on billing.
+ * `@FreeTier()`, like the chat it attributes.
  *
  * The Discord callback is not here. Both Discord flows share
  * `GET /v1/discord/connect/callback`, the one URI registered in Discord's

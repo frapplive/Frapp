@@ -5,16 +5,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
   formatClockShort,
+  formatDay,
   formatDayHeading,
   parseInstant,
   parseInstantOrBareLocalNoon,
 } from "@repo/formatting";
 import {
+  BILLING_NOTICE_TITLES,
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
   NEEDS_YOU_QUERY_ROOT,
   isDirectChannel,
   type NeedsYouAskKind,
+  type NeedsYouBillingKind,
 } from "@repo/validation";
 import {
   dueTasks,
@@ -35,7 +38,8 @@ import { useViewerUserId } from "./use-user";
  * `spec/behavior/activity.md` § Needs you): the member's own tasks that are
  * due, the cards in chat they haven't answered, the council invites they can
  * answer for the chapter, the running vote on bids while names in it wait on
- * them (#7674), and their reminders. Worked out here once; the phone draws a
+ * them (#7674), what the chapter's plan needs from an officer (#8877), and
+ * their reminders. Worked out here once; the phone draws a
  * row's `detail`, web's narrower one its `day`.
  */
 
@@ -44,6 +48,7 @@ type Ask = components["schemas"]["NeedsYouAskDto"];
 type CouncilInvite = components["schemas"]["NeedsYouCouncilInviteDto"];
 type Reminder = components["schemas"]["ActivityReminderDto"];
 type BidVote = components["schemas"]["NeedsYouBidVoteDto"];
+type Billing = components["schemas"]["NeedsYouBillingDto"];
 
 /** Its root is shared with chat-core, whose card writes re-read it. */
 export const needsYouKeys = createChapterQueryKeys(NEEDS_YOU_QUERY_ROOT);
@@ -100,11 +105,17 @@ export type NeedsYouBidVoteRow = RowWords & {
   kind: "bid-vote";
   voteId: string;
 };
+/**
+ * The chapter's plan, for the officers who look after it. It leaves once one
+ * of them acts: no Hide.
+ */
+export type NeedsYouBillingRow = RowWords & { kind: "billing" };
 export type NeedsYouRow =
   | NeedsYouTaskRow
   | NeedsYouAskRow
   | NeedsYouCouncilRow
   | NeedsYouBidVoteRow
+  | NeedsYouBillingRow
   | NeedsYouReminderRow;
 
 export interface NeedsYouList {
@@ -207,6 +218,33 @@ function bidVoteRow(vote: BidVote, now: Date): Dated<NeedsYouRow> {
   };
 }
 
+/** The phone's line for each, which names no price: it says the date. */
+const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
+  free_ending: (day) => `${day} · no card added`,
+  free_ended: (day) => `No card added · everything works until ${day}`,
+  card_failed: (day) => `Everything works until ${day}`,
+  plan_ending: (day) => `${day} · chat only after that`,
+};
+
+/** "Frapp's free period ends", with the day after it on web. */
+function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
+  const at = parseInstantOrBareLocalNoon(on);
+  const day = formatDay(on, now) ?? on;
+  // The other two happened already, so a day beside the title would read as
+  // the day they did.
+  const ending = kind === "free_ending" || kind === "plan_ending";
+  return {
+    at: at?.getTime() ?? 0,
+    row: {
+      kind: "billing",
+      key: `billing:${kind}`,
+      title: BILLING_NOTICE_TITLES[kind],
+      detail: BILLING_DETAIL[kind](day),
+      day: ending ? day : null,
+    },
+  };
+}
+
 function reminderRow(
   reminder: Reminder,
   now: Date,
@@ -244,8 +282,8 @@ const soonest = (a: Dated<unknown>, b: Dated<unknown>) =>
   a.at === b.at ? 0 : a.at - b.at;
 
 /**
- * The section's rows: tasks, unanswered cards, council invites and due reminders in one list,
- * soonest deadline first and those with none last; reminders still to come
+ * The section's rows: tasks, unanswered cards, council invites, the chapter's
+ * plan and due reminders in one list, soonest deadline first and those with none last; reminders still to come
  * apart. Between reads the clock moves it: a card or a vote that closed
  * leaves, and a reminder that comes due joins the rows.
  */
@@ -270,6 +308,7 @@ export function needsYouList({
     const row = bidVoteRow(read.bid_vote, now);
     if (read.bid_vote.closes_at === null || row.at > at) rows.push(row);
   }
+  if (read?.billing) rows.push(billingRow(read.billing, now));
   const waiting: Dated<NeedsYouReminderRow>[] = [];
   for (const reminder of read?.reminders ?? []) {
     const due = Date.parse(reminder.remind_at) <= at;

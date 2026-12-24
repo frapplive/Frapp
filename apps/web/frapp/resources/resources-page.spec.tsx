@@ -72,6 +72,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   enabledModules: {} as Record<string, boolean>,
   hold: null as string | null,
+  chatOnly: false,
   /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
@@ -98,8 +99,15 @@ vi.mock("../shell/use-shell-access", () => ({
     places: new Set(),
   }),
 }));
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => (state.chatOnly ? "Read only" : null),
+}));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+  usePaidWriteHold: () => ({
+    hold: state.hold,
+    loading: false,
+    chatOnly: state.chatOnly,
+  }),
 }));
 // New minutes and the clean-up list have their own specs
 // (`new-minutes.spec.tsx`, `backwork/backwork-cleanup.spec.tsx`): here,
@@ -121,7 +129,13 @@ vi.mock("./folder-import", () => ({
   ),
 }));
 vi.mock("./backwork/backwork-cleanup", () => ({
-  BackworkCleanupPane: ({ onBack, hold }: { onBack: () => void; hold: string | null }) => (
+  BackworkCleanupPane: ({
+    onBack,
+    hold,
+  }: {
+    onBack: () => void;
+    hold: string | null;
+  }) => (
     <button type="button" onClick={onBack}>
       {`Clean-up pane${hold ? `, held: ${hold}` : ""}`}
     </button>
@@ -145,7 +159,9 @@ const mutation = (mutate: (...args: unknown[]) => void) => ({
 });
 
 vi.mock("@repo/hooks/document-file-upload", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/document-file-upload")>()),
+  ...(await importOriginal<
+    typeof import("@repo/hooks/document-file-upload")
+  >()),
   putDocumentFile: vi.fn(async () => "chapter-1/new.pdf"),
 }));
 
@@ -215,7 +231,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       status: { isPending: false, isError: false },
       available: true,
       connection:
-        (state.drive as { connection?: unknown } | undefined)?.connection ?? null,
+        (state.drive as { connection?: unknown } | undefined)?.connection ??
+        null,
       value: null,
       stateLine: "Synced today",
       disconnecting: false,
@@ -230,7 +247,10 @@ vi.mock("@/lib/providers/network-provider", () => ({
 /** A library like R4Docs': Committees from Drive, a Frapp folder, Minutes. */
 function officerLibrary() {
   const folders = [
-    folderRow("Chapter files", { drive_folder_id: "d-root", who_can_see: ["tier:officers"] }),
+    folderRow("Chapter files", {
+      drive_folder_id: "d-root",
+      who_can_see: ["tier:officers"],
+    }),
     folderRow("Chapter files / Committees", {
       drive_folder_id: "d-committees",
       who_can_see: ["tier:officers"],
@@ -282,7 +302,12 @@ beforeEach(() => {
   state.createFolder.mockReset();
   state.setLevels.mockReset();
   state.accessOptions = undefined;
-  state.drive = { available: true, service_account_email: "files@frapp.test", picker: null, connection: null };
+  state.drive = {
+    available: true,
+    service_account_email: "files@frapp.test",
+    picker: null,
+    connection: null,
+  };
   state.sync.mockReset();
   state.connect.mockReset();
   state.replaceFile.mockReset();
@@ -300,6 +325,7 @@ beforeEach(() => {
   state.permissions = [];
   state.enabledModules = {};
   state.hold = null;
+  state.chatOnly = false;
 });
 
 afterEach(cleanup);
@@ -323,15 +349,23 @@ describe("the top of Documents (R4Docs)", () => {
     expect(
       changed.getByRole("button", { name: "F26 Stewardship Transactions" }),
     ).toBeInTheDocument();
-    expect(changed.getByText("Sheet · Committees / Stewardship")).toBeInTheDocument();
+    expect(
+      changed.getByText("Sheet · Committees / Stewardship"),
+    ).toBeInTheDocument();
     expect(changed.getByText("Yesterday")).toBeInTheDocument();
     const folders = within(section("Folders"));
     // The Drive's wrapper is skipped; its folders are the first level.
     expect(
-      folders.getAllByRole("listitem").map((row) => row.querySelector("button")?.textContent),
+      folders
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector("button")?.textContent),
     ).toEqual(["Committees", "House", "Minutes"]);
-    expect(folders.getByText("1 folder · 1 file · Officers")).toBeInTheDocument();
-    expect(folders.getByText("2 files · Everyone in the chapter")).toBeInTheDocument();
+    expect(
+      folders.getByText("1 folder · 1 file · Officers"),
+    ).toBeInTheDocument();
+    expect(
+      folders.getByText("2 files · Everyone in the chapter"),
+    ).toBeInTheDocument();
     // A folder with a list leads its words with the lock; one open to the
     // whole chapter with the globe (#7891).
     const rowMark = (name: string) =>
@@ -346,14 +380,20 @@ describe("the top of Documents (R4Docs)", () => {
 
   it("says how many documents the field searches", () => {
     render(<ResourcesPage />);
-    expect(screen.getByPlaceholderText("Search 4 documents")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Search 4 documents"),
+    ).toBeInTheDocument();
   });
 
   it("offers Upload to whoever may add a file, and not to a member", () => {
     render(<ResourcesPage />);
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     cleanup();
-    state.data = resources({ ...officerLibrary(), manages: false, uploads: false });
+    state.data = resources({
+      ...officerLibrary(),
+      manages: false,
+      uploads: false,
+    });
     render(<ResourcesPage />);
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
   });
@@ -374,16 +414,24 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     expect(path).toHaveTextContent("Documents/Committees");
     const who = screen.getByText("Officers");
     expect(who.querySelector("[data-audience='limited']")).not.toBeNull();
-    expect(screen.getByPlaceholderText("Search in Committees")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Stewardship" })).toBeInTheDocument();
-    await userEvent.click(within(path).getByRole("button", { name: "Documents" }));
+    expect(
+      screen.getByPlaceholderText("Search in Committees"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Stewardship" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(path).getByRole("button", { name: "Documents" }),
+    );
     expect(state.push).toHaveBeenCalledWith("/documents");
   });
 
   it("opens an old link that names the folder in full", () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    expect(screen.getByRole("button", { name: "Rush budget" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Rush budget" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("October 2025")).toBeInTheDocument();
   });
 
@@ -393,7 +441,9 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     expect(
       screen.getByText("This folder isn't here, or you can't see it"),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Back to Documents" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Documents" }),
+    );
     expect(state.push).toHaveBeenCalledWith("/documents");
   });
 });
@@ -476,19 +526,23 @@ describe("Documents and Backwork (3C12)", () => {
     // Its one header action is its own button, not a menu of one (#7900).
     expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: /Clean up courses, professors and departments/ }),
+      screen.getByRole("button", {
+        name: /Clean up courses, professors and departments/,
+      }),
     );
-    expect(state.push).toHaveBeenCalledWith("/documents?view=backwork&panel=cleanup");
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?view=backwork&panel=cleanup",
+    );
   });
 
   it("draws the clean-up list from `view=backwork&panel=cleanup`, and Back to the view", async () => {
     state.permissions = ["backwork:admin"];
-    state.hold = "Payment past due";
+    state.hold = "Read only";
     state.params = new URLSearchParams("view=backwork&panel=cleanup");
     render(<ResourcesPage />);
     await userEvent.click(
       screen.getByRole("button", {
-        name: "Clean-up pane, held: Payment past due",
+        name: "Clean-up pane, held: Read only",
       }),
     );
     expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
@@ -520,17 +574,26 @@ describe("day one (R4Empty, R4Phones3)", () => {
   it("offers an officer the three ways in, and where minutes go", () => {
     state.data = resources({ folders: [], documents: [] });
     render(<ResourcesPage />);
-    expect(screen.getByRole("heading", { name: "No documents yet" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "No documents yet" }),
+    ).toBeInTheDocument();
     for (const name of ["Connect", "Upload", "New folder"]) {
       expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
     }
     expect(
-      screen.getByText("Minutes written in Frapp are filed here, in a Minutes folder."),
+      screen.getByText(
+        "Minutes written in Frapp are filed here, in a Minutes folder.",
+      ),
     ).toBeInTheDocument();
   });
 
   it("offers a member nothing", () => {
-    state.data = resources({ folders: [], documents: [], manages: false, uploads: false });
+    state.data = resources({
+      folders: [],
+      documents: [],
+      manages: false,
+      uploads: false,
+    });
     render(<ResourcesPage />);
     expect(
       screen.getByText(
@@ -546,7 +609,9 @@ describe("loading and error", () => {
   it("draws the rows' shape while the library loads", () => {
     state.data = { ...resources(officerLibrary()), index: null, loading: true };
     render(<ResourcesPage />);
-    expect(screen.getByRole("status", { name: "Loading Resources" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("status", { name: "Loading Resources" }),
+    ).toBeInTheDocument();
   });
 
   it("says it didn't load, with Try again", async () => {
@@ -559,7 +624,9 @@ describe("loading and error", () => {
       retry,
     };
     render(<ResourcesPage />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Resources didn't load");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Resources didn't load",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalled();
   });
@@ -568,15 +635,23 @@ describe("loading and error", () => {
 describe("search (R4Search)", () => {
   it("lists every match, newest first, each saying where it lives", async () => {
     render(<ResourcesPage />);
-    await userEvent.type(screen.getByPlaceholderText("Search 4 documents"), "budget");
-    expect(await screen.findByRole("heading", { name: "1 document" })).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByPlaceholderText("Search 4 documents"),
+      "budget",
+    );
+    expect(
+      await screen.findByRole("heading", { name: "1 document" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("PDF · House")).toBeInTheDocument();
   });
 
   it("looks only inside the place it was typed in", async () => {
     state.params = new URLSearchParams("folder=folder-2");
     render(<ResourcesPage />);
-    await userEvent.type(screen.getByPlaceholderText("Search in Committees"), "budget");
+    await userEvent.type(
+      screen.getByPlaceholderText("Search in Committees"),
+      "budget",
+    );
     expect(await screen.findByText('Nothing for "budget"')).toBeInTheDocument();
   });
 });
@@ -625,7 +700,9 @@ describe("the one menu (R4Menus)", () => {
     const rows = screen.getAllByRole("button", { name: /^House/ });
     expect(rows).toHaveLength(2);
     fireEvent.contextMenu(rows[0]!);
-    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    const items = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent);
     expect(items).toContain("Unstar");
     expect(items).not.toContain("Star");
   });
@@ -637,7 +714,9 @@ describe("the one menu (R4Menus)", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Delete Rush budget?" });
     expect(state.deleteFile).not.toHaveBeenCalled();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete" }),
+    );
     expect(state.deleteFile).toHaveBeenCalledWith("doc-8", expect.anything());
   });
 
@@ -645,7 +724,9 @@ describe("the one menu (R4Menus)", () => {
     state.params = new URLSearchParams("folder=folder-4");
     render(<ResourcesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Pin for the chapter" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Pin for the chapter" }),
+    );
     expect(state.pin).toHaveBeenCalledWith(
       { target: { kind: "document", id: "doc-8" }, pinned: true },
       expect.anything(),
@@ -690,9 +771,14 @@ describe("the one menu (R4Menus)", () => {
     fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
     );
-    expect(state.deleteFolder).toHaveBeenCalledWith("folder-4", expect.anything());
+    expect(state.deleteFolder).toHaveBeenCalledWith(
+      "folder-4",
+      expect.anything(),
+    );
     expect(state.replace).not.toHaveBeenCalled();
   });
 
@@ -702,10 +788,14 @@ describe("the one menu (R4Menus)", () => {
     );
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Delete",
+      }),
     );
     expect(state.replace).toHaveBeenCalledWith("/documents");
   });
@@ -721,8 +811,12 @@ describe("the one menu (R4Menus)", () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Who can see" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&access=doc-8");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Who can see" }),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?folder=House&access=doc-8",
+    );
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
     const dialog = screen.getByRole("dialog", { name: "Move to folder" });
@@ -739,7 +833,10 @@ describe("the one menu (R4Menus)", () => {
 
   it("shows a refused move in the API's words", async () => {
     state.move.mockImplementation((_body, { onError }) =>
-      onError({ statusCode: 409, message: "This file is a copy from Google Drive." }),
+      onError({
+        statusCode: 409,
+        message: "This file is a copy from Google Drive.",
+      }),
     );
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
@@ -759,11 +856,15 @@ describe("the one menu (R4Menus)", () => {
   it("makes a folder inside one, named under it", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "New folder" }));
     const dialog = screen.getByRole("dialog", { name: "New folder in House" });
     await userEvent.type(within(dialog).getByRole("textbox"), "Flyers");
-    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "New folder" }),
+    );
     expect(state.createFolder).toHaveBeenCalledWith(
       { name: "Flyers", inside_folder_id: expect.any(String) },
       expect.anything(),
@@ -772,16 +873,24 @@ describe("the one menu (R4Menus)", () => {
 
   it("opens an inner folder once made, not its lists (#7891)", async () => {
     state.createFolder.mockImplementation((_body, { onSuccess }) =>
-      onSuccess(folderRow("House / Flyers", { id: "f-flyers", my_level: "manage" })),
+      onSuccess(
+        folderRow("House / Flyers", { id: "f-flyers", my_level: "manage" }),
+      ),
     );
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "New folder" }));
     const dialog = screen.getByRole("dialog", { name: "New folder in House" });
     await userEvent.type(within(dialog).getByRole("textbox"), "Flyers");
-    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=House%20%2F%20Flyers");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "New folder" }),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?folder=House%20%2F%20Flyers",
+    );
   });
 
   it("opens Who can see and edit on a top-level folder its maker manages (#7891)", async () => {
@@ -792,9 +901,16 @@ describe("the one menu (R4Menus)", () => {
     await userEvent.click(screen.getByRole("button", { name: "New folder" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
-    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
-    expect(state.createFolder).toHaveBeenCalledWith({ name: "Rush" }, expect.anything());
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=Rush&access=f-rush");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "New folder" }),
+    );
+    expect(state.createFolder).toHaveBeenCalledWith(
+      { name: "Rush" },
+      expect.anything(),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?folder=Rush&access=f-rush",
+    );
   });
 
   it("waits for the folders' re-read before the new folder's access, never No such folder (#7891)", async () => {
@@ -821,30 +937,47 @@ describe("the one menu (R4Menus)", () => {
     await userEvent.click(screen.getByRole("button", { name: "New folder" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
-    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "New folder" }),
+    );
     expect(state.push).toHaveBeenCalledWith("/documents?folder=Rush");
   });
 
   it("opens Upload here over the folder", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Upload here" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&panel=upload");
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Upload here" }),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?folder=House&panel=upload",
+    );
   });
 
   it("moves several selected files at once", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
     await userEvent.click(screen.getByRole("menuitem", { name: "Select" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select Chapter bylaws" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Select Rush budget" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Select Chapter bylaws" }),
+    );
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Select Rush budget" }),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Move 2 files" }));
     await userEvent.click(
-      within(screen.getByRole("dialog", { name: "Move 2 files" })).getByRole("button", {
-        name: "Top of Documents",
-      }),
+      within(screen.getByRole("dialog", { name: "Move 2 files" })).getByRole(
+        "button",
+        {
+          name: "Top of Documents",
+        },
+      ),
     );
     expect(state.move).toHaveBeenCalledWith(
       { document_ids: ["doc-7", "doc-8"], folder: null },
@@ -859,7 +992,9 @@ describe("Upload (3C6)", () => {
     state.data = resources({ ...library, manages: false, uploads: false });
     state.params = new URLSearchParams("folder=House&panel=upload");
     render(<ResourcesPage />);
-    expect(screen.getByRole("heading", { name: "Upload to House" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Upload to House" }),
+    ).toBeInTheDocument();
   });
 
   it("puts a new version in the file's place", async () => {
@@ -867,11 +1002,16 @@ describe("Upload (3C6)", () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Upload a new version" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Upload a new version" }),
+    );
     const input = document.querySelector(
       "input[type=file][aria-hidden=true]",
     ) as HTMLInputElement;
-    await userEvent.upload(input, new File(["%PDF"], "Budget v2.pdf", { type: "application/pdf" }));
+    await userEvent.upload(
+      input,
+      new File(["%PDF"], "Budget v2.pdf", { type: "application/pdf" }),
+    );
     expect(state.replaceFile).toHaveBeenCalledWith(
       expect.objectContaining({ id: "doc-8", content_type: "application/pdf" }),
     );
@@ -881,8 +1021,12 @@ describe("Upload (3C6)", () => {
     state.data = resources(officerLibrary());
     state.params = new URLSearchParams("folder=House&panel=upload");
     render(<ResourcesPage />);
-    expect(screen.getByRole("heading", { name: "Upload to House" })).toBeInTheDocument();
-    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    expect(
+      screen.getByRole("heading", { name: "Upload to House" }),
+    ).toBeInTheDocument();
+    const input = document.querySelector(
+      "input[type=file]",
+    ) as HTMLInputElement;
     const file = new File(["%PDF"], "Bylaws.pdf", { type: "application/pdf" });
     const svg = new File(["<svg/>"], "Old.svg", { type: "image/svg+xml" });
     // The picker offers only what Documents takes; a file dropped past it
@@ -891,8 +1035,12 @@ describe("Upload (3C6)", () => {
     await userEvent.setup({ applyAccept: false }).upload(input, [file, svg]);
     expect(screen.getByText("Bylaws.pdf")).toBeInTheDocument();
     // The type check refuses before anything is sent, in its own words.
-    expect(screen.getByText(/That file type is not allowed/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Upload 1 file" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/That file type is not allowed/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Upload 1 file" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -911,12 +1059,16 @@ describe("Upload's Type and Import a folder (#7900)", () => {
     render(<ResourcesPage />);
     await userEvent.click(screen.getByRole("button", { name: /^Type/ }));
     await userEvent.click(screen.getByRole("option", { name: "Budget" }));
-    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    const input = document.querySelector(
+      "input[type=file]",
+    ) as HTMLInputElement;
     await userEvent.upload(
       input,
       new File(["%PDF"], "Spring.pdf", { type: "application/pdf" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Upload 1 file" }),
+    );
     expect(state.confirmUpload).toHaveBeenCalledWith(
       expect.objectContaining({ document_type: "Budget", folder: "House" }),
     );
@@ -925,12 +1077,16 @@ describe("Upload's Type and Import a folder (#7900)", () => {
   it("sends no type while No type is picked", async () => {
     state.params = new URLSearchParams("panel=upload");
     render(<ResourcesPage />);
-    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    const input = document.querySelector(
+      "input[type=file]",
+    ) as HTMLInputElement;
     await userEvent.upload(
       input,
       new File(["%PDF"], "Spring.pdf", { type: "application/pdf" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Upload 1 file" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Upload 1 file" }),
+    );
     expect(state.confirmUpload).toHaveBeenCalledWith(
       expect.not.objectContaining({ document_type: expect.anything() }),
     );
@@ -946,8 +1102,12 @@ describe("Upload's Type and Import a folder (#7900)", () => {
   it("opens Import a folder from Upload, over the same folder", async () => {
     state.params = new URLSearchParams("folder=House&panel=upload");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Import a folder" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&panel=import");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Import a folder" }),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?folder=House&panel=import",
+    );
   });
 
   it("opens the import at today's address, and Back returns to the place", async () => {
@@ -958,10 +1118,16 @@ describe("Upload's Type and Import a folder (#7900)", () => {
   });
 
   it("offers no import to one who may only add to a folder they edit", () => {
-    state.data = resources({ ...officerLibrary(), manages: false, uploads: false });
+    state.data = resources({
+      ...officerLibrary(),
+      manages: false,
+      uploads: false,
+    });
     state.params = new URLSearchParams("folder=House&panel=upload");
     render(<ResourcesPage />);
-    expect(screen.queryByRole("button", { name: "Import a folder" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Import a folder" }),
+    ).toBeNull();
     cleanup();
     state.params = new URLSearchParams("folder=House&panel=import");
     render(<ResourcesPage />);
@@ -981,7 +1147,9 @@ describe("New's Upload (3C13)", () => {
   it("opens Upload over the folder the address stands in", () => {
     state.params = new URLSearchParams("folder=House&new=1");
     render(<ResourcesPage />);
-    expect(state.replace).toHaveBeenCalledWith("/documents?folder=House&panel=upload");
+    expect(state.replace).toHaveBeenCalledWith(
+      "/documents?folder=House&panel=upload",
+    );
   });
 
   it("waits for the library before it moves", () => {
@@ -1002,8 +1170,24 @@ describe("Who can see and edit (3C9)", () => {
     const house = library.folders[3]!;
     state.accessOptions = {
       options: [
-        { entry: "tier:officers", kind: "tier", id: "officers", name: "Officers", color: null, tier_id: null, user_ids: [] },
-        { entry: "role:treasurer", kind: "role", id: "treasurer", name: "Treasurer", color: null, tier_id: null, user_ids: [] },
+        {
+          entry: "tier:officers",
+          kind: "tier",
+          id: "officers",
+          name: "Officers",
+          color: null,
+          tier_id: null,
+          user_ids: [],
+        },
+        {
+          entry: "role:treasurer",
+          kind: "role",
+          id: "treasurer",
+          name: "Treasurer",
+          color: null,
+          tier_id: null,
+          user_ids: [],
+        },
       ],
       always: ["tier:officers"],
       kept_tiers: ["tier:officers"],
@@ -1011,7 +1195,9 @@ describe("Who can see and edit (3C9)", () => {
     };
     state.params = new URLSearchParams(`folder=House&access=${house.id}`);
     render(<ResourcesPage />);
-    expect(screen.getByText("Always sees it: at or above your tier")).toBeInTheDocument();
+    expect(
+      screen.getByText("Always sees it: at or above your tier"),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Treasurer/ }));
     await userEvent.click(screen.getByRole("option", { name: /Can edit/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -1032,9 +1218,33 @@ describe("Who can see and edit (3C9)", () => {
     const house = library.folders[3]!;
     state.accessOptions = {
       options: [
-        { entry: "tier:officers", kind: "tier", id: "officers", name: "Officers", color: null, tier_id: null, user_ids: ["u1", "u2"] },
-        { entry: "role:actives", kind: "role", id: "actives", name: "Actives", color: null, tier_id: null, user_ids: ["u1", "u2", "u3", "u4"] },
-        { entry: "role:new", kind: "role", id: "new", name: "New members", color: null, tier_id: null, user_ids: ["u5", "u6"] },
+        {
+          entry: "tier:officers",
+          kind: "tier",
+          id: "officers",
+          name: "Officers",
+          color: null,
+          tier_id: null,
+          user_ids: ["u1", "u2"],
+        },
+        {
+          entry: "role:actives",
+          kind: "role",
+          id: "actives",
+          name: "Actives",
+          color: null,
+          tier_id: null,
+          user_ids: ["u1", "u2", "u3", "u4"],
+        },
+        {
+          entry: "role:new",
+          kind: "role",
+          id: "new",
+          name: "New members",
+          color: null,
+          tier_id: null,
+          user_ids: ["u5", "u6"],
+        },
       ],
       always: ["tier:officers"],
       kept_tiers: ["tier:officers"],
@@ -1048,7 +1258,9 @@ describe("Who can see and edit (3C9)", () => {
     expect(
       screen.getByText("Nobody else: the rows above cover the whole chapter"),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Everyone else/ }),
+    );
     await userEvent.click(screen.getByRole("option", { name: /No access/ }));
     await userEvent.click(screen.getByRole("button", { name: /^New members/ }));
     await userEvent.click(screen.getByRole("option", { name: /No access/ }));
@@ -1060,11 +1272,20 @@ describe("Who can see and edit (3C9)", () => {
     const library = officerLibrary();
     state.data = resources(library);
     const house = library.folders[3]!;
-    state.accessOptions = { options: [], always: [], kept_tiers: [], outranking: [] };
-    state.setLevels.mockImplementation((_body, { onError }) => onError({ statusCode: 409 }));
+    state.accessOptions = {
+      options: [],
+      always: [],
+      kept_tiers: [],
+      outranking: [],
+    };
+    state.setLevels.mockImplementation((_body, { onError }) =>
+      onError({ statusCode: 409 }),
+    );
     state.params = new URLSearchParams(`folder=House&access=${house.id}`);
     const view = render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Everyone else/ }),
+    );
     await userEvent.click(screen.getByRole("option", { name: /No access/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() =>
@@ -1099,7 +1320,12 @@ describe("Who can see and edit (3C9)", () => {
     const library = officerLibrary();
     state.data = resources(library);
     const house = library.folders[3]!;
-    state.accessOptions = { options: [], always: [], kept_tiers: [], outranking: [] };
+    state.accessOptions = {
+      options: [],
+      always: [],
+      kept_tiers: [],
+      outranking: [],
+    };
     state.reread.mockResolvedValue({
       data: library.folders.map((row) =>
         row.id === house.id ? { ...row, can_edit: ["role:treasurer"] } : row,
@@ -1107,7 +1333,9 @@ describe("Who can see and edit (3C9)", () => {
     });
     state.params = new URLSearchParams(`folder=House&access=${house.id}`);
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Everyone else/ }),
+    );
     await userEvent.click(screen.getByRole("option", { name: /No access/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(state.setLevels).not.toHaveBeenCalled();
@@ -1126,14 +1354,32 @@ describe("Who can see and edit (3C9)", () => {
     state.data = resources(library);
     state.accessOptions = {
       options: [
-        { entry: "tier:officers", kind: "tier", id: "officers", name: "Officers", color: null, tier_id: null, user_ids: [] },
-        { entry: "role:treasurer", kind: "role", id: "treasurer", name: "Treasurer", color: null, tier_id: null, user_ids: [] },
+        {
+          entry: "tier:officers",
+          kind: "tier",
+          id: "officers",
+          name: "Officers",
+          color: null,
+          tier_id: null,
+          user_ids: [],
+        },
+        {
+          entry: "role:treasurer",
+          kind: "role",
+          id: "treasurer",
+          name: "Treasurer",
+          color: null,
+          tier_id: null,
+          user_ids: [],
+        },
       ],
       always: ["tier:officers"],
       kept_tiers: ["tier:officers"],
       outranking: [],
     };
-    const budget = library.documents.find((row) => row.title === "Rush budget")!;
+    const budget = library.documents.find(
+      (row) => row.title === "Rush budget",
+    )!;
     state.params = new URLSearchParams(`folder=House&access=${budget.id}`);
     render(<ResourcesPage />);
     await userEvent.click(screen.getByRole("radio", { name: /Only these/ }));
@@ -1162,12 +1408,21 @@ describe("Google Drive (3C11)", () => {
 
   it("shows the Drive symbol to a manager, and Check again now only asks", async () => {
     state.data = resources(officerLibrary());
-    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.drive = {
+      available: true,
+      service_account_email: null,
+      picker: null,
+      connection,
+    };
     state.sync.mockImplementation((_v, { onSuccess }) => onSuccess());
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Drive up to date" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Drive up to date" }),
+    );
     expect(screen.getByText(/494 files · 3 left out/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Check again now" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Check again now" }),
+    );
     expect(state.sync).toHaveBeenCalled();
     // It asks; nothing says the folder synced.
     expect(screen.queryByText(/^Synced /)).toBeNull();
@@ -1185,23 +1440,36 @@ describe("Google Drive (3C11)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Drive folder unreachable" }),
     );
-    expect(screen.queryByRole("button", { name: "Check again now" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Check again now" }),
+    ).toBeNull();
   });
 
   it("sends a Documents officer without Settings to Drive's settings over Resources", async () => {
     state.data = resources(officerLibrary());
-    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.drive = {
+      available: true,
+      service_account_email: null,
+      picker: null,
+      connection,
+    };
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Drive up to date" }));
-    expect(screen.getByRole("link", { name: "Drive settings" })).toHaveAttribute(
-      "href",
-      "/documents?panel=drive",
+    await userEvent.click(
+      screen.getByRole("button", { name: "Drive up to date" }),
     );
+    expect(
+      screen.getByRole("link", { name: "Drive settings" }),
+    ).toHaveAttribute("href", "/documents?panel=drive");
   });
 
   it("draws Drive's settings at ?panel=drive, only for a manager", () => {
     state.data = resources(officerLibrary());
-    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.drive = {
+      available: true,
+      service_account_email: null,
+      picker: null,
+      connection,
+    };
     state.params = new URLSearchParams("panel=drive");
     const view = render(<ResourcesPage />);
     // Disconnect is rare: in the folder's "...", never a loud button (#7900).
@@ -1220,7 +1488,12 @@ describe("Google Drive (3C11)", () => {
 
   it("shows no symbol to a member who doesn't manage documents", () => {
     state.data = resources({ ...officerLibrary(), manages: false });
-    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.drive = {
+      available: true,
+      service_account_email: null,
+      picker: null,
+      connection,
+    };
     render(<ResourcesPage />);
     expect(screen.queryByRole("button", { name: /Google Drive/ })).toBeNull();
   });
@@ -1235,13 +1508,20 @@ describe("Google Drive (3C11)", () => {
       within(dialog).getByRole("textbox"),
       "https://drive.google.com/drive/folders/abc",
     );
-    await userEvent.click(within(dialog).getByRole("button", { name: "Connect" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Connect" }),
+    );
     expect(state.connect).toHaveBeenCalledWith(
       { folderLink: "https://drive.google.com/drive/folders/abc" },
       expect.anything(),
     );
     view.unmount();
-    state.drive = { available: false, service_account_email: null, picker: null, connection: null };
+    state.drive = {
+      available: false,
+      service_account_email: null,
+      picker: null,
+      connection: null,
+    };
     render(<ResourcesPage />);
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
@@ -1263,7 +1543,10 @@ describe("Show all", () => {
   it("shows seven results, then all of them", async () => {
     state.data = resources(changedLatelyLibrary());
     render(<ResourcesPage />);
-    await userEvent.type(screen.getByPlaceholderText("Search 9 documents"), "budget");
+    await userEvent.type(
+      screen.getByPlaceholderText("Search 9 documents"),
+      "budget",
+    );
     const list = () =>
       screen
         .getByRole("heading", { name: "9 documents" })
@@ -1289,30 +1572,54 @@ describe("Minutes as one dated list (R7Find)", () => {
       within(section("Posted"))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Chapter, Sunday, November 29", "Cabinet Meeting, Monday, November 23"]);
-    expect(screen.getByText("6 decisions · 18 action items")).toBeInTheDocument();
-    expect(screen.getByText("3 decisions · 9 action items")).toBeInTheDocument();
+    ).toEqual([
+      "Chapter, Sunday, November 29",
+      "Cabinet Meeting, Monday, November 23",
+    ]);
+    expect(
+      screen.getByText("6 decisions · 18 action items"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("3 decisions · 9 action items"),
+    ).toBeInTheDocument();
     // Its minutes are in the one list; the series folder keeps its row, and
     // its menu, under Series.
-    expect(within(section("Series")).getByRole("button", { name: "Chapter" })).toBeInTheDocument();
+    expect(
+      within(section("Series")).getByRole("button", { name: "Chapter" }),
+    ).toBeInTheDocument();
     // Whatever else is in the folder stays under the list.
-    expect(within(section("Files")).getByRole("button", { name: "Spring minutes.pdf" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+    expect(
+      within(section("Files")).getByRole("button", {
+        name: "Spring minutes.pdf",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Search in Minutes"),
+    ).toBeInTheDocument();
   });
 
   it("shows what the minutes said under a posted or draft row, never under one with none (#5680)", () => {
     render(<ResourcesPage />);
-    expect(within(section("Posted")).getByText("Formal moved to the Saturday")).toBeInTheDocument();
-    const waiting = section("Drafts");
-    expect(within(waiting).getByText("Dues vote waits for the budget")).toBeInTheDocument();
-    // The row's facts come first, then the gist.
-    const posted = within(section("Posted")).getByText("6 decisions · 18 action items");
     expect(
-      posted.compareDocumentPosition(screen.getByText("Formal moved to the Saturday")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      within(section("Posted")).getByText("Formal moved to the Saturday"),
+    ).toBeInTheDocument();
+    const waiting = section("Drafts");
+    expect(
+      within(waiting).getByText("Dues vote waits for the budget"),
+    ).toBeInTheDocument();
+    // The row's facts come first, then the gist.
+    const posted = within(section("Posted")).getByText(
+      "6 decisions · 18 action items",
+    );
+    expect(
+      posted.compareDocumentPosition(
+        screen.getByText("Formal moved to the Saturday"),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     // Cabinet's minutes on the 23rd say nothing in short: no line is drawn.
-    expect(within(section("Posted")).getAllByText(/Formal moved|Dues vote/)).toHaveLength(1);
+    expect(
+      within(section("Posted")).getAllByText(/Formal moved|Dues vote/),
+    ).toHaveLength(1);
   });
 
   it("finds November 29's in two presses: Minutes, then the row, at its meeting", async () => {
@@ -1329,17 +1636,29 @@ describe("Minutes as one dated list (R7Find)", () => {
   });
 
   it("puts drafts and meetings with none under Drafts", async () => {
-    state.startMinutes.mockResolvedValue({ id: "m-new", eventName: "Recruitment Committee", existing: false });
+    state.startMinutes.mockResolvedValue({
+      id: "m-new",
+      eventName: "Recruitment Committee",
+      existing: false,
+    });
     render(<ResourcesPage />);
     const waiting = section("Drafts");
     expect(
-      within(waiting).getByRole("link", { name: "Cabinet Meeting, Monday, November 30" }),
+      within(waiting).getByRole("link", {
+        name: "Cabinet Meeting, Monday, November 30",
+      }),
     ).toHaveAttribute("href", "/events?minutes=m-30");
-    expect(within(waiting).getByText("Tess Vaughn is drafting")).toBeInTheDocument();
     expect(
-      within(waiting).getByRole("link", { name: "Recruitment Committee, Tuesday, December 1" }),
+      within(waiting).getByText("Tess Vaughn is drafting"),
+    ).toBeInTheDocument();
+    expect(
+      within(waiting).getByRole("link", {
+        name: "Recruitment Committee, Tuesday, December 1",
+      }),
     ).toHaveAttribute("href", "/events?event=event-dec-1");
-    await userEvent.click(within(waiting).getByRole("button", { name: "Write minutes" }));
+    await userEvent.click(
+      within(waiting).getByRole("button", { name: "Write minutes" }),
+    );
     expect(state.startMinutes).toHaveBeenCalledWith({
       kind: "event",
       event: { id: "event-dec-1", name: "Recruitment Committee" },
@@ -1360,8 +1679,12 @@ describe("Minutes as one dated list (R7Find)", () => {
     finish({ id: "m-new", eventName: "x", existing: false });
     await screen.findByRole("button", { name: "Write minutes" });
     const { MinutesStartError } = await import("@repo/hooks/start-minutes");
-    state.startMinutes.mockRejectedValueOnce(new MinutesStartError("Already started", true));
-    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    state.startMinutes.mockRejectedValueOnce(
+      new MinutesStartError("Already started", true),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Write minutes" }),
+    );
     expect(state.rereadMinutes).toHaveBeenCalled();
   });
 
@@ -1383,7 +1706,9 @@ describe("Minutes as one dated list (R7Find)", () => {
     });
     render(<ResourcesPage />);
     // Changed lately lists the minutes row; its press goes through the menu.
-    await userEvent.click(screen.getAllByRole("button", { name: "Chapter" })[0]!);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Chapter" })[0]!,
+    );
     expect(state.push).toHaveBeenCalledWith("/events?event=event-m-29");
   });
 
@@ -1392,12 +1717,24 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(screen.queryByRole("radiogroup")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
     await userEvent.click(screen.getByRole("button", { name: /Meetings/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "Exec 2" }));
-    expect(screen.queryByRole("link", { name: "Chapter, Sunday, November 29" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Cabinet Meeting, Monday, November 23" })).toBeInTheDocument();
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Exec 2" }),
+    );
+    expect(
+      screen.queryByRole("link", { name: "Chapter, Sunday, November 29" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("link", {
+        name: "Cabinet Meeting, Monday, November 23",
+      }),
+    ).toBeInTheDocument();
     // The chip says what is on, and its X puts it back.
-    await userEvent.click(screen.getByRole("button", { name: "Remove filter Meetings: Exec" }));
-    expect(screen.getByRole("link", { name: "Chapter, Sunday, November 29" })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove filter Meetings: Exec" }),
+    );
+    expect(
+      screen.getByRole("link", { name: "Chapter, Sunday, November 29" }),
+    ).toBeInTheDocument();
   });
 
   it("searches the titles and the In short line only", async () => {
@@ -1405,8 +1742,14 @@ describe("Minutes as one dated list (R7Find)", () => {
     fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
       target: { value: "formal" },
     });
-    expect(await screen.findByRole("link", { name: "Chapter, Sunday, November 29" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Cabinet Meeting, Monday, November 23" })).toBeNull();
+    expect(
+      await screen.findByRole("link", { name: "Chapter, Sunday, November 29" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", {
+        name: "Cabinet Meeting, Monday, November 23",
+      }),
+    ).toBeNull();
     // The meta line's words are not searched; the folder's files' names are.
     fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
       target: { value: "decisions" },
@@ -1429,8 +1772,13 @@ describe("Minutes as one dated list (R7Find)", () => {
       within(section("Posted"))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Chapter, Sunday, November 29", "Cabinet Meeting, Monday, November 23"]);
-    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+    ).toEqual([
+      "Chapter, Sunday, November 29",
+      "Cabinet Meeting, Monday, November 23",
+    ]);
+    expect(
+      screen.getByPlaceholderText("Search in Minutes"),
+    ).toBeInTheDocument();
     expect(state.replace).not.toHaveBeenCalled();
   });
 
@@ -1446,17 +1794,23 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(field.value).toBe("");
   });
 
-  it("puts New folder and New minutes in the header's \"...\" for an exec who may do both (#7900)", async () => {
+  it('puts New folder and New minutes in the header\'s "..." for an exec who may do both (#7900)', async () => {
     state.permissions = ["meetings:record"];
     state.params = new URLSearchParams();
     state.data = resources(officerLibrary());
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "More for Resources" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Resources" }),
+    );
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
     ).toEqual(["New folder", "New minutes"]);
-    await userEvent.click(screen.getByRole("menuitem", { name: "New minutes" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?type=minutes&new=minutes");
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "New minutes" }),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?type=minutes&new=minutes",
+    );
   });
 
   it("gives a manager who doesn't record minutes New folder as its own button", () => {
@@ -1466,7 +1820,9 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(
       screen.queryByRole("button", { name: "More for Resources" }),
     ).toBeNull();
-    expect(screen.getByRole("button", { name: "New folder" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "New folder" }),
+    ).toBeInTheDocument();
   });
 
   // New minutes (#7713): New's row, today's `/meetings?new=1` and the
@@ -1476,7 +1832,9 @@ describe("Minutes as one dated list (R7Find)", () => {
     state.params = new URLSearchParams("type=minutes&new=minutes");
     render(<ResourcesPage />);
     expect(state.replace).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "New minutes pane" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "New minutes pane" }),
+    );
     expect(state.replace).toHaveBeenCalledWith("/documents?type=minutes");
   });
 
@@ -1484,7 +1842,9 @@ describe("Minutes as one dated list (R7Find)", () => {
     state.params = new URLSearchParams("type=minutes&new=minutes");
     render(<ResourcesPage />);
     expect(screen.queryByText("New minutes pane")).toBeNull();
-    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Search in Minutes"),
+    ).toBeInTheDocument();
     // Never Upload either: the mark names minutes.
     expect(state.replace).not.toHaveBeenCalled();
   });
@@ -1499,7 +1859,9 @@ describe("Minutes as one dated list (R7Find)", () => {
       screen.queryByRole("button", { name: "More for Resources" }),
     ).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /New minutes/ }));
-    expect(state.push).toHaveBeenCalledWith("/documents?type=minutes&new=minutes");
+    expect(state.push).toHaveBeenCalledWith(
+      "/documents?type=minutes&new=minutes",
+    );
   });
 
   it("draws a series folder's address as the list for that series", () => {
@@ -1521,7 +1883,9 @@ describe("Minutes as one dated list (R7Find)", () => {
     state.toWrite = [];
     render(<ResourcesPage />);
     expect(
-      screen.getByText("No minutes yet. Minutes are filed here once they're posted."),
+      screen.getByText(
+        "No minutes yet. Minutes are filed here once they're posted.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
   });

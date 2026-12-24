@@ -13,7 +13,7 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { LockedValue } from "../ui/locked";
+import { LockedValue, useLock } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { Row, type RowSize } from "../ui/row";
 import { S } from "../ui/symbol";
@@ -200,11 +200,12 @@ export function SavedField({
     { value, onSave, check, required },
   );
 
-  if (locked) {
+  const lock = useLock(locked);
+  if (lock) {
     return (
       <Field label={label}>
         <LockedValue
-          why={typeof locked === "string" ? locked : null}
+          why={typeof lock === "string" ? lock : null}
           tone="body"
           className={className}
         >
@@ -303,7 +304,8 @@ export function SavedNumberRow({
     { value, onSave, check, required },
   );
   const errorId = useId();
-  if (locked) {
+  const lock = useLock(locked);
+  if (lock) {
     const words = value.trim()
       ? unit
         ? // "50%", and "7 days".
@@ -318,7 +320,7 @@ export function SavedNumberRow({
         wrap
         meta={meta}
         trailing={
-          <LockedValue why={typeof locked === "string" ? locked : null}>
+          <LockedValue why={typeof lock === "string" ? lock : null}>
             {words}
           </LockedValue>
         }

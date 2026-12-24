@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
+  useChatOnly,
 } from "@repo/hooks";
 import {
   MEMBER_FIELD_CHOICE_MAX_LENGTH,
@@ -31,6 +32,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -96,6 +98,7 @@ function FieldListScreen() {
   const order = useMemberFieldList({ errorToast });
   const remove = useDeleteField(() => undefined);
   const { isOffline } = useConnection();
+  const chatOnly = useChatOnly();
   const read = order.read;
   const saved = read.data ?? [];
   return (
@@ -127,7 +130,7 @@ function FieldListScreen() {
         ) : (
           <Sortable
             label={MEMBER_FIELDS_COPY.pageTitle}
-            movable={!isOffline && order.fields.length > 1}
+            movable={!isOffline && !chatOnly && order.fields.length > 1}
             waiting={order.saving}
             onMove={order.move}
             rows={order.fields.map((field) => ({
@@ -142,23 +145,28 @@ function FieldListScreen() {
               ),
               meta: memberFieldMeta(field),
               // Its one action is a button, not a one-item menu (#7900).
-              trailing: isOffline ? undefined : (
-                <IconButton
-                  track="members-fields: delete field"
-                  size="small"
-                  symbol="delete"
-                  label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
-                  onPress={() => remove.ask(field)}
-                />
-              ),
+              trailing:
+                isOffline || chatOnly ? undefined : (
+                  <IconButton
+                    track="members-fields: delete field"
+                    size="small"
+                    symbol="delete"
+                    label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
+                    onPress={() => remove.ask(field)}
+                  />
+                ),
             }))}
           >
-            <Row
-              size="compact"
-              lead={<Symbol name="plus" size="small" tint={color.textMuted} />}
-              title={MEMBER_FIELDS_COPY.addField}
-              onOpen={() => open(fieldRoute(NEW_FIELD))}
-            />
+            {chatOnly ? null : (
+              <Row
+                size="compact"
+                lead={
+                  <Symbol name="plus" size="small" tint={color.textMuted} />
+                }
+                title={MEMBER_FIELDS_COPY.addField}
+                onOpen={() => open(fieldRoute(NEW_FIELD))}
+              />
+            )}
           </Sortable>
         )}
         <GroupNote>
@@ -211,20 +219,22 @@ function useDeleteField(onDeleted: () => void) {
 
 /** One field's screen: its rows (`FieldEditor`), with Delete in the header. */
 function FieldScreen({ id }: { id: string }) {
+  const chatOnly = useChatOnly();
   const router = useRouter();
   const order = useMemberFieldOrder(() => undefined);
   const remove = useDeleteField(() => router.back());
   const read = order.read;
   const field = read.data?.find((entry) => entry.id === id);
   // Delete is the field's one action: a button, not a one-item menu (#7900).
-  const deleteButton = field ? (
-    <IconButton
-      surface="glass"
-      symbol="delete"
-      label={MEMBER_FIELDS_COPY.deleteField}
-      onPress={() => remove.ask(field)}
-    />
-  ) : undefined;
+  const deleteButton =
+    field && !chatOnly ? (
+      <IconButton
+        surface="glass"
+        symbol="delete"
+        label={MEMBER_FIELDS_COPY.deleteField}
+        onPress={() => remove.ask(field)}
+      />
+    ) : undefined;
   return (
     <Screen
       header={
@@ -266,6 +276,7 @@ function FieldScreen({ id }: { id: string }) {
 function FieldEditor({ field }: { field: ChapterCustomField }) {
   const refuseOffline = useRefuseOffline();
   const { isOffline } = useConnection();
+  const chatOnly = useChatOnly();
   const edit = useMemberFieldEditor(field, {
     errorToast,
     refuseOffline,
@@ -291,14 +302,24 @@ function FieldEditor({ field }: { field: ChapterCustomField }) {
           size="compact"
           title={MEMBER_FIELDS_COPY.visibleTo}
           trailing={
-            <Picker<CustomFieldVisibility>
-              size="small"
-              label={MEMBER_FIELDS_COPY.visibleTo}
-              value={field.visibility}
-              options={MEMBER_FIELD_VISIBILITY_OPTIONS}
-              disabled={isOffline}
-              onChange={edit.setVisibility}
-            />
+            chatOnly ? (
+              <LockedValue>
+                {
+                  MEMBER_FIELD_VISIBILITY_OPTIONS.find(
+                    (option) => option.value === field.visibility,
+                  )?.label
+                }
+              </LockedValue>
+            ) : (
+              <Picker<CustomFieldVisibility>
+                size="small"
+                label={MEMBER_FIELDS_COPY.visibleTo}
+                value={field.visibility}
+                options={MEMBER_FIELD_VISIBILITY_OPTIONS}
+                disabled={isOffline}
+                onChange={edit.setVisibility}
+              />
+            )
           }
         />
         <SwitchRow
@@ -329,7 +350,7 @@ function FieldEditor({ field }: { field: ChapterCustomField }) {
         <OptionsList
           choices={edit.choices}
           keepOne
-          disabled={isOffline}
+          disabled={isOffline || chatOnly}
           onChange={edit.setChoices}
         />
       ) : null}

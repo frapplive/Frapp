@@ -14,11 +14,7 @@ import {
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { readMemberByUserAndChapter } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { readRolesByIds } from '../../infrastructure/supabase/repositories/supabase-role.repository';
-import {
-  SUBSCRIPTION_EXEMPT_KEY,
-  SUBSCRIPTION_FREE_TIER_KEY,
-  SUBSCRIPTION_GRACE_BLOCKED_KEY,
-} from '../decorators/subscription.decorator';
+import { SUBSCRIPTION_FREE_TIER_KEY } from '../decorators/subscription.decorator';
 import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
 import { TENANT_KINDS_KEY } from '../decorators/tenant-kinds.decorator';
 import { moduleRefusalFromServerMessage } from '@repo/validation';
@@ -782,7 +778,7 @@ describe('ChapterGuard', () => {
     // Pin "now" and stage a past_due chapter that lapsed `daysAgo` days ago so
     // grace-window boundaries are deterministic (no real clocks).
     const NOW = Date.parse('2026-06-02T12:00:00.000Z');
-    const withPastDue = (daysAgo: number) => {
+    const withPastDue = (daysAgo: number, chapter = {}) => {
       // `currentTime` is the guard's protected clock seam.
       jest
         .spyOn(guard as unknown as { currentTime(): number }, 'currentTime')
@@ -795,6 +791,7 @@ describe('ChapterGuard', () => {
           past_due_since: new Date(
             NOW - daysAgo * 24 * 60 * 60 * 1000,
           ).toISOString(),
+          ...chapter,
         },
       });
     };
@@ -802,14 +799,8 @@ describe('ChapterGuard', () => {
       jest
         .spyOn(reflector, 'getAllAndOverride')
         .mockImplementation((key) => key === SUBSCRIPTION_FREE_TIER_KEY);
-    const asGraceBlockedFreeTier = () =>
-      jest
-        .spyOn(reflector, 'getAllAndOverride')
-        .mockImplementation(
-          (key) =>
-            key === SUBSCRIPTION_FREE_TIER_KEY ||
-            key === SUBSCRIPTION_GRACE_BLOCKED_KEY,
-        );
+    const write = () =>
+      guard.canActivate(mockExecutionContext(buildRequest({ method: 'POST' })));
 
     it.each<SubscriptionStatus>([
       'active',
@@ -843,180 +834,50 @@ describe('ChapterGuard', () => {
       ).resolves.toBe(true);
     });
 
-    it('blocks writes with code chapter.subscription.canceled when canceled', async () => {
-      withStatus('canceled');
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).rejects.toMatchObject({
-        response: { code: 'chapter.subscription.canceled' },
-      });
+    it.each([
+      ['canceled', 'chapter.subscription.canceled'],
+      ['incomplete', 'chapter.subscription.required'],
+    ] as const)('refuses a write when %s, with %s', async (status, code) => {
+      withStatus(status);
+      await expect(write()).rejects.toMatchObject({ response: { code } });
     });
 
-    it('blocks paid-ops writes with code chapter.subscription.write_locked when past_due', async () => {
-      withStatus('past_due');
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).rejects.toMatchObject({
+    it.each(['canceled', 'incomplete'] as const)(
+      'lets a @FreeTier write through when %s: chat keeps working',
+      async (status) => {
+        withStatus(status);
+        asFreeTier();
+        await expect(write()).resolves.toBe(true);
+      },
+    );
+
+    it('keeps everything working for three days after a declined card', async () => {
+      withPastDue(2.9);
+      await expect(write()).resolves.toBe(true);
+
+      withPastDue(3);
+      await expect(write()).rejects.toMatchObject({
         response: { code: 'chapter.subscription.write_locked' },
       });
+
+      withPastDue(30);
+      asFreeTier();
+      await expect(write()).resolves.toBe(true);
     });
 
-    it('blocks paid-ops writes with code chapter.subscription.required when incomplete', async () => {
-      withStatus('incomplete');
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).rejects.toMatchObject({
-        response: { code: 'chapter.subscription.required' },
+    it('gives a later chapter whose 30 days ended no extra days', async () => {
+      withPastDue(0, { billing_start: 'new', first_charge_pending: true });
+      await expect(write()).rejects.toMatchObject({
+        response: { code: 'chapter.subscription.write_locked' },
       });
+
+      withPastDue(0, { billing_start: 'founding', first_charge_pending: true });
+      await expect(write()).resolves.toBe(true);
     });
 
-    it('allows free-tier writes when past_due', async () => {
+    it('locks nothing while the day it began owing is unknown', async () => {
       withStatus('past_due');
-      jest
-        .spyOn(reflector, 'getAllAndOverride')
-        .mockImplementation((key) => key === SUBSCRIPTION_FREE_TIER_KEY);
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).resolves.toBe(true);
-    });
-
-    it('allows free-tier writes when incomplete', async () => {
-      withStatus('incomplete');
-      jest
-        .spyOn(reflector, 'getAllAndOverride')
-        .mockImplementation((key) => key === SUBSCRIPTION_FREE_TIER_KEY);
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).resolves.toBe(true);
-    });
-
-    it('still blocks free-tier writes when canceled', async () => {
-      withStatus('canceled');
-      jest
-        .spyOn(reflector, 'getAllAndOverride')
-        .mockImplementation((key) => key === SUBSCRIPTION_FREE_TIER_KEY);
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).rejects.toMatchObject({
-        response: { code: 'chapter.subscription.canceled' },
-      });
-    });
-
-    it('allows exempt routes regardless of status', async () => {
-      withStatus('canceled');
-      jest
-        .spyOn(reflector, 'getAllAndOverride')
-        .mockImplementation((key) => key === SUBSCRIPTION_EXEMPT_KEY);
-      const request = buildRequest({ method: 'POST' });
-      await expect(
-        guard.canActivate(mockExecutionContext(request)),
-      ).resolves.toBe(true);
-    });
-
-    describe('past_due grace window (FRA-109)', () => {
-      it('allows free-tier writes during grace (0 days)', async () => {
-        withPastDue(0);
-        asFreeTier();
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).resolves.toBe(true);
-      });
-
-      it('blocks grace-blocked invite writes during grace with invite_blocked', async () => {
-        withPastDue(2);
-        asGraceBlockedFreeTier();
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).rejects.toMatchObject({
-          response: { code: 'chapter.subscription.invite_blocked' },
-        });
-      });
-
-      it('still within grace at exactly 3 days: invite blocked, free-tier allowed', async () => {
-        withPastDue(3);
-        asGraceBlockedFreeTier();
-        await expect(
-          guard.canActivate(
-            mockExecutionContext(buildRequest({ method: 'POST' })),
-          ),
-        ).rejects.toMatchObject({
-          response: { code: 'chapter.subscription.invite_blocked' },
-        });
-
-        withPastDue(3);
-        asFreeTier();
-        await expect(
-          guard.canActivate(
-            mockExecutionContext(buildRequest({ method: 'POST' })),
-          ),
-        ).resolves.toBe(true);
-      });
-
-      it('hard-locks free-tier writes after grace (4 days) with write_locked', async () => {
-        withPastDue(4);
-        asFreeTier();
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).rejects.toMatchObject({
-          response: { code: 'chapter.subscription.write_locked' },
-        });
-      });
-
-      it('blocks paid-ops writes during grace with write_locked', async () => {
-        withPastDue(1);
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).rejects.toMatchObject({
-          response: { code: 'chapter.subscription.write_locked' },
-        });
-      });
-
-      it('treats null past_due_since as within grace (free-tier allowed)', async () => {
-        mockSupabaseChain({
-          appUser: { id: 'user-1' },
-          member: { id: 'member-1', role_ids: ['role-1'] },
-          chapter: { subscription_status: 'past_due', past_due_since: null },
-        });
-        asFreeTier();
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).resolves.toBe(true);
-      });
-
-      it('blocks @GraceBlocked invite when past_due_since is null (treated as within grace)', async () => {
-        mockSupabaseChain({
-          appUser: { id: 'user-1' },
-          member: { id: 'member-1', role_ids: ['role-1'] },
-          chapter: { subscription_status: 'past_due', past_due_since: null },
-        });
-        asGraceBlockedFreeTier();
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).rejects.toMatchObject({
-          response: { code: 'chapter.subscription.invite_blocked' },
-        });
-      });
-
-      it('ignores grace-blocked marker when incomplete (free wedge preserved)', async () => {
-        withStatus('incomplete');
-        asGraceBlockedFreeTier();
-        const request = buildRequest({ method: 'POST' });
-        await expect(
-          guard.canActivate(mockExecutionContext(request)),
-        ).resolves.toBe(true);
-      });
+      await expect(write()).resolves.toBe(true);
     });
   });
 

@@ -13,8 +13,12 @@ import {
   reportPdfDisabled,
   reportPreviewState,
 } from "@repo/hooks/reports-report-model";
-import { reportPreviewHeading, type ReportKindKey } from "@repo/validation";
-import { usePaidWriteHold } from "../chat/chapter-modules";
+import {
+  CHAT_CARD_WORDS,
+  reportPreviewHeading,
+  type ReportKindKey,
+} from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
@@ -37,10 +41,10 @@ const tell = tellAs("reports-report: line");
  * One report inside the window (3F10, #7452): its filters as rows, Generate,
  * then the preview with Export in its heading, acting on what was
  * generated. The rules are `useReportRun`'s (`@repo/hooks/reports-settings`),
- * which the phone's report screen draws too. Generate and the PDF are paid
- * operations and wait on the chapter's subscription and the connection
- * (`usePaidWriteHold`); CSV, Excel and the clipboard copy serialize the
- * preview in memory, so they never do.
+ * which the phone's report screen draws too. Generate and the PDF wait on the
+ * connection; CSV, Excel and the clipboard copy serialize the preview in
+ * memory, so they never do. A report changes nothing, so a chat only chapter
+ * still runs one (#8877).
  */
 export function ReportView({
   kind,
@@ -50,7 +54,7 @@ export function ReportView({
   onBack: () => void;
 }) {
   const report = useReportRun({ kind, tell });
-  const { hold } = usePaidWriteHold();
+  const hold = useNetwork().isOffline ? CHAT_CARD_WORDS.offline : null;
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
       <div>

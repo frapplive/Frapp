@@ -20,6 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { AskFeedbackService } from '../../application/services/ask/observe/ask-feedback.service';
+import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -85,6 +86,7 @@ export class AskFeedbackController {
     );
   }
 
+  @FreeTier()
   @Delete('feedback')
   @HttpCode(204)
   @ApiOperation({

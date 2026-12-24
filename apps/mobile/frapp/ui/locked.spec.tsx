@@ -10,7 +10,7 @@ vi.mock("@/frapp/face-paint", () => ({
 import { LOCKED_WORDS } from "@repo/validation";
 import { SavedField, SavedNumberRow } from "@/frapp/settings/saved-field";
 import { size } from "@/frapp/theme";
-import { LockedValue, LockMark, ViewOnly } from "@/frapp/ui/locked";
+import { LockedHere, LockedValue, LockMark, ViewOnly } from "@/frapp/ui/locked";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Switch } from "@/frapp/ui/switch";
 import { drawnSymbols } from "@/test/symbols";
@@ -90,6 +90,29 @@ describe("a locked value", () => {
     expect(
       pressables(`${LOCKED_WORDS.viewOnly}. Locked for your role`),
     ).toHaveLength(1);
+  });
+});
+
+describe("a page that locks whole (#8877)", () => {
+  it("locks each control on it, and its word wins over the role's", async () => {
+    await draw(
+      <LockedHere value="Read only">
+        <Switch
+          label="Points"
+          checked
+          locked="Locked for your role"
+          onCheckedChange={() => undefined}
+        />
+        <SavedNumberRow
+          title="Goal"
+          value="50"
+          onSave={() => Promise.resolve(true as const)}
+        />
+      </LockedHere>,
+    );
+    expect(tree!.root.findAllByType(NativeSwitch)).toHaveLength(0);
+    expect(texts()).toContain("50");
+    expect(pressables("Read only")).toHaveLength(2);
   });
 });
 

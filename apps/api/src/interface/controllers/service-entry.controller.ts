@@ -18,6 +18,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { ServiceEntryService } from '../../application/services/service-entry.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
@@ -302,6 +303,7 @@ export class ServiceEntryController {
   }
 
   @Delete(':id')
+  @FreeTier()
   @UseGuards(PermissionsGuard)
   @RequireAnyOfPermissions(
     SystemPermissions.SERVICE_LOG,

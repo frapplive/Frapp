@@ -51,10 +51,7 @@ import { RequirePermissions } from '../decorators/permissions.decorator';
 import { ReadsEarly } from '../decorators/reads-early.decorator';
 import { readChannelEarly } from '../../infrastructure/supabase/channel-early-read';
 import { readChannelOpenEarly } from '../../infrastructure/supabase/channel-open-early-read';
-import {
-  FreeTier,
-  SubscriptionExempt,
-} from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
   FeatureEvent,
@@ -935,13 +932,9 @@ export class ChatController {
    * `messageId`s of the single-message chat pushes still in its tray when it
    * comes to the foreground, and takes the answered ones out, so a message
    * deleted while the app was closed doesn't sit in Notification Center.
-   * A POST because the id list can be long; it changes nothing, so it is
-   * `@SubscriptionExempt()`: a locked chapter is read-only, and a POST would
-   * otherwise count as a write there and leave a removed message's text in
-   * every member's tray until the chapter pays.
+   * A POST because the id list can be long; it changes nothing.
    */
   @Post('messages/deleted')
-  @SubscriptionExempt()
   @HttpCode(200)
   @ApiOperation({
     summary:
