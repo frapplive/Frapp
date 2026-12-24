@@ -41,8 +41,7 @@ export const CALENDAR_LINK_COPY = {
   copyFailedTitle: "Copy failed",
   copyFailedLine: "Try again, or add it to a calendar app instead.",
   resetTitle: "Reset your calendar link?",
-  resetLine:
-    "Calendars using your current link will go empty at their next update. Subscribe again with the new link afterwards.",
+  resetLine: "Your current link stops working.",
   resetConfirm: "Reset link",
   resetDone: "Link reset. Subscribe again to keep your calendar.",
   resetFailed: "Couldn't reset your link.",
@@ -52,7 +51,7 @@ export const CALENDAR_LINK_COPY = {
 /** Unlink Discord asks first, on web and the phone alike. */
 export const DISCORD_UNLINK_COPY = {
   title: "Unlink Discord?",
-  line: "Your imported Discord messages go back to showing your Discord name. You can link again any time.",
+  line: "Your imported messages go back to your Discord name.",
   confirm: "Unlink",
 } as const;
 

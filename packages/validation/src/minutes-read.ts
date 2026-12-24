@@ -124,16 +124,14 @@ export const MINUTES_READ_COPY = {
     otherLabel: "What kind of meeting (optional)",
     endBeforeStart: "End after it starts.",
     startRequired: "Pick when it starts.",
-    eventNote:
-      "Name, time and who can read belong to the meeting's event, so changing them here changes the event too.",
+    eventNote: "This changes the event too.",
     /** On the event page, where the event's own Edit is beside it. */
     /** The form's title and its toast when it holds the kind alone. */
     typeTitle: "Minutes type",
     typeSaved: "Type saved",
     typeOnly:
       "The name and time are the event's: change them with the event's Edit.",
-    eventOnly:
-      "You can change the type. The name, time and who can read belong to the event, which only someone who can edit events can change.",
+    eventOnly: "Only someone who can edit events can change the rest.",
     save: "Save",
     saved: "Details saved",
     saveFailed: "Couldn't save the details",

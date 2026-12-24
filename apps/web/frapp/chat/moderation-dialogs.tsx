@@ -18,7 +18,6 @@ import {
   useBlockForm,
   useMuteForm,
   useTimeOutForm,
-  type BlockTarget,
   type ModerationTarget,
   type ModerationToasts,
   type MuteTarget,
@@ -232,7 +231,7 @@ export function BlockDialog({
   onClose,
   onNotAMember,
 }: {
-  target: BlockTarget | null;
+  target: ModerationTarget | null;
   onClose: () => void;
   /**
    * The API answered "not a member" (`isMemberNotFound`), the one sure sign
@@ -245,7 +244,6 @@ export function BlockDialog({
     target,
     onClose,
     onNotAMember,
-    settingsPlace: "from your profile",
     block,
     toasts: BLOCK_TOASTS,
   });

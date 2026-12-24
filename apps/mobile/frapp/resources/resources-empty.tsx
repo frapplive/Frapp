@@ -45,9 +45,11 @@ export function ResourcesEmpty({
         <Text accessibilityRole="header" style={[styles.title, !officer && styles.centredText]}>
           {RESOURCES_WORDS.noDocuments}
         </Text>
-        <Text style={[styles.line, !officer && styles.centredText]}>
-          {officer ? RESOURCES_WORDS.dayOneOfficer : RESOURCES_WORDS.dayOneMember}
-        </Text>
+        {officer ? null : (
+          <Text style={[styles.line, styles.centredText]}>
+            {RESOURCES_WORDS.dayOneMember}
+          </Text>
+        )}
       </View>
       {officer ? (
         <>

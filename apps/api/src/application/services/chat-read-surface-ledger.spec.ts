@@ -785,6 +785,17 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 2,
     entries: [MEMBER_TEXT],
   },
+  // A council's invite, a chapter's request, the reminder and the answer
+  // (#8916): `ask` and `answer`, through `notify` and its `notifyMembers`.
+  'application/services/affiliation/council-link-notice.service.ts': {
+    calls: 3,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: "The council's and the chapter's names, the day it was sent, and the name and office of whoever asked or answered. No member-written text.",
+      },
+    ],
+  },
   'application/services/billing-reminder.service.ts': {
     calls: 1,
     entries: [

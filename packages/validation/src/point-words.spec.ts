@@ -95,9 +95,9 @@ describe("the chapter's word for points (#7551)", () => {
       "Give or take away merits",
     );
     expect(actActionLabel("create_task", MERITS)).toBe("Create a task");
-    expect(
-      actConfirmRefusalLine("ai.suggestion.points.partial", MERITS),
-    ).toMatch(/^Some members got their merits/);
+    expect(actConfirmRefusalLine("ai.suggestion.points.partial", MERITS)).toBe(
+      "Some didn't go through. Confirm again to finish.",
+    );
     expect(actNoteLine({ type: "self_left_out" }, MERITS)).toBe(
       "You can't change your own merits, so you are left out.",
     );

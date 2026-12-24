@@ -96,7 +96,8 @@ function councilRowStanding(row: ChapterCouncilRow, now: Date): string | null {
 
 /**
  * What a council row says under its name: what the council is (its type, and
- * pending approval), then where its link stands. The phone gives each its own
+ * pending approval while there is no link, beside whose day it would read as
+ * the link's), then where its link stands. The phone gives each its own
  * line, since beside a button one line cuts the day off; web joins them
  * (`councilRowMeta`).
  */
@@ -104,19 +105,18 @@ export function councilRowLines(
   row: ChapterCouncilRow,
   now: Date = new Date(),
 ): string[] {
+  const standing = councilRowStanding(row, now);
   const type =
     row.council.council_type &&
     COUNCIL_PROFILES[row.council.council_type].label;
   const about = [
     // Most councils are named for their type, so it isn't said twice.
     type === row.council.name ? null : type,
-    row.council.verified ? null : COUNCIL_HOME_COPY.pending,
+    row.council.verified || standing ? null : COUNCIL_HOME_COPY.pending,
   ]
     .filter(Boolean)
     .join(" · ");
-  return [about, councilRowStanding(row, now)].filter((line): line is string =>
-    Boolean(line),
-  );
+  return [about, standing].filter((line): line is string => Boolean(line));
 }
 
 /** `councilRowLines` on one line. */

@@ -89,7 +89,7 @@ export const ACCESS_WORDS = {
     manage: "Also pins it and changes these lists",
   } satisfies Record<AccessLevel, string>,
   alwaysSees: "Always sees it: at or above your tier",
-  ranksAbove: "Ranks above you, so its level stays",
+  ranksAbove: "Ranks above you",
   coversInside: (count: number) =>
     `Covers the ${count.toLocaleString("en-US")} ${count === 1 ? "folder" : "folders"} inside`,
   saved: "Saved",
@@ -110,11 +110,11 @@ export const ACCESS_WORDS = {
   sameAsFolderLine: "Whoever can see the folder can see the file",
   onlyThese: "Only these",
   onlyTheseLine: "Of those who can see its folder",
-  noOptions: "Your tier can't set who sees a file. You can open it back up.",
+  noOptions: "Your tier can't set who sees a file.",
   /** The footer (#7891): how many can open the folder as the rows stand. */
   peopleCanOpen: (count: number) => `${peopleCount(count)} can open it`,
   /** Under Everyone else when the rows already cover the whole chapter. */
-  everyoneElseNobody: "Nobody else: the rows above cover the whole chapter",
+  everyoneElseNobody: "Nobody else",
 } as const;
 
 function lower(list: readonly string[] | null | undefined): Set<string> {

@@ -81,12 +81,10 @@ export const ASK_STARTER = {
   /** Drawn as the member's own bubble, already sent. */
   question: "What can you do?",
   /** Frapp's answer, for every member who has Ask. */
-  answer:
-    "I answer questions about your chapter from its documents, minutes, events and records, and every answer links to where it came from.",
+  answer: "Ask me anything about your chapter.",
   /** Added for a member Frapp can act for. */
   answer_act:
-    "Tell me what needs doing too, like “make a task for me due Friday”. You'll see exactly what would change, and nothing does until you confirm.",
+    "Or tell me what needs doing, like “make a task for me due Friday”.",
   /** Added for every member who has Ask: how to ask from any conversation. */
-  channel:
-    "You can also ask me from any channel or conversation: type @Frapp, and only you see my answer.",
+  channel: "Type @Frapp in any chat. Only you see my answer.",
 } as const;

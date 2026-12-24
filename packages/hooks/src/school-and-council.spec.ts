@@ -110,6 +110,24 @@ describe("School and council (#7712)", () => {
     expect(lines[1]).toBe("Asked December 23");
   });
 
+  it("doesn't call a council pending beside the day it was asked", () => {
+    const pending = (link: Parameters<typeof council>[1]) => {
+      const row = council("Interfraternity Council", link);
+      return councilRowLines(
+        { ...row, council: { ...row.council, verified: false } },
+        new Date("2026-12-24T12:00:00"),
+      );
+    };
+    expect(pending(null)).toEqual(["Pending approval"]);
+    expect(
+      pending({
+        status: "proposed",
+        proposed_by_side: "chapter",
+        created_at: "2026-12-23T18:00:00",
+      }),
+    ).toEqual(["Asked December 23"]);
+  });
+
   it("leaves the type out for a council named for it", () => {
     expect(
       councilRowMeta(
