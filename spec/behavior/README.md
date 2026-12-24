@@ -16,56 +16,54 @@ One row per topic. No CI check asserts this table is complete — the surviving 
 the targets resolve — so add the row in the same change that adds the topic file. Which tree a behavior rule belongs in at all is settled by
 [`docs/internal/DOCUMENTATION_CONVENTIONS.md` § Where things go](../../docs/internal/DOCUMENTATION_CONVENTIONS.md#where-things-go).
 
-| Topic                                                               | File                                           |
-| ------------------------------------------------------------------- | ---------------------------------------------- |
-| Multi-tenancy invariants                                            | [`multi-tenancy.md`](multi-tenancy.md)         |
-| RBAC, roles, presidency transfer                                    | [`rbac.md`](rbac.md)                           |
-| Backwork (academic library)                                         | [`backwork.md`](backwork.md)                   |
-| Rush / recruitment / intake                                         | [`rush.md`](rush.md)                           |
-| IFC recruitment (approved; being built)                             | [`ifc-recruitment.md`](ifc-recruitment.md)     |
-| Points ledger — security, audit, atomicity                          | [`points.md`](points.md)                       |
-| Chapter billing (Stripe), grace periods, dues                       | [`billing.md`](billing.md)                     |
-| Chat (channels, DMs, messages, slash commands)                      | [`chat/`](chat/README.md)                      |
-| Notifications and chat push                                         | [`notifications.md`](notifications.md)         |
-| Study hours                                                         | [`study-hours.md`](study-hours.md)             |
-| Events, attendance, recurring events, calendar                      | [`events.md`](events.md)                       |
-| Onboarding, invites, signed-in devices                              | [`onboarding.md`](onboarding.md)               |
-| Photos (chapter photo albums)                                       | [`photos.md`](photos.md)                       |
-| Polls and voting                                                    | [`polls.md`](polls.md)                         |
-| Predictions (API only, no screen; parked)                           | [`predictions.md`](predictions.md)             |
-| Member directory and profiles                                       | [`members.md`](members.md)                     |
-| Activity page (what needs you, what you made)                       | [`activity.md`](activity.md)                   |
-| Global search                                                       | [`search.md`](search.md)                       |
-| Observability                                                       | [`observability.md`](observability.md)         |
-| Service hours (philanthropy)                                        | [`service-hours.md`](service-hours.md)         |
-| Tasks                                                               | [`tasks.md`](tasks.md)                         |
-| Frapp links: what a task or event points at                         | [`frapp-links.md`](frapp-links.md)             |
-| Chapter documents                                                   | [`chapter-docs.md`](chapter-docs.md)           |
-| Semester rollover                                                   | [`semester-rollover.md`](semester-rollover.md) |
-| Release rings (beta and stable)                                     | [`release-rings.md`](release-rings.md)         |
-| Reports and export                                                  | [`reports.md`](reports.md)                     |
-| Legal (ToS, Privacy, FERPA)                                         | [`legal.md`](legal.md)                         |
-| Data retention                                                      | [`data-retention.md`](data-retention.md)       |
-| Campus spaces, cross-chapter messages, campus moderation (proposed) | [`campus-spaces.md`](campus-spaces.md)         |
-| Alumni features                                                     | [`alumni.md`](alumni.md)                       |
-| Chapter branding                                                    | [`branding.md`](branding.md)                   |
-| Settings shell, customization, audit                                | [`settings/`](settings/README.md)              |
-| Ops integrations                                                    | [`integrations.md`](integrations.md)           |
-| Suggestions board, shared by every chapter                          | [`suggestions.md`](suggestions.md)             |
-| Meetings (AI-drafted minutes, suggested tasks)                      | [`meetings.md`](meetings.md)                   |
-| Vault (encrypted private storage; parked, not built)                | [`vault.md`](vault.md)                         |
-| AI features (corpus scope, citations, non-goals)                    | [`ai.md`](ai.md)                               |
-| Chapter config endpoints                                            | [`chapter-config.md`](chapter-config.md)       |
-| Council types: IFC, Panhellenic, NPHC, MGC (partly built)           | [`council-types.md`](council-types.md)         |
-| Council events: what each chapter sends, scan check-in              | [`council-events.md`](council-events.md)       |
-| Council officers: who a council can write to                        | [`council-officers.md`](council-officers.md)   |
+| Topic                                                | File                                       |
+| ---------------------------------------------------- | ------------------------------------------ |
+| Multi-tenancy invariants                             | [`multi-tenancy.md`](multi-tenancy.md)     |
+| RBAC, roles, presidency transfer                     | [`rbac.md`](rbac.md)                       |
+| Backwork (academic library)                          | [`backwork.md`](backwork.md)               |
+| Rush / recruitment / intake                          | [`rush.md`](rush.md)                       |
+| IFC recruitment (approved; being built)              | [`ifc-recruitment.md`](ifc-recruitment.md) |
+| Points ledger — security, audit, atomicity           | [`points.md`](points.md)                   |
+| Chapter billing (Stripe), grace periods, dues        | [`billing.md`](billing.md)                 |
+| Chat (channels, DMs, messages, slash commands)       | [`chat/`](chat/README.md)                  |
+| Notifications and chat push                          | [`notifications.md`](notifications.md)     |
+| Study hours                                          | [`study-hours.md`](study-hours.md)         |
+| Events, attendance, recurring events, calendar       | [`events.md`](events.md)                   |
+| Onboarding, invites, signed-in devices               | [`onboarding.md`](onboarding.md)           |
+| Photos (chapter photo albums)                        | [`photos.md`](photos.md)                   |
+| Polls and voting                                     | [`polls.md`](polls.md)                     |
+| Predictions (API only, no screen; parked)            | [`predictions.md`](predictions.md)         |
+| Member directory and profiles                        | [`members.md`](members.md)                 |
+| Activity page (what needs you, what you made)        | [`activity.md`](activity.md)               |
+| Global search                                        | [`search.md`](search.md)                   |
+| Observability                                        | [`observability.md`](observability.md)     |
+| Service hours (philanthropy)                         | [`service-hours.md`](service-hours.md)     |
+| Tasks                                                | [`tasks.md`](tasks.md)                     |
+| Frapp links: what a task or event points at          | [`frapp-links.md`](frapp-links.md)         |
+| Chapter documents                                    | [`chapter-docs.md`](chapter-docs.md)       |
+| Semester rollover                                    | [`semester-rollover.md`](semester-rollover.md) |
+| Release rings (beta and stable)                      | [`release-rings.md`](release-rings.md)     |
+| Reports and export                                   | [`reports.md`](reports.md)                 |
+| Legal (ToS, Privacy, FERPA)                          | [`legal.md`](legal.md)                     |
+| Data retention                                       | [`data-retention.md`](data-retention.md)   |
+| Campus spaces, cross-chapter messages, campus moderation (proposed) | [`campus-spaces.md`](campus-spaces.md) |
+| Alumni features                                      | [`alumni.md`](alumni.md)                   |
+| Chapter branding                                     | [`branding.md`](branding.md)               |
+| Settings shell, customization, audit                 | [`settings/`](settings/README.md)          |
+| Ops integrations                                     | [`integrations.md`](integrations.md)       |
+| Suggestions board, shared by every chapter           | [`suggestions.md`](suggestions.md)         |
+| Meetings (AI-drafted minutes, suggested tasks)       | [`meetings.md`](meetings.md)               |
+| Vault (encrypted private storage; parked, not built) | [`vault.md`](vault.md)                     |
+| AI features (corpus scope, citations, non-goals)     | [`ai.md`](ai.md)                           |
+| Chapter config endpoints                             | [`chapter-config.md`](chapter-config.md)   |
+| Council types: IFC, Panhellenic, NPHC, MGC (partly built) | [`council-types.md`](council-types.md)     |
+| Council events: what each chapter sends, scan check-in | [`council-events.md`](council-events.md)   |
+| Council officers: who a council can write to | [`council-officers.md`](council-officers.md) |
 
 ## Error Handling Standards
-
 - A 500 never shows database details or a stack trace. It carries a `requestId` that finds the full error in the logs.
 
 ## Security Invariants
-
 - Every endpoint needs a sign-in. A new public one is a deliberate addition, and its token, signature or limit is its credential.
 - All data access is scoped by `chapter_id`. No endpoint reaches another chapter's data, except the suggestions board, which every chapter reads without names ([`suggestions.md`](suggestions.md#who-sees-a-name)).
 - The Stripe webhook has no rate limit, because Stripe sends bursts from a few shared addresses and a 429 would drop billing events. Its signature is the control.
@@ -74,7 +72,6 @@ the targets resolve — so add the row in the same change that adds the topic fi
 - Rate limits are not a chapter setting.
 
 ### Per-route rate limits
-
 - Routes a person uses with no account, such as an invite card, have a limit above the default, because a whole pledge class opens the link at once on one campus network. The token stops guessing, not the rate. The waitlist is the exception and is far below it, because each new address is sent an email.
 - Scanning in to a council event is the highest: a few hundred people scan within a minute from one campus network. The code on the screen keeps strangers out, not the rate.
 - Inviting a chapter to a council, and asking to join one, are limited by the hour, because each one emails the other side's officers and can be taken back and sent again.
@@ -84,7 +81,6 @@ the targets resolve — so add the row in the same change that adds the topic fi
 - A route that mints signed upload links gets the stricter limit by hand, since nothing passes it on.
 
 ### Daily limits
-
 - The emailed invite limit is set so a new president can invite a chapter of 150 on the first day and send again to the addresses that bounced.
 - There is no lower limit for a chapter with one member, because a real chapter has one on its first day.
 - Every invite whose email went out counts, revoked or used, because the email was sent.
@@ -92,7 +88,6 @@ the targets resolve — so add the row in the same change that adds the topic fi
 - The database counts and writes in one step, because two requests at once could otherwise both pass.
 
 ### School-email codes
-
 - The three hourly limits give the same sentence and code, so a refusal doesn't say whose limit was reached.
 - A mailbox already verified by another account is refused only after its code matches, so only the person who holds the mailbox learns it is taken.
 - The domain is read after the last `@`, so a quoted address can't show one domain to the check and another to the mail server.

@@ -412,7 +412,7 @@ describe("Chapter profile › School and council", () => {
   });
 
   it("matches the council's jobs to the chapter's roles (#8921)", async () => {
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     const section = screen
       .getByText("Officers your council can email")
       .closest("section") as HTMLElement;
@@ -433,12 +433,12 @@ describe("Chapter profile › School and council", () => {
 
   it("shows a reader the matches as facts, and none outside a council (#8921)", () => {
     state.permissions = READER;
-    const { unmount } = render(<SchoolAndCouncil />);
+    const { unmount } = render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(screen.getByText("Not matched yet")).toBeVisible();
     expect(screen.queryByRole("button", { name: /President/ })).toBeNull();
     unmount();
     state.data = { ...state.data, councils: [] };
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(screen.queryByText("Officers your council can email")).toBeNull();
   });
 });
