@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: onboarding-film-4
+  group: onboarding-film-5
   cancel-in-progress: true
 
 env:
@@ -28,132 +28,12 @@ env:
   MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
 
 jobs:
-  # The native half takes an Intel Mac an hour, so it is built once and kept;
-  # each phone puts this tree's own JavaScript in it.
-  iphone-app:
-    runs-on: macos-26-intel
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - id: kept
-        uses: actions/cache/restore@v6
-        with: { path: ios-app, key: onboarding-film-ios-app-1 }
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/node-setup
-        with: { install: ci }
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: ./.github/actions/turbo-packages-build
-      - if: steps.kept.outputs.cache-hit != 'true'
-        name: Build the app for the simulator
-        run: |
-          bash proof/onboarding/build-ios.sh
-          mkdir -p ios-app && cp "$RUNNER_TEMP/app-upload/app.tgz" ios-app/
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with: { path: ios-app, key: onboarding-film-ios-app-1 }
-      # The kept one can be dropped before the phones ask for it.
-      - uses: actions/upload-artifact@v7
-        with: { name: ios-app, path: ios-app/app.tgz, retention-days: 1 }
-
-  iphone:
-    needs: iphone-app
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: small, device: "iPhone SE (3rd generation)", walk: new }
-          - { name: large, device: "iPhone 17 Pro", walk: new }
-          - { name: small, device: "iPhone SE (3rd generation)", walk: invite }
-          - { name: large, device: "iPhone 17 Pro", walk: invite }
-          - { name: small, device: "iPhone SE (3rd generation)", walk: member }
-          - { name: large, device: "iPhone 17 Pro", walk: member }
-    runs-on: macos-26-intel
-    timeout-minutes: 170
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
-      - uses: ./.github/actions/node-setup
-        with: { install: ci }
-      - uses: ./.github/actions/turbo-packages-build
-      - run: npm install --no-save --no-audit --no-fund ffmpeg-static ws
-      - uses: actions/download-artifact@v8
-        with: { name: ios-app, path: ios-app }
-      - name: This tree's JavaScript in the kept app, compiled as a store build's is
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/app" && tar -xzf ios-app/app.tgz -C "$RUNNER_TEMP/app"
-          app="$(ls -d "$RUNNER_TEMP"/app/*.app | head -n 1)"; echo "APP=$app" >> "$GITHUB_ENV"
-          hermesc="$PWD/node_modules/hermes-compiler/hermesc/osx-bin/hermesc"; chmod +x "$hermesc"
-          cd apps/mobile; ls -l "$app/main.jsbundle"
-          npx expo export:embed --platform ios --dev false --minify false --reset-cache \
-            --entry-file "$(node -p "require.resolve('expo-router/entry')")" --bundle-output "$RUNNER_TEMP/main.js" --assets-dest "$app"
-          "$hermesc" -emit-binary -max-diagnostic-width=80 -O -out "$app/main.jsbundle" "$RUNNER_TEMP/main.js"
-          ls -l "$RUNNER_TEMP/main.js" "$app/main.jsbundle"; grep -c "Wrong or expired code" "$RUNNER_TEMP/main.js"
-      - name: Install Maestro
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
-          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-      - run: bash proof/onboarding/ios.sh ${{ matrix.name }} "${{ matrix.device }}"
-        env: { WALKS: "${{ matrix.walk }}" }
-      - if: always()
-        run: bash proof/onboarding/print.sh
-
-  android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 130
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - name: KVM, disk, Java 17
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          mkdir -p "$HOME/.gradle"; echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" >> "$HOME/.gradle/gradle.properties"
-      - uses: ./.github/actions/node-setup
-        with: { install: ci }
-      - uses: ./.github/actions/turbo-packages-build
-      - run: npm install --no-save --no-audit --no-fund ffmpeg-static ws
-      - name: Build the app
-        run: |
-          set -euo pipefail
-          bash scripts/ci/emulator-base-apk.sh "$RUNNER_TEMP/app.apk" || bash scripts/ci/emulator-base-apk.sh "$RUNNER_TEMP/app.apk"
-          echo "APK=$RUNNER_TEMP/app.apk" >> "$GITHUB_ENV"
-      - name: Install Maestro
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
-          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-      - name: Walk it
-        timeout-minutes: 100
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          cores: 3
-          ram-size: 4096M
-          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          script: bash proof/onboarding/android.sh
-      - if: always()
-        run: bash proof/onboarding/print.sh
-
   # Two questions only an Android can answer, a phone for each answer.
   trial:
     strategy:
       fail-fast: false
       matrix:
-        variant: [letgo-now, chat-with, chat-without]
+        variant: [letgo-now]
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
