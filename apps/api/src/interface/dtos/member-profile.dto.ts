@@ -85,7 +85,10 @@ export class MemberProfileDto {
   @ApiProperty({ type: String, nullable: true })
   current_company: string | null;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'The sign-in email, or for an alumnus the one they gave for after graduation (#8922).',
+  })
   email: string;
 
   @ApiProperty({
