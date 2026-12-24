@@ -66,11 +66,13 @@ import {
   MESSAGE_MENU_WORDS,
   minutesWebHref,
   MUTE_FOR_A_WHILE_LABEL,
+  NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
   moreLabel,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import type { ComposerSent } from "@repo/hooks/use-composer";
 import {
   sharedDocumentCard,
   sharedEventCard,
@@ -377,6 +379,11 @@ vi.mock("./category-access-dialog", () => ({
 }));
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
+  /** What the conversation does once the answer has posted. */
+  posted: null as {
+    clearDraft: () => void;
+    sendNote: (note: string, picks: unknown[]) => void;
+  } | null,
   askPost: null as object | null,
   failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
@@ -471,6 +478,19 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
     useChapterRoster: () => ({ data: page.roster }),
   };
 });
+// What the post wiring is handed, and hands back (#7370).
+vi.mock("@repo/hooks/ask-channel-turns", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-channel-turns")>()),
+  useAskPostInComposer: (
+    input: { setTarget: (target: unknown) => void } & NonNullable<
+      typeof askWire.posted
+    >,
+  ) => {
+    askWire.setTarget = input.setTarget;
+    askWire.posted = input;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
+}));
 vi.mock("@repo/hooks", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -492,11 +512,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       stage: () => undefined,
       cancel: () => undefined,
     }),
-    // What the post wiring is handed, and hands back (#7370).
-    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
-      askWire.setTarget = input.setTarget;
-      return { askPost: askWire.askPost, cancel: askWire.cancel };
-    },
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
     useCategories: () => ({ data: [] }),
@@ -2526,7 +2541,7 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     token: "signed",
   };
 
-  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", () => {
+  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", async () => {
     render(<Conversation channel={CHANNEL} />);
     const composer = page.composer!;
     expect(composer.uploadTo).toBe(CHANNEL.id);
@@ -2539,14 +2554,14 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       id: "00000000-0000-4000-8000-000000000001",
       label: "Officers",
     };
-    act(() =>
+    await act(async () =>
       (
         composer.onSend as (
           text: string,
           files: unknown[],
           picks: unknown[],
           roles: unknown[],
-        ) => void
+        ) => Promise<boolean>
       )("work party pics @Maya Kim @Officers", [photo], [pick], [role]),
     );
     // A person picked from the `@` list goes with the send (#6450 step 3d),
@@ -3992,6 +4007,100 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
   });
 });
 
+describe("what a waiting reply survives (#9020)", () => {
+  const target = () => page.composer!.target as { messageId: string } | null;
+  /** Sends as the composer does, and answers what it was told. */
+  const send = async (words: string) => {
+    let sent!: false | ComposerSent;
+    await act(async () => {
+      sent = await (
+        page.composer!.onSend as (
+          ...args: unknown[]
+        ) => false | Promise<ComposerSent>
+      )(words, [], [], []);
+    });
+    return sent;
+  };
+  const sendGif = () =>
+    act(async () => (page.composer!.onSendGif as (gif: unknown) => void)({}));
+  const refuse = async () => {
+    throw new Error("storage is full");
+  };
+
+  it("gives up an answer still being checked, so it can't take the reply's place", () => {
+    askWire.cancel.mockReset();
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    expect(askWire.cancel).toHaveBeenCalledOnce();
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+  });
+
+  it("goes with its message when that is deleted, and an edit does too", () => {
+    const theirs = message("m1");
+    const own = { ...theirs, sender_id: page.viewer };
+    for (const [row, on] of [
+      ["Reply", theirs],
+      ["Edit", own],
+    ] as const) {
+      page.messages = [on];
+      const { rerender, unmount } = render(<Conversation channel={CHANNEL} />);
+      pickRow(row, on);
+      expect(target()).toMatchObject({ messageId: "m1" });
+      page.messages = [{ ...on, is_deleted: true }];
+      rerender(<Conversation channel={{ ...CHANNEL }} />);
+      expect(target()).toBeNull();
+      unmount();
+    }
+  });
+
+  it("goes with the send, and comes back when it couldn't be queued", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.send.mockImplementationOnce(refuse);
+    const refused = await send("on it");
+    expect(page.send).toHaveBeenLastCalledWith(
+      "on it",
+      expect.objectContaining({ replyToId: "m1" }),
+    );
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    // The composer brings it back, with the words or not at all.
+    expect(target()).toBeNull();
+    act(() => refused && !refused.queued && refused.giveBack());
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    expect(await send("on it")).toEqual({ queued: true });
+    expect(page.send).toHaveBeenLastCalledWith(
+      "on it",
+      expect.objectContaining({ replyToId: "m1" }),
+    );
+    expect(target()).toBeNull();
+  });
+
+  it("stays, with the words, while it isn't known who is sending", async () => {
+    const viewer = page.viewer;
+    const { rerender } = render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.viewer = null;
+    rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(await send("on it")).toBe(false);
+    await sendGif();
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    page.viewer = viewer;
+  });
+
+  it("does the same for a GIF", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.sendGif.mockImplementationOnce(refuse);
+    await sendGif();
+    expect(page.sendGif).toHaveBeenLastCalledWith({}, { replyToId: "m1" });
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    await sendGif();
+    expect(target()).toBeNull();
+  });
+});
+
 describe("an answer waiting to be posted here (#7370)", () => {
   afterEach(() => {
     askWire.askPost = null;
@@ -4009,6 +4118,23 @@ describe("an answer waiting to be posted here (#7370)", () => {
         retry: expect.any(Function),
       }),
     );
+  });
+
+  it("empties the box once the answer posted, and sends its note", async () => {
+    const setDraftPicks = vi.fn();
+    page.setDraftPicks = setDraftPicks;
+    render(<Conversation channel={CHANNEL} />);
+    await act(async () => {
+      askWire.posted!.clearDraft();
+      askWire.posted!.sendNote("See you there", []);
+    });
+    expect(page.setDraft).toHaveBeenCalledExactlyOnceWith("");
+    expect(setDraftPicks).toHaveBeenCalledExactlyOnceWith(NO_DRAFT_PICKS);
+    expect(page.send).toHaveBeenLastCalledWith("See you there", {
+      mentionPicks: [],
+      keepDraft: true,
+    });
+    page.setDraftPicks = () => undefined;
   });
 
   it("hands the composer the answer, its post, and a remove that gives the post up", () => {

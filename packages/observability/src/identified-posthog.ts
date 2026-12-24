@@ -39,8 +39,11 @@ export {
   captureSentryErrorCorrelated,
   captureUiEvent,
   createRouteViewRecorder,
-  recordFailedRequest,
+  record,
+  recordCall,
 } from "./posthog-adapter";
+
+export { createRecorder, getRecorder, setRecorder } from "./recorder";
 
 export {
   /**

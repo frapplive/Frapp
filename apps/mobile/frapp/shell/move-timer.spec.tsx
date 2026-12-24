@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { AppState, Text, View } from "react-native";
 import { usePathname, useGlobalSearchParams, useSegments } from "expo-router";
@@ -62,8 +64,8 @@ async function draw(loading: boolean) {
     else tree = create(element);
   });
   await act(async () => {
-      vi.advanceTimersByTime(1);
-    });
+    vi.advanceTimersByTime(1);
+  });
 }
 
 /** From Chat home, a touch that opens a channel still on its skeleton. */
@@ -83,8 +85,9 @@ async function openChannelLoading(channel: string) {
 }
 
 function appStateChanges(to: string) {
-  vi.mocked(AppState.addEventListener)
-    .mock.calls.findLast(([event]) => event === "change")![1](to as never);
+  vi.mocked(AppState.addEventListener).mock.calls.findLast(
+    ([event]) => event === "change",
+  )![1](to as never);
 }
 
 describe("click to content on the phone (#7604)", () => {
@@ -94,7 +97,8 @@ describe("click to content on the phone (#7604)", () => {
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
     await draw(false);
     const root = tree!.root.findAll(
-      (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
+      (node) =>
+        typeof node.props.onStartShouldSetResponderCapture === "function",
     )[0]!;
     // The touch is watched, never taken.
     expect(root.props.onStartShouldSetResponderCapture()).toBe(false);
@@ -115,6 +119,30 @@ describe("click to content on the phone (#7604)", () => {
       pageRequests: 0,
     });
     expect(movesSent()[0]!.contentMs).toBeGreaterThanOrEqual(30);
+  });
+
+  it("tells the recorder of a screen before the screen records anything", async () => {
+    const heard: string[] = [];
+    setRecorder({
+      screenOpened: (name: string) => heard.push(name),
+      screenShown: () => heard.push("content"),
+    } as never);
+    vi.mocked(useSegments).mockReturnValue(["(app)", "rush"] as never);
+    vi.mocked(usePathname).mockReturnValue("/rush");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({});
+    function FailsAtOnce() {
+      useEffect(() => void heard.push("an error card"), []);
+      return null;
+    }
+    await act(async () => {
+      tree = create(
+        <MoveTiming>
+          <FailsAtOnce />
+        </MoveTiming>,
+      );
+    });
+    setRecorder(null);
+    expect(heard).toEqual(["rush", "an error card"]);
   });
 
   // #8053: on 2026-12-15 channels sat on their skeleton for 5 to 45 s and
@@ -145,7 +173,9 @@ describe("click to content on the phone (#7604)", () => {
       }),
     );
     // Nothing in it could name the channel.
-    expect(JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls)).not.toContain("9a1d");
+    expect(
+      JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls),
+    ).not.toContain("9a1d");
     // The content arriving late is still sent, as a slow move.
     await act(async () => {
       vi.advanceTimersByTime(8_000);

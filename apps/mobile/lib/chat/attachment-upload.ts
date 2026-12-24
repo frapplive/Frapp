@@ -27,7 +27,7 @@ import {
   storageRefusalStatus,
   UPLOAD_REJECTED_COPY,
 } from "@repo/hooks/put-signed-upload";
-import { recordUploadFailure } from "@repo/hooks/upload-record";
+import { recordUpload, recordUploadFailure } from "@repo/hooks/upload-record";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
@@ -873,7 +873,12 @@ async function uploadPickedImageUntracked(
     // Both PUTs at once: the preview is a fraction of the original's bytes,
     // so it adds next to nothing to the wait.
     const [, previewOk] = await Promise.all([
-      putFile(signedUrl, image.uri, image.contentType, { onProgress, signal }),
+      recordUpload(() =>
+        putFile(signedUrl, image.uri, image.contentType, {
+          onProgress,
+          signal,
+        }),
+      ),
       previewTicket && previewUri
         ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
             signal,

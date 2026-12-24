@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -321,6 +322,23 @@ describe("AuthSessionProvider — the API client's token", () => {
       expect(await readAuthToken()).toBe("access-token-2"),
     );
     expect(result.current.status).toBe("authenticated");
+  });
+
+  it("sends the recorder's last rows while the session still works", async () => {
+    mockState.initialSession = SESSION;
+    const callsBefore = vi.fn(async () => mockState.signOutCalls);
+    setRecorder({ signOut: callsBefore } as never);
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-1"),
+    );
+    await act(async () => {
+      await result.current.signOut();
+    });
+    setRecorder(null);
+    expect(callsBefore).toHaveBeenCalledTimes(1);
+    await expect(callsBefore.mock.results[0]!.value).resolves.toBe(0);
+    expect(mockState.signOutCalls).toBe(1);
   });
 
   it("clears the token on sign-out", async () => {

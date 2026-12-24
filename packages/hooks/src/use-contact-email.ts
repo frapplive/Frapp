@@ -5,7 +5,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { captureUiEvent } from "@repo/observability/identified-posthog";
+import { record } from "@repo/observability/identified-posthog";
 import {
   CONTACT_EMAIL_CODE_LENGTH,
   CONTACT_EMAIL_REFUSAL_COPY,
@@ -115,14 +115,14 @@ function saved(
 }
 
 const recordAs = (action: "send" | "confirm" | "prefer" | "remove") => ({
-  onSuccess: () => captureUiEvent("contact-email", { action, ok: true }),
-  onError: () => captureUiEvent("contact-email", { action, ok: false }),
+  onSuccess: () => record("contact-email", { action, ok: true }),
+  onError: () => record("contact-email", { action, ok: false }),
 });
 
 export function usePreferContactEmail() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
-  const record = recordAs("prefer");
+  const recorded = recordAs("prefer");
   return useMutation({
     mutationKey: ["contact-email.prefer"],
     mutationFn: async (email: string) => {
@@ -135,17 +135,17 @@ export function usePreferContactEmail() {
     },
     onMutate: () => asker(queryClient),
     onSuccess: (answer, _email, from) => {
-      record.onSuccess();
+      recorded.onSuccess();
       saved(queryClient, answer, from);
     },
-    onError: record.onError,
+    onError: recorded.onError,
   });
 }
 
 export function useRemoveContactEmail() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
-  const record = recordAs("remove");
+  const recorded = recordAs("remove");
   return useMutation({
     mutationKey: ["contact-email.remove"],
     mutationFn: async (email: string) => {
@@ -158,10 +158,10 @@ export function useRemoveContactEmail() {
     },
     onMutate: () => asker(queryClient),
     onSuccess: (answer, _email, from) => {
-      record.onSuccess();
+      recorded.onSuccess();
       saved(queryClient, answer, from);
     },
-    onError: record.onError,
+    onError: recorded.onError,
   });
 }
 

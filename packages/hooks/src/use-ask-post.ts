@@ -119,7 +119,7 @@ export interface AskPostFlow {
   changed: boolean;
   /**
    * Why the last try stopped, for an error toast. Trying again is offered
-   * for the check alone: a post that failed waits in the composer's strip,
+   * for the check alone: a post that failed waits in the composer's box,
    * where Send posts it with the words as they are by then.
    */
   failure: ActionFailure | null;

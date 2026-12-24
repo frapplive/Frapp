@@ -34,6 +34,11 @@
       "types": "./testing/press-names.ts",
       "import": "./testing/press-names.ts",
       "default": "./testing/press-names.ts"
+    },
+    "./testing/recorded-names": {
+      "types": "./testing/recorded-names.ts",
+      "import": "./testing/recorded-names.ts",
+      "default": "./testing/recorded-names.ts"
     }
   },
   "scripts": {
