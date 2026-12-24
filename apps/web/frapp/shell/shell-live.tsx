@@ -10,6 +10,7 @@ import { notificationScreensAt } from "./seen-screens";
 import { useBidVoteLive } from "./use-bid-vote-live";
 import { usePageVisible } from "./use-page-visible";
 import { useShellAccess } from "./use-shell-access";
+import { RecorderHost } from "./recorder-host";
 import { ChatProvider } from "@/lib/chat/chat-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-realtime-binding";
 import { ChapterPresenceProvider } from "@/lib/providers/chapter-presence-provider";
@@ -44,6 +45,8 @@ import { ToastBridge } from "../root/toast-bridge";
  *   is marked read).
  * - **The member's own timeout and mutes** (`useMyChatTimeout`), which
  *   hold a channel's composer (#8299).
+ * - **The meeting recorder** (`RecorderHost`, #8011), for whoever may record
+ *   minutes: a recording goes on whichever page the officer reads meanwhile.
  * - **Toasts** the plumbing reports, drawn in the new look (`ToastBridge`).
  *
  * While the shell is drawn from its kept copy and the access check is still
@@ -86,6 +89,7 @@ function LiveBindings() {
       <Suspense fallback={null}>
         <ReadsNotices enabled={Boolean(userId)} />
       </Suspense>
+      <RecorderHost />
       <ToastBridge />
     </>
   );

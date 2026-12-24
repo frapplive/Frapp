@@ -1,6 +1,6 @@
 import { MEETING_RECORDER_COPY } from "@repo/validation";
 import { singleLocalNotice } from "@/lib/notifications/single-local-notice";
-import type { RecordingSubject } from "./machine";
+import type { RecordingSubject } from "@repo/hooks/recorder-machine";
 
 /**
  * "Recording paused": the phone's own notice when a call or another app

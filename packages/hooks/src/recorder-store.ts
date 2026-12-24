@@ -1,14 +1,14 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import type {
   RecorderIdentity,
   RecorderStore,
   StoredRecording,
   StoredUpload,
-} from "./controller";
+} from "./recorder-controller";
 
 /**
- * Where the phone writes down its meeting recordings, so a relaunch finds
- * the file whatever happened to the app (`controller.ts` § restore). One
+ * Where a device writes down its meeting recordings, so a relaunch finds
+ * the file whatever happened to the app (`recorder-controller.ts` §
+ * restore): AsyncStorage on the phone, `localStorage` in a browser. One
  * record per member and chapter, so signing in as someone else, or opening
  * another chapter, never writes over a recording that hasn't been uploaded.
  * A record holds the file's place, whose it is, the meeting and the length
@@ -17,10 +17,10 @@ import type {
  * lapses in two hours, so a relaunch carries on instead of starting over
  * (#7946).
  */
-const PREFIX = "frapp.meeting-recorder.v1:";
+export const RECORDER_KEY_PREFIX = "frapp.meeting-recorder.v1:";
 
 const keyOf = (identity: RecorderIdentity) =>
-  `${PREFIX}${identity.userId}:${identity.chapterId}`;
+  `${RECORDER_KEY_PREFIX}${identity.userId}:${identity.chapterId}`;
 
 function isUpload(value: unknown): value is StoredUpload {
   if (!value || typeof value !== "object") return false;
@@ -76,26 +76,36 @@ function parse(raw: string | null): StoredRecording | null {
   }
 }
 
-export const recorderStore: RecorderStore = {
-  /**
-   * Every recording the phone remembers, whoever made it. Rejects when the
-   * phone's storage can't be read, which is not the same as holding none:
-   * the caller must not clear files on a failed read. A record that can't
-   * be understood is dropped, since nothing could upload its file.
-   */
-  async all() {
-    const keys = (await AsyncStorage.getAllKeys()).filter((key) =>
-      key.startsWith(PREFIX),
-    );
-    const recordings: StoredRecording[] = [];
-    for (const key of keys) {
-      const recording = parse(await AsyncStorage.getItem(key));
-      if (recording && keyOf(recording) === key) recordings.push(recording);
-      else await AsyncStorage.removeItem(key).catch(() => undefined);
-    }
-    return recordings;
-  },
-  save: (recording) =>
-    AsyncStorage.setItem(keyOf(recording), JSON.stringify(recording)),
-  clear: (identity) => AsyncStorage.removeItem(keyOf(identity)),
-};
+/** The device's own key-value storage, as the store reads and writes it. */
+export interface RecorderKeyValue {
+  getAllKeys: () => Promise<readonly string[]>;
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+  removeItem: (key: string) => Promise<void>;
+}
+
+export function createRecorderStore(storage: RecorderKeyValue): RecorderStore {
+  return {
+    /**
+     * Every recording the device remembers, whoever made it. Rejects when its
+     * storage can't be read, which is not the same as holding none: the
+     * caller must not clear files on a failed read. A record that can't be
+     * understood is dropped, since nothing could upload its file.
+     */
+    async all() {
+      const keys = (await storage.getAllKeys()).filter((key) =>
+        key.startsWith(RECORDER_KEY_PREFIX),
+      );
+      const recordings: StoredRecording[] = [];
+      for (const key of keys) {
+        const recording = parse(await storage.getItem(key));
+        if (recording && keyOf(recording) === key) recordings.push(recording);
+        else await storage.removeItem(key).catch(() => undefined);
+      }
+      return recordings;
+    },
+    save: (recording) =>
+      storage.setItem(keyOf(recording), JSON.stringify(recording)),
+    clear: (identity) => storage.removeItem(keyOf(identity)),
+  };
+}
