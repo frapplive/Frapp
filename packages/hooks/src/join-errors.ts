@@ -35,13 +35,13 @@ export function joinErrorCopy(error: unknown): string {
   if (status === 410 && serverMessageOf(error) === ACCOUNT_DELETED_MESSAGE) {
     // Names no control: web `/join` and the phone's both show their own
     // `Signed in as … · Sign out` line beside it.
-    return "This account has been deleted, so it can't join a chapter.";
+    return "This account has been deleted.";
   }
   if (status === 410) {
-    return "This invite has expired or already been used. Ask an officer for a new one.";
+    return "This invite has expired or already been used.";
   }
   if (status === 409) {
-    return "You're already a member of this chapter. Open it from your chapter list.";
+    return "You're already a member of this chapter.";
   }
   // No answer at all: the thrown error's own words are the browser's.
   if (status === undefined) return failureLine(error, JOIN_FAILED_COPY);

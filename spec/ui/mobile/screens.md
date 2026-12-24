@@ -97,7 +97,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 - What's new opens by itself once per account, not per device: the account records the newest entry any device has shown, moved forward only.
 - Versions are compared, not a yes or no, because web deploys at once and the phone updates later.
 - Offline or without an answer, a device goes by its own marker, so nothing ever opens twice on one device.
-- It never opens on a fresh install's first launch, during onboarding, or while the welcome card is due; those record the newest entry without showing it.
+- It never opens on a fresh install's first launch, which records the newest entry without showing it, or during onboarding.
 - An entry whose every line is new marks none as new, since its date already says so.
 
 ### s17 Ask sheet

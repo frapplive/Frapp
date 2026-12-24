@@ -461,6 +461,5 @@ export * from "./video-embed";
 export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
-export * from "./welcome-card";
 // Point-in-polygon, for event check-in zones.
 export * from "./zone-geometry";

@@ -13,6 +13,7 @@ import {
 } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { inviteLongDate } from "./invite-card";
+import { rereadMyChapters } from "./use-chapters";
 import { rushPipelineKeys } from "./use-rush-pipeline";
 import type { components } from "@repo/api-sdk";
 
@@ -396,6 +397,7 @@ export function useRedeemInvite() {
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
       queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
       queryClient.invalidateQueries({ queryKey: ["chapters"] });
+      rereadMyChapters(queryClient, client);
     },
     // On failure too: an offered invite the redeem finds dead (410) or
     // already joined (409) must leave the offers, not stay on as a card

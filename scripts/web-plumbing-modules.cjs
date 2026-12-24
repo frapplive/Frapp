@@ -80,7 +80,6 @@ const WEB_PLUMBING_MODULES = [
   // The mark on the account menu's row, apart from the notes so that menu
   // doesn't load them on every page (#8692).
   "whats-new-unread",
-  "onboarding/welcome-due",
   // A stale chunk told apart from any other failure (#6447 review): the new
   // tree's error pages offer a reload for it, on today's rule.
   "chunk-load-error",

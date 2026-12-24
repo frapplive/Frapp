@@ -1,8 +1,9 @@
 /**
  * Every word on the screens before the app, once for web and the phone:
  * signing in, joining from an invite, finding your chapter, and starting one.
- * They are the words of the drawing Paul approved (2026-12-23), so a change to
- * one is a change to what was approved.
+ * They are the words of the drawing Paul approved (2026-12-23), less the lines
+ * that explained how something works (Paul, 2026-12-23: "Let some stuff be left
+ * to assumption"). A line says what is so, in one sentence, and no more.
  *
  * They never take the reader for someone new, or for a member of one kind of
  * organization: a member of forty years signs in here too.
@@ -64,7 +65,6 @@ export const START_WORDS = {
   haveLink: "I have an invite link",
   startCouncil: "Start a council",
   signedInAs: (email: string) => `Signed in as ${email}.`,
-  usedBefore: "Used Frapp before?",
   otherSignIn: "Try another sign-in",
   onFrapp: "On Frapp",
   notOnFrapp: "Not on Frapp yet",
@@ -84,7 +84,6 @@ export const START_WORDS = {
   joinAnother: "Join another chapter",
   alreadyOn: (name: string) =>
     `${together(name)} is already ${together("on Frapp")}`,
-  alreadyOnLine: "Any member can send you an invite link.",
   alreadyIn: (name: string) => `Already in ${name} on Frapp?`,
 
   /* An invite link, pasted. */
@@ -124,7 +123,7 @@ export const START_WORDS = {
   addLogo: "Add a logo",
   changeLogo: "Change logo",
   /** Once the chapter is there and the logo isn't. */
-  logoFailed: "The logo didn't upload. Add it from Settings.",
+  logoFailed: "The logo didn't upload.",
 
   /* You. */
   nameTitle: "Your name",
@@ -133,8 +132,7 @@ export const START_WORDS = {
   addPhoto: "Add a photo",
   changePhoto: "Change photo",
   /** Once they are in the chapter and the photo isn't. */
-  photoFailed: "Your photo didn't upload. Add it from your profile.",
-  asPresident: "You'll start as President.",
+  photoFailed: "Your photo didn't upload.",
   /** Before the reader's own highlight, as a chat shows a mention of you. */
   waitingOn: "Waiting on ",
   you: "@you",
@@ -155,8 +153,7 @@ export const START_WORDS = {
   rowState: { doing: "Setting up", done: "Done", missed: "Not ready yet" },
   setUpFailed: "Couldn't set up the chapter.",
   /** Someone else started it while this one was being put together. */
-  justOpened:
-    "This chapter just opened on Frapp. Ask a member for their link to join it.",
+  justOpened: "This chapter just opened on Frapp.",
   isReady: (name: string) => `${together(name)} is ready`,
   inviteMembers: "Invite members",
   later: "Later",
@@ -170,7 +167,7 @@ export const START_WORDS = {
   site: "frapp.live",
   linkNotReady: "Link not ready",
   linkFailed: "Your link couldn't be made.",
-  shareFailed: "The link couldn't be shared. Copy it instead.",
+  shareFailed: "The link couldn't be shared.",
 
   /* An invite. */
   invited: (who: string, name: string) =>
@@ -195,7 +192,6 @@ export const START_WORDS = {
     name.length > FITS_A_BUTTON ? "Open" : `Open ${together(name)}`,
   alreadyMember: (name: string) => `You're already in ${together(name)}`,
   deadLink: "This invite link has expired",
-  deadLinkLine: "Ask a member for a new one.",
   /** The link works, and its chapter can't let anyone in: another won't help. */
   lockedLink: (name: string) =>
     `${together(name)} isn't taking new members right now`,
@@ -234,6 +230,5 @@ export const START_WORDS = {
   signOut: "Sign out",
   deleteAccount: "Delete account",
   /** The API stopped taking the session (an account deleted elsewhere). */
-  sessionEnded:
-    "You've been signed out. This account no longer exists or its session ended.",
+  sessionEnded: "You've been signed out.",
 } as const;

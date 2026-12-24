@@ -2,9 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { isIdentityCollisionError } from "@repo/hooks/auth-error-copy";
+import {
+  IDENTITY_COLLISION_COPY,
+  isIdentityCollisionError,
+} from "@repo/hooks/auth-error-copy";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
-import { IDENTITY_COLLISION_COPY } from "@/lib/auth/oauth";
 import {
   DESKTOP_AUTH_ERROR_PARAM,
   desktopAppName,
@@ -18,9 +20,8 @@ import { Says } from "./words";
 export const DESKTOP_SIGN_IN_WORDS = {
   opening: (app: string) => `Opening ${app}.`,
   open: (app: string) => `Open ${app}`,
-  closeTab: "You can close this tab once the app is open.",
   failedTitle: "Sign-in didn't finish.",
-  tryAgain: (app: string) => `Go back to the ${app} app and try again.`,
+  tryAgain: (app: string) => `Try again from the ${app} app.`,
 } as const;
 
 /**
@@ -106,12 +107,7 @@ export function DesktopSignInFrame({
       : DESKTOP_SIGN_IN_WORDS.opening(appName);
   return (
     <Stage step={title} label={title} view={FRAPP_HOUSE} brand>
-      <Says
-        title={title}
-        line={
-          link ? DESKTOP_SIGN_IN_WORDS.closeTab : link === null ? advice : null
-        }
-      />
+      <Says title={title} line={link === null ? advice : null} />
       {link ? (
         <Button asChild variant="main" className="fr:w-full">
           <a href={link}>{DESKTOP_SIGN_IN_WORDS.open(appName)}</a>

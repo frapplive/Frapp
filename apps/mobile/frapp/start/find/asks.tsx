@@ -135,7 +135,7 @@ export function Kinds({ flow }: { flow: FindFlow }) {
 
 const REACH = touchReach(text("meta").lineHeight as number);
 
-/** "Used Frapp before? Try another sign-in": signs out, to the ways in. */
+/** "Try another sign-in": signs out, to the ways in. */
 export function AnotherSignIn({
   who,
   ask,
@@ -143,7 +143,8 @@ export function AnotherSignIn({
 }: {
   /** Whose account this is. */
   who: string | null;
-  ask: string;
+  /** What the other sign-in is for, where the screen doesn't say. */
+  ask: string | null;
   leaving: Leaving;
 }) {
   return (
@@ -151,7 +152,7 @@ export function AnotherSignIn({
       <View style={styles.account}>
         {who ? <Text style={styles.quiet}>{who}</Text> : null}
         <View style={styles.another}>
-          <Text style={styles.quiet}>{ask}</Text>
+          {ask ? <Text style={styles.quiet}>{ask}</Text> : null}
           <Pressable
             {...pressTag(START_WORDS.otherSignIn, pressState(false, held))}
             accessibilityRole="button"

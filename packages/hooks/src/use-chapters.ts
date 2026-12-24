@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import {
   useActiveChapterId,
@@ -107,6 +108,20 @@ export function accessibleChaptersQuery(client: FrappClient) {
   });
 }
 
+/**
+ * After joining or founding a chapter. The list read before it says they have
+ * none, and the app sends someone with none to find one, so the old list goes
+ * at once and the app waits for the new one.
+ */
+export function rereadMyChapters(
+  queryClient: QueryClient,
+  client: FrappClient,
+) {
+  const theirs = accessibleChaptersQuery(client);
+  void queryClient.resetQueries({ queryKey: theirs.queryKey, exact: true });
+  void queryClient.prefetchQuery(theirs);
+}
+
 export function useListChapters(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   return useQuery({
@@ -194,6 +209,7 @@ export function useOnboardChapter() {
       // The wizard's checkbox is also the officer's own acceptance (#2302).
       markLegalAcceptanceRecorded(queryClient);
       queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
+      rereadMyChapters(queryClient, client);
     },
     onError: (error) => {
       // Someone founded this row meanwhile (409, #6562): the cached search

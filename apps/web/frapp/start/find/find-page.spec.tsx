@@ -470,7 +470,6 @@ describe("finding your chapter on the web", () => {
     await press(ON_ROW);
     expect(state.view).toMatchObject({ place: "street", letters: "KTG" });
     expect(title()).toBe(START_WORDS.alreadyOn(KTG));
-    expect(screen.getByText(START_WORDS.alreadyOnLine)).toBeInTheDocument();
     expect(
       screen.getByText(START_WORDS.alreadyIn(KTG), { exact: false }),
     ).toBeVisible();
@@ -807,8 +806,10 @@ describe("finding your chapter on the web", () => {
     open();
     expect(screen.getByText(START_WORDS.relayTitle)).toBeInTheDocument();
     expect(screen.getByText(START_WORDS.relayLine)).toBeInTheDocument();
-    // Said once: not again under the search.
-    expect(screen.queryByText(START_WORDS.usedBefore)).toBeNull();
+    // Offered once: not again under the search.
+    expect(
+      screen.getAllByRole("button", { name: START_WORDS.otherSignIn }),
+    ).toHaveLength(1);
     await press(START_WORDS.otherSignIn);
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });

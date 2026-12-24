@@ -54,7 +54,7 @@ export const JOIN_TERMS_REQUIRED_COPY =
  * and mobile. What it asks is `START_WORDS.termsTitle` and the words under it.
  */
 export const TERMS_PROMPT_COPY = {
-  deleted: "This account has been deleted. Sign out to continue.",
+  deleted: "This account has been deleted.",
   failed: "Couldn't save your agreement.",
   signOutFailed: "Couldn't sign out.",
 } as const;

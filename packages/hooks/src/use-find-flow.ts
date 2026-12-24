@@ -562,7 +562,7 @@ function titleOf(
     case "on-frapp":
       return {
         label: START_WORDS.alreadyOn(theirs?.name ?? ""),
-        line: START_WORDS.alreadyOnLine,
+        line: null,
         shown: true,
       };
     case "paste":
@@ -586,15 +586,12 @@ function otherAccount(
     email,
     relay,
   }: { theirs: FoundChapter | null; email: string | null; relay: boolean },
-): { who: string | null; ask: string } | null {
+): { who: string | null; ask: string | null } | null {
   if (step === "on-frapp" && theirs) {
     return { who: null, ask: START_WORDS.alreadyIn(theirs.name) };
   }
   if (step !== "find" || relay) return null;
-  return {
-    who: email ? START_WORDS.signedInAs(email) : null,
-    ask: START_WORDS.usedBefore,
-  };
+  return { who: email ? START_WORDS.signedInAs(email) : null, ask: null };
 }
 
 /**

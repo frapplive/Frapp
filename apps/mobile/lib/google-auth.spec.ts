@@ -311,7 +311,7 @@ describe("native Google sign-in", () => {
     );
     const failure = signInWithNativeGoogle(fakeSupabase().client);
     await expect(failure).rejects.toThrow(
-      "Unable to finish sign-in. Retry in a moment.",
+      "Sign-in didn't finish.",
     );
     await expect(failure).rejects.toMatchObject({
       cause: { code: "7" },

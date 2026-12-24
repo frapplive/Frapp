@@ -320,7 +320,6 @@ describe("finding your chapter on the phone", () => {
       expect(find(way)).not.toHaveLength(0);
     }
     expect(words()).toContain(START_WORDS.signedInAs("casey@cru.edu"));
-    expect(words()).toContain(START_WORDS.usedBefore);
     expect(house().place).toBe("room");
   });
 
@@ -445,7 +444,6 @@ describe("finding your chapter on the phone", () => {
     await press(ON_ROW);
     expect(house()).toMatchObject({ place: "street", letters: "KTG" });
     expect(titles()).toEqual([START_WORDS.alreadyOn(KTG)]);
-    expect(words()).toContain(START_WORDS.alreadyOnLine);
     expect(words()).toContain(START_WORDS.alreadyIn(KTG));
     expect(router.push).not.toHaveBeenCalled();
     await press(START_WORDS.pasteLink);
@@ -694,8 +692,8 @@ describe("finding your chapter on the phone", () => {
     await draw();
     expect(words()).toContain(START_WORDS.relayTitle);
     expect(words()).toContain(START_WORDS.relayLine);
-    // Said once: not again under the search.
-    expect(words()).not.toContain(START_WORDS.usedBefore);
+    // Offered once: not again under the search.
+    expect(find(START_WORDS.otherSignIn)).toHaveLength(1);
     await press(START_WORDS.otherSignIn);
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });

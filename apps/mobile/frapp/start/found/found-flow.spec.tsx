@@ -329,7 +329,6 @@ describe("starting a chapter on the phone", () => {
 
     await press(START_WORDS.continue);
     expect(words()).toContain("Casey Cartwright");
-    expect(words()).toContain(START_WORDS.asPresident);
     expect(words()).toContain(START_WORDS.terms.lead.trim());
     expect(house().you).toMatchObject({ initials: "CC", waiting: false });
 

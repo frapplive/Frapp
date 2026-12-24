@@ -73,12 +73,12 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The invite card is readable with no account, because whoever holds a live link could join and see the same. A dead link still names the chapter and the sender for 30 days, without the member count or the role.
 - Signing in never joins by itself, so no crafted link can join a signed-in member to a chapter they never chose. It is always a press on Join, on the step that asks for a name, and the name is saved first because it is what the chapter reads. Someone whose name is already theirs only presses Join.
 - An invite is that chapter's own house: its letters, its color, and a room its people already live in. The room shows only what the invite card may (faces, a count, who sent it).
-- A locked chapter's link says the chapter isn't taking new members and offers no "ask for a new one", because a new link wouldn't work either.
+- A locked chapter's link says the chapter isn't taking new members, not that the link has expired, because a new link wouldn't work either.
 - On a phone, an invite link leads only to the app (Paul, 2026-11-21), because a new member once went through both and signed in twice.
 - An invite is never carried through an app install by a third-party link service, because those send device data to someone else (Paul, 2026-11-19).
 - When someone joining looks like a member already there, the app asks before adding a second account. The answer names the member and never an address. Joining anyway is always possible, because two people can share a name.
 - The chapter hears that someone joined only after they finish the last step, so the notice has their real name. Finishing is one-way, because going back would announce them twice.
-- "Ask for a new link", which phones on a version from before the house still show, tells the caller it was sent even when the sender has left the chapter and hears nothing. This is on purpose. The house says to ask a member instead.
+- "Ask for a new link", which phones on a version from before the house still show, tells the caller it was sent even when the sender has left the chapter and hears nothing. This is on purpose. The house doesn't offer it.
 - Join links are `https` only, because the token is the credential.
 
 ## Chapter Directory Search

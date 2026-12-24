@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   EMAIL_CODE_COPY,
   EMAIL_CODES_OFF_COPY,
+  OAUTH_START_FAILED_COPY,
   WRONG_CREDENTIALS_COPY,
 } from "./auth-error-copy";
 import { useSignInFlow, type SignInCalls } from "./use-sign-in-flow";
@@ -49,7 +50,6 @@ function open(startAt?: "ways" | "email" | "password") {
   const { result } = renderHook(() =>
     useSignInFlow({
       calls,
-      describeProviderError: (error) => `Couldn't open it: ${String(error)}`,
       ...said,
       startAt,
     }),
@@ -112,9 +112,7 @@ describe("Apple and Google", () => {
     calls.withProvider.mockRejectedValueOnce("blocked");
     const flow = open();
     await flow.does(({ pick }) => pick("google"));
-    expect(said.onProviderFailed).toHaveBeenCalledWith(
-      "Couldn't open it: blocked",
-    );
+    expect(said.onProviderFailed).toHaveBeenCalledWith(OAUTH_START_FAILED_COPY);
     // A toast's to say, never a field's.
     expect(flow.now()).toMatchObject({ doing: null, error: null });
     await flow.does(({ pick }) => pick("google"));
@@ -150,7 +148,6 @@ describe("a code by email", () => {
     calls.sendCode.mockRejectedValueOnce(tooSoon(44));
     const flow = await atTheCode();
     expect(flow.now()).toMatchObject({ stage: "code", seconds: 44 });
-    expect(flow.now().notice).toContain("44 seconds");
   });
 
   it("says a refusal beside the field, and an outage in a toast to try again", async () => {
@@ -313,7 +310,7 @@ describe("going back", () => {
   it("goes from the digits to the address, which is still there to change", async () => {
     const flow = await atTheCode();
     await flow.does(({ back }) => back?.());
-    expect(flow.now()).toMatchObject({ stage: "email", notice: null });
+    expect(flow.now()).toMatchObject({ stage: "email" });
     expect(flow.now().email.trim().toLowerCase()).toBe(EMAIL);
   });
 });

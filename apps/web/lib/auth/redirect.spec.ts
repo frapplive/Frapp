@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { IDENTITY_COLLISION_COPY } from "./oauth";
 import {
   AUTH_CALLBACK_PATH,
   assignResolvedRedirect,
   buildAuthCallbackUrl,
-  describeAuthError,
-  AUTH_ERROR_TITLE,
   resolveRedirectPath,
 } from "./redirect";
 
@@ -139,47 +136,5 @@ describe("buildAuthCallbackUrl", () => {
       buildAuthCallbackUrl("https://app.frapp.live", "/chat", { intent: "sign-in" }),
     );
     expect(signIn.searchParams.get("intent")).toBe("sign-in");
-  });
-});
-
-describe("describeAuthError", () => {
-  it("has member-facing wording for every code the callback emits", () => {
-    for (const code of [
-      "access_denied",
-      "exchange_failed",
-      "missing_code",
-      "bad_oauth_state",
-      "identity_already_exists",
-      "user_already_exists",
-      "email_exists",
-    ]) {
-      expect(describeAuthError(code)).not.toMatch(
-        /^Email yourself a code below, or sign in/,
-      );
-    }
-    expect(describeAuthError("something_else")).toMatch(/Email yourself a code/);
-  });
-
-  it("never calls a failed return a link: no Auth email carries one (#6136)", () => {
-    for (const code of ["access_denied", "exchange_failed", "missing_code", "bad_oauth_state", "x"]) {
-      expect(describeAuthError(code)).not.toMatch(/\blink\b/i);
-    }
-  });
-
-  it("words a stale Google or Apple return as a sign-in (#5939)", () => {
-    expect(AUTH_ERROR_TITLE).toBe("Sign-in didn't finish");
-    expect(describeAuthError("bad_oauth_state")).toBe(
-      "Your Google or Apple sign-in expired. Try again.",
-    );
-  });
-
-  it("uses the same identity-collision copy as OAuth kickoff", () => {
-    expect(describeAuthError("identity_already_exists")).toBe(
-      IDENTITY_COLLISION_COPY,
-    );
-    expect(describeAuthError("user_already_exists")).toBe(
-      IDENTITY_COLLISION_COPY,
-    );
-    expect(describeAuthError("email_exists")).toBe(IDENTITY_COLLISION_COPY);
   });
 });

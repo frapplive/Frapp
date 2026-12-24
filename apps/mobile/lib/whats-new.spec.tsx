@@ -33,7 +33,6 @@ describe("hasExistingInstallKey", () => {
     expect(
       hasExistingInstallKey([
         "frapp.mobile.push-primer",
-        "frapp.mobile.welcome-due",
         WHATS_NEW_SEEN_STORAGE_KEY,
       ]),
     ).toBe(false);
@@ -105,7 +104,9 @@ describe("the quiet mark (#4043)", () => {
   beforeEach(() => {
     resetWhatsNewQuietForTests();
     values = new Map();
-    storage.getItem.mockImplementation(async (key: string) => values.get(key) ?? null);
+    storage.getItem.mockImplementation(
+      async (key: string) => values.get(key) ?? null,
+    );
     storage.setItem.mockImplementation(async (key: string, value: string) => {
       values.set(key, value);
     });

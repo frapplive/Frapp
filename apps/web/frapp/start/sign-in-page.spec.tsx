@@ -36,7 +36,6 @@ vi.mock("@/lib/supabase/client", () => ({
 vi.mock("@/lib/auth/email-code", () => ({ requestEmailCode: state.send }));
 vi.mock("@/lib/auth/oauth", () => ({
   startWebOAuth: state.startOAuth,
-  describeOAuthKickoffError: () => "Unable to start sign-in.",
   DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
 }));
 vi.mock("@/lib/sentry/auth-failures", () => ({ reportAuthFailure: vi.fn() }));
@@ -141,7 +140,7 @@ describe("the web's sign-in", () => {
       open();
       await press(START_WORDS.apple);
       expect(state.toast).toHaveBeenLastCalledWith(
-        expect.objectContaining({ line: "Unable to start sign-in." }),
+        expect.objectContaining({ line: "Couldn't start sign-in." }),
       );
       await press(START_WORDS.apple);
       expect(state.toast).toHaveBeenLastCalledWith(

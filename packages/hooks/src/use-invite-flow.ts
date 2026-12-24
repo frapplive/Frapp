@@ -285,7 +285,8 @@ export function useInviteFlow(input: InviteFlowApp) {
     setDoing(false);
   }
 
-  const chaptersPending = signedIn && chapters.isPending;
+  // Their chapters are read again by the join itself, under the same screen.
+  const chaptersPending = signedIn && !held && chapters.isPending;
   const step = stepOf();
   function stepOf(): InviteStep {
     if (joined) return "joined";
@@ -454,7 +455,7 @@ export type InviteCardWords = {
   title: string;
   line: string;
   /** What a link that doesn't work says instead. */
-  dead: { title: string; line: string | null };
+  dead: string;
 };
 
 export function inviteCardWords(invite: InviteDetails): InviteCardWords {
@@ -477,7 +478,7 @@ export function inviteCardWords(invite: InviteDetails): InviteCardWords {
     line: START_WORDS.inside(invite.member_count),
     dead:
       invite.state === "locked"
-        ? { title: START_WORDS.lockedLink(chapter), line: null }
-        : { title: START_WORDS.deadLink, line: START_WORDS.deadLinkLine },
+        ? START_WORDS.lockedLink(chapter)
+        : START_WORDS.deadLink,
   };
 }

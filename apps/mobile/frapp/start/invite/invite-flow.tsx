@@ -113,7 +113,6 @@ export function InviteFlow({ token }: { token: string }) {
           step="unknown"
           brand={!signedIn}
           title={START_WORDS.unknownLink}
-          line={START_WORDS.deadLinkLine}
         >
           <OtherLink flow={flow} />
         </InviteAnswer>
@@ -128,8 +127,7 @@ export function InviteFlow({ token }: { token: string }) {
             flow={flow}
             step="dead"
             brand={!signedIn}
-            title={card.dead.title}
-            line={card.dead.line}
+            title={card.dead}
           >
             <OtherLink flow={flow} />
           </InviteAnswer>

@@ -8,14 +8,11 @@ import {
   isUnderRoute,
   useFrappClient,
 } from "@repo/hooks";
+import { describeOAuthReturnError } from "@repo/hooks/auth-error-copy";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
-import {
-  AUTH_ERROR_TITLE,
-  describeAuthError,
-  resolveRedirectPath,
-} from "@/lib/auth/redirect";
+import { resolveRedirectPath } from "@/lib/auth/redirect";
 import {
   SESSION_ENDED_PARAM,
   SESSION_ENDED_VALUE,
@@ -74,7 +71,7 @@ function useArrival(authError: string | null, sessionEnded: boolean) {
   useEffect(() => {
     if (!authError) return;
     errorToast({
-      line: `${AUTH_ERROR_TITLE}. ${describeAuthError(authError)}`,
+      line: describeOAuthReturnError({ code: authError }),
       track: "sign-in-page: auth error title",
     });
   }, [authError]);

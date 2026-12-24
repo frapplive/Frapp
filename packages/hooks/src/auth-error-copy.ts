@@ -21,7 +21,7 @@ import { errorCopy, MemberFacingError } from "./error-copy";
  */
 
 /** The fallback when nothing more specific is known. */
-export const AUTH_FALLBACK_COPY = "Something went wrong. Please try again.";
+export const AUTH_FALLBACK_COPY = "Something went wrong.";
 
 /** GoTrue's `error_code` on an `AuthApiError`, or undefined. */
 function authCodeOf(error: unknown): string | undefined {
@@ -83,35 +83,12 @@ export const EMAIL_RESEND_COOLDOWN_SECONDS = 60;
 /** GoTrue's email code is six digits unless a project changed it. */
 export const EMAIL_CODE_LENGTH = 6;
 
-/**
- * The email code, web and phone alike: every Auth email carries a 6-digit
- * code and no link (#6134, Paul 2026-11-26), typed where it was asked for.
- * Continue with email on the invite and on sign-in (#5625, #8311), and
- * sign-up's and an unconfirmed sign-in's Confirm your email all ask for
- * it in the same words.
- */
+/** What the email and code steps say when something is refused. */
 export const EMAIL_CODE_COPY = {
-  sendLabel: "Send code",
-  sentTitle: "Check your email",
-  confirmTitle: "Confirm your email",
-  sent: (email: string) =>
-    `Enter the ${EMAIL_CODE_LENGTH}-digit code we sent to ${email}.`,
-  /**
-   * An unconfirmed address on the sign-in form: no code went out just now,
-   * so it points at the sign-up email and offers a new one.
-   */
-  unconfirmed: (email: string) =>
-    `Confirm ${email} first. Enter the code from your sign-up email, or send a new one.`,
-  wrongCode: "Wrong code. Check your latest email.",
+  wrongCode: "Wrong or expired code.",
   invalidEmail: "Enter a valid email address.",
-  differentEmail: "Use a different email",
-  sendAgain: "Send a new code",
   sendFailed: "Couldn't send the code.",
   checkFailed: "Couldn't check the code.",
-  sendAgainIn: (seconds: number) => `Send again in ${seconds}s`,
-  /** After Send a new code: what went out, never a toast. */
-  resent: (email: string) => `We sent a new code to ${email}.`,
-  codeLabel: `${EMAIL_CODE_LENGTH}-digit code`,
 } as const;
 
 /**
@@ -137,76 +114,36 @@ export function describeEmailCodeError(error: unknown): {
   return { message: authFallbackCopy(error), wrongCode: false };
 }
 
-export const EMAIL_SEND_CAPPED_COPY =
-  "We can't send email right now. Too many went out in the last hour. Try again in a few minutes.";
-
-export const UNCONFIRMED_EMAIL_COPY =
-  "Confirm your email first. Enter the code we sent when you created your account.";
+export const EMAIL_SEND_CAPPED_COPY = "We can't send email right now.";
 
 export const WRONG_CREDENTIALS_COPY = "That email and password don't match.";
 
 export const SIGN_IN_FAILED = "Couldn't sign in.";
 
-/** The password form's refusal. */
+/**
+ * The password form's refusal. An address that was never confirmed isn't one:
+ * it goes on to its code ({@link isEmailNotConfirmed}).
+ */
 export function describePasswordSignInError(error: unknown): string {
-  if (isEmailNotConfirmed(error)) return UNCONFIRMED_EMAIL_COPY;
   if (authCodeOf(error) === "invalid_credentials")
     return WRONG_CREDENTIALS_COPY;
   return describeEmailSendError(error);
 }
 
 /** Email codes are switched off for the project: retrying can't help. */
-export const EMAIL_CODES_OFF_COPY =
-  "Email codes are switched off right now. Sign in with your password.";
+export const EMAIL_CODES_OFF_COPY = "Email codes are switched off right now.";
 
-export function cooldownCopy(seconds: number): string {
-  const wait =
-    seconds > 0
-      ? `You can ask for another in ${seconds} second${seconds === 1 ? "" : "s"}.`
-      : "You can ask for another in a moment.";
-  return `We just sent you an email. Check your inbox and spam folder. ${wait}`;
-}
-
-/** A refused email send: a sign-in code, a confirmation code, or its resend. */
+/**
+ * A refused email send: a sign-in code, a confirmation code, or its resend. One
+ * sent under a minute ago isn't one ({@link emailCooldownSeconds}): its code
+ * still works, and the step it goes on to counts down to the next.
+ */
 export function describeEmailSendError(error: unknown): string {
-  const cooldown = emailCooldownSeconds(error);
-  if (cooldown !== undefined) return cooldownCopy(cooldown);
   if (isEmailSendCapped(error)) return EMAIL_SEND_CAPPED_COPY;
   const code = authCodeOf(error);
   if (code === "email_address_invalid") return "Enter a valid email address.";
   if (code === "otp_disabled") return EMAIL_CODES_OFF_COPY;
   return authFallbackCopy(error);
-}
-
-/**
- * The sign-up form's refusal. A weak password is the one a member can fix
- * there: hosted projects turn on leaked-password protection, so a common
- * password is refused as well as a short one. `existingAccountCopy` is the
- * surface's identity-collision sentence, which names that surface's controls.
- */
-export function describeSignUpError(
-  error: unknown,
-  existingAccountCopy: string,
-): string {
-  const code = authCodeOf(error);
-  if (code === "weak_password") {
-    const reasons =
-      error &&
-      typeof error === "object" &&
-      "reasons" in error &&
-      Array.isArray(error.reasons)
-        ? (error.reasons as unknown[])
-        : [];
-    if (reasons.includes("pwned")) {
-      return "That password has appeared in a data breach. Choose a different one.";
-    }
-    if (reasons.includes("characters") && !reasons.includes("length")) {
-      return "Choose a stronger password: mix letters, numbers and symbols.";
-    }
-    return "Choose a longer password: at least 6 characters.";
-  }
-  if (isIdentityCollisionError(error)) return existingAccountCopy;
-  return describeEmailSendError(error);
 }
 
 const IDENTITY_COLLISION_CODES = new Set([
@@ -248,30 +185,47 @@ function isProviderUnavailableError(error: unknown): boolean {
 export const STALE_OAUTH_RETURN_CODE = "bad_oauth_state";
 
 /** What web and the phone say for {@link STALE_OAUTH_RETURN_CODE}. */
-export const STALE_OAUTH_RETURN_COPY =
-  "Your Google or Apple sign-in expired. Try again.";
+export const STALE_OAUTH_RETURN_COPY = "Your Google or Apple sign-in expired.";
 
 /**
- * An OAuth start or an OAuth return that didn't become a session. Each surface passes the sentences that name its own controls
- * (mobile's email form sits behind "Continue with email"). The provider's or
- * GoTrue's own text is never shown: only a {@link MemberFacingError}'s, which
- * the client wrote for members.
+ * The email already has an account with another way in. Whether GoTrue joins
+ * the two by itself is a hosted Auth setting; where it doesn't, guessing a
+ * merge would put two sign-ins on one member.
  */
-export function describeOAuthError(
-  error: unknown,
-  copy: {
-    identityCollision: string;
-    providerUnavailable: string;
-    fallback: string;
-  },
-): string {
+export const IDENTITY_COLLISION_COPY =
+  "An account with this email already exists.";
+
+export const OAUTH_UNAVAILABLE_COPY =
+  "This sign-in method isn't available yet.";
+
+export const OAUTH_START_FAILED_COPY = "Couldn't start sign-in.";
+export const OAUTH_RETURN_FAILED_COPY = "Sign-in didn't finish.";
+
+/**
+ * A refused Google or Apple start. The provider's, the OS's and GoTrue's own
+ * text is never shown (#3833): only a {@link MemberFacingError}'s, which the
+ * client wrote for members.
+ */
+export function describeOAuthStartError(error: unknown): string {
+  return describeOAuthError(error, OAUTH_START_FAILED_COPY);
+}
+
+/**
+ * A Google or Apple return that didn't become a session. GoTrue puts a
+ * sentence in the return; only its code is read.
+ */
+export function describeOAuthReturnError(error: unknown): string {
+  return describeOAuthError(error, OAUTH_RETURN_FAILED_COPY);
+}
+
+function describeOAuthError(error: unknown, fallback: string): string {
   if (error instanceof MemberFacingError) return error.message;
-  if (isIdentityCollisionError(error)) return copy.identityCollision;
-  if (isProviderUnavailableError(error)) return copy.providerUnavailable;
+  if (isIdentityCollisionError(error)) return IDENTITY_COLLISION_COPY;
+  if (isProviderUnavailableError(error)) return OAUTH_UNAVAILABLE_COPY;
   if (authCodeOf(error) === STALE_OAUTH_RETURN_CODE) {
     return STALE_OAUTH_RETURN_COPY;
   }
-  return authFallbackCopy(error, copy.fallback);
+  return authFallbackCopy(error, fallback);
 }
 
 /**

@@ -4,16 +4,18 @@ import {
   AUTH_FALLBACK_COPY,
   EMAIL_CODES_OFF_COPY,
   EMAIL_SEND_CAPPED_COPY,
-  UNCONFIRMED_EMAIL_COPY,
   WRONG_CREDENTIALS_COPY,
   authFallbackCopy,
-  cooldownCopy,
   describeEmailCodeError,
   describeEmailSendError,
-  describeOAuthError,
+  describeOAuthReturnError,
+  describeOAuthStartError,
+  IDENTITY_COLLISION_COPY,
+  OAUTH_RETURN_FAILED_COPY,
+  OAUTH_START_FAILED_COPY,
+  OAUTH_UNAVAILABLE_COPY,
   EMAIL_CODE_COPY,
   describePasswordSignInError,
-  describeSignUpError,
   emailCooldownSeconds,
   isEmailNotConfirmed,
   isEmailSendCapped,
@@ -56,9 +58,6 @@ const COLLISION = "An account with this email already exists.";
 describe("password sign-in refusals", () => {
   it("names an unconfirmed address", () => {
     expect(isEmailNotConfirmed(unconfirmed())).toBe(true);
-    expect(describePasswordSignInError(unconfirmed())).toBe(
-      UNCONFIRMED_EMAIL_COPY,
-    );
   });
 
   it("recognises an unconfirmed address by message when the code is missing", () => {
@@ -73,9 +72,8 @@ describe("password sign-in refusals", () => {
   });
 
   it("never shows GoTrue's own sentence", () => {
-    for (const error of [unconfirmed(), wrongPassword(), cooldown(44)]) {
-      expect(describePasswordSignInError(error)).not.toContain(error.message);
-    }
+    const error = wrongPassword();
+    expect(describePasswordSignInError(error)).not.toContain(error.message);
   });
 
   it("drops an unknown GoTrue sentence for the fallback", () => {
@@ -93,13 +91,6 @@ describe("the one-email-a-minute limit", () => {
   it("is undefined for anything else", () => {
     expect(emailCooldownSeconds(unconfirmed())).toBeUndefined();
     expect(emailCooldownSeconds(new Error("x"))).toBeUndefined();
-  });
-
-  it("tells the member an email already went out, and when to ask again", () => {
-    expect(describeEmailSendError(cooldown(44))).toBe(cooldownCopy(44));
-    expect(cooldownCopy(44)).toContain("in 44 seconds");
-    expect(cooldownCopy(1)).toContain("in 1 second.");
-    expect(cooldownCopy(0)).toContain("in a moment");
   });
 });
 
@@ -131,46 +122,7 @@ describe("the project's hourly email cap", () => {
   it("never says an email was just sent", () => {
     expect(describeEmailSendError(capped())).toBe(EMAIL_SEND_CAPPED_COPY);
     expect(describeEmailSendError(capped())).not.toMatch(/just sent/i);
-    expect(describeSignUpError(capped(), COLLISION)).toBe(
-      EMAIL_SEND_CAPPED_COPY,
-    );
   });
-});
-
-describe("sign-up refusals", () => {
-  const weak = (reasons: string[]) =>
-    Object.assign(
-      authApiError("Password is known to be weak", 422, "weak_password"),
-      {
-        reasons,
-      },
-    );
-
-  it("asks for a different password when it appeared in a breach", () => {
-    expect(describeSignUpError(weak(["pwned"]), COLLISION)).toMatch(
-      /data breach/,
-    );
-  });
-
-  it("asks for a longer password when it is too short", () => {
-    expect(describeSignUpError(weak(["length"]), COLLISION)).toMatch(
-      /at least 6 characters/,
-    );
-  });
-
-  it("sends an address that already has an account to sign-in, in the surface's words", () => {
-    expect(
-      describeSignUpError(
-        authApiError("User already registered", 422, "user_already_exists"),
-        COLLISION,
-      ),
-    ).toBe(COLLISION);
-    // GoTrue has sent this one without a code.
-    expect(
-      describeSignUpError(new Error("User already registered"), COLLISION),
-    ).toBe(COLLISION);
-  });
-
 });
 
 describe("isIdentityCollisionError", () => {
@@ -194,54 +146,58 @@ describe("isIdentityCollisionError", () => {
   });
 });
 
-describe("describeOAuthError", () => {
-  const copy = {
-    identityCollision: COLLISION,
-    providerUnavailable: "Unavailable.",
-    fallback: "Couldn't start.",
-  };
-
-  it("maps each known refusal to the surface's sentence", () => {
-    expect(describeOAuthError({ code: "email_exists" }, copy)).toBe(COLLISION);
+describe("a Google or Apple sign-in that failed", () => {
+  it("says which known refusal it was", () => {
+    expect(describeOAuthStartError({ code: "email_exists" })).toBe(
+      IDENTITY_COLLISION_COPY,
+    );
     expect(
-      describeOAuthError(
-        { message: "Unsupported provider: provider is not enabled" },
-        copy,
-      ),
-    ).toBe("Unavailable.");
+      describeOAuthStartError({
+        message: "Unsupported provider: provider is not enabled",
+      }),
+    ).toBe(OAUTH_UNAVAILABLE_COPY);
     expect(
-      describeOAuthError(authApiError("x", 400, "provider_disabled"), copy),
-    ).toBe("Unavailable.");
+      describeOAuthStartError(authApiError("x", 400, "provider_disabled")),
+    ).toBe(OAUTH_UNAVAILABLE_COPY);
   });
 
-  it("says a stale Google or Apple return expired, never a link (#5939)", () => {
+  it("says a stale return expired, never a link (#5939)", () => {
     // How the phone hands a provider return's `error_code` over.
     expect(
-      describeOAuthError(
-        { message: "OAuth state parameter is invalid", code: "bad_oauth_state" },
-        copy,
-      ),
+      describeOAuthReturnError({
+        message: "OAuth state parameter is invalid",
+        code: "bad_oauth_state",
+      }),
     ).toBe(STALE_OAUTH_RETURN_COPY);
     expect(STALE_OAUTH_RETURN_COPY).not.toMatch(/link|email/i);
   });
 
   it("shows the client's own member-facing sentence", () => {
-    expect(
-      describeOAuthError(
-        new MemberFacingError("Unable to finish sign-in."),
-        copy,
-      ),
-    ).toBe("Unable to finish sign-in.");
+    expect(describeOAuthStartError(new MemberFacingError("Mine."))).toBe(
+      "Mine.",
+    );
   });
 
-  it("never shows a provider's or the OS's sentence", () => {
+  it("never shows a provider's, the OS's or GoTrue's sentence (#3833)", () => {
     const apple = new Error(
       "The operation couldn't be completed. (com.apple.AuthenticationServices.AuthorizationError error 1000.)",
     );
-    expect(describeOAuthError(apple, copy)).toBe("Couldn't start.");
-    expect(describeOAuthError({ message: "Access denied" }, copy)).toBe(
-      "Couldn't start.",
+    expect(describeOAuthStartError(apple)).toBe(OAUTH_START_FAILED_COPY);
+    expect(describeOAuthStartError({ message: "Access denied" })).toBe(
+      OAUTH_START_FAILED_COPY,
     );
+    expect(
+      describeOAuthReturnError({
+        message: "Email link is invalid or has expired",
+        code: "otp_expired",
+      }),
+    ).toBe(OAUTH_RETURN_FAILED_COPY);
+  });
+
+  it("has words for every code web's callback hands over", () => {
+    for (const code of ["access_denied", "exchange_failed", "missing_code"]) {
+      expect(describeOAuthReturnError({ code })).toBe(OAUTH_RETURN_FAILED_COPY);
+    }
   });
 });
 

@@ -181,7 +181,7 @@ export function Kinds({ flow }: { flow: FindFlow }) {
   );
 }
 
-/** "Used Frapp before? Try another sign-in": signs out, to the ways in. */
+/** "Try another sign-in": signs out, to the ways in. */
 export function AnotherSignIn({
   who,
   ask,
@@ -189,7 +189,8 @@ export function AnotherSignIn({
 }: {
   /** Whose account this is. */
   who: string | null;
-  ask: string;
+  /** What the other sign-in is for, where the screen doesn't say. */
+  ask: string | null;
   leaving: Leaving;
 }) {
   const { beside } = useAround();
@@ -203,7 +204,7 @@ export function AnotherSignIn({
       >
         {who ? <p className="fr:m-0 fr:wrap-anywhere">{who}</p> : null}
         <p className="fr:m-0">
-          {ask}{" "}
+          {ask ? `${ask} ` : null}
           <LinkWords quiet held={leaving.busy} onClick={leaving.out}>
             {START_WORDS.otherSignIn}
           </LinkWords>

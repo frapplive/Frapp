@@ -311,7 +311,6 @@ describe("starting a chapter on the web", () => {
 
     await press(START_WORDS.continue);
     screen.getByText("Casey Cartwright");
-    screen.getByText(START_WORDS.asPresident);
     screen.getByRole("link", { name: START_WORDS.terms.terms });
     expect(house().you).toMatchObject({ initials: "CC", waiting: false });
 

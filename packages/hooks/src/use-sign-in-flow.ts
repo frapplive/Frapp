@@ -13,9 +13,9 @@ import { useState } from "react";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import { toastLine } from "@repo/validation";
 import {
-  cooldownCopy,
   describeEmailCodeError,
   describeEmailSendError,
+  describeOAuthStartError,
   describePasswordSignInError,
   EMAIL_CODE_COPY,
   EMAIL_CODE_LENGTH,
@@ -62,7 +62,6 @@ export type SignInFlow = ReturnType<typeof useSignInFlow>;
 
 export function useSignInFlow({
   calls,
-  describeProviderError,
   onProviderFailed,
   onStart,
   onSignedIn,
@@ -70,7 +69,6 @@ export function useSignInFlow({
   startAt = "ways",
 }: {
   calls: SignInCalls;
-  describeProviderError: (error: unknown) => string;
   /** Apple or Google didn't open: said in a toast, never beside a field. */
   onProviderFailed: (line: string) => void;
   /** A way in was used: the flow notes it, so a return from it carries on. */
@@ -91,7 +89,6 @@ export function useSignInFlow({
   const [wrongCodes, setWrongCodes] = useState(0);
   const [doing, setDoing] = useState<Doing>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failed | null>(null);
   const wait = useSendAgainCountdown(0);
 
@@ -101,19 +98,14 @@ export function useSignInFlow({
   };
   const go = (next: SignInStage) => {
     forget();
-    setNotice(null);
     setStage(next);
   };
   /** The code step, for an address a code is on its way to. */
-  const askForCode = (
-    to: string,
-    { confirm = false, seconds = 0, say = null as string | null } = {},
-  ) => {
+  const askForCode = (to: string, { confirm = false, seconds = 0 } = {}) => {
     setSent({ to, confirm });
     setCode("");
     wait.restart(seconds);
     go("code");
-    setNotice(say);
   };
 
   async function pick(provider: SignInProvider) {
@@ -124,7 +116,7 @@ export function useSignInFlow({
     try {
       await calls.withProvider(provider);
     } catch (caught) {
-      onProviderFailed(describeProviderError(caught));
+      onProviderFailed(describeOAuthStartError(caught));
     }
     setDoing(null);
   }
@@ -173,10 +165,7 @@ export function useSignInFlow({
         const seconds = emailCooldownSeconds(caught);
         // One went out under a minute ago; its code still works.
         if (seconds !== undefined) {
-          askForCode(address, {
-            seconds: Math.max(1, seconds),
-            say: cooldownCopy(seconds),
-          });
+          askForCode(address, { seconds: Math.max(1, seconds) });
         } else {
           refuse(
             caught,
@@ -224,7 +213,6 @@ export function useSignInFlow({
     forget();
     try {
       await (sent.confirm ? calls.sendConfirmation : calls.sendCode)(sent.to);
-      setNotice(null);
       setCode("");
       wait.restart(EMAIL_RESEND_COOLDOWN_SECONDS);
     } catch (caught) {
@@ -286,7 +274,6 @@ export function useSignInFlow({
       forget();
       if (next.length === EMAIL_CODE_LENGTH) void check(next);
     },
-    notice,
     /** Until another email can go out. */
     seconds: wait.seconds,
     sendAgain: () => void sendAgain(),
