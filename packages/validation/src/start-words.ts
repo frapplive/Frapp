@@ -260,8 +260,8 @@ export const START_WORDS = {
   /** The server refused: they were removed from it since. */
   chapterRefused: "You're no longer a member of that chapter.",
 
-  /* The Terms, when they have changed. */
-  termsTitle: "Frapp's Terms have changed",
+  /* The Terms and Privacy Policy, when either has changed. */
+  termsTitle: "Frapp's policies have changed",
   agree: "Agree and continue",
 
   /* Signed in with an address Apple made up. */
