@@ -25,7 +25,7 @@ export function chipsRideBubble(
     drawsWords(parts) &&
     !parts.card &&
     !parts.forward &&
-    !(parts.message.link_preview && !parts.quiet) &&
+    !parts.preview &&
     !files.any &&
     !files.gif &&
     !albumOffer &&
@@ -46,17 +46,52 @@ function tucked(own: boolean, startsRun: boolean, endsRun: boolean) {
     : { borderTopLeftRadius: top, borderBottomLeftRadius: bottom };
 }
 
+/** The words in their bubble; a send in flight dims it, not the row. */
+function Bubble({
+  parts,
+  startsRun,
+  endsRun,
+  underChips,
+}: {
+  parts: RowParts;
+  startsRun: boolean;
+  endsRun: boolean;
+  /** The reactions ride its lower corner, so it leaves them room. */
+  underChips: boolean;
+}) {
+  const accent = useAccent();
+  const { own, sending } = parts;
+  return (
+    <View
+      testID={own ? "bubble-own" : "bubble-theirs"}
+      style={[
+        styles.bubble,
+        own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
+        tucked(own, startsRun, endsRun),
+        sending && styles.bubbleSending,
+        underChips && styles.bubbleUnderChips,
+      ]}
+    >
+      <RowWords parts={parts} />
+    </View>
+  );
+}
+
 /**
  * A message in Bubbles: the face's gutter, then the stack of its byline,
- * quote, bubble and card. `children` is what sits under them.
+ * quote, bubble and card. `under` is what sits under them.
+ *
+ * A function, not a component, and its pieces in the same places as
+ * `lineLayout`'s: a conversation that changes layout keeps what a member has
+ * open in a card (a half-typed note) or a GIF they started.
  */
-export function BubbleRow({
+export function bubbleLayout({
   parts,
   startsRun,
   endsRun,
   spoken,
   chipsOnBubble,
-  children,
+  under,
 }: {
   parts: RowParts;
   startsRun: boolean;
@@ -64,10 +99,9 @@ export function BubbleRow({
   /** A card row's point for a screen reader (`CardSpoken`). */
   spoken: ReactNode;
   chipsOnBubble: boolean;
-  children: ReactNode;
-}) {
-  const accent = useAccent();
-  const { own, quote, openQuote, sending, sheet } = parts;
+  under: ReactNode;
+}): ReactNode {
+  const { own, quote, openQuote, sheet } = parts;
   return (
     <>
       {own ? null : (
@@ -88,22 +122,15 @@ export function BubbleRow({
           />
         ) : null}
         {drawsWords(parts) ? (
-          <View
-            testID={own ? "bubble-own" : "bubble-theirs"}
-            style={[
-              styles.bubble,
-              own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
-              tucked(own, startsRun, endsRun),
-              // A send in flight dims the bubble, not the row.
-              sending && styles.bubbleSending,
-              chipsOnBubble && styles.bubbleUnderChips,
-            ]}
-          >
-            <RowWords parts={parts} />
-          </View>
+          <Bubble
+            parts={parts}
+            startsRun={startsRun}
+            endsRun={endsRun}
+            underChips={chipsOnBubble}
+          />
         ) : null}
         <RowCard parts={parts} />
-        {children}
+        {under}
       </View>
     </>
   );

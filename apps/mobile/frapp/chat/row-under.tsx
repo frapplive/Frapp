@@ -50,8 +50,7 @@ export function UnderWords({
   hints: boolean;
   albumOffer: AlbumOfferKit | null;
 }) {
-  const { message, kit, own, quiet } = parts;
-  const preview = quiet ? null : message.link_preview;
+  const { message, kit, own, preview } = parts;
   return (
     <>
       <ForwardedCopy parts={parts} />

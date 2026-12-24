@@ -19,11 +19,11 @@ import {
   seeReactionsAction,
   type RowAction,
 } from "./row-actions";
-import { BubbleRow, chipsRideBubble } from "./row-bubbles";
+import { bubbleLayout, chipsRideBubble } from "./row-bubbles";
 import { CardSpoken } from "./row-card";
 import { RowPhotoViewer, useRowFiles } from "./row-files";
 import type { RowKit } from "./row-kit";
-import { LineRow } from "./row-lines";
+import { lineLayout } from "./row-lines";
 import { dismissKeyboard } from "./row-press";
 import { AuditRow } from "./row-quiet";
 import { hasReactions, useRowReactions } from "./row-reactions";
@@ -235,26 +235,22 @@ const SentRow = memo(function SentRow({
           ]}
         />
       ) : null}
-      {density === "bubbles" ? (
-        <BubbleRow
-          parts={parts}
-          startsRun={startsRun}
-          endsRun={endsRun}
-          spoken={cardSpoken}
-          chipsOnBubble={chipsOnBubble}
-        >
-          {under}
-        </BubbleRow>
-      ) : (
-        <LineRow
-          parts={parts}
-          layout={density}
-          startsRun={startsRun}
-          spoken={cardSpoken}
-        >
-          {under}
-        </LineRow>
-      )}
+      {density === "bubbles"
+        ? bubbleLayout({
+            parts,
+            startsRun,
+            endsRun,
+            spoken: cardSpoken,
+            chipsOnBubble,
+            under,
+          })
+        : lineLayout({
+            parts,
+            layout: density,
+            startsRun,
+            spoken: cardSpoken,
+            under,
+          })}
       <RowPhotoViewer parts={parts} files={files} />
     </Pressable>
   );

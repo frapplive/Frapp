@@ -31,7 +31,7 @@ export function spokenRow(
     pinged: boolean;
   },
 ): string {
-  const { message, quiet, author, time, card, quote, forward, parsed } = parts;
+  const { message, author, time, card, quote, forward, parsed } = parts;
   const who = [author.name, time];
   const marked = [
     parts.edited ? MESSAGE_WORDS.edited : null,
@@ -51,7 +51,7 @@ export function spokenRow(
         forward && message.forwarded_from
           ? spokenForward(message.forwarded_from, forward)
           : null,
-        quiet ? null : message.link_preview?.title,
+        parts.preview?.title,
         ...marked,
         ...reactions.entries.map(({ emoji, users }) =>
           MESSAGE_WORDS.reactedWith(users.length, emoji),

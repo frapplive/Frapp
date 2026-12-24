@@ -22,23 +22,23 @@ const REPLY_ANCHOR = {
 
 /**
  * A message in Cozy (the face, then the name line, then the words) or in
- * Compact (the time and name leading the words' first line). `children` is
- * what sits under the words.
+ * Compact (the time and name leading the words' first line). `under` is what
+ * sits under the words. A function for the reason `bubbleLayout` is one.
  */
-export function LineRow({
+export function lineLayout({
   parts,
   layout,
   startsRun,
   spoken,
-  children,
+  under,
 }: {
   parts: RowParts;
   layout: Exclude<ChatDensity, "bubbles">;
   startsRun: boolean;
   /** A card row's point for a screen reader (`CardSpoken`). */
   spoken: ReactNode;
-  children: ReactNode;
-}) {
+  under: ReactNode;
+}): ReactNode {
   const { quote, openQuote, sheet } = parts;
   const compact = layout === "compact";
   const leads = compact && startsRun;
@@ -57,7 +57,7 @@ export function LineRow({
         {leads && cardHidesWords(parts) ? <CompactLead parts={parts} /> : null}
         <RowWords parts={parts} leads={leads} />
         <RowCard parts={parts} />
-        {children}
+        {under}
       </View>
     </>
   );

@@ -53,6 +53,8 @@ export type RowParts = {
   openQuote: (() => void) | undefined;
   /** A forwarded copy's author, channel and placeholder. */
   forward: ForwardedFacts | null;
+  /** The link's card, never over a deleted or blocked message. */
+  preview: ChatMessage["link_preview"] | null;
   onChip: ChipPress | null;
   sheet: RowHold;
 };
@@ -127,6 +129,7 @@ export function useRowParts(
       quiet || !message.forwarded_from
         ? null
         : (kit.forwardOf?.(message, kit.blockState) ?? null),
+    preview: quiet ? null : (message.link_preview ?? null),
     onChip,
     sheet,
   };

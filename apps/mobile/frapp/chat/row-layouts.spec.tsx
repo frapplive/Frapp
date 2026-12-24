@@ -22,7 +22,23 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@/lib/haptics", () => ({ pressHaptic: vi.fn() }));
 vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
-vi.mock("./message-card", stub("MessageCard"));
+/** Draws `name`, and counts how often it is put on the screen afresh. */
+const counted = vi.hoisted(() => {
+  const mounts: Record<string, number> = {};
+  const part = (name: string) => async () => {
+    const { createElement, useEffect } = await import("react");
+    return (props: Record<string, unknown>) => {
+      useEffect(() => {
+        mounts[name] = (mounts[name] ?? 0) + 1;
+      }, []);
+      return createElement(name, props);
+    };
+  };
+  return { mounts, part };
+});
+vi.mock("./message-card", async () => ({
+  MessageCard: await counted.part("MessageCard")(),
+}));
 vi.mock("./link-preview", stub("LinkPreviewCard"));
 vi.mock("./photo-viewer", stub("PhotoViewer"));
 vi.mock("./chat-hint-line", stub("ChatHintLine"));
@@ -31,9 +47,9 @@ vi.mock("./reply-quote", () => ({
   ReplyLine: "ReplyLine",
   ReplyBubble: "ReplyBubble",
 }));
-vi.mock("./message-files", () => ({
+vi.mock("./message-files", async () => ({
   MessageFiles: "MessageFiles",
-  MessageGifTile: "MessageGifTile",
+  MessageGifTile: await counted.part("MessageGifTile")(),
   openChatFile: vi.fn(),
   spokenFiles: () => "files",
 }));
@@ -45,11 +61,14 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { CHAT_DENSITIES } from "@repo/chat-core/density";
+import { FORWARDED_ORIGINAL_DELETED } from "@repo/chat-core/forwarded";
 import { formatMessageTime } from "@repo/formatting";
 import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
 import { MESSAGE_WORDS } from "@repo/validation";
+import { pressHaptic } from "@/lib/haptics";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { accent, color, opacity } from "../theme";
+import { openChatFile } from "./message-files";
 import { MessageRow, type RowKit } from "./message-row";
 
 const THUMBS = String.fromCodePoint(0x1f44d);
@@ -207,6 +226,8 @@ const texts = (words: string) =>
       node.children.filter((child) => typeof child === "string").join("") ===
         words,
   );
+const textOf = (node: ReactTestInstance | string): string =>
+  typeof node === "string" ? node : node.children.map(textOf).join("");
 const row = () => all((node) => node.props.onPress === rowPress())[0]!;
 const rowPress = () =>
   all((node) => (node.type as unknown) === "Pressable")[0]!.props.onPress;
@@ -298,6 +319,8 @@ describe("press and hold", () => {
     draw(CARD, over);
     send(only("MessageCard").props.onHold);
     expect(openActions).toHaveBeenCalledTimes(holds.length + 2);
+    // Each with a tap the member can feel.
+    expect(pressHaptic).toHaveBeenCalledTimes(holds.length + 2);
   });
 
   it("leaves the name's hold to the row where a tap on it opens nothing", () => {
@@ -313,6 +336,8 @@ describe("press and hold", () => {
   });
 
   it("keeps a mention's own tint over the lit and held fills", () => {
+    draw({}, {}, { lit: true });
+    expect(styleOf(row()).backgroundColor).toBe(color.fillActive);
     const pinged = { mentions: ["me"] };
     draw(pinged, {}, { lit: true });
     expect(styleOf(row()).backgroundColor).toBeUndefined();
@@ -379,10 +404,17 @@ describe("a card's row", () => {
   });
 
   it("takes Compact's name above a card, and on a note's first line", () => {
+    const holdsWords = (node: ReactTestInstance) =>
+      textOf(parentOf(parentOf(node))).includes("Vote by Friday");
     draw(CARD, { density: "compact" });
     expect(texts("Jordan Ellis")).toHaveLength(1);
     draw(NOTED, { density: "compact" });
-    expect(texts("Jordan Ellis")).toHaveLength(1);
+    const names = texts("Jordan Ellis");
+    expect(names).toHaveLength(1);
+    expect((parentOf(parentOf(names[0]!)).type as unknown) === "Text").toBe(
+      true,
+    );
+    expect(holdsWords(names[0]!)).toBe(true);
   });
 });
 
@@ -465,7 +497,7 @@ describe("where the reactions sit in Bubbles (#8029)", () => {
     return Number(styleOf(only("reaction-chips")).marginTop) < 0;
   };
 
-  it("ride a bubble of words, and of a deleted link's", () => {
+  it("ride a bubble of words, Edited or not", () => {
     expect(overlaps({})).toBe(true);
     expect(overlaps({ edited_at: "2026-12-04T19:00:00Z" })).toBe(true);
   });
@@ -573,6 +605,143 @@ describe("the photo viewer", () => {
     onGoTo();
     expect(startReply).toHaveBeenCalledOnce();
     expect(jumpTo).toHaveBeenCalledWith("m1");
+  });
+});
+
+describe("a conversation that changes layout", () => {
+  it("keeps what is open in a card and a GIF, and what it had read", () => {
+    for (const extra of [CARD, GIF]) {
+      const part = extra === CARD ? "MessageCard" : "MessageGifTile";
+      draw(extra);
+      const before = counted.mounts[part];
+      for (const density of ["bubbles", "compact", "cozy"]) {
+        redraw(extra, { density });
+        expect(drawn(part)).toHaveLength(1);
+      }
+      expect(counted.mounts[part]).toBe(before);
+    }
+  });
+});
+
+describe("Bubbles' sides and colours", () => {
+  const bubbles = { density: "bubbles" };
+
+  it("sit the viewer's own on the right in the accent, and others' on the left with an edge", () => {
+    draw(MINE, bubbles);
+    const own = only("bubble-own");
+    expect(styleOf(parentOf(own)).alignItems).toBe("flex-end");
+    expect(styleOf(own)).toMatchObject({
+      backgroundColor: accent.primary,
+      maxWidth: "80%",
+    });
+    draw({}, bubbles);
+    const theirs = only("bubble-theirs");
+    expect(styleOf(parentOf(theirs)).alignItems).toBe("flex-start");
+    expect(styleOf(theirs)).toMatchObject({
+      backgroundColor: color.raised,
+      borderColor: color.line,
+    });
+  });
+
+  it("stand each chip over the bubble on an opaque base, the viewer's in the accent", () => {
+    draw({ reactions: { [`reaction:${THUMBS}`]: ["me"] } }, bubbles);
+    const chip = only("reaction-chip");
+    expect(styleOf(parentOf(chip)).backgroundColor).toBe(color.raised);
+    expect(styleOf(chip)).toMatchObject({
+      borderColor: accent.border,
+      backgroundColor: accent.subtleBg,
+    });
+  });
+});
+
+describe("what a row shows and says of its state", () => {
+  it("dims a row still sending, and says a failed one in red", () => {
+    draw({ _status: "pending" });
+    expect(styleOf(row()).opacity).toBe(opacity.disabled);
+    draw({ _status: "failed" });
+    expect(styleOf(texts(MESSAGE_WORDS.notSent)[0]!).color).toBe(color.bad);
+    expect(spoken()).toContain(MESSAGE_WORDS.notSent);
+  });
+
+  it("marks a mention with the accent's tint and bar", () => {
+    draw({ mentions: ["me"] });
+    expect(styleOf(only("message-mentions-viewer"))).toMatchObject({
+      backgroundColor: accent.subtleBg,
+      borderLeftColor: accent.primary,
+      borderLeftWidth: 2,
+    });
+  });
+
+  it("draws the sender's own photo", () => {
+    const author = { ...kit().authorOf(message()), src: "https://a.test/me" };
+    draw({}, { authorOf: () => author });
+    expect(
+      JSON.stringify(
+        all((node) => !!node.props.source).map((n) => n.props.source),
+      ),
+    ).toContain("https://a.test/me");
+  });
+
+  it("reads a link's card, and only what a forwarded copy's card shows", () => {
+    draw(LINK);
+    expect(spoken()).toContain("A page");
+    draw(FORWARDED);
+    expect(spoken()).toContain("Maya: orig");
+    draw(FORWARDED, {
+      forwardOf: () => ({ hidden: "Hidden", author: "Maya", channel: "x" }),
+    });
+    expect(spoken()).toContain("Hidden");
+    expect(spoken()).not.toMatch(/orig|Maya/);
+    draw({ forwarded_from: { content: "orig", deleted: true } });
+    expect(spoken()).toContain(FORWARDED_ORIGINAL_DELETED);
+    expect(spoken()).not.toContain("orig,");
+  });
+
+  it("gives a forwarded copy's GIF its tile", () => {
+    draw(FORWARDED);
+    const tile = only("ForwardedCard").props.gif(GIF.gif);
+    expect(tile.props).toMatchObject({ gif: GIF.gif, own: false });
+  });
+});
+
+describe("the row's actions for a screen reader", () => {
+  const fire = (node: ReactTestInstance, name: string) =>
+    send(() =>
+      node.props.onAccessibilityAction({ nativeEvent: { actionName: name } }),
+    );
+
+  it("open a photo in the viewer and any other file as a file", () => {
+    draw({ attachment_count: 2 });
+    send(() => only("MessageFiles").props.onRead([PHOTO, PDF]));
+    fire(row(), "open-file:1");
+    expect(openChatFile).toHaveBeenCalledWith(PDF.download_url);
+    expect(only("PhotoViewer").props.openId).toBeNull();
+    fire(row(), "open-file:0");
+    expect(only("PhotoViewer").props.openId).toBe(PHOTO.id);
+  });
+
+  it("are each named, in every layout, on a card's own point too", () => {
+    for (const density of CHAT_DENSITIES) {
+      const reply = { ...REACTED, reply_to_id: "r1" };
+      const over = { density, ...quoting() };
+      draw(reply, over);
+      const names = actionNames(row());
+      expect(names).toEqual(
+        expect.arrayContaining([
+          "message-actions",
+          "go-to-original",
+          "open-profile",
+          "reaction:0",
+          "pick-reaction",
+        ]),
+      );
+      for (const { label } of row().props.accessibilityActions)
+        expect(label).not.toBe("");
+      draw({ ...reply, ...CARD }, over);
+      const point = only("card-row-actions");
+      expect(actionNames(point)).toEqual(names);
+      expect(point.props.accessibilityLabel).toContain("Jordan Ellis");
+    }
   });
 });
 
