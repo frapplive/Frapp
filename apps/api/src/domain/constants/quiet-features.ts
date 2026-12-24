@@ -24,10 +24,23 @@ export const QUIET_ROUTES = [
   '/v1/events/:eventId/excuses',
 ];
 
+type Body = Readonly<Record<string, unknown>>;
+const excuses = (body: Body) =>
+  body.status === 'EXCUSED' || Boolean(body.excuse_reason);
+const namesRecruit = (body: Body) => Boolean(body.rush_candidate_id);
+
+/** The routes that also do other things, and which bodies are quiet there. */
+const QUIET_BODIES: Readonly<Record<string, (body: Body) => boolean>> = {
+  '/v1/events/:eventId/attendance/:userId': excuses,
+  '/v1/events/:eventId/attendance/by-hand': excuses,
+  '/v1/events/:eventId/attendance/marks/:userId': excuses,
+  '/v1/invites': namesRecruit,
+  '/v1/invites/email': namesRecruit,
+};
+
 /**
- * Whether a request uses a quiet feature: by its route, or on a route that also
- * does other things (an attendance mark, an invite), by a body that excuses
- * someone or names a prospect.
+ * Whether a request uses a quiet feature: by its route's template, or by its
+ * body on a route that also does other things.
  */
 export function isQuietRequest(path: string, body?: unknown): boolean {
   if (
@@ -36,13 +49,7 @@ export function isQuietRequest(path: string, body?: unknown): boolean {
     return true;
   }
   if (typeof body !== 'object' || body === null) return false;
-  const { status, excuse_reason, rush_candidate_id } = body as Record<
-    string,
-    unknown
-  >;
-  return (
-    status === 'EXCUSED' || Boolean(excuse_reason) || Boolean(rush_candidate_id)
-  );
+  return QUIET_BODIES[path]?.(body as Body) ?? false;
 }
 
 const QUIET_NAME =

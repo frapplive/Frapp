@@ -2,11 +2,7 @@ import { Logger } from '@nestjs/common';
 import { Cron, type CronOptions } from '@nestjs/schedule';
 import { movedToProduction } from '#domain/utils/deployment-environment';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import {
-  currentTrips,
-  runCountingTrips,
-} from '../../infrastructure/observability/request-trips';
-import { writeRow } from '../../infrastructure/observability/rows';
+import { runJob } from '../../infrastructure/observability/run-job';
 
 export type ReportedCronOptions = CronOptions & {
   /**
@@ -36,8 +32,8 @@ export type ReportedCronOptions = CronOptions & {
  * still come first: this is the seam for what they miss, and for the next
  * handler that has none.
  *
- * Each run also leaves one `job` row (`rows.ts`), with how it ended, how long
- * it took and whatever it told `record()`.
+ * Each run also leaves one `job` row (`runJob`), with how it ended, how long it
+ * took and whatever it told `record()`.
  *
  * On a staging whose chapter moved to production (`movedToProduction`), every
  * tick is skipped before the handler runs: reminders, sweeps and workers
@@ -68,15 +64,13 @@ export function ReportedCron(
 
     const reported = async function (this: unknown, ...args: unknown[]) {
       if (!keepWhenMoved && movedToProduction()) return undefined;
-      return runCountingTrips(async () => {
-        let failed = false;
+      return runJob(kebabCase(handler), {}, async () => {
         try {
           return await (original as (...a: unknown[]) => unknown).apply(
             this,
             args,
           );
         } catch (error) {
-          failed = true;
           reportCaughtFailure(logger, {
             level: 'error',
             site,
@@ -84,8 +78,6 @@ export function ReportedCron(
             error,
           });
           return undefined;
-        } finally {
-          writeJobRow(kebabCase(handler), failed);
         }
       });
     };
@@ -99,26 +91,6 @@ export function ReportedCron(
       descriptor,
     );
   };
-}
-
-/** One row per run, even one with nothing to do, so a job that stopped shows as a gap. */
-function writeJobRow(name: string, failed: boolean): void {
-  const trips = currentTrips();
-  if (!trips) return;
-  const { row } = trips;
-  row.written = true;
-  writeRow(
-    {
-      kind: 'job',
-      name,
-      // A failure the handler caught itself still cost the run some work.
-      outcome: failed || row.code ? 'failed' : 'ok',
-      code: row.code,
-      ms: Math.round(performance.now() - trips.openedAt),
-      facts: row.facts,
-    },
-    {},
-  );
 }
 
 /** `handleAutoAbsentSweep` → `handle-auto-absent-sweep`. */

@@ -15,8 +15,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * `storage.calls` when the response finishes. The same store gives #7512's
  * speed recorder its time split: the wall time with any call in flight,
  * before and after the checks end (`markChecksDone`), and the held lookups.
- * A scheduled job opens one too (`ReportedCron`). Code outside both has no
- * store and counts nothing.
+ * A job opens one too (`runJob`). Code outside both has no store and counts
+ * nothing.
  */
 export interface RequestTrips {
   /** PostgREST calls. */
@@ -79,12 +79,14 @@ export interface RowWho {
 interface RowInProgress {
   /** `record()`'s facts, by name. */
   facts: Record<string, Facts>;
-  /** The refusal's code, or where work was lost although it answered. */
+  /** The refusal's code, or where something went wrong although it answered. */
   code?: string;
+  /** Whether what `code` names cost the job the work it ran for. */
+  lost?: boolean;
   sentryId?: string;
   /** Why its body was refused, before any route was looked for. */
   unread?: string;
-  /** Who the request is about, as far as its guards have got; none in a job. */
+  /** Who the request is about, as far as its guards have got, or the job. */
   about?: () => RowWho;
   written: boolean;
 }
@@ -114,17 +116,6 @@ function emptyTrips(): RequestTrips {
 /** Runs `fn` with a fresh count; every trip made inside it is counted there. */
 export function runCountingTrips<T>(fn: () => T): T {
   return storage.run(emptyTrips(), fn);
-}
-
-/**
- * Runs work that isn't its caller's apart from the caller's row: a request
- * that wakes a queue also runs other people's jobs, in other chapters. What it
- * records is a row of its own, about `who`.
- */
-export function runApart<T>(who: RowWho, fn: () => T): T {
-  const trips = emptyTrips();
-  trips.row = { facts: {}, about: () => who, written: true };
-  return storage.run(trips, fn);
 }
 
 /**
@@ -274,10 +265,21 @@ export function noteHeldLookup(hit: boolean): void {
 
 /** Notes on the open row why it ended as it did. */
 export function noteOnRow(
-  note: Pick<RowInProgress, 'code' | 'sentryId' | 'unread'>,
+  note: Pick<RowInProgress, 'code' | 'lost' | 'sentryId' | 'unread'>,
 ): void {
   const row = storage.getStore()?.row;
   if (row) Object.assign(row, note);
+}
+
+/**
+ * Notes on the open row where a catch kept a failure: the first that lost
+ * work, else the first there was.
+ */
+export function noteCaughtOnRow(site: string, lost: boolean): void {
+  const row = storage.getStore()?.row;
+  if (row && (!row.code || (lost && !row.lost))) {
+    noteOnRow({ code: site, lost });
+  }
 }
 
 /** The span attributes a request's count becomes. */

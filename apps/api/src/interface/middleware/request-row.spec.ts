@@ -15,6 +15,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerException } from '@nestjs/throttler';
 import type { Row } from '@repo/observability';
 import { IsString } from 'class-validator';
 import type { Response } from 'express';
@@ -52,6 +53,7 @@ class MemberGuard implements CanActivate {
     }>();
     req.appUser = { id: req.headers['x-user'] ?? 'user-1' };
     req.chapterId = req.headers['x-chapter-id'];
+    if (req.headers['x-hurry']) throw new ThrottlerException('Slow down');
     if (req.headers['x-refuse']) {
       throw new ForbiddenException({ message: 'No', code: 'chapter.locked' });
     }
@@ -216,6 +218,15 @@ describe('the request row', () => {
       },
     ],
     [
+      'one too many in a minute',
+      () => things().get('/v1/things/counted').set('x-hurry', '1'),
+      {
+        outcome: 'refused',
+        code: 'MemberGuard.canActivate',
+        facts: '{"security-event":{"kind":"rate_limit_rejected"}}',
+      },
+    ],
+    [
       'a form the API refused',
       () => things().post('/v1/things').send({}),
       { outcome: 'refused', code: 'request.validation_failed' },
@@ -241,7 +252,11 @@ describe('the request row', () => {
     [
       'a slow read',
       () => things().get('/v1/things/slow'),
-      { name: 'GET /v1/things/slow', outcome: 'ok' },
+      {
+        name: 'GET /v1/things/slow',
+        outcome: 'ok',
+        ms: expect.any(Number) as number,
+      },
     ],
     [
       'a quick read with something to say',
@@ -260,6 +275,20 @@ describe('the request row', () => {
     expect(rows[0].person).toMatch(/^[0-9a-f]{64}$/);
     expect(rows[0].chapter).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(rows)).not.toMatch(/user-team|chapter-1|A long one/);
+  });
+
+  it.each([
+    [
+      { 'x-client-version': 'ios/0.13.2+41' },
+      { app: 'mobile', platform: 'ios', version: '0.13.2' },
+    ],
+    [
+      { origin: 'https://app.frapp.live', 'x-client-build': 'a1b2c3d' },
+      { app: 'web', version: 'a1b2c3d' },
+    ],
+  ])('says which app sent it (%j)', async (headers, expected) => {
+    await things().post('/v1/things').set(headers).send({ title: 'x' });
+    expect(rows).toMatchObject([expected]);
   });
 
   it('leaves one row when the caller hangs up, and none more when it ends', async () => {
@@ -420,6 +449,15 @@ describe('the request row', () => {
         expect.objectContaining({ route: 'DELETE /v1/chat/blocks/:userId' }),
       );
     });
+  });
+
+  it('sends PostHog no mark of a failure where recording is off', async () => {
+    jest.mocked(captureSentryErrorCorrelated).mockClear();
+    const fail = () => things().get('/v1/things/broken');
+    await fail().set('x-chapter-id', 'chapter-off').expect(500);
+    expect(captureSentryErrorCorrelated).not.toHaveBeenCalled();
+    await fail().set('x-chapter-id', 'chapter-1').expect(500);
+    expect(captureSentryErrorCorrelated).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a caller’s own words out of its ids', async () => {

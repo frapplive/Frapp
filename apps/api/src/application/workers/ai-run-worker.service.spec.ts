@@ -806,13 +806,60 @@ describe('AiRunWorkerService', () => {
     expect(run).toHaveBeenCalledTimes(2);
     expect(rows).toMatchObject([
       {
-        name: 'drafted',
+        kind: 'job',
+        name: 'ai-run-minutes-draft',
+        outcome: 'ok',
+        facts: '{"drafted":{"count":1}}',
         person: pseudonymizeUserId(OFFICER),
         chapter: pseudonymizeChapterId(CHAPTER),
       },
     ]);
     setRecordingRules(undefined);
     delete process.env.ANALYTICS_HMAC_SALT;
+  });
+
+  it.each<[string, () => Promise<AiRunRef>, object]>([
+    [
+      'a failure that will not clear',
+      () => Promise.reject(new AiRunFailure('source_gone', 'gone')),
+      { outcome: 'failed', code: 'source_gone' },
+    ],
+    [
+      'a try it makes again',
+      () => Promise.reject(new AiRunFailure('spend_limit', 'later', true)),
+      { outcome: 'ok', code: 'spend_limit' },
+    ],
+    [
+      'an error nobody expected, and a try after it',
+      () => Promise.reject(new Error('boom')),
+      { outcome: 'ok', code: 'ai-run-handler-threw' },
+    ],
+    [
+      'a result that is not ids and counts',
+      () => Promise.resolve({ text: 'the minutes' }),
+      { outcome: 'failed', code: 'invalid_result' },
+    ],
+  ])('says on its row how it ended: %s', async (_what, run, expected) => {
+    registry.register(handler({ run }));
+    await enqueue();
+    const w = worker();
+    const rows = await rowsWritten(async () => {
+      await w.drain(T0);
+      await w.idle();
+    });
+    expect(rows).toMatchObject([{ kind: 'job', ...expected }]);
+  });
+
+  it('says on its row that whoever asked may no longer', async () => {
+    members.findByUserAndChapter.mockResolvedValue(null);
+    registry.register(handler());
+    await enqueue();
+    const w = worker();
+    const rows = await rowsWritten(async () => {
+      await w.drain(T0);
+      await w.idle();
+    });
+    expect(rows).toMatchObject([{ outcome: 'failed', code: 'not_permitted' }]);
   });
 
   it('prunes runs that finished more than 90 days ago, and nothing else', async () => {

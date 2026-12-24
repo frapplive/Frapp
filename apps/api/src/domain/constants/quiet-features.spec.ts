@@ -101,15 +101,20 @@ describe('quiet features', () => {
     const telling = others
       .filter(({ body }) => bodyWords(body).some((word) => TELLING.test(word)))
       .map(({ key }) => key);
+    // Read there and nowhere else: these fields mean something else elsewhere.
+    const read = others.filter(({ path }) =>
+      isQuietRequest(path, { status: 'EXCUSED', rush_candidate_id: 'an-id' }),
+    );
+    const posted = read.filter(({ body }) => body).map(({ key }) => key);
+    expect(posted.sort()).toEqual([
+      'AttendanceController.markByHand',
+      'AttendanceController.setMark',
+      'AttendanceController.updateStatus',
+      'InviteController.create',
+      'InviteController.createWithEmails',
+    ]);
     expect(telling.sort()).toEqual(
-      [
-        'AttendanceController.markByHand',
-        'AttendanceController.setMark',
-        'AttendanceController.updateStatus',
-        'InviteController.create',
-        'InviteController.createWithEmails',
-        ...Object.keys(NOT_QUIET_BODIES),
-      ].sort(),
+      [...posted, ...Object.keys(NOT_QUIET_BODIES)].sort(),
     );
     const mark = '/v1/events/:eventId/attendance/marks/:userId';
     expect(isQuietRequest(mark, { status: 'EXCUSED' })).toBe(true);

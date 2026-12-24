@@ -51,6 +51,7 @@ import { reportSwallowed } from '../../infrastructure/observability/report-swall
 import { captureSentryErrorCorrelated } from '../../infrastructure/analytics/posthog-runtime';
 import { noteOnRow } from '../../infrastructure/observability/request-trips';
 import {
+  isRecordingOff,
   neverFails,
   record,
   trustedWord,
@@ -257,6 +258,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // The address the throttler counts the caller under (an IPv6 one by its
       // /64), hashed before it goes anywhere.
       const originHash = pseudonymizeIp(clientAddress(request));
+      // What may be said of it: it stands for the person as their code does.
+      const origin = isQuiet(request) ? undefined : originHash;
       const from = whoAndWhere(request);
       // Which app, from what the clients already send (#3907): enough to tell
       // a stale mobile build from a dashboard tab. Never the raw header.
@@ -275,8 +278,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
             method: request.method,
             requestId,
             ...from,
-            // The address stands for the person as well as their code does.
-            originHash: isQuiet(request) ? undefined : originHash,
+            originHash: origin,
             xffCount: forwardedCount(request),
             ...context,
           }),
@@ -325,7 +327,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           count: trip.count,
           threshold: trip.threshold,
           windowMs: trip.windowMs,
-          originHash,
+          originHash: origin,
           ...authFailureFields(context),
           reasons: reasons.summary,
           timestamp: new Date().toISOString(),
@@ -339,7 +341,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         level: 'warning',
         tags: {
           security_event: 'auth_failure_spike',
-          ...(originHash ? { origin: originHash } : {}),
+          ...(origin ? { origin } : {}),
           failure_count: String(trip.count),
           window_ms: String(trip.windowMs),
           ...spikeTags(context),
@@ -376,12 +378,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
   ): void {
     const eventId = reportSwallowed(this.logger, `a ${status}`, () => {
       const { person, chapter, path } = whoAndWhere(request);
-      if (isQuiet(request)) {
-        // The SDK adds the request's own address to the event, ids and all.
-        Sentry.getIsolationScope().setSDKProcessingMetadata({
-          normalizedRequest: { url: path },
-        });
-      }
       return {
         error: exception,
         level,
@@ -414,6 +410,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
   ): void {
     if (!sentryEventId) return;
     try {
+      const { appUser, chapterId } = request;
+      if (isRecordingOff({ userId: appUser?.id, chapterId })) return;
       const { person, chapter } = whoAndWhere(request);
       const distinctId =
         (isPseudonymHex(person) ? person : undefined) ??

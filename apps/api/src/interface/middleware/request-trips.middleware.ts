@@ -14,6 +14,7 @@ import {
 import { routeSpeed } from '../../infrastructure/observability/route-speed/route-speed';
 import type { RequestSample } from '../../infrastructure/observability/route-speed/route-speed-recorder';
 import { neverFails, writeRow } from '../../infrastructure/observability/rows';
+import { READ_METHODS } from '../http/read-methods';
 import { requestAppSeen } from '../http/request-app';
 import {
   getHeaderValue,
@@ -22,7 +23,6 @@ import {
 
 const logger = new Logger('RequestTrips');
 
-const READS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SLOW_READ_MS = 1_000;
 
 /**
@@ -154,7 +154,7 @@ function writeRequestRow(
         : 'ok';
   const ms = Math.round(endedAt - trips.openedAt);
   if (
-    READS.has(request.method) &&
+    READ_METHODS.has(request.method) &&
     outcome === 'ok' &&
     ms <= SLOW_READ_MS &&
     !row.code &&

@@ -8,10 +8,10 @@ export interface Row {
   /** When it ended; only the day, for a feature whose rows name nobody. */
   at: string;
   kind: "request" | "job" | "fact";
-  /** `POST /v1/tasks/{id}`, the job's handler, or the fact's own name. */
+  /** `POST /v1/tasks/{id}`, the job's own name, or the fact's. */
   name: string;
   outcome?: "ok" | "refused" | "failed" | "abandoned";
-  /** The refusal's code, or where work was lost although it answered. */
+  /** The refusal's code, or where something went wrong although it answered. */
   code?: string;
   ms?: number;
   person?: string;

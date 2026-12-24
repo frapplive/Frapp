@@ -5,9 +5,9 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import * as Sentry from '@sentry/nestjs';
 import type {
   JwtPayload,
   PostgrestMaybeSingleResponse,
@@ -43,6 +43,8 @@ import {
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { lookupUnavailable } from './guard-lookup';
+import { READ_METHODS } from '../http/read-methods';
+import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
 import { requestContextLookups } from '../../infrastructure/supabase/request-context-cache';
 import {
@@ -73,8 +75,6 @@ const LOOKUP_FAILED = 'Could not verify your chapter membership right now';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 type ChapterRow = ChapterPlanState & {
   enabled_modules: Record<string, boolean> | null;
@@ -273,6 +273,7 @@ function readRequestContext(
     });
 }
 
+const logger = new Logger('ChapterGuard');
 const FAILURE_REPORT_INTERVAL_MS = 10 * 60 * 1000;
 let lastFailureReportAt = Number.NEGATIVE_INFINITY;
 
@@ -288,11 +289,12 @@ function reportRequestContextFailure(failure: unknown): void {
   const now = Date.now();
   if (now - lastFailureReportAt < FAILURE_REPORT_INTERVAL_MS) return;
   lastFailureReportAt = now;
-  Sentry.captureException(failure, {
+  reportSwallowed(logger, 'a failed get_request_context', () => ({
+    error: failure,
     level: 'warning',
     fingerprint: ['get_request_context-failed'],
     tags: { guard: 'chapter-prefetch' },
-  });
+  }));
 }
 
 function asRequestContext(data: unknown): RequestContextAnswer | null {

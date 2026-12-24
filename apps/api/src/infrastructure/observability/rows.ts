@@ -26,8 +26,11 @@ export type NewRow = Omit<
     | { kind: 'request' | 'job'; facts?: Record<string, Facts> }
   );
 
-/** A short closed word: nothing a sentence, an email, a phone number or an address fits. */
-const WORD = /^[a-z][\w.:-]{0,39}$/i;
+/**
+ * A short closed word, or a prompt with its version (`minutes.draft@v3`):
+ * nothing a sentence, an email, a phone number or an address fits.
+ */
+const WORD = /^[a-z][\w.:-]{0,39}(?:@v\d{1,4})?$/i;
 /** A refusal's code, a catch's site or a place in our source (`thrownAt`). */
 const CODE = /^[\w$.:-]{1,120}$/;
 const UUID_WITHIN = /[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}/i;
@@ -62,10 +65,19 @@ export function setRecordingRules(next: RecordingRules | undefined): void {
 }
 
 /**
+ * Whether nothing may be recorded about `who`: their chapter turned recording
+ * off, or, where no chapter is named, every chapter of the person did.
+ */
+export function isRecordingOff(who: RowWho): boolean {
+  // As the database writes them: a caller may send an id in capitals.
+  const id = (who.chapterId ?? who.userId ?? '').toLowerCase();
+  return rules?.off.has(id) ?? false;
+}
+
+/**
  * The one place that decides what a row may say, and whether it is written.
  *
- *  - Recording is off for its chapter, or for every chapter of a person where
- *    it names no chapter: null.
+ *  - Recording is off for whoever it is about ({@link isRecordingOff}): null.
  *  - A quiet feature (`quiet-features.ts`): the chapter, what happened and how
  *    it ended, on that day. No facts, app or time, because each narrows down
  *    who it was.
@@ -84,10 +96,9 @@ export function allowedRow(
   who: RowWho,
   membersCarryAPerson = MEMBERS_CARRY_A_PERSON,
 ): Row | null {
-  // As the database writes them: a caller may send an id in capitals.
+  if (isRecordingOff(who)) return null;
   const userId = who.userId?.toLowerCase();
   const chapterId = who.chapterId?.toLowerCase();
-  if (rules?.off.has(chapterId ?? userId ?? '')) return null;
   const at = new Date().toISOString();
   const base: Row = {
     id: randomUUID(),

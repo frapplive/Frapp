@@ -3,13 +3,17 @@ import * as path from 'node:path';
 import 'reflect-metadata';
 import { CronExpression } from '@nestjs/schedule';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { noteOnRow } from '../../infrastructure/observability/request-trips';
+import { noteCaughtOnRow } from '../../infrastructure/observability/request-trips';
 import { record, writeRow } from '../../infrastructure/observability/rows';
 import { ReportedCron } from './reported-cron.decorator';
 
-jest.mock('../../infrastructure/observability/report-caught-failure', () => ({
-  reportCaughtFailure: jest.fn(),
-}));
+jest.mock('../../infrastructure/observability/report-caught-failure', () => {
+  const path = '../../infrastructure/observability/report-caught-failure';
+  const actual = jest.requireActual<{
+    reportCaughtFailure: typeof reportCaughtFailure;
+  }>(path);
+  return { reportCaughtFailure: jest.fn(actual.reportCaughtFailure) };
+});
 
 jest.mock('../../infrastructure/observability/rows', () => ({
   ...jest.requireActual<object>('../../infrastructure/observability/rows'),
@@ -70,7 +74,7 @@ describe('ReportedCron', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it('leaves one row a run: ok with its counts, failed, or failed where it caught its own', async () => {
+  it('leaves one row a run: ok with its counts, failed, or naming what it caught itself', async () => {
     class Jobs {
       @ReportedCron(CronExpression.EVERY_MINUTE)
       async handleSending(): Promise<void> {
@@ -79,18 +83,30 @@ describe('ReportedCron', () => {
       }
       @ReportedCron(CronExpression.EVERY_MINUTE)
       async handleCatching(): Promise<void> {
-        noteOnRow({ code: 'reminder-insert' });
+        noteCaughtOnRow('reminder-insert', true);
+        noteCaughtOnRow('push-receipts', true);
+        return Promise.resolve();
+      }
+      @ReportedCron(CronExpression.EVERY_MINUTE)
+      async handleRecovering(): Promise<void> {
+        noteCaughtOnRow('push-receipts', false);
         return Promise.resolve();
       }
     }
     const write = jest.mocked(writeRow).mockClear();
     await new Jobs().handleSending();
     await new Jobs().handleCatching();
+    await new Jobs().handleRecovering();
     await new Sweeps().handleNightlySweep();
     expect(write.mock.calls.map(([row]) => row)).toMatchObject([
       { name: 'handle-sending', outcome: 'ok', facts: { sent: { count: 2 } } },
       { name: 'handle-catching', outcome: 'failed', code: 'reminder-insert' },
-      { name: 'handle-nightly-sweep', outcome: 'failed' },
+      { name: 'handle-recovering', outcome: 'ok', code: 'push-receipts' },
+      {
+        name: 'handle-nightly-sweep',
+        outcome: 'failed',
+        code: 'cron:handle-nightly-sweep',
+      },
     ]);
   });
 

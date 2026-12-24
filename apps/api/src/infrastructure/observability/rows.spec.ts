@@ -149,6 +149,14 @@ describe('a chapter that turned recording off', () => {
 });
 
 describe('writing', () => {
+  it('keeps a prompt’s version, and no address', () => {
+    record('ai-called', {
+      prompt_version: trustedWord('minutes.draft@v3'),
+      to: trustedWord('bob@v3.example'),
+    });
+    expect(rows()[0].facts).toBe('{"prompt_version":"minutes.draft@v3"}');
+  });
+
   it('gives up a row when stdout is far behind', () => {
     Object.defineProperty(process.stdout, 'writableLength', {
       value: 1_000_001,

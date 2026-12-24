@@ -288,6 +288,20 @@ describe('AllExceptionsFilter', () => {
     expect(spike).toMatchObject({ count: 3, threshold: 3 });
   });
 
+  it('leaves the address off a spike on a quiet feature', () => {
+    const filter = new AllExceptionsFilter(
+      new AuthFailureSpikeDetector({ threshold: 1, windowMs: 60_000 }),
+    );
+    const quiet = { route: { path: '/v1/chat/blocks/:userId' } };
+    filter.catch(new UnauthorizedException(), host(quiet));
+
+    const [, context] = jest.mocked(Sentry.captureMessage).mock.calls[0];
+    expect(context).toMatchObject({ tags: { failure_count: '1' } });
+    expect(JSON.stringify([context, securityEvents()])).not.toMatch(
+      /[0-9a-f]{64}/,
+    );
+  });
+
   // The detector counts by the address the throttler counts under
   // (`clientAddress`): an IPv6 caller by its /64, since a device may pick a
   // fresh address inside it for every request.
