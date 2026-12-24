@@ -146,8 +146,8 @@ describe("resolveNotificationTarget", () => {
     expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
 
-  it.each(["council_link", "council_chapters"])(
-    "carries a council notice's screen for the new Frapp: %s (#8916)",
+  it.each(["council_link", "council_chapters", "rush_settings"])(
+    "carries the screen for the new Frapp: %s (#8916, #8526)",
     (screen) => {
       expect(resolveNotificationTarget(payload({ screen }))).toEqual({
         pathname: "/notifications",

@@ -102,6 +102,13 @@ vi.mock("./calendar-screen", () => ({
   ),
   CalendarEventTypesScreen: () => null,
 }));
+vi.mock("./recruitment-screen", () => ({
+  RecruitmentScreen: (props: object) => {
+    opened(props);
+    return null;
+  },
+  RecruitmentViewScreen: () => null,
+}));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
 // 3F3's pages (#7445) reach the auth session and the sign-in sheets; their
 // own specs draw them, so here each is its name.
@@ -272,6 +279,14 @@ describe("the phone's Settings lists", () => {
     await draw(<SettingsPageScreen id="chapter-chat" straight />);
     expect(opened).toHaveBeenCalledWith(
       expect.objectContaining({ straight: true }),
+    );
+  });
+
+  it("hands Recruitment the row a notice opens it at (#8526)", async () => {
+    state.permissions = ["*"];
+    await draw(<SettingsPageScreen id="recruitment" setting="card-channel" />);
+    expect(opened).toHaveBeenCalledWith(
+      expect.objectContaining({ setting: "card-channel" }),
     );
   });
 

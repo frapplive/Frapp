@@ -257,7 +257,7 @@ export interface ActivityEvent {
   calendar_only: boolean;
   /**
    * What the event asks of this member (`spec/behavior/events.md` §
-   * Attendance by role), not the event's default: a role of theirs the event
+   * Event Creation), not the event's default: a role of theirs the event
    * lists decides it, and an alumnus the default alone would require is
    * optional.
    */
@@ -1933,7 +1933,7 @@ export class ActivityService {
     // The invited list is read with the viewer, always: the row carries the
     // event's name and location, so a chapter-wide read would republish an
     // event that leaves this member out (`spec/behavior/events.md` §
-    // Attendance by role). It is bounded in SQL, from the start of the week
+    // Event Creation). It is bounded in SQL, from the start of the week
     // or a day back (the check-in grace) to this window's end, so the
     // chapter's whole event history is not read to keep ten rows.
     const { invited, attendance } = await eventReads();

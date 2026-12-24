@@ -82,6 +82,8 @@ interface ChatMessageRow {
   sender_id: string | null;
   content: string | null;
   kind: string;
+  /** A card's own fields; an event's says which event it is. */
+  payload?: Record<string, unknown> | null;
   /**
    * `users.id[]` resolved server-side at send time (C1 of #937).
    *
@@ -164,6 +166,7 @@ function catchUpRow(message: ChatMessage): ChatMessageRow {
     sender_id: message.sender_id,
     content: message.content,
     kind: message.kind ?? 'text',
+    payload: message.payload ?? null,
     mentions: message.mentions ?? null,
     metadata: message.metadata,
     thread_root_id: message.thread_root_id ?? null,
@@ -837,11 +840,11 @@ export class ChatPushWorkerService
 
     // Read once, and only once a recipient is actually getting a push: most
     // messages in a `mentions` channel push nobody. The events the message
-    // mentions are one read too, however many recipients there are: who may see
+    // names are one read too, however many recipients there are: who may see
     // each is settled from the roles the readers were loaded with.
     const [pushSender, eventNames] = await Promise.all([
       this.resolveSender(row.sender_id, channel.chapter_id),
-      this.eventNames.load([row], channel.chapter_id),
+      this.eventNames.load([row], channel.chapter_id, decidedRecipientIds),
     ]);
 
     // The payload's body names no event; a recipient who may see one, or who

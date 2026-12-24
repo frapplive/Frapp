@@ -418,6 +418,13 @@ describe("one step over the house", () => {
     relay("email");
     relay("code");
     expect(fields()).toEqual(["email", "code"]);
+    // On iOS a field under `pointerEvents="none"` lets go of the keyboard at
+    // once: it went down between the email and its code on every iPhone.
+    const leaving = natives().find(
+      (node) => node.props.accessibilityLabel === "email",
+    )!;
+    for (let over = leaving.parent; over; over = over.parent)
+      expect(over.props.pointerEvents).not.toBe("none");
     act(() => void vi.advanceTimersByTime(timing.fieldRelay));
     expect(fields()).toEqual(["code"]);
     expect(Keyboard.dismiss).not.toHaveBeenCalled();

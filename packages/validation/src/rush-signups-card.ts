@@ -22,6 +22,13 @@ export interface RushSignupsCardPayload {
   newest_at: string;
 }
 
+/**
+ * The screen "Recruitment cards stopped" opens (its `data.target.screen`):
+ * Recruitment in Settings, at the card channel. Not `rush`, which is the
+ * pipeline's: a visit there would mark this read unseen (#8526).
+ */
+export const RUSH_SETTINGS_NOTIFICATION_SCREEN = "rush_settings";
+
 /** What a reply quote or a pin calls the card. */
 export const RUSH_SIGNUPS_CARD_LABEL = "Sign-ups";
 

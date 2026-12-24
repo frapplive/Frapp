@@ -601,7 +601,9 @@ const RULE_CLASS = "fr:h-px fr:flex-1";
 /**
  * The floating day (#6325, #7870): the day line's own words in a small
  * float, centred at the top of the messages while they move. A label, not a control: the
- * pointer passes through it, and a screen reader reads the day line.
+ * pointer passes through it, and a screen reader reads the day line. It has
+ * no layer of its own: drawn after the messages it is over them, and under
+ * the notices above the conversation, which hang over its top (#8955).
  */
 function FloatingDay({ label, shown }: { label: string; shown: boolean }) {
   return (
@@ -610,7 +612,7 @@ function FloatingDay({ label, shown }: { label: string; shown: boolean }) {
       data-slot="floating-day"
       data-shown={shown}
       className={cn(
-        "fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:z-sticky fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar fr:transition-opacity fr:duration-micro fr:motion-reduce:transition-none",
+        "fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar fr:transition-opacity fr:duration-micro fr:motion-reduce:transition-none",
         !shown && "fr:opacity-hidden",
       )}
     >
