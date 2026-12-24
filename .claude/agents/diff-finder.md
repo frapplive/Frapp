@@ -23,8 +23,11 @@ A candidate is worth returning only if you can state a concrete failure scenario
 inputs or state that lead to a wrong result, a broken reference, a failed check, or a lost
 behavior, or for a criteria angle an unmet or unshown criterion, or for the one-home angle the
 second home by path. Skip style, naming, wording and taste: a finding with no failure, no unmet
-criterion and no second home is not a finding. A defect that predates the diff still counts when it sits in code the
-change edits or makes reachable; "pre-existing" is not a reason to leave it out
+criterion and no second home is not a finding. One wording finding counts: copy that
+breaks the "Don't explain" line of the
+[rulebook](../skills/ui-development/rulebook.md#the-five-that-matter-most), outside the exceptions it
+names. The fix for untrue copy is fewer words, never an added condition. A defect that predates the diff still counts when it sits in
+code the change edits or makes reachable; "pre-existing" is not a reason to leave it out
 ([`spec/engineering.md` § Changing existing code](../../spec/engineering.md#changing-existing-code)
 draws the fence).
 
