@@ -7,6 +7,7 @@ import {
   useSemesterDraft,
   type SettingsPagesContext,
   type SettingsPageView,
+  useChatOnly,
 } from "@repo/hooks";
 import { semesterRowValues, useNewSemester } from "@repo/hooks/new-semester";
 import {
@@ -41,9 +42,8 @@ import { RowValue } from "./notifications-page";
  *
  * Who sees what follows the API (`SemesterRolloverController`): the list is
  * `GET /v1/semesters` (`members:view`); the Start row, its page and its
- * button take `SEMESTER_ROLLOVER_PERMISSIONS`, and the button the chapter's
- * subscription too (`paidWriteHold`, as today's page scopes its gate to the
- * rollover alone). The promotion switch takes `roles:manage`, which the
+ * button take `SEMESTER_ROLLOVER_PERMISSIONS`, and the button waits while
+ * the chapter is chat only (`paidWriteHold`). The promotion switch takes `roles:manage`, which the
  * promotion path enforces.
  *
  * The phone's screens are `apps/mobile/frapp/settings/semester-screen.tsx`:
@@ -58,7 +58,9 @@ export function SemesterPage({
   item?: string;
 }) {
   const permissions = context.permissions;
-  const canStart = canAll(SEMESTER_ROLLOVER_PERMISSIONS, permissions);
+  const chatOnly = useChatOnly();
+  const canStart =
+    !chatOnly && canAll(SEMESTER_ROLLOVER_PERMISSIONS, permissions);
   // A search or a link lands on the new page; a viewer who can't start one
   // gets the Semester page, as today's does.
   const [view, setView] = useState<"page" | "new">(

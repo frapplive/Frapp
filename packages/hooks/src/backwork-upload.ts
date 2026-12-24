@@ -150,9 +150,10 @@ export const BACKWORK_UPLOAD_WORDS = {
   pickCopyFirst: "Copy not picked",
   draftsOnlyYou: (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
-  aiConsent: "Turn on Frapp Intelligence to have drafts filled in from their pages.",
+  aiConsent:
+    "Turn on Frapp Intelligence to have drafts filled in from their pages.",
   aiChapterOff:
-    "Your chapter's president has turned off questions and requests, so drafts aren't filled in for you.",
+    "Frapp Intelligence is off for your chapter, so drafts aren't filled in for you.",
   aiFilling: (count: number) =>
     `Filling in ${count === 1 ? "1 draft" : `${count.toLocaleString("en-US")} drafts`} from ${count === 1 ? "its" : "their"} pages. Check what it fills before you publish.`,
   aiMarked:
@@ -183,7 +184,14 @@ export type BackworkUploadRowState = {
  * again.", with a clock while it waits and a cross when it failed.
  */
 export function queueRowState(
-  status: "queued" | "preparing" | "ready" | "waiting" | "finishing" | "done" | "failed",
+  status:
+    | "queued"
+    | "preparing"
+    | "ready"
+    | "waiting"
+    | "finishing"
+    | "done"
+    | "failed",
   failedStage: "prepare" | "finish" | null | undefined,
 ): BackworkUploadRowState {
   switch (status) {
@@ -215,7 +223,10 @@ export function queueRowState(
  */
 export function draftRowMeta(draft: BackworkDraft): string {
   const f = draft.draft_fields ?? {};
-  const course = backworkCourseCode(f.department_code ?? null, f.course_number ?? null);
+  const course = backworkCourseCode(
+    f.department_code ?? null,
+    f.course_number ?? null,
+  );
   const type = f.assignment_type
     ? f.assignment_number != null
       ? `${f.assignment_type} ${f.assignment_number}`
@@ -264,10 +275,14 @@ export function draftRowState(
   }
   const blocker =
     failure ??
-    (isUnredactedStudentCopy(draft.draft_fields?.document_variant, draft.is_redacted)
+    (isUnredactedStudentCopy(
+      draft.draft_fields?.document_variant,
+      draft.is_redacted,
+    )
       ? "Uploaded as-is, so it can't be a Student copy."
       : null);
-  if (blocker) return { symbol: "absent", word: blocker, mark: "Can't publish" };
+  if (blocker)
+    return { symbol: "absent", word: blocker, mark: "Can't publish" };
   return { symbol: "done", word: "Ready to publish", mark: "Ready to publish" };
 }
 

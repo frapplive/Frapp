@@ -26,7 +26,6 @@ import {
 } from '#domain/repositories/notification.repository.interface';
 import type { UserSharedBirthday } from '#domain/entities/user.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
-import { freeTierWriteAllowed } from '#domain/constants/subscription-grace';
 import {
   BIRTHDAY_POST_REPOSITORY,
   type IBirthdayPostRepository,
@@ -109,10 +108,6 @@ export function birthdayPostContent(name: string): string {
  * however many replicas tick, and an officer switching the channel on the
  * day doesn't post it again. A post that fails gives its claim back, so the
  * next tick tries again. Ticks on one replica don't overlap.
- *
- * A chapter that is read-only for billing (`freeTierWriteAllowed`, as the
- * scheduled-message sweep checks) posts nothing: its members can't post, and
- * its officers can't turn this off.
  */
 @Injectable()
 export class BirthdayPostSweepService {
@@ -171,15 +166,6 @@ export class BirthdayPostSweepService {
     chapter: ChapterBirthdayChannel,
     now: Date,
   ): Promise<number> {
-    if (
-      !freeTierWriteAllowed(
-        chapter.subscription_status,
-        chapter.past_due_since,
-        now.getTime(),
-      )
-    ) {
-      return 0;
-    }
     const channel = await this.channelRepo.findById(
       chapter.birthday_channel_id,
       chapter.id,

@@ -17,6 +17,7 @@ import {
   type NeedsYouRow,
 } from "@repo/hooks";
 import { HomePlacesProvider, type HomePlaces } from "@repo/hooks/home-places";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
@@ -56,8 +57,11 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   form: { icon: S.signup, track: "Needs you form" },
   council: { icon: S.council, track: "Needs you council invite" },
   "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
+  billing: { icon: S.billing, track: "Needs you plan" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
 };
+
+const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
 
 const SAVE_FAILED = {
   onError: (error: unknown) =>
@@ -190,8 +194,8 @@ export function OnDot({ className }: { className?: string }) {
 
 /**
  * The member's tasks that are due, the cards in chat they haven't answered,
- * a council's invite to answer, the vote on bids waiting on them and their
- * reminders, soonest first (`useNeedsYou`), three until Show more.
+ * a council's invite to answer, the vote on bids waiting on them, what the
+ * chapter's plan needs from an officer and their reminders, soonest first (`useNeedsYou`), three until Show more.
  * A right click hides a card or moves a reminder; pointing at a due reminder
  * puts its tick where the day was.
  */
@@ -239,6 +243,7 @@ function NeedsYou() {
   const addressOf = (row: NeedsYouRow) => {
     if (row.kind === "council") return null;
     if (row.kind === "task") return taskPagePath(row.taskId);
+    if (row.kind === "billing") return BILLING_PATH;
     return row.kind === "bid-vote"
       ? bidVoteAddress(row.voteId)
       : chatDeepLink(row);
@@ -247,7 +252,12 @@ function NeedsYou() {
     if (row.kind === "council") return invite.open(row);
     const address = addressOf(row);
     if (!address) return;
-    if (row.kind === "task" || row.kind === "bid-vote") router.push(address);
+    if (
+      row.kind === "task" ||
+      row.kind === "bid-vote" ||
+      row.kind === "billing"
+    )
+      router.push(address);
     else go(address);
   };
 
@@ -256,6 +266,7 @@ function NeedsYou() {
     if (
       row.kind === "task" ||
       row.kind === "bid-vote" ||
+      row.kind === "billing" ||
       row.kind === "council"
     )
       return [];

@@ -14,6 +14,7 @@ import {
   tidyTypeName,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import {
   useCreateDocumentType,
@@ -80,12 +81,14 @@ export function documentTypeChoices(
 /** The list, with who can change it. */
 export function useDocumentTypesSettings() {
   const query = useDocumentTypes();
+  const chatOnly = useChatOnly();
   const granted = useMyPermissions().data?.permissions;
   const types = documentTypeRows(query.data);
   return {
     query,
     types,
-    canManage: canManageDocumentTypes(granted as string[] | undefined),
+    canManage:
+      !chatOnly && canManageDocumentTypes(granted as string[] | undefined),
     full: types.length >= DOCUMENT_TYPES_MAX,
   };
 }

@@ -2,10 +2,9 @@
  * The `useNetwork` mock, in one place.
  *
  * Five test files hand-rolled the same hoisted `{ value: false }` box plus the
- * same `vi.mock("@/lib/providers/network-provider", ...)`, which is the shape
- * `tests/chapter-subscription.ts` already centralises for the analogous
- * subscription mock. A change to `useNetwork`'s return shape would otherwise
- * have to be found and re-verified in each of them.
+ * same `vi.mock("@/lib/providers/network-provider", ...)`. A change to
+ * `useNetwork`'s return shape would otherwise have to be found and re-verified
+ * in each of them.
  *
  * Usage — the box must be created with `vi.hoisted` in the test file, because
  * `vi.mock` is hoisted above imports and can only close over hoisted values:

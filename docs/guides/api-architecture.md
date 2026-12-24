@@ -24,19 +24,13 @@ The order of the chain, what each guard sets and which decorators exist: [`api-d
 
 ### Subscription enforcement (ChapterGuard)
 
-Reads always pass. For a write:
+A chapter has one of two kinds of access: everything works, or it is chat only ([`billing.md` § When a chapter isn't paying](../../spec/behavior/billing.md#when-a-chapter-isnt-paying)). `isChatOnly` in `@repo/validation` decides which. Reads always pass, and so does every write while everything works. In a chat only chapter a write passes only on a route marked `@FreeTier()`.
 
-| `subscription_status` | `@FreeTier()` route | Any other route |
-| --- | --- | --- |
-| `active` | allowed | allowed |
-| `incomplete` | allowed | refused |
-| `past_due`, first 3 days | allowed, unless also `@GraceBlocked()` | refused |
-| `past_due`, after that | refused | refused |
-| `canceled` | refused | refused |
-
-- `@SubscriptionExempt()` passes in every row. It is for two kinds of route only: billing recovery, so a chapter can pay its way back, and member safety, such as reporting, blocking, and cutting off a calendar link or a Google connection. App Store Guideline 1.2 has no billing exception, and `@FreeTier()` is not enough because it stops when the grace period ends. A read sent as a `POST` may take it too, because the lock would count it as a write.
-- `subscription.decorator.spec.ts` is the roster of all three marks. Add every new one there.
-- A route with no `ChapterGuard` is not locked. A member's own settings and analytics events are meant to be that way. `POST /v1/invites/redeem` is not: it has no guard because the chapter that matters is the invite's, so `InviteService` applies the lock itself with `isSubscriptionHardLocked`. A new unguarded write that changes a chapter must do the same.
+- What may take the mark is on the decorator, and `subscription.decorator.spec.ts` is the roster. Add every new one there. A read sent as a `POST` takes it too, because it would count as a write.
+- `@FreeTier({ fields })` is for a route that saves many settings at once: a body passes only when it holds nothing but those fields.
+- Safety routes take it because App Store Guideline 1.2 has no billing exception.
+- A route with no `ChapterGuard` is not checked. A new unguarded write that changes something outside chat must check for itself.
+- The refusal's words stay as they are, because installed apps match them.
 
 ### Rate limiting
 

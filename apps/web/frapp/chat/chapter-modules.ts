@@ -6,6 +6,7 @@ import {
   paidWriteHold,
   useChapterModulesRead,
   useCurrentChapter,
+  type PaidWriteHold,
 } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 
@@ -39,6 +40,6 @@ export function useChapterModules(): {
  * Why a paid write can't be made right now, or `null` (`paidWriteHold` in
  * `@repo/hooks`), with web's connection state.
  */
-export function usePaidWriteHold(): { hold: string | null; loading: boolean } {
+export function usePaidWriteHold(): PaidWriteHold {
   return paidWriteHold(useCurrentChapter(), useNetwork().isOffline);
 }

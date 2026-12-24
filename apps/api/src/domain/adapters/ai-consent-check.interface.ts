@@ -7,7 +7,8 @@ export type AiConsentDecision =
   | {
       allowed: false;
       /**
-       * `chapter_off`: the president has turned this family off.
+       * `chapter_off`: the president has turned this family off, or the
+       * chapter isn't paying.
        * `member_declined`: the acting member has not said yes on the sheet,
        * which includes never having answered.
        */

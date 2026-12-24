@@ -18,7 +18,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import {
   ListInvoicesQueryDto,
   TransitionInvoiceStatusDto,
@@ -93,7 +93,7 @@ export class FinancialInvoiceController {
   @Post(':id/payment-intent')
   // Answers the same 404 whatever the chapter's subscription, as the route it
   // replaces was reachable from a locked chapter.
-  @SubscriptionExempt()
+  @FreeTier()
   @ApiOperation({
     summary: 'Deprecated: always 404 (member dues were taken out)',
     deprecated: true,

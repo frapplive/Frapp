@@ -81,6 +81,8 @@ export function notificationPath(
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewPath();
+    case "billing":
+      return settingsPageRoute({ id: "billing" });
     case "bid-vote":
       return bidVotePath(opens.voteId);
     case "prospect":

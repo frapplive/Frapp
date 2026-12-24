@@ -58,7 +58,11 @@ import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
-import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
+import {
+  serviceReviewWebPath,
+  settingsPageById,
+  settingsPagePath,
+} from "@repo/hooks/settings-pages";
 import { S, type SymbolIcon } from "../ui/symbol";
 
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
@@ -66,6 +70,8 @@ const REPORT_QUEUE_PATH = oldSettingsWebPath({
   to: "page",
   home: CHAT_REPORTS_HOME,
 });
+
+const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
 
 /** The page each of a notification's places opens on web. */
 const PLACE_PAGE: Record<NotificationPlace, string> = {
@@ -105,6 +111,8 @@ function destinationAddress(opens: NotificationDestination): string {
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewWebPath();
+    case "billing":
+      return BILLING_PATH;
     case "bid-vote":
       return bidVoteAddress(opens.voteId);
     case "prospect":
@@ -196,7 +204,7 @@ const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
  * read is greyed when nothing is unread. A press opens the page the
  * notification belongs to and marks it read.
  *
- * A notification with nowhere to go (billing, a report, an import) is a
+ * A notification with nowhere to go (a report, an import) is a
  * control only while it is unread: the press reads it, its dot goes and the
  * panel stays open. Once read it is a plain row, not drawn as a door, as on
  * the phone (#6672).

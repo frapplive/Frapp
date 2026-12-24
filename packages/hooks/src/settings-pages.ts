@@ -85,6 +85,32 @@ export type SettingsPageSymbol =
   | "news"
   | "document";
 
+/** The Chapter pages whose settings are all outside chat (#8877). */
+const CHAT_ONLY_LOCKED_PAGES: ReadonlySet<SettingsPageId> = new Set([
+  "chapter-profile",
+  "semester",
+  "calendar",
+  "points-and-hours",
+  "meetings",
+  "resources",
+  "recruitment",
+]);
+
+/**
+ * Whether a chat only chapter can read this page and change nothing on it,
+ * so it opens on the "Read only" row. Members, Roles and Chapter chat still
+ * work, but for the two lists under Members.
+ */
+export function settingsPageLocks(
+  page: SettingsPageId,
+  view?: SettingsPageView,
+): boolean {
+  return (
+    CHAT_ONLY_LOCKED_PAGES.has(page) ||
+    (page === "members" && (view === "fields" || view === "classes"))
+  );
+}
+
 /**
  * The twenty-one pages, in the list's order (R12You, R12Phones). Appearance
  * joined User in 3F10 (#7452): no board draws it, so it sits after Chat,

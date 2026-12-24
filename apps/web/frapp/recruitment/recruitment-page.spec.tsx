@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   rushOn: true,
   pipeline: undefined as unknown,
   hold: null as string | null,
+  chatOnly: false,
   move: vi.fn(),
   mark: vi.fn(),
   toast: vi.fn(),
@@ -193,13 +194,20 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
 vi.mock("@repo/hooks/list-layout", () => ({
   useListLayout: () => [state.layout, state.setLayout],
 }));
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => (state.chatOnly ? "Read only" : null),
+}));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
     status: state.modules,
     isEnabled: (key: string) => key === "rush" && state.rushOn,
     retry: vi.fn(),
   }),
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+  usePaidWriteHold: () => ({
+    hold: state.hold,
+    loading: false,
+    chatOnly: state.chatOnly,
+  }),
 }));
 
 const EXEC = [
@@ -294,6 +302,7 @@ beforeEach(() => {
   state.rushOn = true;
   state.pipeline = bigPipeline();
   state.hold = null;
+  state.chatOnly = false;
   state.move = vi.fn();
   state.mark = vi.fn(async () => ({}));
   state.toast.mockReset();
@@ -581,14 +590,17 @@ describe("Recruitment's board (R14Board)", () => {
     expect(screen.queryByRole("button", { name: /^Mark joined/ })).toBeNull();
     cleanup();
     state.permissions = [...EXEC, "rush:bid"];
-    state.hold = "Payment past due";
+    state.hold = "Read only";
     render(<RecruitmentPage />);
     expect(screen.queryByRole("button", { name: /^Mark joined/ })).toBeNull();
   });
 
-  it("lets nobody drag while the chapter's paid writes are held", () => {
-    state.hold = "Payment past due";
+  it("lets nobody drag or add in a chat only chapter, and says Read only (#8877)", () => {
+    state.hold = "Read only";
+    state.chatOnly = true;
     render(<RecruitmentPage />);
+    expect(screen.queryByRole("button", { name: /^New / })).toBeNull();
+    expect(screen.getByText("Read only")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")[0]).toHaveAttribute(
       "draggable",
       "false",

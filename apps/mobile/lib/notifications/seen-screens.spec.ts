@@ -51,9 +51,8 @@ describe("notificationScreensForPathname", () => {
       "events",
       "tasks",
       "points",
-      // Not "billing": it opens Profile, which doesn't show its subject,
-      // since the Dues screen went with dues's front end (#7928). It's read
-      // when opened.
+      // Not "billing": it opens Settings, whose pages mark nothing seen. It's
+      // read when opened.
       "service",
       "members",
       "rush",

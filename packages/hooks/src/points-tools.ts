@@ -24,6 +24,7 @@ import {
   type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { isRecord, num, records, str } from "./narrow";
 import {
@@ -853,6 +854,7 @@ export function useServiceReviewQueue({
   tell: Tell;
 }) {
   const canReview = canViewServiceHistory(useMyPermissions().data?.permissions);
+  const chatOnly = useChatOnly();
   const viewerId = useViewerUserId();
   // Only the waiting ones, filtered by the API: the chapter's whole history
   // isn't read to count a few.
@@ -872,6 +874,8 @@ export function useServiceReviewQueue({
   );
   return {
     canReview,
+    /** Approve and Reject: not while the chapter is chat only (#8877). */
+    canDecide: canReview && !chatOnly,
     query,
     /** The read and the viewer are both in: the list can be drawn. */
     ready: query.data !== undefined && !!viewerId,

@@ -35,6 +35,7 @@ import { bidVotePath, prospectPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space } from "../theme";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button, NewButton } from "../ui/button";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
@@ -272,7 +273,7 @@ export function RecruitmentListScreen() {
       <EmptyLine
         line={RUSH_BOARD_WORDS.none}
         action={
-          access.add ? (
+          access.add && !hold.chatOnly ? (
             <Button
               size="small"
               variant="quiet"
@@ -362,7 +363,7 @@ export function RecruitmentListScreen() {
             ) : undefined
           }
           action={
-            access.add && entry.show ? (
+            access.add && entry.show && !hold.chatOnly ? (
               <NewButton
                 thing={RUSH_BOARD_WORDS.prospect}
                 unmet={hold.hold}
@@ -375,6 +376,7 @@ export function RecruitmentListScreen() {
       }
     >
       <View style={styles.body}>
+        <ReadOnlyRow />
         {/* Its place stands while the list loads, so the rows land on their bars. */}
         {banner || working || data === undefined ? (
           <View style={styles.top}>

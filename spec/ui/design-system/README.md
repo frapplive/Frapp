@@ -38,10 +38,11 @@ The sections below keep their old numbers because code and other pages cite them
 A user must never be able to complete work the server will reject. When the app already knows an action is unavailable, the control that starts it says so.
 
 - Three gates have a match in the app: the member's permission (`can`), the chapter's subscription (`usePaidWriteHold`) and the chapter's modules (`isModuleEnabled`).
-- The subscription gate is for writes only. A lapsed chapter can still read everything it owns, so never gate a read on it.
+- The subscription gate is for writes only. A chat only chapter can still read everything it owns, so never gate a read on it.
+- A page a chat only chapter can only read opens on one row that says so (`ReadOnlyRow`), and what starts something new there is gone. A settings page that locks whole draws its controls as facts (`LockedHere`). Chat, Members and Roles have no row, because they still work.
 - Gate every write on a screen, not only the main one. A screen that blocks one button and leaves the others live says writes are blocked and then offers three.
-- The subscription check fails open when the chapter or its status is unknown, because locking out a chapter that pays is worse than a late refusal. While the chapter is still being read, a press waits.
-- `subscription_status` and `past_due_since` must stay in what `GET /v1/chapters/current` returns. Without the second one the app reads every overdue chapter as still in its grace period, and shows no error.
+- The app never works out for itself whether a chapter is chat only. It reads `chat_only` from `GET /v1/chapters/current`, and holds nothing when that is unknown, because locking out a chapter that pays is worse than a late refusal. While the chapter is still being read, a press waits.
+- `subscription_status` and `past_due_since` must stay in what `GET /v1/chapters/current` returns, because installed builds decide from them.
 - Which routes the server exempts, and why: [`api-architecture.md` § Subscription enforcement](../../../docs/guides/api-architecture.md#subscription-enforcement-chapterguard). Don't gate those in the app, or a lapsed chapter is locked out of what it is entitled to.
 
 ### What "fail fast" means concretely
@@ -49,7 +50,7 @@ A user must never be able to complete work the server will reject. When the app 
 1. **Gate the trigger, not the submit.** Never open a form that cannot succeed.
 2. **Say why, and say what fixes it.** A disabled control with no explanation is its own dead end. So is an enabled control that silently does nothing, gate or no gate. On the phone, the reason never names a price or offers a way to pay, because we told App Review that the app takes no payment (`apps/mobile/store/README.md`).
 3. **Keep the recovery path reachable.** Whatever clears the block stays enabled. Never gate someone out of the screen that ungates them.
-4. **Disable, don't hide, for recoverable states,** such as a lapsed subscription or being offline. Hiding makes the app look broken. Hide only for a permission the member doesn't hold, a module that is off, a feature nobody has set up and this member can't ([`modules.md` § Not-set-up features](../../product/modules.md#not-set-up-features)), and a control whose only job is something this build can't do, which App Review rejects as a placeholder. A permission that couldn't be read is not a denial.
+4. **Disable, don't hide, for recoverable states,** such as being offline. A chat only chapter is the exception for what starts something new, because its page already says why at the top. Hiding makes the app look broken. Hide only for a permission the member doesn't hold, a module that is off, a feature nobody has set up and this member can't ([`modules.md` § Not-set-up features](../../product/modules.md#not-set-up-features)), and a control whose only job is something this build can't do, which App Review rejects as a placeholder. A permission that couldn't be read is not a denial.
 5. **The server gate stays regardless.** A gate in the app is a courtesy, never a security boundary.
 
 ## 6. Accessibility baseline (release gate)

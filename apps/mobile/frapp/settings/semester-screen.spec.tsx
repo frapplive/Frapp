@@ -33,6 +33,10 @@ vi.mock("@repo/hooks/use-chapters", () => ({
     data: { org_archetype: "ifc", vocabulary: {} },
   }),
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChatOnly: () => false,
+}));
 vi.mock("@repo/hooks", async () => {
   const draft = await vi.importActual<
     typeof import("@repo/hooks/semester-draft")
@@ -47,6 +51,7 @@ vi.mock("@repo/hooks", async () => {
     useSemesterRollover: semesters.useSemesterRollover,
     usePermissionList: () => state.permissions,
     useChapterAccent: () => null,
+    useChatOnly: () => false,
   };
 });
 
