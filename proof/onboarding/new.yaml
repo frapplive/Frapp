@@ -135,7 +135,7 @@ appId: live.frapp.mobile
 - runFlow: next-key.yaml
 - waitForAnimationToEnd:
     timeout: 4000
-- takeScreenshot: 22-both-wrong-keyboard-down
+- takeScreenshot: 22-both-wrong
 - tapOn:
     text: "Casey3"
 - eraseText: 10

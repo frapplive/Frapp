@@ -110,7 +110,8 @@ export async function drive(walk: string, { film, say, go }: { film: () => Film;
       await erase();
       await type("Rusty");
       await press(/^Join/, 800);
-      await wait(16_000);
+      await press("Not now", 4500);
+      await wait(15_000);
     },
     async new() {
       await button("Continue with email", 6000);

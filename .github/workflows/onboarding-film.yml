@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: onboarding-film-8
+  group: onboarding-film-9
   cancel-in-progress: true
 
 env:
