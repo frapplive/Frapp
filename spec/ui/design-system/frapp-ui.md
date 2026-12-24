@@ -487,7 +487,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
-- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once. The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
+- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
 - Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox

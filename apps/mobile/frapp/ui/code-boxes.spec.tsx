@@ -6,7 +6,7 @@ import { withSequence } from "react-native-reanimated";
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { color } from "../theme";
-import { codeDigits, CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
+import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
 import { OnHouseProvider } from "./on-house";
 import { FrappUi } from "./provider";
 
@@ -83,7 +83,9 @@ describe("an emailed code, a box for each digit", () => {
     expect(field().props.maxLength).toBeUndefined();
     act(() => field().props.onChangeText("Your code: 482 913 7"));
     expect(onChange).toHaveBeenCalledWith("482913");
-    expect(codeDigits("no digits", 6)).toBe("");
+    draw({ value: "48" });
+    act(() => field().props.onChangeText("48Your code: 482 913"));
+    expect(onChange).toHaveBeenLastCalledWith("482913");
   });
 
   it("edges a filled box in Frapp's gold, and the next one in the text's colour", () => {

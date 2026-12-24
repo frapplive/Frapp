@@ -13,14 +13,10 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import { typedCode } from "@repo/validation";
 import { color, motion, opacity, radius, size, space, text } from "../theme";
 import { useOnHouse } from "./on-house";
 import { useAccent, useUi } from "./provider";
-
-/** Only the digits, at most `length` of them. */
-export function codeDigits(text: string, length: number): string {
-  return text.replace(/\D/g, "").slice(0, length);
-}
 
 /**
  * What the phone's keyboard offers the code from: iOS reads Mail
@@ -139,11 +135,10 @@ export function CodeBoxes({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChangeText={(typed) => {
-          if (checking) return;
-          const digits = codeDigits(typed, length);
-          if (digits === value) return;
-          onChange(digits);
-          if (digits.length === length) onComplete?.(digits);
+          const code = typedCode(typed, value, length);
+          if (checking || code === null) return;
+          onChange(code);
+          if (code.length === length) onComplete?.(code);
         }}
         style={styles.field}
       />

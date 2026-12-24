@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CodeBoxes, codeDigits } from "./code-boxes";
+import { CodeBoxes } from "./code-boxes";
 import { OnHouseProvider } from "./on-house";
 
 /**
@@ -81,7 +81,19 @@ describe("CodeBoxes", () => {
     render(<Held onComplete={done} />);
     fireEvent.change(field(), { target: { value: "Your code: 123 456" } });
     expect(done).toHaveBeenCalledWith("123456");
-    expect(codeDigits("12 34-56 78", 6)).toBe("123456");
+  });
+
+  it("types after the last digit, whichever box was pressed, and still lets all of it be selected", async () => {
+    render(<Held autoFocus />);
+    const input = field() as HTMLInputElement;
+    await userEvent.keyboard("482");
+    act(() => input.setSelectionRange(0, 0));
+    fireEvent.select(input);
+    await userEvent.keyboard("9");
+    expect(input).toHaveValue("4829");
+    act(() => input.setSelectionRange(0, 4));
+    fireEvent.select(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
   });
 
   it("keeps the focus while a code is checked, and leaves out what's typed then", async () => {
