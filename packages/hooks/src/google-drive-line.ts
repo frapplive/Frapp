@@ -80,6 +80,26 @@ export function driveSyncState(
   return connection.syncing || asked ? "copying" : "current";
 }
 
+/**
+ * The small mark on the Drive symbol's corner, so the states differ by shape
+ * as well as colour (#8631, Paul 2026-12-24): a check, a clock, an exclamation
+ * mark, each cut out of a filled circle. Drawn over the symbol in its own 24
+ * by 24 box; the circle hangs a little past the edge.
+ */
+export const DRIVE_STATE_MARK = {
+  viewBox: "0 0 24 24",
+  center: { x: 20, y: 18.5 },
+  radius: 6,
+  /** The gap round it, in the colour behind the symbol. */
+  gap: 1.5,
+  strokeWidth: 1.7,
+  paths: {
+    current: "M17.4 18.7l1.8 1.8 3.4-3.7",
+    copying: "M20 15.4v3.2l1.9 1.3",
+    lost: "M20 15.3v3.4M20 21.4v.1",
+  } satisfies Record<DriveSyncState, string>,
+} as const;
+
 export const DRIVE_STATUS_WORDS = {
   label: "Google Drive",
   states: {

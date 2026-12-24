@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   useChatOnly,
+  DRIVE_STATE_MARK,
   DRIVE_STATUS_WORDS,
   driveFolderLine,
   driveShortfallNote,
@@ -53,9 +54,49 @@ const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
 };
 
 /**
+ * The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). It
+ * holds the state's colour itself: on the button, the button's own won and
+ * two of the three states drew grey.
+ */
+function DriveMark({ state }: { state: DriveSyncState }) {
+  const { viewBox, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "fr:relative fr:grid fr:size-icon",
+        STATE_TONE_CLASSES[state],
+      )}
+    >
+      <S.drive className="fr:size-icon" />
+      <svg
+        viewBox={viewBox}
+        className="fr:absolute fr:inset-0 fr:size-icon fr:overflow-visible"
+      >
+        <circle
+          cx={center.x}
+          cy={center.y}
+          r={radius + gap}
+          className="fr:fill-pane"
+        />
+        <circle cx={center.x} cy={center.y} r={radius} fill="currentColor" />
+        <path
+          d={paths[state]}
+          fill="none"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="fr:stroke-pane"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/**
  * The Drive symbol in Resources' header (3C11, #7303; board R4Sync), for
  * whoever manages the chapter's Drive folder once one is connected: its
- * colour says up to date, copying, or can't reach the folder, and its words
+ * mark and colour say up to date, copying, or can't reach the folder, and its words
  * open on hover; a press opens the state line, what a pass left out, Check
  * again now and the folder in Drive.
  *
@@ -96,9 +137,8 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           size="small"
           label={DRIVE_STATUS_WORDS.states[state]}
           data-state={state}
-          className={STATE_TONE_CLASSES[state]}
         >
-          <S.drive aria-hidden="true" />
+          <DriveMark state={state} />
         </IconButton>
       }
     >

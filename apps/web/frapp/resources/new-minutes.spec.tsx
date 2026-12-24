@@ -14,7 +14,8 @@ import { NewMinutesPane } from "./new-minutes";
 
 // Built from local parts so the days hold in any time zone.
 const NOW = new Date(2026, 11, 8, 12, 0);
-const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
+const at = (day: number, hour: number) =>
+  new Date(2026, 11, day, hour).toISOString();
 
 const state = vi.hoisted(() => ({
   events: undefined as unknown,
@@ -78,7 +79,10 @@ beforeEach(() => {
     event("e-exec", "Exec meeting", 6),
     event("e-cal", "Formal", 5, { calendar_only: true }),
     // Long past the list's reach.
-    { ...event("e-old", "Spring retreat", 1), start_time: "2026-01-01T19:00:00Z" },
+    {
+      ...event("e-old", "Spring retreat", 1),
+      start_time: "2026-01-01T19:00:00Z",
+    },
   ];
   state.meetings = [];
 });
@@ -89,7 +93,9 @@ afterEach(() => {
 });
 
 const radios = () =>
-  within(screen.getByRole("radiogroup", { name: "Which meeting?" })).getAllByRole("radio");
+  within(
+    screen.getByRole("radiogroup", { name: "Which meeting?" }),
+  ).getAllByRole("radio");
 
 describe("NewMinutesPane", () => {
   it("lists the recent meetings, newest first, then No meeting, the likely one picked", () => {
@@ -99,18 +105,23 @@ describe("NewMinutesPane", () => {
       "Exec meeting",
       "No meeting",
     ]);
-    expect(screen.getByRole("radio", { name: "Chapter meeting" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("radio", { name: "Chapter meeting" }),
+    ).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("Link one later")).toBeInTheDocument();
   });
 
   it("starts minutes on the picked meeting and opens the one-page editor", async () => {
-    state.start.mockResolvedValue({ id: "m-new", eventName: "Exec meeting", existing: false });
+    state.start.mockResolvedValue({
+      id: "m-new",
+      eventName: "Exec meeting",
+      existing: false,
+    });
     render(<NewMinutesPane onBack={vi.fn()} />);
     await userEvent.click(screen.getByRole("radio", { name: "Exec meeting" }));
-    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Write minutes" }),
+    );
     expect(state.start).toHaveBeenCalledWith({
       kind: "event",
       event: { id: "e-exec", name: "Exec meeting" },
@@ -119,10 +130,16 @@ describe("NewMinutesPane", () => {
   });
 
   it("starts No meeting's minutes unlinked", async () => {
-    state.start.mockResolvedValue({ id: "m-none", eventName: "Minutes", existing: false });
+    state.start.mockResolvedValue({
+      id: "m-none",
+      eventName: "Minutes",
+      existing: false,
+    });
     render(<NewMinutesPane onBack={vi.fn()} />);
     await userEvent.click(screen.getByRole("radio", { name: "No meeting" }));
-    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Write minutes" }),
+    );
     expect(state.start).toHaveBeenCalledWith({ kind: "none" });
     expect(state.replace).toHaveBeenCalledWith("/events?minutes=m-none");
   });
@@ -137,15 +154,21 @@ describe("NewMinutesPane", () => {
       "aria-checked",
       "true",
     );
-    await userEvent.click(screen.getByRole("radio", { name: "Chapter meeting" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Chapter meeting" }),
+    );
     expect(state.replace).toHaveBeenCalledWith("/events?minutes=m-1");
     expect(state.start).not.toHaveBeenCalled();
   });
 
   it("marks a meeting someone else started meanwhile", async () => {
-    state.start.mockRejectedValue(new MinutesStartError("Someone else started minutes.", true));
+    state.start.mockRejectedValue(
+      new MinutesStartError("Someone else started minutes.", true),
+    );
     render(<NewMinutesPane onBack={vi.fn()} />);
-    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Write minutes" }),
+    );
     expect(await screen.findByText(/Has minutes/)).toBeInTheDocument();
     expect(state.refetchMeetings).toHaveBeenCalled();
     expect(state.replace).not.toHaveBeenCalled();

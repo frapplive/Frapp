@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import Svg, { Circle, Path } from "react-native-svg";
 import {
   useChatOnly,
+  DRIVE_STATE_MARK,
   DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
   driveFolderLine,
@@ -63,7 +65,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      {/* The symbol in its state's colour; the words open with it. */}
+      {/* The symbol in its state's colour and mark; the words open with it. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={DRIVE_STATUS_WORDS.states[state]}
@@ -71,7 +73,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         style={styles.symbol}
         onPress={() => setOpen(true)}
       >
-        <Symbol name="drive" tint={STATE_TINT[state]} />
+        <DriveMark state={state} />
       </Pressable>
       <Sheet
         open={open}
@@ -125,6 +127,38 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         </View>
       </Sheet>
     </>
+  );
+}
+
+/** The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). */
+function DriveMark({ state }: { state: DriveSyncState }) {
+  const { viewBox, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
+  return (
+    <View>
+      <Symbol name="drive" tint={STATE_TINT[state]} />
+      <Svg viewBox={viewBox} style={styles.mark}>
+        <Circle
+          cx={center.x}
+          cy={center.y}
+          r={radius + gap}
+          fill={color.ground}
+        />
+        <Circle
+          cx={center.x}
+          cy={center.y}
+          r={radius}
+          fill={STATE_TINT[state]}
+        />
+        <Path
+          d={paths[state]}
+          fill="none"
+          stroke={color.ground}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
   );
 }
 
@@ -224,6 +258,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  mark: { position: "absolute", inset: 0, overflow: "visible" },
   body: { gap: space[1.5] },
   state: { ...text("label") },
   name: { ...text("body"), color: color.text },

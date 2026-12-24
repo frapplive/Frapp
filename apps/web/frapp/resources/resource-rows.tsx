@@ -26,7 +26,12 @@ export function FileLead({
   doc,
   kind,
 }: {
-  doc: { title: string; content_type?: string | null; storage_path?: string | null; meeting_id?: string | null };
+  doc: {
+    title: string;
+    content_type?: string | null;
+    storage_path?: string | null;
+    meeting_id?: string | null;
+  };
   kind?: FileKind;
 }) {
   return (
@@ -64,7 +69,10 @@ export function AudienceMark({
     <Mark
       aria-hidden="true"
       data-audience={open ? "open" : "limited"}
-      className={cn("fr:size-icon-small fr:shrink-0 fr:text-text-muted", className)}
+      className={cn(
+        "fr:size-icon-small fr:shrink-0 fr:text-text-muted",
+        className,
+      )}
     />
   );
 }
@@ -143,46 +151,46 @@ export function ResourceRow({
   // shows it.
   const [menuOpen, setMenuOpen] = useState(false);
   const row = (
-      <div className="fr:group fr:border-t fr:border-line fr:first:border-t-0">
-        <Row
-          lead={lead}
-          title={
-            titleMark ? (
-              <>
-                {title}
-                {titleMark}
-              </>
-            ) : (
-              title
-            )
-          }
-          meta={meta}
-          detail={detail}
-          onOpen={onOpen}
-          href={href}
-          trailing={
+    <div className="fr:group fr:border-t fr:border-line fr:first:border-t-0">
+      <Row
+        lead={lead}
+        title={
+          titleMark ? (
             <>
-              {when ? <RowWhen>{when}</RowWhen> : null}
-              {action}
-              <span
-                className={
-                  menuOpen
-                    ? "fr:flex"
-                    : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
-                }
-              >
-                <MoreMenu
-                  size="small"
-                  label={label}
-                  entries={entries}
-                  onOpenChange={setMenuOpen}
-                />
-              </span>
-              {arrow ? <RowArrow /> : null}
+              {title}
+              {titleMark}
             </>
-          }
-        />
-      </div>
+          ) : (
+            title
+          )
+        }
+        meta={meta}
+        detail={detail}
+        onOpen={onOpen}
+        href={href}
+        trailing={
+          <>
+            {when ? <RowWhen>{when}</RowWhen> : null}
+            {action}
+            <span
+              className={
+                menuOpen
+                  ? "fr:flex"
+                  : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
+              }
+            >
+              <MoreMenu
+                size="small"
+                label={label}
+                entries={entries}
+                onOpenChange={setMenuOpen}
+              />
+            </span>
+            {arrow ? <RowArrow /> : null}
+          </>
+        }
+      />
+    </div>
   );
   // A row with nothing to do but open (a burst) has no menu to right click.
   return entries.length > 0 ? (
