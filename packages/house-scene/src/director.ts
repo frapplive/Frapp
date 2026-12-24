@@ -29,6 +29,12 @@ export const RISES = 14;
 const TO_THE_PORCH = 620;
 /** How long the way in takes for a member signing back in. */
 const THROUGH = 860;
+/**
+ * The most of that way one picture may skip. A phone busy opening the app
+ * draws a picture a second, and by the clock the second one would already be
+ * past a door nobody saw open.
+ */
+const SEEN = 250;
 /** A door rattled against its lock. */
 const RATTLE = 720;
 
@@ -44,6 +50,11 @@ export class Director {
   readonly tweens = new Tweens();
   private view: HouseView | null = null;
   private goingIn = false;
+  /** On the way through the door onto the app. */
+  private leaving = false;
+  /** When the last picture was, and how far behind the clock the way through has kept things. */
+  private last = 0;
+  private late = 0;
   private readonly dye = { from: "", to: "", t: 1 };
 
   constructor(
@@ -92,7 +103,9 @@ export class Director {
 
   /** On to `now`, in milliseconds. */
   advance(now: number): void {
-    this.tweens.advance(now);
+    if (this.leaving) this.late += Math.max(0, now - this.last - SEEN);
+    this.last = now;
+    this.tweens.advance(now - this.late);
     const { from, to, t } = this.dye;
     if (to) this.state.accent = t < 1 ? mixHex(from, to, t) : to;
   }
@@ -136,6 +149,7 @@ export class Director {
     const { state } = this;
     this.view = view;
     this.goingIn = false;
+    this.leaving = false;
     Object.assign(state, new SceneState(), {
       frame: state.frame,
       glance: state.glance,
@@ -159,12 +173,16 @@ export class Director {
     const { state } = this;
     this.go("bulbs", 0, 500);
     if (next.place === "through") {
+      this.leaving = true;
       this.go("door", 1, 420);
       this.go("flood", 1, 560, { curve: ease.soft, delay: 200 });
       this.go("dash", 1, THROUGH, {
         curve: ease.line,
         delay: 80,
-        done: () => this.settled(next),
+        done: () => {
+          this.leaving = false;
+          this.settled(next);
+        },
       });
       return;
     }

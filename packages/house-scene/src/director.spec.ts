@@ -95,7 +95,7 @@ describe("coming in", () => {
   it("opens the door into its light for a member signing back in", () => {
     director.show(FRAPP_HOUSE);
     director.show({ ...FRAPP_HOUSE, place: "through" });
-    // The app goes on without it after 1.5 seconds: this is the way in, and no wait.
+    // This is the way in, and no wait.
     run(960);
     expect(state).toMatchObject({ walk: 0, dash: 1 });
     expect(state.flood).toBeGreaterThan(0.95);
@@ -104,6 +104,25 @@ describe("coming in", () => {
     run(1200);
     expect(state.flood).toBe(1);
     expect(settled).toHaveLength(2);
+  });
+
+  // An Android phone opening the app at the same time drew a picture a second,
+  // and went from a shut door straight to the app.
+  it("shows the door opening on a phone that draws a picture a second", () => {
+    director.show(FRAPP_HOUSE);
+    run(100);
+    director.show({ ...FRAPP_HOUSE, place: "through" });
+    const doors: number[] = [];
+    while (settled.length < 2 && doors.length < 20) {
+      director.advance((now += 1000));
+      doors.push(state.door);
+    }
+    expect(doors.filter((door) => door > 0 && door < 1)).not.toHaveLength(0);
+    expect(doors.length).toBeLessThanOrEqual(5);
+    // What moves after it isn't held back.
+    director.show({ ...ROOM, light: 1 });
+    run(1200);
+    expect(state.light).toBe(1);
   });
 });
 
