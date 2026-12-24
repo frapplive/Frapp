@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   ONLY_THE_PRESIDENT,
   goalMetricOfPage,
-  goalPageId,
   goalPerUnit,
   goalToStored,
   goalToTyped,
@@ -11,7 +10,6 @@ import {
   moduleScreenTitle,
   permissionOfWhoCanPage,
   whoCanHolders,
-  whoCanPageId,
   whoCanSummary,
 } from "./module-settings";
 import type { TierRow, TieredRole } from "./role-tiers";
@@ -48,7 +46,6 @@ const roleHas = (r: TieredRole, p: string) => r.permissions.includes(p);
 /** A module page's rows (#6030), the same words on web and the phone. */
 describe("module settings rows", () => {
   it("round-trips a permission through its Who can page id", () => {
-    expect(whoCanPageId("events:create")).toBe("can-events:create");
     expect(permissionOfWhoCanPage("can-events:create")).toBe("events:create");
     expect(permissionOfWhoCanPage("goal-points")).toBeNull();
     expect(permissionOfWhoCanPage("can-")).toBeNull();
@@ -114,7 +111,6 @@ describe("modulePermissions", () => {
 
 describe("goal pages (#6030)", () => {
   it("names a measure's page and reads it back", () => {
-    expect(goalPageId("service")).toBe("goal-service");
     expect(goalMetricOfPage("goal-service")).toBe("service");
     // The weekly study goal is gone (#8758), so its old page is none.
     expect(goalMetricOfPage("goal-study")).toBeNull();

@@ -1,5 +1,5 @@
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
-import { formatDay, formatTimestampFull, parseInstant } from "@repo/formatting";
+import { formatDay, parseInstant } from "@repo/formatting";
 import { auditLogAllowsChange } from "@repo/validation";
 import {
   removalOutcomeUnknown,
@@ -237,39 +237,10 @@ export function reportedMessageSubject(
 }
 
 /**
- * "Harassment, reported 9/22/2026, 11:55:00 AM, with a reporter's note" — what
- * tells one **report** apart from another on the same message.
- *
- * The subject alone names the message, and two members can report one message:
- * two rows then share an author and an excerpt, and two messages with no text
- * from one author share a subject outright. The reason, when it was filed and
- * whether the reporter left a note are what the rows differ by, so the names
- * carry them too.
- *
- * The time is the absolute one the row's "Reported …" text shows on hover
- * (`formatTimestampFull`), not the relative age: "5 minutes ago" is shared by
- * every report filed that minute, and would rename the controls on every tick.
- * An unparseable timestamp leaves it out rather than reading "reported —".
- */
-export function reportDistinction(report: {
-  reason: ChatReportReason;
-  createdAt: string;
-  hasNote: boolean;
-}): string {
-  const parts: string[] = [CHAT_REPORT_REASON_LABEL[report.reason]];
-  if (parseInstant(report.createdAt)) {
-    parts.push(`reported ${formatTimestampFull(report.createdAt)}`);
-  }
-  if (report.hasNote) parts.push("with a reporter's note");
-  return parts.join(", ");
-}
-
-/**
  * Accessible names for a row's controls. Each starts with the visible label so
  * speech input ("click Dismiss") still finds it (WCAG 2.5.3, label in name),
- * then names the message ({@link reportedMessageSubject}) and the report
- * ({@link reportDistinction}) — the `Delete ${role.label}` convention the
- * roles table uses, with the report's own details in parentheses.
+ * then names the message ({@link reportedMessageSubject}) and the report's
+ * reason in parentheses.
  */
 export const chatReportActionLabel = {
   reviewed: (subject: string, report: string) =>

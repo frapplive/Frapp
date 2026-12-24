@@ -112,6 +112,20 @@ describe("a chat only chapter", () => {
     );
   });
 
+  it("says when a chapter on its summer off is back", async () => {
+    const { result } = pageOf({
+      name: "Northfield",
+      chat_only: true,
+      chat_only_since: "2020-05-31",
+      chat_only_until: "2020-08-01",
+    });
+    await waitFor(() =>
+      expect(result.current.notice?.meta).toBe(
+        "Summer off, back August 1, 2020",
+      ),
+    );
+  });
+
   it("has no day for a chapter that never had a plan", async () => {
     const { result } = pageOf({ name: "Northfield", chat_only: true });
     await waitFor(() =>

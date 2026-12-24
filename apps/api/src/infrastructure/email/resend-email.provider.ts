@@ -14,6 +14,7 @@ import type {
   SendSchoolCodeEmailParams,
   SendSuggestionEmailParams,
   SendBillingReminderEmailParams,
+  SendPlanCanceledEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
@@ -33,6 +34,7 @@ import { interestFormReceiptEmail } from './templates/interest-form-receipt.emai
 import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
 import { billingReminderEmail } from './templates/billing-reminder.email';
+import { planCanceledEmail } from './templates/plan-canceled.email';
 import { suggestionEmail } from './templates/suggestion.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
@@ -186,6 +188,12 @@ export class ResendEmailProvider implements IEmailProvider {
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
     return this.send('suggestion', () =>
       message(FRAPP_TEAM_EMAIL, suggestionEmail(params)),
+    );
+  }
+
+  sendPlanCanceledEmail(params: SendPlanCanceledEmailParams): Promise<boolean> {
+    return this.send('plan canceled', () =>
+      message(FRAPP_TEAM_EMAIL, planCanceledEmail(params)),
     );
   }
 

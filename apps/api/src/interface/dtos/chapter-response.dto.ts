@@ -67,6 +67,15 @@ export class CurrentChapterResponseDto {
   })
   chat_only_since: string | null;
 
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise.',
+  })
+  chat_only_until: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   accent_color: string | null;
 
@@ -284,6 +293,15 @@ export class UpdateChapterResponseDto {
       'The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.',
   })
   chat_only_since: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise.',
+  })
+  chat_only_until: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   accent_color: string | null;

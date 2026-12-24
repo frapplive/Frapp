@@ -27,9 +27,8 @@ import {
 
 /**
  * What a draft picked: members from the `@` list, and from the `+` list the
- * records it links (a task, and in the new chat an event or a document).
- * One shape for both apps' stores; the phone's composer, which links tasks
- * alone, reads and writes its `TaskMentionPick`s as the `task` links.
+ * records it links (a task, an event or a document). One shape for both apps'
+ * stores.
  */
 export interface DraftPicks {
   /** Newest first, one per label (`withMentionPick`). */

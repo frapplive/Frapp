@@ -8,6 +8,7 @@ vi.mock("@repo/validation", async (importOriginal) => ({
 
 import {
   billingReturnUrl,
+  cancelPlanLines,
   firstCharge,
   planAction,
   planLines,
@@ -17,6 +18,7 @@ import {
   planName,
   subscriptionStatusLabel,
   subscriptionStatusSymbol,
+  summerRow,
   type PlanTerms,
 } from "./plan-billing-settings";
 
@@ -58,6 +60,15 @@ describe("Plan and billing's rules", () => {
       first_charge_pending: false,
       active_through: "2027-10-31",
       next_charge_on: "2027-11-01",
+    };
+    const taken: PlanTerms = {
+      ...monthly,
+      next_charge_on: "2028-08-01",
+      summer_off: { state: "taken", from: "2028-06-01", back_on: "2028-08-01" },
+    };
+    const off: PlanTerms = {
+      ...taken,
+      summer_off: { state: "on", from: "2028-06-01", back_on: "2028-08-01" },
     };
     const ending: PlanTerms = {
       ...monthly,
@@ -121,6 +132,22 @@ describe("Plan and billing's rules", () => {
         "$390 on August 1, 2028",
         "Frapp",
         "Renews August 1, 2028",
+      ],
+      [
+        "a half price month",
+        { ...monthly, half_off_next: true },
+        "Frapp Pro, monthly",
+        "$19.50 on November 1, 2027, then $39",
+        "Frapp",
+        "Renews November 1, 2027",
+      ],
+      [
+        "a summer off that hasn't begun",
+        taken,
+        "Frapp Pro, monthly",
+        "$39 on August 1, 2028",
+        "Frapp",
+        "Summer off from June 1, 2028",
       ],
       [
         "canceled, still running",
@@ -187,6 +214,69 @@ describe("Plan and billing's rules", () => {
       ).toBe("Chat only");
     });
 
+    it("says when a chapter on its summer off is back, and not that it ended", () => {
+      const chatOnly = { chatOnly: true, since: "2028-05-31" };
+      expect(planLines("active", off, true, now, chatOnly)).toEqual({
+        name: "Summer off",
+        meta: "Back August 1, 2028 · $39 a month",
+      });
+      expect(planLines("active", off, false, now, chatOnly)).toEqual({
+        name: "Summer off",
+        meta: "Back August 1, 2028",
+      });
+      expect(planAction("active", off, true)).toMatchObject({
+        to: { to: "come_back" },
+        label: "Come back now",
+      });
+    });
+
+    it("gives the summer off a row to take it, then to undo it", () => {
+      const open = {
+        ...monthly,
+        summer_off: { ...taken.summer_off!, state: "open" as const },
+      };
+      expect(planLines("active", open, false, now)?.meta).toBe(
+        "Renews November 1, 2027, or August 1, 2028 with the summer off",
+      );
+      expect(summerRow(open, now)).toEqual({
+        taken: false,
+        title: "Summer off",
+        meta: "Chat only from June 1, 2028 · $39 on August 1, 2028",
+        label: "Take summer off",
+        change: { change: "take_offer", offer: "summer_off" },
+      });
+      expect(summerRow(taken, now)).toMatchObject({
+        taken: true,
+        title: "Summer off from June 1, 2028",
+        label: "Undo",
+        change: { change: "end_summer_off" },
+      });
+      expect(summerRow(off, now)).toBeNull();
+      // Going yearly would charge at once.
+      expect(planAction("active", taken)).toBeNull();
+    });
+
+    it("says on the cancel screen when the plan ends, and its one offer", () => {
+      const last = { cancel_ends_on: "2027-10-31" };
+      expect(
+        cancelPlanLines({ ...monthly, ...last, offer: "half_off" }, now),
+      ).toEqual({
+        ends: "Paid through October 31, 2027.",
+        offer: {
+          kind: "half_off",
+          title: "Half off one month",
+          meta: "$19.50 on November 1, 2027, then $39 a month",
+          take: "Take half off",
+        },
+      });
+      expect(
+        cancelPlanLines({ ...carded, cancel_ends_on: "2027-08-31" }, now),
+      ).toEqual({ ends: "Free until August 31, 2027.", offer: null });
+      expect(cancelPlanLines({ ...off, cancel_ends_on: null }, now).ends).toBe(
+        "Ends today.",
+      );
+    });
+
     it("says nothing before the terms are read", () => {
       expect(planLines("active", undefined, true, now)).toBeNull();
       expect(planLines("past_due", undefined, true, now)).toBeNull();
@@ -226,7 +316,7 @@ describe("Plan and billing's rules", () => {
           { to: "portal" },
           "Change",
         ],
-        ["active", ending, { to: "portal" }, "Keep plan"],
+        ["active", ending, { to: "keep" }, "Keep plan"],
         ["past_due", founding, card, "Add card"],
         ["past_due", monthly, card, "Fix card"],
         ["past_due", undefined, card, "Fix card"],

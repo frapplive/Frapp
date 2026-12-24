@@ -151,6 +151,72 @@ describe('billingReminder', () => {
     expect(isFreshReminder(reminder, noon('2027-11-04'))).toBe(false);
   });
 
+  /** Pays $39 on the first of each month. */
+  const monthly = (overrides: Partial<Chapter> = {}) =>
+    founding({
+      first_charge_pending: false,
+      card_on_file: true,
+      current_period_end: '2028-06-01T10:00:00.000Z',
+      ...overrides,
+    });
+
+  it('asks a monthly chapter about the summer once May is paid for', () => {
+    expect(dueDays(monthly(), '2028-04-20', '2028-05-31')).toEqual([
+      '2028-05-01 summer_open',
+    ]);
+    // One that pays on the 15th.
+    const later = monthly({ current_period_end: '2028-06-15T10:00:00.000Z' });
+    expect(dueDays(later, '2028-05-10', '2028-06-14')).toEqual([
+      '2028-05-15 summer_open',
+    ]);
+  });
+
+  it("doesn't ask again in June, or a yearly chapter at all", () => {
+    const july = monthly({ current_period_end: '2028-07-01T10:00:00.000Z' });
+    expect(dueDays(july, '2028-06-01', '2028-06-30')).toEqual([]);
+    const yearly = monthly({ billing_interval: 'year' });
+    expect(billingReminder(yearly, noon('2028-05-31'))?.kind).toBe('renewal');
+  });
+
+  it('tells a chapter on its summer off a week before it is charged', () => {
+    const off = monthly({
+      summer_off_from: '2028-06-01T10:00:00.000Z',
+      current_period_end: '2028-08-01T10:00:00.000Z',
+    });
+    expect(dueDays(off, '2028-05-20', '2028-07-31')).toEqual([
+      '2028-07-25 summer_ending exec',
+    ]);
+    expect(billingReminder(off, noon('2028-07-25'))?.on).toBe('2028-08-01');
+  });
+
+  describe('coming back in August', () => {
+    const ended = (day: string) =>
+      founding({
+        subscription_status: 'canceled',
+        first_charge_pending: false,
+        subscription_ends_at: `${day}T10:00:00.000Z`,
+      });
+    const kindOn = (day: string, on: string, address: string | null) =>
+      billingReminder(ended(day), noon(on), address)?.kind;
+
+    it('asks once, the first August a month or more after it ended', () => {
+      expect(kindOn('2027-11-01', '2028-08-14', 'PO Box 1')).toBe('plan_ended');
+      expect(kindOn('2027-11-01', '2028-08-15', 'PO Box 1')).toBe('come_back');
+      const reminder = billingReminder(
+        ended('2027-11-01'),
+        noon('2029-08-15'),
+        'PO Box 1',
+      )!;
+      expect(isFreshReminder(reminder, noon('2029-08-15'))).toBe(false);
+      // Ended in late July: next year.
+      expect(kindOn('2028-07-20', '2028-08-15', 'PO Box 1')).toBe('plan_ended');
+    });
+
+    it('asks nobody while Frapp has no address to put on it', () => {
+      expect(kindOn('2027-11-01', '2028-08-15', null)).toBeUndefined();
+    });
+  });
+
   it.each([
     ['one we pay for', { billing_start: 'on_us' as const }],
     ['a test chapter', { synthetic: true }],

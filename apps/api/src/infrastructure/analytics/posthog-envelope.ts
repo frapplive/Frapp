@@ -28,12 +28,9 @@ const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
 const IPV4_RE = /\b(?:\d{1,3}\.){3}\d{1,3}\b/;
 
 /**
- * Assert a decoded PostHog envelope (events or logs) carries no PII, content,
- * or exception payload. Used by the fake transport in tests; production does
- * not call this on the hot path.
- *
- * OTLP log records use a `body` field for the log name (`request`,
- * `security_event`) — that is not user content and is not a finding.
+ * Assert a decoded PostHog envelope carries no PII, content, or exception
+ * payload. Used by the fake transport in tests; production does not call this
+ * on the hot path.
  */
 export function assertPosthogEnvelopeSafe(
   decoded: string,

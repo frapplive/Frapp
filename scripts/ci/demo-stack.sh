@@ -24,6 +24,7 @@ source scripts/ci/disposable-stack-env.sh
 
 # The API's file, as the cloud sandbox writes it (scripts/cloud-sandbox-up.sh);
 # Stripe and the check-in secret are placeholders the routes walked never use.
+# The API logs each request it answered, which mobile-emulator-proof.sh reads.
 cat >apps/api/.env.local <<EOF
 SUPABASE_URL="${url}"
 SUPABASE_ANON_KEY="${anon}"
@@ -33,6 +34,7 @@ STRIPE_WEBHOOK_SECRET=whsec_placeholder_request_budget
 EVENT_CHECK_IN_TOKEN_SECRET=request-budget-local-only
 PORT=3001
 NODE_ENV=development
+LOG_REQUEST_TRIPS=1
 EOF
 
 db="$(docker ps --format '{{.Names}}' | grep '^supabase_db_' | head -n 1)"

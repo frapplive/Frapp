@@ -41,11 +41,6 @@ function nonEmptyString(value: unknown): string | null {
 /** Which series a row belongs to (`eventSeriesKey` in `@repo/validation`). */
 export { eventSeriesKey };
 
-/** Whether the row is a meeting of a repeating series, head or generated. */
-export function isSeriesEvent(event: SeriesEventLike): boolean {
-  return eventSeriesKey(event) !== null;
-}
-
 /**
  * The series' head: the row whose id is the series key, which carries the
  * rule. `null` when the head isn't among `events`.

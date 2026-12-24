@@ -26,17 +26,6 @@ export const EXTENSION_REASON_MISSING = TASK_EXTENSION_COPY.reasonMissing;
 /** Said when the new due isn't later than the task's, or has gone by. */
 export const EXTENSION_DUE_NOT_LATER = TASK_EXTENSION_COPY.dueNotLater;
 
-/**
- * Whether the task's due reads in the danger red to this viewer: a fixed
- * deadline on their own open task (tasks.md § Task Lifecycle).
- */
-export function rowDueUrgentForViewer(
-  row: TaskRowModel,
-  viewerId: string | null,
-): boolean {
-  return rowCantAskForMoreTime(row, viewerId) === "fixed";
-}
-
 /** Shared with web (`@repo/hooks`). */
 export { extensionDecidedLine };
 

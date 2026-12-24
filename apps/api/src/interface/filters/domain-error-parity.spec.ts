@@ -48,7 +48,6 @@ jest.mock('@sentry/nestjs', () => ({
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
-  enqueueSanitizedLog: jest.fn(),
 }));
 
 /**
@@ -270,7 +269,6 @@ describe('domain errors reach the member exactly as the Nest exceptions they rep
     it('has the shape the readers outside the filter look for', () => {
       const error = domain('x', undefined);
       const replaced = nest('x', undefined);
-      // LoggingInterceptor logs `err.status`.
       expect(error.status).toBe(replaced.getStatus());
       expect(error.getStatus()).toBe(replaced.getStatus());
       expect(DOMAIN_ERROR_STATUS[error.kind]).toBe(replaced.getStatus());

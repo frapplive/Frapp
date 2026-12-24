@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   dueEntryFields,
   dueEntryFromTask,
-  formatDateEntry,
   formatDueTimeLabel,
   parseDateEntry,
   parseDateEntryWithTime,
@@ -65,22 +64,6 @@ describe("parseDateEntry (#3928)", () => {
     expect(parseDateEntry("monday", NOW)).toBe("2026-11-16");
   });
 
-  it("reads back what the field shows, past dates included", () => {
-    for (const iso of [
-      "2026-11-09",
-      "2026-11-14",
-      "2026-12-31",
-      "2027-03-14",
-      "2028-02-29",
-      // Earlier this year: shown with its year, or it would read as 2027.
-      "2026-11-08",
-      "2026-01-05",
-      "2025-06-01",
-    ]) {
-      expect(parseDateEntry(formatDateEntry(iso, NOW), NOW)).toBe(iso);
-    }
-  });
-
   it("reads narrowly where a number could be something else", () => {
     // `/task` runs this over what follows the @member.
     for (const text of [
@@ -104,37 +87,6 @@ describe("parseDateEntry (#3928)", () => {
       expect(parseDateEntry(text, NOW)).toBeNull();
     },
   );
-});
-
-describe("formatDateEntry (#3937)", () => {
-  it("writes the day out, the year only outside where it reads back", () => {
-    expect(formatDateEntry("2026-11-09", NOW)).toBe("Today");
-    expect(formatDateEntry("2026-11-10", NOW)).toBe("Tomorrow");
-    expect(formatDateEntry("2026-11-14", NOW)).toBe("Saturday");
-    expect(formatDateEntry("2026-11-15", NOW)).toBe("Sunday");
-    // A week out is no longer "this Monday".
-    expect(formatDateEntry("2026-11-16", NOW)).toBe("November 16");
-    expect(formatDateEntry("2026-12-31", NOW)).toBe("December 31");
-    expect(formatDateEntry("2027-03-14", NOW)).toBe("March 14, 2027");
-  });
-
-  it("shows the year on a day already past, even this year", () => {
-    expect(formatDateEntry("2026-11-08", NOW)).toBe("Yesterday");
-    expect(formatDateEntry("2026-11-02", NOW)).toBe("November 2, 2026");
-  });
-
-  it("is English in every locale, so the parser can read it back", () => {
-    const real = Date.prototype.toLocaleDateString;
-    Date.prototype.toLocaleDateString = function (_locale, options) {
-      return real.call(this, "es-US", options);
-    };
-    try {
-      expect(formatDateEntry("2026-11-14", NOW)).toBe("Saturday");
-      expect(formatDateEntry("2027-03-14", NOW)).toBe("March 14, 2027");
-    } finally {
-      Date.prototype.toLocaleDateString = real;
-    }
-  });
 });
 
 describe("parseDateEntryWithTime (#4003)", () => {
@@ -167,17 +119,6 @@ describe("parseDateEntryWithTime (#4003)", () => {
       expect(parseDateEntryWithTime(raw, NOW)).toBe(null);
     },
   );
-});
-
-describe("formatDateEntry with a time", () => {
-  it("adds the time after the day, minutes only when there are some", () => {
-    expect(formatDateEntry("2026-11-13T17:00", NOW)).toBe("Friday · 5 PM");
-    expect(formatDateEntry("2026-11-13T09:05", NOW)).toBe("Friday · 9:05 AM");
-    expect(formatDateEntry("2026-11-13T00:00", NOW)).toBe("Friday · 12 AM");
-    expect(formatDateEntry("2026-11-24T12:00", NOW)).toBe(
-      "November 24 · 12 PM",
-    );
-  });
 });
 
 describe("dueEntryFields / dueEntryFromTask", () => {
@@ -222,28 +163,6 @@ describe("leaning back and to the nearest (#3937)", () => {
     expect(parseDateEntry("thu", NOW, "nearest")).toBe("2026-11-12");
     expect(parseDateEntry("fri", NOW, "nearest")).toBe("2026-11-06");
     expect(parseDateEntry("mon", NOW, "nearest")).toBe("2026-11-09");
-  });
-
-  it("writes what reads back the same way", () => {
-    expect(formatDateEntry("2026-11-06", NOW, "back")).toBe("Friday");
-    expect(formatDateEntry("2026-11-02", NOW, "back")).toBe("November 2");
-    expect(formatDateEntry("2026-11-14", NOW, "back")).toBe(
-      "November 14, 2026",
-    );
-    expect(formatDateEntry("2026-08-25", NOW, "nearest")).toBe("August 25");
-    expect(formatDateEntry("2027-01-12", NOW, "nearest")).toBe(
-      "January 12, 2027",
-    );
-    for (const lean of ["ahead", "back", "nearest"] as const) {
-      for (let day = -400; day <= 400; day += 1) {
-        const at = new Date(2026, 10, 9 + day);
-        const iso = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
-        expect(
-          parseDateEntry(formatDateEntry(iso, NOW, lean), NOW, lean),
-          `${lean} ${iso}`,
-        ).toBe(iso);
-      }
-    }
   });
 
   it("puts a time alone on today", () => {
