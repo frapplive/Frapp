@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
-import { COUNCIL_SETUP_TITLE, START_WORDS } from "@repo/validation";
+import { START_WORDS } from "@repo/validation";
 import { color, space } from "../../theme";
 import { Button } from "../../ui/button";
 import { Symbol } from "../../ui/symbol";
@@ -24,7 +24,7 @@ export function Waiting({ flow }: { flow: CouncilFlow }) {
       <Button
         wide
         variant="main"
-        label={COUNCIL_SETUP_TITLE}
+        label={START_WORDS.setUpYourCouncil}
         pending={flow.enteringId !== null}
         onPress={flow.enter}
       />

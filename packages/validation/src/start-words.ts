@@ -205,6 +205,7 @@ export const START_WORDS = {
   contacted: "The Frapp team has been contacted",
   meanwhile: "You can set up your council while you wait.",
   willEmail: "We'll email you here when your council is approved.",
+  setUpYourCouncil: "Set up your council",
   /** The council is there, and this session couldn't go into it. */
   openFailed: (name: string) => `Couldn't open ${name}.`,
 

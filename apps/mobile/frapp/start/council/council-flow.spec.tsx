@@ -49,7 +49,7 @@ import {
   SOUTH,
 } from "@repo/hooks/test-council-api";
 import { forgetCouncilFlow } from "@repo/hooks/use-council-flow";
-import { COUNCIL_SETUP_TITLE, START_WORDS } from "@repo/validation";
+import { START_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { landingThenPath } from "../../shell/land-in-app";
@@ -266,7 +266,7 @@ describe("starting a council on the phone", () => {
     expect(words()).toContain("casey@cru.edu");
     expect(words()).toContain(START_WORDS.willEmail);
     expect(find(START_WORDS.back)).toEqual([]);
-    await tap(COUNCIL_SETUP_TITLE);
+    await tap(START_WORDS.setUpYourCouncil);
     expect(router.replace).toHaveBeenCalledExactlyOnceWith(
       landingThenPath(SHELL_PATHS.setup),
     );

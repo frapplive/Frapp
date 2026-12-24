@@ -68,11 +68,7 @@ import {
 } from "@repo/hooks/test-council-api";
 import { forgetCouncilFlow } from "@repo/hooks/use-council-flow";
 import { FrappClientProvider } from "@repo/hooks";
-import {
-  COUNCIL_SETUP_TITLE,
-  ERROR_CARD_WORDS,
-  START_WORDS,
-} from "@repo/validation";
+import { ERROR_CARD_WORDS, START_WORDS } from "@repo/validation";
 import {
   HOME_PATH,
   JOIN_PATH,
@@ -268,7 +264,7 @@ describe("starting a council on the web", () => {
     screen.getByText("casey@cru.edu");
     screen.getByText(START_WORDS.willEmail);
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
-    await press(COUNCIL_SETUP_TITLE);
+    await press(START_WORDS.setUpYourCouncil);
     await waitFor(() =>
       expect(state.replace).toHaveBeenCalledWith(PAGE_PATHS.setup),
     );

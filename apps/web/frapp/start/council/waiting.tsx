@@ -1,7 +1,7 @@
 "use client";
 
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
-import { COUNCIL_SETUP_TITLE, START_WORDS } from "@repo/validation";
+import { START_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { S } from "../../ui/symbol";
 import { Card, RowWords } from "../find/cards";
@@ -30,7 +30,7 @@ export function Waiting({ flow }: { flow: CouncilFlow }) {
         pending={flow.enteringId !== null}
         onClick={flow.enter}
       >
-        {COUNCIL_SETUP_TITLE}
+        {START_WORDS.setUpYourCouncil}
       </Button>
     </>
   );
