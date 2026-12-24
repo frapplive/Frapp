@@ -251,13 +251,13 @@ export * from "./use-interest-form";
 export * from "./use-invite-funnel";
 export * from "./use-invite-link";
 export * from "./use-invites";
+export * from "./use-list-moving";
 export * from "./use-meetings";
 export * from "./use-members";
 export * from "./use-mention-picker-sources";
 export * from "./use-message-reminders";
 export * from "./use-minutes-file";
 export * from "./use-minutes-request";
-export * from "./use-list-moving";
 export * from "./use-new-messages";
 // A member's nickname in one chapter (#8231).
 export * from "./use-nickname";
