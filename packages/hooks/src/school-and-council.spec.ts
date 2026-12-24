@@ -98,6 +98,17 @@ describe("School and council (#7712)", () => {
     expect(waiting("council")).toMatch(/· Invited December 23$/);
   });
 
+  it("leaves the type out for a council named for it", () => {
+    expect(
+      councilRowMeta(
+        council("Interfraternity Council", {
+          status: "accepted",
+          proposed_by_side: "council",
+        }),
+      ),
+    ).toBe("Member");
+  });
+
   it("asks in today's words", () => {
     expect(
       affiliationAskingWords({ kind: "unlink", linkId: "l", name: "NU" }),

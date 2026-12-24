@@ -20,7 +20,7 @@ import {
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { CouncilAnswerDialog } from "../council/council-answer-dialog";
+import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { space, timing } from "../theme";
 import { AboutMark } from "../ui/about-mark";
@@ -228,7 +228,7 @@ export function SchoolAndCouncil() {
         }
       />
       <CouncilAskDialog join={page.join} />
-      <CouncilAnswerDialog answer={page.answer} />
+      <CouncilAnswerSheet answer={page.answer} />
     </View>
   );
 }

@@ -30,7 +30,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
-import { CouncilAnswerDialog } from "../council/council-answer-dialog";
+import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { HomePlace } from "./home-place";
 import { useHomeReads } from "./use-home-reads";
 import { REMIND_TIMES } from "./when-times";
@@ -131,7 +131,7 @@ export function NeedsYou({
           {null}
         </HomePlace>
         {when}
-        <CouncilAnswerDialog answer={council} />
+        <CouncilAnswerSheet answer={council} />
       </>
     );
   }
@@ -293,7 +293,7 @@ export function NeedsYou({
         </View>
       </HomePlace>
       {when}
-      <CouncilAnswerDialog answer={council} />
+      <CouncilAnswerSheet answer={council} />
     </>
   );
 }

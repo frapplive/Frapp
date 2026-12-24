@@ -13,7 +13,7 @@ import { S } from "../ui/symbol";
  * Needs you and from Settings: a council's invite says what it would see, a
  * chapter's request who is asking. Escape and a click outside leave it
  * waiting, as Not now does. The phone's is
- * `apps/mobile/frapp/council/council-answer-dialog.tsx`.
+ * `apps/mobile/frapp/council/council-answer-sheet.tsx`.
  */
 export function CouncilAnswerDialog({
   answer: { asking, close, answer },

@@ -98,10 +98,12 @@ export function councilRowMeta(
   row: ChapterCouncilRow,
   now: Date = new Date(),
 ): string {
+  const type =
+    row.council.council_type &&
+    COUNCIL_PROFILES[row.council.council_type].label;
   return [
-    row.council.council_type
-      ? COUNCIL_PROFILES[row.council.council_type].label
-      : null,
+    // Most councils are named for their type, so it isn't said twice.
+    type === row.council.name ? null : type,
     row.council.verified ? null : COUNCIL_HOME_COPY.pending,
     councilRowStanding(row, now),
   ]
