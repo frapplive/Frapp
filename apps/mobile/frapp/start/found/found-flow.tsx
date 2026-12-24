@@ -52,16 +52,13 @@ const WAITS: FoundWaits = {
  * one of its own for the later steps would be pulled into the app.
  *
  * Opened with nothing picked (a link straight here), it is Find's to ask, with
- * the chapter the link names.
+ * the chapter the link names, which Find keeps while they sign in.
  */
 export function FoundFlow() {
   const { status } = useAuthSession();
   const { chapter } = useLocalSearchParams<{ chapter?: string }>();
   // Read once: it is let go of as the chapter is made, and this goes on.
   const [start] = useState(heldFoundingChoice);
-  if (status === "unauthenticated") {
-    return <Redirect href={SIGN_IN_FLOW_PATH} />;
-  }
   if (!start || !foundingChoiceIsComplete(start)) {
     return (
       <Redirect
@@ -72,6 +69,9 @@ export function FoundFlow() {
         }
       />
     );
+  }
+  if (status === "unauthenticated") {
+    return <Redirect href={SIGN_IN_FLOW_PATH} />;
   }
   return <Founding start={start} signedIn={status === "authenticated"} />;
 }

@@ -16,8 +16,8 @@ const season = vi.hoisted(() => ({
   candles: null as number | null,
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: displayNames.nameFor,
     chatNameFor: (id: string) => displayNames.nameFor(id),
@@ -26,8 +26,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     roleColorFor: (id: string) => (id === "u1" ? "rgb(1, 2, 3)" : null),
     isPending: displayNames.isPending,
   }),
+}));
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
   useHolidayFlair: () => season.on,
   useHanukkahCandles: () => season.candles,
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useAuthorAvatars: () => ({
     data: { "imports/alex.png": "https://cdn.test/alex.png" },
   }),

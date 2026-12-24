@@ -97,8 +97,11 @@ describe("token helpers", () => {
     expect(tint(input)).toBe(expected);
   });
 
-  it("FIGTREE_FACES is what the root layout loads", () => {
+  // Every face at the root, so no layout below draws nothing while it waits
+  // for one: a group of routes with nothing in it reads as its first file.
+  it("the root layout loads every face, FIGTREE_FACES among them", () => {
     const layout = readFileSync(join(process.cwd(), "app/_layout.tsx"), "utf8");
-    expect(layout).toContain("useFonts(FIGTREE_FACES)");
+    expect(layout).toContain("useFonts(fontFaces)");
+    expect(fontFaces).toMatchObject(FIGTREE_FACES);
   });
 });

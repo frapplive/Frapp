@@ -393,7 +393,7 @@ test("--alert-email watches the console's own host and emails one channel when i
   assert.equal(policy.displayName, "Frapp console: not answering");
   assert.deepEqual(policy.notificationChannels, ["projects/frapp-console/notificationChannels/111"]);
   assert.match(policy.conditions[0].conditionThreshold.filter, /check_id="console-check"/);
-  assert.match(policy.documentation.content, /developer-console\.md#when-the-console-is-down/);
+  assert.match(policy.documentation.content, /frapp-internal\/blob\/main\/console\/down\.mdx/);
   assert.ok(call(r.calls, "monitoring policies create"));
 
   // The block people paste back never carries the address.

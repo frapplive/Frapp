@@ -91,12 +91,14 @@ DELETE FROM users WHERE id::text LIKE 'c0ffee00-0000-4000-8000-1000%';
 -- `subscription_status 'active'` is load-bearing for the reviewer: an
 -- `incomplete` chapter has every paid-ops write refused. The phone's
 -- words for that refusal are in apps/mobile/lib/subscription-refusal.ts
--- (#2297).
+-- (#2297). `billing_start 'on_us'` keeps this chapter from taking one of the 25
+-- founding numbers, and shows a reviewer nothing to pay (#8877).
 INSERT INTO chapters (id, name, university, org_archetype, accent_color, branding,
-                      subscription_status, enabled_modules, created_at)
+                      subscription_status, billing_start, enabled_modules, created_at)
 VALUES ('c0ffee00-0000-4000-8000-000000000001', 'Beta Theta Omega', 'Westfield University', 'ifc', '#EFB63B',
         '{"colors":{"accent":"#EFB63B"}}'::jsonb,
         'active',
+        'on_us',
         '{"chat":true,"members":true,"announcements":true,"audit-log":true,
           "chapter-settings":true,"events":true,"tasks":true,"points":true,
           "hours":true,"dues":true,"polls":true,"rush":true,"backwork":true,

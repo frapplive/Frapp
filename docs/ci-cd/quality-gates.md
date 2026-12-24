@@ -3,7 +3,7 @@
 What to know before you add, change or unblock a CI check: which ones block a merge, why the others don't, and the settings that quietly switch one off.
 The old text is in Git history at `89bcc2a`.
 
-The required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs); what each job runs is in [`ci.yml`](../../.github/workflows/ci.yml). Applying the roster: [`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md). The doc checks: [`docs-ci.md`](docs-ci.md).
+The required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs); what each job runs is in [`ci.yml`](../../.github/workflows/ci.yml). Applying the roster: `frapp-internal/releases/branch-protection.mdx`. The doc checks: [`docs-ci.md`](docs-ci.md).
 
 ## The gates, and why each has the posture it does
 
@@ -26,7 +26,7 @@ Before you add or change a required check:
 
 - `CI_CHECKS` is also what Deploy production judges a commit by, so a check added there blocks production from that merge on.
 - A command runs in one job and not in two, because GitHub gives a free account 20 machines at once and each extra job waits for one. `ci-runs-once.test.mjs` holds it (#8636).
-- Add a short check as a step of a job that is already set up, not as a job of its own: setup costs a machine about 35 seconds. Give the step `if: ${{ !cancelled() && steps.ready.outcome == 'success' }}`, so a check that failed before it doesn't hide its result. Nine checks moved that way in #8810, and their old names still report, always skipped, until Paul applies a roster without them ([how](../ops/github-branch-protection-runbook.md#dropping-the-nine-moved-names)). `moved-checks.test.mjs` holds each to its new job.
+- Add a short check as a step of a job that is already set up, not as a job of its own: setup costs a machine about 35 seconds. Give the step `if: ${{ !cancelled() && steps.ready.outcome == 'success' }}`, so a check that failed before it doesn't hide its result. Nine checks moved that way in #8810, and their old names still report, always skipped, until Paul applies a roster without them (how: `frapp-internal/releases/branch-protection-override.mdx` § Dropping the nine moved names). `moved-checks.test.mjs` holds each to its new job.
 - A job skipped by its own `if:` counts as passed. A workflow skipped by `paths:` never reports, so a required check inside one waits forever. Put it in `ci.yml` behind the `changes` job.
 - A job that a required job `needs:` must be required too, or its failure skips the required one, which then passes.
 - Its workflow has to run on `merge_group`, or the queue waits forever.
@@ -61,9 +61,9 @@ A new screen is walked only once you add it to the lists in `tests/visual/app-wa
 
 ## The emulator walk
 
-[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message and two photos in the phone app on an Android emulator, then checks the server has them. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: [`mobile.md` § 6.7](../ops/deployment/mobile.md#67-ota-updates) says what to do when it didn't.
+[`mobile-emulator-proof.yml`](../../.github/workflows/mobile-emulator-proof.yml) signs in, opens channels and sends a message and two photos in the phone app on an Android emulator, then checks the server has them. Deploy production runs it for the commit it ships, and no phone update goes out unless it passed: `frapp-internal/releases/phone-updates.mdx` says what to do when it didn't.
 
-It doesn't run on phone pull requests (Paul, 2026-12-22, #8687). There it was advisory, on its way to becoming a required check. From 2026-12-18 to 2026-12-22 it made 177 walks in 98 machine-hours; 18 were red, none for a bug that nothing else saw. Its one real catch, [#8168](https://github.com/frapplive/Frapp/issues/8168), merged anyway. So a phone change that moves what the walk taps is found only at the next update, unless its author walks the branch by hand ([`testing.md`](../mobile/testing.md#the-emulator-proof-on-githubs-runners-8066)).
+It doesn't run on phone pull requests (Paul, 2026-12-22, #8687). There it was advisory, on its way to becoming a required check. From 2026-12-18 to 2026-12-22 it made 177 walks in 98 machine-hours; 18 were red, none for a bug that nothing else saw. Its one real catch, [#8168](https://github.com/frapplive/Frapp/issues/8168), merged anyway. So a phone change that moves what the walk taps is found only at the next update, unless its author walks the branch by hand (`frapp-internal/phone/automated-flows.mdx` § The emulator proof on GitHub's runners (#8066)).
 
 A pull request that changes the walk's own files still runs it, four times over. To check that it still catches a bug, dispatch the workflow with a commit in `revert` and `expect: fail`.
 

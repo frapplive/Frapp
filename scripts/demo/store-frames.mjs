@@ -16,7 +16,7 @@
  * graphic, and the type is Figtree; the field is a warmer charcoal than the
  * mark's `#1A1A1A`, so the phone's near-black screen still reads against it. A gold line runs
  * across the whole set so the store's row of frames reads as one piece.
- * Procedure: `docs/ops/deployment/mobile.md` § 6.4.
+ * Procedure: `frapp-internal/releases/store-screenshots.mdx`.
  */
 import { access, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";

@@ -48,7 +48,7 @@
 # cross-project grant, and it only goes from production to staging.
 #
 # Why each piece exists, and the deploy flow it serves:
-# docs/ops/deployment/cloud-run.md.
+# frapp-internal/services/cloud-run-setup.mdx.
 
 set -euo pipefail
 

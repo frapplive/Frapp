@@ -3,7 +3,7 @@
 How to test the API: where a test goes, how to run it, and the mistakes that leave a test green while the code is broken.
 The old text is in Git history at `89bcc2a`.
 
-Phone app tests: [`docs/mobile/testing.md`](../mobile/testing.md). Web walks and floors: [`quality-gates.md`](../ci-cd/quality-gates.md). What a test should mock: [`spec/engineering.md` § 10](../../spec/engineering.md#10-tests).
+Phone app tests: `frapp-internal/phone/run-on-device.mdx`. Web walks and floors: [`quality-gates.md`](../ci-cd/quality-gates.md). What a test should mock: [`spec/engineering.md` § 10](../../spec/engineering.md#10-tests).
 
 ## 1. Test types
 

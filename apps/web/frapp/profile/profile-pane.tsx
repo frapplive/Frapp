@@ -39,7 +39,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { EmptyLine } from "../ui/states";
 import { cn } from "../ui/cn";
-import { EditProfile, useHasOwnProfileDraft } from "./edit-profile";
+import { EditProfile } from "./edit-profile";
 import { HoursTab, ServiceEntryPane } from "./hours-tab";
 import { EditableFact, useOwnDetailRows } from "./own-details";
 import { usePhotoChange } from "./photo-change";
@@ -49,6 +49,7 @@ import { ProfileTop } from "./profile-top";
 import { RolesDialog } from "./roles-dialog";
 import { StatusDialog } from "./status-dialog";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { useHasOwnProfileDraft } from "@repo/hooks/use-own-profile-form";
 import { pointsTitle } from "@repo/validation";
 import { S } from "../ui/symbol";
 

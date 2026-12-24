@@ -401,9 +401,9 @@ export function nextStep(row) {
     if (!again) {
       // A build from a GitHub runner (#5162) exists only in that job's temp folder, so once EAS
       // won't retry the submission, nothing can send this build number again.
-      return `${head} EAS won't retry it, and the runner that built it kept no copy, so this build can't be sent again. The record PR lists it, so ${DROP}. Then, while its commit is still the latest \`v*\` tag, fix the cause and re-run that run's ${name} job by itself (its own re-run button: **Re-run failed jobs** wouldn't pick it, since its upload was accepted), which builds and uploads a new one (\`docs/ops/deployment/mobile.md\` § 6.6). Details: ${url}`;
+      return `${head} EAS won't retry it, and the runner that built it kept no copy, so this build can't be sent again. The record PR lists it, so ${DROP}. Then, while its commit is still the latest \`v*\` tag, fix the cause and re-run that run's ${name} job by itself (its own re-run button: **Re-run failed jobs** wouldn't pick it, since its upload was accepted), which builds and uploads a new one (\`frapp-internal/releases/store-build-failed.mdx\`). Details: ${url}`;
     }
-    return `${head} The record PR lists this build, so ${DROP}. Or, while its commit is still the latest \`v*\` tag, fix the cause, upload it again ${again} (\`docs/ops/deployment/mobile.md\` § 6.6), and keep the entry. Details: ${url}`;
+    return `${head} The record PR lists this build, so ${DROP}. Or, while its commit is still the latest \`v*\` tag, fix the cause, upload it again ${again} (\`frapp-internal/releases/store-build-failed.mdx\`), and keep the entry. Details: ${url}`;
   }
   if (row.failedReads >= MAX_FAILED_READS || row.status === "unread") {
     return `${name}'s submission couldn't be read${row.readError ? ` (${row.readError})` : ""}, so this job doesn't know how it ended. Check ${url}. If it finished, the record PR is right as it is; if it failed, ${DROP}.`;

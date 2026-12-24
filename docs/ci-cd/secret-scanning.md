@@ -86,7 +86,7 @@ To run it again:
 
 ## Required check / branch protection
 
-The scan is a step of `ci-scripts-tests`, which is in the required list, `scripts/ci/lib/required-checks.mjs`. The old name, `secret-scan`, is still in the list and always skips ([#8810](https://github.com/frapplive/Frapp/issues/8810)). That list takes effect only when an admin applies it by hand, which a session never does. How to read what is live: [`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md#required-status-checks).
+The scan is a step of `ci-scripts-tests`, which is in the required list, `scripts/ci/lib/required-checks.mjs`. The old name, `secret-scan`, is still in the list and always skips ([#8810](https://github.com/frapplive/Frapp/issues/8810)). That list takes effect only when an admin applies it by hand, which a session never does. How to read what is live: `frapp-internal/releases/required-checks.mdx` § Required Status Checks.
 
 ## Bumping the pinned version
 

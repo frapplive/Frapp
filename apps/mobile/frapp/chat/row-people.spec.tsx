@@ -2,10 +2,13 @@ import { act, create } from "react-test-renderer";
 import { router } from "expo-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useAuthorAvatars: () => ({ data: undefined }),
   useChannels: () => ({ data: [] }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: () => null,
     chatNameFor: () => null,
@@ -14,6 +17,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     roleColorFor: () => null,
     isPending: false,
   }),
+}));
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
   useHolidayFlair: () => false,
   useHanukkahCandles: () => false,
 }));

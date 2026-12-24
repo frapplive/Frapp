@@ -27,7 +27,7 @@
 #   - Secret Manager's data-access audit log (DATA_READ and ADMIN_READ), so
 #     every secret read, by the deploy or the running service, is recorded.
 #
-# Email is the pager (docs/ops/alert-routing.md): there is no paid paging.
+# Email is the pager (frapp-internal/alerts/where-alerts-go.mdx): there is no paid paging.
 
 set -euo pipefail
 
@@ -44,7 +44,7 @@ MEMORY_THRESHOLD="0.85"
 # twenty error lines in five minutes is an incident, not noise.
 FIVE_XX_THRESHOLD=10
 ERROR_LOG_THRESHOLD=20
-RUNBOOK="https://github.com/frapplive/Frapp/blob/main/docs/ops/deployment/cloud-run.md#observability"
+RUNBOOK="https://github.com/frapplive/frapp-internal/blob/main/services/api-logs.mdx"
 
 usage() {
   echo "usage: bash scripts/gcp/observability.sh <staging|production> <project-id> <alert-email>" >&2

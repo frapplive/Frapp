@@ -995,7 +995,7 @@ export async function processBaseMove({
   }
 
   // With the rule off no sweep calls update-branch, so the alert has no
-  // evidence either way (docs/ops/alert-routing.md).
+  // evidence either way (frapp-internal/alerts/drift-alerts.mdx).
   if (requireUpToDate) {
     await reconcileTokenAlert({
       token,

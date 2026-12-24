@@ -145,6 +145,10 @@ export function useInviteFlow(input: InviteFlowApp) {
   // neither may turn the room into another screen under them.
   const [held, setHeld] = useState<InviteDetails | null>(null);
   const [joined, setJoined] = useState(false);
+  // An app drops what it has read as the account changes. The house stays the
+  // invite's while that is read again.
+  const [read, setRead] = useState<InviteDetails | null>(null);
+  if (details.data && details.data !== read) setRead(details.data);
   const joining = useRef(false);
   const joiner = useRef<{
     photo: PhotoInHand | null;
@@ -158,7 +162,7 @@ export function useInviteFlow(input: InviteFlowApp) {
     if (failure !== null) setFailure(null);
   }
 
-  const invite = held ?? details.data ?? null;
+  const invite = held ?? details.data ?? read;
   const memberships =
     signedIn && Array.isArray(chapters.data) ? chapters.data : [];
   const isMember =
@@ -332,6 +336,8 @@ export function useInviteFlow(input: InviteFlowApp) {
 
     /** Something is on its way, and every button holds. */
     doing,
+    /** Joined, and what came of it is told: nothing is lost by leaving. */
+    told: mayTell,
     join: (who: Joiner, options?: { asNew?: boolean }) =>
       void join(who, options),
     /** Why the join failed, for the app's error toast. */

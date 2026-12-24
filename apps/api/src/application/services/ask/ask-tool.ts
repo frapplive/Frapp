@@ -5,7 +5,7 @@ import { WILDCARD } from '#domain/constants/permissions';
  * What every tool a model can name declares, whether it reads (Ask's tool
  * loop, `agent/agent-tool.ts`) or proposes a change (`../act/act-tool.ts`),
  * and the one rule that decides which of them a member is offered
- * (`docs/security/ai-prompt-injection.md` C2, C3, C5): a tool names the
+ * (`frapp-internal/security/ai-injection-controls.mdx` C2, C3, C5): a tool names the
  * permission and module of the route it mirrors, and a member who fails
  * either never sees it.
  */
@@ -34,7 +34,7 @@ export interface AgentToolSpec {
  * Of `tools`, the ones this member may be offered: the mirrored route's
  * permission held (or the wildcard) and its module on. A tool that fails
  * either is never shown to a model, so for that member it does not exist
- * (`docs/security/ai-prompt-injection.md` C2).
+ * (`frapp-internal/security/ai-injection-controls.mdx` C2).
  */
 export function toolsMemberMayUse<T extends AgentToolSpec>(
   tools: readonly T[],

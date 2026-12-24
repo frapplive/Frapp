@@ -23,7 +23,7 @@ import { ALL_REQUIRED_CHECKS, MERGE_QUEUE, REQUIRE_UP_TO_DATE } from "../lib/req
 // no admin-read PAT, and live protection is admin state that drifts, so a live
 // call would test the environment rather than the diff. The live read is
 // `npm run configure:branch-protection:verify`; when it works from a cloud
-// sandbox is github-branch-protection-runbook.md's to say (the `--verify` mode).
+// sandbox is frapp-internal/releases/branch-protection.mdx's to say (the `--verify` mode).
 // Everything below is a pure function over a plain object for that reason.
 
 /** Source text of a sibling script, for the assertions that read code as data. */

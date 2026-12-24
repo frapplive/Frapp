@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
   chapter: {
@@ -15,7 +16,10 @@ const state = vi.hoisted(() => ({
   },
   billing: {
     data: { stripe_customer_id: "cus_1" } as
-      | { stripe_customer_id?: string | null; subscription_status?: string }
+      | ({
+          stripe_customer_id?: string | null;
+          subscription_status?: string;
+        } & PlanTerms)
       | undefined,
     isPending: false,
     isSuccess: true,
@@ -28,6 +32,7 @@ const state = vi.hoisted(() => ({
   email: "treasurer@example.test" as string | undefined,
   checkout: vi.fn(),
   portal: vi.fn(),
+  interval: vi.fn(),
   offline: false,
   // The address's query, as `useSearchParams` reads it.
   search: "",
@@ -70,6 +75,10 @@ vi.mock("@repo/hooks/use-billing", () => ({
   useBillingStatus: () => state.billing,
   useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
+  useSetBillingInterval: () => ({
+    mutateAsync: state.interval,
+    isPending: false,
+  }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -86,6 +95,28 @@ import {
 } from "@repo/hooks/checkout-return";
 import { BillingPage } from "./billing-page";
 
+/** A chapter paying by the month. */
+const MONTHLY = {
+  stripe_customer_id: "cus_1",
+  subscription_id: "sub_1",
+  billing_start: "founding",
+  founding_number: 7,
+  active_through: "2099-10-31",
+  billing_interval: "month",
+  card_on_file: true,
+  first_charge_pending: false,
+  next_charge_on: "2099-11-01",
+  ends_on: null,
+} as const;
+/** A founding chapter on its first days, with no card. */
+const FOUNDING = {
+  ...MONTHLY,
+  active_through: "2099-08-31",
+  card_on_file: false,
+  first_charge_pending: true,
+  next_charge_on: "2099-09-01",
+} as const;
+
 const setStatus = (status: string | undefined) => {
   state.chapter.data = { subscription_status: status, past_due_since: null };
 };
@@ -96,7 +127,7 @@ describe("Plan and billing", () => {
     setStatus("active");
     state.chapter.isPending = false;
     state.chapter.isError = false;
-    state.billing.data = { stripe_customer_id: "cus_1" };
+    state.billing.data = { ...MONTHLY };
     state.billing.isPending = false;
     state.billing.isSuccess = true;
     state.billing.isError = false;
@@ -111,6 +142,7 @@ describe("Plan and billing", () => {
       state.goWithinPage,
       state.checkout,
       state.portal,
+      state.interval,
       toast,
       state.chapter.refetch,
       state.billing.refetch,
@@ -124,9 +156,11 @@ describe("Plan and billing", () => {
       "Pro",
     );
     expect(container.querySelector("#plan-cancel-or-close")).not.toBeNull();
-    expect(screen.getAllByText(/^Active$/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Active" })).toBeInTheDocument();
+    expect(screen.getByText("Frapp Pro, monthly")).toBeInTheDocument();
+    expect(screen.getByText("$39 on November 1, 2099")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Manage in Stripe" }),
+      screen.getByRole("button", { name: "Go yearly" }),
     ).toBeInTheDocument();
   });
 
@@ -141,6 +175,22 @@ describe("Plan and billing", () => {
     render(<BillingPage />);
     expect(screen.getByLabelText("Loading the plan")).toBeInTheDocument();
     state.chapter.fetchStatus = "idle";
+  });
+
+  it("never calls a chapter a paying one before its terms are read", () => {
+    state.billing.data = undefined;
+    state.billing.isPending = true;
+    state.billing.isSuccess = false;
+    state.billing.fetchStatus = "fetching";
+    const slow = render(<BillingPage />);
+    expect(screen.getByLabelText("Loading the plan")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go yearly" })).toBeNull();
+    slow.unmount();
+    state.billing.isPending = false;
+    state.billing.isError = true;
+    state.billing.fetchStatus = "idle";
+    render(<BillingPage />);
+    expect(screen.queryByRole("button", { name: "Go yearly" })).toBeNull();
   });
 
   it("offers a retry when both reads failed", async () => {
@@ -178,6 +228,9 @@ describe("Plan and billing", () => {
       origin: "https://app.test",
     });
     render(<BillingPage />);
+    expect(screen.getByText("Today · $39")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Yearly, $390" }));
+    expect(screen.getByText("Today · $390")).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: "Restart subscription" }),
     );
@@ -185,6 +238,7 @@ describe("Plan and billing", () => {
       customer_email: "treasurer@example.test",
       success_url: "https://app.test/settings?tab=billing&checkout=success",
       cancel_url: "https://app.test/settings?tab=billing&checkout=cancelled",
+      interval: "year",
     });
     expect(assign).toHaveBeenCalledWith("https://stripe.test/c");
     vi.unstubAllGlobals();
@@ -208,9 +262,9 @@ describe("Plan and billing", () => {
   it("holds the Stripe action offline", () => {
     state.offline = true;
     render(<BillingPage />);
-    expect(
-      screen.getByRole("button", { name: "Manage in Stripe" }),
-    ).toHaveAttribute("aria-describedby");
+    expect(screen.getByRole("button", { name: "Go yearly" })).toHaveAttribute(
+      "aria-describedby",
+    );
     expect(state.portal).not.toHaveBeenCalled();
   });
 
@@ -226,19 +280,113 @@ describe("Plan and billing", () => {
     setStatus("active");
     render(<BillingPage />);
     expect(screen.queryByText(/Ask an officer/)).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Manage in Stripe" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Go yearly" })).toBeNull();
   });
 
-  it("drops Manage in Stripe for a chapter Frapp turned on, and says so", () => {
-    state.billing.data = { stripe_customer_id: null };
+  it("shows a founding chapter its date, its first charge and both ways to pay", async () => {
+    state.billing.data = { ...FOUNDING };
+    state.interval.mockResolvedValue({});
+    state.portal.mockResolvedValue({ url: "https://stripe.test/card" });
+    const assign = vi.fn();
+    vi.stubGlobal("location", {
+      ...window.location,
+      assign,
+      origin: "https://app.test",
+    });
+    render(<BillingPage />);
+    expect(screen.getByText("Founding chapter, 7 of 25")).toBeInTheDocument();
+    expect(screen.getByText("Free until August 31, 2099")).toBeInTheDocument();
+    expect(screen.getByText("September 1, 2099 · $39")).toBeInTheDocument();
+    // Nothing has been charged and there is no card, so neither row shows.
+    expect(screen.queryByRole("button", { name: "Receipts" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel plan" })).toBeNull();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Yearly, $390" }));
+    expect(state.interval).toHaveBeenCalledWith("year");
+
+    await userEvent.click(screen.getByRole("button", { name: "Add card" }));
+    expect(state.portal).toHaveBeenCalledWith({
+      return_url: "https://app.test/settings?tab=billing&checkout=returned",
+      customer_email: "treasurer@example.test",
+      flow: "update_card",
+    });
+    expect(assign).toHaveBeenCalledWith("https://stripe.test/card");
+    vi.unstubAllGlobals();
+  });
+
+  it("says the first charge once: in the plan's row when there is a card", () => {
+    state.billing.data = { ...FOUNDING, card_on_file: true };
     render(<BillingPage />);
     expect(
-      screen.queryByRole("button", { name: "Manage in Stripe" }),
-    ).toBeNull();
-    expect(screen.getByText(/Turned on by Frapp/)).toBeInTheDocument();
-    expect(screen.getByText(/nothing to cancel in Stripe/)).toBeInTheDocument();
+      screen.getByText("First charge September 1, 2099 · $39"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("First charge")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Monthly" })).toBeInTheDocument();
+  });
+
+  it("asks a chapter whose first days ran out for a card, and says it is charged today", () => {
+    setStatus("past_due");
+    state.billing.data = { ...FOUNDING, active_through: "2020-08-31" };
+    render(<BillingPage />);
+    expect(screen.getByText(/^Free period ended/)).toBeInTheDocument();
+    expect(screen.getByText("Today · $39")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Add card" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Write actions are blocked until payment clears."),
+    ).toBeInTheDocument();
+  });
+
+  it("comes back from receipts and canceling without waiting on a payment", async () => {
+    setStatus("past_due");
+    state.billing.data = {
+      ...FOUNDING,
+      first_charge_pending: false,
+      stripe_customer_id: "cus_1",
+      card_on_file: true,
+    };
+    state.portal.mockResolvedValue({ url: "https://stripe.test/portal" });
+    vi.stubGlobal("location", {
+      ...window.location,
+      assign: vi.fn(),
+      origin: "https://app.test",
+    });
+    render(<BillingPage />);
+    for (const name of ["Receipts", "Cancel plan"]) {
+      await userEvent.click(screen.getByRole("button", { name }));
+      expect(state.portal).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          return_url: "https://app.test/settings?tab=billing&checkout=changed",
+        }),
+      );
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("says why the way to pay wasn't saved", async () => {
+    state.billing.data = { ...FOUNDING };
+    state.interval.mockRejectedValue(new Error("nope"));
+    render(<BillingPage />);
+    await userEvent.click(screen.getByRole("radio", { name: "Yearly, $390" }));
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: expect.stringMatching(/^Couldn't change how the chapter pays\./),
+      }),
+    );
+  });
+
+  it("opens Stripe on the cancel, and on receipts", async () => {
+    state.portal.mockResolvedValue({ url: "https://stripe.test/p" });
+    vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
+    render(<BillingPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
+    expect(state.portal).toHaveBeenLastCalledWith(
+      expect.objectContaining({ flow: "cancel" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Receipts" }));
+    expect(state.portal.mock.lastCall?.[0]).not.toHaveProperty("flow");
+    vi.unstubAllGlobals();
   });
 
   it("offers a retry on a failed Stripe read only to a billing:view holder", () => {
@@ -268,13 +416,17 @@ describe("Plan and billing", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Plan and billing" }),
     );
-    expect(screen.getByText("Cancel or close")).toBeInTheDocument();
+    expect(
+      screen.getByText(/To close the chapter for good/),
+    ).toBeInTheDocument();
   });
 
   it("has no member invoices row", () => {
     render(<BillingPage />);
     expect(screen.queryByText("Member invoices")).toBeNull();
-    expect(screen.getByText("Cancel or close")).toBeInTheDocument();
+    expect(
+      screen.getByText(/To close the chapter for good/),
+    ).toBeInTheDocument();
   });
 
   // Stripe's return (#860, in the new Settings by #7713): today's wait.
@@ -304,7 +456,7 @@ describe("Plan and billing", () => {
       rerender(<BillingPage />);
       expect(screen.getByText("Payment cleared")).toBeInTheDocument();
       expect(
-        screen.getByRole("button", { name: "Manage in Stripe" }),
+        screen.getByRole("button", { name: "Go yearly" }),
       ).toBeInTheDocument();
     });
 

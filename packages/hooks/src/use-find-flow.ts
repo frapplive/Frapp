@@ -111,28 +111,61 @@ type Place = {
 };
 
 /** The page, and whose it is. `starts` is the search a link opened it with. */
-type Open = { userId: string | null; starts: string; place: Place };
+export type FindPlace = { userId: string | null; starts: string; place: Place };
 
 /**
- * The page as it was left, for someone who comes back from starting a chapter:
- * its screen is taken down while the next one is up. Never stored, and never
- * another account's (`userId`).
+ * Where the page as it was left is kept, for someone who comes back from
+ * starting a chapter: its screen is taken down while the next one is up.
  */
-let left: Open | null = null;
+export type FindMemory = {
+  read: () => FindPlace | null;
+  write: (left: FindPlace | null) => void;
+};
+
+let left: FindPlace | null = null;
+/** Until the app goes. A page that can be reloaded keeps it in its tab. */
+const whileItRuns: FindMemory = {
+  read: () => left,
+  write: (next) => {
+    left = next;
+  },
+};
 
 /** On sign-out: what was searched for was that account's. */
 export function forgetFindFlow(): void {
   left = null;
 }
 
-function openAt(userId: string | null, starts: string): Open {
-  return left && left.userId === userId && left.starts === starts
-    ? left
+/**
+ * The page as this account left it, or as a link asked for it before they had
+ * signed in (`userId` null), or fresh. Never another account's.
+ */
+function openAt(
+  was: FindPlace | null,
+  userId: string | null,
+  starts: string,
+): FindPlace {
+  const asked = was?.userId === null;
+  return was &&
+    (asked || was.userId === userId) &&
+    (was.starts === starts || (asked && !starts)) &&
+    holdsTogether(was.place)
+    ? { userId, starts, place: was.place }
     : {
         userId,
         starts,
         place: { step: "find", query: starts, draft: null, theirs: null },
       };
+}
+
+/** A place kept in a tab may be from an older build of the page. */
+function holdsTogether({ step, query, draft, theirs }: Place): boolean {
+  return (
+    step in BEFORE &&
+    typeof query === "string" &&
+    (draft !== null || !(isTyped(step) || step === "kind")) &&
+    (theirs !== null || step !== "on-frapp")
+  );
 }
 
 /** The search a link opens the page with (`?chapter=`): anyone's words. */
@@ -155,6 +188,7 @@ export function useFindFlow({
   records = true,
   offline,
   starts = "",
+  memory = whileItRuns,
   waits,
   go,
 }: {
@@ -166,6 +200,7 @@ export function useFindFlow({
   offline: boolean;
   /** What a link asked for (`searchToStartWith`). */
   starts?: string;
+  memory?: FindMemory;
   waits: {
     /** How long typing rests before the search goes out. */
     typing: number;
@@ -196,20 +231,26 @@ export function useFindFlow({
   // Allowed to fail, and never waited for: the search and the paste work.
   const invites = known ? (offers.data ?? []) : [];
 
-  const [open, setOpen] = useState(() => openAt(userId, starts));
+  const [open, setOpen] = useState(() => openAt(memory.read(), userId, starts));
   // Someone else signed in: the page is theirs from the start.
-  if (open.userId !== userId) setOpen(openAt(userId, starts));
+  if (open.userId !== userId) setOpen(openAt(memory.read(), userId, starts));
   const { place } = open;
   const move = (next: Partial<Place>) => {
     const to = { userId, starts, place: { ...place, ...next } };
     setOpen(to);
     // Kept as it happens: the next page takes this one down in the same breath.
-    left = to;
+    memory.write(to);
   };
+  // A link's search is still there once they have signed in to make it.
+  useEffect(() => {
+    if (!signedIn && starts && !memory.read()?.userId) {
+      memory.write(openAt(null, null, starts));
+    }
+  }, [signedIn, starts, memory]);
   // Their chapter is made, or was already there: there is nothing to find.
   useEffect(() => {
-    if (member) forgetFindFlow();
-  }, [member]);
+    if (member) memory.write(null);
+  }, [member, memory]);
 
   const step: FindStep = member ? "paste" : place.step;
   const { draft, theirs, query } = place;
@@ -259,21 +300,12 @@ export function useFindFlow({
   const typedIn = isTyped(step) ? (draft?.[FIELD[step]] ?? "") : "";
   const enough = step === "chapter" || typedIn.trim().length >= LEAST_LETTERS;
 
-  const before: Record<FindStep, FindStep | null> = {
-    find: null,
-    "on-frapp": "find",
-    paste: theirs ? "on-frapp" : "find",
-    organization: "find",
-    chapter: "organization",
-    school: "chapter",
-    kind: "school",
-  };
+  const before = step === "paste" && theirs ? "on-frapp" : BEFORE[step];
   const back = () => {
     if (member) return go.home();
-    const to = before[step];
-    if (!to) return;
+    if (!before) return;
     typeLink("");
-    move(to === "find" ? { step: to, theirs: null } : { step: to });
+    move(before === "find" ? { step: before, theirs: null } : { step: before });
   };
 
   return {
@@ -296,7 +328,7 @@ export function useFindFlow({
     house: houseAt(step, { draft, theirs }),
     member,
     /** One step back, or null at the search: there is nothing behind it. */
-    back: member || before[step] ? back : null,
+    back: member || before ? back : null,
 
     query,
     typeQuery: (next: string) =>
@@ -325,8 +357,8 @@ export function useFindFlow({
       move({ step: "organization", draft: addChapterDraft(typed, draft) });
     },
 
-    /** Invites sent to this account's own address, while nothing is typed. */
-    invites: searching ? [] : invites,
+    /** Invites sent to this account's own address. */
+    invites,
     openInvite: (token: string) => {
       funnel.goBy("invite");
       go.toInvite(token);
@@ -338,7 +370,6 @@ export function useFindFlow({
     relay:
       known &&
       !member &&
-      !searching &&
       !offers.isPending &&
       invites.length === 0 &&
       isApplePrivateRelay(email),
@@ -392,6 +423,16 @@ export function useFindFlow({
   };
 }
 
+/** The step behind each; the search has none. */
+const BEFORE: Record<FindStep, FindStep | null> = {
+  find: null,
+  "on-frapp": "find",
+  paste: "find",
+  organization: "find",
+  chapter: "organization",
+  school: "chapter",
+  kind: "school",
+};
 const FIELD: Record<TypedStep, "org" | "chapter" | "school"> = {
   organization: "org",
   chapter: "chapter",

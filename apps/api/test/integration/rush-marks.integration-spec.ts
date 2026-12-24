@@ -11,7 +11,6 @@
 // The app validates these at import. Nothing here reaches Stripe.
 process.env.STRIPE_SECRET_KEY ||= 'sk_test_dummy';
 process.env.STRIPE_WEBHOOK_SECRET ||= 'whsec_test_dummy';
-process.env.STRIPE_PRICE_ID ||= 'price_test_dummy';
 
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
@@ -219,7 +218,6 @@ describeIntegration('Marking prospects against live Postgres', () => {
       bid_status: 'extended',
       bid_extended_at: expect.any(String) as string,
       bid_extended_by: recruiter.id,
-      bid_expires_at: null,
       stage: 'met',
     });
 

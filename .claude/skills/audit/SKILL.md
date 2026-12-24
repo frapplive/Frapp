@@ -85,13 +85,13 @@ warnings don't fail CI, so count them as debt rather than as passing.
 Every table in `supabase/migrations/` must `ENABLE ROW LEVEL SECURITY`. Almost every table then
 has no permissive policies (default deny), because the API reaches data through the
 `service_role` client. The deliberate exceptions are the chat hot path's client-read policies
-(`chat_message_actions`, membership-scoped `chat_messages` reads). [`authorization-model.md`](../../../docs/security/authorization-model.md) § 4 names every table
+(`chat_message_actions`, membership-scoped `chat_messages` reads). `frapp-internal/security/database-rules.mdx` names every table
 that carries a policy and gives the query that lists the API-only rest (it keeps no table list of
 its own); audit a new permissive policy against it.
 
 `npm run check:pglite-migrations` (the CI `pglite-migrations` job) applies every migration to an
 in-process Postgres and fails if any public table lacks RLS, if the policy inventory drifts from
-`authorization-model.md` §4, or if a non-owner probe role can read what it shouldn't. It needs no
+`frapp-internal/security/database-policies.mdx`, or if a non-owner probe role can read what it shouldn't. It needs no
 Docker. What it can't judge is whether a new policy's predicate is right; that is the review.
 
 ### Input validation
@@ -129,7 +129,7 @@ optional peer dependencies can keep a stale hoisted copy alive.
 The CI `dependency-audit` job (`npm run check:npm-audit`) fails on high and critical advisories.
 Fix in range where possible; otherwise add a time-boxed, issue-tracked entry to
 `scripts/npm-audit-allowlist.json` per
-[`security-fixes.md`](../../../docs/security/security-fixes.md) § npm audit sweep + CI gate.
+`frapp-internal/security-fixes/npm-audit-gate.mdx`.
 
 ## API contract
 
@@ -158,7 +158,7 @@ that take a heavy lock on a live table. The rest is review:
 
 - RLS enabled on each new table in the same migration that creates it.
 - No destructive operation without a rollback plan in its opening comment (the
-  [`db-rollback-playbook.md`](../../../docs/ops/db-rollback-playbook.md) decision matrix says which).
+  `frapp-internal/database/when-to-roll-back.mdx` decision matrix says which).
 - Foreign keys have deliberate `ON DELETE` behavior.
 - Indexes on frequently queried columns.
 - An `update_updated_at` trigger on tables with an `updated_at` column.
@@ -212,7 +212,7 @@ also applies, because npm swallows the flag and the script sees no arguments. Ap
 protection is a human step with a person's own admin token; an audit never applies.
 
 It reads `GITHUB_PAT` or an alias
-([`github-branch-protection-runbook.md`](../../../docs/ops/github-branch-protection-runbook.md)).
+(`frapp-internal/releases/branch-protection.mdx`).
 `:verify` exits non-zero and names each divergence from `CI_CHECKS` / `DOCS_CHECKS` /
 `DRIFT_CHECKS` in `scripts/ci/lib/required-checks.mjs`, which is the comparand. The human-readable
 roster is the runbook's § Required Status Checks.

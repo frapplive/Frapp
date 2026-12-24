@@ -482,7 +482,7 @@ function marksText(
  *
  * A question runs the tool loop (`AgentLoopService`, epic #4898), and each
  * rule is here, in the product, not in a prompt
- * (`docs/security/ai-prompt-injection.md` C1 to C8):
+ * (`frapp-internal/security/ai-injection-controls.mdx` C1 to C8):
  *
  * 1. **Only reads the asker may make.** A tool is offered only after its
  *    route's permission and module were checked for the asker, runs with the

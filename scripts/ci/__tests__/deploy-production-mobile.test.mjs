@@ -859,7 +859,7 @@ describe("the eas commands", () => {
     }
   });
 
-  // A non-interactive iOS submit stops without it (mobile.md § 6.6's table),
+  // A non-interactive iOS submit stops without it (frapp-internal/releases/store-build-needs.mdx),
   // after the build has been paid for. eas-production-profile.test.mjs
   // deliberately doesn't require it; this is the job that does. It must be
   // the Apple ID the store README records for the app.

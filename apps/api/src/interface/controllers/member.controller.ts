@@ -390,7 +390,7 @@ export class MemberController {
    * `@CurrentMember()`, which `ChapterGuard` resolves filtered by both `user_id`
    * and `chapter_id`, so there is no id to authorize against and nothing a caller
    * could reach beyond their own membership. Recorded in
-   * `docs/security/authorization-model.md` § Chapter-scoped controllers.
+   * `frapp-internal/security/routes-meetings-members-tasks.mdx`.
    *
    * Whether the member can *act* on the nudge is a separate question the client
    * answers — the nudge renders only behind `chapter-config:manage`, and the

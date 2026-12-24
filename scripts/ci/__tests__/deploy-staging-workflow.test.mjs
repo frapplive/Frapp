@@ -263,7 +263,7 @@ describe("_deploy.yml: the deploy job", () => {
   it("queues rather than cancels, under the environment's migration lock", () => {
     // Cancelling mid-`db push` half-migrates the database; cancelling between
     // the API and the upload splits the hosts across commits. For staging the
-    // group is `db-migrate-staging`, the name docs/ops/database/promotion.md
+    // group is `db-migrate-staging`, the name frapp-internal/database/how-migrations-ship.mdx
     // documents; production's is `db-migrate-production`.
     const concurrency = sharedJob().keys.get("concurrency");
     assert.equal(concurrency.get("group"), "db-migrate-${{ inputs.environment }}");

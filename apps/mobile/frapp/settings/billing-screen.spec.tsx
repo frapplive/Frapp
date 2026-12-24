@@ -1,13 +1,14 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
   status: "active" as string | undefined,
   chapterPending: false,
   chapterError: false,
   billing: {
-    data: { stripe_customer_id: "cus_1" } as
-      { stripe_customer_id?: string | null } | undefined,
+    data: { stripe_customer_id: "cus_1", subscription_id: "sub_1" } as
+      ({ stripe_customer_id?: string | null } & PlanTerms) | undefined,
     isPending: false,
     isSuccess: true,
     isError: false,
@@ -61,6 +62,7 @@ vi.mock("@repo/hooks/use-billing", () => ({
     }),
   useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
+  useSetBillingInterval: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -98,7 +100,7 @@ describe("the phone's Plan and billing", () => {
     state.chapterPending = false;
     state.chapterError = false;
     state.billing = {
-      data: { stripe_customer_id: "cus_1" },
+      data: { stripe_customer_id: "cus_1", subscription_id: "sub_1" },
       isPending: false,
       isSuccess: true,
       isError: false,
@@ -143,12 +145,49 @@ describe("the phone's Plan and billing", () => {
   it("shows the plan and its status, and that plan changes are on the web", async () => {
     await draw();
     const text = said();
-    expect(text).toContain("Pro");
+    expect(text).toContain("Frapp");
+    // The phone names no plan: Apple was told so in review.
+    expect(text).not.toContain("Pro");
     expect(text).toContain("Active");
     expect(text).toContain("Plan changes are made on the web dashboard.");
     // A footnote, not a row that looks pressable and opens nothing (#7900).
     expect(text).not.toContain("Manage on the web");
     expect(state.reads).toBeGreaterThan(0);
+  });
+
+  it("shows a founding chapter its number and last free day, and no price", async () => {
+    state.billing = {
+      ...state.billing,
+      data: {
+        stripe_customer_id: null,
+        subscription_id: null,
+        billing_start: "founding",
+        founding_number: 7,
+        active_through: "2099-08-31",
+        first_charge_pending: true,
+        next_charge_on: "2099-09-01",
+      },
+    };
+    await draw();
+    expect(said()).toContain("Founding chapter, 7 of 25");
+    expect(said()).toContain("Free until August 31, 2099");
+    expect(said()).not.toContain("$");
+  });
+
+  it("shows a paying chapter when it renews, with no plan name or price", async () => {
+    state.billing = {
+      ...state.billing,
+      data: {
+        stripe_customer_id: "cus_1",
+        subscription_id: "sub_1",
+        billing_interval: "month",
+        card_on_file: true,
+        next_charge_on: "2099-11-01",
+      },
+    };
+    await draw();
+    expect(said()).toContain("Renews November 1, 2099");
+    expect(said()).not.toMatch(/\$|Pro|month/);
   });
 
   it("has no pay, upgrade, checkout or portal control, for any status", async () => {

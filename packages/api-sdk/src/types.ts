@@ -3755,6 +3755,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/interval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Pay monthly or yearly, before the first charge */
+        patch: operations["BillingController_setInterval_v1"];
+        trace?: never;
+    };
     "/v1/webhooks/stripe": {
         parameters: {
             query?: never;
@@ -7717,8 +7734,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get what waits on the caller in chat
-         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you on Channels). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.
+         * Get what waits on the caller in chat, and on their chapter’s officers
+         * @description The chat half of Needs you on Channels (`spec/behavior/activity.md` § Needs you). `asks`: open polls, sign-up sheets, headcounts and forms from others, in channels the caller can read, that they haven’t answered; soonest to close first, those with no closing time last, at most 25. A card with no closing time is left out once it is 14 days old, and one the caller hid (`PUT /v1/activity/snoozes`) while that lasts. Polls are left out while the chapter has Polls off. `council_invites`: councils that invited this chapter, for a caller who can answer (`chapter-config:manage`). `reminders`: the caller’s own message reminders, due ones newest first, then waiting ones soonest first. `bid_vote`: the running vote on bids (`spec/behavior/rush.md` § Voting on bids) while names in it wait on the caller. The caller’s tasks are not here; `GET /v1/tasks` serves them.
          */
         get: operations["ActivityController_getNeedsYou_v1"];
         put?: never;
@@ -10103,6 +10120,11 @@ export interface components {
             org_archetype?: string;
             /** @description chapter_directory row id when the chapter was matched */
             directory_id?: string;
+            /**
+             * Format: uuid
+             * @description The chapter's school (`GET /v1/schools`), for a chapter added by hand. Linked and confirmed as the founder. Ignored with `directory_id`, whose row names its own school.
+             */
+            school_id?: string;
             branding?: components["schemas"]["BrandingDto"];
             /** @description The admin accepted the Terms of Service and Privacy Policy, for the chapter and for themselves. Must be true (spec/behavior/legal.md). The acceptance timestamp and policy version are recorded server-side from the session — never from this payload. */
             accept_terms_privacy: boolean;
@@ -14054,6 +14076,43 @@ export interface components {
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the ledger row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — keep a recorded row and warn, without implying the adjustment failed. Absent means the server reported no outcome (a dashboard adjustment, or a replay of a row with no stored origin channel). A replay whose origin is stored reports this field like a first attempt. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
             card_posted?: boolean;
         };
+        ChapterBillingStatusDto: {
+            /** @enum {string} */
+            subscription_status: "incomplete" | "active" | "past_due" | "canceled";
+            stripe_customer_id: string | null;
+            subscription_id: string | null;
+            /**
+             * @description The terms the chapter started on: one of the first chapters, a later one, or never charged.
+             * @enum {string|null}
+             */
+            billing_start: "founding" | "new" | "on_us" | null;
+            /** @description Which founding chapter this is, 1 to 25. Null on every other chapter. */
+            founding_number: number | null;
+            /**
+             * Format: date
+             * @description The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.
+             */
+            active_through: string | null;
+            /**
+             * @description How often the chapter pays, or will. Null until it has a subscription.
+             * @enum {string|null}
+             */
+            billing_interval: "month" | "year" | null;
+            /** @description Whether Stripe has a card to charge. */
+            card_on_file: boolean;
+            /** @description Whether the chapter is still on the days it started with, or paused at their end with no card. */
+            first_charge_pending: boolean;
+            /**
+             * Format: date
+             * @description The day of the next charge (US Eastern). Null with no plan, or one that was canceled.
+             */
+            next_charge_on: string | null;
+            /**
+             * Format: date
+             * @description The last day of a plan that was canceled (US Eastern). Null while it renews.
+             */
+            ends_on: string | null;
+        };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */
             customer_email: string;
@@ -14061,10 +14120,30 @@ export interface components {
             success_url: string;
             /** @description URL to redirect on canceled payment */
             cancel_url: string;
+            /**
+             * @description Pay monthly or for the year.
+             * @default month
+             * @enum {string}
+             */
+            interval: "month" | "year";
         };
         CreatePortalDto: {
             /** @description URL to redirect when leaving the portal */
             return_url: string;
+            /**
+             * @description Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.
+             * @enum {string}
+             */
+            flow?: "update_card" | "go_yearly" | "cancel";
+            /** @description Where Stripe sends receipts, kept only if it has no address. */
+            customer_email?: string;
+        };
+        SetBillingIntervalDto: {
+            /**
+             * @description Pay monthly or for the year.
+             * @enum {string}
+             */
+            interval: "month" | "year";
         };
         TransitionInvoiceStatusDto: {
             /**
@@ -18673,6 +18752,18 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        NeedsYouCouncilInviteDto: {
+            /**
+             * Format: uuid
+             * @description The link `PATCH /v1/chapter/affiliations/councils/{linkId}` answers.
+             */
+            link_id: string;
+            council_name: string;
+            /** @description Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form. */
+            recruits: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
         NeedsYouBidVoteDto: {
             /** Format: uuid */
             vote_id: string;
@@ -18689,6 +18780,8 @@ export interface components {
         NeedsYouDto: {
             /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
             asks: components["schemas"]["NeedsYouAskDto"][];
+            /** @description Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval. */
+            council_invites: components["schemas"]["NeedsYouCouncilInviteDto"][];
             /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
             reminders: components["schemas"]["ActivityReminderDto"][];
             /** @description The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read. */
@@ -29026,7 +29119,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -29087,6 +29182,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_setInterval_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBillingIntervalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
             };
             /** @description Error */
             default: {

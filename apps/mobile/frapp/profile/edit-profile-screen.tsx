@@ -1,33 +1,15 @@
-import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useCurrentUser, useUpdateUser } from "@repo/hooks";
-import { canTryAgain, failureLine } from "@repo/hooks/error-copy";
-import {
-  readKeptDraft,
-  useKeptDraftKeys,
-  useKeptFormDraft,
-} from "@repo/hooks/kept-drafts";
+import { useCurrentUser } from "@repo/hooks";
+import { canTryAgain } from "@repo/hooks/error-copy";
 import {
   BIRTHDAY_MONTH_OPTIONS,
   OWN_PROFILE_WORDS as WORDS,
   ownProfileOf,
-  showsCityAndCompany,
-  unsavedChangesLine,
   type OwnProfile,
 } from "@repo/hooks/own-profile";
-import {
-  applyEdit,
-  draftFromProfile,
-  hasChanges,
-  profilePatch,
-  rebaseEdits,
-  tidiedPhone,
-  typedPhone,
-  type ProfileDraft,
-  type ProfileDraftField,
-  type ProfileEdits,
-} from "@repo/hooks/profile-draft";
+import type { ProfileDraftField } from "@repo/hooks/profile-draft";
+import { useOwnProfileForm } from "@repo/hooks/use-own-profile-form";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   MAJOR_MAX_LENGTH,
@@ -52,16 +34,12 @@ import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 /** The name its error toast goes by: a new save takes the last one down. */
 const SAVE_FAILED = "edit-profile-screen: not saved";
 
-/** The kept draft's form name: web's `edit-profile.tsx` keeps it under the same. */
-const FORM = "own-profile";
-
-type Kept = { base: ProfileDraft; edits: ProfileEdits };
-
 /**
  * Edit profile on the phone (R9bPhones, "Editing" and "Closing with changes
  * not saved"): web's `frapp/profile/edit-profile.tsx` as a pushed screen,
  * with the close and Save in the header and the same fields in the same
- * order. One rule decides what Save sends (`profilePatch`).
+ * order. What is typed, what Save sends and refuses, and the kept draft are
+ * `useOwnProfileForm`'s, shared with web.
  *
  * The X with a change asks "Discard your changes?" and names what changed.
  * The swipe back and Android's back keep the draft without asking (the
@@ -92,96 +70,44 @@ function EditProfileForm({
   focus: string | null;
 }) {
   const router = useRouter();
-  const save = useUpdateUser();
-  const keys = useKeptDraftKeys();
-  const base = draftFromProfile(profile);
-  const [opening] = useState(() => readKeptDraft<Kept>(keys.draft(FORM)));
-  const [edits, setEdits] = useState<ProfileEdits | null>(() =>
-    opening ? rebaseEdits(opening.edits, opening.base, base) : null,
-  );
-  const lastBase = useRef(base);
-  const baseKey = JSON.stringify(base);
-  useEffect(() => {
-    const previous = lastBase.current;
-    lastBase.current = base;
-    setEdits((current) => rebaseEdits(current, previous, base));
-    // `baseKey` stands for `base`, which is rebuilt every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baseKey]);
-
-  const draft: ProfileDraft = { ...base, ...edits };
-  const kept = useKeptFormDraft<Kept>(
-    FORM,
-    true,
-    { base, edits: edits ?? {} },
-    {
-      signature: JSON.stringify(edits ?? {}),
-      restoredAtMount: opening !== undefined,
-    },
-  );
-  const [tried, setTried] = useState(false);
-  const result = profilePatch(base, draft);
-  const line = unsavedChangesLine(base, draft) ?? undefined;
-  const guard = useUnsavedGuard({ changed: line !== undefined, line });
-
-  const set = (field: ProfileDraftField, value: string) =>
-    setEdits((current) => applyEdit(current, base, field, value));
-  const problemOn = (field: ProfileDraftField) =>
-    tried && !result.ok && result.field === field ? result.message : null;
+  const form = useOwnProfileForm(profile, { toast });
+  const { draft, set, problemOn, unsaved } = form;
+  const guard = useUnsavedGuard({
+    changed: unsaved !== undefined,
+    line: unsaved,
+  });
   const leave = () => {
     if (router.canGoBack()) router.back();
   };
 
   const close = () =>
     guard.attempt(() => {
-      kept.discard();
+      form.abandon();
       leave();
     });
 
-  const submit = () => {
-    setTried(true);
-    if (!result.ok) return;
-    if (!hasChanges(result.patch)) {
-      kept.drop();
-      leave();
-      return;
-    }
-    const { patch } = result;
-    const send = () => {
-      clearFailure(SAVE_FAILED);
-      kept.hold();
-      save.mutateAsync(patch).then(
-        () => {
-          kept.drop();
-          toast({ line: WORDS.saved });
-        },
-        (error: unknown) => {
-          kept.release();
-          errorToast({
-            line: failureLine(error, WORDS.saveFailed),
-            track: SAVE_FAILED,
-            retry: canTryAgain(error) ? send : undefined,
+  const submit = () =>
+    form.submit({
+      unchanged: leave,
+      send: (patch) => {
+        const send = () => {
+          clearFailure(SAVE_FAILED);
+          form.save(patch, {
+            failed: (error, line) =>
+              errorToast({
+                line,
+                track: SAVE_FAILED,
+                retry: canTryAgain(error) ? send : undefined,
+              }),
           });
-        },
-      );
-    };
-    send();
-    // Back at once: a failure keeps the draft for when it opens again.
-    leave();
-  };
+        };
+        send();
+        // Back at once: a failure keeps the draft for when it opens again.
+        leave();
+      },
+    });
 
   const focusOn = (field: ProfileDraftField) => focus === field;
-  // City and Company follow the saved values and the year saved or typed, so
-  // clearing one doesn't take its field away mid-edit (web's rule too).
-  const afterGraduation = showsCityAndCompany(profile, draft.graduationYear);
-  // "No birthday" clears month, day and year together.
-  const setMonth = (month: string) => {
-    set("birthdayMonth", month);
-    if (month === "") {
-      set("birthdayDay", "");
-      set("birthdayYear", "");
-    }
-  };
 
   return (
     <Screen
@@ -194,7 +120,7 @@ function EditProfileForm({
             <Button
               variant="main"
               label={WORDS.save}
-              pending={save.isPending}
+              pending={form.saving}
               onPress={submit}
             />
           }
@@ -202,14 +128,7 @@ function EditProfileForm({
       }
     >
       <View style={styles.fields}>
-        {kept.restored ? (
-          <DraftRestored
-            onDiscard={() => {
-              kept.discard();
-              setEdits(null);
-            }}
-          />
-        ) : null}
+        {form.restored ? <DraftRestored onDiscard={form.startOver} /> : null}
 
         {profile.nameLocked ? (
           // A name the chapter set is a fact, not a field (#7898 row 11):
@@ -249,13 +168,8 @@ function EditProfileForm({
             autoComplete="tel"
             placeholder={PROFILE_FIELD_COPY.phone.placeholder}
             autoFocus={focusOn("phone")}
-            onChangeText={(value) =>
-              set("phone", typedPhone(value, draft.phone))
-            }
-            onBlur={() => {
-              const tidy = tidiedPhone(draft.phone);
-              if (tidy !== null) set("phone", tidy);
-            }}
+            onChangeText={form.typePhone}
+            onBlur={form.tidyPhone}
           />
         </Field>
 
@@ -283,21 +197,14 @@ function EditProfileForm({
             </Field>
           </View>
           <View style={styles.birthday}>
-            <Field
-              label={WORDS.birthday}
-              error={
-                problemOn("birthdayMonth") ??
-                problemOn("birthdayDay") ??
-                problemOn("birthdayYear")
-              }
-            >
+            <Field label={WORDS.birthday} error={form.birthdayProblem}>
               <View style={styles.birthdayParts}>
                 <Picker
                   label={WORDS.birthdayMonth}
                   placeholder={WORDS.birthdayMonth}
                   value={draft.birthdayMonth || null}
                   options={BIRTHDAY_MONTH_OPTIONS}
-                  onChange={setMonth}
+                  onChange={form.setMonth}
                 />
                 <View style={styles.part}>
                   <TextField
@@ -351,7 +258,7 @@ function EditProfileForm({
           />
         </Field>
 
-        {afterGraduation ? (
+        {form.afterGraduation ? (
           <>
             <Field label={WORDS.city} error={problemOn("city")}>
               <TextField

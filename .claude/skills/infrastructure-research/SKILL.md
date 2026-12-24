@@ -98,7 +98,7 @@ Its coverage has limits, so a green `:verify` doesn't mean every live field matc
 - It doesn't check rulesets or environments.
 
 Applying protection is a human step. Runbook and current state:
-[`github-branch-protection-runbook.md`](../../../docs/ops/github-branch-protection-runbook.md).
+`frapp-internal/releases/branch-protection.mdx`.
 
 ## Supabase: Schema and project status
 
@@ -132,7 +132,7 @@ has no Google connector or key, so it can't read revisions or logs itself:
   traffic move.
 - **Logs and revisions** are read by Paul, in the console (**Cloud Run → frapp-api**, or
   **Logging → Logs Explorer**) or Cloud Shell (`gcloud logging read …`). Give him the exact query;
-  [`cloud-run.md` § Observability](../../../docs/ops/deployment/cloud-run.md#observability) has the
+  `frapp-internal/services/api-logs.mdx` has the
   log names and fields.
 
 Until 2026-11-17 the API ran on Render. Frapp has nothing there now, even if a Render connector is
@@ -285,11 +285,10 @@ config to find) is under ["GitHub Actions is not a sync"](../../../docs/internal
      MCP `list_migrations` on the project `list_projects` names as production.
   2. Compare against `supabase/migrations/` on `main`. There's no `production` branch: production
      deploys a named commit on `main` via `.github/workflows/deploy-production.yml`. Gates:
-     [`ci-cd.md` § How Deployments Are Gated](../../../docs/ops/deployment/ci-cd.md#how-deployments-are-gated).
+     `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated.
   3. Steps 1-2 are the answer.
-     A migration's opening comment (or its ledger page in
-     [`docs/ops/database/migrations/`](../../../docs/ops/database/migrations/README.md) from 2026-11-12
-     to 2026-12-18, or [`promotion-log.md`](../../../docs/ops/database/promotion-log.md) before) is not
+     A migration's opening comment (or, before 2026-12-18, its record under
+     `frapp-internal/database-changes/index.mdx`) is not
      a status record: it lands with its PR, before any promotion. Read it only for that migration's
      promoter notes and post-apply checks.
 - **Are secrets in sync?**

@@ -44,7 +44,7 @@
  * The presets and the checks each file must pass live in
  * `store-screenshots.mjs`; any failed check deletes the folders, like the Ask
  * refusal. Procedure and the sizes' provenance:
- * `docs/ops/deployment/mobile.md` § 6.4 and § 6.5.
+ * `frapp-internal/releases/store-screenshots.mdx` § 6.4 and § 6.5.
  *
  * Env: MOBILE_URL (default http://localhost:3002), OUT_ROOT, CHROMIUM_PATH,
  *      DEMO_EMAIL, DEMO_PASSWORD, EVENT_ID, STORE=1, STORE_TZ

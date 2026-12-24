@@ -187,7 +187,7 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   leaveSchool: "Unlink school",
   councils: "Councils",
   councilsHint:
-    "A council sees nothing of your chapter until you're a member, and never reads your chapter's data.",
+    "A council sees nothing of your chapter until you join. One that runs recruitment then sees who fills out your interest form, how many bids you give and who joins. It never sees your chat, notes or votes.",
   noCouncils: "No council at your school is on Frapp yet.",
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
@@ -206,4 +206,26 @@ export const CHAPTER_AFFILIATIONS_COPY = {
     `This also ends your chapter's council memberships at ${school}.`,
   leaveTitle: (council: string) => `Leave ${council}?`,
   leaveBody: "Your chapter stops being a member. You can ask to join again.",
+} as const;
+
+/**
+ * A council's invite in the chapter's Needs you, and the question it opens
+ * (#8875). `sees` is what the officer agrees to, so it names only what a
+ * council reads of a member chapter; a council that doesn't recruit reads no
+ * more than the membership.
+ */
+export const COUNCIL_INVITE_WORDS = {
+  row: "Council invite",
+  /** Web's one-line row, where another row says its day. */
+  tag: "Invite",
+  title: (council: string) => `Join ${council}?`,
+  sees: (recruits: boolean) =>
+    recruits
+      ? "The council sees everyone on your interest form, past sign-ups included, how many bids you give and who joins. It can share that with your school. It never sees your chat, notes or votes."
+      : "The council sees that your chapter is a member. It never sees your chat, notes or votes.",
+  later: "Not now",
+  join: "Join",
+  decline: "Decline",
+  joined: (chapter: string, council: string) => `${chapter} joined ${council}`,
+  declined: "Invite declined",
 } as const;

@@ -45,10 +45,9 @@ test("versions handed out this sweep never make an in-order PR move", () => {
 const blob = (sha, mode = "100644") => ({ sha, mode });
 const renames = [{ from: "20261112150000_a.sql", to: "20261112160001_a.sql" }];
 
-test("moves the migration and its page, rewrites references, and keeps file modes", () => {
+test("moves the migration, rewrites references, and keeps file modes", () => {
   const tree = new Map([
     ["supabase/migrations/20261112150000_a.sql", blob("s1")],
-    ["docs/ops/database/migrations/20261112150000_a.md", blob("s2")],
     ["scripts/seed.sh", blob("s3", "100755")],
     ["logo.png", blob("s4")],
   ]);
@@ -66,9 +65,6 @@ test("moves the migration and its page, rewrites references, and keeps file mode
       { path: "supabase/migrations/20261112150000_a.sql", mode: "100644", type: "blob", sha: null },
       { path: "supabase/migrations/20261112160001_a.sql", mode: "100644", type: "blob", sha: "s1" },
       { path: "scripts/seed.sh", mode: "100755", type: "blob", content: "psql -f 20261112160001_a.sql\n" },
-      // The page was not among the changed files, and still moves.
-      { path: "docs/ops/database/migrations/20261112150000_a.md", mode: "100644", type: "blob", sha: null },
-      { path: "docs/ops/database/migrations/20261112160001_a.md", mode: "100644", type: "blob", sha: "s2" },
     ],
   );
 });
