@@ -14,10 +14,10 @@ describe("the web app's robots.txt", () => {
     });
   });
 
-  it("turns every other crawler away from all but the app-link files", () => {
+  it("turns every other crawler away from all but the app-link files and the invite preview", () => {
     expect(robots().rules).toContainEqual({
       userAgent: "*",
-      allow: "/.well-known/",
+      allow: ["/.well-known/", "/join"],
       disallow: "/",
     });
   });

@@ -95,7 +95,7 @@ The marketing site is listed in search since 2026-12-14 (Paul's decision on [#79
 - **Structured data.** The home page carries one JSON-LD graph: `SoftwareApplication`, `Organization` and `WebSite`.
 - **The help pages' own sitemap.** robots.txt also advertises `https://www.frapp.live/help/sitemap.xml`, which Mintlify serves.
 - **Dates.** The sitemap dates a page only where the site knows when it changed: What's new, from its newest entry.
-- **The web app, while hidden,** lets Googlebot and Bingbot open every page and turns other crawlers away ([`robots.ts`](../../../apps/web/app/robots.ts)). A search engine reads `noindex` only on a page it may open.
+- **The web app, while hidden,** lets Googlebot and Bingbot open every page and turns other crawlers away from all but the app-link files and the invite page, whose preview a chat app draws ([`robots.ts`](../../../apps/web/app/robots.ts)). A search engine reads `noindex` only on a page it may open.
 
 ## OG image (gotcha)
 

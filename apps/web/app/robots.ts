@@ -18,8 +18,10 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       { userAgent: ["Googlebot", "Bingbot"], allow: "/" },
       // Except the app-link files (#4002, `lib/app-links.ts`), which Apple and
-      // Google fetch to let an invite link open the app.
-      { userAgent: "*", allow: "/.well-known/", disallow: "/" },
+      // Google fetch to let an invite link open the app, and the invite page
+      // with its picture (`/join`, `/join-card`), which a chat app fetches to
+      // draw a shared link's preview (#6562).
+      { userAgent: "*", allow: ["/.well-known/", "/join"], disallow: "/" },
     ],
   };
 }
