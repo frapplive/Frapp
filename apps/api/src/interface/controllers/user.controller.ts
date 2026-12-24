@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import { UserService } from '../../application/services/user.service';
 import { ContactEmailService } from '../../application/services/contact-email.service';
+import { AlumniEmailService } from '../../application/services/alumni-email.service';
 import { AccountDeletionService } from '../../application/services/account-deletion.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { LegalAcceptanceService } from '../../application/services/legal-acceptance.service';
@@ -46,6 +47,7 @@ import {
   AcceptLegalTermsDto,
   WhatsNewSeenDto,
   RecordWhatsNewSeenDto,
+  AlumniEmailDto,
   ContactEmailsDto,
   ConfirmContactEmailDto,
   PickContactEmailDto,
@@ -69,6 +71,7 @@ export class UserController {
     private readonly rbacService: RbacService,
     private readonly legalAcceptance: LegalAcceptanceService,
     private readonly contactEmail: ContactEmailService,
+    private readonly alumniEmail: AlumniEmailService,
   ) {}
 
   @Get('me')
@@ -240,6 +243,55 @@ export class UserController {
     @Body() dto: PickContactEmailDto,
   ): Promise<ContactEmailsDto> {
     return this.contactEmail.remove(userId, dto.email);
+  }
+
+  // The three `alumni-email` routes serve the apps built before contact emails
+  // replaced them, and go once stable has moved past those (#8949).
+  @Post('me/alumni-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    deprecated: true,
+    summary: 'Send a code to an email for after graduation',
+    description:
+      "Use `POST /v1/users/me/contact-emails`. Refusals are that route's, with `alumni_email.` codes.",
+  })
+  @ApiOkResponse({ type: SentContactEmailCodeDto })
+  sendAlumniEmailCode(
+    @CurrentUser('id') userId: string,
+    @Body() dto: SendContactEmailCodeDto,
+    @Req() request: RequestContext,
+  ): Promise<SentContactEmailCodeDto> {
+    return this.alumniEmail.sendCode(userId, dto.email, clientAddress(request));
+  }
+
+  @Post('me/alumni-email/confirm')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    deprecated: true,
+    summary: 'Confirm an email for after graduation with its code',
+    description:
+      "Use `POST /v1/users/me/contact-emails/confirm`. An alumnus's becomes their preferred contact email; anyone else's is shown to nobody.",
+  })
+  @ApiOkResponse({ type: AlumniEmailDto })
+  confirmAlumniEmail(
+    @CurrentUser('id') userId: string,
+    @Body() dto: ConfirmContactEmailDto,
+  ): Promise<AlumniEmailDto> {
+    return this.alumniEmail.confirmCode(userId, dto.code);
+  }
+
+  @Delete('me/alumni-email')
+  @ApiOperation({
+    deprecated: true,
+    summary: 'Remove the email for after graduation',
+    description: 'Use `POST /v1/users/me/contact-emails/remove`.',
+  })
+  @ApiOkResponse({ type: AlumniEmailDto })
+  async removeAlumniEmail(
+    @CurrentUser('id') userId: string,
+  ): Promise<AlumniEmailDto> {
+    await this.alumniEmail.remove(userId);
+    return { alumni_email: null };
   }
 
   @Delete('me')

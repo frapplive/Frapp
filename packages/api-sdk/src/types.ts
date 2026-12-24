@@ -208,6 +208,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/alumni-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to an email for after graduation
+         * @deprecated
+         * @description Use `POST /v1/users/me/contact-emails`. Refusals are that route's, with `alumni_email.` codes.
+         */
+        post: operations["UserController_sendAlumniEmailCode_v1"];
+        /**
+         * Remove the email for after graduation
+         * @deprecated
+         * @description Use `POST /v1/users/me/contact-emails/remove`.
+         */
+        delete: operations["UserController_removeAlumniEmail_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/alumni-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an email for after graduation with its code
+         * @deprecated
+         * @description Use `POST /v1/users/me/contact-emails/confirm`. An alumnus's becomes their preferred contact email; anyone else's is shown to nobody.
+         */
+        post: operations["UserController_confirmAlumniEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/avatar-url": {
         parameters: {
             query?: never;
@@ -10494,6 +10541,9 @@ export interface components {
         PickContactEmailDto: {
             /** @example jordan@example.com */
             email: string;
+        };
+        AlumniEmailDto: {
+            alumni_email: string | null;
         };
         RequestAvatarUploadUrlDto: {
             /** @description Original filename for the avatar image */
@@ -22426,6 +22476,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContactEmailsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_sendAlumniEmailCode_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendContactEmailCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentContactEmailCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_removeAlumniEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlumniEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_confirmAlumniEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmContactEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlumniEmailDto"];
                 };
             };
             /** @description Error */

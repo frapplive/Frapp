@@ -45,10 +45,10 @@ export class SupabaseContactEmailRepository implements IContactEmailRepository {
 
   async findLatestCode(
     userId: string,
-  ): Promise<Pick<ContactEmailCode, 'id' | 'code_salt'> | null> {
+  ): Promise<Pick<ContactEmailCode, 'id' | 'email' | 'code_salt'> | null> {
     const { data, error } = await this.supabase
       .from('contact_email_codes')
-      .select('id, code_salt')
+      .select('id, email, code_salt')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(1)
