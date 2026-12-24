@@ -29,7 +29,9 @@ vi.mock("./use-members", () => ({
 
 import { useSendMeetingTranscript } from "./meeting-transcript";
 import { useMinutesStartCard } from "./minutes-not-yet";
-import { mergeNotes, NOTES_SAVE_AFTER_MS } from "./notes-autosave";
+import { mergeNotes } from "./merge-notes";
+import { NOTES_SAVE_AFTER_MS } from "./notes-autosave";
+import { useSaveMeetingNotes } from "./use-meetings";
 
 /**
  * The start card and the head's Start minutes menu write one member's notes
@@ -111,6 +113,133 @@ describe("the start card, when its notes are written somewhere else", () => {
     type(page, "Dues talk, then crews");
     await settle(NOTES_SAVE_AFTER_MS + 10);
     expect(server.puts).toEqual(["Dues talk, then crews"]);
+  });
+
+  describe("saved on the member's other device since (#8747)", () => {
+    it("puts both texts together, on the server and in the box", async () => {
+      const page = await mount();
+      server.saveElsewhere("Dues talk\n7:02 PM Vote on dues");
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      const both = "Dues talk, crews\n7:02 PM Vote on dues";
+      expect(server.notes).toBe(both);
+      expect(page.result.current.card.notes).toBe(both);
+      expect(page.result.current.card.unsaved).toBe(false);
+      expect(page.result.current.card.saveStatus).toBe("saved");
+      // The box holding what was saved is not a reason to save again.
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.puts).toEqual([both]);
+      type(page, `${both}!`);
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe(`${both}!`);
+    });
+
+    it("sends both when the member leaves before the save", async () => {
+      const page = await mount();
+      server.saveElsewhere("Dues talk\n7:02 PM Vote on dues");
+      type(page, "Dues talk, crews");
+      page.unmount();
+      await settle(10);
+      expect(server.notes).toBe("Dues talk, crews\n7:02 PM Vote on dues");
+    });
+
+    it("writes nothing twice when a save landed and its answer was lost", async () => {
+      const page = await mount();
+      server.loseAnswer = true;
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(page.result.current.card.saveStatus).toBe("failed");
+      type(page, "Dues talk, crews, vote");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe("Dues talk, crews, vote");
+      expect(page.result.current.card.notes).toBe("Dues talk, crews, vote");
+      expect(page.result.current.card.saveStatus).toBe("saved");
+    });
+
+    it("adds nothing twice when more was put under a save whose answer was lost", async () => {
+      const page = await mount();
+      server.loseAnswer = true;
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      server.saveElsewhere("Dues talk, crews\n7:02 PM Vote");
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe("Dues talk, crews\n7:02 PM Vote");
+    });
+
+    it("keeps the other device's lines in a save that waited behind the one that met them", async () => {
+      const page = await mount();
+      server.saveElsewhere("Dues talk\n7:02 PM Vote on dues");
+      slowly(500);
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      // The first save is still being put together with the other device's.
+      type(page, "Dues talk, crews, more");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      page.unmount();
+      await settle(10_000);
+      const both = "Dues talk, crews, more\n7:02 PM Vote on dues";
+      expect(server.notes).toBe(both);
+      expect(server.puts).toEqual(["Dues talk, crews\n7:02 PM Vote on dues", both]);
+    });
+
+    it("keeps both of this device's saves when the second was written before the first landed", async () => {
+      const { result } = renderHook(() => useSaveMeetingNotes(), { wrapper });
+      await act(async () => {
+        // The card's box on leaving, then a note added to the recorder.
+        const saves = ["Dues talk, crews", "Dues talk\n7:02 PM Vote"].map(
+          (notes) =>
+            result.current.mutateAsync({ id: "m1", notes, builtOn: ["Dues talk"] }),
+        );
+        await vi.advanceTimersByTimeAsync(10);
+        await Promise.all(saves);
+      });
+      expect(server.notes).toBe("Dues talk, crews\n7:02 PM Vote");
+    });
+
+    it("adds each of the other device's lines once when it saves twice meanwhile", async () => {
+      const page = await mount();
+      server.saveElsewhere("Dues talk\nA");
+      const { GET } = server;
+      let reads = 0;
+      vi.spyOn(server, "GET").mockImplementation(async (path) => {
+        const answer = await GET(path);
+        reads += path.endsWith("/notes") ? 1 : 0;
+        if (reads === 1) server.saveElsewhere("Dues talk\nA\nB");
+        return answer;
+      });
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe("Dues talk, crews\nA\nB");
+    });
+
+    it("never writes over them from a box the notes read didn't fill", async () => {
+      // The draft read answers with the officer's own notes; the notes read fails.
+      server.notesFail = true;
+      const page = await mount();
+      server.saveElsewhere("Dues talk\n7:02 PM Vote on dues");
+      type(page, "Dues talk, crews");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.puts).toEqual([]);
+      expect(page.result.current.card.saveStatus).toBe("failed");
+      server.notesFail = false;
+      type(page, "Dues talk, crews, more");
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.notes).toBe(
+        "Dues talk, crews, more\n7:02 PM Vote on dues",
+      );
+    });
+
+    it("keeps the box and says so when the two are too long together", async () => {
+      const page = await mount();
+      server.saveElsewhere(`Dues talk\n${"b".repeat(MEETING_NOTES_MAX_LENGTH - 20)}`);
+      type(page, `Dues talk, ${"a".repeat(40)}`);
+      await settle(NOTES_SAVE_AFTER_MS + 10);
+      expect(server.puts).toEqual([]);
+      expect(page.result.current.card.saveStatus).toBe("failed");
+      expect(page.result.current.card.notes).toContain("a".repeat(40));
+      expect(page.result.current.card.notes).toContain("bbbb");
+    });
   });
 
   it("keeps a transcript the head menu sent when the member types after it", async () => {
@@ -305,6 +434,12 @@ describe("mergeNotes", () => {
   it("keeps both whole when the other text was built on neither", () => {
     expect(mergeNotes("Dues talks", "Dues vote", ["Dues talk", "Dues"])).toBe(
       "Dues talks\n\nDues vote",
+    );
+  });
+
+  it("puts what only the box added under the other text", () => {
+    expect(mergeNotes("Dues\n7:02 PM Vote", "Dues, crews", ["Dues"])).toBe(
+      "Dues, crews\n7:02 PM Vote",
     );
   });
 

@@ -85,12 +85,13 @@ export type ComposerSendStep =
 const hold = (line: string): ComposerSendStep => ({ kind: "hold", line });
 
 /**
- * What a composer's words go out as: trimmed, and where the box reads
- * commands, `/title Rush week` as the message `# Rush week` (#6415).
+ * What a composer's words go out as: trimmed, and `/title Rush week` as the
+ * message `# Rush week` (#6415), on the phone too, which reads no other
+ * command (#8850).
  */
-export function composerWords(text: string, commands: boolean): string {
+export function composerWords(text: string): string {
   const shown = text.trim();
-  return commands ? (titleCommandText(shown) ?? shown) : shown;
+  return titleCommandText(shown) ?? shown;
 }
 
 /**
@@ -163,17 +164,19 @@ export function composerSendStep(input: ComposerSendInput): ComposerSendStep {
       "note",
     );
     if (refusal) return hold(refusal);
-    const words = composerWords(text, commands !== null);
+    const words = composerWords(text);
     const body = input.bodyFor(words);
     return tooLong(body) ?? { kind: "post", words, body };
   }
 
   // The words go as a note with what waits: never a command or a question.
   const noting = target?.kind === "forward" || target?.kind === "card";
-  // A lone `/` is no message, and a bare `/title` has nothing to title.
-  const bare = commands && !noting ? slashBareStep(shown) : null;
+  // A bare `/title` has nothing to title, and where the box reads commands a
+  // lone `/` is no message.
+  const bare = noting ? null : slashBareStep(shown);
   if (bare?.kind === "held") return hold(bare.line);
-  if (bare?.kind === "drop" && input.files === 0) return { kind: "nothing" };
+  const lone = commands !== null && bare?.kind === "drop";
+  if (lone && input.files === 0) return { kind: "nothing" };
 
   const asks = Boolean(ask?.asks) && !noting;
   if (ask && asks) {
@@ -209,8 +212,7 @@ export function composerSendStep(input: ComposerSendInput): ComposerSendStep {
       : askElsewhereRefusal(text, names, access, where);
   if (why) return hold(why);
 
-  const words =
-    bare?.kind === "drop" ? "" : composerWords(text, commands !== null);
+  const words = lone ? "" : composerWords(text);
   const body = input.bodyFor(words);
   if (target?.kind === "card") {
     return tooLong(body) ?? { kind: "card", words, body };

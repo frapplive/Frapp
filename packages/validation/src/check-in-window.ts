@@ -8,8 +8,7 @@
  * check-in the server would refuse. They used to keep their own copies of the
  * grace (three of them), which is how a rule drifts. The API also refuses
  * auto-absent until `closesAt` (`AttendanceService.markAutoAbsent`), and the
- * web's events screens read `closesAt` to hold that action back until then
- * (`apps/web/components/events/check-in-close.ts`).
+ * web's events screens read `closesAt` to hold that action back until then.
  */
 
 /** Minutes after `end_time` during which check-in stays open. */

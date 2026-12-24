@@ -71,7 +71,7 @@ export const REPORT_FAILED_TITLE = "Couldn't send your report";
  * and 409 when it has been deleted (its only 409 — `messageDeletedConflict`).
  * Offering Try again would send them round a loop that cannot succeed.
  */
-export const REPORT_UNAVAILABLE_BODY =
+const REPORT_UNAVAILABLE_BODY =
   "This message can't be reported anymore. It may have been deleted, or you may no longer have access to where it was posted.";
 
 /**

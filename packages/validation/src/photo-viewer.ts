@@ -1,6 +1,6 @@
 /**
  * The words every full-screen photo viewer shares on the phone: the photo
- * pager albums, tasks and chat open in (`apps/mobile/components/photo-pager.tsx`).
+ * pager albums, tasks and chat open in (`apps/mobile/frapp/ui/photo-pages.tsx`).
  * One string, so a page that can't draw its photo says the same thing
  * wherever it was opened from ("the same moment has the same
  * words").

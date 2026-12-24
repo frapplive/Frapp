@@ -59,7 +59,7 @@ describe("heavy-command notices — recorded (#1789)", () => {
     const row = restore(kv).byId["cm-1"];
     expect(row?._status).toBe("recorded");
     expect(row?._replay).toBeUndefined();
-    expect(row?._error).toMatch(/don't run this command again/i);
+    expect(row?._error).toMatch(/don't send it again/i);
     expect(row?.created_at).toBe(recordedNotice().createdAt);
   });
 

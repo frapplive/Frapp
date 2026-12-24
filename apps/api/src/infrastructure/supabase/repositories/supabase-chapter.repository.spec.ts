@@ -251,6 +251,16 @@ describe('SupabaseChapterRepository — tenant scope', () => {
     });
   });
 
+  it('swaps a subscription only for the one it takes the place of', async () => {
+    await expect(
+      repo.replaceSubscriptionId(CHAPTER_B, 'sub_new', 'sub_other'),
+    ).resolves.toBeNull();
+    const moved = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.replaceSubscriptionId(CHAPTER_B, 'sub_new', SUBSCRIPTION_B),
+    );
+    expect(moved?.subscription_id).toBe('sub_new');
+  });
+
   describe('claimSubscriptionId', () => {
     it('claims a null subscription_id on only the requested chapter', async () => {
       await repo.update(CHAPTER_B, {

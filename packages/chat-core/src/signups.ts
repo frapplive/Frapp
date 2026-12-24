@@ -14,8 +14,8 @@ import type { MemberLabel } from "./form-responses";
 
 /**
  * Sign-up sheet cards in chat (`kind: "signup"`, #3926), shared by web's
- * `apps/web/components/chat/renderers/signup-card.tsx` and form, and mobile's
- * `apps/mobile/components/chat/signup-card.tsx` and sheet, so the two
+ * `apps/web/frapp/chat/signup-card.tsx` and form, and mobile's
+ * `apps/mobile/frapp/chat/signup-card.tsx` and screen, so the two
  * surfaces read, count and post a card the same way.
  *
  * A card lists slots, each with a name and a limit (or none). A member's

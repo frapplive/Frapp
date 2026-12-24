@@ -93,9 +93,9 @@ export function parseClientVersionHeader(
  * {@link parseClientVersionHeader} reads a desktop value as no header at all,
  * so the policy answers "supported" and analytics labels it `web`, as before.
  */
-export const DESKTOP_CLIENT_PREFIX = 'desktop-';
+const DESKTOP_CLIENT_PREFIX = 'desktop-';
 export const DESKTOP_CLIENT_PLATFORMS = ['mac', 'windows', 'linux'] as const;
-export type DesktopClientPlatform = (typeof DESKTOP_CLIENT_PLATFORMS)[number];
+type DesktopClientPlatform = (typeof DESKTOP_CLIENT_PLATFORMS)[number];
 
 export interface DesktopClientVersion extends VersionWithBuild {
   platform: DesktopClientPlatform;
@@ -146,7 +146,7 @@ function formatVersionWithBuild({ version, build }: VersionWithBuild): string {
   return `${major}.${minor}.${patch}${build === null ? '' : `+${build}`}`;
 }
 
-export function isClientPlatform(value: string): value is ClientPlatform {
+function isClientPlatform(value: string): value is ClientPlatform {
   return (CLIENT_PLATFORMS as readonly string[]).includes(value);
 }
 

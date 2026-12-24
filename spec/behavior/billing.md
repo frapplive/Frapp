@@ -11,12 +11,21 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - Every chapter carries its own terms from the moment it starts: `billing_start`, its `founding_number` and the date it is active until, `current_period_end`. Stripe holds that date and Frapp keeps a copy (Paul, 2026-12-23): credit moves it out, and nothing else in Frapp decides it. No switch in the code decides billing for every chapter at once, and who gets updates first (the beta ring) has nothing to do with it.
 - The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
 - The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
-- A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council's own price isn't built yet (#8877).
+- The App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up.
 - Before the first paid invoice, or a public pricing page, Vercel moves to its paid plan: the free plan is for non-commercial use only. That purchase is Paul's.
 - Every chapter that isn't `on_us` has a real Stripe subscription from the start, with no card, active until its date (Paul, 2026-12-23). With a card, Stripe charges on that date. With none it pauses, and no bill builds up.
 - Credit moves the subscription's date, whether the chapter has paid yet or not. Stripe takes a date up to two years from today, and refuses to move one that is paused.
 - Members never see Stripe's word for free days, `trialing`. It is stored as `active`: every gate and every shipped app reads that as "everything works".
-- Not built yet (#8877): a council's own price and free months.
+
+## What a council pays
+
+Paul's picks of 2026-12-23 (#8877). The price is in [`positioning.md` § Paid tier](../product/positioning.md#paid-tier-frapp-pro).
+
+- A council that runs recruitment is on Frapp Council. One that doesn't is on Frapp Pro, at a chapter's price.
+- Its 30 days start when Frapp approves it, not when it signs up, so the wait costs it none of them. The first council, at RPI, is free through August 31, 2027.
+- It uses up no founding number.
+- When it isn't paying it is chat only too, as below. Its recruitment, events and school page can be read and not changed. Its approval and its chapters stay open, so a chapter is never left waiting on it.
+- Its Treasurer or VP Finance can see and pay for the plan, and hears about it first.
 
 ## When a chapter isn't paying
 
@@ -44,6 +53,19 @@ Paul's picks of 2026-12-23 (#8877). $390 a year covers all twelve months. A mont
 - "Missing something" is emailed to the team with what the officer typed, also when they take the offer instead. The sweep tries again for a week if the email fails, and a failure never stops the cancel.
 - The president and the treasurer hear once in May that the summer off is open, and the whole exec board a week before August 1. A chapter that left hears once, on August 15, by email only: Apple allows no push that advertises. The law wants a postal address in an email like that, so it isn't sent until `FRAPP_POSTAL_ADDRESS` is set.
 
+## Free months
+
+Paul's picks of 2026-12-23 (#8877). A chapter shares its link, and when the chapter that came by it is up and running, both get two free months.
+
+- What counts as up and running is private (Paul, 2026-12-23: "Keep the exact usage rules hidden please"). It is the setting `FREE_MONTHS_RULE`, and its numbers go in no code, test, issue, pull request or screen: those say "up and running" and nothing more. While it is unset the links are still kept, and nobody gets months until it is set.
+- For chapters only. A council, or a chapter that is `on_us`, has no link and earns none.
+- The link (`/from/<slug>`) is kept in the browser for 30 days, because signing up takes a trip through sign-in and often another day. It counts once, for the next chapter started there. A link that names no chapter is ignored, so an old one never stops anyone starting.
+- Each chapter's months are one `plan_credits` row with its reason. The row is the record, and Stripe's date is what counts: the sweep moves it once for each row and writes the row's number on the subscription, so a try that stopped halfway is finished and not repeated.
+- A chapter that isn't paying gets a new subscription, because Stripe moves no date on one that is paused, unpaid or over. Everything is back until its date. What it owed is voided. One that had canceled is never charged: its new subscription ends on that date by itself.
+- Months given during a summer off start when it ends. Coming back early then costs nothing and starts them that day.
+- A date more than two years out is refused by Stripe, so those months wait and the sweep tries again.
+- The president and the treasurer get one push when the months land.
+
 ## Reminders
 
 - They go to the president and the treasurer, and to the rest of the exec board once a week is left. Each is one push and one email. The same thing stands in Needs you for officers until somebody acts, except what only says a charge is coming.
@@ -60,7 +82,7 @@ Paul's picks of 2026-12-23 (#8877). $390 a year covers all twelve months. A mont
 - One Price, one line item, `quantity: 1`. A per-seat or tiered Price would always bill its first tier against a quantity of 1.
 - A sweep opens the subscription a chapter starts with, not the request that makes the chapter, so a chapter can start while Stripe is down. Anything on Plan and billing that needs it opens it first. Both can run at once, so the customer and the subscription are made under a key per chapter, and Stripe answers the second with the first one.
 - Stripe charges at about 6 in the morning in New York, not at midnight. It renews at the same UTC time all year, so a midnight start would fall on the day before once the clocks change.
-- `first_charge_pending` is true from the start until Stripe charges the first time, a pause at the end of the free days included. It is what tells those days from credit given to a chapter that already pays, because Stripe uses the same status for both.
+- `first_charge_pending` is true from the start of a subscription until Stripe charges it the first time, a pause at the end of the free days included. It is what tells those days from credit given to a chapter that already pays, because Stripe uses the same status for both.
 - Before the first charge a chapter picks monthly or yearly in Frapp, because nothing is charged. After it the switch costs money, so it happens on Stripe's page, which says how much.
 - A new card pays what the chapter owes that day: one that was paused starts, and one whose card was declined pays that bill. Stripe does neither by itself, so the webhook does it when the customer's card changes. Another decline leaves the same bill open.
 - The card lives on the Stripe customer, never on the subscription. Checkout saves it on the subscription, which Stripe charges first, so a card changed in the portal later would never be used; it is moved when the checkout completes, even when that event arrives late.

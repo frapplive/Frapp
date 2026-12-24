@@ -12209,6 +12209,43 @@
         ]
       }
     },
+    "/v1/billing/free-months": {
+      "get": {
+        "operationId": "BillingController_getFreeMonths_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeMonthsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The link that brings a chapter in, and the free months it earned",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/billing/checkout": {
       "post": {
         "operationId": "BillingController_createCheckout_v1",
@@ -29915,7 +29952,7 @@
             "bearer": []
           }
         ],
-        "summary": "Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused`",
+        "summary": "Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused`",
         "tags": [
           "Meetings"
         ]
@@ -33819,6 +33856,11 @@
           },
           "branding": {
             "$ref": "#/components/schemas/BrandingDto"
+          },
+          "brought_by": {
+            "type": "string",
+            "description": "The address in the link another chapter shared. One that names no chapter is ignored.",
+            "maxLength": 80
           },
           "accept_terms_privacy": {
             "type": "boolean",
@@ -44924,13 +44966,18 @@
           "back_on": {
             "type": "string",
             "format": "date",
-            "description": "The day of the next charge, when everything is back."
+            "description": "The day everything is back."
+          },
+          "free_after": {
+            "type": "boolean",
+            "description": "Whether free months follow it, so coming back early charges nothing."
           }
         },
         "required": [
           "state",
           "from",
-          "back_on"
+          "back_on",
+          "free_after"
         ]
       },
       "BillingContactDto": {
@@ -44979,6 +45026,7 @@
             "enum": [
               "founding",
               "new",
+              "council",
               "on_us"
             ],
             "nullable": true,
@@ -44988,6 +45036,14 @@
             "type": "number",
             "nullable": true,
             "description": "Which founding chapter this is, 1 to 25. Null on every other chapter."
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "pro",
+              "council"
+            ],
+            "description": "Which plan the chapter or council is on, and so its price."
           },
           "active_through": {
             "type": "string",
@@ -45076,6 +45132,7 @@
           "subscription_id",
           "billing_start",
           "founding_number",
+          "plan",
           "active_through",
           "billing_interval",
           "card_on_file",
@@ -45088,6 +45145,91 @@
           "offer",
           "cancel_ends_on",
           "contact"
+        ]
+      },
+      "BroughtChapterDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "up_and_running": {
+            "type": "boolean",
+            "description": "Whether it is up and running."
+          }
+        },
+        "required": [
+          "chapter_id",
+          "name",
+          "up_and_running"
+        ]
+      },
+      "PlanCreditDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "brought",
+              "was_brought"
+            ],
+            "description": "Whether this chapter brought the other in, or was brought in."
+          },
+          "other_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "chapter": {
+            "type": "string",
+            "nullable": true,
+            "description": "The other chapter's name."
+          },
+          "months": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "other_chapter_id",
+          "chapter",
+          "months"
+        ]
+      },
+      "FreeMonthsDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "The link this chapter shares."
+          },
+          "brought": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BroughtChapterDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCreditDto"
+            }
+          }
+        },
+        "required": [
+          "link",
+          "brought",
+          "credits"
         ]
       },
       "CreateCheckoutDto": {
@@ -62149,6 +62291,12 @@
             "type": "string",
             "maxLength": 160000,
             "description": "The caller’s own notes, as typed. Empty clears them. Kept only while the minutes are a draft, and 30 days at most."
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there."
           }
         },
         "required": [

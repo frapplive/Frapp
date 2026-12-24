@@ -1,6 +1,7 @@
 "use client";
 
 import { chatBackgroundKeys } from "./use-chat-background";
+import { useEffect } from "react";
 import {
   queryOptions,
   useMutation,
@@ -17,6 +18,7 @@ import {
 } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import type { ChatReport } from "./use-chat-safety";
+import { newestNoticeFor, useNotifications } from "./use-notifications";
 
 // ── The officer report queue (#2257, #2311) ─────────────────────────────────
 //
@@ -68,8 +70,10 @@ export const chatReportKeys = createChapterQueryKeys("chat-reports");
  * One slice of the queue, newest first. `open` is the queue itself; the other
  * three statuses are history, and the API serves one status per request.
  *
- * **Freshness** is the client's defaults: a stale query (30s) is read again on
- * focus and reconnect.
+ * **Freshness** is the client's defaults (a stale query is read again on focus
+ * and reconnect) plus one push: a new-report notification marks the queue stale
+ * ({@link useReportQueueFollowsNotices}), so an officer sent here by a report
+ * finds it listed.
  */
 /** The reports read useChatReports makes, for a screen that loads it ahead (#7605). */
 export function chatReportsQuery(
@@ -166,6 +170,24 @@ function invalidateReportLists(
   return queryClient.invalidateQueries({
     queryKey: chatReportKeys.lists(chapterId),
   });
+}
+
+/**
+ * Reads this chapter's report queue again when a new report's notification is
+ * in the list, so an officer with the queue open sees the report (#9006).
+ * Mounted once by each app beside the notification list's own refresh. The
+ * realtime ping carries no row, so the list is what says a report came.
+ */
+export function useReportQueueFollowsNotices(): void {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const newest = newestNoticeFor(
+    useNotifications().data,
+    CHAT_REPORTS_NOTIFICATION_SCREEN,
+  );
+  useEffect(() => {
+    if (newest) void invalidateReportLists(queryClient, chapterId);
+  }, [queryClient, chapterId, newest]);
 }
 
 /**

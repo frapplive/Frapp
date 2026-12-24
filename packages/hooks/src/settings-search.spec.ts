@@ -81,6 +81,7 @@ describe("settings search", () => {
     expect(ids("new role", reader)).not.toContain("new-role");
     expect(ids("plan", reader)).toContain("plan");
     expect(ids("cancel", reader)).not.toContain("cancel-chapter");
+    expect(ids("free months", reader)).toContain("bring-in-chapter");
   });
 
   it("finds Points and hours' tools by their own keys (#7900)", () => {

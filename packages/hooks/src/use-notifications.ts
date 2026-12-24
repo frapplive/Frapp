@@ -510,6 +510,18 @@ function targetScreenOf(row: CachedNotificationRow): string | null {
   return typeof screen === "string" ? screen : null;
 }
 
+/** The newest listed row that points at `screen`, by id, or null for none. */
+export function newestNoticeFor(rows: unknown, screen: string): string | null {
+  if (!Array.isArray(rows)) return null;
+  const newest = (rows as unknown[]).find(
+    (row): row is CachedNotificationRow =>
+      !!row &&
+      typeof row === "object" &&
+      targetScreenOf(row as CachedNotificationRow) === screen,
+  );
+  return typeof newest?.id === "string" ? newest.id : null;
+}
+
 /**
  * Clear the cached chat notifications for a channel the member just read
  * (#3788), the way `POST /v1/channels/{id}/read` now clears them on the

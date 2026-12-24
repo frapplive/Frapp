@@ -317,6 +317,8 @@ export const SEARCH_WORDS = {
   recent: "Recent",
   unread: "Unread",
   failed: "Search didn't finish",
+  /** Under `failed`, over a search that ran out of time with some of it found. */
+  someMissing: "Some results may be missing.",
   searching: "Searching",
 } as const;
 

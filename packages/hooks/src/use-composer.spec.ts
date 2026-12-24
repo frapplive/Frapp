@@ -11,6 +11,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   type DraftPicks,
+  SLASH_WORDS,
   tooLongRefusal,
 } from "@repo/validation";
 import type { ComposerSendLater } from "./composer-send-later";
@@ -308,6 +309,40 @@ describe("useComposerSend (#8837)", () => {
     expect(app.clearPicks).toHaveBeenCalledTimes(1);
     expect(mentions.refreshed).toEqual(["New <task:1>"]);
     expect(result.current.sending).toBeNull();
+  });
+
+  it("keeps an edit open for what was typed while it saved (#8849)", async () => {
+    const first = out();
+    app.onSaveEdit.mockReturnValue(first.promise);
+    const { result } = composer({ target: editOf("m2", "Old") });
+    act(() => result.current.write("New"));
+    act(() => result.current.send());
+    act(() => result.current.write("New words"));
+    await act(async () => first.resolve());
+    expect(app.onCancelTarget).not.toHaveBeenCalled();
+    expect(app.clearPicks).not.toHaveBeenCalled();
+    expect(result.current.text).toBe("New words");
+
+    const second = out();
+    app.onSaveEdit.mockReturnValue(second.promise);
+    act(() => result.current.send());
+    expect(app.onSaveEdit).toHaveBeenLastCalledWith("m2", "New words", [], []);
+    await act(async () => second.resolve());
+    expect(app.onCancelTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads what an edit saved as its words, going back to the old ones included", async () => {
+    app.onSaveEdit.mockResolvedValue(undefined);
+    const { result } = composer({ target: editOf("m2", "Old") });
+    act(() => result.current.write("New"));
+    act(() => {
+      result.current.send();
+      result.current.write("Old");
+    });
+    await act(async () => undefined);
+    act(() => result.current.send());
+    expect(app.onSaveEdit).toHaveBeenLastCalledWith("m2", "Old", [], []);
+    expect(app.onSaveEdit).toHaveBeenCalledTimes(2);
   });
 
   it("closes an unchanged edit without a request", () => {
@@ -725,6 +760,33 @@ describe("Send later (#8837)", () => {
       expect.stringContaining("Hi"),
       { lasting: true },
     );
+  });
+
+  it("holds a bare /title, and a lone / where the box reads commands, as Send does (#8850)", async () => {
+    const schedule = vi.fn();
+    const held = async (draft: string, send: Options["send"]) => {
+      const { result } = composer({ draft, sendLater: later(schedule), send });
+      await act(async () => {
+        await result.current.scheduleAt(AT).catch(() => undefined);
+      });
+      expect(result.current.draft).toBe(draft);
+      cleanup();
+    };
+    const files = {
+      count: 0,
+      uploading: false,
+      ready: [],
+      take: () => [],
+      putBack: vi.fn(),
+      waitingNow: () => 0,
+    };
+    await held("/title", { files });
+    await held("/", { files, commands: { slash: null, formWhy: () => null } });
+    expect(toasts.schedule.mock.calls.map(([line]) => line)).toEqual([
+      SLASH_WORDS.writeAs("title", "<text>"),
+      SCHEDULE_COPY.empty,
+    ]);
+    expect(schedule).not.toHaveBeenCalled();
   });
 
   it("refuses a question for Frapp and a command, keeping the words", async () => {

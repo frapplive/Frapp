@@ -1,5 +1,11 @@
 import { StyleSheet, View } from "react-native";
 import {
+  FREE_MONTHS_WORDS as FREE_WORDS,
+  freeMonthsRows,
+  hasFreeMonths,
+  useFreeMonths,
+} from "@repo/hooks/free-months";
+import {
   PLAN_BILLING_WORDS as WORDS,
   subscriptionStatusLabel,
   subscriptionStatusSymbol,
@@ -9,9 +15,12 @@ import {
 import type { SettingsPageView } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
+import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
+import { shareLink } from "../ui/share-link";
+import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
@@ -119,7 +128,7 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
                     word={label}
                   />
                 }
-                title={plan.name === WORDS.pro ? WORDS.proOnPhone : plan.name}
+                title={plan.name}
                 meta={plan.meta}
               />
               {plan.contact ? (
@@ -134,8 +143,55 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
             ) : null}
           </View>
         )}
+        {plan.loading || plan.council ? null : <FreeMonthsSection />}
       </View>
     </Screen>
+  );
+}
+
+/** The link that brings a chapter in, and the free months it earned. */
+function FreeMonthsSection() {
+  const read = useFreeMonths(true);
+  const link = read.data?.link;
+  const rows = read.data ? freeMonthsRows(read.data) : [];
+  if (!hasFreeMonths(read)) return null;
+  return (
+    <View>
+      <SectionHeader title={FREE_WORDS.title} />
+      {read.data ? (
+        <Group>
+          {link ? (
+            <Row
+              setting="bring-in-chapter"
+              title={FREE_WORDS.offer}
+              trailing={
+                <Button
+                  size="small"
+                  variant="quiet"
+                  label={FREE_WORDS.share}
+                  onPress={() => shareLink(link, FREE_WORDS.shareFailed)}
+                />
+              }
+            />
+          ) : null}
+          {rows.map((row) => (
+            <Row key={row.key} title={row.title} meta={row.value} wrap />
+          ))}
+        </Group>
+      ) : read.isError ? (
+        <ErrorCard
+          title={FREE_WORDS.loadFailed}
+          onRetry={() => void read.refetch()}
+          retrying={read.isFetching}
+        />
+      ) : (
+        <Skeleton label={FREE_WORDS.loading}>
+          <Group>
+            <SkeletonRow lead="none" />
+          </Group>
+        </Skeleton>
+      )}
+    </View>
   );
 }
 

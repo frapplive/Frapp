@@ -58,7 +58,7 @@ export function permissionNotHeldCaption(missing: readonly string[]): string {
   return `Gives ${missing.length} permissions your role doesn't have`;
 }
 
-export type AssignmentRow = {
+type AssignmentRow = {
   kind: "role";
   id: string;
   name: string;
@@ -242,10 +242,10 @@ export function memberAssignmentSections(
 }
 
 /** The heading of the base role section, the same on both apps. */
-export const BASE_ROLE_HEADING = "Base role";
+const BASE_ROLE_HEADING = "Base role";
 
 /** The chapter's base roles in their one order: New Member, Actives, Alumni. */
-export function baseRolesInOrder<R extends { system_key?: string | null }>(
+function baseRolesInOrder<R extends { system_key?: string | null }>(
   roles: readonly R[],
 ): R[] {
   const order = (role: R) =>

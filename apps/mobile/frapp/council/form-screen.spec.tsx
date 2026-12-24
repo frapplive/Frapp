@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * on the same page state. The API is a stand-in at the client.
  */
 const h = vi.hoisted(() => ({
+  chatOnly: false,
   permissions: ["*"] as string[],
   GET: vi.fn(),
   POST: vi.fn(),
@@ -29,6 +30,13 @@ vi.mock("@/frapp/shell/use-shell-nav", () => ({
 vi.mock("@/frapp/council/council-notice", () => ({
   CouncilNotice: () => null,
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => h.chatOnly,
+  useReadOnlyNotice: () =>
+    h.chatOnly ? { title: "Read only", meta: "The plan ended" } : null,
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentChapter: () => ({
@@ -125,6 +133,7 @@ const press = async (label: RegExp) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.chatOnly = false;
   h.permissions = ["*"];
   h.listEnabled = [];
   h.GET.mockResolvedValue({ data: SETTINGS });
@@ -160,6 +169,14 @@ describe("a council's sign-up form on the phone", () => {
   it("only shares for someone who can't run recruitment", async () => {
     h.permissions = ["council:recruitment_view"];
     const said = await draw();
+    expect(said).toContain(WORDS.share);
+    expect(said).not.toContain(WORDS.newCode);
+  });
+
+  it("still shares while the council isn't paying, and changes nothing", async () => {
+    h.chatOnly = true;
+    const said = await draw();
+    expect(said).toContain("Read only");
     expect(said).toContain(WORDS.share);
     expect(said).not.toContain(WORDS.newCode);
   });

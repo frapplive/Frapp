@@ -31,7 +31,7 @@ export type InvitePreview = {
 type InviteDetails = components["schemas"]["InviteDetailsResponseDto"];
 
 /** How long a preview waits for the API before drawing the plain card. */
-export const INVITE_PREVIEW_TIMEOUT_MS = 2500;
+const INVITE_PREVIEW_TIMEOUT_MS = 2500;
 
 /**
  * The preview for a token, or null when there is none to draw: an unknown
@@ -67,7 +67,7 @@ export async function fetchInvitePreview(
 }
 
 /** The card's facts, cut down to the preview's. */
-export function previewFrom(
+function previewFrom(
   details: InviteDetails | null | undefined,
 ): InvitePreview | null {
   const chapterName = details?.chapter_name?.trim();
@@ -107,7 +107,7 @@ export function previewWords(preview: InvitePreview | null): {
 }
 
 /** The picture's route (`app/join-card/route.tsx`). */
-export const JOIN_CARD_PATH = "/join-card";
+const JOIN_CARD_PATH = "/join-card";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

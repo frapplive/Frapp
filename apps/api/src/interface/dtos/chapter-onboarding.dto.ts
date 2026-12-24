@@ -3,6 +3,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
@@ -72,6 +73,16 @@ export class ChapterOnboardingDto {
   @ValidateNested()
   @Type(() => BrandingDto)
   branding?: BrandingDto;
+
+  @ApiPropertyOptional({
+    description:
+      'The address in the link another chapter shared. One that names no chapter is ignored.',
+    maxLength: 80,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  brought_by?: string;
 
   @ApiProperty({
     description:

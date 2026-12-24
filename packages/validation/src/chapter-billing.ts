@@ -1,12 +1,21 @@
+import { runsRecruitment, type RecruitmentModel } from "./council";
+import type { TenantKind } from "./tenant-slug";
+
 /**
  * The terms a chapter started on (`chapters.billing_start`, #8877), written
  * once by the database when it starts (`chapters_start_billing`):
  *
  * - `founding`: one of the first {@link FOUNDING_CHAPTER_COUNT}, with its number.
  * - `new`: every chapter after them.
- * - `on_us`: never charged. A council, or a chapter Frapp made for itself.
+ * - `council`: a council, whose free days start when it is approved.
+ * - `on_us`: never charged. A chapter Frapp made for itself.
  */
-export const CHAPTER_BILLING_STARTS = ["founding", "new", "on_us"] as const;
+export const CHAPTER_BILLING_STARTS = [
+  "founding",
+  "new",
+  "council",
+  "on_us",
+] as const;
 
 export type ChapterBillingStart = (typeof CHAPTER_BILLING_STARTS)[number];
 
@@ -52,21 +61,69 @@ export const dollars = (cents: number): string =>
   `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
 
 /**
- * What Frapp Pro costs (Paul, 2026-12-23): $39 a month, or $390 for all
- * twelve months. Stripe charges by the Price that holds each lookup key, so
- * no Price id is kept in any environment, and the API won't start when
- * Stripe's amount is not this one (`stripe-price-consistency.ts`).
+ * What is sold (Paul, 2026-12-23). A year is ten months' price. Stripe charges
+ * by the Price that holds each lookup key, so no Price id is kept in any
+ * environment, and the API won't start when Stripe's amount is not this one
+ * (`stripe-price-consistency.ts`).
  */
-export const FRAPP_PRO_PRICES = {
-  month: { cents: 39_00, lookupKey: "frapp_pro_monthly" },
-  year: { cents: 390_00, lookupKey: "frapp_pro_yearly" },
+export const BILLING_PLANS = {
+  pro: {
+    name: "Frapp Pro",
+    prices: {
+      month: { cents: 39_00, lookupKey: "frapp_pro_monthly" },
+      year: { cents: 390_00, lookupKey: "frapp_pro_yearly" },
+    },
+  },
+  council: {
+    name: "Frapp Council",
+    prices: {
+      month: { cents: 99_00, lookupKey: "frapp_council_monthly" },
+      year: { cents: 990_00, lookupKey: "frapp_council_yearly" },
+    },
+  },
 } as const satisfies Record<
-  BillingInterval,
-  { cents: number; lookupKey: string }
+  string,
+  {
+    name: string;
+    prices: Record<BillingInterval, { cents: number; lookupKey: string }>;
+  }
 >;
 
-/** What a month costs at half price, once, for a chapter that was canceling. */
-export const HALF_OFF_MONTH_CENTS = FRAPP_PRO_PRICES.month.cents / 2;
+export type BillingPlan = keyof typeof BILLING_PLANS;
+
+/** Which plan a tenant is on: a council that doesn't recruit pays as a chapter. */
+export function billingPlanOf(tenant: {
+  kind?: TenantKind | null;
+  recruitment_model?: RecruitmentModel | null;
+}): BillingPlan {
+  return tenant.kind === "council" && runsRecruitment(tenant.recruitment_model)
+    ? "council"
+    : "pro";
+}
+
+/** "$39". */
+export const planPrice = (
+  plan: BillingPlan,
+  interval: BillingInterval,
+): string => dollars(BILLING_PLANS[plan].prices[interval].cents);
+
+/** What a month costs at half price, once, for one that was canceling. */
+export const halfOffMonthCents = (plan: BillingPlan): number =>
+  BILLING_PLANS[plan].prices.month.cents / 2;
+
+/** What each side gets when one chapter brings another in. */
+export const FREE_MONTHS_EACH = 2;
+
+/** Why a chapter has free months: it brought one in, or was brought in. */
+export const PLAN_CREDIT_REASONS = ["brought", "was_brought"] as const;
+
+export type PlanCreditReason = (typeof PLAN_CREDIT_REASONS)[number];
+
+/**
+ * The link a chapter shares, by its slug. The web app keeps who it names in
+ * a cookie and goes on to starting a chapter.
+ */
+export const broughtByPath = (slug: string): string => `/from/${slug}`;
 
 /** The one thing the cancel screen offers instead, when it offers one. */
 export const PLAN_OFFERS = ["half_off", "summer_off"] as const;

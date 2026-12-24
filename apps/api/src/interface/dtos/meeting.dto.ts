@@ -984,6 +984,17 @@ export class SaveMeetingNotesDto {
   @IsString()
   @MaxLength(MEETING_NOTES_MAX_LENGTH)
   notes: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there.',
+  })
+  @IsOptional()
+  @IsDateString()
+  expected_updated_at?: string | null;
 }
 
 export class AddMeetingNoteTakerDto {

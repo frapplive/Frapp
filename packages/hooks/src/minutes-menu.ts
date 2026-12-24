@@ -10,9 +10,7 @@ import {
 } from "@repo/validation";
 
 /**
- * The minutes' ⋯ in the new look (#7897 row 11), as today's minutes page
- * offers it (`apps/web/components/meetings/minutes-page.tsx`, the phone's
- * minutes screen): Edit details, Edit minutes, Mark who was there, Copy
+ * The minutes' ⋯ in the new look (#7897 row 11): Edit details, Edit minutes, Mark who was there, Copy
  * link, Send in chat (posted minutes, #8187), Open event, Transcript, then
  * after a line Delete minutes. Web and
  * the phone draw these rows, in this order and these words, in two places:

@@ -40,7 +40,7 @@ import {
 } from '#domain/errors/domain-error';
 
 /** A posting's own fields, as an officer writes them. */
-export interface OpenTaskFields {
+interface OpenTaskFields {
   title: string;
   description?: string | null;
   due_date: string;

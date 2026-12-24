@@ -2,6 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
 import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
 import type {
+  ChapterReferral,
+  PlanCredit,
+} from '#domain/repositories/plan-credit.repository.interface';
+import type {
   ActivityCardReads,
   ActivityItemRead,
   ActivityItemSnooze,
@@ -282,6 +286,16 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** `20261224071727` (#8877): who brought whom in. */
+export type ChapterReferralRow = ChapterReferral & {
+  from_chapter_id: string;
+};
+
+export type PlanCreditRow = PlanCredit & {
+  claimed_at: string | null;
+  told_at: string | null;
+};
+
 /** What an officer said on the cancel screen. */
 export type PlanCancellationRow = PlanCancellation & {
   created_at: string;
@@ -337,6 +351,8 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
+      /** `20261224071727` (#8877): which chapter brought which in. */
+      chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
@@ -418,6 +434,8 @@ export interface Database {
       photo_albums: TableDefinition<PhotoAlbum>;
       /** `20261224035629` (#8877): what officers said when canceling. */
       plan_cancellations: TableDefinition<PlanCancellationRow>;
+      /** `20261224071727` (#8877): free months given, and why. */
+      plan_credits: TableDefinition<PlanCreditRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -1958,6 +1976,11 @@ export interface Database {
           events: Event[];
         } | null;
       };
+      /** `20261224071727` (#8877). */
+      record_chapter_referral: {
+        Args: { p_new_chapter: string; p_slug: string };
+        Returns: boolean;
+      };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
        * answers false when the row already says so; service role only.
@@ -2593,6 +2616,15 @@ export interface Database {
           p_audio_seconds?: number;
         };
         Returns: string;
+      };
+      settle_chapter_referrals: {
+        Args: {
+          p_members: number;
+          p_weeks: number;
+          p_months: number;
+          p_yearly: number;
+        };
+        Returns: number;
       };
       /** `20261223155246`: see `cast_rush_bid_vote`. Null settles every chapter's. */
       settle_due_rush_bid_votes: {

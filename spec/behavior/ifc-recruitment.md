@@ -846,7 +846,8 @@ Each of these is on the [AGENTS.md raise-first list](../../AGENTS.md#past-decisi
    - Whether to allow them goes on the lawyer's list with decision 1: it means a Terms change and parental-consent questions. The legal/compliance draft ([#4271](https://github.com/pdcarlson/Frapp/pull/4271)) recommends limited, PNM-only participation for them. That stays open.
    - Campus verification ([#4276](https://github.com/pdcarlson/Frapp/pull/4276)) uses the same 18+ Terms checkbox.
    - The council's or school's own rules may also bar recruiting minors.
-5. **Council billing. Decided: free for our IFC's pilot, priced later.** Winston says someone on the IFC pays; the price is set after the pilot. The SMS phase would add a cost.
+5. **Council billing. Decided 2026-12-23:** what a council pays is in [`billing.md` § What a council pays](billing.md#what-a-council-pays).
+   The SMS phase would add a cost.
 6. **Revisiting [#4068 decision 12](rush.md#permissions). Decided: no further tightening.**
    - Every member keeps today's vote and bid by default; chapters tighten it themselves.
      - _Changed in #7674 by pdcarlson, 2026-12-22:_ that vote is gone. A chapter picks the roles that vote on bids, its Actives until it does, and only the President runs a vote until the chapter grants `rush:run_vote` ([`rush.md` § Voting on bids](rush.md#voting-on-bids)).
