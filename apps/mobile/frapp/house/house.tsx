@@ -44,6 +44,8 @@ type Lot = Pick<HouseFrame, "top" | "bottom">;
 type House = HouseBehind & {
   /** Where a still picture of the house has to stand. */
   stand: (lot: Lot) => void;
+  /** The letters on the house that is up, once the drawing has said. */
+  letters: string | null | undefined;
   /** Whether it has been told once, so there is a house to leave as it is. */
   placed: boolean;
 };
@@ -65,6 +67,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const [inFront, setInFront] = useState(0);
   const [where, setWhere] = useState<HouseWhere | null>(null);
   const [standing, setStanding] = useState<string | null>(null);
+  const [letters, setLetters] = useState<string | null>();
   const [lot, setLot] = useState<Lot | null>(null);
   const [page, setPage] = useState({ lost: 0, drawn: false });
   const web = useRef<WebViewHandle | null>(null);
@@ -113,6 +116,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             web.current?.injectJavaScript(houseScript(commands)),
           );
         case "settled":
+          setLetters(event.letters);
           return setStanding(houseSpot(event));
         case "drawn":
           return setPage(({ lost }) => ({ lost, drawn: true }));
@@ -137,8 +141,8 @@ export function HouseProvider({ children }: { children: ReactNode }) {
 
   const placed = lot !== null;
   const house = useMemo(
-    () => ({ link, stage, standing, enter, stand, placed }),
-    [link, stage, standing, enter, stand, placed],
+    () => ({ link, stage, standing, letters, enter, stand, placed }),
+    [link, stage, standing, letters, enter, stand, placed],
   );
 
   return (
@@ -203,6 +207,7 @@ function HousePage({
  */
 function Still({ where, lot }: { where: HouseWhere; lot: Lot }) {
   const window = useWindowDimensions();
+  const of = where === "chapter" ? "room" : where;
   // Its own box, as the drawing goes by: Android's window can leave out its bars.
   const [box, setBox] = useState<{ width: number; height: number }>();
   return (
@@ -213,8 +218,8 @@ function Still({ where, lot }: { where: HouseWhere; lot: Lot }) {
       exiting={FadeOut.duration(motion.standard.duration)}
     >
       <Image
-        source={houseStill(box ?? window, where)}
-        style={stillPlace(box ?? window, lot, where !== "street")}
+        source={houseStill(box ?? window, of)}
+        style={stillPlace(box ?? window, lot, of)}
         fadeDuration={0}
       />
     </Animated.View>
@@ -243,10 +248,14 @@ export function useHouse(
     if (inFront && top !== undefined && bottom !== undefined)
       house?.stand({ top, bottom });
   }, [house, inFront, top, bottom]);
+  // Another house is another picture, and stands where the words leave it room
+  // only once it is up. Inside, a room has no words before you are in it.
+  const another =
+    !!view && view.place !== "room" && view.letters !== house?.letters;
   return {
     ...useScreenOnHouse(house, inFront, view, free),
-    /** Whether it is the drawing that is up, and not a picture of the house or nothing yet. */
-    drawn: !house || house.stage === "up",
+    /** Whether it is this step's house that is drawn, and not another, a picture of one or nothing yet. */
+    drawn: !house || (house.stage === "up" && !another),
   };
 }
 

@@ -21,7 +21,24 @@
  * `transpilePackages` and is not compiled into `dist`.
  */
 
-export type { Row } from "./row";
+export {
+  cleanFacts,
+  isCode,
+  isWord,
+  ROWS_PER_POST,
+  SLOW_READ_MS,
+  trustedWord,
+  UNRECORDED_ROUTES,
+} from "./row";
+export type { ClientRow, Facts, RecordFact, Row } from "./row";
+export { clientRow, updateOf, visitOf } from "./client-row";
+export {
+  isQuietEvent,
+  isQuietRequest,
+  isQuietRow,
+  QUIET_ROUTES,
+  QUIET_VISIT,
+} from "./quiet-features";
 
 export {
   createSentryScrubber,

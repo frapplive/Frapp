@@ -84,6 +84,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Councils can copy officers' emails, and officers can turn theirs off in Settings.",
       "Pressing \"Recruitment cards stopped\" opens the setting that picks the channel.",
       "An event sent in chat gives its time on your own clock in the notification.",
+      "In Resources, the Google Drive symbol now carries a check, a clock or an exclamation mark.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
@@ -94,11 +95,15 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The browser's Back no longer reopens an event or task you closed to return to a chat.",
       "A right-click menu now opens inside the screen in a narrow window.",
       "A role's page has its own link, and a reload stays on it.",
+      "A reply you're writing in chat closes when the message it answers is deleted.",
     ],
     phone: [
       "A chat opened from a notification shows its message sooner.",
       "In chat on the phone, /title Rush week now posts a title, as it does on web.",
       "Send a document or a private event with a note, and its name shows once.",
+      "Recruitment's name now reads in full at the top of its page.",
+      "On Android, photos you pick for a chat message arrive more reliably.",
+      "Opening a chat photo while you type puts the keyboard away.",
     ],
   },
   {

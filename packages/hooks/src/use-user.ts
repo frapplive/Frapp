@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { components } from "@repo/api-sdk";
+import { getRecorder } from "@repo/observability/identified-posthog";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -267,6 +268,8 @@ export function useDeleteAccount() {
     mutationFn: async () => {
       const { data, error } = await client.DELETE("/v1/users/me");
       if (error) throw error;
+      // The sign-out that follows is refused, which would keep its rows here.
+      getRecorder()?.accountDeleted();
       return data;
     },
   });

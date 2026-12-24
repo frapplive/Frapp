@@ -280,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send what the app recorded about its own use */
+        post: operations["RowController_send_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/onboard": {
         parameters: {
             query?: never;
@@ -10825,6 +10842,16 @@ export interface components {
         };
         TrackEventResponseDto: {
             success: boolean;
+        };
+        SendRowsDto: {
+            /** @description The signed-in account that recorded the rows, as Supabase Auth names it. Anyone else’s are refused, and the device keeps them. */
+            account: string;
+            /** @description The device’s clock as it sends them, so a wrong clock can’t misdate a row. */
+            sent_at: string;
+            /** @description What the app recorded (`ClientRow` in `@repo/observability`). A row the API can’t read is dropped, not refused. */
+            rows: {
+                [key: string]: unknown;
+            }[];
         };
         BrandingColorsDto: {
             /** @example #C9A56F */
@@ -23129,6 +23156,51 @@ export interface operations {
             };
             /** @description Caller is not a member of the specified chapter */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RowController_send_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRowsDto"];
+            };
+        };
+        responses: {
+            /** @description Written, or not for keeping. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another account recorded these. The device keeps them. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not written yet. The device sends them again. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

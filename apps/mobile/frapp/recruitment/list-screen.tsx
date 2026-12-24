@@ -342,6 +342,7 @@ export function RecruitmentListScreen() {
         <Header
           lead="back"
           title={term}
+          titleBelow
           views={
             // The switch comes with its counts, so its words never move.
             !entry.settled || (entry.show && onFirstTry(pipeline)) ? (

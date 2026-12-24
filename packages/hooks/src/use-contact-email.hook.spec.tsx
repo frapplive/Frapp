@@ -8,11 +8,9 @@ const api = vi.hoisted(() => ({
   POST: vi.fn(),
   PUT: vi.fn(),
 }));
-const capture = vi.hoisted(() => vi.fn());
+const record = vi.hoisted(() => vi.fn());
 vi.mock("./use-frapp-client", () => ({ useFrappClient: () => api }));
-vi.mock("@repo/observability/identified-posthog", () => ({
-  captureUiEvent: capture,
-}));
+vi.mock("@repo/observability/identified-posthog", () => ({ record }));
 
 import {
   contactEmailRows,
@@ -104,7 +102,7 @@ describe("your contact emails (#8944)", () => {
       ]),
     );
     // What happened is recorded, never the address.
-    expect(capture.mock.calls).toEqual([
+    expect(record.mock.calls).toEqual([
       ["contact-email", { action: "send", ok: true }],
       ["contact-email", { action: "confirm", ok: true }],
     ]);
@@ -238,7 +236,7 @@ describe("your contact emails (#8944)", () => {
     await waitFor(() =>
       expect(shown(result.current.saved.rows)).toEqual([`${SIGN_IN} *`]),
     );
-    expect(capture.mock.calls).toEqual([
+    expect(record.mock.calls).toEqual([
       ["contact-email", { action: "prefer", ok: true }],
       ["contact-email", { action: "remove", ok: true }],
     ]);

@@ -3,10 +3,12 @@ import { Redirect, Slot } from "expo-router";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ComponentType,
 } from "react";
+import { doorLight } from "../house/door-light";
 import { HouseProvider } from "../house/house";
 import { frappStackScreenLayout } from "../root/frapp-error";
 import { color, timing } from "../theme";
@@ -81,6 +83,16 @@ export function StartLayout({
   useEffect(() => {
     if (goes) onGoes?.();
   }, [goes, onGoes]);
+  useLayoutEffect(() => {
+    if (!opens) return;
+    doorLight.ready();
+    return doorLight.notNeeded;
+  }, [opens]);
+  // Before the redirect, which is an effect: the light is on by the time these
+  // screens are taken down.
+  useLayoutEffect(() => {
+    if (opens && goes) doorLight.on();
+  }, [opens, goes]);
   const away = useMemo(
     () => ({
       words: screen !== "shown" || opens,

@@ -242,11 +242,3 @@ export function pickUiEventProperties(
   }
   return picked;
 }
-
-/** A failed API call, as the shared client reports it (`onFailedRequest`). */
-export type FailedRequestReport = {
-  route: string;
-  method: string;
-  status: number | null;
-  code: string | null;
-};

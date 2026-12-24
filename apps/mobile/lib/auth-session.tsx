@@ -20,6 +20,7 @@ import { AppState } from "react-native";
 import { signInWithNativeApple } from "./apple-auth";
 import { signInWithNativeGoogle } from "./google-auth";
 import { onlineManager } from "@tanstack/react-query";
+import { getRecorder } from "@repo/observability/identified-posthog";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   describeEmailCodeError,
@@ -806,6 +807,8 @@ export function AuthSessionProvider({
   );
 
   const signOut = useCallback(async () => {
+    // While the session still works: what it recorded last goes with it.
+    await getRecorder()?.signOut();
     if (supabase) {
       let ended = false;
       try {

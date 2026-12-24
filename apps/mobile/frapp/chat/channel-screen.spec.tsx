@@ -290,9 +290,26 @@ vi.mock("../ask/ask-in-channel", () => ({
 // What the post wiring is handed, and hands back (#7370).
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
+  /** What the conversation does once the answer has posted. */
+  posted: null as {
+    clearDraft: () => void;
+    sendNote: (note: string, picks: unknown[]) => void;
+  } | null,
   askPost: null as object | null,
   failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
+}));
+vi.mock("@repo/hooks/ask-channel-turns", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-channel-turns")>()),
+  useAskPostInComposer: (
+    input: { setTarget: (target: unknown) => void } & NonNullable<
+      typeof askWire.posted
+    >,
+  ) => {
+    askWire.setTarget = input.setTarget;
+    askWire.posted = input;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
 }));
 // The background's reads (`@repo/hooks/conversation-background`).
 // A document card's reach line (#8187) reads the API; set per test.
@@ -419,10 +436,6 @@ vi.mock("@repo/hooks", async () => {
       stage: () => undefined,
       cancel: () => undefined,
     }),
-    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
-      askWire.setTarget = input.setTarget;
-      return { askPost: askWire.askPost, cancel: askWire.cancel };
-    },
     ...names,
     ...hide,
     ...naming,
@@ -761,6 +774,7 @@ import {
   END_MUTE_LABEL,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
+  NO_DRAFT_PICKS,
   MUTE_FOR_A_WHILE_LABEL,
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
@@ -2911,6 +2925,24 @@ describe("a channel on the phone", () => {
       askWire.askPost = null;
       askWire.failure = null;
       askWire.cancel.mockReset();
+    });
+
+    it("empties the box once the answer posted, and sends its note", async () => {
+      const setDraft = vi.fn();
+      const setDraftPicks = vi.fn();
+      state.chat = { ...state.chat, setDraft, setDraftPicks };
+      await draw();
+      await act(async () => {
+        askWire.posted!.clearDraft();
+        askWire.posted!.sendNote("See you there", []);
+      });
+      expect(setDraft).toHaveBeenCalledExactlyOnceWith("");
+      const change = setDraftPicks.mock.calls[0]?.[0] as () => unknown;
+      expect(change()).toEqual(NO_DRAFT_PICKS);
+      expect(state.chat.send).toHaveBeenLastCalledWith("See you there", {
+        mentionPicks: [],
+        keepDraft: true,
+      });
     });
 
     it("says in an error toast that it couldn't be posted", async () => {

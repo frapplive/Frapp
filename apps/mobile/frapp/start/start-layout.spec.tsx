@@ -13,6 +13,14 @@ vi.mock("./app-ahead", () => ({
 vi.mock("../house/house", () => ({
   HouseProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
+const light = vi.hoisted(() => ({ heard: [] as string[] }));
+vi.mock("../house/door-light", () => ({
+  doorLight: {
+    ready: () => light.heard.push("ready"),
+    on: () => light.heard.push("on"),
+    notNeeded: () => light.heard.push("not needed"),
+  },
+}));
 // The open route: it says what it hears of the frame.
 const route = vi.hoisted(() => ({
   mounts: 0,
@@ -79,6 +87,7 @@ describe("the frame of the screens before the app", () => {
     route.mounts = 0;
     route.throws = false;
     app.onIn = null;
+    light.heard = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -145,6 +154,22 @@ describe("the frame of the screens before the app", () => {
     expect(redirects()).toEqual([]);
     act(() => app.onIn!());
     expect(redirects()).toEqual(["/chat"]);
+  });
+
+  it("has the door's light over the app from when they are sent in, and not before", async () => {
+    await draw({ screen: "away" });
+    expect(light.heard).toEqual([]);
+    await draw({ screen: "away", to: "/chat", opens: true });
+    act(() => route.away.through!());
+    expect(light.heard).toEqual(["ready"]);
+    act(() => app.onIn!());
+    expect(light.heard).toEqual(["ready", "on"]);
+  });
+
+  it("puts no light over an account that goes elsewhere", async () => {
+    await draw({ screen: "away", to: "/welcome" });
+    expect(redirects()).toEqual(["/welcome"]);
+    expect(light.heard).toEqual([]);
   });
 
   // The app's launch is timed from here. Started any sooner, a slow phone spent

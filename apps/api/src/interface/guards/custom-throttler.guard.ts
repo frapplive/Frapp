@@ -26,7 +26,7 @@ import {
   authRejected,
   tokenExpired,
 } from './auth-rejected.exception';
-import { READ_METHODS } from '../http/read-methods';
+import { READ_METHODS } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 

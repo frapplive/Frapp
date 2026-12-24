@@ -2,6 +2,7 @@
 
 import { useHoldContent } from "./content-ready";
 import type { ReactNode } from "react";
+import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { Button } from "./button";
@@ -88,6 +89,7 @@ export function ErrorCard({
   retrying?: boolean;
   className?: string;
 }) {
+  useErrorCardRecord(error);
   const line = body ?? (error === undefined ? null : errorCopy(error));
   const retry = onRetry && (error === undefined || canTryAgain(error));
   return (

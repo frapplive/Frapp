@@ -1,8 +1,21 @@
 import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import type { NextFunction, Request, Response } from 'express';
-import { CLIENT_BUILD_HEADER, CLIENT_HIDDEN_HEADER } from '@repo/validation';
-import { isQuietRequest } from '#domain/constants/quiet-features';
+import {
+  isQuietRequest,
+  QUIET_VISIT,
+  SLOW_READ_MS,
+  UNRECORDED_ROUTES,
+  updateOf,
+  visitOf,
+} from '@repo/observability';
+import {
+  CLIENT_BUILD_HEADER,
+  CLIENT_HIDDEN_HEADER,
+  CLIENT_UPDATE_HEADER,
+  CLIENT_VISIT_HEADER,
+  READ_METHODS,
+} from '@repo/validation';
 import type { AppSeen } from '#domain/entities';
 import {
   callWallAt,
@@ -14,7 +27,6 @@ import {
 import { routeSpeed } from '../../infrastructure/observability/route-speed/route-speed';
 import type { RequestSample } from '../../infrastructure/observability/route-speed/route-speed-recorder';
 import { neverFails, writeRow } from '../../infrastructure/observability/rows';
-import { READ_METHODS } from '../http/read-methods';
 import { requestAppSeen } from '../http/request-app';
 import {
   getHeaderValue,
@@ -22,20 +34,6 @@ import {
 } from '../types/request-context.types';
 
 const logger = new Logger('RequestTrips');
-
-const SLOW_READ_MS = 1_000;
-
-/**
- * Routes that leave no row: probes, the events that become rows of their own,
- * and the waitlist, which the privacy page keeps out of our analytics.
- */
-export const UNRECORDED_ROUTES: ReadonlySet<string> = new Set([
-  '/health',
-  '/health/ready',
-  '/v1/analytics/events',
-  '/v1/waitlist',
-  '/v1/waitlist/details',
-]);
 
 /**
  * Opens the request's trip count (`request-trips.ts`, #7606) before the Nest
@@ -117,9 +115,15 @@ export function routePathOf(request: Request): string | null {
   return typeof path === 'string' ? `${request.baseUrl ?? ''}${path}` : null;
 }
 
-/** Whether nothing recorded about a request may say who sent it. */
+/**
+ * Whether nothing recorded about a request may say who sent it: a quiet
+ * feature's, or any other the app sent from a quiet screen.
+ */
 export function isQuiet(request: Request): boolean {
-  return isQuietRequest(routePathOf(request) ?? '', request.body);
+  return (
+    request.headers?.[CLIENT_VISIT_HEADER] === QUIET_VISIT ||
+    isQuietRequest(routePathOf(request) ?? '', request.body)
+  );
 }
 
 /**
@@ -175,6 +179,8 @@ function writeRequestRow(
       app: seen?.app,
       platform: seen?.platform ?? undefined,
       version: versionOf(request, seen),
+      update_id: updateOf(request.headers[CLIENT_UPDATE_HEADER]),
+      visit: visitOf(request.headers[CLIENT_VISIT_HEADER]),
       request_id: request.requestId,
       sentry_id: row.sentryId,
       facts: row.facts,
