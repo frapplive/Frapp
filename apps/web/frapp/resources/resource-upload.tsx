@@ -166,9 +166,7 @@ export function ResourceUploadPane({
             pending={queue.sending}
             onClick={() => void send()}
           >
-            {queue.summary.finished
-              ? UPLOAD_WORDS.done
-              : UPLOAD_WORDS.send(Math.max(queue.summary.waiting, 1))}
+            {queue.summary.button}
           </Button>
         }
       />

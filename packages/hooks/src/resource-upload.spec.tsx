@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { uploadSummary, useResourceUploadQueue } from "./resource-upload";
+import { type UploadRowState, uploadSummary, useResourceUploadQueue } from "./resource-upload";
 
 describe("useResourceUploadQueue", () => {
   it("sends each waiting file in order and keeps a refusal's words on its row", async () => {
@@ -97,5 +97,13 @@ describe("useResourceUploadQueue", () => {
 describe("uploadSummary", () => {
   it("is not finished with nothing in it", () => {
     expect(uploadSummary([]).finished).toBe(false);
+  });
+
+  it("names its button by the files left, counting none before one is added (#9014)", () => {
+    const row = (state: UploadRowState) => ({ key: state, name: "a", file: "a", state, reason: null, retryable: false });
+    expect(uploadSummary([]).button).toBe("Upload");
+    expect(uploadSummary([row("filed"), row("sending"), row("waiting")]).button).toBe("Upload 2 files");
+    expect(uploadSummary([row("filed"), row("sending")]).button).toBe("Upload 1 file");
+    expect(uploadSummary([row("filed")]).button).toBe("Done");
   });
 });

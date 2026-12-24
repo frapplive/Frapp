@@ -80,8 +80,13 @@ export const UPLOAD_WORDS = {
     filed: "Uploaded",
     refused: "Not uploaded",
   } satisfies Record<UploadRowState, string>,
+  /** The main button: it counts no file until one is added. */
   send: (count: number) =>
-    count === 1 ? "Upload 1 file" : `Upload ${count.toLocaleString("en-US")} files`,
+    count === 0
+      ? "Upload"
+      : count === 1
+        ? "Upload 1 file"
+        : `Upload ${count.toLocaleString("en-US")} files`,
   done: "Done",
   filedAll: (count: number) =>
     count === 1 ? "Uploaded 1 file" : `Uploaded ${count.toLocaleString("en-US")} files`,
@@ -215,13 +220,16 @@ export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
   const filed = count("filed");
   const refused = count("refused");
   const sending = count("sending");
+  /** Every file has been tried and none is left to send. */
+  const finished = rows.length > 0 && waiting === 0 && sending === 0;
   return {
     waiting,
     filed,
     refused,
     /** Refused rows Try again would send. */
     retryable: rows.filter((row) => row.state === "refused" && row.retryable).length,
-    /** Every file has been tried and none is left to send. */
-    finished: rows.length > 0 && waiting === 0 && sending === 0,
+    finished,
+    /** The main button's words. */
+    button: finished ? UPLOAD_WORDS.done : UPLOAD_WORDS.send(waiting + sending),
   };
 }

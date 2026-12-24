@@ -125,7 +125,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 - **Replace:** moving through days and months, and changing the sort.
 - **Closing.** A back arrow, X or Escape on something opened in this tab goes Back, so Forward reopens it.
   On something that arrived from a link, a notification or a reload, it replaces the address with its parent.
-  A record another page opened is replaced by that page (§ Coming back to a page).
+  A record another page opened goes Back to that page too, past its panel and its full page, or is replaced by it in a browser that can't say what is under it (§ Coming back to a page).
 - **One-shot marks erase themselves** with a replace once acted on: `?new=1`, `&message=` once the jump lands, `&excuse=1`, `?setting=`, and in the new look `&pane=details` on `/chat`, which opens the channel with its details beside it, where an old link to one channel's settings lands (#6450).
 - **A dead or forbidden id** opens the page with a short inline note in place of the record, and its parameter is replaced away.
 

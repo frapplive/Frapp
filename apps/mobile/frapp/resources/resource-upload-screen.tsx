@@ -178,11 +178,7 @@ function UploadForm({
             <Button
               track="resource-upload-screen: done"
               variant="main"
-              label={
-                queue.summary.finished
-                  ? UPLOAD_WORDS.done
-                  : UPLOAD_WORDS.send(Math.max(queue.summary.waiting, 1))
-              }
+              label={queue.summary.button}
               unmet={
                 queue.summary.waiting === 0 && !queue.summary.finished
                   ? UPLOAD_WORDS.noFiles
