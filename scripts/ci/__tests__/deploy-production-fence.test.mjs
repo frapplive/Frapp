@@ -1320,7 +1320,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     const config = ALERT_CONFIGS["deploy-production"];
     assert.equal(config.workflowFile, ".github/workflows/deploy-production.yml");
     assert.equal(config.workflowLabel, workflowKeys(CALLER).get("name"));
-    assert.equal(config.workflowLabel, "Deploy production", "migration-snapshot.yml triggers on this name");
+    assert.equal(config.workflowLabel, "Deploy production");
     assert.equal(config.gateJob, null, "validate failing costs nothing and must never alert");
     assert.deepEqual(config.deployJobs, ["deploy"]);
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");
