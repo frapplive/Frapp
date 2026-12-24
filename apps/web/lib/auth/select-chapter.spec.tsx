@@ -67,8 +67,8 @@ describe("useSelectChapter", () => {
     expect(activateMutate).toHaveBeenCalledWith("chap-2");
     expect(setActiveChapterId).toHaveBeenCalledWith("chap-2");
     // Order is the whole point: refreshing before activating would reissue the
-    // token with the old claim, and writing the store before either would put
-    // x-chapter-id ahead of the claim (403 chapter.context.mismatch).
+    // token with the old claim, and writing the store before either would leave
+    // x-chapter-id and the claim naming different chapters.
     expect(calls).toEqual(["activate", "refreshSession", "setActiveChapterId"]);
   });
 
@@ -83,8 +83,9 @@ describe("useSelectChapter", () => {
 
     expect(switched).toBe(false);
     // Fail-closed: pointing x-chapter-id at a chapter the un-refreshed token
-    // still disagrees with would 403 every subsequent request. Not writing the
-    // store is also what keeps the cache intact, since the drop is keyed on it.
+    // still disagrees with would leave the two naming different chapters. Not
+    // writing the store is also what keeps the cache intact, since the drop is
+    // keyed on it.
     expect(setActiveChapterId).not.toHaveBeenCalled();
   });
 

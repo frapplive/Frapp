@@ -17,7 +17,7 @@ Production has no app a chapter can join yet, so every call to action is **Join 
 | Apps page | A platforms page, no buttons | iPhone, Android, Mac, Windows and web, each drawn. No store or download link until the stores open |
 | Where sign-ups live | Our own database | `POST /v1/waitlist` stores the address and mails a confirmation through Resend ([#7520](https://github.com/frapplive/Frapp/issues/7520)); no outside list service |
 
-Two findings from that research bind the copy. GroupMe has Mac and Windows apps, so no page may say otherwise and the compare tables carry no desktop row. And the landing's analytics are anonymous by design (ADR-22): the sign-up event carries where it happened and the version, never the address.
+Two findings from that research bind the copy. GroupMe has Mac and Windows apps, so no page may say otherwise and the compare tables carry no desktop row. And the landing's analytics are anonymous by design: the sign-up event carries where it happened and the version, never the address.
 
 ## Decisions carried from the Signet site
 

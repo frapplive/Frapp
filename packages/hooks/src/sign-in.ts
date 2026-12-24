@@ -73,15 +73,6 @@ export function maskEmail(email: string): string {
   return `${address[0]}•••${address.slice(at)}`;
 }
 
-/**
- * Apple's Hide My Email (#5775): an account signed in with Apple whose
- * address is the relay Apple made up, which no chapter's invite or roster
- * knows.
- */
-export function isApplePrivateRelay(email: string | null | undefined): boolean {
-  return /@privaterelay\.appleid\.com$/i.test(email?.trim() ?? "");
-}
-
 /** "0:42", as the boards count a wait down. */
 export function countdownClock(seconds: number): string {
   const whole = Math.max(0, Math.ceil(seconds));

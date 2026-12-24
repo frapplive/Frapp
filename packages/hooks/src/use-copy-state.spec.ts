@@ -19,7 +19,11 @@ describe("useCopyState", () => {
         true,
       );
     });
-    expect(write).toHaveBeenCalledWith(expect.any(Function), "Copy link");
+    expect(write).toHaveBeenCalledWith(
+      expect.any(Function),
+      "Copy link",
+      undefined,
+    );
     expect(result.current.shownFor("a")).toBe("copied");
     expect(result.current.shownFor("b")).toBeNull();
     act(() => void vi.advanceTimersByTime(2000));

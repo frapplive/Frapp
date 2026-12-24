@@ -35,6 +35,15 @@ export interface SendSchoolCodeEmailParams {
   validMinutes: number;
 }
 
+export interface SendAlumniEmailCodeParams {
+  /** The address the code proves. */
+  to: string;
+  /** The six-digit code, the only copy outside the person's inbox. */
+  code: string;
+  /** How many minutes the code works for, written out in the email. */
+  validMinutes: number;
+}
+
 export interface SendInterestFormCodeEmailParams {
   /** The address the PNM typed on the form. */
   to: string;
@@ -137,6 +146,8 @@ export interface IEmailProvider {
    * `false` when the code didn't go out.
    */
   sendSchoolCodeEmail(params: SendSchoolCodeEmailParams): Promise<boolean>;
+  /** The code for an email after graduation (#8922). Same contract. */
+  sendAlumniEmailCode(params: SendAlumniEmailCodeParams): Promise<boolean>;
   /** The interest form's one-time code (#5977). Same contract. */
   sendInterestFormCodeEmail(
     params: SendInterestFormCodeEmailParams,

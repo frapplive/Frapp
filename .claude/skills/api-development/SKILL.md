@@ -137,7 +137,7 @@ SupabaseAuthGuard      validates the JWT with Auth (getUser), sets request.supab
                        GET/HEAD marked @VerifySessionLocally() on a ChapterGuard route
                        verifies it locally instead and sets request.locallyVerifiedAuthId
 → ChapterGuard         chapter from the x-chapter-id header, the JWT active_chapter_id claim
-                       as the default (ADR-27); checks membership and the route's
+                       as the default; checks membership and the route's
                        @TenantKinds (default `chapter`), sets request.appUser,
                        request.member and request.chapterId; gates writes on
                        subscription status and @RequireModule

@@ -46,7 +46,7 @@ const LINK_REFUSALS =
 
 /**
  * A chapter's school and council links (#5974, `school-layer.md` § 2.4).
- * Chapter kind only (ADR-27's default). An officer with
+ * Chapters only, not councils (`ChapterGuard`'s default). An officer with
  * `chapter-config:manage` confirms the school and answers or asks the
  * council; `chapter-config:view` reads where things stand.
  */

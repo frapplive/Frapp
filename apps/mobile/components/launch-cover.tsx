@@ -50,7 +50,8 @@ const EXIT_EASING = Easing.bezier(
  * Then the cover fades into the screen, the emblem easing a little larger
  * (still, with Reduce Motion), and unmounts.
  *
- * The emblem is ADR-25's, animated as a whole image and never redrawn.
+ * The emblem is the brand's locked one, animated as a whole image and never
+ * redrawn.
  *
  * Phones only. The web build has no native splash for it to continue, and
  * lifts the gate at once so nothing there waits on it.

@@ -5,9 +5,9 @@
  * asks here, and they can't disagree.
  *
  * Readers: `check-migration-drift.mjs`'s release baseline, and
- * `resolve-deploy-sha.mjs`'s floor (#3114), and `scripts/eas-update.mjs`, which publishes a
- * production OTA update only from this tag (#3472), and `plan-mobile-release.mjs`, which
- * checks the shipped SHA is still the latest tag, and `release-notes-freshness.mjs`, which
+ * `resolve-deploy-sha.mjs`'s floor (#3114), which `check-latest-tag.mjs` also asks, to stop the
+ * App Review seed when production has moved on, and `scripts/eas-update.mjs`, which publishes a
+ * production OTA update only from this tag (#3472), and `release-notes-freshness.mjs`, which
  * compares What's new at this tag with the commit being deployed (#3804). `_mobile-build.yml`'s two
  * latest-tag checks apply the same rule in shell, because that job runs the
  * deployed tree rather than this file (#3111);

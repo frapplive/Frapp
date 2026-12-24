@@ -21,7 +21,7 @@ How pull requests from Google's Stitch Loop reach `main`. The rules a session fo
   - Who may do what: a guard, a role or rank check, RLS or a policy, auth, tenant scoping, or a cache on any of them.
   - The database: `supabase/`, any SQL, a migration.
   - CI and deploys: anything under `.github/` (workflows run with secrets, and `.github/actions/` runs in every deploy).
-  - What [`AGENTS.md` § ADR discipline](../../AGENTS.md#adr-discipline) sends to Paul first: pricing and billing, legal or App Store copy, the product name and emblem, security and data deletion, production changes, removing a feature.
+  - What [`AGENTS.md` § Past decisions](../../AGENTS.md#past-decisions) sends to Paul first: pricing and billing, legal or App Store copy, the product name and emblem, security and data deletion, production changes, removing a feature.
 - Review before queueing. Stitch cannot push to a pull request in the merge queue, and taking one out (closing and reopening it) happens only on Paul's word. A Stitch pull request has had auto-merge turned on before its review finished ([#7837](https://github.com/frapplive/Frapp/issues/7837)); when the thread finds one queued or set to auto-merge before its review is clean, it tells Paul at once.
 - The repository is public. A title says what the change does, never which weakness production still has (#7746 named the hole it closed).
 

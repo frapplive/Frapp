@@ -186,9 +186,9 @@ describe('ChapterGuard', () => {
     reflector = module.get(Reflector);
   });
 
-  // ADR-27 decision 3 (#5918): an explicit `x-chapter-id` header is
-  // authoritative and the JWT claim is a default. The membership check on the
-  // resolved chapter is the tenant boundary either way.
+  // Since #5918 an explicit `x-chapter-id` header is authoritative and the JWT
+  // claim is a default. The membership check on the resolved chapter is the
+  // tenant boundary either way.
   describe('chapter context resolution', () => {
     const membership = (chapterId: string) => ({
       id: `member-${chapterId}`,
@@ -533,8 +533,8 @@ describe('ChapterGuard', () => {
     });
   });
 
-  // ADR-27 decision 3: a route serves the tenant kinds it declares, `chapter`
-  // alone by default, and refuses another kind as it refuses a non-member.
+  // A route serves the tenant kinds it declares, `chapter` alone by default,
+  // and refuses another kind as it refuses a non-member.
   describe('tenant kind', () => {
     const withKinds = (kinds: string[] | undefined) =>
       jest

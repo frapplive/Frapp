@@ -13,7 +13,7 @@
 // so a failed store build or OTA after a good ship raised nothing either.
 //
 // It raises one `incident` alert per workflow (lib/alert-issue.mjs), which is
-// assigned to the owner and so reaches him by email, the pager (ADR-24). The
+// assigned to the owner and so reaches him by email, the pager. The
 // alert comments only when what fails changes (the failing jobs and, for the
 // desktop apps, the wrapper), so a merge train behind one broken build is one
 // email, not one per merge. It closes on the first run that proves the release
@@ -66,8 +66,9 @@ export const PRODUCTION_MOBILE_CONFIG = {
   name: "production-mobile",
   workflowLabel: "Deploy production",
   workflowFile: ".github/workflows/deploy-production.yml",
-  // Skipped when nothing shipped, or `mobile_build` was `none`. Deploy
-  // production's own alert covers a failed ship.
+  // Skipped when `mobile_build` was `none`, or the owner didn't approve the run. It runs
+  // beside the deploy, so it can pass when nothing shipped: the workflow starts this
+  // alert only after a tagged ship. Deploy production's own alert covers a failed one.
   gateJob: "mobile-plan",
   jobs: {
     "mobile-plan": "decide the app release (OTA update or store build)",
@@ -100,12 +101,12 @@ export const PRODUCTION_MOBILE_CONFIG = {
 const DESKTOP_SETUP_DOC = "frapp-internal/releases/desktop-setup.mdx";
 const DESKTOP_BY_HAND_DOC = "frapp-internal/releases/desktop-by-hand.mdx";
 
-/** The desktop apps' releases: `desktop-release.yml`, automatic after each staging deploy (#6409). */
+/** The desktop apps' releases: `desktop-release.yml`, automatic after each merge (#6409). */
 export const DESKTOP_RELEASE_CONFIG = {
   name: "desktop-release",
   workflowLabel: "Desktop release",
   workflowFile: ".github/workflows/desktop-release.yml",
-  // Skipped when the staging deploy shipped nothing, or for a `point` run.
+  // Skipped when CI on main didn't pass, or for a `point` run.
   gateJob: "plan",
   // RUNTIME is the wrapper's fingerprint here.
   runtimeLabel: "Wrapper",
@@ -113,18 +114,17 @@ export const DESKTOP_RELEASE_CONFIG = {
     plan: "decide whether the desktop wrapper changed",
     build: "compile the desktop shell",
     sign: "package and sign the desktop app (Mac: sign and notarize; Windows: Azure Artifact Signing)",
-    publish: "publish Frapp Staging's desktop app to its update channels",
+    publish: "publish the build made by hand to the beta channel",
   },
   alert: defineAlert({
     title: "Desktop releases are failing — computers with Frapp are not getting wrapper changes",
     labels: ["area:ci", "P1"],
   }),
   impact:
-    "Installed desktop apps stay on the version they have. A failed Frapp Staging build or publish " +
-    "leaves the chapter's computers behind; a failed Frapp (production) build leaves Deploy production " +
-    "nothing to publish for this wrapper. The web app itself is unaffected.",
+    "Installed desktop apps stay on the version they have: Deploy production has no signed build of " +
+    "this wrapper to publish. The web app itself is unaffected.",
   howToFix:
-    `A job that never started needs nothing: the next staging deploy signs what is missing. Otherwise open ` +
+    `A job that never started needs nothing: the next merge signs what is missing. Otherwise open ` +
     `the failed step's log from the run link and re-run the run: a re-run of one commit keeps its ` +
     `version, and a channel is always given the version's kept feed, so its checksums match the bucket's files. A Windows sign-in error is ` +
     `usually an expired \`AZURE_CLIENT_SECRET\`; a Mac signing error, the Developer ID certificate (${DESKTOP_SETUP_DOC} § 2. Signing secrets).`,
@@ -150,7 +150,7 @@ export const PRODUCTION_DESKTOP_CONFIG = {
     "desktop app did not get this commit's wrapper, so installed copies keep the one they have.",
   howToFix:
     `Open the failed step's log. "No signed Frapp build of wrapper ..." means no signed production build of ` +
-    `it is kept and nothing running will make one. The next staging deploy signs it, or sooner, re-run the failed ` +
+    `it is kept and nothing running will make one. The next merge signs it, or sooner, re-run the failed ` +
     `jobs of the last Desktop release that failed; the next Deploy production then publishes it. If it can't wait, release ` +
     `it by hand (${DESKTOP_BY_HAND_DOC}).`,
   closesOn: "the next Deploy production whose desktop job succeeds",

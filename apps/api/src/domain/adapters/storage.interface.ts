@@ -98,8 +98,8 @@ export interface IStorageProvider {
    * signed upload URL): server-side report rendering.
    *
    * Not for bytes that come from somewhere else. Everything this process sends
-   * to Storage is outbound bandwidth Render bills, so a file fetched from a
-   * third party should be copied inside Supabase instead (ADR-26).
+   * to Storage is outbound bandwidth Frapp pays its host for, so avoid
+   * carrying a third party's file through here.
    *
    * Two existing callers send bytes from elsewhere: Google Drive copies, and a
    * member's photo rewritten without its location metadata, written back over

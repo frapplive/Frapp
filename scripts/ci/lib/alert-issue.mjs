@@ -12,11 +12,11 @@
 // GitHub UI detaches it and the next failure files a fresh issue rather than
 // silently writing to a human-renamed thread.
 //
-// This module is the one place an alert's label and assignee are set
-// (ADR-24 decision 2). Every watchdog derives its lookup label from here rather
-// than repeating the literal, because the label is half of each alert's
-// identity. A watchdog left on the old label would stop finding its own open
-// alert, file a duplicate, and never close the original.
+// This module is the one place an alert's label and assignee are set. Every
+// watchdog derives its lookup label from here rather than repeating the
+// literal, because the label is half of each alert's identity. A watchdog left
+// on the old label would stop finding its own open alert, file a duplicate, and
+// never close the original.
 //
 // - `incident` is the lookup label for every alert. `/next` §0.2 treats it as
 //   never-claimable, which stops agent sessions picking an alert up as if it

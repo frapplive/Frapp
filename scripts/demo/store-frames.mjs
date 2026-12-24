@@ -49,9 +49,9 @@ export const FRAME_COLOURS = {
  * by a fraction of the frame height, and `rot` tilts it in degrees.
  *
  * Captions follow the listing rules: nothing that ranks the app itself, no
- * award, price or promotion text (Play), no "Signet" anywhere (ADR-25), and
- * written the way a member would say it. A member's rank inside the app is
- * a feature, not a store ranking.
+ * award, price or promotion text (Play), no "Signet" anywhere, and written the
+ * way a member would say it. A member's rank inside the app is a feature, not
+ * a store ranking.
  */
 export const STORE_FRAMES = [
   {
@@ -110,9 +110,10 @@ export function frameText(frame) {
 
 /**
  * Play forbids text that ranks the app, cites an award, or quotes a price or
- * promotion on a screenshot; ADR-25 keeps "Signet" off every surface. Why a
- * frame's copy breaks either; empty when it doesn't. A word list, so it
- * catches the usual phrasings, not every one: the owner still reads the set.
+ * promotion on a screenshot; "Signet" is the design system's internal name and
+ * goes on no surface. Why a frame's copy breaks either; empty when it doesn't.
+ * A word list, so it catches the usual phrasings, not every one: the owner
+ * still reads the set.
  */
 const STORE_CLAIM = new RegExp(
   [

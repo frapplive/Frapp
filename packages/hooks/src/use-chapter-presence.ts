@@ -45,7 +45,7 @@ import type { OwnStatus } from "./member-status";
  * viewer, keeping that publication truthful, and reducing presence state into
  * something renderable.
  *
- * **No Postgres writes.** Presence is ephemeral per ADR-02: it lives on the
+ * **No Postgres writes.** Presence is ephemeral on purpose: it lives on the
  * Realtime socket and nowhere else, so nothing here persists and a member going
  * offline leaves no row to reap. (The status a member *picks* is stored, on
  * their settings row, #3845; this hook only carries it.)

@@ -21,8 +21,11 @@
 import { useDeferredValue, useMemo, useRef } from "react";
 import {
   can,
+  canAny,
   compareByLastName,
   compareRolesByRank,
+  emailReach,
+  EXEC_PERMISSIONS,
   heldRoles,
   isActiveRole,
   isBaseRole,
@@ -37,6 +40,7 @@ import {
 } from "@repo/validation";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
+import { directoryEmails } from "./directory-emails";
 import { directoryFilterRows } from "./directory-filter-rows";
 import {
   DIRECTORY_ORDER_SORT,
@@ -61,13 +65,14 @@ import {
   type OfficeSection,
 } from "./directory-page";
 import { memberLabel } from "./display-names";
+import { factOptions } from "./fact-options";
 import {
   fraternalDrop,
   fraternalOrderComparator,
   fraternalRank,
   usesFraternalOrder,
 } from "./fraternal-order";
-import { filtersOn, type FilterRow } from "./filter-rows";
+import { filtersOn, type FilterRange, type FilterRow } from "./filter-rows";
 import { onFirstTry } from "./first-try";
 import { useKeptView } from "./kept-view";
 import { matchWords } from "./lit-words";
@@ -109,13 +114,19 @@ export type DirectoryRow = {
    * The wide list's columns (picked 12-17), and the two-line row's office
    * at its end: the member's office (`officeTitle`, which also names New
    * Member and a tier role such as Lavaliers), their class's name, and
-   * their graduation year. `null` where unknown.
+   * their graduation year. `null` where unknown. An alumnus's city, company
+   * and email (#8922) are their member's own.
    */
   columns: {
     office: string | null;
     className: string | null;
     year: number | null;
   };
+  /**
+   * An alumnus Copy emails leaves out, their address being Apple's: a lock at
+   * the end of a row with no Email column, for someone who can copy (#8922).
+   */
+  emailLocked: boolean;
   /**
    * An officer who may give roles sees this member holds no base role yet
    * (#5802): the yellow mark, "Needs a base role" on hover. Never on an
@@ -140,18 +151,13 @@ export type DirectoryRow = {
   own: boolean;
 };
 
-const FILTER_ORDER = [
-  "role",
-  "class",
-  "year",
-  "status",
-  "phone-reach",
-  "period",
-];
-
 const NO_FILTER = {
   roleId: null as string | null,
-  year: null as string | null,
+  yearFrom: null as string | null,
+  yearTo: null as string | null,
+  city: null as string | null,
+  company: null as string | null,
+  major: null as string | null,
   classId: null as string | null,
   status: null as DirectoryStatus | null,
   phoneReach: null as PhoneReachFilter | null,
@@ -205,6 +211,7 @@ export function useDirectory(input: {
   const permissions = permissionsRead.data?.permissions;
   const canInvite = can("members:invite", permissions);
   const canGiveRole = can("roles:manage", permissions);
+  const canCopyEmails = canAny(EXEC_PERMISSIONS, permissions);
   // Fraternal order (#6529): drag in the order view, and the class tools.
   // The chapter's order is outside chat, so a chat only one reads it (#8877).
   const canOrder = !useChatOnly() && can("members:order", permissions);
@@ -375,6 +382,10 @@ export function useDirectory(input: {
       name: memberLabel(member.display_name, userId),
       line,
       columns,
+      emailLocked:
+        canCopyEmails &&
+        member.is_alumni === true &&
+        emailReach(member.email) === "hidden",
       missingBase,
       lineReady: member.is_alumni ? true : lineReady,
       pending: member.has_completed_onboarding !== true,
@@ -385,9 +396,8 @@ export function useDirectory(input: {
     };
   };
 
-  // The filters: the board's five rows in its order and words (R15Directory),
-  // with Major and Groups left off (groups are removed) and Sort in its own
-  // pill. A standing's period stays in the panel, uncounted.
+  // The filters, in `directoryFilterRows`' order: Sort is in its own pill,
+  // and a standing's period stays in the panel, uncounted.
   const listed =
     list === "alumni"
       ? alumni
@@ -425,29 +435,78 @@ export function useDirectory(input: {
     ],
     [roles, canGiveRole, list],
   );
+  // Where alumni are now and what they studied (#8922), from what they typed.
+  const alumniOptions = useMemo(
+    () => ({
+      city: factOptions(alumni.map((m) => m.current_city)),
+      company: factOptions(alumni.map((m) => m.current_company)),
+      major: factOptions(alumni.map((m) => m.major)),
+    }),
+    [alumni],
+  );
+  // A pick whose option has gone reads as off.
+  const offered = (
+    options: readonly { value: string }[],
+    value: string | null,
+  ) => (options.some((o) => o.value === value) ? value : null);
+  const onAlumni = list === "alumni";
+  // A range is one pick: a list without one of its ends leaves it off whole,
+  // rather than reading "2019 to 2021" as everyone since 2019.
+  const yearsOffered = [picks.yearFrom, picks.yearTo].every(
+    (year) => year === null || offered(yearOptions, year) !== null,
+  );
+  const years: FilterRange = yearsOffered
+    ? { from: picks.yearFrom, to: picks.yearTo }
+    : { from: null, to: null };
   const live = {
-    roleId: roleOptions.some((o) => o.value === picks.roleId)
-      ? picks.roleId
-      : null,
-    year: yearOptions.some((o) => o.value === picks.year) ? picks.year : null,
+    roleId: offered(roleOptions, picks.roleId),
+    city: onAlumni ? offered(alumniOptions.city, picks.city) : null,
+    company: onAlumni ? offered(alumniOptions.company, picks.company) : null,
+    major: onAlumni ? offered(alumniOptions.major, picks.major) : null,
     classId: classNameOf(picks.classId) ? picks.classId : null,
     status: picks.status,
     phoneReach: seesPhoneReach ? picks.phoneReach : null,
   };
   const set = (patch: Partial<typeof NO_FILTER>) =>
     setPicks((current) => ({ ...current, ...patch }));
-  const built = directoryFilterRows({
+  const filterRows = directoryFilterRows({
     role: {
       options: roleOptions,
       value: live.roleId,
       onChange: (roleId) => set({ roleId }),
     },
-    major: { options: [], value: null, onChange: () => {} },
     year: {
+      label: onAlumni ? DIRECTORY_WORDS.classYear : DIRECTORY_WORDS.graduating,
       options: yearOptions,
-      value: live.year,
-      onChange: (year) => set({ year }),
+      value: years,
+      chip: onAlumni
+        ? DIRECTORY_WORDS.classOf
+        : DIRECTORY_WORDS.graduatingYears,
+      // Both ends, from what the row shows: an end left off can't come back.
+      onChange: (patch) => {
+        const next = { ...years, ...patch };
+        set({ yearFrom: next.from, yearTo: next.to });
+      },
     },
+    alumni: onAlumni
+      ? {
+          city: {
+            options: alumniOptions.city,
+            value: live.city,
+            onChange: (city) => set({ city }),
+          },
+          company: {
+            options: alumniOptions.company,
+            value: live.company,
+            onChange: (company) => set({ company }),
+          },
+          major: {
+            options: alumniOptions.major,
+            value: live.major,
+            onChange: (major) => set({ major }),
+          },
+        }
+      : null,
     pledgeClass: {
       label: classWord,
       options: keepsClasses
@@ -469,7 +528,6 @@ export function useDirectory(input: {
             set({ phoneReach: value as PhoneReachFilter | null }),
         }
       : null,
-    sort: { options: [], value: sort, defaultValue: sort, onChange: () => {} },
     period: metric
       ? {
           options: standings.windowOptions,
@@ -478,16 +536,7 @@ export function useDirectory(input: {
         }
       : null,
   });
-  const filters: FilterRow[] =
-    list === "invited"
-      ? []
-      : FILTER_ORDER.flatMap((key) => {
-          const row = built.find((r) => r.key === key);
-          if (!row) return [];
-          return key === "year"
-            ? [{ ...row, label: DIRECTORY_WORDS.graduating }]
-            : [row];
-        });
+  const filters: FilterRow[] = list === "invited" ? [] : filterRows;
   const filterCount = filtersOn(filters).length;
 
   // Plain computations: a list of a chapter's size (about 50 actives, a few
@@ -497,11 +546,16 @@ export function useDirectory(input: {
     listed,
     {
       roleId: live.roleId,
-      graduationYear: live.year !== null ? Number(live.year) : null,
+      graduationYears: {
+        from: years.from === null ? null : Number(years.from),
+        to: years.to === null ? null : Number(years.to),
+      },
+      city: live.city,
+      company: live.company,
+      major: live.major,
       pledgeClassId: live.classId,
       status: live.status,
       phoneReach: live.phoneReach,
-      majorMemberIds: null,
     },
     {
       chapterRoles: roles,
@@ -565,6 +619,14 @@ export function useDirectory(input: {
     actives: searched.filter((m) => m.is_alumni !== true).sort(byName),
     alumni: searched.filter((m) => m.is_alumni === true).sort(byName),
   };
+
+  const searching =
+    typed.length > 0 && (deferred !== typed || searchRead.isPending);
+  // Copy emails copies exactly who the page shows: the filtered list, or
+  // what the search found (#8922).
+  const emails = directoryEmails(
+    typed.length > 0 ? [...found.actives, ...found.alumni] : flat,
+  );
 
   // The rank rules the API holds giving to (#4071, #5903), from the one copy
   // `role-tiers` reads for today's role editor: a control that would always
@@ -736,6 +798,11 @@ export function useDirectory(input: {
       giveRole: canGiveRole,
       order: canOrder,
       seesPhoneReach,
+      // Not over a failed read, which would call everyone's email missing.
+      copyEmails:
+        canCopyEmails &&
+        !(membersRead.isError && !membersRead.data) &&
+        !(typed.length > 0 && searchRead.isError && !searchRead.data),
     },
     /** A council: one list of members, no Alumni (#5933). */
     council,
@@ -847,6 +914,8 @@ export function useDirectory(input: {
     /** How many the list holds under the filters, of how many it holds. */
     shown: filtered.length,
     total: listed.length,
+    /** The addresses of everyone shown, for Copy emails; `coming` while they load. */
+    emails: { ...emails, coming: !membersRead.data || searching },
     rows: flat.map(rowOf),
     offices: offices.map((section) => ({
       ...section,
@@ -870,7 +939,7 @@ export function useDirectory(input: {
       on: typed.length > 0,
       /** The typed words, lower-cased, to light in a name. */
       words: matchWords(typed),
-      loading: typed.length > 0 && (deferred !== typed || searchRead.isPending),
+      loading: searching,
       isError: searchRead.isError && searchRead.data === undefined,
       retry: () => void searchRead.refetch(),
       actives: found.actives.map(rowOf),

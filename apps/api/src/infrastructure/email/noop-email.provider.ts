@@ -51,6 +51,14 @@ export class NoopEmailProvider implements IEmailProvider {
   }
 
   /** Logs neither the code nor the address, as the school code. */
+  sendAlumniEmailCode(): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) alumni email code`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  /** Logs neither the code nor the address, as the school code. */
   sendInterestFormCodeEmail(
     params: SendInterestFormCodeEmailParams,
   ): Promise<boolean> {

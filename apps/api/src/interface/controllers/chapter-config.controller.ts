@@ -97,8 +97,7 @@ export class ChapterConfigController {
   })
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
-    summary:
-      'Update chapter config (writes audit log + posts to #chapter-audit)',
+    summary: 'Update chapter config (writes the audit log)',
   })
   // `track` reads the opt-out after this handler, so a PATCH that opts the
   // chapter out is itself not recorded.

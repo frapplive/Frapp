@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import {
-  PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_RECONNECT,
-  plusCreateForms,
+  plusCreateContext,
   plusMenuModel,
   type PlusCreateContext,
 } from "@repo/chat-core/plus-menu";
@@ -370,22 +369,15 @@ export function useComposerAttach(
  * held by the same rules (#7037).
  */
 export function usePlusCreateContext(): PlusCreateContext {
-  const { isOffline } = useConnection();
-  const permissionsRead = useMyPermissions();
-  const permissions = permissionsRead.data?.permissions as
-    readonly string[] | undefined;
-  const modules = useChapterModules();
-  const chatOnly = useChatOnly();
-  return {
-    rows: PLUS_MENU_CREATE_ROWS,
-    forms: plusCreateForms(permissions, permissionsRead.isError, chatOnly),
-    moduleStatus: modules.status,
-    isModuleEnabled: modules.isEnabled,
-    offline: isOffline,
+  return plusCreateContext({
+    role: useMyPermissions(),
+    modules: useChapterModules(),
+    offline: useConnection().isOffline,
+    chatOnly: useChatOnly(),
     // Read only by a form reached without its row; the plus draws no
     // footer, as web's doesn't.
     roleRetryHint: PHONE_ROLE_RETRY,
-  };
+  });
 }
 
 /** What the member does when their role couldn't be read, on the phone. */

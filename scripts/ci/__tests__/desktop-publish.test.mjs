@@ -17,7 +17,6 @@ import {
   heldWrapper,
   offeredWrapper,
   parseArgs,
-  platformsFound,
   point,
   promote,
   readObject,
@@ -65,7 +64,7 @@ const FILES = [
   "latest-linux.yml",
   "builder-debug.yml",
 ];
-const RECORD = { fingerprint: "aaaa1111bbbb2222", version: "0.2.0", commit: "c".repeat(40), app: "staging" };
+const RECORD = { fingerprint: "aaaa1111bbbb2222", version: "0.2.0", commit: "c".repeat(40), app: "production" };
 const read = (file) => {
   if (file.endsWith("wrapper.json")) return JSON.stringify(RECORD);
   if (file.endsWith("latest-linux.yml")) return LINUX_FEED;
@@ -401,19 +400,12 @@ test("release uploads the plan with gcloud into an empty bucket", async () => {
   ]);
 });
 
-test("versions compare part by part, and a folder's feeds say which OSes signed", () => {
+test("versions compare part by part", () => {
   assert.ok(compareVersions("0.1.2972", "0.1.1") > 0);
   assert.ok(compareVersions("0.1.9", "0.1.10") < 0);
   assert.ok(compareVersions("1.0.0", "0.9.99") > 0);
   assert.equal(compareVersions("0.2.0", "0.2.0"), 0);
   assert.throws(() => compareVersions("0.2.0-beta", "0.2.0"), /plain version/);
-  assert.equal(platformsFound(FILES), "all");
-  assert.equal(platformsFound(WIN_FILES), "windows");
-  assert.equal(platformsFound(MAC_FILES), "mac");
-  assert.equal(platformsFound(LINUX_FILES), "linux");
-  // One OS failed to sign: the others still go out.
-  assert.equal(platformsFound([...LINUX_FILES, ...WIN_FILES]), "windows,linux");
-  assert.throws(() => platformsFound(["wrapper.json"]), /no OS signed/);
 });
 
 test("point copies a published version's kept feeds onto a channel, staged when asked", async () => {
@@ -575,51 +567,31 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const controller = readFileSync(join(repo, "apps/api/src/interface/controllers/desktop-update.controller.ts"), "utf8");
   const gcp = readFileSync(join(repo, "scripts/gcp/lib.sh"), "utf8");
   const deployProduction = readFileSync(join(repo, ".github/workflows/deploy-production.yml"), "utf8");
-  // One bucket per environment. Each job picks by the app it builds or
-  // writes, and anything that isn't production gets staging's; every place
-  // that picks a value must pick the same one.
-  const picked = (name) => {
-    const lines = [
-      ...workflow.matchAll(new RegExp(`^ +${name}: \\$\\{\\{ [\\w.]+ == 'production' && '([^']+)' \\|\\| '([^']+)' \\}\\}$`, "gm")),
-    ];
-    assert.ok(lines.length > 0, `the workflow picks ${name} by environment`);
-    const values = new Set(lines.map((line) => `${line[1]} ${line[2]}`));
-    assert.equal(values.size, 1, `every job picks the same ${name}`);
-    return { production: lines[0][1], staging: lines[0][2] };
+  // Each value is written once per job that uses it, and always the same.
+  const written = (name) => {
+    const values = new Set([...workflow.matchAll(new RegExp(`^ +${name}: (\\S+)$`, "gm"))].map((line) => line[1]));
+    assert.equal(values.size, 1, `every job writes the same ${name}`);
+    return [...values][0];
   };
-  const buckets = picked("DESKTOP_BUCKET");
-  // Deploy production's desktop job writes production's bucket only.
-  assert.equal(/^ +DESKTOP_BUCKET: (\S+)$/m.exec(deployProduction)?.[1], buckets.production);
-  for (const environment of ["production", "staging"]) {
-    const bucket = new RegExp(`^  ${environment}: '([^']+)',$`, "m").exec(api)?.[1];
-    assert.ok(bucket, `the API constant names ${environment}'s bucket`);
-    assert.equal(buckets[environment], bucket);
-    assert.match(gcp, new RegExp(`^DESKTOP_RELEASES_BUCKET_${environment.toUpperCase()}="${bucket}"$`, "m"));
-  }
-  assert.notEqual(buckets.production, buckets.staging);
+  const bucket = written("DESKTOP_BUCKET");
+  // Deploy production's desktop job writes the same one.
+  assert.equal(/^ +DESKTOP_BUCKET: (\S+)$/m.exec(deployProduction)?.[1], bucket);
+  assert.equal(/^  production: '([^']+)',$/m.exec(api)?.[1], bucket);
+  assert.match(gcp, new RegExp(`^DESKTOP_RELEASES_BUCKET_PRODUCTION="${bucket}"$`, "m"));
   assert.equal(/^export const DESKTOP_RELEASES_PREFIX = '([^']+)';$/m.exec(api)?.[1], PREFIX);
   assert.ok(api.includes(`const RELEASE_FILE = ${SERVED_FILE};`), "the API's file-name rule is SERVED_FILE");
   // Only the release workflow gives a build its update address (an unsigned
   // CI build gets none and never updates), and it is the API route in front
-  // of that environment's bucket, on the host the Cloud Shell scripts name.
+  // of the bucket, on the host the Cloud Shell scripts name.
   assert.match(builder, /^publish: null$/m);
-  const urls = picked("DESKTOP_UPDATE_URL");
-  for (const environment of ["production", "staging"]) {
-    const host = new RegExp(`^GCP_${environment.toUpperCase()}_HOST="([^"]+)"$`, "m").exec(gcp)?.[1];
-    assert.equal(urls[environment], `https://${host}/v1/desktop/updates`);
-  }
-  // Each app is packaged from its own file, under the name and id that file
-  // gives it (apps/desktop/src/shared/variant.spec.ts holds those to the app).
-  const configs = picked("DESKTOP_BUILDER_CONFIG");
-  const names = picked("DESKTOP_APP_NAME");
-  const ids = picked("DESKTOP_APP_ID");
-  const installers = picked("DESKTOP_INSTALLER_PREFIX");
-  for (const environment of ["production", "staging"]) {
-    const packaging = readFileSync(join(repo, "apps/desktop", configs[environment]), "utf8");
-    assert.match(packaging, new RegExp(`^productName: ${names[environment]}$`, "m"));
-    assert.match(packaging, new RegExp(`^appId: ${ids[environment].replaceAll(".", "\\.")}$`, "m"));
-    assert.match(packaging, new RegExp(`^  artifactName: ${installers[environment]}\\$\\{version\\}\\.\\$\\{ext\\}$`, "m"));
-  }
+  const host = /^GCP_PRODUCTION_HOST="([^"]+)"$/m.exec(gcp)?.[1];
+  assert.equal(written("DESKTOP_UPDATE_URL"), `https://${host}/v1/desktop/updates`);
+  // The app is packaged under the name and id its packaging file gives it
+  // (apps/desktop/src/shared/variant.spec.ts holds those to the app).
+  const packaging = readFileSync(join(repo, "apps/desktop", written("DESKTOP_BUILDER_CONFIG")), "utf8");
+  assert.match(packaging, new RegExp(`^productName: ${written("DESKTOP_APP_NAME")}$`, "m"));
+  assert.match(packaging, new RegExp(`^appId: ${written("DESKTOP_APP_ID").replaceAll(".", "\\.")}$`, "m"));
+  assert.match(packaging, new RegExp(`^  artifactName: ${written("DESKTOP_INSTALLER_PREFIX")}\\$\\{version\\}\\.\\$\\{ext\\}$`, "m"));
   assert.match(controller, /@Controller\(['"]desktop\/updates['"]\)/);
 });
 

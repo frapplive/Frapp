@@ -9,7 +9,7 @@ import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
  * answer's event format and the words both clients show.
  *
  * The format is versioned and defined once, here, for the API that writes it
- * and for web and mobile that read it (ADR-28, Consequences). The rules that
+ * and for web and mobile that read it. The rules that
  * let an installed mobile build keep working when the format grows:
  *
  * - Every event carries `v`. A reader takes events whose `v` it knows and

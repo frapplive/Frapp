@@ -15,7 +15,7 @@ import { RbacModule } from '../rbac/rbac.module';
  * Scheduled workers for spec-required, time-triggered behavior that no user
  * action initiates. Runs in-process on the API against the already-registered
  * `ScheduleModule.forRoot()`, matching the in-process posture the chat workers
- * use (ADR-09).
+ * use.
  *
  * Unlike those workers, a `@Cron` handler fires on **every** replica rather
  * than following a single Realtime subscription, so multi-instance safety here

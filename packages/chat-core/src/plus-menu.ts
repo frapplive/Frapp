@@ -369,6 +369,35 @@ export type PlusCreateContext = Omit<
 >;
 
 /**
+ * What the composer's Poll, Event and Task rows read, on web and the phone:
+ * the board's rows, what the member's role may make, whether the chapter is
+ * chat only, its modules and the connection. `roleRetryHint` is what to do when the role couldn't
+ * be read, where a form says so.
+ */
+export function plusCreateContext(input: {
+  role: { data?: { permissions?: unknown }; isError: boolean };
+  modules: {
+    status: PlusMenuModuleStatus;
+    isEnabled: (moduleKey: string) => boolean;
+  };
+  offline: boolean;
+  /** The chapter stopped paying, so it makes only what chat holds. */
+  chatOnly: boolean;
+  roleRetryHint: string;
+}): PlusCreateContext {
+  const permissions = input.role.data?.permissions as
+    readonly string[] | undefined;
+  return {
+    rows: PLUS_MENU_CREATE_ROWS,
+    forms: plusCreateForms(permissions, input.role.isError, input.chatOnly),
+    moduleStatus: input.modules.status,
+    isModuleEnabled: input.modules.isEnabled,
+    offline: input.offline,
+    roleRetryHint: input.roleRetryHint,
+  };
+}
+
+/**
  * The new plus's form rows, as both apps' composers list them after Photo
  * and GIF: each row {@link plusMenuModel} offers, with why it is greyed
  * (`null` when it can be used). Photo's own limit isn't read here; each

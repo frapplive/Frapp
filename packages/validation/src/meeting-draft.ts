@@ -38,8 +38,8 @@ const DueDate = z
  * the API clamps every field after its own checks.
  *
  * `quote` is the line of the notes an item came from, copied character for
- * character. The API keeps an item only when its quote is in the notes
- * (ADR-28 decision 4), so a decision the notes don't hold never reaches the
+ * character. The API keeps an item only when its quote is in the notes,
+ * so a decision the notes don't hold never reaches the
  * editor.
  *
  * Since #4935 a draft reads several sources (each note-taker's notes and the

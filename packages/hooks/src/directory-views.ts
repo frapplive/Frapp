@@ -149,20 +149,46 @@ export function directoryRowMarks<R>(
   };
 }
 
+/** A wide list's columns after the name; each app gives each its width. */
+export type DirectoryColumn = {
+  key:
+    | "office"
+    | "class"
+    | "graduates"
+    | "graduated"
+    | "city"
+    | "company"
+    | "email";
+  label: string;
+};
+
 /**
- * The wide list's column headings (picked 12-17): Name, then Office (Role
- * on All, where a member with no office reads as their base role), the
- * chapter's word for a class, and Graduates (Graduated for alumni).
+ * The wide list's columns (picked 12-17): Office (Role on All, where a
+ * member with no office reads as their base role), the chapter's word for a
+ * class, and Graduates. Alumni have their own (#8922): when they graduated,
+ * where they live and work, and their email.
  */
-export function directoryColumnWords(
+export function directoryColumns(
   dir: Pick<Directory, "list" | "classWord">,
-): { name: string; office: string; className: string; year: string } {
-  return {
-    name: WORDS.columnName,
-    office: dir.list === "all" ? WORDS.columnRole : WORDS.columnOffice,
-    className: dir.classWord,
-    year: dir.list === "alumni" ? WORDS.columnGraduated : WORDS.columnGraduates,
-  };
+  /** A search's two lists each have their own, whichever list is open. */
+  alumni = dir.list === "alumni",
+): DirectoryColumn[] {
+  if (alumni) {
+    return [
+      { key: "graduated", label: WORDS.columnGraduated },
+      { key: "city", label: WORDS.columnCity },
+      { key: "company", label: WORDS.columnCompany },
+      { key: "email", label: WORDS.columnEmail },
+    ];
+  }
+  return [
+    {
+      key: "office",
+      label: dir.list === "all" ? WORDS.columnRole : WORDS.columnOffice,
+    },
+    { key: "class", label: dir.classWord },
+    { key: "graduates", label: WORDS.columnGraduates },
+  ];
 }
 
 /**

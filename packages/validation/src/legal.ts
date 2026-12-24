@@ -12,7 +12,7 @@ export const MINIMUM_AGE = 17;
 
 /**
  * The youngest anyone may use Frapp Intelligence: Google Cloud's terms bar generative
- * AI in services for people under 18 (ADR-28). Meet Frapp Intelligence's Continue
+ * AI in services for people under 18. Meet Frapp Intelligence's Continue
  * confirms it (`FRAPP_AI_COPY.disclosure`), and nothing the member asks or
  * writes reaches a model without that yes (gate 2 of `spec/behavior/ai.md`
  * § Consent; the chapter's own records stand behind the president's switch,

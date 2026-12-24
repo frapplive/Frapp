@@ -8,8 +8,8 @@
  * merges?"; `scripts/ci/validate-deploy-sha.mjs` and
  * `scripts/ci/resolve-deploy-sha.mjs` ask "did these pass on the commit being
  * deployed?". Keeping the list here keeps a governance writer off the production
- * deploy path, and one roster read both ways stands in for the deploy-specific
- * roster #1375 considered and rejected (ADR-20 amendment 2026-09-01, #1383).
+ * deploy path (#1383). Both questions read this one roster: #1375 considered a
+ * second, deploy-specific one and rejected it, because two hand-kept lists drift.
  *
  * This file is the one home for these names and for what each check validates:
  * keep each description beside its entry and point docs here.
@@ -55,7 +55,7 @@ const RUNNING_CHECKS = [
   // request and in the merge queue its first step is the hold guard
   // (`scripts/ci/pr-hold-guard.mjs`, #7035): red while the pull request or an
   // issue its body names carries `parked`. Then the checks that install nothing:
-  // secret scanning (gitleaks; ADR-17), migration filenames and edits
+  // secret scanning (gitleaks), migration filenames and edits
   // (`check:migration-safety`), and, when `changes.pglite` matches (its filter
   // lists the seed, #7326), supabase/seed/chapter_directory.csv: canonical
   // #RRGGBB colors, real archetypes, no duplicate natural keys (#840). The seed
@@ -80,16 +80,15 @@ const RUNNING_CHECKS = [
   // queue by `changes.deps` (#6571). ROLLOUT: same caveat as ci-scripts-tests.
   "dependency-audit",
   // apps/web + packages/hooks and chat-core, the only suite covering
-  // packages/hooks. Path-gated by a job-level `if:`, which reports
-  // Success when skipped, so it can still be required (ADR-15 amendment
-  // 2026-08-19). ROLLOUT: same caveat as ci-scripts-tests.
+  // packages/hooks. Path-gated by a job-level `if:`, which reports Success when
+  // skipped, so it can still be required. ROLLOUT: same caveat as
+  // ci-scripts-tests.
   "web-tests",
   // Required only because the path-gated jobs need it: a job skipped for a
   // failed `needs:` parent reports `skipped`, which satisfies a required check,
-  // so every parent of a required check must be required too (ADR-15 amendment
-  // 2026-08-19). It always runs: its condition is on the filter step, not the job.
-  // It also warms the module and package caches for every other job; that part
-  // can't fail it.
+  // so every parent of a required check must be required too. It always runs:
+  // its condition is on the filter step, not the job. It also warms the module
+  // and package caches for every other job; that part can't fail it.
   "changes",
   // The web app walked signed in on a real stack (a disposable Supabase, the
   // API, a production build): the sidebar's three pages, three channels, the

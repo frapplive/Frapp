@@ -25,6 +25,7 @@ import {
   can,
   isChatTimeoutActive,
   MEMBER_CONTACT_COPY,
+  emailReach,
   needsBaseRole,
   phoneReachStateLabel,
   TASK_EXTENSION_COPY,
@@ -738,7 +739,7 @@ export function memberContactCopy(
     };
   }
   const email = member?.email?.trim();
-  if (email) {
+  if (email && emailReach(email) === "ok") {
     return {
       value: email,
       label: MEMBER_CONTACT_COPY.copyEmail,
@@ -840,7 +841,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     facts: memberCardFacts(facts),
     details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
-    email: member.email?.trim() || null,
+    email: facts.find((fact) => fact.key === "email")?.value ?? null,
     held,
     /**
      * Their title's role, drawn first and filled in its colour; `null` for

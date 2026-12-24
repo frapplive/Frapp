@@ -25,7 +25,11 @@ import {
   isCurrentList,
   type DirectoryHeaderItem,
 } from "@repo/hooks/directory-page";
-import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
+import {
+  filterValueLabel,
+  filtersOn,
+  type FilterRow,
+} from "@repo/hooks/filter-rows";
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
   CONTROL_WORDS,
@@ -43,15 +47,16 @@ import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import { Field, SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
-import { Picker, PickerList } from "../ui/picker";
+import { Picker, PickerList, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, SkeletonControl } from "../ui/states";
+import { HoverWord } from "../ui/hover-word";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import {
@@ -59,6 +64,7 @@ import {
   useGiveRoleMode,
   type GiveRoleMode,
 } from "./give-role-mode";
+import { CopyEmailsButton } from "./copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
 import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
@@ -211,6 +217,7 @@ export function DirectoryScreen({
     list,
     canInvite: dir.can.invite,
     canGiveRole: dir.can.giveRole,
+    canCopyEmails: dir.can.copyEmails,
     hasMyLink: myLink !== null,
   });
   const headerEntries: Record<DirectoryHeaderItem, MenuAction | null> = {
@@ -286,6 +293,8 @@ export function DirectoryScreen({
                     label={WORDS.invite}
                     onPress={() => setInviting(true)}
                   />
+                ) : header.button === "copyEmails" ? (
+                  <CopyEmailsButton emails={dir.emails} />
                 ) : null}
                 {header.lone === "myLink" && myLink ? (
                   <CopyButton
@@ -329,7 +338,9 @@ export function DirectoryScreen({
             ordering={ordering}
             onEditOrder={() => setEditing(true)}
             onOpen={openMember}
-            onSort={(next) => setSort(next === DIRECTORY_DEFAULT_LIST_SORT ? null : next)}
+            onSort={(next) =>
+              setSort(next === DIRECTORY_DEFAULT_LIST_SORT ? null : next)
+            }
             onInvite={dir.can.invite ? () => setInviting(true) : undefined}
             menuFor={rowActions.menuFor}
           />
@@ -431,7 +442,7 @@ function ListBody({
           {on.map((filter) => (
             <Chip
               key={filter.key}
-              label={filterValueLabel(filter)}
+              label={filter.chip ?? filterValueLabel(filter)}
               onRemove={() => filter.onChange(filter.anyValue)}
               removeLabel={FILTER_CHIP_WORDS.remove(
                 filter.label,
@@ -560,7 +571,17 @@ function FilterSheetButton({
 }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
-  const filter = dir.filters.find((row) => row.key === picking) ?? null;
+  // A range's From and To are each picked from their own list.
+  const picked = dir.filters
+    .flatMap((row) => [
+      { row, title: row.label },
+      ...(row.ends ?? []).map((end) => ({
+        row: end,
+        title: `${row.label}, ${end.label.toLowerCase()}`,
+      })),
+    ])
+    .find(({ row }) => row.key === picking);
+  const filter = picked?.row ?? null;
   const sortSays =
     dir.sortOptions.find((option) => option.value === dir.sort)?.label ?? "";
   const close = () => {
@@ -578,14 +599,15 @@ function FilterSheetButton({
       />
       <Sheet
         track="directory-screen: sort by"
-        scrolls={false}
+        // A picker's list scrolls by itself; the rows here can outgrow a small phone.
+        scrolls={picking === null}
         edge="flush"
         open={open}
         onClose={close}
         title={
           picking === "sort"
             ? WORDS.sortBy
-            : (filter?.label ?? CONTROL_WORDS.filter)
+            : (picked?.title ?? CONTROL_WORDS.filter)
         }
       >
         {picking === "sort" ? (
@@ -622,15 +644,19 @@ function FilterSheetButton({
                 onOpen={() => setPicking("sort")}
               />
             ) : null}
-            {dir.filters.map((row) => (
-              <Row
-                key={row.key}
-                size="base"
-                title={row.label}
-                trailing={<Value words={filterValueLabel(row)} />}
-                onOpen={() => setPicking(row.key)}
-              />
-            ))}
+            {dir.filters.map((row) =>
+              row.ends ? (
+                <RangeRow key={row.key} row={row} onPick={setPicking} />
+              ) : (
+                <Row
+                  key={row.key}
+                  size="base"
+                  title={row.label}
+                  trailing={<Value words={filterValueLabel(row)} />}
+                  onOpen={() => setPicking(row.key)}
+                />
+              ),
+            )}
             <View style={styles.sheetFoot}>
               <Text style={styles.count}>
                 {WORDS.shownOf(dir.shown, dir.total)}
@@ -647,6 +673,32 @@ function FilterSheetButton({
         )}
       </Sheet>
     </>
+  );
+}
+
+/** A range's From and To, side by side under its name; each opens its list. */
+function RangeRow({
+  row,
+  onPick,
+}: {
+  row: FilterRow;
+  onPick: (key: string) => void;
+}) {
+  return (
+    <View style={styles.range}>
+      <Text style={styles.rangeLabel}>{row.label}</Text>
+      <View style={styles.rangeEnds}>
+        {row.ends?.map((end) => (
+          <Field key={end.key} label={end.label}>
+            <PickerPill
+              shown={filterValueLabel(end)}
+              label={`${row.label}, ${end.label}`}
+              onPress={() => onPick(end.key)}
+            />
+          </Field>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -835,7 +887,7 @@ export function MemberRows({
               undefined
             }
             trailing={
-              twoLines && (office || mark) ? (
+              twoLines && (office || mark || row.emailLocked) ? (
                 <View style={styles.end}>
                   {office ? (
                     <Text
@@ -845,6 +897,11 @@ export function MemberRows({
                     >
                       {office}
                     </Text>
+                  ) : null}
+                  {row.emailLocked ? (
+                    <HoverWord word={WORDS.hiddenByApple}>
+                      <Symbol name="lock" size="small" tint={color.textFaint} />
+                    </HoverWord>
                   ) : null}
                   {mark}
                 </View>
@@ -880,6 +937,13 @@ const styles = StyleSheet.create({
   },
   count: { ...text("meta"), color: color.textMuted },
   value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
+  range: {
+    gap: space[2.5],
+    paddingHorizontal: size.screenInset,
+    paddingVertical: space[3],
+  },
+  rangeLabel: { ...text("label"), color: color.text },
+  rangeEnds: { flexDirection: "row", gap: space[2.5] },
   sheetFoot: {
     flexDirection: "row",
     alignItems: "center",

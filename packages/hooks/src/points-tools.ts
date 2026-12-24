@@ -19,6 +19,7 @@ import {
   pointsCountOf,
   raised,
   signedPoints,
+  writableEmail,
   type PointCategory,
   type PointWords,
 } from "@repo/validation";
@@ -442,7 +443,8 @@ export function adjustMemberOptions(
       return {
         userId,
         name: memberLabel(member.display_name, userId),
-        email: typeof member.email === "string" ? member.email : null,
+        email:
+          typeof member.email === "string" ? writableEmail(member.email) : null,
       };
     })
     .filter((row): row is NonNullable<typeof row> => row !== null);

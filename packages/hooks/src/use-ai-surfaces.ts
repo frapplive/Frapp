@@ -12,7 +12,7 @@ import { useMyPermissions } from "./use-user";
 
 /**
  * Which AI features this member can reach right now, one answer for web and
- * the phone (`spec/behavior/ai.md` § Consent; ADR-28).
+ * the phone (`spec/behavior/ai.md` § Consent).
  *
  * The first gate is the server's: with no AI provider configured every AI
  * route answers 404 `ai.not_available`, `useAiConsent` reads that as `null`,
@@ -54,7 +54,7 @@ export interface AiSurfaces {
 
 /**
  * What decides the answer that each app reads its own way. `council`: the
- * open tenant is known to be a council (ADR-27), which has no AI yet: every
+ * open tenant is known to be a council, which has no AI yet: every
  * `/v1/ai` chapter route refuses it (#5933), so it reads as a server without
  * AI and no surface is drawn. So does a chat only chapter (#8877): the server
  * refuses its questions, and each member's threads can still be deleted in

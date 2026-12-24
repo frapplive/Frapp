@@ -112,7 +112,7 @@ Recruitment is tabled: put its issues in the bucket they fit, and never raise th
    `/next` off it ([`next.md`](../../commands/next.md) §0.2 condition 5), so it sits in the Backlog under the bucket it
    blocks. An issue that needs a person but has no `[human]` title tag (a bare `human` label, only the "Human action
    required" body opener, or an ask held for the owner's go under
-   [`AGENTS.md` § ADR discipline](../../../AGENTS.md#adr-discipline)) gets the `[human] ` title prefix before it leaves
+   [`AGENTS.md` § Past decisions](../../../AGENTS.md#past-decisions)) gets the `[human] ` title prefix before it leaves
    triage: the title tag is the one hold both `/next` and the console's start gate (`isByHand` in
    `apps/console/src/work.ts`) read ([`routines.md` § Label roster](../../../docs/ci-cd/routines.md#label-roster)).
    This overrides `issue-triage`'s "leave it in triage" for anything older than 7 days.

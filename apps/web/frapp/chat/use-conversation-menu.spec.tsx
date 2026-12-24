@@ -168,6 +168,28 @@ describe("a message's rows", () => {
   });
 });
 
+it("leaves a refused pin or delete to the notice its write shows", async () => {
+  // A plain function, since a mock would take the refusal in hand itself:
+  // one nothing catches fails this run.
+  const refused: string[] = [];
+  const refuse = (write: string) => () => {
+    refused.push(write);
+    return Promise.reject(new Error("refused"));
+  };
+  const { menu, press } = open({
+    chat: {
+      ...calls,
+      setPinned: refuse("pin"),
+      delete: refuse("delete"),
+    } as never,
+  });
+  menu.on.togglePinned?.();
+  const { delete: dialog } = press((on) => on.delete?.());
+  (dialog?.onDelete as (message: ChatMessage) => void)(MESSAGE);
+  await new Promise((done) => setTimeout(done));
+  expect(refused).toEqual(["pin", "delete"]);
+});
+
 describe("a row that asks first", () => {
   it("deletes the message once that is confirmed", () => {
     const { delete: dialog } = open().press((on) => on.delete?.());

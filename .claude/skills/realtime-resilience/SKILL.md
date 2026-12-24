@@ -48,8 +48,8 @@ TypeScript source.
 
 ## 2. Do not re-key the chat topic to dodge a collision
 
-The topic stays `chat:channel:<id>`, because the push worker reads presence on that same topic
-(ADR-10). Re-keying it silently disables push suppression.
+The topic stays `chat:channel:<id>`, because the push worker reads presence on that same topic.
+Re-keying it silently disables push suppression.
 
 ## 3. One mobile monitor; do not re-split the outbox
 

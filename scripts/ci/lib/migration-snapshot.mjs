@@ -49,8 +49,7 @@ export const SNAPSHOT_WORKFLOW = ".github/workflows/migration-snapshot.yml";
  * publisher. Runs on `main` take the newest snapshot as it is.
  *
  * This limit is the only guard on everything else: a publisher that has been
- * failing since the last Deploy production run, staging's half, which nothing
- * waits for (the action's header says why), and an apply made by hand. Scheduled
+ * failing since the last Deploy production run, and an apply made by hand. Scheduled
  * runs here start hours late (the 06:30 `db-backup.yml` cron started at 11:52Z
  * on 2026-09-23), so 24 hours spans a missed day of the 4-hourly schedule.
  */

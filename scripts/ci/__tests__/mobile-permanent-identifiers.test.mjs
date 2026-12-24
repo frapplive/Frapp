@@ -11,10 +11,10 @@
 // tidy that renames one ships a binary that can't reach what the old ones
 // left behind, with nothing failing until a member taps a dead link.
 //
-// WHERE EACH ONE IS DECIDED. spec/ui/brand-identity.md § 1 (the naming rule
-// ADR-25 set) lists the permanent identifiers, and
-// spec/environments/README.md § Mobile (EAS) says why the EAS project id is
-// one. Change the spec first, then this lock.
+// WHERE EACH ONE IS DECIDED. spec/ui/brand-identity.md § 1 (the naming rule)
+// lists the permanent identifiers, and spec/environments/README.md § Mobile
+// (EAS) says why the EAS project id is one. Change the spec first, then this
+// lock.
 //
 // WHAT IT CHECKS.
 // - `apps/mobile/app.json` carries each name above, and `updates.url` points
@@ -43,10 +43,10 @@
 // - Every `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_APP_URL` in `eas.json`, on
 //   every profile as it resolves through `extends`, is an https frapp.live
 //   origin (a development-client build may use a loopback http origin).
-// - No hosting-platform hostname (Render, Vercel, Cloud Run: ADR-24's current
-//   and planned hosts, a closed list that grows when ADR-24 adopts a host) in
-//   the non-spec sources of apps/mobile and of every
-//   workspace package it bundles, comments included. Git lists the files
+// - No hosting-platform hostname (Render, Vercel, Cloud Run: every host the API
+//   or web has run on, a closed list that grows with a new host) in the
+//   non-spec sources of apps/mobile and of every workspace package it bundles,
+//   comments included. Git lists the files
 //   (tracked, or untracked and not ignored), so there is no skip list to
 //   narrow, and the function that reads them is pinned by the hash of its
 //   text. The scan is textual: it
@@ -126,7 +126,7 @@ const SENTRY_PLUGIN = "@sentry/react-native/expo";
 const WORKSPACE_SCOPE = "@repo/";
 const PLATFORMS = ["ios", "android"];
 
-/** ADR-24's hosts for the API and web, today and planned. */
+/** Every host the API or web has run on: Render (until #5228), Vercel, Cloud Run. */
 export const HOSTING_PLATFORM_DOMAINS = ["onrender.com", "vercel.app", "run.app"];
 /** The eas.json keys that address this repo's own services. */
 const OWN_SERVICE_URL_KEYS = ["EXPO_PUBLIC_API_URL", "EXPO_PUBLIC_APP_URL"];

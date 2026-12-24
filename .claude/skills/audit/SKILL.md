@@ -171,16 +171,16 @@ Workflows with specific audit concerns (the full set is `.github/workflows/`):
 | Workflow | File | Key concerns |
 |----------|------|--------------|
 | CI | `ci.yml` | Required jobs passing, correct triggers |
-| Deploy (staging) | `deploy-staging.yml`, calling `_deploy.yml` | Secret handling (the called job names its environment and the call passes `secrets: inherit`, without which they read empty; its first step checks the secrets arrived), migration gating, health checks, order (web and landing build before the migration, upload only after the API verify and the client checks) |
-| Deploy (production) | `deploy-production.yml`, calling `_deploy.yml` (#2805) | SHA must be an ancestor of `main` and CI-green, one approval, the call passes `secrets: inherit`, installs before any secret and local actions from the trusted ref, the migration replay and working-tree fence, the provider guardrail preflight, deploy-by-commit, the served-commit check, the client checks after it (`smoke-deployed-api.mjs`, before any upload), `CANCELED` treated as failure, the alert on a failed ship |
+| Deploy (production) | `deploy-production.yml`, calling `_deploy.yml` (#2805) | SHA must be an ancestor of `main` and CI-green, one approval for a run a person starts, the call passes `secrets: inherit` (without which the called job's secrets read empty; its first step checks they arrived), installs before any secret and local actions from the trusted ref, the migration replay and working-tree fence, the provider guardrail preflight, deploy-by-commit, the served-commit check, the client checks after it (`smoke-deployed-api.mjs`, before any upload), `CANCELED` treated as failure, the alert on a failed ship |
 | Production guardrails | `production-guardrails.yml` | Vercel `frapp-web` and `frapp-landing` not linked to Git (the Render half went with Render, #5228) |
 | Release | `release.yml` | Version bump logic, tag creation, `workflow_call` input plumbing |
 | Docs | `docs.yml` | Not a documentation gate — what its job checks: [`docs-ci.md` § What runs](../../../docs/ci-cd/docs-ci.md#what-runs) |
 | Links | `links.yml` | Markdown links and heading anchors, offline — [`docs-ci.md` § What runs](../../../docs/ci-cd/docs-ci.md#what-runs) |
 
 The guardrail settings live only in provider dashboards and fail open: if one drifts, merges to
-`main` can reach production ungated. Both Vercel projects are deliberately unlinked from Git
-([ADR-21](../../../spec/architecture/adr/adr-21.md)), so the invariant to audit is that they stay
+`main` can reach production ungated. Both Vercel projects are deliberately unlinked from Git,
+because what a push shipped was a dashboard setting the repo couldn't enforce (the past pick, not a
+limit, is on `frapp-internal/decisions/deploys.mdx`). The invariant to audit is that they stay
 unlinked: Vercel `list_projects` should report `link: null` for both, and a present Git link is the
 finding.
 

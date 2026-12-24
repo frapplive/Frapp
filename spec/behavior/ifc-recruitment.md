@@ -14,10 +14,10 @@
 
 This is the **behavior** part of the #4192 design. Three sibling designs own the rest, and this file names what it needs from each:
 
-- **URLs and tenant context:** [ADR-27](https://github.com/pdcarlson/Frapp/pull/4213) (merged as Proposed, pending Paul). This file uses its decisions:
-  - Interest forms are public at `/f/<form-slug>`. The form slug is separate from the chapter slug, so a printed QR code survives a chapter rename, and a chapter can replace its form.
-  - A council lives at `/c/<council-slug>` and campus pages at `/s/<school>`.
-  - **Needed from it:** the PNM view's URL, and how a PNM with no chapter is routed.
+- **Addresses and tenant context:** [`school-layer.md` § Addresses and tenant context](../architecture/school-layer.md#addresses-and-tenant-context).
+  - A council will live at `/c/<council-slug>` and campus pages at `/s/<school>`. A PNM with no chapter lands on their school's page.
+  - Interest forms sit outside both, public at `/f/<form-slug>`. The form slug is separate from the chapter slug, so a printed QR code survives a chapter rename, and a chapter can replace its form.
+  - **Needed from it:** the PNM view's URL.
 - **Screens and layouts:** the UI design.
   - **Needed from it:** the pipeline board, the candidate page, the dashboard, the master list, the merge queue, the import preview and the PNM view.
 - **Tables, columns, RLS and the permission registry's council scope:** the data-model design. Councils are `chapters` rows with `kind = 'council'`, linked to chapters through affiliation tables.
@@ -56,7 +56,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 
 ## Words used here
 
-- **PNM** (potential new member): a student being recruited. One PNM is **one person at one school**, however many chapters they talk to. Each is a school-wide `pnms` row. Once they have a Frapp account, they also get a `school_members` row with status `pnm` (ADR-27).
+- **PNM** (potential new member): a student being recruited. One PNM is **one person at one school**, however many chapters they talk to. Each is a school-wide `pnms` row. Once they have a Frapp account, they also get a `school_members` row with status `pnm`.
 - **Master list:** the council's list of every PNM at the school.
 - **Interest:** a link between a PNM and one chapter. It records how it started: that chapter's form, an event check-in, the council's registration, or an import.
 - **Candidate:** today's `rush_candidates` row, the chapter's own record of a prospect.
@@ -87,7 +87,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 
 `council:grades_import` and `council:eligibility_manage` are **explicit-grant only**: `*` doesn't reach them ([#4222](https://github.com/pdcarlson/Frapp/pull/4222)).
 
-**When a council's master list exists.** Under ADR-27, a new council starts **pending approval** and sees nothing. Two things must happen first:
+**When a council's master list exists.** A new council starts **pending approval** and sees nothing. Two things must happen first:
 1. Chapters accept its link.
 2. Frapp staff approve the council ([who checks a council](../architecture/school-layer.md#who-checks-a-council)).
 
@@ -229,7 +229,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 
 - **Not for NPHC chapters.** A chapter with the `nphc` archetype never gets an interest form. NPHC intake works differently ([`council-types.md`](https://github.com/pdcarlson/Frapp/pull/4264) (PR #4264)).
 - **Created closed.** Every other chapter's form exists as soon as the Rush module is on. It stays closed until a holder of `rush:manage` opens it.
-- **One live form per chapter.** A chapter that wants to know where people came from uses several QR source labels, not several forms. It can replace its form, which issues a new form slug (ADR-27).
+- **One live form per chapter.** A chapter that wants to know where people came from uses several QR source labels, not several forms. It can replace its form, which issues a new form slug.
 
 ### Before the chapter's council link is accepted
 
@@ -247,7 +247,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 ### The public page
 
 **Access:**
-- The page lives at `/f/<form-slug>` (ADR-27). It needs no account and no app, and `ChapterGuard` doesn't apply. A QR code points to it.
+- The page lives at `/f/<form-slug>`. It needs no account and no app, and `ChapterGuard` doesn't apply. A QR code points to it.
 
 **What it shows.** It reads only the form's public fields:
 - the chapter's name and crest, in its accent color (Signet);
@@ -262,7 +262,7 @@ It never shows members, chat or other internal data.
 **When the form is closed,** the page says recruitment isn't open, and links to the council's registration form if there is one.
 
 **Abuse controls:**
-- A rate limit per IP and per address on code sends and submissions (ADR-27).
+- A rate limit per IP and per address on code sends and submissions.
 - A bot challenge before a code is sent.
 - Nothing reaches the chapter until a code is verified.
 
@@ -292,7 +292,7 @@ It never shows members, chat or other internal data.
 
 ### What a submission does
 
-All in one transaction, written server-side (ADR-27):
+All in one transaction, written server-side:
 
 1. **Finds or creates the PNM.**
    - At a school, it uses the [identity rules](#identity-and-duplicates) and creates a school-wide `pnms` row. It adds a `school_members` row with status `pnm` only once the person has a Frapp account.
@@ -335,7 +335,7 @@ _(Built 2026-11-24, #5977.)_ What the build does, and where it differs from the 
 
 ### Consent and privacy text
 
-The text sits above the submit button, never behind a link. Legal and privacy copy is Paul's ([AGENTS.md § ADR discipline](../../AGENTS.md#adr-discipline)). _(Approved by Paul on [#5932](https://github.com/frapplive/Frapp/issues/5932), 2026-11-24, as drafted here; a lawyer's review is still to come. The no-school variant below is not yet settled. What the council sees and shares was reworded on 2026-12-22 on Paul's picks (#8788), and that is owed the same lawyer's review.)_
+The text sits above the submit button, never behind a link. Legal and privacy copy is Paul's ([AGENTS.md § Past decisions](../../AGENTS.md#past-decisions)). _(Approved by Paul on [#5932](https://github.com/frapplive/Frapp/issues/5932), 2026-11-24, as drafted here; a lawyer's review is still to come. The no-school variant below is not yet settled. What the council sees and shares was reworded on 2026-12-22 on Paul's picks (#8788), and that is owed the same lawyer's review.)_
 
 > By submitting, you share this information with **{Chapter}**{ at {School}} so they can contact you about joining. {At a school:} Your name, email, class year and phone also go to **{Council}**, the council {Chapter} belongs to on Frapp (or, if it has none yet, the council it joins), which keeps one recruitment list for {School}. The council sees which chapters you picked, and which one you join. It can share these details with staff at {School}. Other chapters don't see that you signed up here. {Under option B or C, say exactly what other chapters see.} Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with {School}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.
 
@@ -520,7 +520,7 @@ Holders of `rush:manage` can edit them; the page is read-only to everyone else w
 
 ### Permission map
 
-This is what each key gates in this design. Today's meaning of each key is in [`rush.md` § Permissions](rush.md#permissions). Every **chapter-side** route keeps today's class gates (the `rush` module on, plus `members:view`). PNM routes and the public form use the PNM's verified session or the one-time code instead (ADR-27).
+This is what each key gates in this design. Today's meaning of each key is in [`rush.md` § Permissions](rush.md#permissions). Every **chapter-side** route keeps today's class gates (the `rush` module on, plus `members:view`). PNM routes and the public form use the PNM's verified session or the one-time code instead.
 
 | Key | In this design |
 | --- | --- |
@@ -721,7 +721,7 @@ The school reads what the council ticks for it on [its own page](#the-schools-pa
 
 ## The PNM's own view
 
-**Getting in.** The PNM opens the link in their emails, or signs in with their verified email. The view needs a Frapp account but no chapter. Signing in adds a `school_members` row with status `pnm` to their `pnms` row (ADR-27). For a chapter with no school, it's the emailed link only.
+**Getting in.** The PNM opens the link in their emails, or signs in with their verified email. The view needs a Frapp account but no chapter. Signing in adds a `school_members` row with status `pnm` to their `pnms` row. For a chapter with no school, it's the emailed link only.
 
 **What it shows:**
 - their details (editable) and interests;
@@ -828,7 +828,7 @@ Panhellenic formal recruitment needs its own design, not settings on the IFC flo
 
 ## Decisions for Paul
 
-Each of these is on the [AGENTS.md raise-first list](../../AGENTS.md#adr-discipline) or is an open product decision. **Paul reviewed them on 2026-11-11** and took the recommendation on each. Where a call still needs a lawyer or his sign-off on exact wording, it says so.
+Each of these is on the [AGENTS.md raise-first list](../../AGENTS.md#past-decisions) or is an open product decision. **Paul reviewed them on 2026-11-11** and took the recommendation on each. Where a call still needs a lawyer or his sign-off on exact wording, it says so.
 
 1. **Storing GPA. Decided: verdict only for the MVP.**
    - The import computes the verdict and discards the grades ([§ The MVP: verdict only](#the-mvp-verdict-only)). Chapters see no difference.
