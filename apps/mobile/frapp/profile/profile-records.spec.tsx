@@ -620,6 +620,11 @@ describe("Log hours", () => {
     await press("Send for approval");
     expect(find("Send for approval").props.accessibilityState.busy).toBe(true);
     expect(labels()).not.toContain(PROFILE_RECORDS_WORDS.removeProof);
+    // Every field too, so what goes is what was read (#8900).
+    expect(field("What you did").props.disabled).toBe(true);
+    for (const label of [/^Day/, /^Hours/, /^Minutes/]) {
+      expect(find(label).props.accessibilityState.disabled).toBe(true);
+    }
     await act(async () => land());
     expect(() => field("What you did")).toThrow();
   });

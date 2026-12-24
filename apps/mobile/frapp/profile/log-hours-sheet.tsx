@@ -78,13 +78,16 @@ function LogHoursSheet({
       }}
     >
       <View style={styles.sheet}>
-        {form.restored ? <DraftRestored onDiscard={form.empty} /> : null}
+        {form.restored ? (
+          <DraftRestored onDiscard={form.empty} disabled={sending} />
+        ) : null}
         <View style={styles.field}>
           <Text style={styles.label}>{WORDS.what}</Text>
           <TextField
             value={draft.description}
             placeholder={WORDS.whatPlaceholder}
             accessibilityLabel={WORDS.what}
+            disabled={sending}
             maxLength={SERVICE_DESCRIPTION_MAX_LENGTH}
             onChangeText={(description) => edit({ description })}
           />
@@ -94,6 +97,7 @@ function LogHoursSheet({
           <DateField
             size="small"
             label={WORDS.day}
+            disabled={sending}
             value={draft.day}
             onChange={(day) => edit({ day })}
           />
@@ -104,6 +108,7 @@ function LogHoursSheet({
             <Picker
               size="small"
               label={WORDS.hours}
+              disabled={sending}
               value={String(draft.hours)}
               onChange={(hours) => edit({ hours: Number(hours) })}
               options={LOG_HOURS_CHOICES.map((count) => ({
@@ -114,6 +119,7 @@ function LogHoursSheet({
             <Picker
               size="small"
               label={WORDS.minutes}
+              disabled={sending}
               value={String(draft.minutes)}
               onChange={(minutes) => edit({ minutes: Number(minutes) })}
               options={LOG_MINUTES_CHOICES.map((count) => ({
@@ -138,6 +144,7 @@ function LogHoursSheet({
                 size="small"
                 symbol="camera"
                 label={WORDS.addPhoto}
+                pending={sending}
                 onPress={() => void pick()}
               />
             )}
