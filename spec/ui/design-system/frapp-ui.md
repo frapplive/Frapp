@@ -104,7 +104,7 @@ Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](
 A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
 A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
 Copy, Share and Close standing alone are a symbol in a grey circle, 44 on the phone: `IconButton`'s `surface="filled"` on both apps (web's was `edge="outlined"` until #8315).
-The quiet way on under a stack of buttons (sign-in's Have a password?) is `Button`'s `plain`: muted words and no fill, on both apps.
+The quiet way on under a main button is words alone, muted and with no fill: `Later` on the screens before the app (§ Stage).
 Web draws the same looks at its own heights.
 
 ## What the browser draws
@@ -486,7 +486,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
 - The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once.
-- `glow="gold"` lights the last filled box in Frapp's gold where Frapp speaks before it knows the chapter (sign-in), never the chapter colour.
+- Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
 
@@ -580,17 +580,26 @@ It is never also written on the page. These stay where they are:
 
 `useFailureToast` (`ui/failure-toast.ts` on both apps) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
 
-## Onboarding
+## Before the app
 
-### House
+Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8736; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
 
-The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on every onboarding screen that knows a chapter (invites, founding, Welcome back, the chapter picker; not sign-in since 2026-12-22, #8311), and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
-It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
-One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`), so no member's face or name is in it.
+### The house
 
-Its states are `HOUSE_STATES`: what each lights is documented there.
-It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
-Its motion is opacity only: the Web Animations API on web, Reanimated on the UI thread on the phone. A house already lit turns on only what is new.
+- `packages/house-scene` draws it, once for both apps: cut paper at night, a street with a house on it, its door, and the room behind. Web paints it on a canvas in the page; the phone runs the same page in a web view, so a change to it goes out over the air.
+- A screen says what it wants seen (`HouseView`) and where its own words leave room. The drawing works out how to get there and says when it has. `@repo/hooks/start-house` has the view behind each screen.
+- It is decoration: it takes no presses, a screen reader never meets it, and no word or control is ever drawn in it.
+- Anything in the room is whole. Nothing is cut by an edge, and nothing covers what it isn't meant to (Paul, 2026-12-21, of the old house: "stuff overlaps in the wrong ways").
+- It draws the dark the words stand on, so they keep 4.5:1 over any chapter's color.
+- A still picture of it stands in until it is up, when it can't be drawn, and in a shared link's picture (`apps/web/app/join-card/`).
+
+### Stage
+
+`Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
+
+- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong, under the field.
+- With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
+- A field and its results never move while someone types: the results lie over the house (`WithResults`).
 
 ## On the phone
 

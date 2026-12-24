@@ -18,12 +18,12 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 - A council's chapters are shown by their public listing only, never anything of their members.
 - A check-in refused with 409 says only that the member is already on the attendance list, because their row may be an officer's excused or absent mark.
 
-### s02 Join chapter
+### Find your chapter and an invite (`/join`)
 
-- Join chapter offers Delete account on every view, because a zero-membership account is pinned to it and it is the only surface reachable in that state that deletes an account; the other routes the gate permits there delete none (Apple 5.1.1(v)).
+- Delete account is in the corner menu there, because an account with no chapter is pinned to it and it is the only surface reachable in that state that deletes an account (Apple 5.1.1(v)).
 - There is no field to type an invite: nobody types one, and a shared code was never the data model.
 - The clipboard is read only on a tap.
-- An opened or pasted invite is remembered on the device and survives the sign-in leaving the app and a relaunch, so the tap that signs in also joins.
+- An opened or pasted invite is remembered on the device and survives the sign-in leaving the app and a relaunch, so signing in comes back to the same invite.
 
 ### s04 Chat — channels (landing)
 

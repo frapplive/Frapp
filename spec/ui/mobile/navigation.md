@@ -28,7 +28,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Going back
 - Every pushed screen goes back by the platform's gesture. No route turns the gesture off (`lib/routes.spec.ts` fails if one does); a screen may only hold it for a moment with `useHoldSwipeBack`, where the swipe would lose something of its own.
-- The one exception is steps inside one sign-in route (sign-in's email form, join's later views, create-chapter's steps): the iOS swipe can't step back through them, while the drawn back and Android's back can. Making each step its own route is #3586.
+- The one exception is steps inside one route before the app (sign-in's email and code, finding, starting or joining a chapter): the iOS swipe can't step back through them, while the drawn back and Android's back can. Each path is one route because the house behind it is one drawing that never reloads between steps.
 - Every drawn way back does what the gesture does, because a drawn control that went somewhere else would be two answers to one question.
 - A link always has the tabs under it (`unstable_settings.anchor`), so a screen opened cold by a push or a `frapp://` link has somewhere to go back to.
 - Going to a tab pops the stack down to it (`dismissTo`, through `openHref` and `goBackTo` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.
@@ -55,21 +55,21 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - An invite accepts the same query keys as web's `/join`, in the same order: `token`, then `invite`, then `code`.
 - `https://app.frapp.live/join` opens only a store or TestFlight build of the production app, and only while the web serves its two `.well-known` files for the path. The staging app claims its own dashboard's host, since `app.frapp.live` vouches only for production.
 - Every EAS profile carries the link claim, so an internal `preview` build opens production invite links against the staging API, where they are dead. This is accepted.
-- An invite opened by an account that already has a chapter is taken once and marked handled, so s02 never replays it.
+- An invite opened by an account that already has a chapter is taken once and marked handled, so `/join` never replays it.
 - Each web dashboard address and its phone screen are one row of `@repo/validation`'s `web-addresses.ts`, which links tapped in a message, push targets and links from other apps all read, so a push opens where a web link to the same record does.
 - An address that would open its screen without what it points at stays in the browser.
 - iOS reads the app's claimed paths from the web, so a new claim reaches installed builds at the next web deploy, including builds without the handler for it; Android's claims wait on a native version. The app doesn't claim dashboard paths yet; when to claim them is Paul's call (#6185).
-- `(auth)/create-chapter` is exempt from the signed-in bounce into the tabs, so a successful onboard does not yank the officer off the invite step.
+- `(auth)/found` is exempt from the signed-in bounce into the tabs, so a chapter being made does not pull whoever is making it off the steps that are left.
 - Every Auth email carries a code and no link, so an email send passes no redirect.
 - The OAuth redirect is resolved at runtime to whichever scheme owns the running app. Expo Go's form embeds a per-machine host, so it can't be allowlisted once and shared across developers.
 
-## Pre-chapter routing (s02 / s03)
+## Before a chapter
 - `lib/auth-gate.ts` is the single decision both layouts read.
 - A missing `active_chapter_id` claim is not a destination, so the chapter picker is never forced on a member whose token lacks one.
 - A chapters read that fails fails open, to the tabs.
-- Terms come before the welcome screen, so a new member agrees before they can post. The server decides whether they have agreed, never a version compiled into the binary.
-- While the gate reads terms, `/create-chapter` is still allowed, since its wizard carries the same checkbox.
-- Walking a member out of the tabs onto s02, s03 or the Terms prompt is `AppRuntime`'s job, so the frozen `(app)/_layout.tsx` does not have to change.
+- Terms come before `/welcome`, so a new member agrees before they can post. The server decides whether they have agreed, never a version compiled into the binary.
+- While the gate reads terms, `/found` is still allowed, since its steps carry the same acceptance.
+- Walking a member out of the tabs onto `/join`, `/welcome` or the Terms prompt is `AppRuntime`'s job, so the frozen `(app)/_layout.tsx` does not have to change.
 
 ## Typed routes
 - Typed routes are checked only in local development: the generated types are gitignored and written by `expo start`, and without them `Href` widens to `string` in CI. Do not rely on the compiler to catch a bad route on a branch.

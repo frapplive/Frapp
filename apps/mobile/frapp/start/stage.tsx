@@ -324,7 +324,7 @@ function SteppingAside({
   });
   return (
     <Animated.View
-      style={style}
+      style={[styles.steppingAside, style]}
       pointerEvents={up ? "none" : "box-none"}
       accessibilityElementsHidden={up}
       importantForAccessibility={up ? "no-hide-descendants" : "auto"}
@@ -412,6 +412,10 @@ const styles = StyleSheet.create({
     paddingTop: space[2],
     paddingHorizontal: space[4],
   },
+  // React Native lays a child out inside its parent's height, unless the parent
+  // scrolls: what is in here would be measured as short as it is on its way
+  // out, and never come back.
+  steppingAside: { overflow: "scroll" },
   aside: { gap: GAP, flexShrink: 0 },
   leaving: {
     position: "absolute",

@@ -19,13 +19,17 @@ const calls = vi.hoisted(() => ({
 const chapter = vi.hoisted(() => ({
   data: { id: "chapter-1" } as { id: string } | undefined,
 }));
+const viewer = vi.hoisted(() => ({ asked: false }));
 vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({ data: chapter.data }),
   useStartMeetingRecording: () => ({ mutateAsync: calls.start }),
   useConfirmMeetingRecording: () => ({ mutateAsync: calls.confirm }),
   useRemoveMeetingRecording: () => ({ mutateAsync: calls.remove }),
   // `users.id`, another id than the sign-in's auth uid ("user-1").
-  useViewerUserId: () => "users-row-1",
+  useViewerUserId: (options?: { enabled?: boolean }) => {
+    viewer.asked = options?.enabled ?? true;
+    return "users-row-1";
+  },
 }));
 const online = vi.hoisted(() => ({ offline: false }));
 vi.mock("@/lib/connection/use-connection", () => ({
@@ -125,6 +129,15 @@ describe("what a recording tells beyond its state (#8045)", () => {
     eventName: "Chapter meeting",
     maxSeconds: 7200,
   };
+
+  it("asks who this is only with someone signed in", () => {
+    renderHook(() => useMeetingRecorderRuntime());
+    expect(viewer.asked).toBe(true);
+    auth.userId = null;
+    auth.chapterId = null;
+    renderHook(() => useMeetingRecorderRuntime());
+    expect(viewer.asked).toBe(false);
+  });
 
   it("keeps unsent notes on the phone", () => {
     renderHook(() => useMeetingRecorderRuntime());

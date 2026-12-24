@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { extractInviteTokenFromQuery } from "@repo/validation";
-import { FindChapter } from "../find/find-chapter";
+import { FindPage } from "../../start/find/find-page";
 import { InviteFlow, JoinHolding } from "./invite-flow";
 
 /**
@@ -23,5 +23,5 @@ export function JoinPage() {
 function JoinPageBody() {
   const searchParams = useSearchParams();
   const token = extractInviteTokenFromQuery((key) => searchParams.get(key));
-  return token ? <InviteFlow key={token} token={token} /> : <FindChapter />;
+  return token ? <InviteFlow key={token} token={token} /> : <FindPage />;
 }

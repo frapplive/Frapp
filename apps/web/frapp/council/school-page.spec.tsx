@@ -14,18 +14,21 @@ const h = vi.hoisted(() => ({
   signOut: vi.fn(),
   download: vi.fn(),
 }));
-vi.mock("../onboarding/join/join-session", () => ({
-  useJoinSession: () => ({
+vi.mock("../start/use-start-session", () => ({
+  useStartSession: () => ({
     state: h.session,
-    user:
-      h.session === "signed-in"
-        ? { id: "user-1", email: "dana@northfield.edu" }
-        : null,
+    userId: h.session === "signed-in" ? "user-1" : null,
+    email: h.session === "signed-in" ? "dana@northfield.edu" : null,
     recheck: h.recheck,
   }),
 }));
-vi.mock("../onboarding/join/sign-in-ways", () => ({
-  SignInWays: ({ returnTo }: { returnTo: string }) => <p>{`in:${returnTo}`}</p>,
+vi.mock("../start/sign-in-here", () => ({
+  SignInHere: ({ line, path }: { line: string; path: string }) => (
+    <>
+      <p>{line}</p>
+      <p>{`in:${path}`}</p>
+    </>
+  ),
 }));
 vi.mock("@/lib/auth/session", async (importOriginal) => ({
   ...(await importOriginal<object>()),

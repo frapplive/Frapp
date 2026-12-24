@@ -14,10 +14,10 @@ vi.mock("@repo/hooks", () => ({
   useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../ui/toast", async () => ({
-  toastLine: (what: string, why: string) => `${what} ${why}`,
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
 }));
 
+import { START_WORDS } from "@repo/validation";
 import { useHeldPhoto } from "./held-photo";
 
 /** A photo picked before there is a chapter to keep it in. */
@@ -74,7 +74,7 @@ it("says why one was refused, and keeps the one before it", async () => {
   });
   await act(() => held.current.pick());
   expect(said.toast).toHaveBeenCalledWith(
-    expect.objectContaining({ line: expect.stringContaining("Too big.") }),
+    expect.objectContaining({ line: "Too big." }),
   );
   expect(held.current.picked).toBe(true);
 });
@@ -98,4 +98,17 @@ it("says that it couldn't be sent, and gets in nobody's way", async () => {
   await act(() => held.current.pick());
   await act(() => held.current.send());
   expect(said.toast).toHaveBeenCalledTimes(1);
+});
+
+it("says one didn't go up in a sentence, whatever the reason", async () => {
+  photo.setPickedProfilePhoto.mockResolvedValue({
+    status: "refused",
+    reason: "Try again in a moment.",
+  });
+  const held = open();
+  await act(() => held.current.pick());
+  await act(() => held.current.send());
+  expect(said.toast).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ line: START_WORDS.photoFailed }),
+  );
 });

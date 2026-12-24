@@ -204,6 +204,10 @@ describe("your chapters", () => {
   it("is no place for someone signed out", () => {
     state.status = "unauthenticated";
     open();
-    expect(router.replace).toHaveBeenCalledWith("/sign-in");
+    const [redirect] = tree!.root.findAll(
+      (node) => (node.type as unknown) === "Redirect",
+    );
+    expect(redirect!.props.href).toBe("/sign-in");
+    expect(screenText(tree!)).toBe("");
   });
 });

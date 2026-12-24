@@ -42,6 +42,7 @@
 import { chromium } from "playwright";
 
 import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "./seed-demo.mjs";
+import { signInOnWeb } from "./web-sign-in.mjs";
 
 const SURFACE = process.argv[2];
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:3000";
@@ -79,7 +80,8 @@ const SURFACES = {
     route: "/chat",
     // A message row in the open channel's timeline.
     firstScreen: () => Boolean(document.querySelector('[role="list"] [role="listitem"]')),
-    signIn: signInWeb,
+    signIn: (page) =>
+      signInOnWeb(page, { url: WEB_URL, email: EMAIL, password: PASSWORD, chapterId: CHAPTER_ID }),
   },
   mobile: {
     url: MOBILE_URL,
@@ -101,26 +103,6 @@ async function agreeToTermsIfAsked(page) {
   const asked = await page.evaluate((t) => document.body.innerText.includes(t), TERMS_PROMPT_CTA);
   if (!asked) return;
   await page.getByText(TERMS_PROMPT_CTA, { exact: true }).last().click();
-}
-
-async function signInWeb(page) {
-  await page.goto(`${WEB_URL}/sign-in`, { waitUntil: "networkidle" });
-  await page.fill("#email", EMAIL);
-  await page.fill("#password", PASSWORD);
-  await Promise.all([
-    page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 30_000 }),
-    page.click('button[type="submit"]'),
-  ]);
-  await page.waitForLoadState("networkidle");
-  await agreeToTermsIfAsked(page);
-  // The active chapter lives in a persisted store only `useSelectChapter`
-  // writes (see capture-screenshots.mjs), so seed it like a returning member.
-  await page.evaluate((chapterId) => {
-    localStorage.setItem(
-      "frapp-active-chapter",
-      JSON.stringify({ state: { activeChapterId: chapterId, hasHydrated: true }, version: 0 }),
-    );
-  }, CHAPTER_ID);
 }
 
 async function signInMobile(page) {

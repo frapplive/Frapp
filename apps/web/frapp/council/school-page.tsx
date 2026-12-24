@@ -20,11 +20,10 @@ import {
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { downloadBlob } from "../download";
 import { useLeaveAccount } from "../gate/use-leave-account";
-import { JoinHeading } from "../onboarding/join/join-frame";
-import { useJoinSession } from "../onboarding/join/join-session";
-import { SignInWays } from "../onboarding/join/sign-in-ways";
-import { FrappLockup } from "../onboarding/onboarding-frame";
 import { ChapterMark } from "../shell/chapter-mark";
+import { FrappLockup } from "../start/frapp-lockup";
+import { SignInHere } from "../start/sign-in-here";
+import { useStartSession } from "../start/use-start-session";
 import { Button } from "../ui/button";
 import { MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
@@ -32,9 +31,8 @@ import { ErrorCard, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { Window } from "../ui/window";
+import { Heading } from "./heading";
 import { SchoolPageBody } from "./school-page-body";
-
-const nothing = () => {};
 
 /**
  * What councils share with someone at the school (#8827), at `/school` from
@@ -43,7 +41,7 @@ const nothing = () => {};
  * The sign-in is asked for here, as `/council-review` does.
  */
 export function CouncilSchoolPage() {
-  const session = useJoinSession();
+  const session = useStartSession();
   if (session.state === "checking") {
     return (
       <Frame>
@@ -58,30 +56,21 @@ export function CouncilSchoolPage() {
       </Frame>
     );
   }
-  if (session.state === "signed-out" || !session.user) {
+  if (session.userId === null) {
     return (
-      <Frame narrow>
-        <JoinHeading
-          mark={<FrappLockup />}
-          title={WORDS.title}
-          line={WORDS.signInLine}
-        />
-        <div className="fr:flex fr:flex-col fr:gap-3">
-          <SignInWays
-            returnTo={SCHOOL_PAGE_PATH}
-            onStart={nothing}
-            onSignedIn={session.recheck}
-            screen={SCHOOL_PAGE_PATH}
-          />
-        </div>
-      </Frame>
+      <SignInHere
+        title={WORDS.title}
+        line={WORDS.signInLine}
+        path={SCHOOL_PAGE_PATH}
+        onSignedIn={session.recheck}
+      />
     );
   }
   return (
     <Pages
-      key={session.user.id}
-      userId={session.user.id}
-      email={session.user.email ?? ""}
+      key={session.userId}
+      userId={session.userId}
+      email={session.email ?? ""}
       onSignedOut={session.recheck}
     />
   );
@@ -244,12 +233,12 @@ function NothingShared({
 }) {
   return (
     <Frame narrow>
-      <JoinHeading
-        mark={<FrappLockup />}
+      <FrappLockup />
+      <Heading
         title={WORDS.noneTitle}
         line={email ? WORDS.signedInAs(email) : null}
       />
-      <div className="fr:flex fr:items-center fr:justify-center fr:gap-2">
+      <div className="fr:flex fr:items-center fr:gap-2">
         <Button variant="main" pending={out.pending} onClick={out.leave}>
           {WORDS.otherAccount}
         </Button>

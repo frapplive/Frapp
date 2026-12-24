@@ -14,7 +14,6 @@ import {
 } from "@/lib/events/pending-check-in";
 import { resolveAuthGate } from "@/lib/auth-gate";
 import { useAuthSession } from "@/lib/auth-session";
-import { FrappFonts } from "@/frapp/fonts";
 import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { SIGN_IN_FLOW_PATH } from "@/frapp/start/paths";
@@ -139,28 +138,26 @@ export default function AppLayout() {
   }
 
   return (
-    <FrappFonts>
-      <StatusMarksProvider>
-        <FrappUi over={<StatusLayer />}>
-          <FrappShell>
-            <AppGate>
-              <MemberSheetProvider>
-                <Stack
-                  screenOptions={NEW_FRAPP_SCREEN}
-                  screenLayout={frappStackScreenLayout}
-                >
-                  <Stack.Screen name="channel" options={channelScreenOptions} />
-                  <Stack.Screen name="resources" getId={resourcesScreenId} />
-                </Stack>
-              </MemberSheetProvider>
-              <WhatsNewHost />
-            </AppGate>
-          </FrappShell>
-          {/* Frapp's own dialog for questions (#7947), over every screen. */}
-          <AskHost />
-        </FrappUi>
-      </StatusMarksProvider>
-    </FrappFonts>
+    <StatusMarksProvider>
+      <FrappUi over={<StatusLayer />}>
+        <FrappShell>
+          <AppGate>
+            <MemberSheetProvider>
+              <Stack
+                screenOptions={NEW_FRAPP_SCREEN}
+                screenLayout={frappStackScreenLayout}
+              >
+                <Stack.Screen name="channel" options={channelScreenOptions} />
+                <Stack.Screen name="resources" getId={resourcesScreenId} />
+              </Stack>
+            </MemberSheetProvider>
+            <WhatsNewHost />
+          </AppGate>
+        </FrappShell>
+        {/* Frapp's own dialog for questions (#7947), over every screen. */}
+        <AskHost />
+      </FrappUi>
+    </StatusMarksProvider>
   );
 }
 

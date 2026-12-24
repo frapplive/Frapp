@@ -177,10 +177,20 @@ describe("one step over the house", () => {
       expect(flatStyle(stepped!.props.style)).toMatchObject({
         height: 0,
         opacity: 0,
+        // Or what is in it is measured at no height, and stays gone.
+        overflow: "scroll",
       });
       expect(stepped!.props).toMatchObject({
         pointerEvents: "none",
         accessibilityElementsHidden: true,
+      });
+
+      keys.rest = 0;
+      keys.open.set(0);
+      draw({ children });
+      expect(flatStyle(aside()[0]!.props.style)).toMatchObject({
+        height: 40,
+        opacity: 1,
       });
     });
 
@@ -275,7 +285,7 @@ describe("one step over the house", () => {
       const [event, heard] = vi.mocked(BackHandler.addEventListener).mock
         .calls[0]!;
       expect(event).toBe("hardwareBackPress");
-      expect(heard()).toBe(true);
+      expect(heard({} as never)).toBe(true);
       expect(back).toHaveBeenCalledTimes(2);
     });
 

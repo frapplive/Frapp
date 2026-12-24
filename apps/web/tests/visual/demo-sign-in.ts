@@ -26,11 +26,14 @@ export async function signInAsDemoPresident(page: Page) {
   await rememberDemoAccount(page.context());
   await page.goto("/sign-in", { waitUntil: "networkidle" });
   // The demo accounts have passwords: sign-in keeps that way in under the
-  // address, behind "Have a password?" (`SignInWays`, #6460, #8311).
+  // address, behind "Have a password?" (`start/sign-in-steps.tsx`).
   await page.getByRole("button", { name: "Continue with email" }).click();
   await page.getByRole("button", { name: "Have a password?" }).click();
-  await page.fill('input[type="email"]', DEMO_EMAIL);
-  await page.fill('input[type="password"]', DEMO_PASSWORD);
+  // By role: the last step's own field stays a moment, hidden from this.
+  const password = page.locator('input[type="password"]');
+  await password.waitFor();
+  await page.getByRole("textbox", { name: "Email" }).fill(DEMO_EMAIL);
+  await password.fill(DEMO_PASSWORD);
   await Promise.all([
     page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
       timeout: 60_000,
@@ -78,7 +81,6 @@ export async function signInAsDemoPresident(page: Page) {
 export async function dismissNewAppDialogs(page: Page) {
   const agree = page.getByRole("button", { name: "Agree and continue" });
   if (await agree.isVisible().catch(() => false)) {
-    await page.getByRole("checkbox").first().check();
     await agree.click();
     await agree.waitFor({ state: "detached" });
   }

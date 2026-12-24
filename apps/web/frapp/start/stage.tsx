@@ -24,7 +24,7 @@ import { OnHouseProvider } from "../ui/on-house";
 import { S } from "../ui/symbol";
 import { Window } from "../ui/window";
 import { useAway } from "./away";
-import { useBrowserBack } from "./browser-back";
+import { type BrowserBack, useBrowserBack } from "./browser-back";
 import { FrappLockup } from "./frapp-lockup";
 import { useSeen, type Seen } from "./use-seen";
 import { useWalkIn } from "./walk-in";
@@ -35,6 +35,8 @@ const COLUMN = { from: space[14], width: size.startColumn } as const;
 const HOUSE_ROOM = { beside: space[8], round: space[10] } as const;
 /** The bar's share of the top, which results stop under. */
 const BAR = space[2] + size.touch + space[1];
+/** The same on a computer, where the bar stands lower. */
+const BAR_BESIDE = space[6] + size.touch + space[2];
 /** Shorter than this and there is only room for what is being typed. */
 const SHORT = 480;
 
@@ -42,6 +44,8 @@ type Around = {
   /** The words are beside the house, on a computer; else under it. */
   beside: boolean;
   narrow: boolean;
+  /** Beside the house in a low window, as on a phone turned sideways. */
+  short: boolean;
   /** A phone's keyboard is up, and only what is needed to type is with it. */
   typing: boolean;
 };
@@ -49,6 +53,7 @@ type Around = {
 const AroundContext = createContext<Around>({
   beside: false,
   narrow: false,
+  short: false,
   typing: false,
 });
 
@@ -68,7 +73,8 @@ export const useAround = (): Around => useContext(AroundContext);
  * **Walking.** The words wait while you walk into a room, and a press gets you
  * there now. Between the street and the door they are up at once.
  *
- * **Back.** The browser's own Back is the arrow's (`useBrowserBack`).
+ * **Back.** The browser's own Back is the arrow's (`useBrowserBack`), unless
+ * the step says otherwise: some draw no arrow, and Back is still pressed.
  */
 export function Stage({
   step,
@@ -76,6 +82,7 @@ export function Stage({
   view,
   brand = false,
   back = null,
+  browserBack = back,
   menu,
   above,
   layers,
@@ -89,6 +96,8 @@ export function Stage({
   /** Frapp's mark and name, outside the house. */
   brand?: boolean;
   back?: (() => void) | null;
+  /** Where the browser's own Back leads, where that isn't the arrow's. */
+  browserBack?: BrowserBack;
   /** The account's menu, in the corner. */
   menu?: readonly MenuEntry[];
   /** Over the words: what is waiting for this account already. */
@@ -100,7 +109,11 @@ export function Stage({
   const seen = useSeen();
   const { beside, narrow } = seen;
   const away = useAway();
-  const { panel, height, free } = useFree(seen);
+  const { panel, height, free } = useFree(
+    seen,
+    // Its flag would fly behind Frapp's name.
+    brand && view.letters ? BAR : 0,
+  );
   const inside = view.place === "room";
   const outside = useWalkIn(inside, useHouseStage());
   const { arrived, hurry } = useHouse(
@@ -115,7 +128,7 @@ export function Stage({
   );
   const shown = away === "no" && !outside && (!inside || arrived);
   const main = useStepFocus(step, shown);
-  useBrowserBack(back);
+  useBrowserBack(browserBack);
 
   // The second half of a double press was meant for the step before this one.
   const takesPressesAt = useRef(0);
@@ -130,10 +143,11 @@ export function Stage({
     event.stopPropagation();
   };
 
-  const typing = seen.keyboard && (!beside || seen.height < SHORT);
+  const short = beside && seen.height < SHORT;
+  const typing = seen.keyboard && (!beside || short);
   const around = useMemo(
-    () => ({ beside, narrow, typing }),
-    [beside, narrow, typing],
+    () => ({ beside, narrow, short, typing }),
+    [beside, narrow, short, typing],
   );
 
   return (
@@ -158,6 +172,10 @@ export function Stage({
                   ? "fr:justify-center fr:pb-14 fr:pl-14"
                   : "fr:justify-end",
               )}
+              // The words end where the bar does, however tall they are.
+              style={
+                beside && !short ? { paddingBlock: BAR_BESIDE } : undefined
+              }
             >
               <div
                 ref={panel}
@@ -195,7 +213,8 @@ export function Stage({
           <div
             className={cn(
               "fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-0 fr:flex fr:items-center",
-              beside ? "fr:px-14 fr:pt-6" : "fr:px-3 fr:pt-2",
+              beside ? "fr:px-14" : "fr:px-3",
+              beside && !short ? "fr:pt-6" : "fr:pt-2",
               FADE_CLASS,
               shown ? "fr:opacity-shown" : "fr:opacity-hidden",
             )}
@@ -232,8 +251,11 @@ const FADE_CLASS =
 const SHOWN_CLASS = "fr:opacity-shown";
 const HIDDEN_CLASS = "fr:pointer-events-none fr:opacity-hidden";
 
-/** What the words leave free for the house, once they have been measured. */
-function useFree({ beside, top, under }: Seen) {
+/**
+ * What the words leave free for the house, once they have been measured, under
+ * Frapp's name where that is over a chapter's own house (`named`).
+ */
+function useFree({ beside, top, under }: Seen, named: number) {
   const [height, setHeight] = useState<number | null>(null);
   const panel = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -251,7 +273,7 @@ function useFree({ beside, top, under }: Seen) {
       }
     : height === null
       ? null
-      : { top, right: 0, bottom: under + height, left: 0 };
+      : { top: top + named, right: 0, bottom: under + height, left: 0 };
   return { panel, height, free };
 }
 
@@ -264,7 +286,12 @@ function useStepFocus(step: string, shown: boolean) {
   useEffect(() => {
     if (!shown || !main.current) return;
     const { activeElement } = document;
-    if (activeElement !== main.current && main.current.contains(activeElement))
+    if (
+      activeElement !== main.current &&
+      main.current.contains(activeElement) &&
+      // The last step's field, about to go (`FieldRelay`).
+      !activeElement?.closest("[aria-hidden]")
+    )
       return;
     main.current.focus({ preventScroll: true });
   }, [step, shown]);

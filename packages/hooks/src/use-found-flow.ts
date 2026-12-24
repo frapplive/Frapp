@@ -19,15 +19,21 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import type { HouseView, HouseYou } from "@repo/house-scene/view";
-import { START_WORDS, type ClientAnalyticsApp } from "@repo/validation";
+import {
+  resolveChapterMark,
+  START_WORDS,
+  type ClientAnalyticsApp,
+} from "@repo/validation";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { DEFAULT_CHAPTER_ACCENT, type AccentSwatch } from "./chapter-identity";
 import { failureLine } from "./error-copy";
 import {
   foundChapterBody,
   foundingChannelNames,
+  foundingChoiceIsComplete,
   foundingMarkChapter,
   foundingShareText,
+  heldFoundingChoice,
   holdFoundingChoice,
   isAlreadyOnFrapp,
   type FoundingChoice,
@@ -38,13 +44,18 @@ import {
   accentSwatchGroups,
 } from "./settings-chapter-profile";
 import {
+  chapterOnTheStreet,
   roomBeingStarted,
   roomThatIsReady,
   yourFrame,
   type RoomSoFar,
 } from "./start-house";
-import { useActiveChapterId } from "./use-frapp-client";
-import { useOnboardChapter } from "./use-chapters";
+import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  accessibleChaptersQuery,
+  useListChapters,
+  useOnboardChapter,
+} from "./use-chapters";
 import { useChannels } from "./use-chat";
 import type { CopyState } from "./use-copy-state";
 import { actionFailure } from "./use-failure-line";
@@ -123,6 +134,44 @@ type Held = { send: () => Promise<void> };
 
 export type FoundFlow = ReturnType<typeof useFoundFlow>;
 
+/** Where opening this page leads: into it, or on to where they belong. */
+export type FoundingStart =
+  | { to: "flow"; start: FoundingChoice }
+  /** Nothing is picked: Find your chapter asks. */
+  | { to: "find" }
+  /** They have a chapter, so there is none to start. */
+  | { to: "app" }
+  /** Not known yet. */
+  | { to: null };
+
+/**
+ * Who this page is for: someone with a chapter picked, and none yet. What was
+ * picked is kept only while the page is, so a page opened again after the
+ * chapter is made (a reload, Back from the app, a second tab) finds nothing
+ * picked, and asks whether there is a chapter before it sends anyone to look
+ * for one. Settled once: making the chapter changes the answer under them.
+ */
+export function useFoundingStart(
+  /** Null while it isn't known who is here. */
+  signedIn: boolean | null,
+): FoundingStart {
+  const [settled, setSettled] = useState<FoundingStart>(() => {
+    const start = heldFoundingChoice();
+    return start && foundingChoiceIsComplete(start)
+      ? { to: "flow", start }
+      : { to: null };
+  });
+  const open = settled.to === null;
+  const chapters = useListChapters({ enabled: open && signedIn === true });
+  if (!open || signedIn === null) return settled;
+  // An answer from before the chapter was made is asked again first.
+  if (signedIn && (chapters.isPending || chapters.isFetching)) return settled;
+  const theirs = signedIn && Array.isArray(chapters.data) ? chapters.data : [];
+  const next: FoundingStart = { to: theirs.length > 0 ? "app" : "find" };
+  setSettled(next);
+  return next;
+}
+
 export function useFoundFlow({
   app,
   records,
@@ -156,6 +205,7 @@ export function useFoundFlow({
   go: FoundGo;
 }) {
   const record = useStartFunnel({ app, enabled: records });
+  const client = useFrappClient();
   const queryClient = useQueryClient();
   const onboard = useOnboardChapter();
   const activeChapterId = useActiveChapterId();
@@ -171,10 +221,12 @@ export function useFoundFlow({
   const [failed, setFailed] = useState<ActionFailure | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   // The link is out: there is no unsent invitation to go back to.
   const [out, setOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const making = useRef(false);
+  const tried = useRef(false);
   const looked = useRef(false);
 
   const choice = useMemo<FoundingChoice>(
@@ -276,11 +328,36 @@ export function useFoundFlow({
   useEffect(() => {
     enterRef.current = enter;
   });
+  // A browser can leave a page that has nothing to press.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (!leaving) return;
     const timer = setTimeout(() => enterRef.current(), waits.copied);
     return () => clearTimeout(timer);
   }, [leaving, waits.copied]);
+
+  /**
+   * Whether they got a chapter while this page was open, in another tab or on
+   * another phone: that one is theirs, and this would be a second.
+   */
+  async function hasOneNow() {
+    try {
+      const chapters = await queryClient.fetchQuery({
+        ...accessibleChaptersQuery(client),
+        staleTime: 0,
+      });
+      return chapters.length > 0;
+    } catch {
+      // Whatever is wrong, making the chapter says it.
+      return false;
+    }
+  }
 
   /**
    * The name first, so its founder is a person in it from the moment it
@@ -293,11 +370,23 @@ export function useFoundFlow({
     making.current = true;
     setFailed(null);
     setStep("setting-up");
+    // After a try that failed, the chapter may be this very one: the API says
+    // so, and it goes on from there.
     try {
-      if (!(await named.save())) {
+      const [saved, hasOne] = await Promise.all([
+        named.save(),
+        tried.current ? false : hasOneNow(),
+      ]);
+      if (hasOne) {
+        holdFoundingChoice(null);
+        go.intoApp(null);
+        return;
+      }
+      if (!saved) {
         setStep("name");
         return;
       }
+      tried.current = true;
       record({ step: "open-chapter", outcome: "reached" });
       let id: string | null;
       try {
@@ -307,6 +396,11 @@ export function useFoundFlow({
         return;
       }
       record({ step: "open-chapter", outcome: "finished" });
+      // The app sends someone with no chapter to find one, and what was read
+      // before now says that they have none.
+      const theirs = accessibleChaptersQuery(client);
+      void queryClient.resetQueries({ queryKey: theirs.queryKey });
+      void queryClient.prefetchQuery(theirs);
       // The next visit to Find starts clean.
       holdFoundingChoice(null);
       setMadeId(id);
@@ -322,6 +416,8 @@ export function useFoundFlow({
       // Each says so itself when it fails; neither keeps anyone waiting.
       void logo.send();
       void photo.send();
+      // They left while it was being made, and it is theirs all the same.
+      if (!here.current) go.intoApp(null);
     } finally {
       making.current = false;
     }
@@ -337,7 +433,7 @@ export function useFoundFlow({
       // Someone else started it meanwhile: on Find, its row now says so.
       holdFoundingChoice(null);
       say(START_WORDS.justOpened, "found-flow: already on Frapp");
-      go.toFind();
+      if (here.current) go.toFind();
       return;
     }
     setStep("name");
@@ -349,13 +445,14 @@ export function useFoundFlow({
   async function share() {
     if (!link.url || sharing) return;
     setLeaving(false);
+    setShareFailed(false);
     setSharing(true);
     try {
       if (await calls.share(foundingShareText(message, link.url))) {
         enterRef.current();
       }
     } catch {
-      say(START_WORDS.shareFailed, "found-flow: share failed");
+      setShareFailed(true);
     }
     setSharing(false);
   }
@@ -365,6 +462,7 @@ export function useFoundFlow({
     if (!url || !(await copying.copy(url, () => url, "Copy chapter link"))) {
       return;
     }
+    setShareFailed(false);
     setOut(true);
     setLeaving(true);
   }
@@ -386,19 +484,30 @@ export function useFoundFlow({
           foundedYear: Number(start.identity.foundedYear) || null,
         };
 
-  // Nothing after this waits for the link but sharing it.
-  const linkFailure =
-    step === "share" && link.state === "failed"
-      ? { line: START_WORDS.linkFailed, retry: link.again !== null }
-      : null;
+  // What a toast says for as long as it is so. Only sharing waits for the link.
+  const saying = ((): { failure: ActionFailure | null; track: string } => {
+    if (step !== "share") {
+      return { failure: failed, track: "found-flow: set up failed" };
+    }
+    if (link.state === "failed") {
+      return {
+        failure: { line: START_WORDS.linkFailed, retry: link.again !== null },
+        track: "found-flow: link failed",
+      };
+    }
+    return {
+      failure: shareFailed
+        ? { line: START_WORDS.shareFailed, retry: false }
+        : null,
+      track: "found-flow: share failed",
+    };
+  })();
 
   return {
     step,
     /** The chapter, by its organization's name, which is what its room says. */
     name,
     accent,
-    /** Its mark, as it will be once it is there. */
-    mark: foundingMarkChapter(choice),
     /** The room as it stands. The name step draws its own frame in it. */
     house: houseAt(step, room, you, ticked),
     roomWith: (withYou: HouseYou): HouseView =>
@@ -419,9 +528,17 @@ export function useFoundFlow({
     named: named.locked ? { ...named, asks: false } : named,
     setUp: () => void setUp(),
     rows,
-    invite: () => setStep("share"),
+    invite: () => {
+      setShareFailed(false);
+      setStep("share");
+    },
     /** Into the app. */
     enter,
+    /** Its own house, which is the picture on its link's card. */
+    outside: chapterOnTheStreet(
+      { accent, name },
+      resolveChapterMark(foundingMarkChapter(choice)).text,
+    ),
     /** The founder, by first name, as the link's card says who it is from. */
     from: named.name.first.trim(),
     message,
@@ -436,8 +553,9 @@ export function useFoundFlow({
     copy: () => void copy(),
     /** What Copy link says about its last press, or null. */
     copied: link.url ? copying.shownFor(link.url) : null,
-    /** What a toast says, with Try again where that can help. */
-    failure: failed ?? linkFailure,
+    /** What a toast says, with Try again where that can help, and its name. */
+    failure: saying.failure,
+    failureTrack: saying.track,
     tryAgain: () => {
       if (failed) void setUp();
       else link.again?.();

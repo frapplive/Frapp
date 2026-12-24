@@ -596,6 +596,8 @@ vi.mock("react-native-reanimated", () => {
           };
         })(),
       ).current,
+    // Worked out afresh at each read, like the styles below.
+    useDerivedValue: <T>(updater: () => T) => ({ get: updater }),
     useAnimatedStyle: live,
     useAnimatedProps: live,
     // A spec can read what an animation was asked for (the tab bar fold).

@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { failureLine } from "@repo/hooks/error-copy";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { acceptAttribute } from "@repo/validation";
+import { acceptAttribute, START_WORDS } from "@repo/validation";
 import { photoToSend, useSendPhoto } from "../profile/photo-change";
 import { errorToast } from "../ui/toast";
 
@@ -43,9 +42,9 @@ export function useHeldPhoto() {
       if (!held) return;
       try {
         await sendPhoto(held.photo);
-      } catch (error) {
+      } catch {
         errorToast({
-          line: failureLine(error, WORDS.photoFailed),
+          line: START_WORDS.photoFailed,
           track: "start: photo failed",
         });
       }

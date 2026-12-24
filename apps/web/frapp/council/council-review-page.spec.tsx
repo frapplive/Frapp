@@ -17,18 +17,19 @@ const state = vi.hoisted(() => ({
   error: null as unknown,
   tokens: [] as (string | null)[],
   mutate: vi.fn(),
-  ways: null as null | { onStart: () => void; returnTo: string },
+  ways: null as null | { onStart?: () => void; path: string },
 }));
 
-vi.mock("../onboarding/join/join-session", () => ({
-  useJoinSession: () => ({
+vi.mock("../start/use-start-session", () => ({
+  useStartSession: () => ({
     state: state.session,
-    user: null,
+    userId: null,
+    email: null,
     recheck: vi.fn(),
   }),
 }));
-vi.mock("../onboarding/join/sign-in-ways", () => ({
-  SignInWays: (props: { onStart: () => void; returnTo: string }) => {
+vi.mock("../start/sign-in-here", () => ({
+  SignInHere: (props: { onStart?: () => void; path: string }) => {
     state.ways = props;
     return <button type="button">Ways in</button>;
   },
@@ -140,11 +141,11 @@ describe("the Frapp team's check of a council (#8756)", () => {
     const { unmount } = render(<CouncilReviewPage />);
     await screen.findByText("Ways in");
     expect(state.tokens).toEqual([]);
-    state.ways!.onStart();
+    state.ways!.onStart?.();
     unmount();
 
     // Back from Apple or Google, whose return keeps no fragment.
-    window.history.replaceState(null, "", state.ways!.returnTo);
+    window.history.replaceState(null, "", state.ways!.path);
     state.session = "signed-in";
     render(<CouncilReviewPage />);
     await waitFor(() => expect(state.tokens).toContain("the-token"));

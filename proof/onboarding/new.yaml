@@ -24,7 +24,7 @@ appId: live.frapp.mobile
     timeout: 4000
 - takeScreenshot: 03-password
 - assertVisible: "Sign in"
-- tapOn: "Back"
+- runFlow: { file: back.yaml }
 - waitForAnimationToEnd:
     timeout: 4000
 - runFlow: { file: type.yaml, env: { WORDS: "casey.film@example.com" } }
@@ -59,7 +59,7 @@ appId: live.frapp.mobile
     timeout: 3000
 - takeScreenshot: 09-link-wrong
 - assertVisible: "That isn't a Frapp invite link."
-- tapOn: "Back"
+- runFlow: { file: back.yaml }
 - waitForAnimationToEnd:
     timeout: 4000
 - tapOn: "Organization, chapter or school"

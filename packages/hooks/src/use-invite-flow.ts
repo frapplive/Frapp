@@ -306,6 +306,9 @@ export function useInviteFlow(input: InviteFlowApp) {
   }
 
   const known = invite && inviteRoom(invite);
+  const outside = known
+    ? chapterOnTheStreet(known.room, invite.mark_text)
+    : FRAPP_HOUSE;
   const leave = (to: "home" | "find") => () => {
     app.current.forget();
     app.current.go[to]();
@@ -316,15 +319,25 @@ export function useInviteFlow(input: InviteFlowApp) {
     /** The invite, in words; null until it is read. */
     card: invite && inviteCardWords(invite),
     /** The house from outside, for every step but the room's. */
-    street: streetAt(),
+    street:
+      // Up to its door, with the other link in hand.
+      step === "paste" && known
+        ? ({ ...outside, place: "porch" } satisfies HouseView)
+        : outside,
+    /** Where they stand while it is being read. */
+    whileReading: whileReading(),
     /** The chapter's room, with your own frame as it stands. */
     room: (you: HouseYou): HouseView =>
       known
-        ? roomOfAChapter(known.room, {
-            people: known.people,
-            you,
-            isIn: joined,
-          })
+        ? {
+            ...roomOfAChapter(known.room, {
+              people: known.people,
+              you,
+              isIn: joined,
+            }),
+            // The same flag, for someone walked in from the street.
+            letters: outside.letters,
+          }
         : BARE_ROOM,
 
     /** A way in was used, or Continue: whoever is signed in is in the room. */
@@ -401,17 +414,11 @@ export function useInviteFlow(input: InviteFlowApp) {
     }
   }
 
-  function streetAt(): HouseView {
-    if (step === "reading") {
-      // Someone looking for their chapter is in the bare room already, and
-      // someone who has been through this door is on the way to its own.
-      const inside = signedIn && (opened || (!chaptersPending && !elsewhere));
-      return inside ? BARE_ROOM : FRAPP_HOUSE;
-    }
-    if (!known) return FRAPP_HOUSE;
-    const house = chapterOnTheStreet(known.room, invite?.mark_text);
-    // Up to the door, with the other link in hand.
-    return step === "paste" ? { ...house, place: "porch" } : house;
+  function whileReading(): HouseView {
+    // Someone looking for their chapter is in the bare room already, and
+    // someone who has been through this door is on the way to its own.
+    const inside = signedIn && (opened || (!chaptersPending && !elsewhere));
+    return inside ? BARE_ROOM : outside;
   }
 }
 

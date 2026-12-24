@@ -5,7 +5,9 @@ import React from "react";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { signetDarkTokens } from "@repo/theme/signet";
+import { fontFaces } from "@/frapp/theme";
 import {
+  FIGTREE_FACES,
   fieldTypeRole,
   FrappThemeProvider,
   tint,

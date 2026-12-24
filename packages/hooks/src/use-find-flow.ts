@@ -297,6 +297,13 @@ export function useFindFlow({
     if (draft) move({ draft: { ...draft, ...next } });
   };
 
+  const relay =
+    known &&
+    !member &&
+    !offers.isPending &&
+    invites.length === 0 &&
+    isApplePrivateRelay(email);
+
   const typedIn = isTyped(step) ? (draft?.[FIELD[step]] ?? "") : "";
   const enough = step === "chapter" || typedIn.trim().length >= LEAST_LETTERS;
 
@@ -325,6 +332,7 @@ export function useFindFlow({
           }
         : null,
     step,
+    title: titleOf(step, { theirs, member, searching }),
     house: houseAt(step, { draft, theirs }),
     member,
     /** One step back, or null at the search: there is nothing behind it. */
@@ -367,12 +375,13 @@ export function useFindFlow({
      * Signed in with an address Apple made up (#5775), and nothing is waiting:
      * the likely reason their chapter can't be found.
      */
-    relay:
-      known &&
-      !member &&
-      !offers.isPending &&
-      invites.length === 0 &&
-      isApplePrivateRelay(email),
+    relay,
+    /**
+     * That another account may be the one: someone who used Frapp before may
+     * have come back with another address, and their chapter is there. Apple's
+     * hidden address says so itself (`relay`).
+     */
+    otherAccount: otherAccount(step, { theirs, email, relay }),
     startCouncil: () => {
       funnel.goBy("start-council");
       go.toCouncil();
@@ -446,6 +455,57 @@ const AFTER: Record<TypedStep, FindStep> = {
 
 function isTyped(step: FindStep): step is TypedStep {
   return (TYPED_STEPS as readonly string[]).includes(step);
+}
+
+/** What a step is called, the line under it, and whether that is up. */
+function titleOf(
+  step: FindStep,
+  {
+    theirs,
+    member,
+    searching,
+  }: { theirs: FoundChapter | null; member: boolean; searching: boolean },
+): { label: string; line: string | null; shown: boolean } {
+  switch (step) {
+    case "find":
+      // It steps away for the results.
+      return { label: START_WORDS.findTitle, line: null, shown: !searching };
+    case "on-frapp":
+      return {
+        label: START_WORDS.alreadyOn(theirs?.name ?? ""),
+        line: START_WORDS.alreadyOnLine,
+        shown: true,
+      };
+    case "paste":
+      return member
+        ? { label: START_WORDS.joinAnother, line: null, shown: true }
+        : { label: START_WORDS.pasteLink, line: null, shown: false };
+    case "kind":
+      return { label: START_WORDS.kindTitle, line: null, shown: true };
+    // The field's own label says these.
+    case "organization":
+    case "chapter":
+    case "school":
+      return { label: START_WORDS[step], line: null, shown: false };
+  }
+}
+
+function otherAccount(
+  step: FindStep,
+  {
+    theirs,
+    email,
+    relay,
+  }: { theirs: FoundChapter | null; email: string | null; relay: boolean },
+): { who: string | null; ask: string } | null {
+  if (step === "on-frapp" && theirs) {
+    return { who: null, ask: START_WORDS.alreadyIn(theirs.name) };
+  }
+  if (step !== "find" || relay) return null;
+  return {
+    who: email ? START_WORDS.signedInAs(email) : null,
+    ask: START_WORDS.usedBefore,
+  };
 }
 
 /**

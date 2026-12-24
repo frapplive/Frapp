@@ -326,15 +326,35 @@ describe("the house behind it", () => {
       session: "out",
       door: { opened: () => false, open: notes("door") },
     });
-    expect(result.current.street).toMatchObject({
+    expect(result.current.whileReading).toMatchObject({
       place: "street",
       letters: null,
     });
     now({ session: "in" });
-    expect(result.current.street).toMatchObject({ place: "room", name: "" });
+    expect(result.current.whileReading).toMatchObject({
+      place: "room",
+      name: "",
+    });
     memberOf("other");
     now();
-    expect(result.current.street.place).toBe("street");
+    expect(result.current.whileReading.place).toBe("street");
+  });
+
+  it("is the chapter's as soon as its invite is read, and stays it as the account changes", () => {
+    const { result, now } = start({
+      session: "reading",
+      door: { opened: () => false, open: notes("door") },
+    });
+    expect(result.current.whileReading).toMatchObject({
+      place: "street",
+      letters: "KTG",
+    });
+    now({ session: "in" });
+    // Signing out drops what this browser has read, the invite with it.
+    reads(undefined);
+    now({ session: "out" });
+    expect(result.current.step).toBe("invite");
+    expect(result.current.street.letters).toBe("KTG");
   });
 
   it("goes up to the door with another link in hand", () => {
@@ -437,10 +457,16 @@ describe("the join", () => {
     expect(result.current).toMatchObject({ step: "name", back: null });
     await act(async () => land({ chapterId: "ktg" }));
     expect(result.current.step).toBe("joined");
+    // Read again, the invite has them on the wall, where their own frame is up.
+    const { house } = card();
+    const you = { id: "m-rusty", initials: "RC", avatar_url: null };
+    reads(card({ house: { ...house, members: [you, ...house.members] } }));
+    now();
     expect(
-      result.current.room({ initials: "RC", photo: null, waiting: false })
-        .people,
-    ).toHaveLength(3);
+      result.current
+        .room({ initials: "RC", photo: null, waiting: false })
+        .people.map(({ id }) => id),
+    ).toEqual(["m2", "m1", "m3"]);
   });
 
   it("asks before it switches chapter, and a no leaves Join as it was", async () => {

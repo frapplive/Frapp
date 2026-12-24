@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
+import { HouseProvider } from "@/frapp/house/house";
 import { FrappRoot } from "@/frapp/root/frapp-root";
 import { MoveTiming } from "@/frapp/shell/content-marker";
 
@@ -20,10 +21,12 @@ export default function NewFrappHandoffLayout({
   children: ReactNode;
 }) {
   return (
-    <FrappRoot account={false}>
-      {/* Click to content (#7604). */}
-      <MoveTiming />
-      {children}
-    </FrappRoot>
+    <HouseProvider>
+      <FrappRoot account={false}>
+        {/* Click to content (#7604). */}
+        <MoveTiming />
+        {children}
+      </FrappRoot>
+    </HouseProvider>
   );
 }

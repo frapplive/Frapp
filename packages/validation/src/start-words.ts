@@ -120,7 +120,7 @@ export const START_WORDS = {
   continue: "Continue",
   addLogo: "Add a logo",
   changeLogo: "Change logo",
-  /** Beside why, once the chapter is there and the logo isn't. */
+  /** Once the chapter is there and the logo isn't. */
   logoFailed: "The logo didn't upload. Add it from Settings.",
 
   /* You. */
@@ -129,6 +129,8 @@ export const START_WORDS = {
   lastName: "Last name",
   addPhoto: "Add a photo",
   changePhoto: "Change photo",
+  /** Once they are in the chapter and the photo isn't. */
+  photoFailed: "Your photo didn't upload. Add it from your profile.",
   asPresident: "You'll start as President.",
   /** Before the reader's own highlight, as a chat shows a mention of you. */
   waitingOn: "Waiting on ",
@@ -173,6 +175,8 @@ export const START_WORDS = {
   /** The link says who made it only while they are still a member. */
   invitedBy: (name: string) =>
     `You're invited to ${together(name)} ${together("on Frapp")}`,
+  /** Where the link is shown before it is opened, and nobody can say whose it is. */
+  invitedToFrapp: "You're invited to Frapp",
   /** After the sharer's own name: ", President". */
   sharerTitle: (title: string) => `, ${title}`,
   inside: (count: number) =>

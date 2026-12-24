@@ -1,9 +1,19 @@
 "use client";
 
 import { useCallback } from "react";
+import { statusOf } from "@repo/api-sdk";
 import { useActivateChapter } from "@repo/hooks";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useChapterStore } from "@/lib/stores/chapter-store";
+
+export interface SelectChapterOptions {
+  /**
+   * Called when the server answers step 1 with a refusal (403: the caller
+   * isn't a member of `chapterId`), before the `false` comes back: a retry
+   * can't succeed, which tells it apart from being offline. As the phone's.
+   */
+  onRefused?: () => void;
+}
 
 /**
  * Single entry point for changing the caller's active chapter.
@@ -32,9 +42,15 @@ export function useSelectChapter() {
   const setActiveChapterId = useChapterStore((s) => s.setActiveChapterId);
 
   return useCallback(
-    async (chapterId: string): Promise<boolean> => {
+    async (
+      chapterId: string,
+      options?: SelectChapterOptions,
+    ): Promise<boolean> => {
       try {
-        await activateChapter.mutateAsync(chapterId);
+        await activateChapter.mutateAsync(chapterId).catch((caught) => {
+          if (statusOf(caught) === 403) options?.onRefused?.();
+          throw caught;
+        });
 
         const supabase = createSupabaseBrowserClient();
         // supabase-js resolves a refused refresh as `{ error }` rather than

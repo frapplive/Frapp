@@ -13,6 +13,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
+import type { BrowserBack } from "./browser-back";
 import type { HeldPhoto } from "./held-photo";
 import { StepForm } from "./sign-in-steps";
 import { Aside, Stage } from "./stage";
@@ -36,6 +37,8 @@ export function NameStep({
   onAction,
   agrees = false,
   back = null,
+  browserBack,
+  layers,
 }: {
   named: NameStepState;
   photo: HeldPhoto;
@@ -52,6 +55,10 @@ export function NameStep({
   /** The button agrees to the Terms, which stand beside it. */
   agrees?: boolean;
   back?: (() => void) | null;
+  /** Where that isn't the arrow's (`Stage`). */
+  browserBack?: BrowserBack;
+  /** What the button may have to ask first (`Stage`). */
+  layers?: ReactNode;
 }) {
   const { asks, name, ready, keepOld } = named;
   useFailureToast(named.failure, {
@@ -71,6 +78,8 @@ export function NameStep({
       label={waiting ? `${START_WORDS.waitingOn}${START_WORDS.you}` : title}
       view={{ ...view, look: "you" }}
       back={doing ? null : back}
+      browserBack={browserBack}
+      layers={layers}
     >
       <Says
         title={waiting ? <WaitingOnYou accent={view.accent} /> : title}

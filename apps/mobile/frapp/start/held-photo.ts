@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useConfirmAvatar, useRequestAvatarUploadUrl } from "@repo/hooks";
-import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
+import { START_WORDS } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import {
   pickProfilePhoto,
   setPickedProfilePhoto,
 } from "@/lib/more/profile-photo";
-import { errorToast, toastLine } from "../ui/toast";
+import { errorToast } from "../ui/toast";
 
 /** As wide as the largest frame on the wall is drawn, on the sharpest phone. */
 const PRINT = 336;
@@ -38,30 +38,32 @@ export function useHeldPhoto() {
       if (result.status === "picked") {
         setHeld({ image: result.image, print: await printOf(result.image) });
       } else if (result.status === "refused") {
-        say(result.reason);
+        errorToast({ line: result.reason, track: "start: photo refused" });
       }
       setPicking(false);
     },
-    /** Never in the way: a photo that fails is said so, and can be set later. */
+    /**
+     * Never in the way: a photo that fails is said so, and can be set later. The
+     * reason is left out, since the pick already refused a picture that can't
+     * be one, and what is left says to try again where nothing can.
+     */
     async send() {
       if (!held) return;
       const result = await setPickedProfilePhoto(held.image, {
         requestUploadUrl: requestUrl.mutateAsync,
         confirm: confirm.mutateAsync,
       });
-      if (result.status === "refused") say(result.reason);
+      if (result.status === "refused") {
+        errorToast({
+          line: START_WORDS.photoFailed,
+          track: "start: photo failed",
+        });
+      }
     },
   };
 }
 
 export type HeldPhoto = ReturnType<typeof useHeldPhoto>;
-
-function say(reason: string) {
-  errorToast({
-    line: toastLine(WORDS.photoFailed, reason),
-    track: "start: photo failed",
-  });
-}
 
 /** The drawing's page can't read a file on the phone, so it is handed the picture. */
 async function printOf(image: PickedImage): Promise<string | null> {

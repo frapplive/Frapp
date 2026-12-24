@@ -99,13 +99,10 @@ Paul approves store-facing words: the strip that offers the phone app on web, th
 
 ### Push opt-in (mobile)
 
-Onboarding's notifications step (s03's last beat, and chapter setup's step) and Chat's card while push is off (`apps/mobile/frapp/chat/notifications-card.tsx`).
-The rows name what pushes by default, in the app's nouns: every message in a DM,
-#general and #announcements, and a mention anywhere. The footnote names where each is
-changed: chat per conversation from its menu (Settings has no chat switch), events and tasks in Settings ([`../mobile/patterns.md`](../mobile/patterns.md#push-notifications) § Push notifications).
+Joining's last step on the phone (`START_WORDS` in `@repo/validation`), and Chat's card while push is off (`apps/mobile/frapp/chat/notifications-card.tsx`). When each shows: [`../mobile/patterns.md` § Push notifications](../mobile/patterns.md#push-notifications).
 
 | State | Title | Copy |
 |---|---|---|
-| Step | `Turn on notifications` | `Chapter plans move fast. Get a ping when something is for you.` Rows: `DMs, mentions, #general, and #announcements` (chat glyph), `New events, reminders, and changes` (events glyph), `Tasks assigned to you or coming due` (tasks glyph). Footnote: `Mute any chat from its menu. Event and task alerts, and quiet hours, are in Settings.` Gold `Turn on notifications`, quiet `Not now`. |
-| Step, no prompt left | `Turn on notifications` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask. |
+| Step | `Turn on notifications?` | `Mentions, event reminders and your tasks.` Gold `Turn on notifications`, and `Not now` under it. |
+| Step, no prompt left | `Turn on notifications?` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask. |
 | Chat's card | `Notifications are off` | `Mentions, messages and new events don’t reach this phone.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |

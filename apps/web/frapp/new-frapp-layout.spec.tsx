@@ -77,12 +77,16 @@ vi.mock("@/lib/desktop/desktop-runtime", () => ({
   DesktopRuntime: () => <div data-testid="desktop-runtime" />,
 }));
 
-vi.mock("@/frapp/gate/terms-page", () => ({
+vi.mock("@/frapp/start/gate/terms-page", () => ({
   TermsPage: () => <div data-testid="terms-page">Terms of Service</div>,
 }));
 
-vi.mock("@/frapp/gate/choose-chapter-page", () => ({
-  ChooseChapterPage: () => <div data-testid="choose-chapter-page" />,
+vi.mock("@/frapp/start/gate/chapters-page", () => ({
+  ChaptersPage: () => <div data-testid="chapters-page" />,
+}));
+
+vi.mock("@/frapp/house/house", () => ({
+  HouseProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
 // Return null for the Supabase realtime client inside history page fetches
@@ -570,7 +574,7 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
       </NewFrappLayout>,
     );
 
-    expect(await screen.findByTestId("choose-chapter-page")).toBeTruthy();
+    expect(await screen.findByTestId("chapters-page")).toBeTruthy();
     const urls = urlsOf(fetchMock);
     expect(urls).not.toContain("/v1/users/me/new-frapp");
     expect(urls.some((u) => u.startsWith("/v1/bootstrap"))).toBe(false);
