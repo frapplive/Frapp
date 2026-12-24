@@ -14,6 +14,7 @@ import {
 } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { InternalFaultError } from '#domain/errors/domain-error';
+import { listenForTests } from '#test/helpers/listen-app';
 
 describe('ChapterDocumentController', () => {
   let controller: ChapterDocumentController;
@@ -207,7 +208,7 @@ describe('ChapterDocumentController', () => {
       Object.assign(mockChapterDocumentService, { findByChapter });
       const app = module.createNestApplication();
       configureApp(app);
-      await app.init();
+      await listenForTests(app);
       const list = (minutes: string) =>
         request(app.getHttpServer()).get(`/v1/documents?minutes=${minutes}`);
       await list('1').expect(400);

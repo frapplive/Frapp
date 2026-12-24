@@ -17,6 +17,7 @@ import { countedTrip } from '../../infrastructure/observability/request-trips';
 import { routeSpeed } from '../../infrastructure/observability/route-speed/route-speed';
 import type { RouteMinute } from '../../infrastructure/observability/route-speed/route-speed-recorder';
 import { STAGING_APP_ORIGIN } from '../http/cors.options';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -71,7 +72,7 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app, 'staging');
-    await app.init();
+    await listenForTests(app);
     routeSpeed.start();
   });
 
@@ -184,7 +185,6 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
   it('counts a request whose caller went away before the answer, as 499', async () => {
     routes();
     const server = app.getHttpServer() as http.Server;
-    if (!server.listening) await new Promise<void>((r) => server.listen(0, r));
     const { port } = server.address() as AddressInfo;
     // Hang up only once the handler is running, and look until the server has
     // noticed: on a busy machine either can take longer than any fixed wait.

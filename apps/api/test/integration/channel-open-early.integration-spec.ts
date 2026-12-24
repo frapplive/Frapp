@@ -48,6 +48,7 @@ import {
   signUp,
   withoutTokens,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 describeIntegration('Opening a channel from its early read', () => {
   let app: INestApplication;
@@ -311,7 +312,7 @@ describeIntegration('Opening a channel from its early read', () => {
     }).compile();
     app = module.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   }, 60_000);
 
   afterAll(async () => {

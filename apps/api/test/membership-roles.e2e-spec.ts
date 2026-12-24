@@ -13,6 +13,7 @@ import {
   AllowAllGuard,
   STUB_MEMBER_ID,
 } from './helpers/guard-stubs.factory';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 const TARGET_MEMBER_ID = '44444444-4444-4444-8444-444444444444';
@@ -66,7 +67,7 @@ describe('Membership + roles (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

@@ -7,6 +7,7 @@ import { BillingService } from '../src/application/services/billing.service';
 import { BILLING_PROVIDER } from '../src/domain/adapters/billing.interface';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -45,7 +46,7 @@ describe('Billing webhook (e2e)', () => {
         next();
       },
     );
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

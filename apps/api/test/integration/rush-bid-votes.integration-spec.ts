@@ -38,6 +38,7 @@ import {
   seedRows,
   signUp,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -116,7 +117,7 @@ describeIntegration('A vote on bids against live Postgres', () => {
     }).compile();
     app = module.createNestApplication({ rawBody: true, logger: false });
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
 
     // The first read writes the chapter's default stages.
     await call(runner, 'get', 'rush/stages').expect(200);

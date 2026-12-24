@@ -31,6 +31,7 @@ import {
   seedRows,
   signUp,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 describeIntegration('Marking prospects against live Postgres', () => {
   let app: INestApplication;
@@ -120,7 +121,7 @@ describeIntegration('Marking prospects against live Postgres', () => {
       .compile();
     app = module.createNestApplication({ rawBody: true, logger: false });
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   }, 60_000);
 
   afterAll(async () => {
