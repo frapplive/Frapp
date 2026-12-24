@@ -84,7 +84,8 @@ export const PLAN_BILLING_WORDS = {
   /** The phone's line for a plan that goes on, with no price. */
   renews: (day: string) => `Renews ${day}`,
   /** The same in May, when the summer off can be taken on the web. */
-  renewsOrSummerOff: (day: string) => `Renews ${day}, or take the summer off`,
+  renewsOrSummerOff: (day: string, back: string) =>
+    `Renews ${day}, or ${back} with the summer off`,
   ends: (day: string) => `Frapp ends ${day}`,
   cardFailed: BILLING_NOTICE_TITLES.card_failed,
   chatOnlySince: (day: string | null) =>
@@ -333,8 +334,8 @@ export function planLines(
     name: PLAN_BILLING_WORDS.proOnPhone,
     meta: from
       ? PLAN_BILLING_WORDS.summerOffFrom(from)
-      : summer?.state === "open"
-        ? PLAN_BILLING_WORDS.renewsOrSummerOff(next)
+      : summer?.state === "open" && back
+        ? PLAN_BILLING_WORDS.renewsOrSummerOff(next, back)
         : PLAN_BILLING_WORDS.renews(next),
   };
 }
