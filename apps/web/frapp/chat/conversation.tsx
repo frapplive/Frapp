@@ -949,30 +949,37 @@ export function Conversation({
             ask={composerAsk}
             askPost={waits.askPost}
             onTyping={chat.emitTyping}
-            onSend={async (text, attachments, mentionPicks, rolePicks) => {
-              const reply = takeReply();
-              try {
-                await chat.send(text, {
+            onSend={(text, attachments, mentionPicks, rolePicks) => {
+              // Refused before it becomes a row (signed out): the send says
+              // so, and everything stays in the box, the reply included.
+              const reply = viewerId ? takeReply() : null;
+              const sent = chat
+                .send(text, {
                   replyToId: reply?.messageId,
                   attachments,
                   mentionPicks,
                   rolePicks,
-                });
-                return true;
-              } catch (error) {
-                errorToast({
-                  line: failureLine(error, COMPOSER_WORDS.sendFailed),
-                  track: "conversation: send refused",
-                });
-                if (reply) giveBack(reply);
-                return false;
-              }
+                })
+                .then(
+                  () => ({ queued: true }) as const,
+                  (error: unknown) => {
+                    errorToast({
+                      line: failureLine(error, COMPOSER_WORDS.sendFailed),
+                      track: "conversation: send refused",
+                    });
+                    return {
+                      queued: false,
+                      giveBack: () => reply && giveBack(reply),
+                    } as const;
+                  },
+                );
+              return viewerId ? sent : false;
             }}
             uploadTo={channelId}
             dropZone={pane}
             // A GIF goes as its own message, a reply when one is staged.
             onSendGif={(gif) => {
-              const reply = takeReply();
+              const reply = viewerId ? takeReply() : null;
               void chat
                 .sendGif(gif, { replyToId: reply?.messageId ?? null })
                 .catch((error: unknown) => {

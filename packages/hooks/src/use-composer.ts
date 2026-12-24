@@ -268,6 +268,13 @@ export type ComposerFiles<Taken> = {
   waitingNow: () => number;
 };
 
+/**
+ * What became of a message that left the box at once. One that couldn't be
+ * queued says what goes back with it: the reply it carried (#9020).
+ */
+export type ComposerSent =
+  { queued: true } | { queued: false; giveBack: () => void };
+
 /** A message on its way, for the app to send. */
 export type ComposerMessage = {
   body: string;
@@ -325,8 +332,12 @@ export function useComposerSend<Taken>(
     onStep?: (
       step: Extract<ComposerSendStep, { kind: "form" | "run" }>,
     ) => void;
-    /** `false` says it wasn't taken, and the box keeps everything. */
-    onSend: (message: ComposerMessage) => void | false;
+    /**
+     * `false` says it wasn't taken, and the box keeps everything. A promise
+     * has the box emptied here, and what it held put back if the message
+     * couldn't be queued; with neither, the app empties it.
+     */
+    onSend: (message: ComposerMessage) => void | false | Promise<ComposerSent>;
     onSaveEdit?: (
       messageId: string,
       text: string,
@@ -346,6 +357,30 @@ export function useComposerSend<Taken>(
   const { target, targetKey, text, hold, say, onDraft, refreshTaskMentions } =
     state;
   const { sendNowRef, failedSend, waitingKey } = state.refs;
+
+  /**
+   * Empties the box as what it held goes, keeping all of it to put back if
+   * it fails: the words, their picks (#6844) and the files. It goes back
+   * only into a box still on screen that nobody has written in or added to.
+   */
+  const takeOut = () => {
+    const held = picks.heldPicks();
+    const taken = files.take();
+    state.emptyDraft();
+    picks.clearPicks();
+    return {
+      untouched: () => state.isEmptyNow() && files.waitingNow() === 0,
+      putBack: () => {
+        files.putBack(taken);
+        onDraft(text);
+        picks.restorePicks(held);
+      },
+      drop: () => files.drop?.(taken),
+    };
+  };
+  // The newest message sent: an earlier one that fails after it stays gone,
+  // or sending it again would land it after the one that followed it.
+  const newestSend = useRef(0);
 
   /** One thing on its way that can fail and stay in the box. */
   const go = (
@@ -502,7 +537,25 @@ export function useComposerSend<Taken>(
         hold(null);
         say(null);
         refreshTaskMentions(step.body);
-        picks.clearPicks();
+        const mine = ++newestSend.current;
+        if (!taken) {
+          picks.clearPicks();
+          return;
+        }
+        const box = takeOut();
+        void taken.then((sent) => {
+          if (
+            sent.queued ||
+            newestSend.current !== mine ||
+            !state.isShown() ||
+            !box.untouched()
+          ) {
+            box.drop();
+            return;
+          }
+          box.putBack();
+          sent.giveBack();
+        });
       }
     }
   };
@@ -519,13 +572,7 @@ export function useComposerSend<Taken>(
     const typed = commands && bare?.kind === "drop" ? "" : text.trim();
     const words = composerWords(typed);
     const body = picks.bodyFor(words);
-    // What the box held, put back whole if it fails: the words, their picks
-    // (#6844) and the files.
-    const held = picks.heldPicks();
-    let taken: Taken | null = null;
-    const drop = () => {
-      if (taken !== null) files.drop?.(taken);
-    };
+    let box: ReturnType<typeof takeOut> | null = null;
     return scheduleFromComposer({
       sendLater,
       inFlight: scheduling,
@@ -559,24 +606,18 @@ export function useComposerSend<Taken>(
       // screen, and Send's hold here doesn't, so left in the box they could
       // go twice after a look elsewhere.
       clear: () => {
-        taken = files.take();
         hold(null);
         say(null);
         onGo?.();
-        state.emptyDraft();
-        picks.clearPicks();
+        box = takeOut();
       },
-      untouched: () => state.isEmptyNow() && files.waitingNow() === 0,
-      restore: () => {
-        if (taken !== null) files.putBack(taken);
-        onDraft(text);
-        picks.restorePicks(held);
-      },
-      discard: drop,
+      untouched: () => box?.untouched() ?? false,
+      restore: () => box?.putBack(),
+      discard: () => box?.drop(),
       shown: state.isShown,
       report: state.toasts.schedule,
       scheduled: () => {
-        drop();
+        box?.drop();
         refreshTaskMentions(body);
       },
       replyStaged: () => waitingKey.current === of,

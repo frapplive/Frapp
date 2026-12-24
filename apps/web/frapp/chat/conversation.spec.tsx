@@ -66,11 +66,13 @@ import {
   MESSAGE_MENU_WORDS,
   minutesWebHref,
   MUTE_FOR_A_WHILE_LABEL,
+  NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
   moreLabel,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import type { ComposerSent } from "@repo/hooks/use-composer";
 import {
   sharedDocumentCard,
   sharedEventCard,
@@ -377,6 +379,11 @@ vi.mock("./category-access-dialog", () => ({
 }));
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
+  /** What the conversation does once the answer has posted. */
+  posted: null as {
+    clearDraft: () => void;
+    sendNote: (note: string, picks: unknown[]) => void;
+  } | null,
   askPost: null as object | null,
   failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
@@ -474,8 +481,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
 // What the post wiring is handed, and hands back (#7370).
 vi.mock("@repo/hooks/ask-channel-turns", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/ask-channel-turns")>()),
-  useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+  useAskPostInComposer: (
+    input: { setTarget: (target: unknown) => void } & NonNullable<
+      typeof askWire.posted
+    >,
+  ) => {
     askWire.setTarget = input.setTarget;
+    askWire.posted = input;
     return { askPost: askWire.askPost, cancel: askWire.cancel };
   },
 }));
@@ -3997,13 +4009,18 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
 
 describe("what a waiting reply survives (#9020)", () => {
   const target = () => page.composer!.target as { messageId: string } | null;
-  const send = (words: string) =>
-    act(
-      async () =>
-        void (await (
-          page.composer!.onSend as (...args: unknown[]) => Promise<boolean>
-        )(words, [], [], [])),
-    );
+  /** Sends as the composer does, and answers what it was told. */
+  const send = async (words: string) => {
+    let sent!: false | ComposerSent;
+    await act(async () => {
+      sent = await (
+        page.composer!.onSend as (
+          ...args: unknown[]
+        ) => false | Promise<ComposerSent>
+      )(words, [], [], []);
+    });
+    return sent;
+  };
   const sendGif = () =>
     act(async () => (page.composer!.onSendGif as (gif: unknown) => void)({}));
   const refuse = async () => {
@@ -4040,7 +4057,7 @@ describe("what a waiting reply survives (#9020)", () => {
     render(<Conversation channel={CHANNEL} />);
     pickRow("Reply");
     page.send.mockImplementationOnce(refuse);
-    await send("on it");
+    const refused = await send("on it");
     expect(page.send).toHaveBeenLastCalledWith(
       "on it",
       expect.objectContaining({ replyToId: "m1" }),
@@ -4048,13 +4065,28 @@ describe("what a waiting reply survives (#9020)", () => {
     expect(page.toast).toHaveBeenCalledWith(
       expect.objectContaining({ tone: "error" }),
     );
+    // The composer brings it back, with the words or not at all.
+    expect(target()).toBeNull();
+    act(() => refused && !refused.queued && refused.giveBack());
     expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
-    await send("on it");
+    expect(await send("on it")).toEqual({ queued: true });
     expect(page.send).toHaveBeenLastCalledWith(
       "on it",
       expect.objectContaining({ replyToId: "m1" }),
     );
     expect(target()).toBeNull();
+  });
+
+  it("stays, with the words, while it isn't known who is sending", async () => {
+    const viewer = page.viewer;
+    const { rerender } = render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.viewer = null;
+    rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(await send("on it")).toBe(false);
+    await sendGif();
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    page.viewer = viewer;
   });
 
   it("does the same for a GIF", async () => {
@@ -4086,6 +4118,23 @@ describe("an answer waiting to be posted here (#7370)", () => {
         retry: expect.any(Function),
       }),
     );
+  });
+
+  it("empties the box once the answer posted, and sends its note", async () => {
+    const setDraftPicks = vi.fn();
+    page.setDraftPicks = setDraftPicks;
+    render(<Conversation channel={CHANNEL} />);
+    await act(async () => {
+      askWire.posted!.clearDraft();
+      askWire.posted!.sendNote("See you there", []);
+    });
+    expect(page.setDraft).toHaveBeenCalledExactlyOnceWith("");
+    expect(setDraftPicks).toHaveBeenCalledExactlyOnceWith(NO_DRAFT_PICKS);
+    expect(page.send).toHaveBeenLastCalledWith("See you there", {
+      mentionPicks: [],
+      keepDraft: true,
+    });
+    page.setDraftPicks = () => undefined;
   });
 
   it("hands the composer the answer, its post, and a remove that gives the post up", () => {

@@ -138,15 +138,21 @@ describe("what waits in the box", () => {
     expect(live.turnId).toBe("t1");
   });
 
-  it("gives up an answer being posted when a reply starts, its note with it", async () => {
+  it("lets an answer being posted finish when a reply starts, and its note follows it", async () => {
     answer("t1", "confirm");
     await press(() => live.box.askPost!.post("See you there", []));
     await press(() => live.box.startReply(message("m1")));
-    expect(live.turnId).toBeNull();
+    // The box waits for it, so the note can't go out as the reply.
+    expect(live.turnId).toBe("t1");
+    expect(live.box.askPost?.posting).toBe(true);
+    expect(waiting()).toBe("reply m1");
     answer(null, "idle", 1);
     await press(() => undefined);
-    expect(send).not.toHaveBeenCalled();
-    expect(clearDraft).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledExactlyOnceWith("See you there", {
+      mentionPicks: [],
+      keepDraft: true,
+    });
+    expect(clearDraft).toHaveBeenCalledOnce();
     expect(waiting()).toBe("reply m1");
   });
 

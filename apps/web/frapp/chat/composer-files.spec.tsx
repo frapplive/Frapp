@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { useRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
+import type { ComposerSent } from "@repo/hooks/use-composer";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
@@ -184,7 +185,10 @@ function Harness({
   create,
 }: {
   uploadTo?: string | null;
-  onSend?: (text: string, attachments: unknown[]) => void | Promise<boolean>;
+  onSend?: (
+    text: string,
+    attachments: unknown[],
+  ) => void | Promise<ComposerSent>;
   onSendGif?: (gif: unknown) => void;
   target?: ComposerTarget | null;
   create?: ComposerCreate;
@@ -1720,9 +1724,9 @@ describe("a send that couldn't be queued (#9020)", () => {
   /** Writes, attaches and sends; `answer` says whether it was queued. */
   async function sent() {
     const user = userEvent.setup();
-    let answer: (queued: boolean) => void = () => undefined;
+    let answer: (sent: ComposerSent) => void = () => undefined;
     const onSend = vi.fn(
-      () => new Promise<boolean>((resolve) => (answer = resolve)),
+      () => new Promise<ComposerSent>((resolve) => (answer = resolve)),
     );
     const { unmount } = render(<Harness onSend={onSend} />);
     await user.type(words(), "The beach");
@@ -1737,7 +1741,10 @@ describe("a send that couldn't be queued (#9020)", () => {
     return {
       user,
       unmount,
-      answer: (queued: boolean) => act(async () => answer(queued)),
+      answer: (queued: boolean) =>
+        act(async () =>
+          answer(queued ? { queued } : { queued, giveBack: () => undefined }),
+        ),
     };
   }
 

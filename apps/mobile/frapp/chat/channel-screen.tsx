@@ -767,8 +767,8 @@ function Conversation({
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
-  // A reply goes with it, out of the box; if the outbox refuses the send,
-  // the reply goes back with the words.
+  // A reply goes with it, out of the box; if the outbox refuses the send and
+  // the words go back, the reply does too.
   const { send, edit } = chat;
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {
@@ -779,8 +779,8 @@ function Conversation({
         mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
         rolePicks: rolePicks.length > 0 ? rolePicks : null,
         restoreText,
-      }).then((queued) => {
-        if (!queued && reply) giveBack(reply);
+      }).then((gone) => {
+        if (!gone && reply) giveBack(reply);
       });
     },
     [send, takeReply, giveBack],

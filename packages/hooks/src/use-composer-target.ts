@@ -63,14 +63,16 @@ export function useComposerTarget({
 
   /**
    * Puts `next` in the box in place of what waits. An answer still being
-   * checked is given up too, so it can't take the box back.
+   * checked is given up too, so it can't take the box back. One already
+   * being posted can't be called back: it finishes, and its note follows it.
    */
+  const posting = stage.flow.stage === "posting";
   const replace = useCallback(
     (next: ComposerTarget) => {
-      cancelAskPost();
+      if (!posting) cancelAskPost();
       setTarget(next);
     },
-    [cancelAskPost],
+    [cancelAskPost, posting],
   );
   const startReply = useCallback(
     (message: ChatMessage) =>
