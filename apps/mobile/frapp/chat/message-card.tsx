@@ -28,7 +28,7 @@ import { TaskCard } from "./task-card";
  * in chat (#8187); and an event that leaves people out, drawn from each
  * reader's own read (#8279), as the day's sign-ups are (#5985). Every other
  * kind, and one of these whose payload doesn't read, keeps its one line. Minutes are the
- * one card that draws the sender's note above it (`minutesCardNote`, in the
+ * one card that draws the sender's note above it (`drawnCardNote`, in the
  * row).
  */
 export function MessageCard({

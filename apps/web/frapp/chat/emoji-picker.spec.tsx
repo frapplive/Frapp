@@ -218,6 +218,9 @@ describe("the picker's chunk", () => {
       "emoji-picker.tsx",
       "emoji-choices.ts",
       "message-row.tsx",
+      "row-reactions.tsx",
+      "row-toolbar.tsx",
+      "row-under.tsx",
     ]) {
       const source = readFileSync(join(__dirname, file), "utf8");
       expect(source, file).not.toMatch(

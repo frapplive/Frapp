@@ -203,20 +203,6 @@ function readOtherCard(message: ChatMessage): DrawnCard | null {
   }
 }
 
-/**
- * The note a minutes card's sender typed, drawn above the card, or `null`
- * when they typed none: the message's `content` is then the server's one
- * line for builds that can't draw the card (`minutesCardFallback`), which
- * the card already says. {@link cardNote} for every card that carries one.
- */
-export function minutesCardNote(
-  message: Pick<ChatMessage, "content">,
-  card: Pick<MinutesCardPayload, "content_is_label">,
-): string | null {
-  if (card.content_is_label) return null;
-  return message.content.trim() ? message.content : null;
-}
-
 /** The cards a member can send with a note of their own (#8187). */
 const NOTED_CARD_KINDS = new Set(["poll", "task", "event", "minutes"]);
 
@@ -242,6 +228,22 @@ export function cardNote(
   if (isLabel === true) return null;
   if (message.kind !== "minutes" && isLabel !== false) return null;
   return message.content.trim() ? message.content : null;
+}
+
+/**
+ * The words a card's sender typed with it, drawn above the card on both
+ * apps, or `null` for none: a document or an event sent with Send in chat
+ * carries its note in what it read, and every other card's is
+ * {@link cardNote}.
+ */
+export function drawnCardNote(
+  message: Pick<ChatMessage, "content" | "kind" | "payload">,
+  card: DrawnCard | null,
+): string | null {
+  if (!card) return null;
+  if (card.kind === "document" || card.kind === "shared_event")
+    return card.payload.note;
+  return cardNote(message);
 }
 
 /** Facts on one line, joined by a middle dot; an empty one is left out. */

@@ -13,11 +13,7 @@ import {
   FORWARDED_LABEL,
   FORWARDED_ORIGINAL_DELETED,
 } from "@repo/chat-core/forwarded";
-import {
-  cardNote,
-  minutesCardNote,
-  readDrawnCard,
-} from "@repo/chat-core/card-lines";
+import { drawnCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import {
   auditLineText,
   readSystemAuditPayload,
@@ -31,7 +27,8 @@ import {
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
-import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
+import { reactionEntries, type ReactionEntry } from "@repo/chat-core/reactors";
+import type { ChatMessage } from "@repo/chat-core/types";
 import {
   formatLastReplyWhen,
   formatMessageTime,
@@ -136,7 +133,7 @@ export type { RowKit } from "./row-kit";
  *
  * A message `readDrawnCard` reads draws its card in place of its words
  * (an event, a poll, a task, posted minutes, and today's other cards,
- * #7590), minutes under the note their sender typed (`minutesCardNote`), as
+ * #7590), minutes under the note their sender typed (`drawnCardNote`), as
  * on web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in
  * a bubble). A card's options and buttons are each their own control, so a
  * row with a card isn't one element to a screen reader: one point before
@@ -308,15 +305,7 @@ const SentRow = memo(function SentRow({
   const card = tombstone ? null : readDrawnCard(message);
   // Minutes draw the sender's note above their card (#7285); with none, the
   // words are the server's line for older builds, which the card says.
-  const note =
-    card?.kind === "minutes"
-      ? minutesCardNote(message, card.payload)
-      : card?.kind === "document" || card?.kind === "shared_event"
-        ? card.payload.note
-        : // A poll, task or event sent with words over it (#8187).
-          card
-          ? cardNote(message)
-          : null;
+  const note = drawnCardNote(message, card);
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);
   const parsed = useMemo(
@@ -1101,27 +1090,6 @@ function ThreadSummary({
       </Text>
     </Pressable>
   );
-}
-
-/** One emoji's reaction on a message: who reacted, in stored order. */
-type ReactionEntry = {
-  emoji: string;
-  action: string;
-  users: readonly string[];
-};
-
-/**
- * The reactions to draw, keyed by the stored action (`reaction:` and the
- * emoji) as today's chips read them; an emoji nobody holds any more is
- * left out.
- */
-function reactionEntries(reactions: ChatMessage["reactions"]): ReactionEntry[] {
-  return Object.entries(reactions).flatMap(([action, users]) => {
-    const emoji = emojiFromActionType(action);
-    return emoji && Array.isArray(users) && users.length > 0
-      ? [{ emoji, action, users }]
-      : [];
-  });
 }
 
 const REACTION_ACTION = "reaction:";

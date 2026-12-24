@@ -20,7 +20,11 @@ import {
 import { resetChatHintsForTest, seedChatHintForTest } from "@repo/hooks";
 import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
 import type { ReplyQuote, ReplyQuotes } from "@repo/hooks/reply-quotes";
-import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CHAT_PICKER_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
+} from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -42,10 +46,13 @@ const files = vi.hoisted(() => ({
   >(() => ({ data: undefined })),
   /** The photo tiles the row's files draw, by id. */
   tiles: [] as string[],
+  /** Whether the row told its files the message is on the server. */
+  confirmed: null as boolean | null,
 }));
 vi.mock("./message-files", () => ({
-  MessageFiles: () =>
-    files.tiles.map((id) => (
+  MessageFiles: ({ confirmed }: { confirmed: boolean }) => {
+    files.confirmed = confirmed;
+    return files.tiles.map((id) => (
       <button
         key={id}
         type="button"
@@ -53,7 +60,8 @@ vi.mock("./message-files", () => ({
       >
         <span>{id}</span>
       </button>
-    )),
+    ));
+  },
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -440,6 +448,105 @@ describe("a reaction chip", () => {
     expect(
       screen.getByRole("button", { name: `1 reacted with ${THUMBS}` }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("what every layout keeps", () => {
+  const card = (overrides: Partial<ChatMessage> = {}) =>
+    message({
+      kind: "announcement",
+      content: "Chapter is moved to Monday.",
+      payload: { body: "Chapter is moved to Monday." },
+      ...overrides,
+    } as Partial<ChatMessage>);
+  const slot = (name: string) =>
+    document.querySelector<HTMLElement>(`[data-slot="${name}"]`);
+
+  it.each(["cozy", "compact"] as const)(
+    "greys the words of a message still sending in %s, and not a sent one's",
+    (density) => {
+      const wordsOf = () =>
+        screen.getByText("practice moved to 7").closest(".fr\\:text-body");
+      draw(message({ _status: "pending" }), { density });
+      expect(wordsOf()?.className).toContain("fr:text-text-faint");
+      cleanup();
+      draw(message({ _status: "confirmed" }), { density });
+      expect(wordsOf()?.className).not.toContain("fr:text-text-faint");
+    },
+  );
+
+  it.each(["cozy", "compact", "bubbles"] as const)(
+    "says once that a card is still sending in %s",
+    (density) => {
+      draw(card({ _status: "pending" }), { density });
+      expect(screen.getAllByText(MESSAGE_WORDS.sending)).toHaveLength(1);
+    },
+  );
+
+  it.each(["cozy", "bubbles"] as const)(
+    "draws the name line only where a run starts in %s",
+    (density) => {
+      draw(message(), { density }, { startsRun: true });
+      expect(slot("byline")).not.toBeNull();
+      cleanup();
+      draw(message(), { density }, { startsRun: false });
+      expect(slot("byline")).toBeNull();
+    },
+  );
+
+  it("sides the time over the viewer's own bubble, and no one else's", () => {
+    draw(message({ sender_id: VIEWER }), { density: "bubbles" });
+    expect(slot("byline")?.className).toContain("fr:self-end");
+    cleanup();
+    draw(message(), { density: "bubbles" });
+    expect(slot("byline")?.className).not.toContain("fr:self-end");
+  });
+
+  it("tells its files whether the server has the message", () => {
+    draw(message({ attachment_count: 1, _status: "pending" }));
+    expect(files.confirmed).toBe(false);
+    cleanup();
+    draw(message({ attachment_count: 1 }));
+    expect(files.confirmed).toBe(true);
+  });
+
+  it("draws whether a direct message was read", () => {
+    draw(message({ sender_id: VIEWER }), {}, { receipt: "read" });
+    expect(screen.getByRole("img", { name: "Read" })).toBeInTheDocument();
+    cleanup();
+    draw(message({ sender_id: VIEWER }));
+    expect(screen.queryByRole("img", { name: "Read" })).toBeNull();
+  });
+
+  it("sits reactions below a card in Bubbles, never over its corner", () => {
+    draw(card({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } }), {
+      density: "bubbles",
+    });
+    expect(slot("reactions")).not.toBeNull();
+    expect(slot("reactions")).not.toHaveAttribute("data-overlap");
+  });
+
+  it("rides the bubble's corner with chips that are only imported or still coming", () => {
+    draw(message(), { density: "bubbles", reactionsComing: () => 2 });
+    expect(slot("reactions")).toHaveAttribute("data-overlap", "true");
+  });
+
+  it("holds the row and its toolbar while a picker it opened is open", async () => {
+    const user = userEvent.setup();
+    draw(message({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } }));
+    const row = document.querySelector<HTMLElement>("[data-message-id]")!;
+    const toolbar = () =>
+      screen.getByRole("button", { name: MESSAGE_MENU_WORDS.reply })
+        .parentElement!;
+    expect(row).not.toHaveClass("fr:bg-fill-hover");
+    expect(toolbar()).toHaveClass("fr:hidden");
+    await user.click(
+      within(slot("reactions")!).getByRole("button", {
+        name: MESSAGE_MENU_WORDS.react,
+      }),
+    );
+    expect(row).toHaveClass("fr:bg-fill-hover");
+    expect(row.querySelector(".fr\\:shadow-bar")).not.toHaveClass("fr:hidden");
   });
 });
 

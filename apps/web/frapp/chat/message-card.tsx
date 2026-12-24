@@ -31,7 +31,7 @@ import { TaskCard } from "./task-card";
  * the day's recruitment sign-ups, each drawn from the reader's own read
  * (#8279, #5985). A kind no card draws (dues, loading, the audit log's own
  * line), and one whose payload doesn't read, keeps its one line (`Words`). Minutes draw the note their sender typed above the card;
- * the row does that (`minutesCardNote`).
+ * the row does that (`drawnCardNote`).
  */
 export function MessageCard({
   message,
