@@ -44,6 +44,10 @@ const sections = [
         text: "When you fill in an interest form, the chapter gets your name, email, class year, phone number and answers. If a council runs recruitment at your school, it gets your contact details, your class year, which chapters you picked and which one you joined, and it can share them with the school. The chapters you pick on a council's form get your details too. Members can also add or invite you themselves, and keep notes and ratings about you.",
       },
       {
+        lead: "Council events.",
+        text: "When you check in at a council's event, the council sees your name, chapter and role.",
+      },
+      {
         lead: "Permissions.",
         text: "The app asks for your camera, photos, microphone, speech recognition and notifications only when you use something that needs them. When you dictate, your words are turned into text by your phone, or by Apple or Google. Officers can record a meeting, even while their phone is locked. On the web, the microphone is used only when an officer records a meeting, after they press Record. The app no longer uses your location, though older versions still can, to check you in to an event or time study hours.",
       },
