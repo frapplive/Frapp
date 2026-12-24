@@ -366,5 +366,8 @@ describe("Photo and GIF beside what waits (#8187)", () => {
     expect(
       plusMediaRows({ model: open, cardWaiting: null, photoOff: "Offline" }),
     ).toEqual({ photo: { disabled: true, detail: "Offline" }, gif: free });
+    expect(
+      plusMediaRows({ model: open, cardWaiting: null, gifOff: "Offline" }),
+    ).toEqual({ photo: free, gif: { disabled: true, detail: "Offline" } });
   });
 });
