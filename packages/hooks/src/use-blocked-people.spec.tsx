@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { BLOCKED_MEMBERS_SCOPE } from "@repo/chat-core/block-copy";
 import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import { fakeSuggestionServer } from "./suggestion-fixtures";
@@ -61,14 +62,22 @@ describe("Settings' Blocked members (#8869)", () => {
     expect(result.current.list.people[1]).toMatchObject({
       when: expect.stringContaining("December 1"),
     });
+    expect(result.current.list.scope).toBe(WORDS.blocksScope);
   });
 
-  it("says Today for a block made today", async () => {
+  it("keeps the usual line when everyone on it is in your chapter", async () => {
+    const { result } = blocked({ members: ["tess"] });
+    await waitFor(() => expect(result.current.list.status).toBe("ready"));
+    expect(result.current.list.scope).toBe(BLOCKED_MEMBERS_SCOPE);
+  });
+
+  it("says nothing about your chapter's members when none is on it", async () => {
     const { result } = blocked({
       blocks: [{ id: "b1", created_at: new Date().toISOString() }],
     });
     await waitFor(() => expect(result.current.list.people).toHaveLength(1));
     expect(result.current.list.people[0]).toMatchObject({ when: "Today" });
+    expect(result.current.list.scope).toBeNull();
   });
 
   it("never asks a council's space for the board's blocks", async () => {

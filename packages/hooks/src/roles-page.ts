@@ -63,7 +63,8 @@ export const ROLES_PAGE_WORDS = {
   lockedOwn: "Not in your role",
   /** The lock's hover word on the role that holds everything. */
   wildcardLocked: "Changes with Transfer presidency",
-  everyoneLine: "Every member holds it.",
+  everyoneLine:
+    "Every member holds it, including someone who has just joined and has no base role yet.",
   moveUp: "Move up",
   moveDown: "Move down",
   /** A role row's ⋯: the tiers it can go to, beside it (web) or in a sheet (phone). */

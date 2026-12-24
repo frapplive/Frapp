@@ -36,7 +36,8 @@ export const TASK_FOLLOWER_COPY = {
   /** The field's default: the task comes from its creator alone. */
   justYou: "Just you",
   /** The hint under the field once a group is picked. */
-  hint: (name: string) => `Everyone in ${name} can see this task.`,
+  hint: (name: string) =>
+    `Everyone in ${name} can see this task and how it's going. Officers still confirm it.`,
   /** A chip on a task's tile, card or screen: "From Exec board". */
   chip: (name: string | null | undefined) =>
     `From ${name?.trim() || TASK_FOLLOWER_COPY.deleted}`,
@@ -48,7 +49,7 @@ export const TASK_FOLLOWER_COPY = {
   /** Under From once its tier, role or group is deleted: nobody follows. */
   deletedHint: "That was deleted, so nobody follows this task now.",
   /** A follower without `tasks:manage` sees the task read-only. */
-  readOnly: "You're following this task.",
+  readOnly: "You're following this task. An officer confirms it.",
   /** The switch's word for every task the reader can see. */
   allTasks: "All tasks",
   /** Refused: the creator names a group they aren't in. */

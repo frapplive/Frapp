@@ -42,6 +42,7 @@ export const PEOPLE_SETTINGS_COPY = {
   members: "Members",
   addMember: "Add a member",
   noneYet: "None yet",
+  mentionRole: "Anyone can @mention this role",
   moveUp: "Move up",
   moveDown: "Move down",
   deleteRole: "Delete role",
@@ -65,7 +66,7 @@ export function transferPresidencyConfirm(name: string): {
 } {
   return {
     title: `Transfer presidency to ${name}?`,
-    body: "You'll no longer be President.",
+    body: "You lose the President role when they get it. Only the new President can move it again.",
     action: "Transfer presidency",
   };
 }
@@ -78,22 +79,23 @@ export function deleteRoleConfirm(name: string): {
 } {
   return {
     title: `Delete ${name}?`,
-    body: "Members lose what it gives them. This can't be undone.",
+    body: "Members holding this role lose what it gives them right away. This can't be undone.",
     action: PEOPLE_SETTINGS_COPY.deleteRole,
   };
 }
 
 /**
  * The confirm for deleting a tier, which only an empty tier allows.
- * `tierName` is the tier's own name; `tier` the chapter's word.
+ * `tierName` is the tier's own name; `tier` and `tiers` the chapter's word.
  */
 export function deleteTierConfirm(
   tierName: string,
   tier: string,
+  tiers: string,
 ): { title: string; body: string; action: string } {
   return {
     title: `Delete ${tierName}?`,
-    body: "It has no roles left.",
+    body: `It has no roles left, so nobody loses anything. The other ${tiers} keep their order.`,
     action: deleteTierLabel(tier),
   };
 }
@@ -170,7 +172,8 @@ export const MEMBER_FIELDS_COPY = {
   pageTitle: "Member fields",
   addField: "Add a field",
   createField: "Add field",
-  empty: "No fields yet.",
+  footnote: "Every change here is recorded in Logs.",
+  empty: "No fields yet. Members fill these in under More details.",
   name: "Name",
   type: "Type",
   options: "Options",
@@ -266,7 +269,7 @@ export function moveId(
 export const FRATERNAL_ORDER_WORDS = {
   editOrder: "Edit order",
   done: "Done",
-  hint: "Drag a member to their place.",
+  hint: "Drag a member to their place, or into another class. Each move saves at once.",
   moved: (name: string) => `Moved ${name}`,
   moveFailed: (name: string) => `Couldn't move ${name}`,
   /** A 409: the class changed since it was read; the view is put back. */

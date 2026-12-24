@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   BLOCK_FAILURE_BODY,
   BLOCK_NOT_A_MEMBER_BODY,
-  BLOCK_CONFIRM_BODY,
+  blockConfirmBody,
   blockConfirmTitle,
   blockedLine,
   blockFailedTitle,
@@ -55,6 +55,9 @@ export type MuteTarget = ModerationTarget & {
 };
 
 export type MuteScope = "channel" | "everywhere";
+
+/** Block's target: also whether the roster lists them (`blockConfirmBody`). */
+export type BlockTarget = ModerationTarget & { inDirectory: boolean };
 
 /** What failed in a form with an undo beside its main press, and which. */
 export type ModerationFailure = ActionFailure & { of: "do" | "undo" };
@@ -330,22 +333,26 @@ export function useMuteForm({
 
 /**
  * Asks, then blocks a member (#2687), in today's words
- * (`@repo/chat-core/block-copy`).
+ * (`@repo/chat-core/block-copy`). `settingsPlace` tells the member where they
+ * can unblock later (`"from your profile"` on web, `"in Settings"` on mobile).
  */
 export function useBlockForm({
   target,
   onClose,
   onNotAMember,
+  settingsPlace,
   block,
   toasts,
 }: {
-  target: ModerationTarget | null;
+  target: BlockTarget | null;
   onClose: () => void;
   /**
    * The API answered "not a member" (`isMemberNotFound`), the one sure sign
    * they left: the caller stops offering Block for them.
    */
   onNotAMember?: (userId: string) => void;
+  /** Where the platform keeps the Blocked members list. */
+  settingsPlace: Parameters<typeof blockConfirmBody>[1];
   /** `useBlockMember()`. */
   block: BlockMutation;
   toasts: ModerationToasts;
@@ -355,7 +362,7 @@ export function useBlockForm({
   return {
     open: target !== null,
     title: blockConfirmTitle(name),
-    line: BLOCK_CONFIRM_BODY,
+    line: blockConfirmBody(target?.inDirectory ?? true, settingsPlace),
     pending: block.isPending,
     confirm: () => {
       if (!target) return;

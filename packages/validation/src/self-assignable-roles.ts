@@ -90,7 +90,7 @@ export const SELF_ASSIGNABLE_REFUSAL_COPY: Record<
  * behaviour spec's, not the switch's.
  */
 export const SELF_ASSIGNABLE_SWITCH_DESCRIPTION =
-  "Members add and remove this role themselves.";
+  "Members add and remove this role themselves, like an intramurals team.";
 
 /**
  * The footnote under the Roles overview's Non-chapter business group, on web
@@ -108,7 +108,7 @@ export const NEW_PICKABLE_ROLE_COPY = {
   add: "Add role",
   title: "New Non-chapter business role",
   placeholder: "Intramural soccer",
-  hint: "Members can join it as soon as it's added.",
+  hint: "Members can join it as soon as it's added. To open a channel to it, edit the channel and add this role to who can see it.",
   failed: "Couldn't add the role",
   failedBody: "Check the name isn't already used, then try again.",
 } as const;

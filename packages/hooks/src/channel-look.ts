@@ -6,6 +6,7 @@ import {
 } from "@repo/chat-core/density";
 import {
   CHAT_BACKGROUND_LABELS,
+  CHAT_BACKGROUND_PHOTO_NOTE,
   seasonalChapterDefault,
   type ChatBackgroundKey,
 } from "@repo/validation";
@@ -32,6 +33,7 @@ export const CHANNEL_LOOK_WORDS = {
   alwaysFormalLine: ALWAYS_FORMAL_DESCRIPTION,
   alwaysFormalFailed: "Couldn't change Always formal.",
   background: "Background",
+  backgroundLine: CHAT_BACKGROUND_PHOTO_NOTE,
   chapterDefault: "Chapter default",
 } as const;
 

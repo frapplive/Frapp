@@ -405,14 +405,16 @@ describe("postRefusalHint", () => {
 
   it("explains an archived Group DM as archived, not as read-only (#2199)", () => {
     expect(postRefusalHint(capability({ isArchived: true }))).toBe(
-      "Everyone else left, so this conversation is archived.",
+      "This conversation is archived because everyone else left. You can still read it.",
     );
   });
 
   it("puts archived ahead of read-only, as canAccessChannel does", () => {
     expect(
       postRefusalHint(capability({ isArchived: true, isReadOnly: true })),
-    ).toBe("Everyone else left, so this conversation is archived.");
+    ).toBe(
+      "This conversation is archived because everyone else left. You can still read it.",
+    );
   });
 
   // No alumni sentence since 2026-11-30: alumni have no rule of their own,

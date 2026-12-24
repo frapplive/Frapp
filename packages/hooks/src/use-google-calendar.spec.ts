@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   GOOGLE_CALENDAR_RETURN_COPY,
+  googleCalendarDisconnectCopy,
   readGoogleCalendarReturn,
 } from "./use-google-calendar";
 
@@ -41,5 +42,16 @@ describe("Google Calendar copy", () => {
       failed:
         "Google didn't finish the sign-in. Connect Google Calendar again.",
     });
+  });
+
+  it("names the account in the Disconnect confirm when it's known", () => {
+    expect(googleCalendarDisconnectCopy("m@gmail.com")).toEqual({
+      title: "Disconnect Google Calendar?",
+      description:
+        "Frapp's calendar is removed from your Google account (m@gmail.com). Your other calendars aren't touched.",
+    });
+    expect(googleCalendarDisconnectCopy(null).description).toBe(
+      "Frapp's calendar is removed from your Google account. Your other calendars aren't touched.",
+    );
   });
 });

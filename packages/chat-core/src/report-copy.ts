@@ -48,7 +48,7 @@ export const REPORT_REASON_OPTIONS = (
  */
 export const REPORT_SENT_TITLE = "Report sent";
 export const REPORT_SENT_BODY =
-  "Your chapter's officers can see it. The member isn't told.";
+  "Your chapter's officers can see this report. The member you reported isn't told.";
 
 /**
  * The API keeps one open report per member per message and hands the first one
@@ -56,7 +56,8 @@ export const REPORT_SENT_BODY =
  * `useReportMessage`). "Report sent" would claim a second report.
  */
 export const REPORT_ALREADY_TITLE = "Already reported";
-export const REPORT_ALREADY_BODY = "You already reported this message.";
+export const REPORT_ALREADY_BODY =
+  "You already reported this message, and that report is still open. Your chapter's officers can see it.";
 
 export const REPORT_FAILED_TITLE = "Couldn't send your report";
 

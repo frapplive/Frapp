@@ -702,12 +702,17 @@ export const TASK_FORM_LABELS = {
   fixedDeadline: TASK_EXTENSION_COPY.fixedDeadline,
   fixedDeadlineHint: TASK_EXTENSION_COPY.fixedDeadlineHint,
   upForGrabs: "Up for grabs",
-  upForGrabsHint: "First to claim it gets it.",
+  /** Under Up for grabs: who may claim it, with people picked or none. */
+  upForGrabsHint: (people: number) =>
+    people === 0
+      ? "The first in the chapter to claim it gets it."
+      : "The first of these people to claim it gets it.",
   posted: (title: string) => `${title} is up for grabs`,
   none: "None",
   given: (title: string) => `${title} is given out`,
   /** Several people from chat: the API posts no card for a group's copies. */
-  givenNoCard: (count: number) => `Given to ${count} people.`,
+  givenNoCard: (count: number) =>
+    `Given to ${count} people. A task for several people isn't posted in chat yet.`,
   saved: "Saved",
   cantOpen: "Couldn't open this task",
   /** Under "All upcoming tasks": a done or overdue copy keeps its own. */

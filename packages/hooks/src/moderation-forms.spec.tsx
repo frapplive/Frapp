@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BLOCK_FAILURE_BODY,
   BLOCK_NOT_A_MEMBER_BODY,
-  BLOCK_CONFIRM_BODY,
+  blockConfirmBody,
   blockConfirmTitle,
   blockedLine,
   blockFailedTitle,
@@ -17,6 +17,7 @@ import {
   useBlockForm,
   useMuteForm,
   useTimeOutForm,
+  type BlockTarget,
   type ModerationTarget,
   type MuteTarget,
 } from "./moderation-forms";
@@ -393,17 +394,32 @@ describe("useMuteForm", () => {
 });
 
 describe("useBlockForm", () => {
-  it("asks about the member by name", () => {
-    const { result } = renderHook(() =>
+  const targetInDir: BlockTarget = { ...SAM, inDirectory: true };
+  const targetHidden: BlockTarget = { ...SAM, inDirectory: false };
+
+  it("builds platform-specific copy with settingsPlace and inDirectory", () => {
+    const { result: web } = renderHook(() =>
       useBlockForm({
-        target: SAM,
+        target: targetInDir,
         onClose: vi.fn(),
+        settingsPlace: "from your profile",
         block: { isPending: false, mutate: vi.fn() },
         toasts: makeToasts(),
       }),
     );
-    expect(result.current.title).toBe(blockConfirmTitle("Sam"));
-    expect(result.current.line).toBe(BLOCK_CONFIRM_BODY);
+    expect(web.current.title).toBe(blockConfirmTitle("Sam"));
+    expect(web.current.line).toBe(blockConfirmBody(true, "from your profile"));
+
+    const { result: mobile } = renderHook(() =>
+      useBlockForm({
+        target: targetHidden,
+        onClose: vi.fn(),
+        settingsPlace: "in Settings",
+        block: { isPending: false, mutate: vi.fn() },
+        toasts: makeToasts(),
+      }),
+    );
+    expect(mobile.current.line).toBe(blockConfirmBody(false, "in Settings"));
   });
 
   it("closes and shows success toast when block succeeds", () => {
@@ -419,8 +435,9 @@ describe("useBlockForm", () => {
 
     const { result } = renderHook(() =>
       useBlockForm({
-        target: SAM,
+        target: targetInDir,
         onClose,
+        settingsPlace: "from your profile",
         block: { isPending: false, mutate },
         toasts,
       }),
@@ -443,9 +460,10 @@ describe("useBlockForm", () => {
 
     const { result } = renderHook(() =>
       useBlockForm({
-        target: SAM,
+        target: targetInDir,
         onClose,
         onNotAMember,
+        settingsPlace: "in Settings",
         block: { isPending: false, mutate },
         toasts,
       }),
@@ -471,9 +489,10 @@ describe("useBlockForm", () => {
 
     const { result } = renderHook(() =>
       useBlockForm({
-        target: SAM,
+        target: targetInDir,
         onClose,
         onNotAMember,
+        settingsPlace: "in Settings",
         block: { isPending: false, mutate },
         toasts,
       }),

@@ -62,7 +62,8 @@ export const MEMBERS_PAGE_WORDS = {
   on: "On",
   off: "Off",
   /** The join link's one line in its control, under the switch. */
-  joinLinkLine: "Anyone with the link can join for 7 days.",
+  joinLinkLine:
+    "Anyone with the link joins for 7 days. Turning it off stops every join link you can see.",
   /** One live link, by its role: "As New Member", over when it stops working. */
   joinLinkRow: (role: string) => `As ${role}`,
   /** The caller can invite into no role, so no link can be made. */

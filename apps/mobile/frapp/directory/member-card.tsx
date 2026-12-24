@@ -272,7 +272,9 @@ export function MemberCard({
       ) : null}
       <BlockDialog
         target={
-          asking === "block" ? target : null
+          asking === "block"
+            ? { ...target, inDirectory: dir.rowFor(userId) !== null }
+            : null
         }
         onClose={closeAsk}
       />

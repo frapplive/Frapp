@@ -90,7 +90,7 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "roles:manage",
     "chapter",
     "Manage roles",
-    "Create, edit and delete roles, give them to members, and fix members' names and graduation years.",
+    "Create, edit and delete roles, give roles to members, and fix the names and graduation years of members ranked below them or at their own rank.",
   ),
   // Fraternal order (#6529; Paul, 2026-12-07): the drag in the Directory's
   // order view, and adding, renaming, ordering and deleting pledge classes.
@@ -110,7 +110,7 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "roles:assign_own_level",
     "chapter",
     "Give roles at your own level",
-    "Give and take away roles at your own level, not only below it.",
+    "With Manage roles, also give and take away roles at your own level, not only those below it, on members at your own level or below. On someone ranked above you, only roles below your own.",
   ),
   chapterPermission(
     "chapter-config:view",
@@ -207,14 +207,14 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "alumni:post",
     "chat",
     "Post in the alumni channel",
-    "No longer used.",
+    "No longer used. Who can post in a channel is set in that channel's settings.",
   ),
 
   chapterPermission(
     "announcements:post",
     "announcements",
     "Post announcements",
-    "No longer used.",
+    "No longer used. Who can post in a channel is set in that channel's settings.",
   ),
 
   chapterPermission(

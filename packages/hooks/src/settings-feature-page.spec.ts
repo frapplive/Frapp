@@ -47,10 +47,12 @@ describe("a feature page", () => {
     },
   );
 
-  it("says nothing was deleted while a switch is off", () => {
+  it("says what an off switch brings back, and nothing about the role", () => {
     const polls = featureTabFrom(featurePage("chapter-chat"), "polls").module!;
     expect(featureSwitchLine(polls, true)).toBeUndefined();
-    expect(featureSwitchLine(polls, false)).toBe(FEATURE_PAGE_WORDS.offLine);
+    expect(featureSwitchLine(polls, false)).toBe(
+      FEATURE_PAGE_WORDS.offLine(polls.offNote),
+    );
     const chat = featureTabFrom(featurePage("chapter-chat"), "chat").module!;
     expect(featureSwitchLine(chat, false)).toBeUndefined();
   });

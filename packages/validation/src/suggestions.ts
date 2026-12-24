@@ -247,12 +247,15 @@ export const SUGGESTION_WORDS = {
   block: "Block",
   blocked: "Blocked",
   someoneBlocked: "Someone at another chapter",
+  /** Under Blocked members when some are from the board and some aren't. */
+  blocksScope: "Blocks on your chapter's members apply in this chapter only.",
   unblockTitle: "Unblock this person?",
   unblockBody: "You'll see their suggestions and comments again.",
   unblock: "Unblock",
   unblocked: "Unblocked",
   builtTitle: "Mark this as built?",
-  builtBody: "Everyone who upvoted it is told.",
+  builtBody:
+    "Whoever wrote it and everyone who upvoted it are told, the first time only.",
   builtDone: "Marked as built",
   mergeTitle: "Merge into another",
   mergeConfirmTitle: "Merge these two?",

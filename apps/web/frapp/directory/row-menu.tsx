@@ -152,7 +152,11 @@ export function useDirectoryRowMenu(dir: Directory) {
         />
       ) : null}
       {asked?.action === "block" && target ? (
-        <BlockDialog target={target} onClose={close} onNotAMember={close} />
+        <BlockDialog
+          target={{ ...target, inDirectory: true }}
+          onClose={close}
+          onNotAMember={close}
+        />
       ) : null}
       {asked?.action === "unblock" && target ? (
         <UnblockAsk target={target} onClose={close} />

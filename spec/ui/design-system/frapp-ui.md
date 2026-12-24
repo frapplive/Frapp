@@ -477,7 +477,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 - Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
 - Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
-- On a settings page it is a `SavedNumberRow` (`frapp/settings/saved-field.tsx` on both apps): the row's title says what the number is, a line under it only where the title isn't enough, and it saves on its own as `SavedField` does (Enter or leaving it, a quiet check, Escape puts it back), with what is wrong with the typed value in place of the line, in the destructive tone. Its title and line may take two lines (`Row`'s `wrap`), so a sentence-length title isn't cut short beside the box.
+- On a settings page it is a `SavedNumberRow` (`frapp/settings/saved-field.tsx` on both apps): the row's title says what the number is, its one line what it does, and it saves on its own as `SavedField` does (Enter or leaving it, a quiet check, Escape puts it back), with what is wrong with the typed value in place of the line, in the destructive tone. Its title and line may take two lines (`Row`'s `wrap`), so a sentence-length title isn't cut short beside the box.
 - In a form it keeps the value until the form's own commit: Enter (Done on the phone) is the form's.
 - A number that can be negative (a points adjustment) or is a name more than a quantity (a founding year) stays a `TextField`.
 
@@ -582,7 +582,7 @@ It is never also written on the page. These stay where they are:
 
 ## Before the app
 
-Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8736; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
+Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8984; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
 
 ### The house
 

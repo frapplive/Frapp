@@ -312,7 +312,7 @@ function DeleteDialog({
       open
       onClose={onClose}
       title={ASK_THREADS_COPY.deleteTitle}
-      line={ASK_THREADS_COPY.deleteBody}
+      line={ASK_THREADS_COPY.deleteBody(row.title)}
       actions={
         <>
           <Button label={ASK_THREADS_COPY.cancel} onPress={onClose} />

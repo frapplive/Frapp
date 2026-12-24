@@ -113,7 +113,8 @@ export const DRIVE_STATUS_WORDS = {
    * folder picker first, wherever this server has one, and the link one
    * press away.
    */
-  pickLine: "Frapp sees only the folder you pick.",
+  pickLine:
+    "Pick the folder in Google Drive. Frapp sees only the folder you pick.",
   chooseFolder: "Choose a folder in Google Drive",
   untitledFolder: "Untitled folder",
   pickAgain: "Choose another folder",
@@ -122,7 +123,8 @@ export const DRIVE_STATUS_WORDS = {
   usePicker: "Choose it in Google Drive instead",
   /** The one step Google leaves to the officer: share it with Frapp. */
   shareTitle: "Share it with Frapp as a Viewer",
-  shareLine: "Share this folder in Drive and it connects here.",
+  shareLine:
+    "Google lets Frapp share only an empty folder by itself. Share this one in Drive and it connects here on its own.",
   waiting: "Waiting for the share",
   checkShare: "Check again",
   copyAddress: "Copy address",

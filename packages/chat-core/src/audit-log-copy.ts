@@ -5,4 +5,5 @@
  */
 
 /** In place of the composer, on web and mobile. */
-export const AUDIT_LOG_COMPOSER_NOTE = "Only Frapp posts here.";
+export const AUDIT_LOG_COMPOSER_NOTE =
+  "Only Frapp posts here: it's the chapter's audit log.";

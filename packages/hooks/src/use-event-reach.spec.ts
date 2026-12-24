@@ -67,7 +67,6 @@ describe("eventInviteSheet (#8279)", () => {
       shortTitle: "Invite Zach Hill?",
       commit: "Invite Zach Hill",
       names: null,
-      line: null,
       canRequire: false,
       userIds: ["u2"],
     });

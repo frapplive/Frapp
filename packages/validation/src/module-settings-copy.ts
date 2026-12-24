@@ -1,5 +1,6 @@
 import { joinNames } from "./ai-copy";
 import type { GoalMetric } from "./chapter-goals";
+import type { MeetingSectionKey } from "./meetings";
 import type { RushBidVoteNamesSeenBy } from "./rush-bid-vote";
 
 /**
@@ -16,22 +17,25 @@ export const MODULE_ALWAYS_ON = "Always on";
 /** A number typed into a rule, its unit after the field. */
 export type NumberRuleCopy = {
   label: string;
-  hint?: string;
+  hint: string;
   suffix: string;
 };
 
 /** Points → Rules: the two limits on points added or taken by hand. */
 export const POINTS_RULES_COPY = {
+  lead: "Limits on points added or taken by hand; points from events, tasks and service aren't limited.",
   rate: {
     label: "Adjustments per officer each hour",
+    hint: "Past this, an officer's next one waits for the hour.",
     suffix: "an hour",
   },
   flag: {
     label: "Flag adjustments of",
-    hint: "Another officer checks these.",
+    hint: "Up or down, flagged in the ledger for another officer to check.",
     suffix: "points",
   },
 } as const satisfies {
+  lead: string;
   rate: NumberRuleCopy;
   flag: NumberRuleCopy;
 };
@@ -54,11 +58,13 @@ export const GOAL_METRIC_COPY: Readonly<
 > = {
   points: {
     label: "Points goal",
+    hint: "Points each member works toward this semester. Leave it empty for no goal.",
     suffix: "points",
     saved: "Points goal saved",
   },
   service: {
     label: "Service hours goal",
+    hint: "Approved service hours each member works toward this semester. Leave it empty for no goal.",
     suffix: "hours",
     saved: "Service hours goal saved",
   },
@@ -66,11 +72,34 @@ export const GOAL_METRIC_COPY: Readonly<
 
 /** The words of a goal's own page (#1062, #6030). */
 export const GOAL_PAGE_COPY = {
-  hint: "Set a different goal for a role.",
+  hint: "Each member sees a ring toward their goal on Activity, under their week. Set a different goal for a role, and a member holding several answers to their highest-ranked one.",
   addRole: "Different goal for a role",
   findRole: "Find a role",
   removedRole: "Removed role",
 } as const;
+
+/** Meetings → Sections in the minutes: what each section holds. */
+export const MEETING_SECTION_HINTS: Readonly<
+  Record<MeetingSectionKey, string>
+> = {
+  tldr: "Two or three short lines for every member: the gist of the meeting.",
+  attendees:
+    "Who checked in to the meeting's event: present, late and excused.",
+  summary: "A few paragraphs on what the meeting covered.",
+  announcements: "What officers announced.",
+  dates:
+    "The days the meeting named, as calendar tiles: installation, a deadline, the next formal.",
+  decisions:
+    "Motions and what was decided, with the vote count when one was taken.",
+  action_items: "What needs doing, who it's on, and when it's due.",
+  tabled:
+    "What the meeting put off to a later meeting, with the date it was first tabled.",
+  officer_reports: "Each officer's report.",
+  old_business: "Items carried over from earlier meetings.",
+  new_business: "Items raised for the first time.",
+  discussion_log:
+    "Every topic the meeting covered, with what was said about it.",
+};
 
 /** Meetings' row and its page. */
 export const MEETING_SECTIONS_COPY = {

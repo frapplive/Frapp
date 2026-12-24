@@ -256,29 +256,17 @@ ensure_uptime_check() {
   echo "$UPTIME"
 }
 
-# The API project's one email channel: observability.sh makes it, and every
-# alert there uses it.
-API_ALERT_CHANNEL="Frapp alerts"
-
-# Creates or updates a metric that counts the log lines a filter matches.
-# Usage: ensure_log_metric <name> <description> <filter>
-ensure_log_metric() {
-  if exists logging metrics describe "$1"; then
-    gc logging metrics update "$1" --log-filter="$3" >/dev/null
-  else
-    gc logging metrics create "$1" --description="$2" --log-filter="$3"
-  fi
-}
-
-# Writes $WORK/<file>: an alert policy that emails $CHANNEL when the condition
-# on stdin, as JSON, is met. An open incident closes when the condition is no
-# longer met, or by itself after a day. The caller sets WORK and CHANNEL.
-# Usage: write_policy <file> <policy-name> <documentation> <<<"$condition"
-write_policy() {
-  CHANNEL="$CHANNEL" python3 -c '
+# Writes $WORK/<file>: the alert policy that emails $CHANNEL when the uptime
+# check $CHECK_ID has failed from more than one of Google's checker regions
+# for a minute. An open incident closes when the check passes again, or by
+# itself after a day. The one definition of "not answering" for every Frapp
+# service; the caller sets WORK, CHANNEL and CHECK_ID.
+# Usage: write_uptime_policy <file> <policy-name> <condition-name> <documentation>
+write_uptime_policy() {
+  CHANNEL="$CHANNEL" CHECK_ID="$CHECK_ID" python3 - "$WORK/$1" "$2" "$3" "$4" <<'PY'
 import json, os, sys
 
-path, name, documentation = sys.argv[1:4]
+path, name, condition, documentation = sys.argv[1:5]
 body = {
     "displayName": name,
     "combiner": "OR",
@@ -286,38 +274,31 @@ body = {
     "notificationChannels": [os.environ["CHANNEL"]],
     "documentation": {"mimeType": "text/markdown", "content": documentation},
     "alertStrategy": {"autoClose": "86400s"},
-    "conditions": [json.load(sys.stdin)],
+    "conditions": [
+        {
+            "displayName": condition,
+            "conditionThreshold": {
+                "filter": 'metric.type="monitoring.googleapis.com/uptime_check/check_passed" AND resource.type="uptime_url" '
+                f'AND metric.label.check_id="{os.environ["CHECK_ID"]}"',
+                "aggregations": [
+                    {
+                        "alignmentPeriod": "1200s",
+                        "perSeriesAligner": "ALIGN_NEXT_OLDER",
+                        "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+                        "groupByFields": ["resource.label.*"],
+                    }
+                ],
+                "comparison": "COMPARISON_GT",
+                "thresholdValue": 1,
+                "duration": "60s",
+                "trigger": {"count": 1},
+            },
+        }
+    ],
 }
 with open(path, "w") as f:
-    json.dump(body, f, indent=2)' "$WORK/$1" "$2" "$3"
-}
-
-# Writes $WORK/<file>: the alert policy that emails $CHANNEL when the uptime
-# check $CHECK_ID has failed from more than one of Google's checker regions
-# for a minute. The one definition of "not answering" for every Frapp service;
-# the caller sets WORK, CHANNEL and CHECK_ID.
-# Usage: write_uptime_policy <file> <policy-name> <condition-name> <documentation>
-write_uptime_policy() {
-  write_policy "$1" "$2" "$4" <<JSON
-{
-  "displayName": "$3",
-  "conditionThreshold": {
-    "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND resource.type=\"uptime_url\" AND metric.label.check_id=\"$CHECK_ID\"",
-    "aggregations": [
-      {
-        "alignmentPeriod": "1200s",
-        "perSeriesAligner": "ALIGN_NEXT_OLDER",
-        "crossSeriesReducer": "REDUCE_COUNT_FALSE",
-        "groupByFields": ["resource.label.*"]
-      }
-    ],
-    "comparison": "COMPARISON_GT",
-    "thresholdValue": 1,
-    "duration": "60s",
-    "trigger": {"count": 1}
-  }
-}
-JSON
+    json.dump(body, f, indent=2)
+PY
 }
 
 # Creates the policy in $WORK/<file>, or updates the policy of the same
@@ -348,17 +329,4 @@ apply_policy() {
     sleep 30
   done
   echo "created: $display"
-}
-
-# The lake's BigQuery (scripts/gcp/lake.sh). Every one of its datasets is in
-# the US multi-region, and a query has to say so.
-lake_bq() { bq --headless --quiet --project_id="$PROJECT_ID" --location=US "$@"; }
-
-LAKE_SCHEDULE_NAME="Frapp lake, hourly"
-# Prints the name of the scheduled query that runs the lake, or nothing.
-lake_schedule() {
-  lake_bq ls --transfer_config --transfer_location=us --format=json | python3 -c '
-import json, sys
-found = sys.stdin.read().strip() or "[]"
-print(next((c["name"] for c in json.loads(found) if c.get("displayName") == sys.argv[1]), ""))' "$LAKE_SCHEDULE_NAME"
 }

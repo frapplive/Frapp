@@ -133,8 +133,7 @@ export interface EventInviteSheet {
   title: string;
   /** The title for a one-line head (the phone sheet's): the event goes under it. */
   shortTitle: string;
-  /** What a sender who can't invite reads: what the people left out see. */
-  line: string | null;
+  line: string;
   /** "Not invited: Ana, Ben and 2 more" when several are left out. */
   names: string | null;
   /** The commit, "Invite Zach Hill"; `null` for a sender who can't invite. */
@@ -177,7 +176,7 @@ export function eventInviteSheet(
     who,
     title: EVENT_INVITE_WORDS.title(who, eventName),
     shortTitle: EVENT_INVITE_WORDS.titleShort(who),
-    line: null,
+    line: EVENT_INVITE_WORDS.line(who, many),
     names: listed,
     commit: EVENT_INVITE_WORDS.inviteWho(who),
     canRequire: reach.can_require,

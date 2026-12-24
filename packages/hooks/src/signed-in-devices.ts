@@ -170,7 +170,8 @@ export const DEVICES_PAGE_WORDS = {
   signOutFailed: (label: string) => `Couldn't sign out ${label}.`,
   everywhereElse: "Sign out everywhere else",
   everywhereElseTitle: "Sign out everywhere else?",
-  everywhereElseLine: "Every device but this one is signed out.",
+  everywhereElseLine:
+    "Every device but this one is signed out, and needs your sign-in again to open Frapp.",
   everywhereElseDone: (count: number) =>
     count === 0
       ? "No other devices were signed in"

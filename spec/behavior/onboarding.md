@@ -3,7 +3,7 @@
 What someone changing founding, invites, joining or signed-in devices has to know and can't get from the code or the tests: who an invite admits and on whose authority, choices that look wrong but were made on purpose, and accepted gaps. The code and its tests are the record of the rest. The old text is in Git history at `c731e38`.
 
 ## The house
-- Every page before the app is one drawing: a chapter house at night in cut paper, and the room behind its door. It replaced a chat, a house front and a list of steps (Paul, 2026-12-23, #8736): "Cut paper is cool", and "the main view of the house should be the primary login screen".
+- Every page before the app is one drawing: a chapter house at night in cut paper, and the room behind its door. It replaced a chat, a house front and a list of steps (Paul, 2026-12-23, #8984): "Cut paper is cool", and "the main view of the house should be the primary login screen".
 - Signing in is what opens the door. There is no "Go in" step (Paul, 2026-12-23).
 - What someone types goes up on the wall as they type it, and each thing in the room stands for something that is there: a chapter's channels, its invite link, its people. Nothing is drawn as done before it is.
 - "Later" and every other way on that isn't the main one is quiet words under the main button, never a second full button (Paul, 2026-12-23).

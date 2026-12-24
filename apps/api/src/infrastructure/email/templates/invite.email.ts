@@ -30,10 +30,10 @@ function inviteLine(params: SendInviteEmailParams): string {
   return role ? `${who} on Frapp as ${role}.` : `${who} on Frapp.`;
 }
 
-/** "It works for 7 days." */
+/** "The invite works once, for 7 days. If you weren't expecting it, …" */
 function inviteFootnote(params: SendInviteEmailParams): string {
   const days = params.validDays === 1 ? '1 day' : `${params.validDays} days`;
-  return `It works for ${days}.`;
+  return `The invite works once, for ${days}. If you weren't expecting it, you can ignore this email.`;
 }
 
 /**

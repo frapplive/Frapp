@@ -161,12 +161,14 @@ describe("Chapter › Chat", () => {
     );
   });
 
-  it("shows only the switch while Polls is off", () => {
+  it("shows only the switch and what turning it on adds while Polls is off", () => {
     state.tab = "polls";
     state.modules = { polls: false };
     render(<ChapterChatPage />);
     expect(screen.getByRole("switch", { name: "Polls" })).not.toBeChecked();
-    expect(screen.getByText("Nothing was deleted.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/No one can post a new poll in chat\./),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Who can" })).toBeNull();
   });
 

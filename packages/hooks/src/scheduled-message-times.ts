@@ -246,6 +246,8 @@ export const SCHEDULE_COPY = {
   scheduleMessage: "Schedule message",
   inAnHour: "In an hour",
   pickDayAndTime: "Pick a day and time",
+  /** Under the custom time's title. */
+  onYourClock: "It posts as you at this time, on your clock.",
   date: "Date",
   time: "Time",
   schedule: "Schedule",
@@ -253,7 +255,7 @@ export const SCHEDULE_COPY = {
   /** Said when the typed date or time can't be read. */
   unreadable: "Try a date like Friday or November 14, and a time like 7pm.",
   list: "Scheduled messages",
-  listNote: "Only you see these.",
+  listNote: "Only you see these. Each posts as you at its time.",
   listEmpty: "Nothing scheduled here.",
   listFailed: "Couldn't load scheduled messages",
   moreFor: "More for this scheduled message",

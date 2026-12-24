@@ -88,6 +88,7 @@ export function MeetingSectionsScreen() {
               key={row.key}
               size="base"
               title={row.label}
+              meta={row.hint}
               trailing={
                 row.always ? (
                   <Text style={styles.value}>

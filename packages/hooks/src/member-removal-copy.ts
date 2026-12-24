@@ -4,4 +4,5 @@
  * two ways.
  */
 
-export const REMOVE_CONFIRM_BODY = "They lose access right away.";
+export const REMOVE_CONFIRM_BODY =
+  "They lose chat, events and the member list right away, and can come back only with a new invite.";

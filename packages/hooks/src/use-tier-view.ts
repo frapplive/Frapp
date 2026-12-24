@@ -138,7 +138,7 @@ export function useTierView(
     setRolesOpen,
     confirming,
     setConfirming,
-    confirmWords: deleteTierConfirm(tier.name, words.singular),
+    confirmWords: deleteTierConfirm(tier.name, words.singular, words.plural),
     remove,
     /** A failed rename says "Couldn't rename X" in a toast. */
     rename: (name: string) =>

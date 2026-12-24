@@ -3,6 +3,7 @@
 import {
   ALWAYS_MEETING_SECTIONS,
   LOCKED_WORDS,
+  MEETING_SECTION_HINTS,
   MEETING_SECTIONS,
   MEETING_SECTIONS_COPY,
   can,
@@ -34,6 +35,7 @@ export const MEETING_SECTIONS_WORDS = {
 export type MeetingSectionRow = {
   key: MeetingSectionKey;
   label: string;
+  hint: string;
   always: boolean;
   on: boolean;
 };
@@ -84,6 +86,7 @@ export function useMeetingSectionsSettings({
   const rows: MeetingSectionRow[] = MEETING_SECTIONS.map((section) => ({
     key: section.key,
     label: section.label,
+    hint: MEETING_SECTION_HINTS[section.key],
     always: ALWAYS_MEETING_SECTIONS.includes(section.key),
     on: shown?.has(section.key) ?? false,
   }));

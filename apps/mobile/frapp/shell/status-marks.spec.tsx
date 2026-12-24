@@ -122,7 +122,7 @@ const RECORDING: RecorderState = {
   paused: null,
 };
 
-const OFFLINE_SENTENCE = "You're offline.";
+const OFFLINE_SENTENCE = "You're offline. Showing cached data.";
 
 /**
  * The app's status marks (Paul's picks, 2026-12-15: "Symbol beside the

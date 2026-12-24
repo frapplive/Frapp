@@ -33,7 +33,8 @@ export const NOTIFICATION_PAGE_WORDS = {
   conversations: "Conversations you changed",
   /** Nothing changed: a row still says what it holds. */
   conversationsNone: "None",
-  conversationsEmpty: "You haven't changed any.",
+  conversationsEmpty:
+    "You haven't changed any. A conversation's own menu changes how it notifies you.",
   conversationsLoadFailed: "Your conversations didn't load",
   chatLevelLoadFailed: "Chat messages didn't load",
   conversationFailed: "Couldn't change that conversation.",

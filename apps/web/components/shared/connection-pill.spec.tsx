@@ -47,15 +47,18 @@ describe("ConnectionPill", () => {
     render(<ConnectionPill placement="inline" />);
 
     const pill = screen.getByRole("button", {
-      name: "You're offline.",
+      name: "You're offline. Showing cached data.",
     });
     expect(pill).toHaveAttribute(CONNECTION_PILL_ATTR);
-    expect(pill).toHaveAttribute("title", "You're offline.");
+    expect(pill).toHaveAttribute(
+      "title",
+      "You're offline. Showing cached data.",
+    );
     // The drawn label is short; the sentence is announced. The queue promise
     // is absent: no chat is open, and nothing else queues.
     expect(screen.getByText("Offline")).toHaveAttribute("aria-hidden", "true");
     const announced = screen.getByRole("alert");
-    expect(announced).toHaveTextContent("You're offline.");
+    expect(announced).toHaveTextContent("You're offline. Showing cached data.");
     expect(announced).not.toHaveTextContent(/reconnect/i);
   });
 
@@ -93,7 +96,7 @@ describe("ConnectionPill", () => {
       );
       expect(screen.getAllByRole("alert")).toHaveLength(1);
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "Messages send when you reconnect.",
+        "Messages you send go out when you reconnect.",
       );
     });
 
@@ -119,7 +122,7 @@ describe("ConnectionPill", () => {
       );
       expect(screen.getByText("Live updates paused")).toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "New messages may take a little longer.",
+        "Real-time updates paused. Polling for new messages.",
       );
     });
 

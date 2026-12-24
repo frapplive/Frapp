@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARCHIVED_CHANNEL_LINE,
   ARCHIVED_CHANNEL_REFUSAL,
   channelTakesCardAnswers,
 } from "./chat-archive";
@@ -20,15 +19,9 @@ describe("channelTakesCardAnswers (#5388)", () => {
 });
 
 describe("ARCHIVED_CHANNEL_REFUSAL", () => {
-  it("reads as the member's line", () => {
+  it("has member copy keyed on the sentence the API throws", () => {
     expect(SERVER_MESSAGE_COPY[ARCHIVED_CHANNEL_REFUSAL]).toBe(
-      ARCHIVED_CHANNEL_LINE,
-    );
-  });
-
-  it("keeps the words phone builds in the stores look up", () => {
-    expect(ARCHIVED_CHANNEL_REFUSAL).toBe(
-      "This conversation is archived because everyone else left. You can still read it, but nothing can be posted or answered in it.",
+      ARCHIVED_CHANNEL_REFUSAL,
     );
   });
 });

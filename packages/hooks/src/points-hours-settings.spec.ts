@@ -13,6 +13,7 @@ import {
   limitsPatch,
   pointsHoursAccess,
   ruleProblem,
+  rulesFootnote,
   rulesOf,
 } from "./points-hours-settings";
 
@@ -27,7 +28,9 @@ describe("Points and hours' model (3F9, #7451)", () => {
   });
 
   it("works the point rate for a real member", () => {
-    expect(WORDS.rateLine(30, DEFAULT)).toBe("A 3-hour shift earns 6 points.");
+    expect(WORDS.rateLine(30, DEFAULT)).toBe(
+      "A 3-hour shift earns 6 points, and 10 points take 5 hours. Entries already approved keep theirs.",
+    );
     expect(WORDS.rateLine(180, MERITS)).toContain("earns 1 merit");
   });
 
@@ -126,5 +129,10 @@ describe("Points and hours' model (3F9, #7451)", () => {
       roles: false,
     });
     expect(pointsHoursAccess(["*"]).manages).toBe(true);
+    // Who can change them is each row's lock, never a sentence here.
+    expect(rulesFootnote()).toBe("Changes are recorded in Logs.");
+    expect(rulesFootnote("Points.")).toBe(
+      "Points. Changes are recorded in Logs.",
+    );
   });
 });

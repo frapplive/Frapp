@@ -37,7 +37,8 @@ export type PersonalSettingsPage =
 export type PhoneSettingsPage = Exclude<PersonalSettingsPage, "blocked">;
 
 /**
- * The footnote under Notifications' chapter group: where it applies and, while the catalog has no Announcements switch,
+ * The footnote under Notifications' chapter group: where it applies, where
+ * chat is muted instead, and, while the catalog has no Announcements switch,
  * that they can't be switched off here. Scoped to these switches, never a
  * delivery promise: a member's channel level for #announcements, or a block,
  * still stops an announcement push (`spec/behavior/chat/README.md`), so
@@ -45,7 +46,9 @@ export type PhoneSettingsPage = Exclude<PersonalSettingsPage, "blocked">;
  * passes the preference gate (#1041), so a switch would suppress nothing.
  */
 export function chapterAlertsFootnote(): string {
+  const base =
+    "Applies on every device. Mute a channel or DM from the chat itself";
   return isNotificationCategoryKey("announcements")
-    ? "Applies on every device."
-    : "Applies on every device. Announcements can't be switched off here.";
+    ? `${base}.`
+    : `${base}; announcements can't be switched off here.`;
 }

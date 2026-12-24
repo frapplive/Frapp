@@ -362,6 +362,7 @@ export function ServiceHistoryScreen() {
   } else {
     body = (
       <View style={styles.stack}>
+        <GroupNote>{SERVICE_HISTORY_WORDS.line}</GroupNote>
         {history.reviewed.length > 0 ? (
           <View style={styles.filters}>
             <Picker<string>
@@ -498,6 +499,7 @@ export function ServiceReviewScreen() {
   } else {
     body = (
       <View style={styles.stack}>
+        <GroupNote>{SERVICE_REVIEW_WORDS.line}</GroupNote>
         {queue.pending.length === 0 ? (
           <EmptyLine line={SERVICE_REVIEW_WORDS.none} />
         ) : (

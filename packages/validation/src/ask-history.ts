@@ -185,7 +185,8 @@ export const ASK_THREADS_COPY = {
     points: "Gave points",
   } satisfies Record<AskHistoryMade, string>,
   deleteTitle: "Delete this thread?",
-  deleteBody: "Anything Frapp made for you stays.",
+  deleteBody: (title: string) =>
+    `“${title}” leaves your threads. Anything Frapp made for you stays.`,
   cancel: "Cancel",
   confirmDelete: "Delete",
   /** The rename field's name. */

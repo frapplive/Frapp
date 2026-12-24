@@ -59,30 +59,39 @@ import { useMyPermissions } from "./use-user";
 // The chapter's word for points (#6531) is `@repo/validation`'s
 // `point-words` (`PointWords`, `pointsCountOf`), read by `usePointWords`.
 
+/** "6 hours", "1 hour", "1.5 hours". */
+function hoursWord(hours: number): string {
+  const shown = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
+  return `${shown} ${hours === 1 ? "hour" : "hours"}`;
+}
+
 // ── Words ─────────────────────────────────────────────────────────────────
 
 /** The page's words, the same on web and the phone. */
 export const POINTS_HOURS_WORDS = {
   /** Points › Rules. */
   adjustmentsLabel: POINTS_RULES_COPY.rate.label,
+  adjustmentsHint: POINTS_RULES_COPY.rate.hint,
   flagLabel: (term: PointWords) =>
     `Flag adjustments of this many ${term.points} or more`,
   flagHint: POINTS_RULES_COPY.flag.hint,
   pointsLead: (term: PointWords) =>
-    `Limits on ${term.points} added or taken by hand.`,
+    `Limits on ${term.points} added or taken by hand; ${term.points} from events, tasks and service aren't limited.`,
   limitsFailed: "Couldn't save the limit.",
   /** Hours › Rules. */
   rateLabel: (term: PointWords) => `Minutes of service per ${term.point}`,
   /** The rate's example, worked for a real member (today's line). */
   rateLine: (minutesPerPoint: number, term: PointWords) => {
     const shift = servicePointsForDuration(180, minutesPerPoint);
-    return `A 3-hour shift earns ${pointsCountOf(shift, term)}.`;
+    return `A 3-hour shift earns ${pointsCountOf(shift, term)}, and 10 ${term.points} take ${hoursWord((10 * minutesPerPoint) / 60)}. Entries already approved keep theirs.`;
   },
   rateFailed: "Couldn't save the rate.",
   proofLabel: SERVICE_RULES_COPY.proof.label,
   proofHint: SERVICE_RULES_COPY.proof.hint,
   proofFailed: (on: boolean) =>
     `Couldn't make proof ${on ? "required" : "optional"}.`,
+  /** Under a section's rows. */
+  logged: "Changes are recorded in Logs.",
   /** The lock's word on each row a role can't change, never a line here. */
   cantChange: LOCKED_WORDS.why,
   rulesFailed: "Couldn't load the rules.",
@@ -111,6 +120,17 @@ export const POINTS_HOURS_WORDS = {
   goalsFailed: "Couldn't load the goals.",
   offline: "You're offline. Changes wait until you're back.",
 } as const;
+
+/**
+ * Rules' footnote: the module's lead and that it's logged. A viewer who
+ * can't change the rules sees each one as a fact with a lock (Paul,
+ * 2026-12-14), not a sentence here.
+ */
+export function rulesFootnote(lead?: string): string {
+  return lead
+    ? `${lead} ${POINTS_HOURS_WORDS.logged}`
+    : POINTS_HOURS_WORDS.logged;
+}
 
 // ── Tabs, goals and views ─────────────────────────────────────────────────
 

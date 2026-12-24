@@ -158,6 +158,8 @@ export type ModuleSettings = {
   label: string;
   /** One line under the page title: what the module is for a member. */
   description: string;
+  /** What switching it off takes away, said on the page while it is off. */
+  offNote: string;
   /** Free modules are always on; the switch is drawn locked. */
   alwaysOn: boolean;
   tier: "free" | "paid";
@@ -168,60 +170,77 @@ export type ModuleSettings = {
  * the one the plan table, the composer and the plus menu also show, so the
  * two can't drift apart (#6031).
  */
-type ModuleCopy = Pick<ModuleSettings, "key" | "description">;
+type ModuleCopy = Pick<ModuleSettings, "key" | "description" | "offNote">;
 
 const MODULE_COPY: readonly ModuleCopy[] = [
   {
     key: "chat",
     description: "Channels and direct messages for the whole chapter.",
+    offNote: "",
   },
   {
     key: "announcements",
     description: "Officer posts that reach every member, with a push.",
+    offNote: "",
   },
   {
     key: "events",
     description:
       "The chapter calendar, RSVPs, required attendance and check-in.",
+    offNote:
+      "Members don't see the Calendar in the sidebar or events as a card in chat, and no new events can be made.",
   },
   {
     key: "points",
     description:
       "The points ledger and standings: points from events, service and officers.",
+    offNote:
+      "Members don't see points on their profile or in the Directory, and nothing earns points until it's back on.",
   },
   {
     key: "hours",
     description:
       "Members log service and study hours; officers approve service for points.",
+    offNote:
+      "Members don't see service or study hours on their profile, and no hours can be logged.",
   },
   {
     key: "tasks",
     description: "Assign work to members and confirm it's done.",
+    offNote:
+      "Members don't see Tasks in the sidebar or as a card in chat, and no new tasks can be made.",
   },
   {
     key: "polls",
     description: "Quick votes posted in a channel.",
+    offNote: "No one can post a new poll in chat.",
   },
   {
     key: "meetings",
     description:
       "Minutes for chapter, exec and committee meetings, posted to the members each meeting invites.",
+    offNote:
+      "Members don't see Meetings in the sidebar, and no minutes can be started or posted. Minutes already written are kept.",
   },
   {
     key: "documents",
     description: "The chapter's files: bylaws, minutes, forms.",
+    offNote: "Members don't see Documents in the sidebar.",
   },
   {
     key: "backwork",
     description: "The chapter's library of past coursework.",
+    offNote: "Members don't see Backwork in the sidebar.",
   },
   {
     key: "reports",
     description: "Exports of attendance, points, roster and service.",
+    offNote: "The Reports tool is hidden and nothing can be exported.",
   },
   {
     key: "rush",
     description: "Prospects, notes, votes and bids during recruitment.",
+    offNote: "Members don't see Recruitment, and no prospect can be added.",
   },
 ];
 

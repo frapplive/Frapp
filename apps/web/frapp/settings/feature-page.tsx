@@ -33,8 +33,8 @@ import { PermissionView, WhoCanGroup } from "./who-can";
  * A feature page of Settings (3F7, #7449; R12Chapter): one of the seven
  * pages named for a place in the sidebar, a tab per module (`?tab=`), and on
  * each tab, in this order, the module's switch, Rules, Goal, Tools and Who
- * can; past the switch the sections sit two up on a wide page (#7573). A module that is off shows only its
- * switch. Every row shows its value and saves at once.
+ * can; past the switch the sections sit two up on a wide page (#7573). A module that is off shows only its switch and what turning it on
+ * adds. Every row shows its value and saves at once.
  *
  * Each page fills its own sections (`parts`); a tool or a permission opens
  * as a view inside the window with a way back, as Blocked members does on
@@ -205,7 +205,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /**
  * The module's switch (R12Chapter): "On" beside it while on. An always-on
  * module (Chat, Announcements) shows a lock and "Always on" instead. Off, the
- * line under it says nothing was deleted.
+ * line under it says what turning it on brings back.
  */
 /**
  * A module's switch on a page that isn't a feature page (Reports and data,

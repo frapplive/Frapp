@@ -45,7 +45,8 @@ export function chapterGroupKindLabel(kind: string | null | undefined): string {
 
 /**
  * The words for who may `@` a pledge class, class year or major (#6317),
- * the same switch a role and a tier carry (Discord's "Allow anyone to @mention this role", Slack's user-group
+ * the same switch a role and a tier carry ("Anyone can @mention this role",
+ * Discord's "Allow anyone to @mention this role", Slack's user-group
  * mentions). Off, only a member who can manage channels or roles can ping
  * it. On by default.
  */

@@ -50,6 +50,8 @@ describe("closeAction", () => {
 
 describe("closeQuestion", () => {
   it("puts Keep running first, so Esc keeps the app running", () => {
-    expect(closeQuestion("Frapp").buttons).toEqual(["Keep running", "Quit"]);
+    expect(closeQuestion("Frapp", "win32").buttons).toEqual(["Keep running", "Quit"]);
+    expect(closeQuestion("Frapp", "win32").detail).toContain("by the clock opens it again");
+    expect(closeQuestion("Frapp", "linux").detail).toContain("in the tray");
   });
 });

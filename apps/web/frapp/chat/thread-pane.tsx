@@ -23,6 +23,7 @@ import { useThreadJump } from "@repo/hooks/thread-jump";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
+  COMPOSER_WORDS,
   MESSAGE_WORDS,
   NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
@@ -82,8 +83,6 @@ export type ThreadTools = {
   canPost: boolean;
   /** Timed out or muted in the channel (#8299): the box that says so. */
   held: ComposerHold | null;
-  /** What stands in the composer's place when the member may not reply. */
-  closedLine: string;
   isAuditLog: boolean;
   /**
    * The channel's row writes (`useChatChannel`): `null` for the first
@@ -310,7 +309,6 @@ export function ThreadPane({
     canReply,
     canPost,
     held,
-    closedLine,
     isAuditLog,
     act,
     memberCount,
@@ -674,7 +672,7 @@ export function ThreadPane({
           className={cn("fr:pt-2 fr:pb-3.5", edgeClass)}
         />
       ) : (
-        <ComposerClosed line={closedLine} />
+        <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />
       )}
       {menu.node}
     </Pane>

@@ -30,4 +30,9 @@ regexes = [
   '''805f370ce6e879910665a27503488b99b6184f107482591550940e563157a292''',
   # the same for apps/console/migrations/0056_api_load.sql (#7513).
   '''d607a9b289300f09a242641fe64ebe965293e957fe6f72edabadfe986745176d''',
+  # a made-up invite token in the phone's join-route.spec.tsx, and two from a
+  # local stack's recording in an early commit of #8984 (exact values only).
+  '''5b0f7a52-4c1e-4a35-9d0e-6f1f2b7c8d90''',
+  '''303e2df6-8d4e-4655-818a-c65185e50ce5''',
+  '''9589b907-d13a-43a5-b488-c1d6fb8b09ab''',
 ]

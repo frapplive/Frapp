@@ -416,7 +416,7 @@ describe("New task and Edit on the phone", () => {
     await act(async () => grabs.props.onCheckedChange(true));
     // Nobody picked is the whole chapter: Give can be pressed.
     expect(give().props.accessibilityHint).toBeUndefined();
-    expect(screenText(tree!)).toContain(TASK_FORM_LABELS.upForGrabsHint);
+    expect(screenText(tree!)).toContain(TASK_FORM_LABELS.upForGrabsHint(0));
     await press(TASK_FORM_LABELS.give);
     expect(state.createOpenTask).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(TASK_FORM_WORDS.grabsNeedsDue);

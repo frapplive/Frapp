@@ -577,7 +577,10 @@ function BackgroundRow({ channelId }: { channelId: string }) {
   );
   return (
     <>
-      <SettingRow title={CHANNEL_LOOK_WORDS.background}>
+      <SettingRow
+        title={CHANNEL_LOOK_WORDS.background}
+        about={CHANNEL_LOOK_WORDS.backgroundLine}
+      >
         {coming ? (
           <SkeletonControl size="chip" className="fr:w-time-column" />
         ) : (

@@ -98,11 +98,11 @@ describe("connectionIndicator (one indicator for the app and the open chat)", ()
     expect(connectionIndicator("OFFLINE", null)).toEqual({
       tone: "danger",
       label: "Offline",
-      description: "You're offline.",
+      description: "You're offline. Showing cached data.",
     });
     const inChat = connectionIndicator("OFFLINE", "offline");
     expect(inChat?.label).toBe("Offline");
-    expect(inChat?.description).toMatch(/send when you reconnect/);
+    expect(inChat?.description).toMatch(/go out when you reconnect/);
     // A transport that calls itself offline on an app that does not is still
     // one "Offline", never a second pill.
     expect(connectionIndicator("ONLINE", "offline")?.label).toBe("Offline");
@@ -127,7 +127,7 @@ describe("connectionIndicator (one indicator for the app and the open chat)", ()
     expect(connectionIndicator("ONLINE", "polling")).toEqual({
       tone: "warning",
       label: "Live updates paused",
-      description: "New messages may take a little longer.",
+      description: "Real-time updates paused. Polling for new messages.",
     });
     expect(connectionIndicator("ONLINE", "reconnecting")?.label).toBe(
       "Reconnecting…",

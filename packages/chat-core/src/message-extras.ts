@@ -103,13 +103,20 @@ export const GIF_FAVORITE_FAILED = {
 
 /**
  * Who Time out, Mute and Block are about: the sender, by `users.id`, named as
- * the roster names them or "this member". `null` where there is no sender.
+ * the roster names them or "this member", and whether the roster lists them
+ * (Block's question says they stay in the directory only then,
+ * `blockConfirmBody`). `null` where there is no sender.
  */
 export function senderTarget(
   message: Pick<ChatMessage, "sender_id">,
   senderName: string | null,
-): { userId: string; name: string } | null {
+  isMember: (userId: string) => boolean | null,
+): { userId: string; name: string; inDirectory: boolean } | null {
   const userId = message.sender_id;
   if (!userId) return null;
-  return { userId, name: senderName ?? UNNAMED_MEMBER };
+  return {
+    userId,
+    name: senderName ?? UNNAMED_MEMBER,
+    inDirectory: isMember(userId) === true,
+  };
 }

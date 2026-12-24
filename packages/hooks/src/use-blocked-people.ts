@@ -1,3 +1,4 @@
+import { BLOCKED_MEMBERS_SCOPE } from "@repo/chat-core/block-copy";
 import { formatChangedDay } from "@repo/formatting";
 import { SUGGESTION_WORDS, memberFallbackLabel } from "@repo/validation";
 import { useHeld, useUnblockAsk, type AskFirstWords } from "./ask-first";
@@ -51,11 +52,18 @@ export function useBlockedPeople() {
       when: formatChangedDay(block.created_at) ?? undefined,
     })),
   ];
+  const from = new Set(people.map((person) => person.from));
   const failed = members.status === "unavailable" || others.isError;
   const waiting =
     members.status === "loading" || (hasBoard && others.isPending);
   return {
     people,
+    /** How far the blocks on your chapter's members reach, if any is listed. */
+    scope: !from.has("suggestions")
+      ? BLOCKED_MEMBERS_SCOPE
+      : from.has("chapter")
+        ? SUGGESTION_WORDS.blocksScope
+        : null,
     status: failed
       ? ("unavailable" as const)
       : waiting

@@ -74,21 +74,25 @@ export const CHAT_REPORT_TABS: readonly ChatReportTab[] = [
 /**
  * The removal's confirmation, which names the message it removes.
  *
- * In a 1:1 DM the sender can tell who reported the message once it's gone, the
- * trade-off the owner accepted with report-scoped removal (#2311, 2026-09-22;
- * `spec/behavior/chat/README.md` § Officer action). The dialog said so until
- * the owner took that sentence out on 2026-12-23 (#8960).
+ * The two sentences about the sender are the trade-off the owner accepted with
+ * report-scoped removal (#2311, option 1, 2026-09-22), said before the officer
+ * commits rather than discovered after: the sender sees their message replaced,
+ * and in a 1:1 DM the only other reader is who must have reported it
+ * (`spec/behavior/chat/README.md` § Officer action). The dialog cannot say
+ * whether this message is in a DM — the report snapshots the message, not its
+ * channel — so the second sentence is conditional.
  */
 const REMOVE_CONFIRM_BODY =
-  "This removes the message for everyone. This can't be undone.";
+  "This removes this one message for everyone and marks the report actioned. Nothing else in the conversation changes, and a direct message stays private: officers can't open it. The sender will see this message was removed. In a direct message they may be able to tell who reported it. This cannot be undone.";
 
 export const chatReportCopy = {
   title: "Reported messages",
   /**
-   * Under the section label, and not narration: the one fact a row cannot
+   * Under the section label, and not narration: the two facts a row cannot
    * show. "Messages members have reported", which led it, restated the label.
    */
-  description: "Who reported it is never shown.",
+  description:
+    "Each report shows the message as it read when reported. Who reported it is never shown.",
   openHint:
     "Mark reviewed and Dismiss close a report and leave the message up. Only an open report can remove its message.",
   loading: "Loading reports",

@@ -196,7 +196,7 @@ export function resetLockedChannelsForTests(): void {
 /** The switch's label and its detail, for the creator or an officer. */
 export const ALWAYS_FORMAL_LABEL = "Always formal";
 export const ALWAYS_FORMAL_DESCRIPTION =
-  "Everyone sees this channel in the formal display.";
+  "Show this channel to everyone in the formal display. Members can't change it here.";
 
 /**
  * The per-channel picker's choices, shared by both clients' channel menus:

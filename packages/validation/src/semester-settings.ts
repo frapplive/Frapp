@@ -115,8 +115,12 @@ export const SEMESTER_SETTINGS_COPY = {
   newRow: "Start a new semester",
   /** The row's value while the month's one rollover is spent. */
   opensOn: (day: string) => `From ${day}`,
+  thisSemesterFootnote:
+    "Points are kept when a semester ends. Standings count from the new one.",
   archived: "Archived semesters",
   noArchives: "None yet",
+  archivedFootnote:
+    "Standings and members' points can show any archived semester.",
   loadingArchives: "Loading archives",
 
   // The new-semester page (`?tab=semester&page=new`).
@@ -130,6 +134,8 @@ export const SEMESTER_SETTINGS_COPY = {
   /** `pledgeTerm` is the chapter's word, "New Member" by default. */
   promoteLabel: (pledgeTerm: string) =>
     `Make every ${pledgeTerm} a full member`,
+  promoteLine: "Their other roles are kept.",
+  limitFootnote: "A chapter can start one new semester a month.",
   submit: "Start new semester",
   /** The submit's dimmed words while it can't be pressed yet. */
   nameFirst: "Name the semester first",
@@ -137,18 +143,23 @@ export const SEMESTER_SETTINGS_COPY = {
   pickDatesHint: "Try a date like January 12 or May 8.",
 
   confirmTitle: (name: string) => `End ${name} and start a new semester?`,
-  /** `from` is the new semester's first day ("December 16"). */
+  /**
+   * `range` is "May 9 – December 15, 2026"; `from` the new semester's first
+   * day ("December 16").
+   */
   confirmBody: (
     name: string,
+    range: string,
     from: string | null,
     promote: { pledgeTerm: string } | null,
   ) =>
     [
       from
-        ? `${name} is archived and standings count from ${from}.`
-        : `${name} is archived and standings count from the next day.`,
+        ? `${name}, ${range}, is archived and standings count from ${from}.`
+        : `${name}, ${range}, is archived and standings count from the next day.`,
+      "Points already awarded are kept.",
       promote
-        ? `Every ${promote.pledgeTerm} becomes a full member. This can't be undone in one step.`
+        ? `Every ${promote.pledgeTerm} also becomes a full member and keeps their other roles. This can't be undone in one step.`
         : null,
     ]
       .filter(Boolean)

@@ -79,7 +79,8 @@ export function unblockConfirmTitle(name: string): string {
   return `Unblock ${name}?`;
 }
 
-export const UNBLOCK_CONFIRM_BODY = "You'll see their messages again.";
+export const UNBLOCK_CONFIRM_BODY =
+  "Their messages in this chapter's chat will show again. They won't be told.";
 
 export function unblockFailedTitle(name: string): string {
   return `Couldn't unblock ${name}`;
@@ -89,9 +90,28 @@ export function blockConfirmTitle(name: string): string {
   return `Block ${name}?`;
 }
 
-/** The block confirmation's body, on both clients (#2687). */
-export const BLOCK_CONFIRM_BODY =
-  "You won't see their messages. They won't be told.";
+/**
+ * The block confirmation's body, on both clients (#2687).
+ *
+ * `inDirectory` is whether the roster lists them. Only then is "they stay in
+ * the directory" a true statement: a sender the roster has not loaded, or no
+ * longer lists, may not be in it at all. `unblockWhere` names the client's
+ * blocked-members list: mobile's is in Settings, web's on the profile page,
+ * because web's Settings is chapter administration.
+ */
+export function blockConfirmBody(
+  inDirectory: boolean,
+  unblockWhere: "in Settings" | "from your profile",
+): string {
+  return (
+    "Their messages in this chapter's chat will be hidden from you. " +
+    "They won't be told, and they can still post where you both are. " +
+    (inDirectory
+      ? "Poll votes still count, and they stay in the directory. "
+      : "Poll votes still count. ") +
+    `You can unblock them anytime ${unblockWhere}.`
+  );
+}
 
 /** `POST /v1/chat/blocks` answers 404 (`Member not found`) for a non-member. */
 export const BLOCK_NOT_A_MEMBER_BODY =
@@ -149,6 +169,7 @@ export const BLOCK_FAILURE_BODY = "Nothing changed.";
  * client's own, because it names where that client offers Block.
  */
 export const BLOCKED_MEMBERS_TITLE = "Blocked members";
+export const BLOCKED_MEMBERS_SCOPE = "Blocks apply in this chapter only.";
 export const BLOCKED_MEMBERS_EMPTY_TITLE =
   "You haven't blocked anyone in this chapter";
 export const BLOCKED_MEMBERS_ERROR_TITLE = "Couldn't load your blocked members";

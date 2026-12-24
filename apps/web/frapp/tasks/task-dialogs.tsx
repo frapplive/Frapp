@@ -171,6 +171,7 @@ export function AskMoreTimeDialog({
       changed={ask.changed}
       busy={pending}
       title={TASK_PAGE_WORDS.askTitle}
+      line={TASK_PAGE_WORDS.askHint}
       actions={
         <>
           <DialogCancel disabled={pending} />

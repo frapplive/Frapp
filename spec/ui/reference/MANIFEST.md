@@ -96,7 +96,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 ### Onboarding
 
-- Every screen before the app was redrawn as the house in cut paper (Paul, 2026-12-23, #8736: [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5), [`frapp-ui.md` § Before the app](../design-system/frapp-ui.md#before-the-app)). It wins over every board of the onboarding canvas, and the rulings that shaped those boards went with them.
+- Every screen before the app was redrawn as the house in cut paper (Paul, 2026-12-23, #8984: [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5), [`frapp-ui.md` § Before the app](../design-system/frapp-ui.md#before-the-app)). It wins over every board of the onboarding canvas, and the rulings that shaped those boards went with them.
 - A yes to a bid goes nowhere in Frapp: someone given one joins from the normal invite (#8823, 2026-12-22).
 - Founding has no chat display step (2026-11-30).
 - Planned: on a new phone, sign-in comes first and the old phone's code sits below it (2026-11-30).
@@ -256,17 +256,17 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 | Board | Screen | Status |
 | --- | --- | --- |
-| [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | superseded (#8736) |
-| [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | superseded (#8736) |
-| [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | superseded (#8736) |
-| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | superseded (#8736) |
+| [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | superseded (#8984) |
+| [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | superseded (#8984) |
+| [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | superseded (#8984) |
+| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | superseded (#8984) |
 | [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | superseded (#8823) |
-| [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | superseded (#8736); Use your old phone is **planned** (#6565) |
+| [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | superseded (#8984); Use your old phone is **planned** (#6565) |
 | [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png) | The officer's first-day checklist | **planned** (#6563) |
-| [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases | superseded (#8736) |
-| [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png) | New phone cases | superseded (#8736); 2 and 3 are **planned** (#6565) |
+| [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases | superseded (#8984) |
+| [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png) | New phone cases | superseded (#8984); 2 and 3 are **planned** (#6565) |
 | [N-BidStates](onboarding/N-BidStates.html) · [PNG](onboarding/N-BidStates.png) | Bid cases | superseded (#8823) |
-| [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png) | Invite and first run on the web, sign-in on web and desktop | superseded (#8736); signing in with your phone is **planned** (#6565) |
+| [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png) | Invite and first run on the web, sign-in on web and desktop | superseded (#8984); signing in with your phone is **planned** (#6565) |
 | [Main](onboarding/Main.html) · [PNG](onboarding/Main.png) | Overview, round 1 | context |
 | [A-Seat](onboarding/A-Seat.html) · [PNG](onboarding/A-Seat.png) | A seat saved for you | context |
 | [A-States](onboarding/A-States.html) · [PNG](onboarding/A-States.png) | Other cases of the seat | context |

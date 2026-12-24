@@ -135,7 +135,8 @@ export function isEveryoneRole(role: unknown): boolean {
 export const EVERYONE_KEPT_PERMISSIONS: readonly string[] = ["members:view"];
 
 /** The caption on a permission the Everyone role keeps. */
-export const EVERYONE_KEEPS_PERMISSION = "Every member keeps this.";
+export const EVERYONE_KEEPS_PERMISSION =
+  "Every member keeps this, so nobody without a base role is locked out.";
 
 /**
  * Whether `permission` is one the Everyone role keeps, on that role: the

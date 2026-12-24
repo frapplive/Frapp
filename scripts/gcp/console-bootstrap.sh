@@ -349,15 +349,14 @@ step "Checking no console identity is granted anything on the staging or product
 # organization level, and looks for the console's service accounts (by
 # project id) and for its GitHub pool, default Compute Engine account and
 # Google-managed agents (all named by project number).
-# A binding on one resource is outside what this reads: a single secret,
-# bucket, dataset or service account. Two such bindings are allowed, both
-# console-runtime's (frapp-internal/services/api-identities.mdx § Identities):
-#   - roles/run.viewer on staging's frapp-api service, for Health's staging API
-#     row, made by hand (#7380);
-#   - read on production's `answers` dataset, the lake's counts, which hold no
-#     person, made by scripts/gcp/lake.sh (#8969).
+# A binding on one resource is outside what this reads. The one such binding
+# allowed is console-runtime's roles/run.viewer on staging's frapp-api service,
+# for Health's staging API row. It is made by hand and was not yet made when
+# this was written (#7380; frapp-internal/services/api-identities.mdx § Identities).
 # The API projects' place in this project's metrics scope (#7866) is not a
 # grant on them, and nothing here reads it.
+# Not covered: a grant on one resource inside those projects (a single
+# secret, bucket or service account), which these policies do not list.
 #
 # The API projects come from .github/environments.json through the reader
 # every other script uses, so a new block in that file cannot change which

@@ -2,7 +2,6 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BLOCK_CONFIRM_BODY,
   BLOCK_CONFIRM_LABEL,
   BLOCK_NOT_A_MEMBER_BODY,
 } from "@repo/chat-core/block-copy";
@@ -154,12 +153,28 @@ describe("Mute", () => {
 });
 
 describe("Block", () => {
-  it("asks first, then blocks", async () => {
-    render(
-      <BlockDialog target={SAM} onClose={vi.fn()} onNotAMember={vi.fn()} />,
+  it("asks first, and says they stay in the directory only when the roster lists them", async () => {
+    const { rerender } = render(
+      <BlockDialog
+        target={{ ...SAM, inDirectory: true }}
+        onClose={vi.fn()}
+        onNotAMember={vi.fn()}
+      />,
     );
     expect(page.block).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toHaveTextContent(BLOCK_CONFIRM_BODY);
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      /stay in the directory/,
+    );
+    rerender(
+      <BlockDialog
+        target={{ ...SAM, inDirectory: false }}
+        onClose={vi.fn()}
+        onNotAMember={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(
+      /stay in the directory/,
+    );
     await userEvent.click(
       screen.getByRole("button", { name: BLOCK_CONFIRM_LABEL }),
     );
@@ -174,7 +189,7 @@ describe("Block", () => {
     const onNotAMember = vi.fn();
     render(
       <BlockDialog
-        target={SAM}
+        target={{ ...SAM, inDirectory: true }}
         onClose={vi.fn()}
         onNotAMember={onNotAMember}
       />,

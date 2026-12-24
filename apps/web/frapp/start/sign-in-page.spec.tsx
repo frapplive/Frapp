@@ -275,6 +275,18 @@ describe("the web's sign-in", () => {
       expect(state.assign).not.toHaveBeenCalled();
     });
 
+    it("goes back to a council's scan, in a chapter or not (#8909)", async () => {
+      state.GET.mockResolvedValue({ data: [] });
+      await toTheCode({ redirectTo: "/check-in?council=e1&t=abc" });
+      await enterCode();
+      await waitFor(() =>
+        expect(state.assign).toHaveBeenCalledExactlyOnceWith(
+          "/check-in?council=e1&t=abc",
+        ),
+      );
+      expect(state.replace).not.toHaveBeenCalled();
+    });
+
     it("goes back to an invite without asking which chapters there are", async () => {
       await toTheCode({ redirectTo: "/join?token=abc" });
       await enterCode();

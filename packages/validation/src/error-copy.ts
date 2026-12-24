@@ -11,10 +11,7 @@
  */
 import { CHAPTER_STILL_OPENING_CODE } from "./api-error-codes";
 import { askPostRefusalCopy } from "./ask-post";
-import {
-  ARCHIVED_CHANNEL_LINE,
-  ARCHIVED_CHANNEL_REFUSAL,
-} from "./chat-archive";
+import { ARCHIVED_CHANNEL_REFUSAL } from "./chat-archive";
 import { AUDIT_LOG_READ_ONLY_REFUSAL } from "./chat-audit-log";
 import {
   MODULE_DISABLED_CODE,
@@ -313,7 +310,7 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
     "The audit log is read-only. Only Frapp posts there, its entries stay, and nothing in it can be flagged or pinned.",
   // An archived group DM (#348, #5388, `ChannelAccessService`): a post, a
   // thread reply, a card's answer or its Close from the member still reading.
-  [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_LINE,
+  [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_REFUSAL,
   // A card over its length bound (`ChatSendService.sendMessage`). Every app's
   // builder stays well under it, so this reaches a member only from a card
   // built some other way.

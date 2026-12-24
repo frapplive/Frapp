@@ -95,7 +95,7 @@ export function EventInviteSheet({
       }
     >
       <View style={styles.body}>
-        {sheet.line ? <Text style={styles.line}>{sheet.line}</Text> : null}
+        <Text style={styles.line}>{sheet.line}</Text>
         {sheet.names ? <Text style={styles.line}>{sheet.names}</Text> : null}
         {commit && sheet.canRequire ? (
           <View style={styles.choice}>

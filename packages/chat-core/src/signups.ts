@@ -115,7 +115,8 @@ export function isHeadcountSignup(payload: SignupPayload): boolean {
 /** Close sign-ups asks first, in the same words on web and the phone. */
 export const CLOSE_SIGNUP_LABEL = "Close sign-ups";
 export const CLOSE_SIGNUP_CONFIRM_TITLE = "Close sign-ups?";
-export const CLOSE_SIGNUP_CONFIRM_BODY = "It can't be reopened.";
+export const CLOSE_SIGNUP_CONFIRM_BODY =
+  "No one can sign up or change their answer after it closes, and it can't be reopened. The names stay on the card.";
 export const CLOSE_SIGNUP_CONFIRM_LABEL = "Close sign-ups";
 
 /**

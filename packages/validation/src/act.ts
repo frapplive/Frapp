@@ -158,7 +158,7 @@ export function actPointsCopy(words: PointWords) {
     missing_amount: `Say how many ${words.points}.`,
     too_many_members: `That is more members than one ${words.points} change can hold. Split it up.`,
     over_limit: `That is more ${words.point} changes than your chapter allows in an hour. Take some members off, or raise the limit in Points settings.`,
-    partial: "Some didn't go through. Confirm again to finish.",
+    partial: `Some members got their ${words.points} and the rest did not go through. Confirm again to finish. Nobody is changed twice.`,
   } as const;
 }
 

@@ -227,7 +227,7 @@ describe("folderAudienceCounts", () => {
     expect(everyoneElseLine(counts)).toBe("New members 2 · Alumni 1 · Others 1");
     expect(
       everyoneElseLine({ total: 7, everyoneElse: [], everyoneElseCount: 0 }),
-    ).toBe("Nobody else");
+    ).toBe("Nobody else: the rows above cover the whole chapter");
   });
 
   it("is the whole chapter with Everyone else at Can view", () => {

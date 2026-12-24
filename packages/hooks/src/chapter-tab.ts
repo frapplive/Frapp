@@ -512,6 +512,7 @@ export const BIRTHDAY_POSTS_COPY = {
   paused: "Paused: pick another channel, or turn them off.",
   /** The paused line for a viewer who can't pick (#2571): a fact. */
   pausedFact: "Paused: that channel can't take them now.",
+  when: "Posts go out from 9 AM in each member's own time zone, once.",
   saveFailed: "Couldn't change birthday posts.",
   /** On the phone's row, which retries on a tap. */
   loadFailed: "Couldn't load the channels. Tap to try again.",
@@ -523,9 +524,26 @@ export const BIRTHDAY_POSTS_COPY = {
 export const CHAPTER_TAB_COPY = {
   /** Under a form the member's role can't save. Says what, never which key. */
   readOnly: "Your role can't change chapter settings.",
+  /**
+   * The second line of a phone row its viewer can't open: it says who sets
+   * it, so the row doesn't read as broken (design-system README §5).
+   */
+  rowReadOnly: "Set by an officer with chapter settings access.",
+  markHint: (lettersHidden: boolean) =>
+    lettersHidden
+      ? "Shown in the nav and on mobile's Chat home: your logo, or else your short name."
+      : "Shown in the nav and on mobile's Chat home: your logo, or else your short name, or else your Greek letters.",
+  showLettersLine:
+    "Off hides them wherever Frapp would show them. The letters stay saved under Identity & founding.",
+  identityHint: (lettersHidden: boolean) =>
+    lettersHidden
+      ? "Saving writes an entry to the chapter audit log."
+      : "Whether the letters show is set under Chapter mark. Saving writes an entry to the chapter audit log.",
+  typeHint: (archetype: Archetype) =>
+    `${archetype.description} Sets defaults for modules and vocabulary.`,
   typeConfirmTitle: (archetype: Archetype) => `Switch to ${archetype.label}?`,
   typeConfirmBody: (archetype: Archetype) =>
-    `This resets modules and vocabulary to ${archetype.short} defaults.`,
+    `This resets modules and vocabulary to ${archetype.short} defaults. Your chapter identity, branding, and custom fields are kept. An entry is written to the audit log.`,
   typeConfirmAction: "Switch archetype",
   vocabularyHint: (archetype: Archetype) =>
     `Defaults follow the ${archetype.short} archetype.`,

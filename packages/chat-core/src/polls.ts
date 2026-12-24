@@ -226,7 +226,8 @@ export function canClosePoll(
  */
 export const CLOSE_POLL_LABEL = "Close poll";
 export const CLOSE_POLL_CONFIRM_TITLE = "Close this poll?";
-export const CLOSE_POLL_CONFIRM_BODY = "It can't be reopened.";
+export const CLOSE_POLL_CONFIRM_BODY =
+  "No one can vote after it closes, and it can't be reopened. The results stay on the card.";
 export const CLOSE_POLL_CONFIRM_LABEL = "Close poll";
 
 /** Whether a member may pick more than one option on this card (#3793). */

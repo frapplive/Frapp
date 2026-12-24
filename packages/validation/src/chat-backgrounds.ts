@@ -36,6 +36,14 @@ export const CHAT_BACKGROUND_LABELS: Record<ChatBackgroundKey, string> = {
 };
 
 /**
+ * The line under every background picker, on web and mobile: why a photo is
+ * safe to read over, and how it is answerable (the line it posts in chat can
+ * be reported like any other). One line at phone width (#5581).
+ */
+export const CHAT_BACKGROUND_PHOTO_NOTE =
+  "Dimmed and blurred. Setting one posts a line anyone can report.";
+
+/**
  * Whether a channel can have its own background at all: never a DM or group
  * DM (always plain), the audit log (system-write only, #3909) or an archived
  * channel. The API refuses a set on any of them, and announces a photo

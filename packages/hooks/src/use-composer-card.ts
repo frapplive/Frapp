@@ -70,7 +70,7 @@ export function useComposerCard(input: {
     card?.kind === "document" ? card.recordId : null,
     channelId,
   ).data;
-  // An event's "Zach isn't invited."
+  // An event's "Zach isn't invited, so it shows as a private event."
   // (#8279), with Invite for a sender who may add them.
   const eventId = sharedEventIdOf(card);
   const eventReach = useEventChannelReach(eventId, channelId).data;

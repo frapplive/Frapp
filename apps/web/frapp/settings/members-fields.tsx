@@ -163,7 +163,9 @@ export function MemberFieldsView({
       )}
       {read.data !== undefined && saved.length === 0 ? (
         <Footnote>{MEMBER_FIELDS_COPY.empty}</Footnote>
-      ) : null}
+      ) : (
+        <Footnote>{MEMBER_FIELDS_COPY.footnote}</Footnote>
+      )}
       {remove.dialog}
     </section>
   );

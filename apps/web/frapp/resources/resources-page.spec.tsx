@@ -616,7 +616,9 @@ describe("day one (R4Empty, R4Phones3)", () => {
     });
     render(<ResourcesPage />);
     expect(
-      screen.getByText("Officers put the chapter's files here."),
+      screen.getByText(
+        "Officers put the chapter's files here. Minutes are filed here once a meeting is written up.",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
@@ -1273,7 +1275,9 @@ describe("Who can see and edit (3C9)", () => {
     // House is open to everyone: all six can open it, and the rows name
     // everyone Everyone else would.
     expect(screen.getByText("6 people can open it")).toBeInTheDocument();
-    expect(screen.getByText("Nobody else")).toBeInTheDocument();
+    expect(
+      screen.getByText("Nobody else: the rows above cover the whole chapter"),
+    ).toBeInTheDocument();
     await userEvent.click(
       screen.getByRole("button", { name: /^Everyone else/ }),
     );
