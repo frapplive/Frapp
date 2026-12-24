@@ -169,8 +169,8 @@ export async function proxy(request: NextRequest) {
 
   // Environments without Supabase credentials, or with SUPABASE_AUTH_BYPASS
   // set (e.g. the signed-out Playwright run in CI), cannot make auth
-  // decisions. All routes proceed without redirects so pages render their
-  // actual content. Real deployments always have valid env vars and never
+  // decisions, so every request goes through and the browser decides
+  // (`signInFirst` in `lib/auth/rejected-session.ts`). Real deployments always have valid env vars and never
   // set the bypass flag.
   if (!env) {
     return responseHolder.current;

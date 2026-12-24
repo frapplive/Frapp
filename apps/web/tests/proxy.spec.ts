@@ -115,13 +115,19 @@ describe("apps/web/proxy.ts", () => {
       expect(onPrefetch(path), path).toBe(false);
     }
 
+    // Routes that answer without a page: a sign-in's return (the desktop
+    // app's too, #4841), a join link's picture, the phone apps' link files.
+    const handlers = readdirSync(join(__dirname, "../app"), {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .filter((file) => /^route\.tsx?$/.test(basename(file)))
+      .map((file) => `/${dirname(file)}`);
+    expect(handlers).toContain("/join-card");
+
     for (const path of [
       ...OPEN_PAGES.map(visitOf),
-      "/auth/callback",
-      // The desktop app's sign-in returns here signed out (#4841).
-      "/auth/desktop",
-      "/join-card",
-      "/.well-known/apple-app-site-association",
+      ...handlers,
       "/robots.txt",
       "/favicon.ico",
       "/icon.png",
@@ -139,7 +145,7 @@ describe("apps/web/proxy.ts", () => {
     // `/meetings` and `/whats-new` (2026-11-22) were once left out of the
     // list of gated pages, so a signed-out visit rendered an empty shell.
     // `/suggestions` failed the same way on the released build, which had no
-    // such page yet (Paul, 2026-12-24).
+    // such page yet (#8155).
     const { needsAuth, AUTH_ROUTES } = await import("../proxy");
     const gated = [...pagesIn("(shell)"), ...pagesIn("(standalone)")]
       .filter((route) => !AUTH_ROUTES.includes(route))
