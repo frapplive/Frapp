@@ -25,7 +25,7 @@ export interface ChapterRow {
   chapter: string;
   free_place: boolean;
   started_on: string | null;
-  /** When its record begins: the day it started, or the day it last turned recording back on. Its weeks, `five_writing_on` and `first_event_on` know nothing from before. */
+  /** When its record begins: the day it started, or the day it last turned recording back on. Nothing that happened before is dated or counted, only how many there are tonight. */
   recorded_since: string | null;
   kind: string | null;
   card_on_file: boolean | null;

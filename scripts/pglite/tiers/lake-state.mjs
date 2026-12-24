@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { db, miss } from "../harness.mjs";
 
 // ─── What the Members page counts (20261224075748, #8969) ────────────────────
@@ -58,12 +59,11 @@ const counts = (times, people, most_by_one, still_in = people) => ({
   most_by_one,
 });
 // jsonb orders an object's keys its own way.
-const sorted = (kinds) =>
-  Object.entries(kinds)
-    .map(([kind, c]) =>
-      [kind, c.times, c.people, c.still_in, c.most_by_one].join(" "),
-    )
-    .sort();
+const sorted = (
+  object,
+  line = ([kind, c]) =>
+    [kind, c.times, c.people, c.still_in, c.most_by_one].join(" "),
+) => Object.entries(object).map(line).sort();
 
 console.log(
   "\n=== Functional: what the Members page counts (20261224075748) ===",
@@ -162,7 +162,12 @@ try {
       role_ids: [ROLE.chair],
       created_at: "2026-10-20T12:00Z",
     },
-    { user_id: U[1], chapter_id: OFF, created_at: "2026-10-21T12:00Z" },
+    // Ten in the chapter with recording off, then one who never came back.
+    ...U.slice(1).map((user_id, i) => ({
+      user_id,
+      chapter_id: OFF,
+      created_at: i < 10 ? "2026-10-21T12:00Z" : "2026-12-06T12:00Z",
+    })),
     // Never back: seen on the day they joined, not seen at all, and seen on a
     // day that is their second in New York only.
     inCouncil(U[1], "2026-12-06T12:00Z"),
@@ -223,6 +228,7 @@ try {
     // The first of all is a link to share, on October 20 in New York.
     invite(5, "2026-10-21T03:00Z", { reusable: true }),
     invite(6, "2026-10-20T12:00Z", { created_by: TEAM }),
+    invite(7, "2026-10-22T12:00Z", { chapter_id: OFF }),
   ]);
 
   const event = (start_time, more) => ({
@@ -297,7 +303,7 @@ try {
     said(U[1], "2026-10-26T04:00Z", { id: MESSAGE }),
     said(U[1], "2026-10-27T12:00Z", { channel_id: DM }),
     // The clocks went back that morning. Still Sunday, then Monday.
-    said(U[2], "2026-11-02T04:59Z", { is_deleted: true }),
+    said(U[2], "2026-11-02T04:59Z"),
     said(U[3], "2026-11-02T05:00Z", { kind: "poll" }),
     said(U[5], "2026-11-03T12:00Z", { kind: "announcement" }),
     said(U[4], "2026-11-04T12:00Z"),
@@ -306,6 +312,7 @@ try {
       metadata: { discord_import_id: "lake" },
     }),
     said(U[4], "2026-10-26T12:00Z", { kind: "task" }),
+    said(U[6], "2026-10-26T12:00Z", { id: `${P}d7`, is_deleted: true }),
     said(APP, "2026-10-26T12:00Z"),
     said(TEAM, "2026-10-26T12:00Z"),
     // The line that says who changed the chat's background.
@@ -323,15 +330,21 @@ try {
     [
       [U[2], "reaction:👍"],
       [U[2], "reaction:🎉"],
-      [U[3], "vote"],
-      [U[3], "signup"],
-      [U[4], "availability"],
+      [U[3], "vote", { option_id: ["a"] }],
+      [U[3], "signup", { slot_ids: ["a"] }],
+      [U[4], "availability", { answers: { a: "yes" } }],
       [U[5], "something-older"],
       [TEAM, "reaction:👍"],
-    ].map(([user_id, action_type]) => ({
-      message_id: MESSAGE,
+      // Every pick taken back, and a reaction to a message since deleted.
+      [U[6], "vote", { option_id: [] }],
+      [U[6], "signup", { slot_ids: [] }],
+      [U[6], "availability", { answers: {} }],
+      [U[6], "reaction:👍", {}, `${P}d7`],
+    ].map(([user_id, action_type, payload = {}, message_id = MESSAGE]) => ({
+      message_id,
       user_id,
       action_type,
+      payload,
       created_at: "2026-10-28T12:00Z",
     })),
   );
@@ -488,7 +501,10 @@ try {
 
   // u2 deletes their account, and u6 is removed.
   await db.query(`select anonymize_user($1, false)`, [U[2]]);
-  await db.query(`delete from members where user_id = $1`, [U[6]]);
+  await db.query(
+    `delete from members where user_id = $1 and chapter_id = $2`,
+    [U[6], NORTH],
+  );
   const left = week(await weeks(), "2026-10-26");
   check(
     "what a deleted account did still counts, though it is no longer in; someone removed no longer joined",
@@ -507,11 +523,19 @@ try {
     ["2026-12-08", counts(1, 1, 1)],
   );
   const after = await state();
-  check(
-    "a deleted account is on the list, and only then",
-    [before, after].map((s) => s.deleted.includes(U[2])),
-    [false, true],
+  // u9 left before there were records.
+  await db.query(
+    `update users set deleted_at = '2026-12-23T23:59Z' where id = $1`,
+    [U[9]],
   );
+  check(
+    "a deleted account is on the list, and only then, unless it left before records began",
+    [before, after, await state()].map((s) =>
+      s.deleted.filter((id) => U.includes(id)),
+    ),
+    [[], [U[2]], [U[2]]],
+  );
+  await db.query(`update users set deleted_at = null where id = $1`, [U[9]]);
 
   await db.query(
     `delete from chat_message_actions where user_id = $1 and action_type like 'reaction:%'`,
@@ -538,6 +562,60 @@ try {
     [["any", "joined", "message", "minutes", "rsvp"], counts(1, 1, 1)],
   );
 
+  // The migration's own statement, for a chapter that turned recording off and
+  // on before there was a trigger to date it. It has nothing to do on replay.
+  const MIGRATIONS = new URL("../../../supabase/migrations/", import.meta.url);
+  const file = readdirSync(MIGRATIONS).find((f) =>
+    f.endsWith("_lake_state.sql"),
+  );
+  const [backfill] = /^update public\.chapters c$[^;]*;/m.exec(
+    readFileSync(new URL(file, MIGRATIONS), "utf8"),
+  );
+  await insert(
+    "chapter_audit_log",
+    [
+      [
+        NORTH,
+        "2026-12-02T12:00Z",
+        { analytics_opt_out: { from: false, to: true } },
+      ],
+      [
+        COUNCIL,
+        "2026-12-03T12:00Z",
+        { analytics_opt_out: { from: true, to: false } },
+      ],
+      [
+        COUNCIL,
+        "2026-12-05T12:00Z",
+        { analytics_opt_out: { from: true, to: false } },
+      ],
+      [
+        COUNCIL,
+        "2026-12-07T12:00Z",
+        { require_member_photos: { from: true, to: false } },
+      ],
+    ].map(([chapter_id, created_at, diff]) => ({
+      chapter_id,
+      action: "chapter_config_updated",
+      target_type: "chapter",
+      created_at,
+      diff,
+    })),
+  );
+  await db.query(backfill);
+  const restarted = (await state()).chapters;
+  check(
+    "a chapter that turned recording back on before this shipped starts from the last time it did",
+    [NORTH, COUNCIL].map((id) => {
+      const found = restarted.find((c) => c.id === id);
+      return [found.recorded_since, found.never_returned, found.first_event_on];
+    }),
+    [
+      ["2026-10-20", 1, null],
+      ["2026-12-05", 2, null],
+    ],
+  );
+
   await db.query(
     `update chapters set analytics_opt_out = false where id = $1`,
     [OFF],
@@ -547,22 +625,45 @@ try {
     // A minute before: this week too, and recording was off.
     said(U[2], new Date(Date.now() - 60_000), { channel_id: `${P}d5` }),
   ]);
-  const { started_on, recorded_since, five_writing_on, first_event_on } = (
-    await state()
-  ).chapters.find((c) => c.id === OFF);
+  const back = (await state()).chapters.find((c) => c.id === OFF);
   const today = await one(
     `select (now() at time zone 'America/New_York')::date::text`,
   );
   check(
-    "recording turned on again starts that day: nothing done before is told",
+    "recording turned on again starts that day: its size is told, and nothing that happened before",
     [
-      [started_on, recorded_since, five_writing_on, first_event_on],
+      sorted(back, ([key, value]) => `${key} ${value}`),
       (await weeks())
         .filter((row) => row.chapter_id === OFF)
         .map((row) => sorted(row.kinds)),
     ],
     [
-      ["2026-10-20", today, null, null],
+      sorted(
+        {
+          can_notify: 2,
+          card_on_file: false,
+          first_event_on: null,
+          first_invite_on: null,
+          five_writing_on: null,
+          founding_number: 24,
+          free_place: true,
+          id: OFF,
+          invites_unused: 0,
+          kind: "chapter",
+          last_joined_on: null,
+          members: 10,
+          name: "Lake 24",
+          never_returned: 0,
+          officers: 0,
+          oldest_invite_days: null,
+          plan: "active",
+          recorded_since: today,
+          recording_off: false,
+          started_on: "2026-10-20",
+          tenth_member_on: null,
+        },
+        ([key, value]) => `${key} ${value}`,
+      ),
       [sorted({ any: counts(1, 1, 1), message: counts(1, 1, 1) })],
     ],
   );

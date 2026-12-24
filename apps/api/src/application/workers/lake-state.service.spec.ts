@@ -7,9 +7,13 @@ import {
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { LakeStateService } from './lake-state.service';
 
-jest.mock('../../infrastructure/observability/report-caught-failure', () => ({
-  reportCaughtFailure: jest.fn(),
-}));
+// The real one under the spy: it is what makes the job's row say `failed`.
+jest.mock('../../infrastructure/observability/report-caught-failure', () => {
+  const real = jest.requireActual<{
+    reportCaughtFailure: typeof reportCaughtFailure;
+  }>('../../infrastructure/observability/report-caught-failure');
+  return { reportCaughtFailure: jest.fn(real.reportCaughtFailure) };
+});
 
 const RECORDED = {
   recording_off: false as const,

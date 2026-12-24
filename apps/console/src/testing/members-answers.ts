@@ -51,6 +51,9 @@ const named = (chapters: readonly ChapterRow[]) => chapters.filter((one) => !one
 const noon = (day: string, over: Partial<Lake["pulse"][number]> = {}) => [{ updated_at: `${day}T17:00:00Z`, newest_row_at: `${day}T16:59:10Z`, ...over }];
 const situation = (day: string, chapters: ChapterRow[], weeks: WeekRow[] = [], pulse = noon(day)) => ({ now: new Date(`${day}T17:20:00Z`), answers: { pulse, chapters, chapter_names: named(chapters), chapter_weeks: weeks } satisfies Lake });
 
+/** What is not known of a chapter that turned recording back on: nothing from before is dated or counted. */
+const UNKNOWN = { never_returned: 0, last_joined_on: null, first_invite_on: null, five_writing_on: null, first_event_on: null } as const;
+
 const JAN = "2027-01-23";
 const A = chapterRow("a", JAN, { members: 24, can_notify: 15, never_returned: 4, last_joined_on: "2027-01-12" });
 const A_WEEKS = weekRows("a", "2026-11-23", [8, 17, 18, 16, 3, 2, 3, 16, 17], { message: [96, 14, 41], check_in: [9, 9, 1], task: [7, 5, 2] });
@@ -95,11 +98,19 @@ export const SITUATIONS = {
   "recording-back": situation(
     JAN,
     [
-      { ...A, recorded_since: "2027-01-20", five_writing_on: null, first_event_on: "2027-01-21" },
-      { ...B, recorded_since: "2027-01-05", five_writing_on: null, first_event_on: null },
+      { ...A, recorded_since: "2027-01-20", ...UNKNOWN, first_event_on: "2027-01-21" },
+      { ...B, recorded_since: "2027-01-05", ...UNKNOWN },
     ],
     [...weekRows("a", "2026-11-23", [8, 17, 18, 16]), ...weekRows("a", "2027-01-18", [5], { message: [21, 4, 9] }), ...weekRows("b", "2026-11-30", [3, 5, 6]), ...weekRows("b", "2027-01-04", [1, 7, 8])],
   ),
+  // More stuck than a section lists at once.
+  "many-stuck": situation(
+    JAN,
+    [..."abcdefg"].map((code) => chapterRow(code, JAN, { started_on: "2027-01-14", members: 3, first_event_on: null })),
+    [..."abcdefg"].flatMap((code) => weekRows(code, "2027-01-11", [3, 2])),
+  ),
+  // Three digits over each of twelve weeks.
+  large: situation(JAN, [chapterRow("a", JAN, { members: 260, can_notify: 200, started_on: "2026-11-01" })], weekRows("a", "2026-11-02", [180, 204, 211, 208, 222, 218, 240, 41, 12, 30, 236, 248], { message: [2100, 190, 120] })),
   // Two of the fourteen who did something have left the chapter since.
   left: situation(
     JAN,

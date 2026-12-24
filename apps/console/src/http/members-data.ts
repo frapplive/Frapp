@@ -32,9 +32,8 @@ const WRITERS_FEW = 5;
 /** Fewer weeks than this are no shape, so no bars are drawn; and no more than the newest twelve. */
 const WEEKS_FEW = 5;
 const WEEKS_MOST = 12;
-/** The founding chapters' free places, and when the free time ends (@repo/validation `FOUNDING_CHAPTER_COUNT`; this workspace takes no app package). */
+/** The founding chapters' free places (@repo/validation `FOUNDING_CHAPTER_COUNT`; this workspace takes no app package). */
 const FREE_PLACES = 25;
-const FREE_UNTIL = "2027-09-01";
 
 const startOf = (day: string) => Date.parse(`${day}T00:00:00Z`);
 const dayAfter = (day: string, days: number) => new Date(startOf(day) + days * DAY).toISOString().slice(0, 10);
@@ -127,9 +126,9 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
   const uncounted = known.filter((one) => members(one) >= GROUP && !did(one, "any") && (one.recorded_since ?? week) < dayAfter(week, 7)).length;
   const old = stopped(pulse, night, uncounted, now);
 
-  /** Days since the last person joined, counted from the term's start when they joined before it. */
+  /** Days since the last person joined, or since the record begins when nobody has since, counted from the term's start when that was before it. */
   const waited = (one: ChapterRow) => {
-    const last = one.last_joined_on ?? one.started_on ?? today;
+    const last = one.last_joined_on ?? one.recorded_since ?? today;
     return { days: daysFrom(last, today), school: term ? daysFrom(last > term.from ? last : term.from, today) : 0 };
   };
   const isStuck = (one: ChapterRow) => !council(one) && members(one) < FIRST_GOAL && waited(one).school >= STUCK_DAYS;
@@ -175,7 +174,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
       const age = one.oldest_invite_days ?? 0;
       const invites = unused && age >= STUCK_DAYS ? `${plural(unused, "invite")} unused, ${unused === 1 ? "" : unused === 2 ? "the older one " : "the oldest "}${plural(age, "day")} old` : null;
       // Somebody alone who has invited nobody has one thing to do.
-      if (size < 2 && !one.first_invite_on) return { ...base, big: "No invite sent yet", lines: [] };
+      if (size < 2 && !since && !one.first_invite_on) return { ...base, big: "No invite sent yet", lines: [] };
       const big = isStuck(one) ? `Nobody has joined in ${plural(waited(one).days, "day")}` : (some ?? steps);
       const came = did(one, "check_in")?.still_in;
       const event = firstEvent && joined([firstEvent, !!came && `${plural(came, "person", "people")} checked in ${span}`]);
@@ -212,7 +211,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
   const off = {
     title: "Recording off",
     chapters: offNow
-      ? [{ key: "off", name: offNow === 1 ? "A chapter" : plural(offNow, "chapter"), chip: null, sub: `Nothing is recorded about how ${offNow === 1 ? "it uses" : "they use"} Frapp or what goes wrong`, big: null, lines: [], end: null, weeks: null }]
+      ? [{ key: "off", name: offNow === 1 ? "A chapter" : plural(offNow, "chapter"), chip: null, sub: `Nothing is recorded about how ${offNow === 1 ? "it uses" : "they use"} Frapp`, big: null, lines: [], end: null, weeks: null }]
       : [],
   };
 
@@ -251,9 +250,9 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
       ]),
     },
     sections: [
-      { title: "Stuck", chapters: inOrder(stuck) },
+      { title: "Stuck", whole: true, chapters: inOrder(stuck) },
       { title: `Started ${when}`, chapters: inOrder(fresh) },
-      { title: school || fresh.length ? "Other chapters" : "Chapters", chapters: inOrder(rest) },
+      { title: stuck.length || fresh.length ? "Other chapters" : "Chapters", chapters: inOrder(rest) },
       off,
     ].filter((section) => section.chapters.length),
     places: {
@@ -262,7 +261,6 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
         // Whether a chapter with recording off has a card isn't known.
         cards ? `${cards} with a card on file` : !taken.some((one) => one.recording_off) && "no card on file yet",
         started.length > 0 && `${plural(started.length, "chapter")} started ${when}`,
-        !cards && today < FREE_UNTIL && "nobody pays before September 1, 2027",
       ]),
     },
   };

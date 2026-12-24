@@ -6,7 +6,7 @@ import type { SubscriptionStatus, TenantKind } from '@repo/validation';
  */
 export interface LakeState {
   chapters: (LakeChapterRecorded | LakeChapterOff)[];
-  /** Every deleted account's user id. */
+  /** The user id of every account deleted since there were records. */
   deleted: string[];
 }
 
@@ -27,8 +27,8 @@ interface LakeChapterRecorded {
   started_on: string;
   /**
    * The day its record begins: `started_on`, or the day it last turned
-   * recording back on. `five_writing_on`, `first_event_on` and the weeks know
-   * nothing from before it.
+   * recording back on. Nothing that happened before it is dated or counted,
+   * only how many members, officers and phones there are tonight.
    */
   recorded_since: string;
   kind: TenantKind;

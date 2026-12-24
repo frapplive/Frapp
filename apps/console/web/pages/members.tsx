@@ -13,7 +13,7 @@ import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import { MEMBERS_PATH, MEMBERS_READ, type MembersChapter, type MembersData } from "../routes.js";
 
-/** A section of more chapters than this is one row each, and shows this many until all are asked for. */
+/** A section of more chapters than this is one row each, but for a `whole` one, and shows this many until all are asked for. */
 const ROWS_FIRST = 5;
 /** Nothing announces a new count, so a page left open asks again: one that says all is well must not be yesterday's. */
 const ASK_AGAIN_MS = 10 * 60_000;
@@ -24,6 +24,8 @@ const BARS = { height: 64, number: 16, gap: 1.8 };
 function Weeks({ weeks }: { weeks: NonNullable<MembersChapter["weeks"]> }) {
   const slot = (100 + BARS.gap) / weeks.bars.length;
   const most = Math.max(1, ...weeks.bars.map((bar) => bar.people));
+  // Three digits are as wide as one of twelve bars, so every other bar has its number then, the last one among them.
+  const numbered = (index: number) => most < 100 || weeks.bars.length <= 8 || (weeks.bars.length - index) % 2 === 1;
   return (
     <div className="mbw">
       <svg className="k2" role="img" aria-label={weeks.said}>
@@ -33,9 +35,11 @@ function Weeks({ weeks }: { weeks: NonNullable<MembersChapter["weeks"]> }) {
           return (
             <g key={bar.week} className={bar.off ? "off" : undefined}>
               <rect x={`${slot * index}%`} y={BARS.height - height} width={`${slot - BARS.gap}%`} height={height} rx={2} />
-              <text x={`${slot * index + (slot - BARS.gap) / 2}%`} y={BARS.height - height - 4} textAnchor="middle">
-                {bar.people}
-              </text>
+              {numbered(index) ? (
+                <text x={`${slot * index + (slot - BARS.gap) / 2}%`} y={BARS.height - height - 4} textAnchor="middle">
+                  {bar.people}
+                </text>
+              ) : null}
             </g>
           );
         })}
@@ -91,7 +95,7 @@ function Folded({ chapter }: { chapter: MembersChapter }) {
           <span className="tt">{name}</span>
           <span className="mt">{chapter.sub}</span>
         </span>
-        {chapter.end ? <b>{chapter.end}</b> : null}
+        {chapter.end ? <b title={chapter.big ?? undefined}>{chapter.end}</b> : null}
         <Icon name="open" />
       </summary>
       <About chapter={chapter} named={false} />
@@ -101,8 +105,8 @@ function Folded({ chapter }: { chapter: MembersChapter }) {
 
 /**
  * Members › Chapters: whether the numbers can be trusted now, then each chapter, the one that needs a person first, then
- * the free places. Every word comes from the server (src/http/members-data.ts). `?chapters=all` shows the rows past the
- * first few, so Back closes them again.
+ * the free places. Every word comes from the server (src/http/members-data.ts). `?all=` names the section that shows its
+ * chapters past the first few, so Back closes them again.
  */
 export function MembersPage() {
   const [search] = useSearchParams();
@@ -110,7 +114,7 @@ export function MembersPage() {
   useEffect(() => {
     document.title = "Chapters · Members · Frapp Console";
   }, []);
-  const all = search.get("chapters") === "all";
+  const all = search.get("all");
 
   return (
     <>
@@ -122,18 +126,21 @@ export function MembersPage() {
             <Row mark={<StatusMark symbol={data.line.symbol} word={data.line.word} />} title={data.line.title} detail={data.line.detail} />
           </div>
         ) : null}
-        {data?.sections.map(({ title, chapters }) => {
-          const folds = chapters.length > ROWS_FIRST;
+        {data?.sections.map(({ title, whole, chapters }) => {
+          const many = chapters.length > ROWS_FIRST;
+          const cut = many && all !== title;
           return (
             <div key={title} className="st">
               <Section title={title}>
-                {(folds && !all ? chapters.slice(0, ROWS_FIRST) : chapters).map((chapter) =>
-                  folds ? <Folded key={chapter.key} chapter={chapter} /> : <About key={chapter.key} chapter={chapter} named />,
+                {(cut ? chapters.slice(0, ROWS_FIRST) : chapters).map((chapter) =>
+                  many && !whole ? <Folded key={chapter.key} chapter={chapter} /> : <About key={chapter.key} chapter={chapter} named />,
                 )}
               </Section>
-              {folds && !all ? (
+              {cut ? (
                 <p className="note">
-                  <Link to={`${MEMBERS_PATH}?chapters=all`}>Show all {chapters.length}</Link>
+                  <Link to={`${MEMBERS_PATH}?all=${encodeURIComponent(title)}`} stay>
+                    Show all {chapters.length}
+                  </Link>
                 </p>
               ) : null}
             </div>

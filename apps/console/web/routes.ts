@@ -734,7 +734,8 @@ export interface MembersChapter {
 /** `GET /members.json`: whether the numbers can be trusted now, then the chapters, the one that needs a person first. Every word comes from the server. */
 export interface MembersData {
   line: { symbol: StatusSymbol; word: string; title: string; detail: string };
-  sections: readonly { title: string; chapters: readonly MembersChapter[] }[];
+  /** `whole` on a section whose chapters are never one row each, because why it lists them is under their names. */
+  sections: readonly { title: string; whole?: boolean; chapters: readonly MembersChapter[] }[];
   places: { title: string; detail: string } | null;
 }
 

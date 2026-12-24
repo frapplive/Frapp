@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 import { signOut } from "../api.js";
@@ -56,6 +56,15 @@ export function Sidebar() {
     return () => clearTimeout(timer);
   }, [client]);
   const { pathname } = useLocation();
+  // On a phone the places are one row that scrolls sideways (shell.css), and the one being shown is brought into view.
+  const places = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = places.current;
+    const here = row?.querySelector("[aria-current]");
+    if (!row || !here) return;
+    const [inside, place] = [row.getBoundingClientRect(), here.getBoundingClientRect()];
+    row.scrollLeft += Math.min(0, place.left - inside.left) + Math.max(0, place.right - inside.right);
+  }, [pathname]);
   const agents = shell?.agents ?? [];
   const [stillIn, setStillIn] = useState(false);
   const findShortcut = isApple() ? "⌘K" : "Ctrl+K";
@@ -77,7 +86,7 @@ export function Sidebar() {
         </Link>
       </div>
       <div className="nv">
-        <div className="sbp">
+        <div className="sbp" ref={places}>
           {PLACES.map((place) => (
             <Link key={place.title} to={place.to} className="rw" current={pathname === place.to}>
               <Icon name={place.icon} />

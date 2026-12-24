@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { MembersChapter, MembersData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
@@ -61,17 +61,38 @@ describe("the Members page", () => {
 
   it("draws many chapters as rows that open, five until all are asked for, and Back closes them", async () => {
     const many = [..."ABCDEFG"].map((letter) => chapter(letter));
+    const scrolled = vi.spyOn(window, "scrollTo");
     const { router, container } = opened({ ...DATA, sections: [{ title: "Other chapters", chapters: many }] });
     const all = await screen.findByRole("link", { name: "Show all 7" });
     const rows = () => container.querySelectorAll("details.mbf");
     expect(rows()).toHaveLength(5);
     expect(rows()[0]?.querySelector("summary")?.textContent).toBe("Chapter A 24 members · started November 2417 of 24");
     expect(within(rows()[0] as HTMLElement).getByText("15 can get notifications")).toBeTruthy();
+    // Opening the page scrolled it to its top.
+    scrolled.mockClear();
     fireEvent.click(all);
     await waitFor(() => expect(rows()).toHaveLength(7));
-    expect(router.state.location.search).toBe("?chapters=all");
+    expect(router.state.location.search).toBe("?all=Other%20chapters");
+    // The page stays where it was: the rows are added where the link stood.
+    expect(scrolled).not.toHaveBeenCalled();
     await act(() => router.navigate(-1));
     await waitFor(() => expect(rows()).toHaveLength(5));
+  });
+
+  it("never makes rows of those whose reason would be hidden in one, and opens one section at a time", async () => {
+    const many = (letters: string, over?: Partial<MembersChapter>) => [...letters].map((letter) => chapter(letter, over));
+    const stuck = many("ABCDEF", { big: "Nobody has joined in 9 days" });
+    const { container } = opened({ ...DATA, sections: [{ title: "Stuck", whole: true, chapters: stuck }, { title: "Other chapters", chapters: many("UVWXYZ") }] });
+    fireEvent.click((await screen.findAllByRole("link", { name: "Show all 6" }))[1] as HTMLElement);
+    await waitFor(() => expect(container.querySelectorAll("details.mbf")).toHaveLength(6));
+    expect(screen.getAllByText("Nobody has joined in 9 days")).toHaveLength(5);
+  });
+
+  it("numbers every other bar where three digits would run into each other", async () => {
+    const bars = Array.from({ length: 12 }, (_, index) => ({ week: `2027-01-${10 + index}`, people: 100 + index, off: false }));
+    opened({ ...DATA, sections: [{ title: "Other chapters", chapters: [chapter("A", { weeks: { ...WEEKS, bars, said: "Many" } })] }] });
+    const drawn = within(await screen.findByRole("img", { name: "Many" })).getAllByText(/^\d+$/).map((text) => text.textContent);
+    expect(drawn).toEqual(["101", "103", "105", "107", "109", "111"]);
   });
 
   it("keeps many chapters folded when one of them has nothing to open, and draws that one as a plain row", async () => {

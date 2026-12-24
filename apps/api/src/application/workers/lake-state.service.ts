@@ -35,7 +35,7 @@ async function writeAll(rows: NightRow[]): Promise<void> {
 
 /**
  * Every night, writes how each chapter stands, what its people did week by
- * week, and the code of every deleted account, as rows for the lake
+ * week, and the code of every account deleted since, as rows for the lake
  * (`lake/README.md`). A row's id says only its night and what it is about, and
  * the lake keeps the first it gets. So copies of the API that tick together,
  * and a night's later runs, add only the rows that aren't there yet, and a
