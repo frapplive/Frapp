@@ -63,6 +63,8 @@ const state = vi.hoisted(() => ({
   /** Draws the conversation again, as `useChatChannel`'s state would. */
   rerender: (() => undefined) as () => void,
   refetchChannels: vi.fn() as () => unknown,
+  /** The list's last read failed; the rows it held stay. */
+  channelsFailed: false,
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
@@ -163,8 +165,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/use-forward-destinations`, #7062).
   useChannels: () => ({
     data: state.channels,
-    isError: false,
+    isError: state.channelsFailed,
     isFetching: false,
+    fetchStatus: "idle",
     refetch: state.refetchChannels,
   }),
   // Imported authors' own pictures (#1231): none here.
@@ -463,8 +466,9 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
-      isError: false,
+      isError: state.channelsFailed,
       isFetching: false,
+      fetchStatus: "idle",
       refetch: state.refetchChannels,
     }),
     FrappClientProvider,
@@ -775,6 +779,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
+import * as Sentry from "@sentry/react-native";
 import { Platform, StyleSheet } from "react-native";
 import * as expoRouter from "expo-router";
 import {
@@ -818,6 +823,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
+import { startTapTiming } from "@/lib/notifications/tap-timing";
 import {
   channelPath,
   channelPinnedPath,
@@ -924,7 +930,8 @@ describe("a channel on the phone", () => {
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
-    state.refetchChannels = vi.fn();
+    state.refetchChannels = vi.fn(async () => undefined);
+    state.channelsFailed = false;
     state.held = 0;
     state.blockList = {
       status: "ready",
@@ -968,6 +975,7 @@ describe("a channel on the phone", () => {
       typingUsers: [],
       reload: vi.fn(),
       isReloading: false,
+      isReadingNewest: false,
       hasOlder: false,
       isLoadingOlder: false,
       olderError: false,
@@ -3451,12 +3459,6 @@ describe("a channel on the phone", () => {
     expect(count("Sam Rivera")).toBe(1);
   });
 
-  it("says when the channel isn't in the member's list anymore", async () => {
-    state.channels = [];
-    await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
-  });
-
   describe("while the channel list hasn't arrived (#8037)", () => {
     const drawn = (id: string) =>
       tree!.root.findAll(
@@ -3485,30 +3487,55 @@ describe("a channel on the phone", () => {
     });
   });
 
-  it("reads the list again before calling a conversation gone, and opens one just made (#6989)", async () => {
-    let answer: () => void = () => undefined;
-    state.refetchChannels = vi.fn(
-      () => new Promise<void>((resolve) => (answer = resolve)),
-    );
-    state.channels = [];
-    await draw();
-    // The list held may only be older than the conversation.
-    expect(state.refetchChannels).toHaveBeenCalledTimes(1);
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
-    state.channels = [
-      { id: "ch1", name: "general", type: "TEXT", can_post: true },
-    ];
-    // The read answers with the conversation in it, as the query would.
-    await act(async () => {
-      answer();
-      tree!.update(
-        <FrappUi>
-          <ChannelScreen channelId="ch1" />
-        </FrappUi>,
+  describe("a channel the list held lacks", () => {
+    let answer: () => void;
+    /** The list's read ends, as the query would say it. */
+    const listRead = async (
+      channels: typeof state.channels,
+      failed = false,
+    ) => {
+      state.channels = channels;
+      state.channelsFailed = failed;
+      await act(async () => {
+        answer();
+        tree!.update(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+        );
+      });
+    };
+    beforeEach(async () => {
+      state.refetchChannels = vi.fn(
+        () => new Promise<void>((resolve) => (answer = resolve)),
       );
+      state.channels = [];
+      await draw();
+      // The list held may only be older than the conversation.
+      expect(state.refetchChannels).toHaveBeenCalledTimes(1);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
     });
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
-    expect(count("Count me in")).toBe(1);
+
+    it("opens once the list read again has it, one just made say (#6989)", async () => {
+      await listRead([
+        { id: "ch1", name: "general", type: "TEXT", can_post: true },
+      ]);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+      expect(count("Count me in")).toBe(1);
+    });
+
+    it("is said to be gone once a list read again lacks it too", async () => {
+      await listRead([]);
+      expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
+    });
+
+    it("isn't when that read fails: it offers Try again (#8993)", async () => {
+      await listRead([], true);
+      expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.failed);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+      await press(CHANNEL_VIEW_WORDS.tryAgain);
+      expect(state.refetchChannels).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("offers older messages again when they didn't load", async () => {
@@ -4351,6 +4378,33 @@ describe("a channel on the phone", () => {
       // It was loaded: nothing read for it.
       expect(state.chat.loadNewer).not.toHaveBeenCalled();
       expect(state.chat.loadOlder).not.toHaveBeenCalled();
+    });
+
+    it("ends a tapped notification's timing at its message, or as the screen closes without it (#8982)", async () => {
+      const spans = vi.mocked(Sentry.startInactiveSpan);
+      spans.mockClear();
+      const outcomes = () =>
+        spans.mock.calls.map(
+          ([span]) => span.attributes?.["notification_open.outcome"],
+        );
+      startTapTiming("m2", false);
+      await draw({ messageId: "m2", onMessageSettled: vi.fn() });
+      expect(outcomes()).toEqual(["shown"]);
+      act(() => tree!.unmount());
+
+      // A channel the member can't open never draws a conversation to end it.
+      startTapTiming("m3", false);
+      await draw({ channelId: "not-theirs", messageId: "m3" });
+      act(() => tree!.unmount());
+      expect(outcomes()).toEqual(["shown", "left"]);
+
+      startTapTiming("elsewhere", false);
+      (state.chat as { loadNewer: () => Promise<number> }).loadNewer = vi.fn(
+        () => new Promise<number>(() => undefined),
+      );
+      await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
+      act(() => tree!.unmount());
+      expect(outcomes()).toEqual(["shown", "left", "left"]);
     });
 
     it("says it is looking while it reads for a message that isn't loaded", async () => {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { moveSpanAttributes } from "./move-timer";
 import {
+  NOTIFICATION_OPEN_SPAN_OP,
+  notificationOpenSpanAttributes,
+} from "./notification-open";
+import {
   createSentryScrubber,
   NO_PSEUDONYMS,
   reduceSelector,
@@ -278,6 +282,32 @@ describe("browser path — no salt available", () => {
         trace: {
           op: "ui.move",
           data: { ...attributes, "move.channel_name": MEMBER_EMAIL },
+        },
+      },
+    });
+
+    expect(
+      (
+        scrubbed as {
+          contexts?: { trace?: { data?: Record<string, unknown> } };
+        }
+      ).contexts?.trace?.data,
+    ).toEqual(attributes);
+  });
+
+  it("keeps what a chat opened from a notification carries, and nothing beside it (#8982)", () => {
+    const attributes = notificationOpenSpanAttributes({
+      outcome: "shown",
+      waitMs: 1450,
+      heldBefore: false,
+      launchedApp: true,
+    });
+    const scrubbed = browser.scrubSentryTransaction({
+      transaction: "open chat from notification",
+      contexts: {
+        trace: {
+          op: NOTIFICATION_OPEN_SPAN_OP,
+          data: { ...attributes, "notification_open.sender": MEMBER_EMAIL },
         },
       },
     });

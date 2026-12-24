@@ -118,6 +118,15 @@ export type {
 } from "./move-timer";
 
 export {
+  NOTIFICATION_OPEN_SPAN_OP,
+  notificationOpenSpanAttributes,
+} from "./notification-open";
+export type {
+  NotificationOpenOutcome,
+  NotificationOpenRecord,
+} from "./notification-open";
+
+export {
   AUTOCAPTURE_ELEMENT_KEYS,
   PHONE_PRESS_NAME_PROP,
   PHONE_PRESS_STATE_PROP,
