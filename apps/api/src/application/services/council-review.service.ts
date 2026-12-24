@@ -4,8 +4,10 @@ import { ConfigService } from '@nestjs/config';
 import {
   COUNCIL_REVIEW_DECIDED_CODE,
   COUNCIL_REVIEW_LINK_GONE_CODE,
+  COUNCIL_REVIEW_NO_EMAIL_CODE,
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_PATH,
+  COUNCIL_REVIEW_WORDS,
   type AnalyticsProperties,
   type CouncilReviewDecision,
   type CouncilReviewState,
@@ -314,6 +316,11 @@ function refusal(
       return new ConflictError({
         code: COUNCIL_REVIEW_DECIDED_CODE,
         message: "This council was asked for more and hasn't answered yet.",
+      });
+    case 'no_school_email':
+      return new ConflictError({
+        code: COUNCIL_REVIEW_NO_EMAIL_CODE,
+        message: COUNCIL_REVIEW_WORDS.noEmail,
       });
     default:
       return new NotFoundError({

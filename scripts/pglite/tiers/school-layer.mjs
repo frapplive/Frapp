@@ -10,7 +10,7 @@ import { db, miss } from "../harness.mjs";
 //   - school slugs keep tenant slugs' rules (never renamed, never moved,
 //     never taken by another school);
 //   - `verify_school_domain` refuses an overlapping domain ("Domains");
-//   - the code functions refuse an unverified school and a wrong domain,
+//   - the code functions refuse a wrong domain, another school's included,
 //     hold the resend wait and the per-address ceiling, count wrong tries to
 //     exhaustion, refuse an address another account verified, and write the
 //     `school_members` row on a match;
@@ -389,13 +389,9 @@ try {
       want: "succeeded",
     },
     {
-      name: "an unverified school, an address off the domains, and a quoted one naming the domain first get no code",
+      name: "an address that is another school's, off the domains, or quoted with the domain first gets no code",
       got: JSON.stringify([onUnverified, wrongDomain, quoted]),
-      want: JSON.stringify([
-        "school_not_verifiable",
-        "wrong_domain",
-        "wrong_domain",
-      ]),
+      want: JSON.stringify(["wrong_domain", "wrong_domain", "wrong_domain"]),
     },
     {
       name: "a subdomain counts under include_subdomains, stored in lower case",

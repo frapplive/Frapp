@@ -61,14 +61,14 @@ export class SchoolSummaryDto {
 
   @ApiProperty({
     description:
-      'Whether a student can verify at this school today: the school is verified and has at least one verified email domain.',
+      'Always true: any school on Frapp can check a `.edu` address. Kept for app versions that read it.',
   })
   verifiable: boolean;
 
   @ApiProperty({
     type: [String],
     description:
-      "The school's verified email domains, for the address field's placeholder. Empty when it can't verify students.",
+      "The school's verified email domains, for the address field's placeholder. Empty when none is on record: any `.edu` address that is no other school's is taken then.",
     example: ['rpi.edu'],
   })
   email_domains: string[];

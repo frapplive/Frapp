@@ -228,6 +228,14 @@ export class CouncilReviewDto implements CouncilReviewPage {
   })
   started_by_email: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The email domain approving adds for the school, from that address. Null when the school already has one.',
+  })
+  adds_domain: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   started_title: string | null;
 

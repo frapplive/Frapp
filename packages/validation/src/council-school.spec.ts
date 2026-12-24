@@ -114,6 +114,9 @@ describe("isCouncilSchoolAddress", () => {
   const domains = ["northfield.edu"];
   it("takes an address at the school, however it was typed", () => {
     expect(isCouncilSchoolAddress(" Dana@Northfield.edu ", domains)).toBe(true);
+    expect(isCouncilSchoolAddress("dana@staff.northfield.edu", domains)).toBe(
+      true,
+    );
   });
   it("refuses any other, and one that only looks like the school's", () => {
     for (const typed of [
