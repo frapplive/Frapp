@@ -49,6 +49,7 @@ import { ScheduleView } from "./schedule-view";
 import { TasksView } from "./tasks-view";
 import {
   PANEL_LIST_MARK,
+  openFromList,
   useRegisterDayItems,
   validDayParam,
   type PanelItem,
@@ -230,7 +231,10 @@ export function CalendarPage({
   return (
     <Pane
       hidden={hidden}
-      onClickCapture={settle}
+      onClickCapture={(event) => {
+        settle();
+        openFromList(event);
+      }}
       {...{ [PANEL_LIST_MARK]: "" }}
     >
       <PaneHeader

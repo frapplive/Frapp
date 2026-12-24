@@ -18,6 +18,7 @@ import {
 import { eventWebHref, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SeriesQuestion } from "../calendar/series-question";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { duplicateEventPath } from "../tasks/task-paths";
@@ -69,6 +70,7 @@ export function useEventMenu({
   full?: boolean;
 } = {}) {
   const router = useRouter();
+  const go = useCalendarMoves();
   const [sending, setSending] = useState<EventMenuEvent | null>(null);
   const menu = useEventMenuModel<MenuEntry>({
     grants: eventMenuGrantsOf(
@@ -82,7 +84,7 @@ export function useEventMenu({
     make: (key, row) => ({ ...row, icon: ICONS[key] }),
     moves: {
       edit: (id) =>
-        router.push(
+        go.open(
           full
             ? `${eventEditorPath(id)}&${WEB_ADDRESS_PARAMS.events.full}=1`
             : eventEditorPath(id),

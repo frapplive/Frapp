@@ -1,0 +1,130 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useCalendarMoves } from "./calendar-moves";
+import { openFromList } from "./calendar-panel";
+
+/**
+ * What the browser's Back and Forward find after something in Calendar is
+ * opened and closed (#8673), on jsdom's own history.
+ */
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
+const here = () => window.location.pathname + window.location.search;
+const moves = () => renderHook(() => useCalendarMoves()).result.current;
+
+/** Runs `move`, then waits for the Back or Forward it asked for. */
+async function landing(move: () => void): Promise<string> {
+  const landed = new Promise((done) =>
+    window.addEventListener("popstate", done, { once: true }),
+  );
+  move();
+  await landed;
+  return here();
+}
+
+function List() {
+  return (
+    <div onClickCapture={openFromList}>
+      <a href="/events?view=tasks&task=t1">Task</a>
+      <a href="/events?event=e1">Event</a>
+      <a href="/events?day=2026-12-08">Day</a>
+      <a href="/events?new=1">New event</a>
+      <a href="/chat?channel=c1">Channel</a>
+    </div>
+  );
+}
+
+beforeEach(() => {
+  router.push.mockClear();
+  router.replace.mockClear();
+  window.history.pushState({}, "", "/home");
+  window.history.pushState({}, "", "/events");
+});
+afterEach(cleanup);
+
+describe("opening and closing in Calendar", () => {
+  it.each([
+    ["Task", "/events?view=tasks&task=t1"],
+    ["Event", "/events?event=e1"],
+    ["Day", "/events?day=2026-12-08"],
+  ])(
+    "%s: closing goes Back to the list, Forward opens it again, and Back again leaves Calendar",
+    async (name, address) => {
+      render(<List />);
+      fireEvent.click(screen.getByText(name));
+      expect(here()).toBe(address);
+      expect(await landing(() => moves().close("/events"))).toBe("/events");
+      expect(await landing(() => window.history.forward())).toBe(address);
+      expect(await landing(() => moves().close("/events"))).toBe("/events");
+      expect(await landing(() => window.history.back())).toBe("/home");
+    },
+  );
+
+  it("still closes with Back after stepping to other rows", async () => {
+    moves().open("/events?event=e1");
+    moves().step("/events?event=e2");
+    expect(here()).toBe("/events?event=e2");
+    expect(await landing(() => moves().close("/events"))).toBe("/events");
+    expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("closes from a page opened over the panel to the list, past the panel", async () => {
+    moves().open("/events?event=e1");
+    moves().open("/events?event=e1&full=1");
+    expect(await landing(() => moves().close("/events"))).toBe("/events");
+    expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("puts the list in place of an event a link opened, so Back leaves as it would have", async () => {
+    window.history.replaceState({}, "", "/events?event=e1");
+    moves().close("/events");
+    expect(here()).toBe("/events");
+    expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("leaves other pages to the router", () => {
+    moves().open("/chat");
+    expect(router.push).toHaveBeenCalledWith("/chat");
+    moves().close("/chat");
+    expect(router.replace).toHaveBeenCalledWith("/chat");
+  });
+});
+
+describe("a pressed link in the list", () => {
+  it.each(["New event", "Channel"])(
+    "leaves %s, which opens no row, to the link",
+    (name) => {
+      render(<List />);
+      const link = screen.getByText(name);
+      // jsdom would try to follow it.
+      link.addEventListener("click", (event) => {
+        expect(event.defaultPrevented).toBe(false);
+        event.preventDefault();
+      });
+      fireEvent.click(link);
+      expect(here()).toBe("/events");
+    },
+  );
+
+  it("leaves a press meant for a new tab to the browser", () => {
+    render(<List />);
+    const link = screen.getByText("Event");
+    link.addEventListener("click", (event) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    });
+    fireEvent.click(link, { ctrlKey: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(here()).toBe("/events");
+  });
+});

@@ -35,6 +35,7 @@ import {
   validDayParam,
   type PanelItem,
 } from "../calendar/calendar-panel";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import { CalendarPage } from "../calendar/calendar-page";
 import { DayPane } from "../calendar/day-pane";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
@@ -318,7 +319,7 @@ function EventEditPlace({
   /** What anyone the form doesn't open for gets: the event, as it was. */
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const returnTo = useReturnTo();
   const read = useEvent(eventId);
   const opens = eventEditOpensFor({
@@ -330,15 +331,13 @@ function EventEditPlace({
   });
   if (!opens) return <>{children}</>;
   const back = () =>
-    router.push(
-      full ? eventFullPagePath(eventId) : returnTo(eventWebHref(eventId)),
-    );
+    close(full ? eventFullPagePath(eventId) : returnTo(eventWebHref(eventId)));
   return (
     <EditEventPane
       eventId={eventId}
       onClose={back}
       // A series save can rebuild the meeting on screen with a new id.
-      onSaved={(leave) => (leave ? router.push(PLACE_PATHS.calendar) : back())}
+      onSaved={(leave) => (leave ? close(PLACE_PATHS.calendar) : back())}
     />
   );
 }
@@ -387,13 +386,11 @@ function EditTaskPlace({
   full?: boolean;
   narrow?: boolean;
 }) {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const returnTo = useReturnTo();
   const page = useTaskPage(taskId);
   const back = () =>
-    router.push(
-      full ? taskFullPagePath(taskId) : returnTo(taskPagePath(taskId)),
-    );
+    close(full ? taskFullPagePath(taskId) : returnTo(taskPagePath(taskId)));
   const side = !full;
   if (page.status !== "ready" || !page.controls.edit) {
     return <TaskPage taskId={taskId} side={side} narrow={narrow} />;
@@ -419,7 +416,7 @@ function EditPostingPlace({
   postingId: string;
   narrow: boolean;
 }) {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const params = useSearchParams();
   const page = usePostingPage(postingId);
   if (page.status !== "ready" || !page.canManage) {
@@ -428,7 +425,7 @@ function EditPostingPlace({
   return (
     <EditPostingPane
       posting={page.posting}
-      onClose={() => router.push(postingPanelAddress(params, postingId))}
+      onClose={() => close(postingPanelAddress(params, postingId))}
       width={narrow ? "fill" : "side"}
     />
   );

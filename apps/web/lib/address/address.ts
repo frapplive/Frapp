@@ -145,14 +145,8 @@ export function closeAddress(names: readonly string[]): void {
  */
 function closeTo(from: string, to: string): void {
   if (to === from) return;
-  const state = ownState();
-  const chain = pushedOver(state);
-  const at = chain.lastIndexOf(withoutHash(to));
-  if (at !== -1) {
-    window.history.go(at - chain.length);
-    return;
-  }
-  window.history.replaceState(state, "", to);
+  if (backToAddress(to)) return;
+  window.history.replaceState(ownState(), "", to);
 }
 
 /**
@@ -185,6 +179,21 @@ export function pushAddressHref(href: string): void {
  */
 export function closeToAddress(href: string): void {
   closeTo(currentAddress(), addressWith(href, {}));
+}
+
+/**
+ * Goes Back to `href` when this tab pushed the current entry over it, one
+ * entry down or more, so Forward reopens what was closed, and says whether it
+ * did. `closeToAddress` without its replace, for a page whose parent may be
+ * another route.
+ */
+export function backToAddress(href: string): boolean {
+  const state = ownState();
+  const chain = pushedOver(state);
+  const at = chain.lastIndexOf(withoutHash(addressWith(href, {})));
+  if (at === -1) return false;
+  window.history.go(at - chain.length);
+  return true;
 }
 
 /**
@@ -221,9 +230,7 @@ export function goWithinPage(
   if (target.origin !== window.location.origin) return false;
   if (
     target.pathname !== window.location.pathname &&
-    !(
-      sameWindow?.(target.pathname) && sameWindow(window.location.pathname)
-    )
+    !(sameWindow?.(target.pathname) && sameWindow(window.location.pathname))
   ) {
     return false;
   }

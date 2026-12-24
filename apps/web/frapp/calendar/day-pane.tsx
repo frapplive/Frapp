@@ -26,7 +26,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { PANEL_MARK, usePanelBack } from "./calendar-panel";
+import { openFromList, PANEL_MARK, usePanelBack } from "./calendar-panel";
 import { DayArt } from "./day-art";
 import { ScheduleDayView } from "./schedule-view";
 
@@ -100,6 +100,7 @@ export function DayPane({
     <Pane
       width={docked ? "side" : "fill"}
       aria-label={title}
+      onClickCapture={openFromList}
       {...{ [PANEL_MARK]: "" }}
     >
       <PaneHeader
