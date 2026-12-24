@@ -28,7 +28,7 @@ CREATE TABLE lake_check.raw_run_googleapis_com_stdout (
 
 -- The last run that worked was eleven days ago.
 INSERT INTO lake_check.raw_run_googleapis_com_stdout (timestamp, insertId, jsonPayload)
-SELECT arrived, 'line-0', STRUCT('[' || made_up('first', arrived, 'request', 'POST /v1/things', 'person-a', 120) || ']')
+SELECT arrived, 'line-0', STRUCT('[' || made_up('first', arrived, 'state', 'POST /v1/things', 'person-a', 120) || ']')
 FROM UNNEST([TIMESTAMP_SUB(now, INTERVAL 11 DAY)]) AS arrived;
 CALL lake_check.sql_hourly();
 

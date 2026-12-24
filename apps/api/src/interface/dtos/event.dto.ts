@@ -584,7 +584,7 @@ export class CreateEventDto {
 }
 
 /** `Event.attendance_picks`: Who's coming as picked, tiers included. */
-export class EventAttendancePicksDto implements EventAttendancePicks {
+class EventAttendancePicksDto implements EventAttendancePicks {
   @ApiProperty({
     type: [String],
     description: 'Role ids and `tier:<role tier id>` entries that must attend.',

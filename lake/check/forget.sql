@@ -17,7 +17,7 @@ ASSERT (
   SELECT STRING_AGG(FORMAT('%s %d', person, rows_removed) ORDER BY person) = 'person-a 4,person-z 0' FROM lake_check.lake_forgotten
 ) AS 'what was removed is counted, for each code';
 ASSERT (
-  SELECT COUNTIF(person = 'person-b') = 5 AND COUNTIF(kind = 'job') = 171 AND COUNTIF(kind = 'skipped') = 4 AND COUNT(*) = 181
+  SELECT COUNTIF(person = 'person-b') = 5 AND COUNTIF(kind = 'job') = 171 AND COUNTIF(kind = 'skipped') = 4 AND COUNT(*) = 199
   FROM lake_check.lake_events
 ) AS 'nobody else lost a row, and an entry without a code is skipped';
 

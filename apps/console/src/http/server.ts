@@ -49,7 +49,7 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRange, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, MEMBERS_READ, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, SHIPPING_PATH, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRange, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MembersData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, egressLine, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { egressDays, type EgressMeter } from "../db-egress.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
@@ -57,6 +57,8 @@ import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
 import { readPacing } from "../pacing.js";
 import { metricsOf, readMetrics } from "../metrics.js";
+import { readLake } from "../lake.js";
+import { membersData, membersUnread } from "./members-data.js";
 
 /**
  * What a speed source whose key is not stored offers the owner (#7401): web's "Connect Vercel". The API reads with
@@ -64,8 +66,10 @@ import { metricsOf, readMetrics } from "../metrics.js";
  */
 const speedConnect = (owner: boolean) => (source: "api" | "web") => (source === "web" ? connectAction("vercel", owner) : []);
 
-/** How long Metrics reuses a period's numbers. */
+/** How long Shipping reuses a period's numbers. */
 const METRICS_FRESH_MS = 30_000;
+/** The lake's answers are made every hour, and each read of one is billed: opening Members costs nothing for this long. */
+const LAKE_KEPT_MS = 60 * 60_000;
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
@@ -202,12 +206,13 @@ const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|
  * browser, so `/inbox#card-12` lands on `/work#card-12`. A write under
  * `/inbox/` is not a read and is still taken where it was (card-http.ts).
  * The old Stuck page's addresses land on Work's Needs you, where
- * everything stuck lives now (#7646).
+ * everything stuck lives now (#7646). Metrics became Shipping.
  */
 export function movedFrom(path: string): string | null {
   if (path === "/needs-you/stalls" || path === "/inbox/stalls" || path === "/stalls") return STUCK_HREF;
   if (path === "/needs-you" || path.startsWith("/needs-you/") || path === "/inbox") return WORK_PATH;
   if (path === "/inbox/answered") return `${WORK_PATH}#done`;
+  if (path === "/metrics" || path === "/metrics.json") return path.replace("/metrics", SHIPPING_PATH);
   if (path === "/work/roadmap") return "/roadmap";
   if (path === "/work/pulls") return WORK_PATH;
   if (path === "/work/new") return "/issues/new";
@@ -751,7 +756,7 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  // Metrics is read again whenever an agent works or a plan moves, and most of its numbers are counts over days: one
+  // Shipping is read again whenever an agent works or a plan moves, and most of its numbers are counts over days: one
   // read per period serves every account for a while, and the filter is applied to it. A journey written moves those, so
   // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh. The accounts as they
   // stand now (Room now, each row's Now) are read on their own and dropped on "agents", as Health › Agents' rows are.
@@ -767,6 +772,18 @@ export function createApp(options: AppOptions) {
     // An account the period never saw is "All": the filter cannot pick it, and an empty page would say nothing.
     return metricsOf(facts, accounts, days, now(), (url.searchParams.get("account") ?? "").trim() || null);
   }
+
+  /** The lake's answers, kept as one, so the page and the agents' `metric` tool show the same count. Why a read failed is in the log, whoever asked. */
+  const lake = () =>
+    cache.kept("lake", { areas: [], maxMs: options.keptMs ?? LAKE_KEPT_MS }, () =>
+      readLake(config.gcpProjectId, fetchImpl).catch((error: Error) => {
+        log(JSON.stringify({ event: "lake_read_failed", reason: error.message }));
+        throw error;
+      }),
+    );
+
+  /** Members › Chapters. A read that failed is the page's first line. */
+  const members = (): Promise<MembersData> => lake().then((answers) => membersData(answers, now()), membersUnread);
 
   async function route(request: IncomingMessage, response: ServerResponse) {
     const method = request.method ?? "GET";
@@ -915,7 +932,8 @@ export function createApp(options: AppOptions) {
     // The console opens on Work, where what waits on a person is (#7600). The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? WORK_PATH);
     if (ITEM_PATHS.test(path)) return work(response, session, url);
-    if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
+    if (path === MEMBERS_READ.url) return keptJson(request, response, MEMBERS_READ, "anyone", members);
+    if (path === `${SHIPPING_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path === SETTINGS_READ.url) {
       // The session's own end, and whether the reader is the owner, are in it: kept per session.
       return keptJson(request, response, SETTINGS_READ, `${found.session.githubId}:${found.session.expiresAt.getTime()}`, () => settingsRead(found.session));
@@ -1382,6 +1400,7 @@ export function createApp(options: AppOptions) {
         const kept = await providerKeys.read("posthog");
         return kept?.host ? { key: kept.key, host: kept.host } : null;
       },
+      lake,
     },
   });
 

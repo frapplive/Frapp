@@ -425,7 +425,7 @@ export function RoadmapPage() {
   const tabs = data?.tabs.map((one) => ({ label: one.count === null ? one.word : `${one.word} ${one.count}`, to: roadmapHref({ tab: one.tab }), current: one.tab === tab })) ?? [];
   const showAll = (shown: number, total: number) =>
     total > shown && !all ? (
-      <Link to={roadmapHref({ tab, all: true })} className="tail">
+      <Link to={roadmapHref({ tab, all: true })} className="tail" stay>
         Show all {total}
       </Link>
     ) : null;

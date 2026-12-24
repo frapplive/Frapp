@@ -360,7 +360,7 @@ export const STARTING_ROLE_TIERS = [
 }[];
 
 /** The Moderator role's seeded name (#6334). Display only: a chapter renames it. */
-export const MODERATOR_ROLE_NAME = 'Moderator';
+const MODERATOR_ROLE_NAME = 'Moderator';
 
 /**
  * The seeded roles as authored: each role's starting tier (an index into

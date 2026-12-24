@@ -1,13 +1,15 @@
 /**
  * One thing that happened, in the one shape its writers and its readers share.
- * Never typed text, a name, an email, an address or a record's id
+ * Never typed text, a name, an email, an address or a record's id, save a
+ * chapter's public name on its own `state` row
  * (`spec/behavior/observability.md` § Records).
  */
 export interface Row {
   id: string;
   /** When it ended; only the day, for a feature whose rows name nobody. */
   at: string;
-  kind: "request" | "job" | "fact";
+  /** Every night, `state` is how a chapter stands and `forget` is a deleted account. */
+  kind: "request" | "job" | "fact" | "state" | "forget";
   /** `POST /v1/tasks/{id}`, the job's own name, or the fact's. */
   name: string;
   outcome?: "ok" | "refused" | "failed" | "abandoned";

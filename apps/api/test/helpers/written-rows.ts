@@ -12,8 +12,9 @@ export async function rowsWritten(run: () => unknown): Promise<Row[]> {
   const rows: Row[] = [];
   const write = jest
     .spyOn(process.stdout, 'write')
-    .mockImplementation((chunk) => {
+    .mockImplementation((chunk, _encoding, taken) => {
       rows.push(...rowsIn(chunk));
+      taken?.();
       return true;
     });
   try {

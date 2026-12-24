@@ -77,15 +77,12 @@ export function usePickableRoles() {
  * permissions, the roster and the channel list are read again, so the
  * role's channels appear or go at once.
  */
-/** {@link useSetPickedRole}'s key, so a screen can wait on a pick in flight. */
-export const PICK_ROLE_MUTATION_KEY = ["roles", "pick-role"] as const;
-
 export function useSetPickedRole() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return useMutation({
-    mutationKey: PICK_ROLE_MUTATION_KEY,
+    mutationKey: ["roles", "pick-role"],
     mutationFn: async ({ id, join }: { id: string; join: boolean }) => {
       const params = { params: { path: { id } } };
       const { data, error } = join
