@@ -46,7 +46,9 @@ vi.mock("../ui/toast", async (importOriginal) => {
 });
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Composer, type ComposerCreate, type ComposerSlash } from "./composer";
+import { Composer } from "./composer";
+import type { ComposerCreate } from "./composer-plus";
+import type { ComposerSlash } from "./use-composer-slash";
 import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,

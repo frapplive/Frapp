@@ -58,7 +58,8 @@ import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
 import { useAtNewest } from "./at-newest";
-import { Composer, ComposerClosed, ComposerHeld } from "./composer";
+import { Composer } from "./composer";
+import { ComposerClosed, ComposerHeld } from "./composer-held";
 import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
 import {

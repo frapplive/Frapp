@@ -20,7 +20,8 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { toast } from "../ui/toast";
 import { useChapterModules } from "./chapter-modules";
-import type { ComposerCreate, ComposerSlash } from "./composer";
+import type { ComposerCreate } from "./composer-plus";
+import type { ComposerSlash } from "./use-composer-slash";
 
 /**
  * What a conversation's composer makes besides words: the plus's Poll, Event
