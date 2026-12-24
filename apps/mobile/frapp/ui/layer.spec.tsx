@@ -1,61 +1,67 @@
-import { NavigationContext } from "expo-router/react-navigation";
+import {
+  NavigationContainerRefContext,
+  NavigationContext,
+} from "expo-router/react-navigation";
 import { type ReactNode, useState } from "react";
 import { BackHandler, Keyboard, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Dialog } from "@/frapp/ui/dialog";
 import { useInFront } from "@/frapp/ui/in-front";
 import { Layer, LayerHost } from "@/frapp/ui/layer";
-import { fakeScreen } from "@/test/fake-screen";
+import { Sheet } from "@/frapp/ui/sheet";
+import { fakePages, fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";
+
+const listen = vi.mocked(BackHandler.addEventListener);
+let tree: ReactTestRenderer | undefined;
+beforeEach(() => {
+  listen.mockClear();
+  vi.mocked(Keyboard.dismiss).mockClear();
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+const host = (testID: string) =>
+  tree!.root.findAll(
+    (node) => typeof node.type === "string" && node.props.testID === testID,
+  );
+const shown = (testID = "layer") =>
+  host(testID).map((layer) => {
+    const drawn = flatStyle(layer.props.style).opacity !== 0;
+    // Clear and pressable, or drawn and dead, is neither.
+    expect(layer.props.pointerEvents).toBe(drawn ? "box-none" : "none");
+    return drawn;
+  });
+/** Android's back: the handler added last answers first. */
+const pressBack = () =>
+  listen.mock.calls
+    .map(([, handler]) => handler as () => boolean)
+    .reverse()
+    .some((handler) => handler());
 
 /**
  * A layer whose screen another one covers (#9064): a tapped notification or
  * a link opened its page underneath an open sheet, menu or photo.
  */
 describe("Layer, once another screen covers its own", () => {
-  const listen = vi.mocked(BackHandler.addEventListener);
-  let tree: ReactTestRenderer | undefined;
   let screen = fakeScreen();
   beforeEach(() => {
     screen = fakeScreen();
-    listen.mockClear();
-    vi.mocked(Keyboard.dismiss).mockClear();
-  });
-  afterEach(() => {
-    act(() => tree?.unmount());
-    tree = undefined;
   });
 
-  /** `on` is drawn by the screen the spec moves, `off` by none. */
-  const draw = (on: ReactNode, off: ReactNode = null) =>
+  const draw = (on: ReactNode) =>
     act(() => {
       tree = create(
         <LayerHost>
           <NavigationContext.Provider value={screen.navigation as never}>
             {on}
           </NavigationContext.Provider>
-          {off}
         </LayerHost>,
       );
     });
-
-  const host = (testID: string) =>
-    tree!.root.findAll(
-      (node) => typeof node.type === "string" && node.props.testID === testID,
-    );
-  const shown = (testID = "layer") =>
-    host(testID).map((layer) => {
-      const drawn = flatStyle(layer.props.style).opacity !== 0;
-      // Clear and pressable, or drawn and dead, is neither.
-      expect(layer.props.pointerEvents).toBe(drawn ? "box-none" : "none");
-      return drawn;
-    });
-  /** Android's back: the handler added last answers first. */
-  const pressBack = () =>
-    listen.mock.calls
-      .map(([, handler]) => handler as () => boolean)
-      .reverse()
-      .some((handler) => handler());
 
   it("is neither drawn nor pressed there, and leaves that screen to a screen reader", () => {
     draw(
@@ -160,15 +166,87 @@ describe("Layer, once another screen covers its own", () => {
     expect(shown()).toEqual([false]);
     expect(Keyboard.dismiss).not.toHaveBeenCalled();
   });
+});
 
-  it("goes over every screen when no screen opened it", () => {
+/**
+ * What the app's layout draws above every page: a member's card, What's new,
+ * a toast, a question. The screen around it never changes, so it goes by the
+ * page it came up over.
+ */
+describe("Layer, drawn above the pages", () => {
+  let pages = fakePages("channel-1");
+  beforeEach(() => {
+    pages = fakePages("channel-1");
+  });
+  const draw = (above: ReactNode) =>
+    act(() => {
+      tree = create(
+        <NavigationContainerRefContext.Provider
+          value={pages.container as never}
+        >
+          <LayerHost>{above}</LayerHost>
+        </NavigationContainerRefContext.Provider>,
+      );
+    });
+
+  it("leaves with the page it came up over, and comes back with it", () => {
+    const close = vi.fn();
     draw(
-      null,
-      <Layer passive>
-        <Text>Message sent</Text>
-      </Layer>,
+      <Sheet open onClose={close} label="A member's card">
+        <Text>Cole Hartman</Text>
+      </Sheet>,
     );
-    act(() => screen.blur());
+    expect(shown()).toEqual([true]);
+    act(() => pages.push("channel-2"));
+    expect(shown()).toEqual([false]);
+    expect(pressBack()).toBe(false);
+    act(() => pages.back());
+    expect(shown()).toEqual([true]);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("closes once that page is gone, asking nothing", () => {
+    const close = vi.fn();
+    const stepBack = vi.fn();
+    draw(
+      <Sheet
+        open
+        onClose={close}
+        onStepBack={stepBack}
+        changed
+        title="Mute Cole"
+      >
+        <Text>Why?</Text>
+      </Sheet>,
+    );
+    act(() => pages.replace("channel-2"));
+    expect(shown()).toEqual([false]);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(stepBack).not.toHaveBeenCalled();
+  });
+
+  it("keeps a toast and the app's own question over every page", () => {
+    const close = vi.fn();
+    draw(
+      <>
+        <Layer passive>
+          <Text>Message sent</Text>
+        </Layer>
+        <Dialog
+          open
+          stays
+          title="Switch to Beta Chapter?"
+          actions={null}
+          onClose={close}
+        />
+      </>,
+    );
+    act(() => pages.push("channel-2"));
     expect(shown("passive-layer")).toEqual([true]);
+    expect(shown()).toEqual([true]);
+    act(() => pages.replace("channel-3"));
+    act(() => pages.back());
+    expect(shown()).toEqual([true]);
+    expect(close).not.toHaveBeenCalled();
   });
 });

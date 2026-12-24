@@ -8,19 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  BackHandler,
-  Keyboard,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
 import { color, glass, motion, opacity } from "../theme";
-import { BehindPage, useInFront } from "./in-front";
+import { useAndroidBack } from "./android-back";
+import { BehindPage, useInFront, usePagePlace } from "./in-front";
 
 /**
  * Where the new Frapp draws what floats over a screen: a sheet, a menu, a
@@ -42,7 +36,7 @@ type Entry = {
   dim?: () => void;
   /** The dim under it stays sharp (`Layer`'s `sharp`). */
   sharp: boolean;
-  /** Another screen covers the one that opened it, so it isn't drawn. */
+  /** Another page covers the one it came up over, so it isn't drawn. */
   away: boolean;
 };
 
@@ -237,13 +231,18 @@ function Dim({
  * Android's back button does while the layer is up (close it): the top
  * layer answers first, and the screen under it doesn't go back.
  *
- * It belongs to the screen that opened it. While another screen covers that
- * one (a tapped notification's, a link's), it isn't drawn and answers
- * nothing, and it comes back as it was when its screen does (#9064).
+ * It belongs to the page it came up over. While another page covers that one
+ * (a tapped notification's, a link's), it isn't drawn and answers nothing,
+ * and it is back as it was left when its page is (#9064). A page gone for
+ * good closes it: `onGone`, or `onBack` where closing asks nothing.
+ *
+ * `stays` is for a question the app itself asks, which waits over every page
+ * until it is answered, as the phone's own alert does (`AskHost`).
  *
  * `passive` is for something that only shows and never takes the screen: a
  * control's word, a toast. A screen reader still reaches the screen under
- * it, and it must leave touches outside itself alone.
+ * it, and it must leave touches outside itself alone. It goes over every
+ * page too.
  *
  * `onOutside` asks for the host's dim under the layer (a sheet, a dialog),
  * and is what a tap on it does. The host draws one dim, under the top layer
@@ -254,52 +253,43 @@ function Dim({
 export function Layer({
   children,
   onBack,
+  onGone = onBack,
   onOutside,
   passive = false,
+  stays = false,
   sharp = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
+  onGone?: () => void;
   onOutside?: () => void;
   passive?: boolean;
+  stays?: boolean;
   sharp?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
-  const away = !useInFront();
+  const place = usePagePlace();
+  const page = passive || stays ? "front" : place;
+  const away = !useInFront() || page !== "front";
   useEffect(() => {
     host?.put(id, { node: children, passive, dim: onOutside, sharp, away });
   }, [host, id, children, passive, onOutside, sharp, away]);
-  // What was typed in keeps its words, but not the keyboard.
+  useEffect(() => () => host?.drop(id), [host, id]);
+  // What was typed in it stays, but not the keyboard.
   const wasAway = useRef(away);
   useEffect(() => {
     if (away && !wasAway.current && !passive) Keyboard.dismiss();
     wasAway.current = away;
   }, [away, passive]);
-  useEffect(() => () => host?.drop(id), [host, id]);
-  // One subscription for the layer's life, reading the latest `onBack`.
-  // Android calls the handler registered last first, so the layer opened
-  // last answers; re-subscribing whenever a caller's inline `onClose`
-  // changed identity would move a lower layer's handler above the top one's.
-  // For the same reason a covered layer passes the press on rather than
-  // leaving the queue.
-  const back = useRef(onBack);
+  const close = useRef(onGone);
   useEffect(() => {
-    back.current = away ? undefined : onBack;
-  }, [onBack, away]);
-  const answersBack = onBack !== undefined;
+    close.current = onGone;
+  }, [onGone]);
   useEffect(() => {
-    if (!answersBack) return;
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        if (!back.current) return false;
-        back.current();
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  }, [answersBack]);
+    if (page === "gone") close.current?.();
+  }, [page]);
+  useAndroidBack(onBack, away);
   // No host (a component drawn outside the provider, as a spec may): in place.
   return host ? null : (
     <>

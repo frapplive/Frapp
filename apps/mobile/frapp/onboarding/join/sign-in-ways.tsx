@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  BackHandler,
-  Platform,
-  StyleSheet,
-  Text,
-  type TextInput,
-  View,
-} from "react-native";
+import { Platform, StyleSheet, Text, type TextInput, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { RecordInviteStep } from "@repo/hooks";
 import {
@@ -35,6 +28,7 @@ import {
 import { useAuthSession } from "@/lib/auth-session";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
 import { color, space, text } from "../../theme";
+import { useAndroidBack } from "../../ui/android-back";
 import { Button } from "../../ui/button";
 import { CodeBoxes } from "../../ui/code-boxes";
 import { type ActionFailure, useFailureToast } from "../../ui/failure-toast";
@@ -309,17 +303,10 @@ function EmailWays({
     );
   };
 
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      () => {
-        if (busy || codeBusy) return true;
-        if (sent) setSent(null);
-        else onBack();
-        return true;
-      },
-    );
-    return () => subscription.remove();
+  useAndroidBack(() => {
+    if (busy || codeBusy) return;
+    if (sent) setSent(null);
+    else onBack();
   });
 
   async function send() {

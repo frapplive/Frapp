@@ -28,7 +28,6 @@ import { FOUND_WORDS } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/back-to-close";
 import { useConnection } from "@/lib/connection/use-connection";
 import { onboardedChapterId } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
@@ -39,6 +38,7 @@ import { useSelectChapter } from "@/lib/select-chapter";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { channelPath } from "../../shell/places";
+import { useAndroidBack } from "../../ui/android-back";
 import {
   actionFailure,
   type ActionFailure,
@@ -156,10 +156,9 @@ export function FoundFlow() {
   }, [founded, enterChapter, opening]);
   // Android's back: the colour step's, and the open and moving screens'.
   // Bring them in's sheet answers it itself while it is up.
-  useBackToClose(
-    step === "colour" || (founded && (step === "open" || step === "moving")),
-    goBack,
-  );
+  const stepsBack =
+    step === "colour" || (founded && (step === "open" || step === "moving"));
+  useAndroidBack(stepsBack ? goBack : undefined);
   useHoldSwipeBack(step === "colour" || founded);
 
   const pickLogo = async () => {

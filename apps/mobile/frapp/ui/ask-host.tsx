@@ -48,6 +48,9 @@ export function AskHost() {
     <Dialog
       track="ask-host: asked title"
       open
+      // Some are asked as a notification opens its page, so none waits
+      // behind one.
+      stays
       title={asked.title}
       line={asked.message || undefined}
       onClose={close}
