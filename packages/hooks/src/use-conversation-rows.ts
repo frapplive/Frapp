@@ -8,8 +8,8 @@ import { useViewerUserId } from "./use-user";
 export type ConversationWindow = {
   messages: ChatMessage[];
   isLoading: boolean;
-  /** A read of the newest page is in flight. */
-  isReloading: boolean;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** The rows may still be the screenful kept from the last visit. */
   isCatchingUp: boolean;
   loadError: Error | null;
@@ -67,7 +67,7 @@ export function useConversationRows(
       messages,
       drawnIds,
       isLoading: chat.isLoading,
-      isReloading: chat.isReloading,
+      isReadingNewest: chat.isReadingNewest,
       // Only a conversation with nothing to show: rows are still gone to
       // when a later read of them failed.
       loadError: Boolean(chat.loadError) && messages.length === 0,

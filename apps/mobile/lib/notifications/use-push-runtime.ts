@@ -137,7 +137,7 @@ import {
   resolveNotificationTarget,
   tappedChat,
 } from "./targets";
-import { endTapTiming, startTapTiming } from "./tap-timing";
+import { endTapTiming, noteTapHeldBefore, startTapTiming } from "./tap-timing";
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { openArrival } from "./open-arrival";
@@ -229,9 +229,6 @@ export function usePushRuntime(): void {
     chapterId: string | null;
     chapterSwitch: ChapterSwitch;
     seq: number;
-    /** When the app was handed the tap, and whether it started the app. */
-    tappedAt: number;
-    launchedApp: boolean;
   } | null>(null);
   // The held tap's `seq`, so a switch that answers after a newer tap (or a
   // sign-out) replaced it changes nothing.
@@ -326,15 +323,17 @@ export function usePushRuntime(): void {
         // Android leaves the push in the tray after an action press.
         void clearLocalNotification(identifier);
       }
+      const target = resolveNotificationTarget(data);
+      const messageId = tappedChat(target)?.messageId;
+      if (messageId) startTapTiming(messageId, launchedApp);
+      else endTapTiming("left");
       setPendingTap({
-        target: resolveNotificationTarget(data),
+        target,
         notificationId: notificationIdFrom(data),
         decision,
         chapterId: pushChapterIdFrom(data),
         chapterSwitch: "none",
         seq: ++tapSequence,
-        tappedAt: Date.now(),
-        launchedApp,
       });
     },
     [],
@@ -393,6 +392,7 @@ export function usePushRuntime(): void {
       // A switch they'd started waits on a chapter this session will never
       // carry, and must not hold the next session's taps.
       flightRef.current = null;
+      endTapTiming("left");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a held tap after sign-out so it cannot navigate a later session
       setPendingTap(null);
       return;
@@ -422,6 +422,7 @@ export function usePushRuntime(): void {
         // Refused (they left that chapter) or not answered twice: the row
         // can't be read from here and its target won't open, so nothing is
         // marked and the member lands on their notification list.
+        endTapTiming("unreachable");
         setPendingTap(null);
         if (decision) {
           const notice =
@@ -476,15 +477,8 @@ export function usePushRuntime(): void {
     // is waiting for.
     const chat = tappedChat(target);
     if (chat) {
-      const heldBefore = readTappedChat(queryClient, apiClient, chat);
-      if (chat.messageId) {
-        startTapTiming({
-          messageId: chat.messageId,
-          tappedAt: pendingTap.tappedAt,
-          heldBefore,
-          launchedApp: pendingTap.launchedApp,
-        });
-      }
+      const here = readTappedChat(queryClient, apiClient, chat);
+      if (here && chat.messageId) noteTapHeldBefore(chat.messageId);
     }
     if (notificationId) markReadRef.current.mutate(notificationId);
     // The press decides, and the event opens below either way, so the

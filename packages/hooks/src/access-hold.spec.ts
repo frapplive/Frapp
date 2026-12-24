@@ -27,33 +27,47 @@ describe("the access hold", () => {
   });
 
   it("holds every other request, and a write that skips the API, until it is allowed", async () => {
-    expect(accessHoldFor("/v1/channels")).toBeNull();
+    const send = () => accessHoldFor("/v1/channels")!.send;
+    expect(send()).toBeNull();
     expect(accessHold()).toBeNull();
     startAccessHold();
-    const waiting = [accessHoldFor("/v1/channels"), accessHold()];
+    const waiting = [send(), accessHold()];
     expect(waiting).not.toContain(null);
     endAccessHold(true);
     await expect(Promise.all(waiting)).resolves.toHaveLength(2);
-    expect(accessHoldFor("/v1/channels")).toBeNull();
+    expect(send()).toBeNull();
   });
 
   // The chat a tapped notification opens (Paul, 2026-12-24, #8982): loading
   // starts during the check, and nothing of it shows until the check passes.
   it("sends a tapped chat's read, and keeps its answer back until the check has answered", async () => {
-    const open = "/v1/channels/{id}/open";
     startAccessHold();
-    expect(accessHoldFor(open, "send")).toBeNull();
-    const allowed = accessHoldFor(open, "answer");
+    const passed = accessHoldFor("/v1/channels/{id}/open")!;
+    expect(passed.send).toBeNull();
+    const allowed = passed.answer();
     expect(allowed).not.toBeNull();
     endAccessHold(true);
     await expect(allowed).resolves.toBeUndefined();
-
-    startAccessHold();
-    const refused = accessHoldFor(open, "answer")!;
-    endAccessHold(false);
-    const error: unknown = await refused.catch((reason: unknown) => reason);
-    expect(isAccessRefusal(error)).toBe(true);
+    // One that lands after the check passed waits for nothing.
+    expect(passed.answer()).toBeNull();
   });
+
+  // Whichever comes first: a slow answer must not land behind the refusal.
+  it.each(["before", "after"])(
+    "drops an answer that lands %s the check refuses",
+    async (when) => {
+      startAccessHold();
+      const call = accessHoldFor("/v1/channels/{id}/open")!;
+      const early = when === "before" ? call.answer() : null;
+      endAccessHold(false);
+      const error: unknown = await (early ?? call.answer())!.catch(
+        (reason: unknown) => reason,
+      );
+      expect(isAccessRefusal(error)).toBe(true);
+      // What is asked for from then on is the member's own again.
+      expect(accessHoldFor("/v1/channels/{id}/open")!.answer()).toBeNull();
+    },
+  );
 
   it.each([
     "/v1/channels/{id}",
@@ -62,13 +76,13 @@ describe("the access hold", () => {
     "/v1/channels/{id}/threads/{rootId}/messages",
   ])("sends no other read of a chat meanwhile: %s", (route) => {
     startAccessHold();
-    expect(accessHoldFor(route, "send")).not.toBeNull();
-    expect(accessHoldFor(route, "answer")).not.toBeNull();
+    expect(accessHoldFor(route)!.send).not.toBeNull();
+    expect(accessHoldFor(route)!.answer()).not.toBeNull();
   });
 
   it("fails what waited as a refusal, which reads as cancelled", async () => {
     startAccessHold();
-    const waiting = accessHoldFor("/v1/channels")!;
+    const waiting = accessHoldFor("/v1/channels")!.send!;
     endAccessHold(false);
     const error: unknown = await waiting.catch((reason: unknown) => reason);
     expect(isAccessRefusal(error)).toBe(true);

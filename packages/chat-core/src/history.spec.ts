@@ -20,6 +20,7 @@ import {
   ACTION_READ_LIMIT,
   createHistoryPageFetcher,
   createHistoryPager,
+  createOpenPageFetcher,
   FIRST_PAGE_LIMIT,
   IncompleteActionsError,
   hasOlderHistory,
@@ -27,7 +28,6 @@ import {
   olderHistoryView,
   readNewestPage,
   readOlderPage,
-  readOpenPage,
   recordHistoryStart,
   type FetchHistoryPage,
   type HistoryPageQuery,
@@ -523,31 +523,49 @@ describe("createHistoryPageFetcher", () => {
   });
 });
 
-describe("readOpenPage (#8982)", () => {
-  const client = (answer: unknown) => {
-    const GET = vi.fn(async () => answer);
-    return { GET, api: { GET } as unknown as FrappApiClient };
+describe("createOpenPageFetcher (#8982)", () => {
+  const query = { limit: FIRST_PAGE_LIMIT };
+  const PAGE = "/v1/channels/{id}/messages";
+  /** Answers the open with `open`, and the page's own route with two rows. */
+  const reading = (open: () => Promise<unknown>) => {
+    const GET = vi.fn((route: string) =>
+      route === PAGE ? Promise.resolve({ data: rows(1, 2) }) : open(),
+    );
+    const fetchPage = createOpenPageFetcher(
+      { GET } as unknown as FrappApiClient,
+      null,
+    );
+    return { read: fetchPage(CHANNEL, query), GET };
   };
+  const routes = (GET: { mock: { calls: [string][] } }) =>
+    GET.mock.calls.map(([route]) => route);
 
   test("brings the page and its reactions in one request", async () => {
-    const reaction = { id: "a1", message_id: "m2" } as RawChatMessageAction;
-    const { GET, api } = client({
-      data: { messages: rows(1, 2), actions: [reaction] },
-    });
-    await expect(readOpenPage(api, CHANNEL)).resolves.toEqual({
-      rows: rows(1, 2),
-      actions: [reaction],
-    });
+    const actions = [reaction("a1", "m2")];
+    const { read, GET } = reading(async () => ({
+      data: { messages: rows(1, 2), actions },
+    }));
+    await expect(read).resolves.toEqual({ rows: rows(1, 2), actions });
     expect(GET.mock.calls).toEqual([
       ["/v1/channels/{id}/open", { params: { path: { id: CHANNEL } } }],
     ]);
   });
 
-  test("fails with what the server refused it for", async () => {
-    const error = { statusCode: 403, message: "no" };
-    await expect(readOpenPage(client({ error }).api, CHANNEL)).rejects.toBe(
-      error,
-    );
+  test.each([
+    ["is refused", async () => ({ error: { statusCode: 500 } })],
+    ["never answers", () => Promise.reject(new Error("timed out"))],
+  ])("reads the page's own route when the open %s", async (_how, open) => {
+    const { read, GET } = reading(open);
+    await expect(read).resolves.toEqual({ rows: rows(1, 2), actions: [] });
+    expect(routes(GET as never)).toEqual(["/v1/channels/{id}/open", PAGE]);
+  });
+
+  // What the access check refused must not go out again behind it.
+  test("sends nothing more once the app called the open off", async () => {
+    const cancelled = Object.assign(new Error("no"), { name: "AbortError" });
+    const { read, GET } = reading(() => Promise.reject(cancelled));
+    await expect(read).rejects.toBe(cancelled);
+    expect(GET).toHaveBeenCalledTimes(1);
   });
 });
 

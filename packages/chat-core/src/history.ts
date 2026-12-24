@@ -231,24 +231,36 @@ export function createHistoryPageFetcher(
 }
 
 /**
- * A channel's newest page and its reactions and card actions, in one request:
- * `GET /v1/channels/{id}/open` asked by name, where a page fetcher asks for
- * the rows and then the actions. For the chat a tapped notification opens,
- * the one read that may be sent while the access check is out
- * (`access-hold.ts` in `@repo/hooks`), so nothing else may call it.
+ * Reads a channel's newest page and its actions in one request, by asking for
+ * `GET /v1/channels/{id}/open` by name. For the chat a tapped notification
+ * opens, the one read that may be sent while the access check is out
+ * (`access-hold.ts` in `@repo/hooks`), so nothing else may use it.
+ *
+ * An open that fails falls back to the page's own route, as the SDK's batch
+ * does: it reads more than the page (files, members, the background), so it
+ * can fail where the page would not. One the app called off (the access check
+ * refused it) does not.
  */
-export async function readOpenPage(
+export function createOpenPageFetcher(
   apiClient: FrappApiClient,
-  channelId: string,
-): Promise<HistoryPage> {
-  const { data, error } = await apiClient.GET("/v1/channels/{id}/open", {
-    params: { path: { id: channelId } },
-  });
-  if (error) throw error;
-  if (!data) throw new Error("The channel's open answered with nothing");
-  return {
-    rows: data.messages as RawChatMessage[],
-    actions: data.actions as RawChatMessageAction[],
+  supabase: SupabaseClient | null,
+): FetchHistoryPage {
+  const fetchPage = createHistoryPageFetcher(apiClient, supabase);
+  return async (channelId, query) => {
+    try {
+      const { data } = await apiClient.GET("/v1/channels/{id}/open", {
+        params: { path: { id: channelId } },
+      });
+      if (data) {
+        return {
+          rows: data.messages as RawChatMessage[],
+          actions: data.actions as RawChatMessageAction[],
+        };
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") throw error;
+    }
+    return fetchPage(channelId, query);
   };
 }
 

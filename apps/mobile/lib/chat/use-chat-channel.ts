@@ -255,6 +255,8 @@ export interface UseChatChannelResult {
   reload: () => void;
   /** A read of the newest page is in flight (the first, or a `reload`). */
   isReloading: boolean;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
   isCatchingUp: boolean;
   /**
@@ -568,10 +570,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     // for the whole cold read (3 s on prod that evening, the read queued
     // behind the resume burst). Kept, the rows paint at once and the
     // realtime join's backfill reads what arrived since (`mergeSincePage`).
-    // Chat home reads ahead into this same key with the same life
-    // (`prefetch-channel.ts`, #3699), and a tapped notification starts this
-    // read before the screen is up (`tapped-chat.ts`, #8982), which this
-    // query then joins.
+    // A tapped notification starts this read, with the same life, before the
+    // screen is up, and this query joins it (`tapped-chat.ts`, #8982).
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
@@ -1589,6 +1589,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     loadError: query.error ?? null,
     reload,
     isReloading: query.isFetching,
+    isReadingNewest: query.isFetching && query.failureCount === 0,
     isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,

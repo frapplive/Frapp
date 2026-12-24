@@ -204,6 +204,7 @@ export function useFirstPaintCacheRuntime(): void {
 
       if (action.type === "error") {
         if (channelId && refused(action.error)) {
+          unshown.delete(query);
           dirtyTails.delete(channelId);
           droppedTails.add(channelId);
           scheduleTails();

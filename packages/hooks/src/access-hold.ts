@@ -6,9 +6,10 @@
  * While it is held, only the check's own reads go out. Every other request
  * waits, a write too, and an answer already on its way isn't handed over, so
  * the screen stays what this device last showed. One read may be sent
- * meanwhile (`SENT_AHEAD_ROUTES`), and its answer is held like any other. The gate that starts the
- * hold ends it (`useKeptGate`): `allow` lets everything through at once, and
- * `refuse` fails what waited as cancelled, so nothing reads it as an outage.
+ * meanwhile (`SENT_AHEAD_ROUTES`), and its answer is held like any other. The
+ * gate that starts the hold ends it (`useKeptGate`): `allow` lets everything
+ * through at once, and `refuse` fails what waited, and what was out, as
+ * cancelled, so nothing reads it as an outage.
  *
  * One per running app, as the session is: both clients ask it per request.
  */
@@ -47,6 +48,8 @@ type Hold = {
 };
 
 let hold: Hold | null = null;
+/** How many holds were refused, so an answer sent for before one is dropped. */
+let refusals = 0;
 
 /** What a held request fails with when the check refuses. */
 class AccessRefusedError extends Error {
@@ -83,8 +86,13 @@ export function startAccessHold(): void {
 export function endAccessHold(allowed: boolean): void {
   const ending = hold;
   hold = null;
-  if (allowed) ending?.allow();
-  else ending?.refuse();
+  if (!ending) return;
+  if (allowed) {
+    ending.allow();
+  } else {
+    refusals += 1;
+    ending.refuse();
+  }
 }
 
 /** What a write that bypasses the API client waits for, or null to go now. */
@@ -92,15 +100,27 @@ export function accessHold(): Promise<void> | null {
   return hold?.over ?? null;
 }
 
-/**
- * What a request for `route` waits for, or null when it may go now: asked
- * before it is sent, and again before its answer is handed over.
- */
-export function accessHoldFor(
-  route: string,
-  step: "send" | "answer" = "send",
-): Promise<void> | null {
-  if (!hold || CHECK_ROUTES.has(route)) return null;
-  if (step === "send" && SENT_AHEAD_ROUTES.has(route)) return null;
-  return hold.over;
+/** What one call waits for; null where it may go on now. */
+export interface CallHold {
+  /** Before it is sent. */
+  send: Promise<void> | null;
+  /**
+   * Before its answer is handed over: asked once the answer is in. It fails
+   * when a check has refused since the call was made, even one that is over by
+   * then, so a slow answer can't land behind a refusal.
+   */
+  answer: () => Promise<void> | null;
+}
+
+/** What a call to `route` waits for, or null when nothing holds it. */
+export function accessHoldFor(route: string): CallHold | null {
+  if (CHECK_ROUTES.has(route)) return null;
+  const refusedBefore = refusals;
+  return {
+    send: SENT_AHEAD_ROUTES.has(route) ? null : accessHold(),
+    answer: () =>
+      refusals === refusedBefore
+        ? accessHold()
+        : Promise.reject(new AccessRefusedError()),
+  };
 }

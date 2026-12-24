@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accessHoldFor, endAccessHold } from "./access-hold";
+import { accessHold, endAccessHold } from "./access-hold";
 import type { AppGateVerdict } from "./app-gate";
 import { KEPT_RETRY_MS, useKeptGate } from "./kept-gate";
 
@@ -29,7 +29,7 @@ const gate = (first: Ask) =>
       }),
     { initialProps: first },
   );
-const held = () => accessHoldFor("/v1/channels");
+const held = () => accessHold();
 
 /** Drawing from the saved copy while the check is out (#8691), both apps. */
 describe("useKeptGate", () => {

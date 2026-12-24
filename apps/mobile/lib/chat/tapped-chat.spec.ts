@@ -13,8 +13,16 @@ import {
   type ChannelCache,
   type RawChatMessage,
 } from "@repo/chat-core/types";
+import { createFrappClient } from "@repo/api-sdk";
 import type { FrappClient } from "@repo/hooks";
+import {
+  accessHoldFor,
+  endAccessHold,
+  startAccessHold,
+} from "@repo/hooks/access-hold";
 import { readTappedChat } from "./tapped-chat";
+
+vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => null }));
 
 const CHANNEL = "c1";
 const KEY = chatMessagesKey(CHANNEL);
@@ -136,12 +144,85 @@ describe("readTappedChat", () => {
     expect(GET).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the kept messages where they are when it fails", async () => {
+  it("reads the messages' own route when the open fails, and keeps what was here when that does too", async () => {
+    const tap = { channelId: CHANNEL, messageId: "m2" };
+    const no = { error: { statusCode: 500, message: "no" } };
     keep([row("m1", 1)], 60 * MINUTE);
-    GET.mockResolvedValue({ error: { statusCode: 500, message: "no" } });
-    readTappedChat(queryClient, api, { channelId: CHANNEL, messageId: "m2" });
+    GET.mockResolvedValue(no);
+    readTappedChat(queryClient, api, tap);
     await settle();
     expect(cached()?.byId.m1).toBeDefined();
     expect(queryClient.getQueryState(KEY)?.status).toBe("error");
+
+    GET.mockImplementation(async (route: string) =>
+      route === "/v1/channels/{id}/messages" ? { data: newest } : no,
+    );
+    readTappedChat(queryClient, api, tap);
+    await settle();
+    expect(cached()?.byId.m2).toBeDefined();
+  });
+
+  // The whole path: the client, the access hold and the read.
+  describe("while the access check is out", () => {
+    const answers: ((response: Response) => void)[] = [];
+    const sent = vi.fn<(request: Request) => Promise<Response>>(
+      () => new Promise<Response>((resolve) => answers.push(resolve)),
+    );
+    const tapDuringCheck = async () => {
+      vi.stubGlobal("fetch", sent);
+      startAccessHold();
+      const client = createFrappClient({
+        baseUrl: "https://api.test",
+        getAuthToken: () => "token",
+        batchFirstScreenReads: true,
+        holdFor: accessHoldFor,
+      });
+      readTappedChat(queryClient, client, {
+        channelId: CHANNEL,
+        messageId: "m2",
+      });
+      await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+      expect(new URL(sent.mock.calls[0]![0].url).pathname).toBe(
+        `/v1/channels/${CHANNEL}/open`,
+      );
+    };
+    const answer = async () => {
+      answers.at(-1)!(Response.json({ messages: newest, actions: [reaction] }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    };
+    afterEach(() => {
+      endAccessHold(true);
+      sent.mockClear();
+      vi.unstubAllGlobals();
+    });
+
+    it("is sent, and shows nothing until the check passes", async () => {
+      await tapDuringCheck();
+      await answer();
+      expect(cached()).toBeUndefined();
+      endAccessHold(true);
+      await settle();
+      expect(cached()?.byId.m2?.actions).toHaveLength(1);
+    });
+
+    it.each(["before", "after"])(
+      "is dropped when the check refuses %s it is answered",
+      async (when) => {
+        const complete = vi.fn();
+        vi.spyOn(chatRealtime, "beginNewestRead").mockReturnValue({
+          complete,
+          fail: vi.fn(),
+        });
+        await tapDuringCheck();
+        if (when === "after") await answer();
+        endAccessHold(false);
+        if (when === "before") await answer();
+        await settle();
+        expect(cached()).toBeUndefined();
+        expect(complete).not.toHaveBeenCalled();
+        // Nor sent again another way.
+        expect(sent).toHaveBeenCalledTimes(1);
+      },
+    );
   });
 });

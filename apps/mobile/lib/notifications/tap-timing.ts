@@ -11,9 +11,9 @@ import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
 /**
  * Times a tapped chat notification until its message is drawn, one Sentry
  * span per tap (`notification-open.ts` in `@repo/observability`, #8982). The
- * push runtime starts it, the conversation the tap opened ends it, and it
- * ends as `left` when neither happens: another tap, the conversation closed,
- * the app put away.
+ * push runtime starts it as the app is handed the tap, the conversation the
+ * tap opened ends it, and it ends as `left` when neither happens: another
+ * tap, the conversation closed, the app put away.
  */
 
 /** A tap being timed. The message only tells taps apart; it is never sent. */
@@ -27,11 +27,16 @@ interface TimedTap {
 
 let timing: TimedTap | null = null;
 
-export function startTapTiming(tap: TimedTap): void {
+export function startTapTiming(messageId: string, launchedApp: boolean): void {
   // The launch read and the listener can both hand over the same tap.
-  if (timing?.messageId === tap.messageId) return;
+  if (timing?.messageId === messageId) return;
   endTapTiming("left");
-  timing = tap;
+  timing = { messageId, tappedAt: Date.now(), heldBefore: false, launchedApp };
+}
+
+/** Notes that the phone already held the message as its tap was let through. */
+export function noteTapHeldBefore(messageId: string): void {
+  if (timing?.messageId === messageId) timing.heldBefore = true;
 }
 
 /** Ends the timing under way; with `messageId`, only when it is that one's. */
@@ -74,7 +79,7 @@ export function useTapTiming(
   const { notice } = jump;
   const stopped =
     notice !== null && !notice.seeking && notice.line !== JUMP_HELD_COPY;
-  // Kept once the route has dropped it, for a conversation left while waiting.
+  // Kept once the route has dropped it: the notice comes after that.
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (named) opened.current = named;
@@ -87,10 +92,22 @@ export function useTapTiming(
       endTapTiming("unreachable", opened.current);
     }
   }, [stopped]);
+}
+
+/**
+ * Ends the timing as `left` when the screen the tap opened closes first,
+ * whether or not its conversation ever drew. Only the tap it opened for: one
+ * for the same message that replaced the screen is timed on.
+ */
+export function useTapLeft(named: string | null): void {
+  const opened = useRef<TimedTap | null>(null);
   useEffect(() => {
-    const message = opened;
+    if (named && timing?.messageId === named) opened.current = timing;
+  }, [named]);
+  useEffect(() => {
+    const tap = opened;
     return () => {
-      if (message.current) endTapTiming("left", message.current);
+      if (tap.current && tap.current === timing) endTapTiming("left");
     };
   }, []);
 }

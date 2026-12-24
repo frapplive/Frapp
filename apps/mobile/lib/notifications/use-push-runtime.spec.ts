@@ -28,6 +28,7 @@ const mockState = vi.hoisted(() => ({
   readTappedChat: vi.fn<(...args: unknown[]) => boolean>(() => false),
   startTapTiming: vi.fn(),
   endTapTiming: vi.fn(),
+  noteTapHeldBefore: vi.fn(),
   decide: vi.fn<(vars: unknown) => Promise<unknown>>(async () => ({})),
   dismissed: [] as string[],
   activeChapterId: "chap-1" as string | null,
@@ -91,6 +92,7 @@ vi.mock("@/lib/chat/tapped-chat", () => ({
 vi.mock("./tap-timing", () => ({
   startTapTiming: mockState.startTapTiming,
   endTapTiming: mockState.endTapTiming,
+  noteTapHeldBefore: mockState.noteTapHeldBefore,
 }));
 
 vi.mock("@repo/hooks", async () => ({
@@ -170,7 +172,7 @@ vi.mock("./push-registration", async (importOriginal) => {
 });
 
 const { usePushRuntime } = await import("./use-push-runtime");
-const { Alert } = await import("react-native");
+const { Alert, AppState } = await import("react-native");
 const { notifyPushPermissionGranted } = await import("./push-token-lifecycle");
 const { claimLaunchJump, resetChatLaunchForTests } =
   await import("@/lib/chat/last-channel");
@@ -488,39 +490,40 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     expect(mockState.startTapTiming).not.toHaveBeenCalled();
   });
 
-  it("times the wait from the tap, saying whether the tap started the app", () => {
-    vi.useFakeTimers({ now: 1_000 });
-    try {
-      mockState.status = "hydrating";
-      mockState.launchResponse = chatTap;
-      const { rerender } = renderHook(() => usePushRuntime());
-      vi.setSystemTime(1_400);
-      mockState.status = "authenticated";
-      rerender();
-      expect(mockState.startTapTiming.mock.calls).toEqual([
-        [
-          {
-            messageId: "m9",
-            tappedAt: 1_000,
-            heldBefore: false,
-            launchedApp: true,
-          },
-        ],
-      ]);
+  const deliver = (response: unknown) =>
+    act(() => {
+      for (const listener of mockState.responseListeners) listener(response);
+    });
 
-      mockState.readTappedChat.mockReturnValue(true);
+  it("times the wait from the tap, before the session is back, and says whether it started the app", () => {
+    mockState.status = "hydrating";
+    mockState.launchResponse = chatTap;
+    const { rerender } = renderHook(() => usePushRuntime());
+    expect(mockState.startTapTiming.mock.calls).toEqual([["m9", true]]);
+    mockState.readTappedChat.mockReturnValue(true);
+    mockState.status = "authenticated";
+    rerender();
+    expect(mockState.noteTapHeldBefore).toHaveBeenCalledWith("m9");
+
+    deliver(chatTap);
+    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", false);
+  });
+
+  it("ends the timing when the app is put away, and when another screen is tapped for", () => {
+    renderHook(() => usePushRuntime());
+    const change = (next: string) =>
       act(() => {
-        for (const listener of mockState.responseListeners) listener(chatTap);
+        for (const [, listener] of vi.mocked(AppState.addEventListener).mock
+          .calls) {
+          listener(next as never);
+        }
       });
-      expect(mockState.startTapTiming).toHaveBeenLastCalledWith({
-        messageId: "m9",
-        tappedAt: 1_400,
-        heldBefore: true,
-        launchedApp: false,
-      });
-    } finally {
-      vi.useRealTimers();
-    }
+    change("inactive");
+    expect(mockState.endTapTiming).not.toHaveBeenCalled();
+    change("background");
+    expect(mockState.endTapTiming.mock.calls).toEqual([["left"]]);
+    deliver(tap({ screen: "events", eventId: "e1" }));
+    expect(mockState.endTapTiming).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -150,8 +150,8 @@ export interface UseChatChannelResult {
   messages: ChatMessage[];
   isLoading: boolean;
   loadError: Error | null;
-  /** A read of the newest page is in flight. */
-  isReloading: boolean;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
   isCatchingUp: boolean;
   /**
@@ -1106,7 +1106,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     messages,
     isLoading: query.isPending,
     loadError: query.error ?? null,
-    isReloading: query.isFetching,
+    isReadingNewest: query.isFetching && query.failureCount === 0,
     isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,

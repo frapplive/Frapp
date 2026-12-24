@@ -2689,7 +2689,10 @@ describe("a channel a tapped notification opened (#8982)", () => {
     data: { messages: rows, actions: [] },
   });
   /** Taps, then draws the channel while the tap's read is still out. */
-  function tapThenOpen(kept: RawChatMessage[] | null) {
+  function tapThenOpen(
+    kept: RawChatMessage[] | null,
+    page: RawChatMessage[] = [],
+  ) {
     const queryClient = newQueryClient();
     if (kept) {
       queryClient.setQueryData(
@@ -2702,7 +2705,7 @@ describe("a channel a tapped notification opened (#8982)", () => {
     const GET = vi.fn((route: string) =>
       route === "/v1/channels/{id}/open"
         ? answer.promise
-        : Promise.resolve({ data: [], error: null }),
+        : Promise.resolve({ data: page, error: null }),
     );
     const client = createClient(GET);
     readTappedChat(queryClient, client as never, {
@@ -2729,7 +2732,7 @@ describe("a channel a tapped notification opened (#8982)", () => {
     "joins the tap's read, %s, and sends none of its own",
     async (_when, kept) => {
       const { result, answer, reads } = tapThenOpen(kept);
-      expect(result.current.isReloading).toBe(true);
+      expect(result.current.isReadingNewest).toBe(true);
       await act(async () => {
         answer.resolve(open([rawRow("tapped", "2026-12-24T03:00:00Z")]));
         await answer.promise;
@@ -2737,27 +2740,20 @@ describe("a channel a tapped notification opened (#8982)", () => {
       await waitFor(() =>
         expect(result.current.messages.at(-1)?.id).toBe("tapped"),
       );
-      expect(result.current.isReloading).toBe(false);
+      expect(result.current.isReadingNewest).toBe(false);
       expect(result.current.isCatchingUp).toBe(false);
       expect(reads()).toEqual(["/v1/channels/{id}/open"]);
     },
   );
 
-  it("reads for itself when the tap's read failed before it was up", async () => {
-    const queryClient = newQueryClient();
-    const GET = vi.fn(async (route: string) =>
-      route === "/v1/channels/{id}/open"
-        ? { error: { statusCode: 500, message: "no" } }
-        : { data: [rawRow("tapped", "2026-12-24T03:00:00Z")], error: null },
-    );
-    const client = createClient(GET);
-    readTappedChat(queryClient, client as never, {
-      channelId: CHANNEL,
-      messageId: "tapped",
-    });
-    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    const { result } = renderHook(() => useChatChannel(CHANNEL), {
-      wrapper: createWrapper(client, queryClient),
+  // The open reads more than the page, so it can fail where the page would not.
+  it("shows the messages when the open it joined fails, by the page's own route", async () => {
+    const { result, answer, reads } = tapThenOpen(null, [
+      rawRow("tapped", "2026-12-24T03:00:00Z"),
+    ]);
+    await act(async () => {
+      answer.resolve({ error: { statusCode: 500, message: "no" } });
+      await answer.promise;
     });
     await waitFor(() =>
       expect(result.current.messages.map((each) => each.id)).toEqual([
@@ -2765,6 +2761,10 @@ describe("a channel a tapped notification opened (#8982)", () => {
       ]),
     );
     expect(result.current.loadError).toBeNull();
+    expect(reads()).toEqual([
+      "/v1/channels/{id}/open",
+      "/v1/channels/{id}/messages",
+    ]);
   });
 });
 

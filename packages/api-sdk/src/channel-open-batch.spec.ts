@@ -356,6 +356,56 @@ describe("channel open batching (#7465)", () => {
     ]);
   });
 
+  // The chat a tapped notification opens, read before its screen is up.
+  describe("an open asked for by name (#8982)", () => {
+    const named = (api: ReturnType<typeof client>) =>
+      api.GET("/v1/channels/{id}/open", { params: { path: { id: "c-1" } } });
+    const members = (api: ReturnType<typeof client>) =>
+      api.GET("/v1/channels/{id}/members", {
+        params: { path: { id: "c-1" } },
+      });
+
+    // The tap marks its notification read as the open goes out.
+    it("goes out at once, and answers the screen's other reads while it is out and after", async () => {
+      let land!: (response: Response) => void;
+      const fetchMock = stubFetch(
+        () => new Promise<Response>((resolve) => (land = resolve)),
+      );
+      const api = client();
+      const opening = named(api);
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const receipt = api.PATCH("/v1/notifications/{id}/read", {
+        params: { path: { id: "n-1" } },
+      });
+      const during = members(api);
+      await receipt;
+      land(json(OPEN));
+
+      expect((await opening).data).toEqual(OPEN);
+      expect((await during).data).toEqual(OPEN.members);
+      const files = await api.GET("/v1/channels/{id}/messages/attachments", {
+        params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
+      });
+      expect(files.data).toEqual({ "m-2": [{ id: "f-1" }] });
+      expect(urlsOf(fetchMock)).toEqual([
+        "/v1/channels/c-1/open",
+        "/v1/notifications/n-1/read",
+      ]);
+    });
+
+    it("hands back its own failure, once, and leaves the others to their routes", async () => {
+      const fetchMock = stubFetch(() => json({ message: "no" }, 500));
+      const api = client();
+      const [opened, listed] = await Promise.all([named(api), members(api)]);
+      expect(opened.response.status).toBe(500);
+      expect(listed.data).toEqual({ route: "/v1/channels/c-1/members" });
+      expect(urlsOf(fetchMock)).toEqual([
+        "/v1/channels/c-1/open",
+        "/v1/channels/c-1/members",
+      ]);
+    });
+  });
+
   it("stops answering once the hold has passed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-09T10:00:00.000Z"));

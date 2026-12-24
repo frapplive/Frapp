@@ -3,20 +3,18 @@ import { renderHook } from "@testing-library/react";
 import * as Sentry from "@sentry/react-native";
 import { JUMP_HELD_COPY, UNREACHABLE_COPY } from "@repo/chat-core/jump";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { endTapTiming, startTapTiming, useTapTiming } from "./tap-timing";
+import {
+  endTapTiming,
+  noteTapHeldBefore,
+  startTapTiming,
+  useTapLeft,
+  useTapTiming,
+} from "./tap-timing";
 
 const T0 = Date.UTC(2026, 11, 24, 3, 0);
 const spans = vi.mocked(Sentry.startInactiveSpan);
 const sent = () =>
   spans.mock.calls.map(([span]) => span.attributes as Record<string, unknown>);
-
-const tap = (messageId: string, over = {}) => ({
-  messageId,
-  tappedAt: Date.now(),
-  heldBefore: false,
-  launchedApp: true,
-  ...over,
-});
 
 type Jump = Parameters<typeof useTapTiming>[1];
 const waiting: Jump = { landing: null, notice: null };
@@ -28,11 +26,13 @@ const says = (line: string, seeking = false): Jump => ({
   landing: null,
   notice: { line, seeking },
 });
-/** The conversation the tap opened, at `m1`. */
+/** The screen the tap opened, at `m1`, with its conversation drawn. */
 const conversation = (jump: Jump) =>
   renderHook(
-    (props: { named: string | null; jump: Jump }) =>
-      useTapTiming(props.named, props.jump),
+    (props: { named: string | null; jump: Jump }) => {
+      useTapLeft(props.named);
+      useTapTiming(props.named, props.jump);
+    },
     { initialProps: { named: "m1" as string | null, jump } },
   );
 
@@ -50,7 +50,7 @@ describe("a tapped notification's timing", () => {
   it("runs from the tap until the conversation has gone to its message, once", () => {
     const end = vi.fn();
     spans.mockReturnValueOnce({ end } as never);
-    startTapTiming(tap("m1"));
+    startTapTiming("m1", true);
     const { rerender } = conversation(waiting);
     expect(sent()).toEqual([]);
 
@@ -76,7 +76,7 @@ describe("a tapped notification's timing", () => {
   });
 
   it("says when the message couldn't be reached, but not while it waits on the block list", () => {
-    startTapTiming(tap("m1"));
+    startTapTiming("m1", true);
     const { rerender } = conversation(waiting);
     rerender({ named: "m1", jump: says("Finding", true) });
     // The route has dropped the message by now.
@@ -88,21 +88,46 @@ describe("a tapped notification's timing", () => {
     ]);
   });
 
-  it("ends as left when the conversation closes first, or the app is put away", () => {
-    startTapTiming(tap("m1"));
+  it("ends as left when the screen closes first, its conversation drawn or not", () => {
+    startTapTiming("m1", true);
     conversation(waiting).unmount();
-    startTapTiming(tap("m2"));
-    endTapTiming("left");
+    startTapTiming("m2", true);
+    renderHook(() => useTapLeft("m2")).unmount();
     expect(sent().map((each) => each["notification_open.outcome"])).toEqual([
       "left",
       "left",
     ]);
   });
 
+  it("times a second tap for the same message on, when it replaces the screen the first opened", () => {
+    startTapTiming("m1", true);
+    const first = conversation(landedOn("m1"));
+    startTapTiming("m1", false);
+    first.unmount();
+    expect(sent()).toHaveLength(1);
+    conversation(landedOn("m1"));
+    expect(sent().map((each) => each["notification_open.outcome"])).toEqual([
+      "shown",
+      "shown",
+    ]);
+  });
+
+  it("says the phone held the message already, for that tap alone", () => {
+    startTapTiming("m1", true);
+    noteTapHeldBefore("m2");
+    endTapTiming("shown", "m1");
+    startTapTiming("m1", true);
+    noteTapHeldBefore("m1");
+    endTapTiming("shown", "m1");
+    expect(sent().map((each) => each["notification_open.held_before"])).toEqual(
+      [false, true],
+    );
+  });
+
   it("leaves a newer tap's timing alone when the conversation it replaced closes", () => {
-    startTapTiming(tap("m1"));
+    startTapTiming("m1", true);
     const first = conversation(waiting);
-    startTapTiming(tap("m2"));
+    startTapTiming("m2", true);
     first.unmount();
     expect(sent()).toHaveLength(1);
     endTapTiming("shown", "m2");
@@ -113,9 +138,9 @@ describe("a tapped notification's timing", () => {
   });
 
   it("keeps the first start when the same tap is handed over twice", () => {
-    startTapTiming(tap("m1"));
+    startTapTiming("m1", true);
     vi.advanceTimersByTime(300);
-    startTapTiming(tap("m1", { launchedApp: false }));
+    startTapTiming("m1", false);
     endTapTiming("shown", "m1");
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({

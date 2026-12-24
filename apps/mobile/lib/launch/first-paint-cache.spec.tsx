@@ -719,4 +719,44 @@ describe("useFirstPaintCacheRuntime", () => {
     const kept = await readFirstPaint("auth-1", "chapter-1");
     expect(kept.tails).toEqual([]);
   });
+
+  // The tap's read is refused before its screen is up, over rows a write left
+  // in memory after an earlier visit (#8982).
+  it("doesn't write that timeline back when its screen opens on the refusal", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    mount(client);
+    await act(settled);
+
+    const queryKey = chatMessagesKey("gone");
+    await act(async () => {
+      await client.prefetchQuery({
+        queryKey,
+        queryFn: async () => mergeServerRows(emptyCache(), [row("g1", "gone")]),
+      });
+      await client.prefetchQuery({
+        queryKey,
+        queryFn: async () => {
+          throw Object.assign(new Error("gone"), { statusCode: 403 });
+        },
+      });
+      await settled();
+    });
+    const observer = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+      retryOnMount: false,
+      enabled: false,
+    });
+    let stop = () => {};
+    await act(async () => {
+      stop = observer.subscribe(() => undefined);
+      await settled();
+    });
+    await writesSettle();
+    expect((await readFirstPaint("auth-1", "chapter-1")).tails).toEqual([]);
+    stop();
+  });
 });

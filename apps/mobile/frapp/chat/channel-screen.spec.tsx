@@ -970,6 +970,7 @@ describe("a channel on the phone", () => {
       typingUsers: [],
       reload: vi.fn(),
       isReloading: false,
+      isReadingNewest: false,
       hasOlder: false,
       isLoadingOlder: false,
       olderError: false,
@@ -4358,20 +4359,32 @@ describe("a channel on the phone", () => {
       expect(state.chat.loadOlder).not.toHaveBeenCalled();
     });
 
-    it("ends a tapped notification's timing as it goes to its message (#8982)", async () => {
+    it("ends a tapped notification's timing at its message, a channel that is gone, or the way out (#8982)", async () => {
       const spans = vi.mocked(Sentry.startInactiveSpan);
       spans.mockClear();
-      startTapTiming({
-        messageId: "m2",
-        tappedAt: Date.now(),
-        heldBefore: true,
-        launchedApp: false,
-      });
+      const outcomes = () =>
+        spans.mock.calls.map(
+          ([span]) => span.attributes?.["notification_open.outcome"],
+        );
+      startTapTiming("m2", false);
       await draw({ messageId: "m2", onMessageSettled: vi.fn() });
-      expect(spans).toHaveBeenCalledTimes(1);
-      expect(spans.mock.calls[0]?.[0].attributes).toMatchObject({
-        "notification_open.outcome": "shown",
-      });
+      expect(outcomes()).toEqual(["shown"]);
+      act(() => tree!.unmount());
+
+      // A channel the member can't open never draws a conversation to end it.
+      startTapTiming("m3", false);
+      await draw({ channelId: "not-theirs", messageId: "m3" });
+      expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
+      expect(outcomes()).toEqual(["shown", "unreachable"]);
+      act(() => tree!.unmount());
+
+      startTapTiming("elsewhere", false);
+      (state.chat as { loadNewer: () => Promise<number> }).loadNewer = vi.fn(
+        () => new Promise<number>(() => undefined),
+      );
+      await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
+      act(() => tree!.unmount());
+      expect(outcomes()).toEqual(["shown", "unreachable", "left"]);
     });
 
     it("says it is looking while it reads for a message that isn't loaded", async () => {

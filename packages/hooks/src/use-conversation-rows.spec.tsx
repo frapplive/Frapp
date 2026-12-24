@@ -36,7 +36,7 @@ const open = (over: Partial<ConversationWindow>, drawn: BlockedThread) =>
       {
         messages: [A, B],
         isLoading: false,
-        isReloading: false,
+        isReadingNewest: false,
         isCatchingUp: false,
         loadError: null,
         hasOlder: true,
@@ -98,8 +98,8 @@ describe("useConversationRows", () => {
   });
 
   it("tells a jump when the newest page is on its way, and lets it land meanwhile", () => {
-    const { jump } = open({ isReloading: true }, thread([A, B]));
-    expect(jump.isReloading).toBe(true);
+    const { jump } = open({ isReadingNewest: true }, thread([A, B]));
+    expect(jump.isReadingNewest).toBe(true);
     expect(jump.ready).toBe(true);
   });
 

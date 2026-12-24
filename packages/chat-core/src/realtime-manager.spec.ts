@@ -3933,6 +3933,50 @@ describe("ChatRealtimeManager — channel open coordination, clean-exit witness,
     expect(kv.get("chat:lastSeen:c1")).toBe("m5");
   });
 
+  // A tapped notification for the thread already open: its read starts while
+  // the thread is live, and the tap then replaces the screen (#8982).
+  test.each([
+    ["brings what was sent between the two joins", true, 1],
+    ["reads nothing more when nothing was", false, 0],
+  ])(
+    "a read begun on a live thread that is left and joined again %s",
+    async (_what, sent, backfills) => {
+      inbox().trigger("SUBSCRIBED");
+      queryClient.setQueryData(
+        chatMessagesKey("c1"),
+        mergeServerRows(emptyCache(), newestFirst(1, 3)),
+      );
+      const opening = chatRealtime.beginNewestRead("c1");
+      chatRealtime.subscribe("c1");
+      opening.complete("m3");
+      channel().trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      fetchMessages.mockClear();
+
+      const tapped = chatRealtime.beginNewestRead("c1");
+      chatRealtime.unsubscribe("c1");
+      chatRealtime.subscribe("c1");
+      await vi.advanceTimersByTimeAsync(0);
+      if (sent) signalMessage(inbox(), "INSERT", msg(5));
+      channel().trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMessages).not.toHaveBeenCalled();
+
+      queryClient.setQueryData(
+        chatMessagesKey("c1"),
+        mergeServerRows(cache()!, [msg(4)]),
+      );
+      fetchMessages.mockResolvedValueOnce([msg(5)]);
+      tapped.complete("m4");
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(fetchMessages).toHaveBeenCalledTimes(backfills);
+      expect(cachedIds()).toEqual(
+        ["m1", "m2", "m3", "m4"].concat(sent ? ["m5"] : []),
+      );
+    },
+  );
+
   test("quiet warm switch skips backfill (0 requests) when clean-exit witness matches", async () => {
     inbox().trigger("SUBSCRIBED");
 

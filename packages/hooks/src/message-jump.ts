@@ -79,10 +79,11 @@ export function useMessageJump(input: {
   drawnIds: ReadonlySet<string>;
   isLoading: boolean;
   /**
-   * The newest page is being read. A target that isn't loaded may be on it,
-   * so the read for what is newer waits for it rather than go out beside it.
+   * The newest page is being read, on its first try. A target that isn't
+   * loaded may be on it, so the read for what is newer waits for it rather
+   * than go out beside it, though not through that read's retries.
    */
-  isReloading: boolean;
+  isReadingNewest: boolean;
   loadError: boolean;
   hasOlder: boolean;
   isLoadingOlder: boolean;
@@ -144,7 +145,7 @@ export function useMessageJump(input: {
   const id = jump?.id ?? null;
   const pages = jump?.seek.pages ?? 0;
   const caughtUp = jump?.seek.caughtUp ?? false;
-  const { isLoadingOlder, isReloading } = input;
+  const { isLoadingOlder, isReadingNewest } = input;
 
   // One read at a time per jump: the forward read, then one older page
   // after another. `pages` and `caughtUp` are what a read hands back, so
@@ -157,7 +158,7 @@ export function useMessageJump(input: {
     if (key === null || (kind !== "forward" && kind !== "older")) return;
     if (reads.current.key !== key) reads.current = { key, reading: false };
     const mine = reads.current;
-    if (mine.reading || (kind === "older" ? isLoadingOlder : isReloading))
+    if (mine.reading || (kind === "older" ? isLoadingOlder : isReadingNewest))
       return;
     mine.reading = true;
     const settle = (result: unknown) => {
@@ -187,7 +188,7 @@ export function useMessageJump(input: {
     pages,
     caughtUp,
     isLoadingOlder,
-    isReloading,
+    isReadingNewest,
     loadNewer,
     loadOlder,
   ]);
