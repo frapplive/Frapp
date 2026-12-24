@@ -44,7 +44,8 @@ vi.mock("../use-start-session", () => ({
   useStartSession: () => state.session,
 }));
 // The drawing says nothing; what it was asked to show is kept.
-vi.mock("../../house/house", () => ({
+vi.mock("../../house/house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useHouse: (view: unknown) => {
     state.house = view;
     return { arrived: true, hurry: () => undefined };

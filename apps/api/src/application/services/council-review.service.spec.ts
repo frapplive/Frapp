@@ -107,7 +107,7 @@ describe('CouncilReviewService', () => {
       started_title: null,
       ...review,
     });
-    affiliations.findLiveLinksForCouncil.mockResolvedValue(links as never);
+    affiliations.findLiveLinksForCouncil.mockResolvedValue(links);
     await expect(service.wasStarted(COUNCIL)).resolves.toBe(started);
   });
 

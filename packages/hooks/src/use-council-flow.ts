@@ -485,12 +485,15 @@ export function useCouncilFlow({
 
   // The channel list is keyed without the space it is of, and an app drops
   // what it holds of the last space a moment after the switch: reading the
-  // list waits for both.
+  // list waits for that.
   const inside = made !== null && activeChapterId === made.id;
   useEffect(() => {
     if (!inside) return;
-    queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
-    setOpen(true);
+    const timer = setTimeout(() => {
+      queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
+      setOpen(true);
+    });
+    return () => clearTimeout(timer);
   }, [inside, queryClient]);
   const who = made?.who ?? named.shown;
   const channels = useChannels({ enabled: open });

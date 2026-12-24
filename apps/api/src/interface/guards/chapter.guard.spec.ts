@@ -42,6 +42,7 @@ describe('ChapterGuard', () => {
     chapterId: undefined as unknown,
     subscriptionStatus: undefined as unknown,
     enabledModules: undefined as unknown,
+    tenantKind: undefined as unknown,
     ...overrides,
   });
 

@@ -114,6 +114,8 @@ const codeFrom = (refused: Promise<unknown>) =>
   );
 
 describe('JoinRequestService (#8757)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   describe('asking', () => {
     it("tells everyone who can invite, and emails whoever started it, at the Invited list's address", async () => {
       const { service, email, notifications, analytics } = setup();
