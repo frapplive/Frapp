@@ -99,6 +99,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A right-click menu now opens inside the screen in a narrow window.",
       "A role's page has its own link, and a reload stays on it.",
       "A reply you're writing in chat closes when the message it answers is deleted.",
+      "Sending a chat message takes you to it, even when you had scrolled up.",
     ],
     phone: [
       "A chat opened from a notification shows its message sooner.",
@@ -108,6 +109,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "On Android, photos you pick for a chat message arrive more reliably.",
       "Opening a chat photo while you type puts the keyboard away.",
       "A chat you open from a notification no longer opens under a sheet or photo you left up.",
+      "A push about billing, hours to approve, your suggestion or a vote on bids opens it when you tap it.",
     ],
   },
   {
