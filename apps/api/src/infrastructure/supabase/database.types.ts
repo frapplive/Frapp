@@ -88,7 +88,7 @@ import type {
   ContactEmails,
   CorpusCandidate,
   CorpusSource,
-  CouncilChapter,
+  CouncilChapterRow,
   CouncilCheckInResult,
   CouncilEvent,
   CouncilEventChapterRow,
@@ -357,7 +357,7 @@ export interface Database {
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
       contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
-      council_chapters: TableDefinition<CouncilChapter>;
+      council_chapters: TableDefinition<CouncilChapterRow>;
       council_event_chapters: TableDefinition<CouncilEventChapterRow>;
       council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
       council_event_going: TableDefinition<CouncilEventGoing>;
@@ -877,6 +877,11 @@ export interface Database {
       claim_corpus_sources: {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
+      };
+      /** `20261224031245` (#8916). Link notices that are due, each claimed for one try. */
+      claim_council_link_notices: {
+        Args: { p_limit: number; p_link_id?: string };
+        Returns: CouncilChapterRow[];
       };
       /**
        * `20261222210842` (#8756). Council review emails that are due, each
@@ -2277,8 +2282,8 @@ export interface Database {
         Returns: string[];
       };
       /**
-       * `20261216054843` (#7767). The schools whose verified domain covers
-       * an address (`school_accepts_email_domain`); suspended schools
+       * `20261224030340` (#8915). The schools an address proves: its closest
+       * verified domain, several when they share it; suspended schools
        * included. Service role only.
        */
       school_ids_for_email: {

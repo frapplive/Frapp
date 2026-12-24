@@ -17,6 +17,7 @@ import { AI_SUGGESTIONS_NOTIFICATION_SCREEN } from "./use-ai-suggestions";
 import type { ProfileDoor } from "./profile-records";
 import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import {
+  COUNCIL_NOTICE_SCREENS,
   raised,
   roleColor,
   SYSTEM_SENDER_ID,
@@ -50,6 +51,7 @@ export type NotificationKind =
   | "bid-vote"
   | "recruitment"
   | "suggestions"
+  | "council"
   | "other";
 
 /** A kind drawn as a tile: no person is behind the notice. */
@@ -76,6 +78,7 @@ export const NOTIFICATION_TILE_HUE: Record<NotificationTileKind, RoleColorHex> =
     "bid-vote": roleColor("periwinkle"),
     recruitment: roleColor("orange"),
     suggestions: roleColor("sand"),
+    council: roleColor("periwinkle"),
     other: roleColor("slate"),
   };
 
@@ -99,6 +102,7 @@ export const NOTIFICATION_TILE_GLYPH = {
   // Frapp answered or built a suggestion (#8869): Frapp's own mark, in gold,
   // not a symbol.
   suggestions: "frapp",
+  council: "council",
   other: "activity",
 } as const satisfies Record<NotificationTileKind, string>;
 
@@ -194,6 +198,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   "bid-vote": "Bid vote",
   recruitment: "Recruitment",
   suggestions: "Suggestion",
+  council: "Council",
   other: "Notice",
 };
 
@@ -258,6 +263,9 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   rush: "recruitment",
   // Frapp answered or built a suggestion (#8869).
   suggestions: "suggestions",
+  // A chapter joining a council, on either side (#8916).
+  [COUNCIL_NOTICE_SCREENS.chapter]: "council",
+  [COUNCIL_NOTICE_SCREENS.council]: "council",
 };
 
 const CHAT_KINDS = new Set(["dm", "group", "announcement", "channel"]);
@@ -684,6 +692,7 @@ export const NOTIFICATION_PLACE: Record<
   reports: null,
   import: null,
   suggestions: null,
+  council: null,
   other: null,
 };
 
@@ -781,6 +790,9 @@ export type NotificationDestination =
     }
   /** Chapter › Chat's report queue in Settings (3F10, #7452). */
   | { to: "reports" }
+  /** School and council in Settings, or the council's Chapters (#8916). */
+  | { to: "school-and-council" }
+  | { to: "council-chapters" }
   /** The suggestions board, on the one Frapp answered or built (#8869). */
   | { to: "suggestion"; suggestionId: string }
   | { to: "event"; eventId: string }
@@ -837,6 +849,13 @@ export function notificationDestination(
   const item = notificationItemTarget(row);
   if (item?.kind === "suggestion") {
     return { to: "suggestion", suggestionId: item.suggestionId };
+  }
+  const screen = targetScreen(row);
+  if (screen === COUNCIL_NOTICE_SCREENS.chapter) {
+    return { to: "school-and-council" };
+  }
+  if (screen === COUNCIL_NOTICE_SCREENS.council) {
+    return { to: "council-chapters" };
   }
   if (!target || !inShell) return null;
 

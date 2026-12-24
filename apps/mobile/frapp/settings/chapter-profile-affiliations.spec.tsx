@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -5,10 +6,13 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   chatOnly: false,
   data: null as Record<string, unknown> | null,
+  seen: vi.fn(),
   link: vi.fn(),
   decideSchool: vi.fn(),
   request: vi.fn(),
   decideCouncil: vi.fn(),
+  mine: [] as Array<{ school: { id: string } }>,
+  patch: vi.fn(),
   schools: [] as Array<Record<string, unknown>>,
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -45,6 +49,7 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useMarkNotificationScreensSeen: state.seen,
   useDebouncedValue: (value: unknown) => value,
   useSchoolSearch: (query: string) => ({
     data: query.length >= 2 ? state.schools : undefined,
@@ -53,9 +58,28 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
+import { COUNCIL_ASK_WORDS, SCHOOL_STEP_COPY } from "@repo/validation";
 import { SchoolAndCouncil } from "@/frapp/settings/chapter-profile-affiliations";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+
+/** The officer's own schools, and an invite's answer, through the client. */
+function Providers({ children }: { children: React.ReactNode }) {
+  const [queries] = useState(() => new QueryClient());
+  const client = {
+    GET: async (path: string) => ({
+      data: path === "/v1/schools/mine" ? state.mine : undefined,
+    }),
+    PATCH: state.patch,
+  };
+  return (
+    <FrappClientProvider client={client as never} chapterId="chapter-1">
+      <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+    </FrappClientProvider>
+  );
+}
 
 const READER = ["members:view", "chapter-config:view"];
 const OFFICER = [...READER, "chapter-config:manage"];
@@ -86,6 +110,8 @@ describe("the phone's School and council", () => {
             name: "Interfraternity Council",
             council_type: "ifc",
             verified: true,
+            school_id: "s-1",
+            recruits: true,
           },
           offered: false,
           link: null,
@@ -96,6 +122,8 @@ describe("the phone's School and council", () => {
             name: "Panhellenic",
             council_type: "ifc",
             verified: true,
+            school_id: "s-1",
+            recruits: true,
           },
           offered: true,
           link: { id: "l-2", status: "accepted", proposed_by_side: "council" },
@@ -103,6 +131,8 @@ describe("the phone's School and council", () => {
       ],
     };
     state.schools = [];
+    state.mine = [{ school: { id: "s-1" } }];
+    state.patch.mockResolvedValue({ data: {} });
     for (const fn of [
       state.link,
       state.decideSchool,
@@ -119,9 +149,11 @@ describe("the phone's School and council", () => {
   const draw = async () => {
     await act(async () => {
       tree = create(
-        <FrappUi>
-          <SchoolAndCouncil />
-        </FrappUi>,
+        <Providers>
+          <FrappUi>
+            <SchoolAndCouncil />
+          </FrappUi>
+        </Providers>,
       );
     });
     return tree!;
@@ -157,10 +189,48 @@ describe("the phone's School and council", () => {
     expect(has("Leave council: Panhellenic")).toBe(false);
   });
 
-  it("asks to join a council", async () => {
+  it("reads the notices about its councils while it is open (#8916)", async () => {
+    await draw();
+    expect(state.seen).toHaveBeenCalledWith(["council_link"], {
+      enabled: true,
+    });
+  });
+
+  it("asks to join a council, once it says what the council will see", async () => {
     await draw();
     await press("Ask to join: Interfraternity Council");
+    expect(state.request).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain("Ask to join Interfraternity Council?");
+    expect(screenText(tree!)).toContain(COUNCIL_ASK_WORDS.sees(true));
+    await press("Ask to join");
     expect(state.request).toHaveBeenCalledWith("c-1");
+  });
+
+  it("takes an officer's school email first when none is confirmed (#8916)", async () => {
+    state.mine = [];
+    await draw();
+    await press("Ask to join: Interfraternity Council");
+    expect(has(SCHOOL_STEP_COPY.sendCode)).toBe(true);
+    expect(state.request).not.toHaveBeenCalled();
+  });
+
+  it("answers a council's invitation in the question Needs you opens", async () => {
+    const councils = state.data!.councils as Array<Record<string, unknown>>;
+    councils[1]!.link = {
+      id: "l-2",
+      status: "proposed",
+      proposed_by_side: "council",
+      asked_by: null,
+      created_at: "2026-12-23T12:00:00",
+    };
+    await draw();
+    await press("Answer: Panhellenic");
+    expect(screenText(tree!)).toContain("Join Panhellenic?");
+    await press("Join");
+    expect(state.patch).toHaveBeenCalledWith(
+      "/v1/chapter/affiliations/councils/{linkId}",
+      { params: { path: { linkId: "l-2" } }, body: { status: "accepted" } },
+    );
   });
 
   it("still leaves a council while the chapter is chat only, and asks none (#8877)", async () => {

@@ -1,4 +1,5 @@
 import type { CouncilReviewFacts } from '#domain/entities/council-review.entity';
+import { councilAskEmail } from './council-ask.email';
 import {
   councilDecisionEmail,
   councilWaitingEmail,
@@ -36,6 +37,7 @@ const councilReview: CouncilReviewFacts = {
   started_at: '2026-12-22T18:40:00Z',
   started_by_name: 'Jordan Reyes',
   started_by_email: 'jreyes@northfield.edu',
+  adds_domain: null,
   started_title: 'President',
   reference: '@northfieldifc',
   proof: null,
@@ -52,6 +54,18 @@ const decision = {
   schoolName: 'Northfield University',
   invitesSent: 21,
   councilUrl: 'https://app.frapp.live',
+};
+
+const councilAsk = {
+  to,
+  askedBy: 'council' as const,
+  councilName: 'Interfraternity Council',
+  chapterName: 'Beta Theta Omega',
+  asker: { name: 'Jordan Reyes', title: null, school_email: null },
+  day: 'December 23',
+  recruits: true,
+  reminder: false,
+  answerUrl: 'https://app.frapp.live',
 };
 
 const emails = [
@@ -146,6 +160,7 @@ const emails = [
     null,
   ],
   ['council approved', councilDecisionEmail(decision), null],
+  ['council invite', councilAskEmail(councilAsk), null],
   ['council school share', councilSchoolShareEmail(schoolShare), null],
 ] as const;
 
@@ -279,6 +294,44 @@ describe('the onboarding emails in the new look (#6566)', () => {
     ).toMatch(/^You're on the chapter's list\n/);
   });
 
+  it('tells an officer who invited the chapter, and what joining shows (#8916)', () => {
+    const { subject, text } = renderEmail(councilAskEmail(councilAsk));
+    expect(subject).toBe('Interfraternity Council invited Beta Theta Omega');
+    expect(text).toContain(
+      'Jordan Reyes invited Beta Theta Omega on December 23.',
+    );
+    expect(text).toContain('Answer: https://app.frapp.live');
+  });
+
+  it('tells a council who asked, from which school email', () => {
+    const { subject, text } = renderEmail(
+      councilAskEmail({
+        ...councilAsk,
+        askedBy: 'chapter',
+        asker: {
+          name: 'Morgan Ellis',
+          title: 'President',
+          school_email: 'morgan@northfield.edu',
+        },
+      }),
+    );
+    expect(subject).toBe(
+      'Beta Theta Omega asks to join Interfraternity Council',
+    );
+    expect(text).toContain(
+      'Morgan Ellis, President asked on December 23 from morgan@northfield.edu.',
+    );
+  });
+
+  it('says in the subject that a reminder still waits', () => {
+    const { subject } = renderEmail(
+      councilAskEmail({ ...councilAsk, reminder: true }),
+    );
+    expect(subject).toBe(
+      'Interfraternity Council is waiting on Beta Theta Omega',
+    );
+  });
+
   it('tells the team what there is to check a council by (#8756)', () => {
     const { subject, text } = renderEmail(
       councilWaitingEmail({ review: councilReview, reviewUrl }),
@@ -295,6 +348,16 @@ describe('the onboarding emails in the new look (#6566)', () => {
       ].join('\n'),
     );
     expect(text).toContain(`Review: ${reviewUrl}`);
+  });
+
+  it('says which address approving adds, for a school with none (#8915)', () => {
+    const { text } = renderEmail(
+      councilWaitingEmail({
+        review: { ...councilReview, adds_domain: 'northfield.edu' },
+        reviewUrl,
+      }),
+    );
+    expect(text).toContain('Approving adds: northfield.edu');
   });
 
   it('leads with what a council sent after Ask for more', () => {

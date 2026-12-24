@@ -12,10 +12,11 @@
  * billing from Roles, so
  * mapping `/settings` would mark a lapse alert read on a visit to Roles. A
  * billing row is read when it is opened. The report queue lives
- * inside Chapter settings too (#3837), so it marks its own rows read while it
- * is open (`ReadNotices` in `settings/chapter-chat-page.tsx`).
+ * inside Chapter settings too (#3837), as does School and council (#8916), so
+ * each marks its own rows read while it is open (`read-notices.tsx`).
  */
 import {
+  COUNCIL_NOTICE_SCREENS,
   MINUTES_LINK_PATH_PREFIX,
   SUGGESTIONS_PATH,
   WEB_ADDRESS_PARAMS,
@@ -39,6 +40,8 @@ const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
   [PLACE_PATHS.recruitment, ["rush"]],
   // What Frapp answered or built (#8869), on the board it is on.
   [SUGGESTIONS_PATH, ["suggestions"]],
+  // The chapters asking to join, or answering the council (#8916).
+  [PAGE_PATHS.chapters, [COUNCIL_NOTICE_SCREENS.council]],
 ];
 
 /** A vote on bids stands in Recruitment's place, so it reads its own alone. */

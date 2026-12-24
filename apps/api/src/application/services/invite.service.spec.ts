@@ -236,6 +236,7 @@ describe('InviteService', () => {
       sendInterestFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilAskEmail: jest.fn().mockResolvedValue(true),
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
       sendBillingReminderEmail: jest.fn(),
     };

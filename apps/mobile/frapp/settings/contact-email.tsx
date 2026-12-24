@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 import { ACCOUNT_PAGE_WORDS as WORDS } from "@repo/hooks/settings-user-pages";
 import {
   useContactEmailForm,
@@ -9,19 +9,11 @@ import {
   type ContactEmailRow,
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  CONTACT_EMAIL_CODE_LENGTH,
-  schoolCodeSentLine,
-  schoolResendWaitLine,
-} from "@repo/validation";
-import { color, space, text } from "../theme";
-import { Button } from "../ui/button";
-import { CodeBoxes } from "../ui/code-boxes";
-import { Field, TextField } from "../ui/field";
+import { color } from "../theme";
+import { EmailCodeSheet } from "../ui/email-code-sheet";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
@@ -184,83 +176,17 @@ export function ContactEmailsGroup() {
         }}
         onConfirm={() => picked && removeIt(picked.email)}
       />
-      <Sheet
+      <EmailCodeSheet
         open={open}
         onClose={() => setOpen(false)}
         title={WORDS.contactEmailAdd}
-        changed={form.changed}
-        onStepBack={form.sentTo === null ? undefined : form.useAnother}
-        commit={{
-          label: form.main.label,
-          track: "contact-email: main",
-          unmet: form.main.unmet,
-          pending: form.pending,
-          onPress: form.main.press,
+        field={{
+          label: WORDS.contactEmailField,
+          placeholder: WORDS.contactEmailPlaceholder,
         }}
-      >
-        {form.sentTo === null ? (
-          <View style={styles.address}>
-            <Field label={WORDS.contactEmailField} error={form.error}>
-              <TextField
-                autoFocus
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                returnKeyType="send"
-                placeholder={WORDS.contactEmailPlaceholder}
-                value={form.email}
-                onChangeText={form.setEmail}
-                onSubmitEditing={form.main.press}
-              />
-            </Field>
-            {form.wait > 0 ? (
-              <Text style={styles.line}>{schoolResendWaitLine(form.wait)}</Text>
-            ) : null}
-          </View>
-        ) : (
-          <View style={styles.code}>
-            <Text style={styles.line}>{schoolCodeSentLine(form.sentTo)}</Text>
-            <View style={styles.boxes}>
-              <CodeBoxes
-                value={form.code}
-                length={CONTACT_EMAIL_CODE_LENGTH}
-                label={WORDS.contactEmailCode}
-                autoFocus
-                invalid={form.error !== null}
-                checking={form.checking}
-                onChange={form.setCode}
-                onComplete={form.check}
-              />
-            </View>
-            {form.error ? (
-              <Text accessibilityLiveRegion="polite" style={styles.error}>
-                {form.error}
-              </Text>
-            ) : null}
-            {form.wait > 0 ? (
-              <Text style={styles.line}>{schoolResendWaitLine(form.wait)}</Text>
-            ) : (
-              <Button
-                variant="plain"
-                size="small"
-                label={WORDS.contactEmailResend}
-                pending={form.pending}
-                onPress={form.resend}
-              />
-            )}
-          </View>
-        )}
-      </Sheet>
+        form={form}
+        track="contact-email"
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  address: { gap: space[3] },
-  code: { alignItems: "center", gap: space[3] },
-  boxes: { alignSelf: "stretch" },
-  line: { ...text("meta"), color: color.textMuted, textAlign: "center" },
-  error: { ...text("meta"), color: color.bad, textAlign: "center" },
-});

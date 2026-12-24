@@ -47,6 +47,7 @@ const NOTICE_SYMBOLS: Record<
   announcement: "announcement",
   notifications: "notifications",
   recruitment: "recruitment",
+  council: "council",
   vote: "vote",
 };
 

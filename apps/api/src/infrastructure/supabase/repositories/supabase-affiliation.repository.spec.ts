@@ -213,3 +213,65 @@ describe("SupabaseAffiliationRepository — a school's chapters", () => {
     expect(harness.ops).toHaveLength(0);
   });
 });
+
+describe('SupabaseAffiliationRepository — what waits on a tenant (#8916)', () => {
+  const ask = (over: Record<string, unknown>) => ({
+    id: 'ask',
+    council_id: COUNCIL,
+    chapter_id: CHAPTER_A,
+    status: 'proposed',
+    proposed_by_side: 'council',
+    notice_due_at: '2026-12-23T00:00:00Z',
+    notice_sent: 1,
+    notice_attempts: 1,
+    notice_in_app: false,
+    ...over,
+  });
+
+  it('settles and marks only the notice it claimed', async () => {
+    const claimed = { id: 'ask', status: 'proposed', notice_sent: 1 } as const;
+    // Another chapter's, exactly as due: neither write may touch it.
+    const twin = (over: Record<string, unknown>) =>
+      ask({ ...over, id: 'other', chapter_id: CHAPTER_B });
+    for (const moved of [{ status: 'accepted' }, { notice_sent: 2 }]) {
+      const harness = createTenantHarness({
+        tables: { council_chapters: [ask(moved), twin(moved)] },
+      });
+      const repo = new SupabaseAffiliationRepository(harness.client);
+      await repo.markNoticeInApp(claimed);
+      await repo.settleNotice(claimed, null);
+      expect(harness.rows('council_chapters')).toEqual([
+        ask(moved),
+        twin(moved),
+      ]);
+    }
+    const harness = createTenantHarness({
+      tables: { council_chapters: [ask({}), twin({})] },
+    });
+    const repo = new SupabaseAffiliationRepository(harness.client);
+    await repo.markNoticeInApp(claimed);
+    expect(harness.rows('council_chapters')).toEqual([
+      ask({ notice_in_app: true }),
+      twin({}),
+    ]);
+    await repo.settleNotice(claimed, null);
+    expect(harness.rows('council_chapters')).toEqual([
+      ask({ notice_due_at: null, notice_sent: 2, notice_attempts: 0 }),
+      twin({}),
+    ]);
+  });
+
+  it('claims notices through the function, one link or a batch', async () => {
+    const harness = createTenantHarness({ tables: {} });
+    const repo = new SupabaseAffiliationRepository(harness.client);
+    await repo.claimNotices(20);
+    await repo.claimNotices(1, 'cl-1');
+    expect(harness.rpcCalls).toEqual([
+      { fn: 'claim_council_link_notices', args: { p_limit: 20 } },
+      {
+        fn: 'claim_council_link_notices',
+        args: { p_limit: 1, p_link_id: 'cl-1' },
+      },
+    ]);
+  });
+});

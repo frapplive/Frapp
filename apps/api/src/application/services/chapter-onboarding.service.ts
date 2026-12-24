@@ -20,7 +20,7 @@ import {
 import { CHAPTER_SEED, ChapterService } from './chapter.service';
 import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
-import { SchoolService } from './school.service';
+import { SchoolService } from './affiliation/school.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';

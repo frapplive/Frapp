@@ -24,12 +24,16 @@ export interface School {
 
 export type SchoolEmailDomainStatus = 'proposed' | 'verified' | 'rejected';
 
-/** A row of `school_email_domains`. A verified domain belongs to one school. */
+/**
+ * A row of `school_email_domains`. A verified domain belongs to one school,
+ * unless the list in the repo gives it to several (`shared`, #8915).
+ */
 export interface SchoolEmailDomain {
   id: string;
   school_id: string;
   domain: string;
   include_subdomains: boolean;
+  shared: boolean;
   status: SchoolEmailDomainStatus;
   verified_via: 'edu_match' | 'staff' | null;
   verified_by: string | null;
@@ -120,7 +124,7 @@ export interface SchoolSearchRow {
   name: string;
   short_name: string;
   slug: string | null;
-  /** Verified, with at least one verified domain: a student can verify today. */
+  /** Has a verified domain. Any other school takes any `.edu` (#8915). */
   verifiable: boolean;
   email_domains: string[];
 }

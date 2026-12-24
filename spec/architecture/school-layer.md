@@ -2,7 +2,7 @@
 
 **Status: Partly built; the rest proposed, pending Paul.** § 2.1 and § 2.2 are built for [#5929](https://github.com/frapplive/Frapp/issues/5929), § 2.3, § 5.3 and the non-explicit council keys of § 5.1 for [#5933](https://github.com/frapplive/Frapp/issues/5933), and § 2.4 in full with § 2.5's identity, interest, registration and merge tables for [#5974](https://github.com/frapplive/Frapp/issues/5974), scheduled under [#5833](https://github.com/frapplive/Frapp/issues/5833) (dated note below). _(Until 2026-11-24 it named a minimal § 2.4 for #5929, and before that #5929 alone; until 2026-11-23 this line read: nothing here is built, and nothing is scheduled: recruitment sits behind the beta, and no build issues are filed until Paul sets a date.)_ Paul made the recruitment calls on 2026-11-11, recorded in [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218); [§ 8](#8-open-questions-for-paul) lists what they settle here and what is still open. Asked by Winston (`whewitt-frapp`), 2026-11-11, for [#4192](https://github.com/pdcarlson/Frapp/issues/4192). Until Paul accepts it, the specs listed in [§ 9](#9-specs-this-would-change) describe the system, and this doc changes none of them.
 
-_(Updated 2026-11-23, [#5929](https://github.com/frapplive/Frapp/issues/5929); Winston, `gampheadband`.)_ **Scheduled and partly built.** Paul approved the IFC recruitment work on 2026-11-23, due 2027-01-11; the plan and record are on [#5833](https://github.com/frapplive/Frapp/issues/5833). **§ 2.1 and § 2.2 are built** in the PR that closes #5929 (`20261124182353_school_layer_schools_and_membership.sql`), with the school-email code, `SchoolGuard` (§ 4.2), § 4.1's posture for these tables, the § 4.3 tests that apply to them, a minimal `school_chapters` (§ 2.4) and an optional onboarding step. Everything else here is still a proposal pending Paul, and so are the open questions in § 8. Three calls Winston made for that build are recorded where they apply, each as "Winston, 2026-11-23": no seeded email domains (§ 7), default school slugs (§ 2.1) and the minimal `school_chapters` (§ 2.4).
+_(Updated 2026-11-23, [#5929](https://github.com/frapplive/Frapp/issues/5929); Winston, `gampheadband`.)_ **Scheduled and partly built.** Paul approved the IFC recruitment work on 2026-11-23, due 2027-01-11; the plan and record are on [#5833](https://github.com/frapplive/Frapp/issues/5833). **§ 2.1 and § 2.2 are built** in the PR that closes #5929 (`20261124182353_school_layer_schools_and_membership.sql`), with the school-email code, `SchoolGuard` (§ 4.2), § 4.1's posture for these tables, the § 4.3 tests that apply to them, a minimal `school_chapters` (§ 2.4) and an optional onboarding step. Everything else here is still a proposal pending Paul, and so are the open questions in § 8. Two calls Winston made for that build are recorded where they apply, each as "Winston, 2026-11-23": default school slugs (§ 2.1) and the minimal `school_chapters` (§ 2.4). A third, no seeded email domains, was changed by Paul on 2026-12-23: the domains come from a list in the repo (§ 2.1, #8915).
 
 _Corrected 2026-11-23 (#5924):_ Paul approved the recruitment build on 2026-11-23, tracked in [#5833](https://github.com/frapplive/Frapp/issues/5833), so this is no longer unscheduled. The first slice is built: `rush_stages`, `rush_candidates.closed_reason` and `rush:read_notes` from [§ 2.5](#25-pnms-and-interest), plus the tags, notes and ratings tables the recruitment doc needed (migration `20261124065057_rush_pipeline.sql`; behavior in [`rush.md` § Pipeline](../behavior/rush.md#pipeline)). The migration is the source of truth for their columns and constraints. Everything else here is still proposed, and the sentence above stands for it.
 
@@ -64,7 +64,7 @@ How a page names its chapter, council or school, and how a request carries that 
 |---|---|---|
 | D1 | A council is a row in `chapters` with `kind = 'council'` | It gets roles, tiers, chat, documents, the audit log and Stripe for free, and membership already keeps it out of every chapter's data. Its events are its own tables ([`council-events.md`](../behavior/council-events.md), #8909) |
 | D2 | Chapters link to a school and to a council through affiliation tables (`school_chapters`, `council_chapters`), never a parent column | Paul's [#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 11 |
-| D3 | `schools` is its own table. Its email domains are rows, and a verified domain belongs to exactly one school | Only a unique row can stop a second "school" receiving another's students |
+| D3 | `schools` is its own table. Its email domains are rows, and a verified domain belongs to exactly one school, unless the list in the repo gives it to several campuses | Only a unique row can stop a second "school" receiving another's students |
 | D4 | `school_members` is a person's own record at a school, apart from `members` | Winston, 2026-11-11: a person belongs to their school directly and stays after leaving a chapter |
 | D5 | One `pnms` row per person per school, and a PNM needs no Frapp account | One record, many chapters' interest; a QR-code form works without the app |
 | D6 | `rush_candidates` is extended (`pnm_id`, `origin`, a separate `bid_state`), not replaced | Its API, chat commands and anonymous votes keep working, and shipped cards can't undo a new bid state. _Changed in #7674 by pdcarlson, 2026-12-22:_ those votes are gone; the chapter votes on bids instead ([`rush.md` § Voting on bids](../behavior/rush.md#voting-on-bids)) |
@@ -134,6 +134,7 @@ create table school_email_domains (
   school_id          uuid not null references schools(id) on delete cascade,
   domain             text not null,
   include_subdomains boolean not null default false,  -- student.example.edu under example.edu
+  shared             boolean not null default false,  -- the list gives it to several schools
   status             text not null default 'proposed'
                      check (status in ('proposed', 'verified', 'rejected')),
   verified_via       text check (verified_via in ('edu_match', 'staff')),
@@ -144,32 +145,35 @@ create table school_email_domains (
     check (domain ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$')
 );
 create unique index school_email_domains_verified_key
-  on school_email_domains (domain) where status = 'verified';
+  on school_email_domains (domain) where status = 'verified' and not shared;
+create unique index school_email_domains_verified_school_key
+  on school_email_domains (domain, school_id) where status = 'verified';
 ```
 
 **Why domains are rows.** A unique index across schools is what stops a second "school" from receiving `example.edu`'s students. A `text[]` column on `schools` can't enforce that.
 
 **Verification states.**
-- Only a **verified** domain verifies students.
+- Only a **verified** domain verifies students, except at a school with none, below.
 - The index is partial on `verified`, so proposing a domain reserves nothing. A squatter's unverified school can't block the real one.
 - The shape check rejects a leading `@` or `.`, capitals and spaces.
 
 **One school per address.** The unique index alone can't guarantee it, because `include_subdomains` lets one row cover others. So verifying a domain (the `verify_school_domain` function) refuses it when it equals, contains or sits under another school's verified domain whose `include_subdomains` reaches it. Example: `student.example.edu` is refused while another school holds `example.edu` with subdomains. The check runs under a lock on the table, so two verifications can't race.
 
-**How a domain gets verified.**
-- **`.edu` domains verify automatically** (`edu_match`) when the proposed domain matches the school's directory record and no other school holds it.
-- **Every other domain**, and every `.edu` conflict, goes to a staff queue.
-- An automatic match is a derived convenience, not proof the school owns the domain, so staff can reverse one ([§ 6](#6-risks)).
+**How a domain gets verified** (Paul, 2026-12-23: "Yes, use the list"; #8915).
+- **The list.** `supabase/seed/school_email_domains.json` gives the directory's schools their `.edu` domains, and a migration applies it (`apply_school_email_domains`, `edu_match`), so every environment has it with no step per school. To change it, edit the file and add a migration with what `node scripts/school-email-domains.mjs` prints; a check fails when the file and the migrations disagree. It never takes a domain staff gave to another school.
+- **Which school an address proves.** The closest verified domain wins, so a campus's own subdomain proves that campus and not the one above it. A graduate's host (`alumni.example.edu`) proves none. A domain several campuses share proves each, and the person says which by picking their school.
+- **A school with no domain** takes any `.edu` address that is no other school's. Someone starting its council gets their code, and the Frapp team's review page names the domain: approving the council adds it (`staff`) and marks the school verified.
+- A match on the list isn't proof the school owns the domain, so staff can reverse one ([§ 6](#6-risks)).
 
-**Who creates a school.** Staff, a council's founder, or a chapter founder whose school isn't on Frapp yet. It starts `unverified`. An unverified school can hold proposed affiliations, but its students can't verify against it and nothing campus-wide opens. Who may create one is [Q4](#8-open-questions-for-paul).
+**Who creates a school.** Staff, a council's founder, or a chapter founder whose school isn't on Frapp yet. It starts `unverified`, and nothing campus-wide opens there. Who may create one is [Q4](#8-open-questions-for-paul).
 
 **Names.** `schools.name` and `short_name` are the school's own, editable by staff. `aliases` is copied from the directory rows the school was matched from, the same aliases `search_school_names` already matches in `20261107043000_chapter_directory_search.sql`. School search can then reuse them, so founders searching "ESU" and "Example State" land on one school.
 
 **As built (#5929, 2026-11-23).**
 - **`schools.directory_university`** (unique) records the exact `chapter_directory.university` a school was seeded from, so chapter setup's Find step finds a directory row's school without fuzzy matching. The draft above had no such column.
 - **Default slugs (Winston, 2026-11-23).** A school's slug is its short name when no other directory school carries that short name (`rpi`), else its full name (`arizona-state-university`: "ASU" names eight schools). A short name under 3 characters or a reserved word falls back to the full name, and a taken slug gets `-2`. The format and reserved words are the same as a chapter's. Staff rename later; no API writes `school_slugs`.
-- **`search_schools`** finds a school by name, short name or alias for the onboarding step, and says whether it can verify students today.
-- **`verify_school_domain`** is built with the overlap check above. The `.edu` match and the staff queue aren't: nothing proposes a domain yet (§ 7 step 4).
+- **`search_schools`** finds a school by name, short name or alias for the onboarding step.
+- **`verify_school_domain`** is built with the overlap check above. It is how staff, and approving a council, add a domain.
 
 ### 2.2 School membership
 
@@ -193,7 +197,7 @@ create unique index school_members_verified_email_key
   on school_members (school_id, verified_email) where verified_email is not null;
 ```
 
-**A row exists only once a person with a Frapp account has proved they're at the school.** That means a one-time code sent to an address on a verified domain, or SSO later. A chapter membership never creates one. If it did, any chapter founder could enrol a roster in a school of their choosing.
+**A row exists only once a person with a Frapp account has proved they're at the school.** That means a one-time code sent to an address on a verified domain (at a school with none, any `.edu` address that is no other school's), or SSO later. A chapter membership never creates one. If it did, any chapter founder could enrol a roster in a school of their choosing.
 
 **Statuses** (there is no `staff` status, see below):
 
@@ -221,7 +225,7 @@ create unique index school_members_verified_email_key
 - **The onboarding step writes status `member`**: it is the table's "any other way" row. A row that exists with `pnm` or `alum` keeps that status when the person proves the address again, and `left_at` clears.
 - **Account deletion** is a trigger, `users_drop_school_rows` on `users.deleted_at`, rather than a statement in `anonymize_user`, as the other per-person tables added since November do. It deletes the person's `school_members` and code rows whichever path writes the tombstone, and no later redefinition of `anonymize_user` can drop it.
 - **Routes:** `GET /v1/schools?q=`, `GET /v1/schools/mine`, `POST /v1/schools/:id/verification` and `…/verification/confirm`, all auth only. `GET /v1/school` is the first `SchoolGuard` route.
-- _(Added 2026-12-16, #7767.)_ `GET /v1/schools/mine/chapters`, auth only, lists the live chapters at the caller's school for Find your chapter, the page of an account with no chapter ([`onboarding.md` § Find your chapter](../behavior/onboarding.md#find-your-chapter)): the school of a live `school_members` row, else the one whose verified domain covers the caller's Auth-verified email (`school_ids_for_email`), never a suspended one. A chapter counts with an active `school_chapters` link there, or by its directory row's `university` matching the school's `directory_university` unless an officer declined or ended that link (with none live since) or it is active at another school (§ 2.4). Id, name, directory letters and member count only, most members first, at most 10; never a synthetic chapter or a council.
+- _(Added 2026-12-16, #7767.)_ `GET /v1/schools/mine/chapters`, auth only, lists the live chapters at the caller's school for Find your chapter, the page of an account with no chapter ([`onboarding.md` § Find your chapter](../behavior/onboarding.md#find-your-chapter)): the school of a live `school_members` row, else the one the caller's Auth-verified email proves (`school_ids_for_email`), never a suspended one. A chapter counts with an active `school_chapters` link there, or by its directory row's `university` matching the school's `directory_university` unless an officer declined or ended that link (with none live since) or it is active at another school (§ 2.4). Id, name, directory letters and member count only, most members first, at most 10; never a synthetic chapter or a council.
 
 ### 2.3 Councils
 
@@ -335,14 +339,21 @@ create unique index council_chapters_live_pair
   - `council_id` is a council;
   - `chapter_id` is a chapter;
   - the two share an active `school_chapters` row for the same school.
+- **Asking takes a school email** _(Paul, 2026-12-23, #8916)._ An officer who asks their council to take the chapter in first confirms their own address at that school, with the same code as [§ 2.2](#22-school-membership) (`POST /v1/chapter/affiliations/councils` answers 409 until they have). The council's officers who can answer see that address, their name and their office, while the person is still in the chapter. Answering an invite needs no school email, and neither does anything in chapter setup.
 - **Suspending and ending.** Only the council can suspend a link, for example over standing. Either side can end it.
 - **A council sees nothing of a chapter until the link is `accepted`.** "Nothing" means no interest, no announcement path, and no listing beyond what the chapter's public school listing shows.
+
+**Telling the other side** _(built, #8916)_. Every officer who can answer an invite or a request gets a notification and an email when it is made, and again 3 and 10 days on while it waits. It also stays in their Needs you ([`activity.md` § Needs you](../behavior/activity.md#needs-you)) until someone answers; it never expires.
+- Whoever asked hears the answer, either way. Cancelling tells nobody.
+- An invite from a council that isn't approved yet waits, and goes out when the council is approved.
+- What is owed sits on the link's own row (`notice_due_at` and the columns beside it), set by a trigger, so a link that changes owes only what its new state calls for. The API sends right after the step, and a sweep every 10 minutes sends what is still due.
+- One home: `apps/api/src/application/services/affiliation/` holds linking a school, confirming a school email, invites, requests and their notices.
 
 **A chapter may sit in more than one council**, for example a Panhellenic chapter at a campus that also has a multicultural council. Each council still sees only its own registrations ([§ 2.5](#25-pnms-and-interest)).
 
 **No school is required to start a chapter.** Winston set that requirement aside. A chapter with no affiliation works as today, and adding one later changes no chapter data and, since a chapter's address doesn't name its school, no chapter URL.
 
-_(Built in full 2026-11-24, #5974.)_ `school_chapters` takes `declined` and `ended` and gains `ended_at`; `council_chapters` is as drawn. `set_school_chapter_status` and `set_council_chapter_status` hold the transitions under one advisory lock per chapter (`lock_chapter_affiliations`), standing in for the lock on both tenant rows. Four differences from the text: **the council's side of the shared school is `chapters.council_school_id`** (#5933), since a council has no `school_chapters` row; **an officer naming the chapter's school confirms it in the same request** (`POST /v1/chapter/affiliations/school` proposes, then confirms as that officer), and since 2026-12-23 (#8875) the school a founder picks in set-up is confirmed the same way, so only links proposed before then still wait for an officer's Confirm or Not our school; **a second confirmed school is secondary** (`is_primary` false), and **ending a school link ends the chapter's council links at that school**. A proposer withdrawing is `ended`; a council lifting its own suspension is `accepted`. Routes: the chapter's `GET`, `POST school`, `PATCH school/:linkId`, `POST councils` and `PATCH councils/:linkId` under `/v1/chapter/affiliations` (chapter kind; `chapter-config:view` to read, `:manage` to act), and the council's `GET /v1/council/chapters` (`members:view`) and `GET …/candidates`, `POST` and `PATCH :linkId` (`council:chapters_manage`), all council kind and `@FreeTier`. A step on an existing link names it (`p_link_id`), and a link that is no longer the pair's live one is refused, so a stale page never decides a newer link. A council sees each chapter's public listing (name, archetype, school, and its text mark `mark_text`, the one a pre-sign-in invite card already shows), never its data, its `branding` or its logo. _(Text mark added 2026-12-21, #6071; whether a council may see a member chapter's logo, which sits in the private `branding` bucket, is Paul's call, #8493.)_ Both apps draw the council's Chapters from one model in `@repo/hooks` (`use-council-chapters.ts`, `council-chapter-steps.ts`): web's page at `/chapters`, and the phone's `/council-chapters`, the first row of a council's page (#8307). A row there is the chapter's mark and name, and "Suspended" with its symbol in the warning colour for a suspended member; the council's school is said once, over the list (web's header leaves it out where it is too narrow for more than its title), and each chapter's kind and school show only in Invite a chapter, whose search reads them (Paul, 2026-12-21, #8570). `GET /v1/chapters`' `school` is still always null.
+_(Built in full 2026-11-24, #5974.)_ `school_chapters` takes `declined` and `ended` and gains `ended_at`; `council_chapters` is as drawn, plus the notice columns (#8916). `set_school_chapter_status` and `set_council_chapter_status` hold the transitions under one advisory lock per chapter (`lock_chapter_affiliations`), standing in for the lock on both tenant rows. Four differences from the text: **the council's side of the shared school is `chapters.council_school_id`** (#5933), since a council has no `school_chapters` row; **an officer naming the chapter's school confirms it in the same request** (`POST /v1/chapter/affiliations/school` proposes, then confirms as that officer), and since 2026-12-23 (#8875) the school a founder picks in set-up is confirmed the same way, so only links proposed before then still wait for an officer's Confirm or Not our school; **a second confirmed school is secondary** (`is_primary` false), and **ending a school link ends the chapter's council links at that school**. A proposer withdrawing is `ended`; a council lifting its own suspension is `accepted`. Routes: the chapter's `GET`, `POST school`, `PATCH school/:linkId`, `POST councils` and `PATCH councils/:linkId` under `/v1/chapter/affiliations` (chapter kind; `chapter-config:view` to read, `:manage` to act), and the council's `GET /v1/council/chapters` (`members:view`) and `GET …/candidates`, `POST` and `PATCH :linkId` (`council:chapters_manage`), all council kind and `@FreeTier`. A step on an existing link names it (`p_link_id`), and a link that is no longer the pair's live one is refused, so a stale page never decides a newer link. A council sees each chapter's public listing (name, archetype, school, and its text mark `mark_text`, the one a pre-sign-in invite card already shows), never its data, its `branding` or its logo. _(Text mark added 2026-12-21, #6071; whether a council may see a member chapter's logo, which sits in the private `branding` bucket, is Paul's call, #8493.)_ Both apps draw the council's Chapters from one model in `@repo/hooks` (`use-council-chapters.ts`, `council-chapter-steps.ts`): web's page at `/chapters`, and the phone's `/council-chapters`, the first row of a council's page (#8307). A row there is the chapter's mark and name, and "Suspended" with its symbol in the warning colour for a suspended member; the council's school is said once, over the list (web's header leaves it out where it is too narrow for more than its title), and each chapter's kind and school show only in Invite a chapter, whose search reads them (Paul, 2026-12-21, #8570). `GET /v1/chapters`' `school` is still always null.
 
 **Built minimal (Winston, 2026-11-23, #5929).** `school_chapters` exists with the columns above minus `ended_at`, and `status` limited to `proposed` and `active`; the two indexes are as drawn. Chapter setup links the founder's school when its matched directory row's university has one, or when the request names a `school_id` (`ChapterOnboardingService`, best effort). At this step nothing confirmed a link yet, and `GET /v1/chapters`' `school` is still always null (`ChapterService`); filling it from an `active` link is for the PR that builds confirmation. The full § 2.4, with `declined`, `ended`, councils and `council_chapters`, extends this table.
 
@@ -937,7 +948,7 @@ Plainly, for Paul.
 - **A key compromise exposes every stored GPA.** Encryption moves the crown jewel from the database to the keyring. It must live only at its own Infisical path and reach only the API's runtime, which needs a sync split that doesn't exist yet ([§ 3.2](#32-storage)).
 - **An eligibility officer can browse GPAs.** The log is a deterrent, not a wall. Narrowing that needs per-read reasons, or a view limited to the current import's mismatches, and both are product costs.
 - **Security-definer functions are the new attack surface.** Each takes the actor and tenant as arguments and must recheck them itself. A function that trusts its caller turns any API bug into a GPA read.
-- **The automatic `.edu` match** trusts the directory's school-to-domain pairing. A wrong pairing lets the wrong students verify, until staff reverse it.
+- **The list of `.edu` domains** was matched to two open lists and read through by hand. A wrong pairing lets the wrong students verify, until the list is fixed.
 - **Councils are a new tenant kind that every all-tenants sweep sees** (§ 1). A forgotten kind filter sends a council dues reminders, or counts it as a paying chapter.
 - **A wrong merge** would show one student's verdict under another's name. `merge_pnms` refuses any merge that touches a verdict, record or release.
 
@@ -961,8 +972,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
    - **Each chapter's officers confirm** in the app. Until then the chapter is exactly as it was.
    - **Unmatched chapters** get nothing.
    - **Phi Gamma Delta** is placed through the same sheet and the same confirmation. The production run is Paul's.
-4. **Email domains** have no source in our data. They're proposed when a school's first council or chapter asks, and verified by the `.edu` match or the staff queue.
-   _(Winston, 2026-11-23, #5929: the migration seeds no domain. Staff add each school's verified domains per environment as a `supabase/data-fixes/` entry, starting with `rpi.edu` for RPI (`20261123_5929_rpi_school_domain.sql`, run by Paul). Until a school has one, the onboarding step says "Your school isn't set up for verification yet." and can be skipped.)_
+4. **Email domains** come from the list in the repo (§ 2.1), applied by its own migration.
 5. **Members aren't enrolled automatically.** After their chapter joins a school, a member is invited to verify their school email: Winston's scenario of "an existing member whose chapter gets placed in a school". The UI worker owns the prompt.
 6. **Later, in its own migration:** `chapters.university` becomes derived from the primary active `school_chapters` row where one exists. It's dropped only once nothing reads it, and that migration names its readers.
 

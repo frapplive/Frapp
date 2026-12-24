@@ -22,7 +22,7 @@ import {
 import {
   SCHOOL_CHAPTERS_LIMIT,
   SchoolService,
-} from '../../application/services/school.service';
+} from '../../application/services/affiliation/school.service';
 import type { SchoolMember } from '#domain/entities/school.entity';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { SchoolGuard, SCHOOL_HEADER } from '../guards/school.guard';
@@ -99,7 +99,7 @@ export class SchoolController {
   @ApiOperation({
     summary: 'Send a code to your school email',
     description:
-      "Emails a six-digit code to an address on one of the school's verified domains. 404 `school.not_found`; 409 `school.verification_unavailable` when the school can't verify students yet; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
+      "Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
   })
   @ApiOkResponse({ type: SentSchoolCodeDto })
   startVerification(
@@ -121,7 +121,7 @@ export class SchoolController {
   @ApiOperation({
     summary: 'Confirm your school email with its code',
     description:
-      'Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address, or `school.verification_unavailable`.',
+      'Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address.',
   })
   @ApiOkResponse({ type: MySchoolDto })
   confirmVerification(

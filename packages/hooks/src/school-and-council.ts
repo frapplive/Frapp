@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { formatDay } from "@repo/formatting";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
   COUNCIL_HOME_COPY,
+  COUNCIL_INVITE_WORDS,
+  COUNCIL_REQUEST_WORDS,
   COUNCIL_PROFILES,
   can,
   councilLinkLabel,
@@ -13,14 +16,17 @@ import {
   useDecideChapterCouncil,
   useDecideChapterSchool,
   useLinkChapterSchool,
-  useRequestCouncil,
   type ChapterAffiliations,
   type ChapterCouncilRow,
 } from "./use-council-chapters";
-import { useAffiliationStepRunner } from "./council-chapter-steps";
+import {
+  useAffiliationStepRunner,
+  useCouncilAnswer,
+  useCouncilAsk,
+} from "./council-joining";
 import { useChatOnly } from "./chapter-gates";
 import { useMyPermissions } from "./use-user";
-import type { Tell } from "./use-failure-line";
+import type { Notice, Tell } from "./use-failure-line";
 
 /**
  * A chapter's School and council (#5974, #7712; `school-layer.md` § 2.4) in
@@ -77,18 +83,45 @@ export function schoolAndCouncilLists(data: ChapterAffiliations | undefined): {
   };
 }
 
-/** A council row's muted line: its type, pending approval, and where its link stands. */
-export function councilRowMeta(row: ChapterCouncilRow): string {
-  const link = councilRowStep(row) === "ask" ? null : row.link;
-  return [
-    row.council.council_type
-      ? COUNCIL_PROFILES[row.council.council_type].label
-      : null,
+/** Where a council's link stands: a waiting one says the day it was asked. */
+function councilRowStanding(row: ChapterCouncilRow, now: Date): string | null {
+  const { link } = row;
+  if (!link || councilRowStep(row) === "ask") return null;
+  const day = link.status === "proposed" && formatDay(link.created_at, now);
+  if (!day) return councilLinkLabel(link.status, link.proposed_by_side);
+  return link.proposed_by_side === "chapter"
+    ? COUNCIL_REQUEST_WORDS.asked(day)
+    : COUNCIL_INVITE_WORDS.invited(day, null);
+}
+
+/**
+ * What a council row says under its name: what the council is (its type, and
+ * pending approval), then where its link stands. The phone gives each its own
+ * line, since beside a button one line cuts the day off; web joins them
+ * (`councilRowMeta`).
+ */
+export function councilRowLines(
+  row: ChapterCouncilRow,
+  now: Date = new Date(),
+): string[] {
+  const type =
+    row.council.council_type &&
+    COUNCIL_PROFILES[row.council.council_type].label;
+  const about = [
+    // Most councils are named for their type, so it isn't said twice.
+    type === row.council.name ? null : type,
     row.council.verified ? null : COUNCIL_HOME_COPY.pending,
-    link ? councilLinkLabel(link.status, link.proposed_by_side) : null,
   ]
     .filter(Boolean)
     .join(" · ");
+  return [about, councilRowStanding(row, now)].filter((line): line is string =>
+    Boolean(line),
+  );
+}
+
+/** `councilRowLines` on one line. */
+export function councilRowMeta(row: ChapterCouncilRow, now?: Date): string {
+  return councilRowLines(row, now).join(" · ");
 }
 
 /** A step asked first: unlink the school, or leave a council. */
@@ -116,9 +149,13 @@ export function affiliationAskingWords(asking: AffiliationAsking): {
 
 /**
  * The page's read, its access and its steps. `say` hears a failed step's
- * words (the screen's toast). One step runs at a time per row (`isBusy`).
+ * words (the screen's toast) and `notify` an invite's answer. One step runs
+ * at a time per row (`isBusy`).
  */
-export function useSchoolAndCouncil(say: Tell) {
+export function useSchoolAndCouncil(
+  say: Tell,
+  notify: (notice: Notice) => void,
+) {
   const granted = useMyPermissions().data?.permissions as string[] | undefined;
   const reads = can("chapter-config:view", granted ?? []);
   const answers = can("chapter-config:manage", granted ?? []);
@@ -128,13 +165,14 @@ export function useSchoolAndCouncil(say: Tell) {
   const query = useChapterAffiliations({ enabled: reads });
   const linkSchool = useLinkChapterSchool();
   const decideSchool = useDecideChapterSchool();
-  const requestCouncil = useRequestCouncil();
   const decideCouncil = useDecideChapterCouncil();
   const runner = useAffiliationStepRunner(say);
   const { isBusy } = runner;
+  const answer = useCouncilAnswer(notify);
   const [asking, setAsking] = useState<AffiliationAsking | null>(null);
   const run = (key: string, step: () => Promise<unknown>) =>
     runner.run(key, step, COPY.actionFailed);
+  const join = useCouncilAsk({ enabled: manages, run, tell: say });
 
   const school = (linkId: string, status: SchoolLinkDecision) =>
     run(linkId, () => decideSchool.mutateAsync({ linkId, status }));
@@ -166,12 +204,26 @@ export function useSchoolAndCouncil(say: Tell) {
       void run("link-school", () => linkSchool.mutateAsync(schoolId)),
     confirmSchool: (linkId: string) => void school(linkId, "active"),
     notOurSchool: (linkId: string) => void school(linkId, "declined"),
-    askToJoin: (councilId: string) =>
-      void run(councilId, () => requestCouncil.mutateAsync(councilId)),
-    decideCouncil: (linkId: string, status: CouncilLinkDecision) =>
-      void council(linkId, status),
+    /** Asking to join a council, from its row to the request sent. */
+    join,
+    cancelRequest: (linkId: string) => void council(linkId, "ended"),
+    /** An invite's question, the one Needs you opens. */
+    answer,
+    openInvite: ({ council: { name, recruits }, link }: ChapterCouncilRow) => {
+      if (!link) return;
+      answer.open({
+        kind: "council",
+        linkId: link.id,
+        askedAt: link.created_at,
+        askedBy: link.asked_by,
+        councilName: name,
+        recruits,
+      });
+    },
     /** Whether a council row's step is on its way. */
     councilBusy: (row: ChapterCouncilRow) =>
-      isBusy(row.council.id) || (row.link != null && isBusy(row.link.id)),
+      isBusy(row.council.id) ||
+      (row.link != null &&
+        (isBusy(row.link.id) || answer.isAnswering(row.link.id))),
   };
 }

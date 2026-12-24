@@ -80,6 +80,9 @@ export const AFFILIATION_INVALID_TRANSITION_CODE =
   "affiliation.invalid_transition";
 /** No such link for this tenant, or the named tenant isn't one this side can link to. */
 export const AFFILIATION_NOT_FOUND_CODE = "affiliation.not_found";
+/** Asking to join takes the officer's own confirmed email at the council's school. */
+export const AFFILIATION_SCHOOL_UNVERIFIED_CODE =
+  "affiliation.school_unverified";
 
 /** A council whose recruitment model is `none` has no PNM records (council-types.md). */
 export const COUNCIL_RECRUITMENT_OFF_CODE = "council.recruitment_off";
@@ -104,9 +107,8 @@ export const RECRUITMENT_TERM_MAX = 40;
 // Copy ------------------------------------------------------------------------------
 //
 // `COUNCIL_CHAPTERS_COPY` is the council's Chapters page on both apps (web's
-// `/chapters`, the phone's `/council-chapters`). The chapter's School
-// and council page is web only for now, so `CHAPTER_AFFILIATIONS_COPY` has
-// one reader.
+// `/chapters`, the phone's `/council-chapters`), and
+// `CHAPTER_AFFILIATIONS_COPY` the chapter's School and council in Settings.
 
 /**
  * How a council link reads, from the side looking at it. "Asked to join" is
@@ -140,6 +142,9 @@ export const COUNCIL_CHAPTERS_COPY = {
   /** The same list while the council is pending approval (#8756). */
   invitedHeld: "Waiting to go out",
   invite: "Invite a chapter",
+  /** Said once it's sent: the row it adds sits under every member's. */
+  inviteSent: "Invite sent",
+  inviteHeld: "Invite saved",
   noCandidates: "No other chapters at your school yet.",
   empty: "No chapters yet",
   accept: "Accept",
@@ -175,12 +180,11 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   notOurSchool: "Not our school",
   leaveSchool: "Unlink school",
   councils: "Councils",
-  councilsHint:
-    "A council you join can see who fills out your interest form, how many bids you give and who joins.",
   noCouncils: "No council at your school is on Frapp yet.",
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
   cancelRequest: "Cancel request",
+  answerInvite: "Answer",
   leave: "Leave council",
   noAccess: "Only your chapter's officers can see its school and councils.",
   loadFailedTitle: "Couldn't load your school and councils",
@@ -196,6 +200,111 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   leaveTitle: (council: string) => `Leave ${council}?`,
 } as const;
 
+/** The screens a council notice opens (its `data.target.screen`, #8916). */
+export const COUNCIL_NOTICE_SCREENS = {
+  /** The chapter's Settings, on School and council. */
+  chapter: "council_link",
+  /** The council's Chapters. */
+  council: "council_chapters",
+} as const;
+
+/** Who asked, as the side that answers sees them (#8916). */
+export interface CouncilAsker {
+  name: string;
+  /** What they're called in their chapter; null for none, or a council's invite. */
+  title: string | null;
+  /** The school address they confirmed; null for a council's invite. */
+  school_email: string | null;
+}
+
+/** "Morgan Ellis, President", or the name alone. */
+export function councilAskerLine(
+  asker: Pick<CouncilAsker, "name" | "title">,
+): string {
+  return asker.title ? `${asker.name}, ${asker.title}` : asker.name;
+}
+
+/**
+ * What a council and a chapter tell each other, as a notification (#8916):
+ * the ask, the reminders after it, and the answer to whoever asked.
+ */
+export function councilNoticeWords(notice: {
+  status: "proposed" | "accepted" | "declined";
+  askedBy: CouncilLinkSide;
+  council: string;
+  chapter: string;
+  /** Who took the step; null once their account is gone. */
+  by: Pick<CouncilAsker, "name" | "title"> | null;
+  reminder: boolean;
+  /** The day it was asked, written out. */
+  day: string;
+}): { title: string; body: string } {
+  const { council, chapter } = notice;
+  const invite = notice.askedBy === "council";
+  const by = notice.by ? councilAskerLine(notice.by) : null;
+  switch (notice.status) {
+    case "accepted":
+      return {
+        title: `${chapter} joined ${council}`,
+        body: by ? `Accepted by ${by}` : "Accepted",
+      };
+    case "declined":
+      return {
+        title: invite
+          ? `${chapter} declined your invite`
+          : `${council} declined your request`,
+        body: by ? `Declined by ${by}` : "Declined",
+      };
+    case "proposed":
+      if (notice.reminder) {
+        return {
+          title: invite
+            ? `${council} is waiting on ${chapter}`
+            : `${chapter} is waiting on ${council}`,
+          body: `${invite ? "Invited" : "Asked"} ${notice.day}`,
+        };
+      }
+      return invite
+        ? {
+            title: `${council} invited ${chapter}`,
+            body: by ? `Invited by ${by}` : `Invited ${notice.day}`,
+          }
+        : {
+            title: `${chapter} asks to join ${council}`,
+            body: by ?? `Asked ${notice.day}`,
+          };
+  }
+}
+
+/**
+ * A chapter's request in the council's Needs you, and the question it opens
+ * (#8916).
+ */
+export const COUNCIL_REQUEST_WORDS = {
+  row: "Asks to join",
+  /** Web's one-line row, where another row says its day. */
+  tag: "Request",
+  title: (chapter: string) => `Let ${chapter} join?`,
+  asked: (day: string) => `Asked ${day}`,
+  later: "Not now",
+  accept: "Accept",
+  decline: "Decline",
+  joined: (chapter: string, council: string) => `${chapter} joined ${council}`,
+  declined: "Request declined",
+} as const;
+
+/** A chapter asking to join, once the officer's school email is confirmed (#8916). */
+export const COUNCIL_ASK_WORDS = {
+  title: (council: string) => `Ask to join ${council}?`,
+  /** What the officer agrees to: the ask carries the address they confirmed. */
+  sees: (recruits: boolean) =>
+    recruits
+      ? "The council will see your school email, and everyone on your interest form once you join."
+      : "The council will see your school email.",
+  ask: "Ask to join",
+  asked: "Request sent",
+} as const;
+
 /**
  * A council's invite in the chapter's Needs you, and the question it opens
  * (#8875). `sees` is what the officer agrees to; a council that doesn't
@@ -206,6 +315,8 @@ export const COUNCIL_INVITE_WORDS = {
   /** Web's one-line row, where another row says its day. */
   tag: "Invite",
   title: (council: string) => `Join ${council}?`,
+  invited: (day: string, by: string | null) =>
+    by ? `Invited ${day} by ${by}` : `Invited ${day}`,
   sees: (recruits: boolean) =>
     recruits
       ? "The council, and your school if it shares with them, will see everyone on your interest form, how many bids you give and who joins."
