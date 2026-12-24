@@ -4,7 +4,7 @@ import { canAll, EVENT_CREATE_PERMISSIONS } from "./permissions";
 import type { TenantKind } from "./tenant-slug";
 
 /**
- * The officer "Set up your chapter" checklist (#6563;
+ * The officer "First steps" checklist (#6563;
  * `spec/product/modules.md` § Setup checklist), and a council's (#8757):
  * which lines there are, who gets each, and its words. The API answers the lines with it
  * (`ChapterSetupService`), and both apps ask it whether to read them at all.
@@ -128,8 +128,7 @@ export function isNewChapter(createdAt: string, now: Date): boolean {
 }
 
 export const SETUP_CHECKLIST_WORDS = {
-  title: (chapter: string | null | undefined) =>
-    `Set up ${chapter?.trim() || "your chapter"}`,
+  title: "First steps",
   progress: (done: number, total: number) => `${done} of ${total} done`,
   lines: {
     members: "Bring them in",
@@ -162,8 +161,8 @@ export const SETUP_CHECKLIST_WORDS = {
   formNotOpen: "Not open yet",
   optional: "Optional",
   addresses: (count: number) => `${count} addresses`,
-  hide: "Hide setup",
-  hidden: "Setup hidden",
-  failed: "Setup didn't load",
+  hide: "Hide first steps",
+  hidden: "First steps hidden",
+  failed: "First steps didn't load",
   hideFailed: "Couldn't save that.",
 } as const;

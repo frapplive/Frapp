@@ -26,7 +26,8 @@ const house = vi.hoisted(() => ({
   free: null as HouseFrame | null,
 }));
 vi.mock("next/navigation", () => ({ usePathname: () => null }));
-vi.mock("../house/house", () => ({
+vi.mock("../house/house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useHouse: (view: HouseView, free: HouseFrame | null) => {
     Object.assign(house, { view, free });
     return { arrived: house.arrived, hurry: house.hurry };

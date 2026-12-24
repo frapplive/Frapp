@@ -115,6 +115,7 @@ export function Stage({
           bottom: Math.round(panel.height + lifted),
           left: 0,
           corners: CORNER,
+          menu: !!menu,
         };
   const { arrived, hurry } = useHouse(
     view && {

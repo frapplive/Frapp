@@ -90,7 +90,7 @@ export function aim(parts: Parts): void {
   const pose = porch > 0 ? door : street;
   Object.assign(eye, { x: MIDDLE, y: DOOR, zoom: 1, level: pose.level });
   eye.z = -stage.distanceFor(pose.scale);
-  const sky = moonOver(stage, porch > 0 ? 1 : 0, !!state.letters);
+  const sky = moonOver(stage, porch > 0 ? 1 : 0, !!state.letters, state.frame);
   state.moon = turn(state.moon, sky.whole, stage.elapsed);
 
   // You always stand at the same place in the room, and a small screen takes a

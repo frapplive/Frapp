@@ -140,13 +140,20 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
  * reader. Its line is there before it says anything, in the space a button
  * keeps from its field, so nothing moves as it comes and goes (#8311).
  */
-export function Refused({ children }: { children: string | null }) {
+export function Refused({
+  apart = false,
+  children,
+}: {
+  /** Quiet words come next and not a button, whose space it would be in. */
+  apart?: boolean;
+  children: string | null;
+}) {
   useSays(children);
   return (
     <Text
       accessible={children !== null}
       importantForAccessibility={children === null ? "no" : "auto"}
-      style={styles.refused}
+      style={[styles.refused, apart && styles.apart]}
     >
       {children ?? BLANK}
     </Text>
@@ -239,6 +246,7 @@ const styles = StyleSheet.create({
     color: color.bad,
     textAlign: "center",
   },
+  apart: { marginTop: -space[1], marginBottom: -space[1] },
   terms: {
     ...text("small"),
     maxWidth: size.pickerList,

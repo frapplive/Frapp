@@ -16,7 +16,7 @@ import {
 import { size, space, timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
-import { useHouse, useHouseStage } from "../house/house";
+import { useHouse, useHouseStage, useWordsBefore } from "../house/house";
 import { cn } from "../ui/cn";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -119,6 +119,7 @@ export function Stage({
     seen,
     // Its flag would fly behind Frapp's name.
     brand && view?.letters ? BAR : 0,
+    !!menu,
   );
   const inside = view?.place === "room";
   const outside = useWalkIn(inside, useHouseStage());
@@ -133,6 +134,7 @@ export function Stage({
     free,
   );
   const shown = away === "no" && !outside && (!inside || arrived);
+  const fadeClass = useWordsBefore(shown) ? FADE_CLASS : FIRST_FADE_CLASS;
   const main = useStepFocus(step, shown);
   useBrowserBack(browserBack);
 
@@ -195,7 +197,7 @@ export function Stage({
                     ? "fr:w-start-column fr:gap-4"
                     : "fr:mx-auto fr:w-full fr:max-w-start-words fr:gap-3.5 fr:px-4 fr:pb-4",
                   !beside && !tight && "fr:pt-2",
-                  FADE_CLASS,
+                  fadeClass,
                   shown ? SHOWN_CLASS : HIDDEN_CLASS,
                 )}
               >
@@ -226,7 +228,7 @@ export function Stage({
               "fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-0 fr:flex fr:items-center",
               beside ? "fr:px-14" : "fr:px-3",
               beside && !short ? "fr:pt-6" : "fr:pt-2",
-              FADE_CLASS,
+              fadeClass,
               shown ? "fr:opacity-shown" : "fr:opacity-hidden",
             )}
           >
@@ -258,7 +260,8 @@ export function Stage({
 }
 
 const FADE_CLASS =
-  "fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none";
+  "fr:transition-opacity fr:duration-standard fr:motion-reduce:transition-none";
+const FIRST_FADE_CLASS = `${FADE_CLASS} fr:starting:opacity-hidden`;
 const SHOWN_CLASS = "fr:opacity-shown";
 const HIDDEN_CLASS = "fr:pointer-events-none fr:opacity-hidden";
 
@@ -266,7 +269,11 @@ const HIDDEN_CLASS = "fr:pointer-events-none fr:opacity-hidden";
  * What the words leave free for the house, once they have been measured, under
  * Frapp's name where that is over a chapter's own house (`named`).
  */
-function useFree({ beside, keyboard, top, under }: Seen, named: number) {
+function useFree(
+  { beside, keyboard, top, under }: Seen,
+  named: number,
+  menu: boolean,
+) {
   const [height, setHeight] = useState<number | null>(null);
   const panel = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -282,6 +289,7 @@ function useFree({ beside, keyboard, top, under }: Seen, named: number) {
         bottom: under + round,
         left: COLUMN.from + COLUMN.width + HOUSE_ROOM.beside,
         corners: CORNER_BESIDE,
+        menu,
       }
     : height === null
       ? null
@@ -291,6 +299,7 @@ function useFree({ beside, keyboard, top, under }: Seen, named: number) {
           bottom: under + height,
           left: 0,
           corners: CORNER,
+          menu,
         };
   return { panel, height, free };
 }

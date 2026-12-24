@@ -92,9 +92,9 @@ describe("coming in", () => {
     expect(state).toMatchObject({ walk: 0, dash: 1 });
     expect(state.flood).toBeGreaterThan(0.95);
     expect(settled.at(-1)?.place).toBe("through");
-    // The app isn't there yet: the light goes down on the room, and waits there.
+    // The app isn't there yet: the light holds, and never leaves an empty room.
     run(1200);
-    expect(state.flood).toBeLessThan(0.2);
+    expect(state.flood).toBe(1);
     expect(settled).toHaveLength(2);
   });
 });

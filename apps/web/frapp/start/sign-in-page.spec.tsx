@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
 import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import type { HouseView } from "@repo/house-scene/view";
+import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../proxy";
 import { AUTH_FLIP_MAP } from "../flip-map.js";
@@ -20,6 +21,9 @@ const state = vi.hoisted(() => ({
   clearShellCache: vi.fn(),
   replace: vi.fn(),
   refresh: vi.fn(),
+  prefetch: vi.fn(),
+  /** Whether the door has been gone through. */
+  inside: true,
   loadPage: vi.fn(),
   user: null as { id: string } | null,
   GET: vi.fn(),
@@ -30,7 +34,11 @@ vi.mock("next/navigation", () => ({
   // The Window's Toaster reads it.
   usePathname: () => null,
   useSearchParams: () => state.params,
-  useRouter: () => ({ replace: state.replace, refresh: state.refresh }),
+  useRouter: () => ({
+    replace: state.replace,
+    refresh: state.refresh,
+    prefetch: state.prefetch,
+  }),
 }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
@@ -58,12 +66,14 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
-vi.mock("../house/house", () => ({
+vi.mock("../house/house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useHouse: (view: HouseView) => {
     state.view = view;
     return { arrived: true, hurry: () => undefined };
   },
   useHouseStage: () => "up",
+  useThroughTheDoor: () => state.inside,
 }));
 
 const { SignInPage } = await import("./sign-in-page");
@@ -108,6 +118,7 @@ beforeEach(() => {
     replace: state.loadPage,
   });
   state.user = null;
+  state.inside = true;
 });
 afterEach(() => {
   cleanup();
@@ -268,6 +279,24 @@ describe("the web's sign-in", () => {
       // again, and nothing from before signing in is kept either.
       expect(state.refresh).toHaveBeenCalledOnce();
       expect(state.loadPage).not.toHaveBeenCalled();
+    });
+
+    it("fetches the app as the door opens, and opens it once its light is up", async () => {
+      state.inside = false;
+      await toTheCode({ redirectTo: "/calendar" });
+      await enterCode();
+      await waitFor(() =>
+        expect(state.view).toMatchObject({ place: "through" }),
+      );
+      expect(state.prefetch).toHaveBeenCalledExactlyOnceWith("/calendar", {
+        kind: "full",
+      });
+      expect(state.replace).not.toHaveBeenCalled();
+      await waitFor(
+        () =>
+          expect(state.replace).toHaveBeenCalledExactlyOnceWith("/calendar"),
+        { timeout: timing.doorLit + 1000 },
+      );
     });
 
     it("walks an account with no chapter into the room", async () => {

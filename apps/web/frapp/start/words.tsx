@@ -168,10 +168,13 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
  */
 export function Refused({
   id,
+  apart = false,
   children,
 }: {
   /** What the field it is about points at (`Field`'s `wrong`). */
   id?: string;
+  /** Quiet words come next and not a button, whose space it would be in. */
+  apart?: boolean;
   children: string | null;
 }) {
   const { beside } = useAround();
@@ -182,7 +185,12 @@ export function Refused({
       id={id}
       className={cn(
         "fr:m-0 fr:min-h-lh fr:text-meta fr:text-bad",
-        beside ? "fr:-mt-3.5 fr:-mb-4" : "fr:-mt-3 fr:-mb-3.5 fr:text-center",
+        !beside && "fr:text-center",
+        apart
+          ? !beside && "fr:-my-1"
+          : beside
+            ? "fr:-mt-3.5 fr:-mb-4"
+            : "fr:-mt-3 fr:-mb-3.5",
       )}
     >
       {children}

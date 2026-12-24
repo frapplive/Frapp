@@ -307,7 +307,7 @@ export function CodeAsked({
         invalid={error !== null}
         error={error}
       />
-      <Refused>{error}</Refused>
+      <Refused apart>{error}</Refused>
       <Later
         label={
           seconds > 0

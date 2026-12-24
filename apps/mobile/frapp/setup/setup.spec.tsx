@@ -69,7 +69,7 @@ const list = (rows: Line[]) => {
 const setup = (changes: Partial<SetupChecklist> = {}): SetupChecklist => ({
   offered: true,
   state: "in",
-  title: "Set up Northfield",
+  title: WORDS.title,
   list: list(ROWS),
   finished: false,
   failed: false,
@@ -108,10 +108,10 @@ describe("the setup row atop Chat", () => {
   const open = vi.fn();
 
   it("says how far along it is, and opens the page", async () => {
-    h.row = { title: "Set up Northfield", list: list(ROWS) };
+    h.row = { title: WORDS.title, list: list(ROWS) };
     await draw(<SetupRow onOpenPath={open} />);
     expect(text()).toContain("1 of 4 done");
-    await press(/^Set up Northfield/);
+    await press(/^First steps/);
     expect(open).toHaveBeenCalledWith(SHELL_PATHS.setup);
   });
 
@@ -129,7 +129,7 @@ describe("the setup page", () => {
 
   it("draws a part of the bar for each line, and each line's state in words", async () => {
     await draw(<SetupScreen />);
-    expect(text()).toContain("Set up Northfield");
+    expect(text()).toContain(WORDS.title);
     expect(text()).toContain("1 of 4 done");
     expect(parts()).toHaveLength(4);
     await press("Bring them in, done, 12 here, 6 invites waiting");

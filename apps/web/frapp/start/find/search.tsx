@@ -9,7 +9,7 @@ import type {
 import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
 import { SearchField } from "../../ui/field";
-import { Skeleton, SkeletonRow } from "../../ui/states";
+import { Skeleton, SkeletonWords } from "../../ui/states";
 import { S } from "../../ui/symbol";
 import { useAround, WithResults } from "../stage";
 import { Card, CardRow, LinkWords, Opens, RowWords } from "./cards";
@@ -106,6 +106,8 @@ function Results({
   onAskAgain: () => void;
 }) {
   const none = state === "answered" && rows.length === 0;
+  // As tall as the answer that there is none, so Add is where it was after it.
+  const asking = state === "asking" && rows.length === 0;
   return (
     <Card
       foot={
@@ -114,7 +116,7 @@ function Results({
           track="find-chapter: add your chapter"
           label={START_WORDS.add(add)}
           lit={lit === rows.length}
-          ruled={!none}
+          ruled={!none && !asking}
           onClick={flow.addByHand}
         >
           <S.plus
@@ -153,10 +155,11 @@ function Results({
           {START_WORDS.noMatch}
         </p>
       ) : null}
-      {state === "asking" && rows.length === 0 ? (
+      {asking ? (
         <Skeleton label={START_WORDS.searching}>
-          <SkeletonRow lead="none" width="long" />
-          <SkeletonRow lead="none" width="medium" />
+          <div className="fr:mx-3.5 fr:mt-3">
+            <SkeletonWords size="label" width="long" />
+          </div>
         </Skeleton>
       ) : null}
       <div

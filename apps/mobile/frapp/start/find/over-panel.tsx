@@ -25,7 +25,7 @@ import {
 } from "../../theme";
 import { pressState, pressTag } from "../../ui/press-name";
 import { useUi } from "../../ui/provider";
-import { Skeleton, SkeletonRow } from "../../ui/states";
+import { Skeleton, SkeletonWords } from "../../ui/states";
 import { Symbol } from "../../ui/symbol";
 import { touchReach } from "../../ui/touch";
 import type { Leaving } from "../leaving";
@@ -161,6 +161,8 @@ export function Results({ flow }: { flow: FindFlow }) {
   if (!results) return null;
   const { state, rows, behind, add } = results;
   const none = state === "answered" && rows.length === 0;
+  // As tall as the answer that there is none, so the card doesn't jump to it.
+  const asking = state === "asking" && rows.length === 0;
   return (
     <Card
       foot={
@@ -172,7 +174,7 @@ export function Results({ flow }: { flow: FindFlow }) {
           style={({ pressed }) => [
             styles.row,
             styles.add,
-            !none && styles.ruled,
+            !none && !asking && styles.ruled,
             pressed && styles.rowPressed,
           ]}
         >
@@ -207,10 +209,11 @@ export function Results({ flow }: { flow: FindFlow }) {
           {START_WORDS.noMatch}
         </Text>
       ) : null}
-      {state === "asking" && rows.length === 0 ? (
+      {asking ? (
         <Skeleton label={START_WORDS.searching}>
-          <SkeletonRow lead="none" width="long" />
-          <SkeletonRow lead="none" width="medium" />
+          <View style={styles.none}>
+            <SkeletonWords size="label" width="long" />
+          </View>
         </Skeleton>
       ) : null}
       <View

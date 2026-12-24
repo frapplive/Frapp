@@ -393,7 +393,9 @@ export function CodeAsked({
         invalid={error !== null}
         describedBy={error === null ? undefined : why}
       />
-      <Refused id={why}>{error}</Refused>
+      <Refused id={why} apart>
+        {error}
+      </Refused>
       <Later
         label={
           seconds > 0

@@ -26,6 +26,11 @@ import { Wash } from "../ui/wash";
 import { reportHouseFailure, reportHousePace } from "./house-report";
 
 const HouseContext = createContext<HouseBehind | null>(null);
+/** Whether a step's words are over the house now, and how it says so. */
+const WordsContext = createContext<{ up: boolean; say(up: boolean): void }>({
+  up: false,
+  say: () => undefined,
+});
 
 /**
  * The house behind the pages before the app, the web's twin of the phone's
@@ -46,6 +51,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const [stage, setStage] = useState<HouseStage>("opening");
   const [standing, setStanding] = useState<string | null>(null);
   const [lifting, setLifting] = useState(false);
+  const [wordsUp, setWordsUp] = useState(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [link] = useState(() => new HouseLink());
 
@@ -140,6 +146,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     () => ({ link, stage, standing, enter }),
     [link, stage, standing, enter],
   );
+  const words = useMemo(() => ({ up: wordsUp, say: setWordsUp }), [wordsUp]);
 
   return (
     <HouseContext.Provider value={house}>
@@ -166,7 +173,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
           )}
         />
       ) : null}
-      {children}
+      <WordsContext value={words}>{children}</WordsContext>
     </HouseContext.Provider>
   );
 }
@@ -176,7 +183,30 @@ export function useHouse(view: HouseView | null, free: HouseFrame | null) {
   return useScreenOnHouse(useContext(HouseContext), true, view, free);
 }
 
+/**
+ * Whether another step's words were up when this one came, so it takes their
+ * place at once. Only the first words to come up over the house fade in.
+ */
+export function useWordsBefore(shown: boolean): boolean {
+  const { up, say } = useContext(WordsContext);
+  const [before] = useState(up);
+  useEffect(() => {
+    say(shown);
+    return () => say(false);
+  }, [say, shown]);
+  return before;
+}
+
 /** Whether the drawing is up yet, or can't be here. */
 export function useHouseStage(): HouseStage {
   return useContext(HouseContext)?.stage ?? "gone";
+}
+
+/**
+ * Whether its door has been gone through, and its light is all there is to
+ * see. Where there is no drawing there is no door to wait for.
+ */
+export function useThroughTheDoor(): boolean {
+  const house = useContext(HouseContext);
+  return house?.stage !== "up" || !!house.standing?.startsWith("through ");
 }
