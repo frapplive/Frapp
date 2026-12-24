@@ -684,7 +684,7 @@ export interface Database {
         };
         Returns: ServiceEntry[];
       };
-      /** `20261224062706` (#8757) — true when the ask is new. */
+      /** `20261224093354` (#8757) — true when the ask is new. */
       ask_to_join: {
         Args: { p_chapter_id: string; p_user_id: string };
         Returns: boolean;
@@ -1587,7 +1587,7 @@ export interface Database {
         Returns: ChannelReadReceipt[];
       };
       /**
-       * `20261224062707` (#8757). Makes the user a member of the school by an
+       * `20261224093355` (#8757). Makes the user a member of the school by an
        * address already proved. Answers `{ ok, reason, member_id }`. Service
        * role only.
        */
@@ -1771,7 +1771,7 @@ export interface Database {
         Args: { p_link_hash: string; p_actor: string };
         Returns: OpenCouncilReviewResult;
       };
-      /** `20261224062706` (#8757) — `returns jsonb`. */
+      /** `20261224093354` (#8757) — `returns jsonb`. */
       open_join_requests: {
         Args: { p_chapter_id: string };
         Returns: OpenJoinRequest[];
@@ -2341,7 +2341,7 @@ export interface Database {
         };
         Returns: string[];
       };
-      /** `20261224062706` (#8757) — `returns jsonb`. */
+      /** `20261224093354` (#8757) — `returns jsonb`. */
       school_councils: {
         Args: { p_school_id: string; p_user_id: string };
         Returns: SchoolCouncil[];
