@@ -16,11 +16,13 @@ import type { SeverityLevel } from '@sentry/nestjs';
 import { httpStatusClass, isPseudonymHex } from '@repo/observability';
 import type { ApiErrorResponseDto } from '../dtos/api-error.dto';
 import type { RequestContext } from '../types/request-context.types';
-import { pathOnly } from '../utils/path-only';
+import { forwardedCount } from '../middleware/proxy-chain-tripwire.middleware';
 import {
-  emitSanitizedHttpRequestLog,
-  hasMatchedExpressRoute,
-} from '../utils/http-request-log';
+  isQuiet,
+  routePathOf,
+  routeTemplateOf,
+} from '../middleware/request-trips.middleware';
+import { pathOnly } from '../utils/path-only';
 import { getRequestId } from '../../infrastructure/observability/request-als';
 import {
   pseudonymizeChapterId,
@@ -46,10 +48,14 @@ import { AuthFailureSpikeDetector } from '../../infrastructure/observability/aut
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
+import { captureSentryErrorCorrelated } from '../../infrastructure/analytics/posthog-runtime';
+import { noteOnRow } from '../../infrastructure/observability/request-trips';
 import {
-  captureSentryErrorCorrelated,
-  enqueueSanitizedLog,
-} from '../../infrastructure/analytics/posthog-runtime';
+  neverFails,
+  record,
+  trustedWord,
+} from '../../infrastructure/observability/rows';
+import { thrownAt } from '../../infrastructure/observability/thrown-at';
 import { readDeployedCommit } from '../../infrastructure/observability/deployed-commit';
 
 /**
@@ -95,16 +101,13 @@ function extractCode(exception: HttpException): string | undefined {
  *
  * Every denial the API issues — 401 from the auth guard, 403 from a guard or a
  * service, 429 from the throttler or a service's own limit — arrives here,
- * which is why the work plan's "wire through the existing seams, not scattered
- * ad-hoc calls" resolves to this class and not `LoggingInterceptor`. The
- * interceptor logs every request at `log` level and cannot tell a denial from a
- * success; adding the branch there would mean re-deriving status semantics in a
- * place that already has them flattened.
+ * so the refusal's own facts are recorded here and nowhere else.
  *
- * Four behaviors, by status class:
+ * Three behaviors, by status class:
  *
- *  - **401 / 403 / 429** → a `warn`-level `security_event` record, plus (401
- *    only) the sliding-window spike detector.
+ *  - **401 / 403 / 429** → a `warn`-level `security_event` line, the same
+ *    facts on the request's row, plus (401 only) the sliding-window spike
+ *    detector.
  *  - **>= 500** → the existing `error` log, and now `Sentry.captureException`,
  *    which nothing previously called, sent through `reportSwallowed`.
  *    `beforeSend` (built in `sentry-options.ts`) does the PII scrubbing; the
@@ -116,13 +119,6 @@ function extractCode(exception: HttpException): string | undefined {
  *    throwable, such as a bare `{ code, message, details }` record, becomes
  *    `[object Object]`) and double-report every 5xx this filter already sends
  *    through `toReportableError`.
- *  - **Unmatched 4xx** (no Express `request.route`) → the same sanitized
- *    `request` log the interceptor emits for matched routes. Unmatched
- *    `/v1/…` 404s never enter `LoggingInterceptor`, so without this they would
- *    never reach PostHog Logs (#2078). Exception messages stay off that row.
- *    401 / 403 / 429 already have `security_event` and are not double-logged
- *    as `request` here. Matched 4xx keep the interceptor as the request-log
- *    seam so a controller `NotFoundError` is not emitted twice.
  *  - **Every status** → the response body, one `ApiErrorResponseDto`. Its
  *    contract, `code` included, is `spec/architecture/README.md` § 10.
  *
@@ -155,10 +151,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const requestId = request.requestId ?? getRequestId() ?? 'unknown';
 
     // The caller went away before the provider finished: write no error log,
-    // send nothing to Sentry, add no error-log row, and do not write to a
-    // closed response. An `aborted` error on a still-writable response came
-    // from a server-side deadline (e.g. `boundedFillSignal`), not a departed
-    // caller, so it falls through to the 500 error path below.
+    // send nothing to Sentry, and do not write to a closed response. An
+    // `aborted` error on a still-writable response came from a server-side
+    // deadline (e.g. `boundedFillSignal`), not a departed caller, so it falls
+    // through to the 500 error path below.
     if (
       exception instanceof LanguageModelError &&
       exception.kind === 'aborted' &&
@@ -187,17 +183,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const message = http ? extractMessage(http) : 'Internal server error';
 
     const code = http ? extractCode(http) : undefined;
+    neverFails(() => noteOnRow({ code: code ?? thrownAt(exception) }));
 
     if (status >= 500) {
       const retryableProviderError =
         exception instanceof LanguageModelError && exception.retryable;
       const logLine = JSON.stringify({
         requestId,
-        userId: request.appUser?.id,
-        chapterId: request.chapterId,
+        ...whoAndWhere(request),
         method: request.method,
-        // Same leak as the request log, at `error` level (#1260).
-        path: pathOnly(request.url),
         statusCode: status,
         error: toReportableError(exception).stack,
         // A guard's 503 says only "could not verify" (#3143); what failed
@@ -222,12 +216,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         requestId,
         retryableProviderError ? 'warning' : 'error',
       );
-      this.enqueueSanitizedErrorLog(
-        request,
-        status,
-        requestId,
-        retryableProviderError ? 'WARN' : 'ERROR',
-      );
     } else {
       this.recordSecurityEvent(
         request,
@@ -235,7 +223,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         requestId,
         authFailureDetail(exception),
       );
-      this.enqueueUnmatchedClientErrorLog(request, status);
     }
 
     const body: ApiErrorResponseDto = {
@@ -270,6 +257,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // The address the throttler counts the caller under (an IPv6 one by its
       // /64), hashed before it goes anywhere.
       const originHash = pseudonymizeIp(clientAddress(request));
+      const from = whoAndWhere(request);
       // Which app, from what the clients already send (#3907): enough to tell
       // a stale mobile build from a dashboard tab. Never the raw header.
       const context: AuthFailureContext = {
@@ -285,26 +273,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
             kind,
             statusCode: status,
             method: request.method,
-            // Path only: a query string is free text on a public surface and
-            // routinely carries tokens. The status/route pair is the signal.
-            path: pathOnly(request.url),
             requestId,
-            userId: request.appUser?.id,
-            chapterId: request.chapterId,
-            originHash,
+            ...from,
+            // The address stands for the person as well as their code does.
+            originHash: isQuiet(request) ? undefined : originHash,
+            xffCount: forwardedCount(request),
             ...context,
           }),
         ),
       );
-
-      this.enqueueSanitizedSecurityLog(
-        request,
+      record('security-event', {
         kind,
-        status,
-        requestId,
-        originHash,
-        context,
-      );
+        reason: authFailure?.reason,
+        auth_error_code: trustedWord(authFailure?.authErrorCode),
+        token_expired: authFailure?.tokenExpired,
+      });
 
       if (kind !== 'auth_failure') return;
 
@@ -376,31 +359,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   /**
-   * Unmatched 4xx never reach `LoggingInterceptor`. Emit the sanitized request
-   * log from here so PostHog Logs still sees `status_class=4xx` with a
-   * path-only path. Skip security denials (already a `security_event` row)
-   * and matched routes (the interceptor already logged).
-   */
-  private enqueueUnmatchedClientErrorLog(
-    request: RequestContext,
-    status: number,
-  ): void {
-    if (status < 400 || status >= 500) return;
-    if (securityEventKind(status)) return;
-    if (hasMatchedExpressRoute(request)) return;
-    try {
-      emitSanitizedHttpRequestLog(new Logger('HTTP'), request, status);
-    } catch (error) {
-      logThrowable(
-        this.logger,
-        'warn',
-        'unmatched-request log emission failed',
-        error,
-      );
-    }
-  }
-
-  /**
    * Report a 5xx to Sentry with pseudonymous identity only.
    *
    * The ids are hashed *here* rather than left for `beforeSend` because the
@@ -417,22 +375,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
     level: SeverityLevel = 'error',
   ): void {
     const eventId = reportSwallowed(this.logger, `a ${status}`, () => {
-      const userHash = pseudonymizeUserId(request.appUser?.id);
-      const chapterHash = pseudonymizeChapterId(request.chapterId);
-      const path = pathOnly(request.url);
+      const { person, chapter, path } = whoAndWhere(request);
+      if (isQuiet(request)) {
+        // The SDK adds the request's own address to the event, ids and all.
+        Sentry.getIsolationScope().setSDKProcessingMetadata({
+          normalizedRequest: { url: path },
+        });
+      }
       return {
         error: exception,
         level,
         tags: {
-          ...(chapterHash ? { chapter: chapterHash } : {}),
+          ...(chapter ? { chapter } : {}),
           request_id: requestId,
           status_code: String(status),
           ...(request.method ? { http_method: request.method } : {}),
           ...(path ? { route: path } : {}),
         },
-        ...(userHash ? { user: { id: userHash } } : {}),
+        ...(person ? { user: { id: person } } : {}),
       };
     });
+    noteOnRow({ sentryId: eventId });
     this.emitSentryErrorCorrelated(request, status, requestId, eventId);
   }
 
@@ -451,17 +414,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
   ): void {
     if (!sentryEventId) return;
     try {
-      const userHash = pseudonymizeUserId(request.appUser?.id);
-      const chapterHash = pseudonymizeChapterId(request.chapterId);
+      const { person, chapter } = whoAndWhere(request);
       const distinctId =
-        (isPseudonymHex(userHash) ? userHash : undefined) ??
-        (isPseudonymHex(chapterHash) ? chapterHash : undefined) ??
+        (isPseudonymHex(person) ? person : undefined) ??
+        (isPseudonymHex(chapter) ? chapter : undefined) ??
         `req:${requestId}`;
       captureSentryErrorCorrelated(distinctId, {
         sentry_event_id: sentryEventId,
         trace_id: sentryTraceId(),
         request_id: requestId,
-        route: pathOnly(request.url),
+        route: routeTemplateOf(request),
         status_class: httpStatusClass(status),
         release: readDeployedCommit(),
       });
@@ -474,59 +436,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
   }
+}
 
-  private enqueueSanitizedErrorLog(
-    request: RequestContext,
-    status: number,
-    requestId: string,
-    severity: 'ERROR' | 'WARN' = 'ERROR',
-  ): void {
-    const userHash = pseudonymizeUserId(request.appUser?.id);
-    const chapterHash = pseudonymizeChapterId(request.chapterId);
-    const statusClass = httpStatusClass(status);
-    enqueueSanitizedLog({
-      body: 'error',
-      severity,
-      attributes: {
-        request_id: requestId,
-        method: request.method ?? 'UNKNOWN',
-        path: pathOnly(request.url) ?? '/',
-        status_code: status,
-        ...(statusClass ? { status_class: statusClass } : {}),
-        ...(userHash ? { user_hash: userHash } : {}),
-        ...(chapterHash ? { chapter_hash: chapterHash } : {}),
-      },
-    });
+/**
+ * Whom and which address a log line, Sentry and PostHog may name for a request,
+ * as codes. A quiet feature's names only its chapter and its route's template:
+ * the address can hold the id of whoever was reported or excused.
+ *
+ * The path never holds the query string, which can carry a token (#1260).
+ */
+function whoAndWhere(request: RequestContext): {
+  person?: string;
+  chapter?: string;
+  path?: string;
+} {
+  const chapter = pseudonymizeChapterId(request.chapterId);
+  if (isQuiet(request)) {
+    return { chapter, path: routePathOf(request) ?? undefined };
   }
-
-  private enqueueSanitizedSecurityLog(
-    request: RequestContext,
-    kind: string,
-    status: number,
-    requestId: string,
-    originHash: string | undefined,
-    context: AuthFailureContext,
-  ): void {
-    const userHash = pseudonymizeUserId(request.appUser?.id);
-    const chapterHash = pseudonymizeChapterId(request.chapterId);
-    const statusClass = httpStatusClass(status);
-    enqueueSanitizedLog({
-      body: 'security_event',
-      severity: 'WARN',
-      attributes: {
-        kind,
-        request_id: requestId,
-        method: request.method ?? 'UNKNOWN',
-        path: pathOnly(request.url) ?? '/',
-        status_code: status,
-        ...(statusClass ? { status_class: statusClass } : {}),
-        ...(originHash ? { origin_hash: originHash } : {}),
-        ...(userHash ? { user_hash: userHash } : {}),
-        ...(chapterHash ? { chapter_hash: chapterHash } : {}),
-        ...authFailureAttributes(context),
-      },
-    });
-  }
+  return {
+    person: pseudonymizeUserId(request.appUser?.id),
+    chapter,
+    path: pathOnly(request.url),
+  };
 }
 
 /**

@@ -2,11 +2,16 @@ import { Logger } from '@nestjs/common';
 import { Cron, type CronOptions } from '@nestjs/schedule';
 import { movedToProduction } from '#domain/utils/deployment-environment';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import {
+  currentTrips,
+  runCountingTrips,
+} from '../../infrastructure/observability/request-trips';
+import { writeRow } from '../../infrastructure/observability/rows';
 
 export type ReportedCronOptions = CronOptions & {
   /**
-   * Run on a staging whose chapter moved to production too. Only for a sweep
-   * that deletes data past its retention date and messages nobody.
+   * Run on a staging whose chapter moved to production too. Only for work that
+   * keeps a promise about data and messages nobody.
    */
   keepWhenMoved?: boolean;
 };
@@ -31,13 +36,16 @@ export type ReportedCronOptions = CronOptions & {
  * still come first: this is the seam for what they miss, and for the next
  * handler that has none.
  *
+ * Each run also leaves one `job` row (`rows.ts`), with how it ended, how long
+ * it took and whatever it told `record()`.
+ *
  * On a staging whose chapter moved to production (`movedToProduction`), every
  * tick is skipped before the handler runs: reminders, sweeps and workers
  * would otherwise keep writing to, and messaging members from, the copy they
- * no longer use. Checked per tick, so the switch needs no second home. A
- * sweep that only deletes data past its retention date passes
- * `keepWhenMoved: true` and keeps running, because staging still holds a full
- * copy of members' and prospects' data and those dates are promises
+ * no longer use. Checked per tick, so the switch needs no second home. Work
+ * that only keeps a promise about data (a deletion past its date, the list of
+ * who turned recording off) passes `keepWhenMoved: true` and keeps running,
+ * because staging still holds a full copy of members' and prospects' data
  * (`spec/behavior/data-retention.md`).
  */
 export function ReportedCron(
@@ -60,20 +68,26 @@ export function ReportedCron(
 
     const reported = async function (this: unknown, ...args: unknown[]) {
       if (!keepWhenMoved && movedToProduction()) return undefined;
-      try {
-        return await (original as (...a: unknown[]) => unknown).apply(
-          this,
-          args,
-        );
-      } catch (error) {
-        reportCaughtFailure(logger, {
-          level: 'error',
-          site,
-          message: `${owner}.${handler} rejected; skipping this tick`,
-          error,
-        });
-        return undefined;
-      }
+      return runCountingTrips(async () => {
+        let failed = false;
+        try {
+          return await (original as (...a: unknown[]) => unknown).apply(
+            this,
+            args,
+          );
+        } catch (error) {
+          failed = true;
+          reportCaughtFailure(logger, {
+            level: 'error',
+            site,
+            message: `${owner}.${handler} rejected; skipping this tick`,
+            error,
+          });
+          return undefined;
+        } finally {
+          writeJobRow(kebabCase(handler), failed);
+        }
+      });
     };
     Object.defineProperty(reported, 'name', { value: handler });
     descriptor.value = reported as typeof descriptor.value;
@@ -85,6 +99,26 @@ export function ReportedCron(
       descriptor,
     );
   };
+}
+
+/** One row per run, even one with nothing to do, so a job that stopped shows as a gap. */
+function writeJobRow(name: string, failed: boolean): void {
+  const trips = currentTrips();
+  if (!trips) return;
+  const { row } = trips;
+  row.written = true;
+  writeRow(
+    {
+      kind: 'job',
+      name,
+      // A failure the handler caught itself still cost the run some work.
+      outcome: failed || row.code ? 'failed' : 'ok',
+      code: row.code,
+      ms: Math.round(performance.now() - trips.openedAt),
+      facts: row.facts,
+    },
+    {},
+  );
 }
 
 /** `handleAutoAbsentSweep` → `handle-auto-absent-sweep`. */

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { CoalescingRunner, laterDate } from './coalescing-runner';
 import { ReportedCron } from './reported-cron.decorator';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { runApart } from '../../infrastructure/observability/request-trips';
 import type {
   AiRun,
   AiRunFailureReason,
@@ -224,7 +225,12 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       );
       if (!run) break;
       started += 1;
-      const work: Promise<void> = this.execute(run)
+      // The request or tick that found it is often another chapter's.
+      const who = {
+        chapterId: run.chapter_id,
+        userId: run.acting_user_id ?? undefined,
+      };
+      const work: Promise<void> = runApart(who, () => this.execute(run))
         .catch((error: unknown) => {
           // `execute` handles the handler's own errors; this is the
           // database failing under it. The lease runs out and the next

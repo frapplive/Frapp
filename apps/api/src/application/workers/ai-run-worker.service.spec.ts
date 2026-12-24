@@ -11,6 +11,19 @@ import type { RbacService } from '../services/rbac.service';
 import type { AiRunRef } from '#domain/entities/ai-run.entity';
 import { AI_RUN_LEASE_MS, aiRunFailureMessage } from '#domain/utils/ai-runs';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
+import {
+  currentTrips,
+  runCountingTrips,
+} from '../../infrastructure/observability/request-trips';
+import {
+  pseudonymizeChapterId,
+  pseudonymizeUserId,
+} from '../../infrastructure/observability/pseudonyms';
+import {
+  record,
+  setRecordingRules,
+} from '../../infrastructure/observability/rows';
+import { rowsWritten } from '#test/helpers/written-rows';
 import * as caught from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -754,6 +767,52 @@ describe('AiRunWorkerService', () => {
       expect(spy.claimNext).not.toHaveBeenCalled();
       expect(spy.deleteFinishedBefore).not.toHaveBeenCalled();
     });
+  });
+
+  it('records a run about its own member and chapter, not whoever’s request found it', async () => {
+    process.env.ANALYTICS_HMAC_SALT = 'ai-run-spec-salt';
+    setRecordingRules({
+      off: new Set(['chapter-off']),
+      team: new Set([OFFICER, 'finder']),
+    });
+    const run = jest.fn(async () => {
+      record('drafted', { count: 1 });
+      return { draft_id: DRAFT };
+    });
+    registry.register(handler({ run }));
+    await enqueue();
+    await runs.enqueue({
+      chapterId: 'chapter-off',
+      kind: 'minutes_draft',
+      dedupeKey: 'meeting:off',
+      requestedBy: OFFICER,
+      actingUserId: OFFICER,
+      input: {},
+      maxAttempts: 3,
+    });
+    const w = worker();
+
+    const rows = await rowsWritten(() =>
+      runCountingTrips(async () => {
+        const { row } = currentTrips()!;
+        row.about = () => ({ userId: 'finder', chapterId: 'finders-chapter' });
+        w.wake();
+        await new Promise(setImmediate);
+        await w.idle();
+        expect(row.facts).toEqual({});
+      }),
+    );
+
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(rows).toMatchObject([
+      {
+        name: 'drafted',
+        person: pseudonymizeUserId(OFFICER),
+        chapter: pseudonymizeChapterId(CHAPTER),
+      },
+    ]);
+    setRecordingRules(undefined);
+    delete process.env.ANALYTICS_HMAC_SALT;
   });
 
   it('prunes runs that finished more than 90 days ago, and nothing else', async () => {

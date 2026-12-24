@@ -121,7 +121,7 @@ export function parseDesktopVersionHeader(
 }
 
 /**
- * The build as the request log records it (#2507): the parsed value written
+ * The build as the logs record it (#2507): the parsed value written
  * back out, never the raw header, so a caller can't put free text into the log
  * through it. A desktop shell's value (#6611) is written the same way.
  * `invalid` is a header that was sent but doesn't parse. Absent (`undefined`)

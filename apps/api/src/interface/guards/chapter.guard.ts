@@ -535,6 +535,10 @@ export class ChapterGuard implements CanActivate {
     if (!appUser) {
       throw new ForbiddenException('User profile not found');
     }
+    // Before the refusals below, so their records say who was refused. A copy,
+    // since the lookup's result goes to every request that joined it
+    // (`appUserLookups`).
+    request.appUser = { id: appUser.id };
     if (requested.kind === 'refused') {
       throw requested.refusal;
     }
@@ -585,9 +589,8 @@ export class ChapterGuard implements CanActivate {
       throw notAMember();
     }
 
-    // Copies of the two shared lookups (`appUserLookups`, `chapterLookups`):
-    // their results go to every request that joined them.
-    request.appUser = { id: appUser.id };
+    // Copied, since the shared lookup's result (`chapterLookups`) goes to every
+    // request that joined it.
     request.member = member;
     request.chapterId = chapterId;
     request.subscriptionStatus = chapter.subscription_status;

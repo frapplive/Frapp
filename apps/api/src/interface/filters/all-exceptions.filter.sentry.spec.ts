@@ -33,7 +33,10 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     Sentry.init({
       ...buildSentryOptions(FIXTURE_DSN),
       defaultIntegrations: false,
-      integrations: [Sentry.linkedErrorsIntegration()],
+      integrations: [
+        Sentry.linkedErrorsIntegration(),
+        Sentry.requestDataIntegration(),
+      ],
       transport: () => ({
         send: (envelope: unknown) => {
           const items = Array.isArray(envelope) ? envelope[1] : undefined;
@@ -72,12 +75,14 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
       writableEnded?: boolean;
       destroyed?: boolean;
     } = {},
+    requestOverrides: Record<string, unknown> = {},
   ): void {
     const request = {
       requestId: 'req-2131',
       method: 'POST',
       url: '/v1/billing/checkout',
       ips: [],
+      ...requestOverrides,
     };
     const host = {
       switchToHttp: () => ({
@@ -221,6 +226,41 @@ describe('AllExceptionsFilter → Sentry, for a rethrown 5xx (#2131)', () => {
     ]);
     expect(JSON.stringify(sent[0])).not.toContain('Alice Smith');
   });
+
+  it.each([
+    [
+      '/v1/events/:eventId/excuses/:userId',
+      '/v1/events/:eventId/excuses/:userId',
+    ],
+    ['/v1/events/:eventId/attendees/:userId', undefined],
+  ])(
+    'names the person, and holds the address, only off a quiet feature (%s)',
+    async (path, template) => {
+      process.env.ANALYTICS_HMAC_SALT = 'filter-sentry-spec-salt';
+      const id = '3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b';
+      const url = path.replace(/:\w+/g, id);
+      Sentry.withIsolationScope((scope) => {
+        // As the SDK's own HTTP instrumentation leaves it.
+        scope.setSDKProcessingMetadata({
+          normalizedRequest: { method: 'PATCH', url },
+        });
+        const about = { url, route: { path }, appUser: { id } };
+        report(new Error('boom'), {}, about);
+      });
+      await Sentry.flush(2000);
+      delete process.env.ANALYTICS_HMAC_SALT;
+
+      const [{ request, tags, user }] = sent;
+      expect(tags?.route).toBe(request?.url);
+      if (template) {
+        expect(request).toMatchObject({ method: 'PATCH', url: template });
+        expect(user).toBeUndefined();
+      } else {
+        expect(request?.url).toMatch(/[0-9a-f]{64}/);
+        expect(user?.id).toMatch(/^[0-9a-f]{64}$/);
+      }
+    },
+  );
 
   it('leaves an ordinary 500 on default grouping', async () => {
     report(new Error('boom'));

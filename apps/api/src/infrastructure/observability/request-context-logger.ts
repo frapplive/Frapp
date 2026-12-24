@@ -15,10 +15,9 @@ type JsonLogOptions = {
  * The API keeps Nest's default format (`[Nest] <pid> - <ts> <LEVEL>
  * [<Context>]`) — that prefix is the only marker a caller cannot forge
  * (`spec/behavior/observability.md` § Structured Logging). This subclass
- * does not switch to JSON mode and does not replace the HTTP interceptor's
- * structured request log. It only puts `requestId` on the context so a
- * `Logger.log` from a service during a request is correlatable with the
- * interceptor line and the error body's `requestId`.
+ * does not switch to JSON mode. It only puts `requestId` on the context so a
+ * `Logger.log` from a service during a request is correlatable with the error
+ * body's `requestId`.
  *
  * Records emitted outside a request (boot, cron, workers) look exactly as
  * they did: no store, no extra token.
@@ -44,7 +43,7 @@ export class RequestContextLogger extends ConsoleLogger {
    * Logging's structured-log rules: `severity` sets the entry's level and
    * `time` its timestamp (Nest's numeric `timestamp` is not a form it reads),
    * and the rest lands in `jsonPayload`. A message that is itself a JSON
-   * object (the request log, `security_event`, `push_delivery`) is also
+   * object (`security_event`, `push_delivery`) is also
    * parsed into `data`, so its fields can be queried
    * (`jsonPayload.data.statusCode>=500`). It goes under `data`, never the top
    * level, so a logged object can't set `severity` or `requestId`. Each

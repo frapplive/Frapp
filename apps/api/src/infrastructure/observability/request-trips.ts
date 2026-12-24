@@ -15,7 +15,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * `storage.calls` when the response finishes. The same store gives #7512's
  * speed recorder its time split: the wall time with any call in flight,
  * before and after the checks end (`markChecksDone`), and the held lookups.
- * Code outside a request (workers, crons) has no store and counts nothing.
+ * A scheduled job opens one too (`ReportedCron`). Code outside both has no
+ * store and counts nothing.
  */
 export interface RequestTrips {
   /** PostgREST calls. */
@@ -61,6 +62,31 @@ export interface RequestTrips {
    */
   heldHits: number;
   heldMisses: number;
+  /** What this request's or job's own row will say (`rows.ts`). */
+  row: RowInProgress;
+}
+
+export type Facts = Record<string, string | number | boolean>;
+
+/** Who a row is about, as raw ids; only their codes are ever written. */
+export interface RowWho {
+  userId?: string;
+  chapterId?: string;
+  /** Whether the request uses a quiet feature (`quiet-features.ts`); unset outside one. */
+  quiet?: boolean;
+}
+
+interface RowInProgress {
+  /** `record()`'s facts, by name. */
+  facts: Record<string, Facts>;
+  /** The refusal's code, or where work was lost although it answered. */
+  code?: string;
+  sentryId?: string;
+  /** Why its body was refused, before any route was looked for. */
+  unread?: string;
+  /** Who the request is about, as far as its guards have got; none in a job. */
+  about?: () => RowWho;
+  written: boolean;
 }
 
 export type TripKind = 'db' | 'auth' | 'storage' | 'other';
@@ -81,12 +107,24 @@ function emptyTrips(): RequestTrips {
     busySince: 0,
     heldHits: 0,
     heldMisses: 0,
+    row: { facts: {}, written: false },
   };
 }
 
 /** Runs `fn` with a fresh count; every trip made inside it is counted there. */
 export function runCountingTrips<T>(fn: () => T): T {
   return storage.run(emptyTrips(), fn);
+}
+
+/**
+ * Runs work that isn't its caller's apart from the caller's row: a request
+ * that wakes a queue also runs other people's jobs, in other chapters. What it
+ * records is a row of its own, about `who`.
+ */
+export function runApart<T>(who: RowWho, fn: () => T): T {
+  const trips = emptyTrips();
+  trips.row = { facts: {}, about: () => who, written: true };
+  return storage.run(trips, fn);
 }
 
 /**
@@ -232,6 +270,14 @@ export function noteHeldLookup(hit: boolean): void {
   if (!trips) return;
   if (hit) trips.heldHits += 1;
   else trips.heldMisses += 1;
+}
+
+/** Notes on the open row why it ended as it did. */
+export function noteOnRow(
+  note: Pick<RowInProgress, 'code' | 'sentryId' | 'unread'>,
+): void {
+  const row = storage.getStore()?.row;
+  if (row) Object.assign(row, note);
 }
 
 /** The span attributes a request's count becomes. */

@@ -3,10 +3,17 @@ import * as path from 'node:path';
 import 'reflect-metadata';
 import { CronExpression } from '@nestjs/schedule';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { noteOnRow } from '../../infrastructure/observability/request-trips';
+import { record, writeRow } from '../../infrastructure/observability/rows';
 import { ReportedCron } from './reported-cron.decorator';
 
 jest.mock('../../infrastructure/observability/report-caught-failure', () => ({
   reportCaughtFailure: jest.fn(),
+}));
+
+jest.mock('../../infrastructure/observability/rows', () => ({
+  ...jest.requireActual<object>('../../infrastructure/observability/rows'),
+  writeRow: jest.fn(),
 }));
 
 const report = jest.mocked(reportCaughtFailure);
@@ -61,6 +68,30 @@ describe('ReportedCron', () => {
     await expect(sweeps.handleQuietSweep()).resolves.toBe('done');
     expect(sweeps.ran).toBe(1);
     expect(report).not.toHaveBeenCalled();
+  });
+
+  it('leaves one row a run: ok with its counts, failed, or failed where it caught its own', async () => {
+    class Jobs {
+      @ReportedCron(CronExpression.EVERY_MINUTE)
+      async handleSending(): Promise<void> {
+        record('sent', { count: 2 });
+        return Promise.resolve();
+      }
+      @ReportedCron(CronExpression.EVERY_MINUTE)
+      async handleCatching(): Promise<void> {
+        noteOnRow({ code: 'reminder-insert' });
+        return Promise.resolve();
+      }
+    }
+    const write = jest.mocked(writeRow).mockClear();
+    await new Jobs().handleSending();
+    await new Jobs().handleCatching();
+    await new Sweeps().handleNightlySweep();
+    expect(write.mock.calls.map(([row]) => row)).toMatchObject([
+      { name: 'handle-sending', outcome: 'ok', facts: { sent: { count: 2 } } },
+      { name: 'handle-catching', outcome: 'failed', code: 'reminder-insert' },
+      { name: 'handle-nightly-sweep', outcome: 'failed' },
+    ]);
   });
 
   describe('on a staging whose chapter moved to production', () => {
