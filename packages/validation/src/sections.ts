@@ -35,8 +35,7 @@ export const SECTION_NAMES = {
 
 /**
  * What New starts, in the order a member who never rearranges them sees.
- * Two readers: the phone's + panel (`apps/mobile/lib/quick-actions.ts`),
- * where the order's reasons are recorded, and web's New
+ * Two readers: the phone's + (`apps/mobile/frapp/shell/new-actions.ts`) and web's New
  * (`apps/web/frapp/shell/new-pane.tsx`), which draws the ones a browser can
  * start (`WEB_NEW_ACTIONS`) and needs an address there for each. Who may use
  * each is `availableNewActions`, one rule for both.

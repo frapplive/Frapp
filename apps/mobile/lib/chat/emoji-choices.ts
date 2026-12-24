@@ -19,7 +19,6 @@ import {
   parseSkinTone,
   type SkinTone,
 } from "@repo/chat-core/emoji-skin";
-import { recordRecentEmoji } from "./recent-emoji";
 
 /**
  * The member's emoji choices on this phone (#6735), the twin of web's
@@ -29,9 +28,8 @@ import { recordRecentEmoji } from "./recent-emoji";
  * their skin tone, which the picker sets (`frapp/chat/emoji-picker.tsx`,
  * #6978).
  *
- * AsyncStorage, read once and best-effort, as the recents are
- * (`./recent-emoji`): a storage error reads as a new member's (the four
- * default reactions, no tone), and a failed write keeps the choice until the
+ * AsyncStorage, read once and best-effort: a storage error reads as a new
+ * member's (the four default reactions, no tone), and a failed write keeps the choice until the
  * app restarts. A use waits for the read, then lands on top of what was
  * stored, so a reaction on a cold start doesn't wipe the earlier ones; and
  * when the read failed, a use counts for this run but isn't written, so it
@@ -149,8 +147,6 @@ export function recordEmojiUse(emoji: string): void {
       /* Best-effort: the ranking holds until the app restarts. */
     });
   });
-  // Today's emoji sheet still opens on the recents.
-  recordRecentEmoji(emoji);
 }
 
 const toneSnapshot = () => tone;

@@ -15,7 +15,6 @@
     "./member-avatar-tint": "./src/member-avatar-tint.ts",
     "./glass": "./src/glass.ts",
     "./nav-glyphs": "./src/nav-glyphs.ts",
-    "./chat-backgrounds": "./src/chat-backgrounds.ts",
     "./crest": "./src/crest.ts",
     "./symbols": "./src/symbols.ts",
     "./role-tint": "./src/role-tint.ts"
@@ -28,7 +27,6 @@
     "tokens:write": "UPDATE_FRAPP_CSS=1 vitest run src/tokens.spec.ts"
   },
   "dependencies": {
-    "@repo/chat-core": "*",
     "@repo/color": "*"
   },
   "devDependencies": {
