@@ -26,7 +26,8 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(async () => ({
     data: {
       updated_at: "2026-12-15T23:40:00Z",
-      event_start_time: "2026-12-15T17:00:00Z",
+      // 5 PM where the reader is, so its day is the 15th in every zone.
+      event_start_time: new Date(2026, 11, 15, 17).toISOString(),
     },
   })),
   askDraft: vi.fn(async () => ({})),
