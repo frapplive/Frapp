@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { usePostingMoves } from "@repo/hooks/posting-moves";
@@ -26,6 +26,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { ConfirmDialog } from "./task-dialogs";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import {
   PANEL_MARK,
   panelAddress,
@@ -54,10 +55,10 @@ export function PostingPage({
   postingId: string;
   narrow?: boolean;
 }) {
-  const router = useRouter();
   const params = useSearchParams();
   const page = usePostingPage(postingId);
   const panelBack = usePanelBack();
+  const go = useCalendarMoves();
   const back = panelBack.onBack;
   const dayBack = usePanelDayBack();
   const hold = usePaidWriteHold();
@@ -68,8 +69,7 @@ export function PostingPage({
   const moves = usePostingMoves({
     say: tellAs("posting-page: line"),
     openTask: (taskId) => {
-      if (taskId)
-        router.replace(panelAddress(params, { kind: "task", id: taskId }));
+      if (taskId) go.step(panelAddress(params, { kind: "task", id: taskId }));
       else back();
     },
     leave: back,
@@ -115,7 +115,7 @@ export function PostingPage({
                 <Button
                   unmet={hold.hold}
                   onClick={() =>
-                    router.push(
+                    go.open(
                       postingPanelAddress(params, ready.posting.id, {
                         edit: true,
                       }),
@@ -134,7 +134,7 @@ export function PostingPage({
       <PaneBody>
         <PostingPageBody
           page={page}
-          onBack={() => router.push(panelAddress(params, null))}
+          onBack={() => go.close(panelAddress(params, null))}
           busy={moves.busy}
           hold={hold.hold}
           onWho={moves.changeWho}

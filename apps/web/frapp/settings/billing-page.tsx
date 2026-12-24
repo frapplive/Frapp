@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   CHECKOUT_RETURN_WORDS,
@@ -15,25 +15,29 @@ import {
   subscriptionStatusSymbol,
   useBillingInterval,
   usePlanBilling,
+  usePlanChange,
   useStripeHandoff,
   type PlanAction,
   type StripeHandoff,
 } from "@repo/hooks/plan-billing-settings";
+import type { PlanChange } from "@repo/hooks/use-billing";
 import {
   BILLING_INTERVALS,
   FRAPP_TEAM_EMAIL,
   OFFLINE_WORD,
   type BillingInterval,
 } from "@repo/validation";
-import { goWithinPage } from "@/lib/address/address";
+import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { errorToast } from "../ui/toast";
+import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -59,6 +63,7 @@ export function BillingPage() {
   const plan = usePlanBilling(isOffline, true);
   const stripeReturn = useStripeReturn(plan.status);
   const [view, setView] = useState<"page" | "plan">("page");
+  const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
   const back = (
     <div>
@@ -118,7 +123,7 @@ export function BillingPage() {
             <Row
               size="compact"
               title={WORDS.cancelPlan}
-              onOpen={() => handoff.go({ to: "portal", flow: "cancel" })}
+              onOpen={() => setCanceling(true)}
               trailing={opens}
             />
           ) : null}
@@ -127,6 +132,9 @@ export function BillingPage() {
           {WORDS.closeBefore} {email}.
         </p>
       </section>
+      {canceling ? (
+        <CancelPlanDialog plan={plan} onClose={() => setCanceling(false)} />
+      ) : null}
     </div>
   );
 }
@@ -149,7 +157,7 @@ type Plan = ReturnType<typeof usePlanBilling>;
 function useStripeReturn(status: Plan["status"]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
+  const replace = useReplaceAddress();
   const outcome = readCheckoutOutcome(params.get("checkout"));
   return {
     ...useCheckoutReturn(outcome, status),
@@ -158,7 +166,7 @@ function useStripeReturn(status: Plan["status"]) {
       query.delete("checkout");
       const search = query.toString();
       const href = search ? `${pathname}?${search}` : pathname;
-      if (!goWithinPage(href, "replace")) router.replace(href);
+      replace(href);
     },
   };
 }
@@ -225,6 +233,7 @@ function PlanRow({
             }
             title={<span id="plan-panel-heading">{plan.name}</span>}
             meta={plan.meta}
+            wrap
             trailing={
               stripeReturn.awaiting ? (
                 stripeReturn.exhausted ? (
@@ -246,6 +255,23 @@ function PlanRow({
               ) : null
             }
           />
+          {plan.summer && (plan.canManage || plan.summer.taken) ? (
+            <Row
+              title={plan.summer.title}
+              meta={plan.summer.meta}
+              wrap
+              trailing={
+                plan.canManage ? (
+                  <PlanChangeButton
+                    plan={plan}
+                    label={plan.summer.label}
+                    change={plan.summer.change}
+                    track="billing-page: summer off"
+                  />
+                ) : null
+              }
+            />
+          ) : null}
           {plan.choice?.showCharge && !stripeReturn.awaiting ? (
             <Row
               title={WORDS.firstCharge}
@@ -364,6 +390,20 @@ function PlanActionSlot({
   if (!plan.canManage) {
     return action.ask ? <RowValue>{action.ask}</RowValue> : null;
   }
+  const { to } = action;
+  if (to.to === "keep") {
+    return (
+      <PlanChangeButton
+        plan={plan}
+        label={action.label}
+        change={{ change: "keep" }}
+        track="billing-page: keep plan"
+      />
+    );
+  }
+  if (to.to === "come_back") {
+    return <ComeBackButton plan={plan} label={action.label} />;
+  }
   return (
     <Button
       track="billing-page: action label"
@@ -372,15 +412,85 @@ function PlanActionSlot({
       unmet={plan.isOffline ? OFFLINE_WORD : null}
       pending={handoff.pending}
       onClick={() =>
-        handoff.go(
-          action.to.to === "checkout"
-            ? { to: "checkout", interval }
-            : action.to,
-        )
+        handoff.go(to.to === "checkout" ? { to: "checkout", interval } : to)
       }
     >
       {action.label}
     </Button>
+  );
+}
+
+/** One press that changes the plan in Frapp, with no trip to Stripe. */
+function PlanChangeButton({
+  plan,
+  label,
+  change,
+  track,
+}: {
+  plan: Plan;
+  label: string;
+  change: PlanChange;
+  track: string;
+}) {
+  const save = usePlanChange();
+  return (
+    <Button
+      track={track}
+      size="small"
+      unmet={plan.isOffline ? OFFLINE_WORD : null}
+      pending={save.pending !== null}
+      onClick={() =>
+        void save.make(change).then((line) => {
+          if (line) errorToast({ line, track: "billing-page: change failed" });
+        })
+      }
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** Coming back during the summer off is charged that day, so it asks first. */
+function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
+  const save = usePlanChange();
+  const [asking, setAsking] = useState(false);
+  const busy = save.pending !== null;
+  const pay = async () => {
+    const line = await save.make({ change: "end_summer_off", pay_today: true });
+    if (line) errorToast({ line, track: "billing-page: come back failed" });
+    else setAsking(false);
+  };
+  return (
+    <>
+      <Button
+        track="billing-page: come back"
+        size="small"
+        unmet={plan.isOffline ? OFFLINE_WORD : null}
+        onClick={() => setAsking(true)}
+      >
+        {label}
+      </Button>
+      <Dialog
+        open={asking}
+        onOpenChange={setAsking}
+        busy={busy}
+        title={WORDS.comeBackAsk}
+        line={WORDS.chargedToday(plan.comeBackPrice)}
+        actions={
+          <>
+            <DialogCancel disabled={busy} />
+            <Button
+              variant="main"
+              track="billing-page: come back pay"
+              pending={busy}
+              onClick={() => void pay()}
+            >
+              {WORDS.payNow(plan.comeBackPrice)}
+            </Button>
+          </>
+        }
+      />
+    </>
   );
 }
 

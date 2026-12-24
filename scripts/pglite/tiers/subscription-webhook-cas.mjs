@@ -203,7 +203,9 @@ try {
         `select concat_ws(' ', billing_interval, current_period_end::date,
                   coalesce(subscription_ends_at::date::text, 'renews'),
                   case when card_on_file then 'card' else 'no-card' end,
-                  case when first_charge_pending then 'pending' else 'charged' end) as t
+                  case when first_charge_pending then 'pending' else 'charged' end,
+                  summer_off_from::date, half_off_at::date,
+                  case when half_off_next then 'half' end) as t
            from public.chapters where id = $1::uuid`,
         [CH_TERMS],
       )
@@ -214,6 +216,9 @@ try {
     subscription_ends_at: "2027-10-01T12:00:00Z",
     card_on_file: true,
     first_charge_pending: true,
+    summer_off_from: "2028-06-01T12:00:00Z",
+    half_off_at: "2027-09-15T12:00:00Z",
+    half_off_next: true,
   });
   const written = await terms();
   await apply(CH_TERMS, T_OLD, { billing_interval: "year" });
@@ -222,20 +227,23 @@ try {
   await apply(CH_TERMS, T_LATER, {
     subscription_ends_at: null,
     first_charge_pending: false,
+    summer_off_from: null,
+    half_off_next: false,
   });
   const renewed = await terms();
   checks.push(
     [
-      written === "month 2027-10-01 2027-10-01 card pending",
-      `terms: a newer event writes the interval, dates, card and first charge (got ${written})`,
+      written ===
+        "month 2027-10-01 2027-10-01 card pending 2028-06-01 2027-09-15 half",
+      `terms: a newer event writes the interval, dates, card, first charge, summer off and half off (got ${written})`,
     ],
     [
       kept === written,
       `terms: an older event and a patch without them change nothing (got ${kept})`,
     ],
     [
-      renewed === "month 2027-10-01 renews card charged",
-      `terms: a null end is a plan that renews again (got ${renewed})`,
+      renewed === "month 2027-10-01 renews card charged 2027-09-15",
+      `terms: a null end renews again, a null summer is none, and when half off was taken stays (got ${renewed})`,
     ],
   );
 

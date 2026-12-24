@@ -175,6 +175,31 @@ describe("parsePointsArgs", () => {
     expect(r.value.reason).toBe("showing up early again");
   });
 
+  it("takes the whole name the @ list writes, up to the amount (#8942)", () => {
+    const read = (args: string) => {
+      const r = parsePointsArgs(args);
+      return r.ok ? [r.value.memberToken, r.value.amount, r.value.reason] : r;
+    };
+    expect(read("grant @Sam Rivera 5 for Setup crew")).toEqual([
+      "Sam Rivera",
+      5,
+      "Setup crew",
+    ]);
+    expect(read("deduct @Mary Ann de la Cruz 3 for 2 late dues")).toEqual([
+      "Mary Ann de la Cruz",
+      3,
+      "2 late dues",
+    ]);
+  });
+
+  it("looks for the amount before the reason only", () => {
+    const r = parsePointsArgs("grant @sam 5pts for 2 late nights");
+    expect(r).toEqual({
+      ok: false,
+      error: "Amount must be a positive whole number of points",
+    });
+  });
+
   it("rejects an unknown action", () => {
     const r = parsePointsArgs("award @alice 5 for x");
     expect(r.ok).toBe(false);
@@ -252,6 +277,41 @@ describe("parseTaskArgs", () => {
       dueAt: null,
       pointReward: 5,
     });
+  });
+
+  it("takes as many words after the @ as name one member (#8942)", () => {
+    // Monday, 9 November 2026.
+    const now = new Date(2026, 10, 9, 12);
+    const roster = ["sam rivera", "april", "april may"];
+    const isMember = (name: string) => roster.includes(name.toLowerCase());
+    const read = (args: string) => {
+      const r = parseTaskArgs(args, now, isMember);
+      return r.ok
+        ? [r.value.assigneeToken, r.value.dueDate, r.value.pointReward]
+        : r.error;
+    };
+    expect(read('"Sweep" @Sam Rivera friday 5')).toEqual([
+      "Sam Rivera",
+      "2026-11-13",
+      5,
+    ]);
+    expect(read('"Sweep" @Sam Rivera')).toEqual(["Sam Rivera", null, null]);
+    // April, due 5 May, though an April May is in the chapter too.
+    expect(read('"Sweep" @April May 5 10')).toEqual([
+      "April",
+      "2027-05-05",
+      10,
+    ]);
+    expect(read('"Sweep" @April May')).toEqual(["April May", null, null]);
+    expect(read('"Sweep" @April Nov 14')).toEqual([
+      "April",
+      "2026-11-14",
+      null,
+    ]);
+    // A name nobody has takes no words from the date.
+    expect(read('"Sweep" @Sam Whitlock friday')).toMatch(
+      /due date can't be read/,
+    );
   });
 
   it("treats points as optional (null when omitted)", () => {
@@ -702,6 +762,22 @@ describe("taskFormPrefill (#3865)", () => {
     expect(taskFormPrefill("Sweep 2026-11-12")).toEqual({
       title: "Sweep",
       dueDate: "2026-11-12",
+    });
+  });
+
+  it("takes a member's whole name, and leaves the rest its slots (#8942)", () => {
+    const isMember = (name: string) => name === "Sam Rivera";
+    expect(
+      taskFormPrefill(
+        "Sweep the porch @Sam Rivera 2026-11-12 5",
+        undefined,
+        isMember,
+      ),
+    ).toEqual({
+      title: "Sweep the porch",
+      assigneeToken: "Sam Rivera",
+      dueDate: "2026-11-12",
+      pointReward: 5,
     });
   });
 

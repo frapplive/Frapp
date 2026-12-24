@@ -46,6 +46,9 @@ export const BLANK_NAME_REFUSAL = "Enter a name.";
 export const SERVER_BUSY_COPY =
   "Frapp is busy right now. Try again in a moment.";
 
+/** A charge the bank refused, in a change to the plan that needed it. */
+export const CARD_DECLINED_MESSAGE = "The card was declined.";
+
 export const OFFLINE_COPY = "No connection.";
 /** A module gate's refusal, for any module without copy of its own. */
 export const MODULE_OFF_COPY =
@@ -197,6 +200,7 @@ export const GOOGLE_CALENDAR_SIGN_IN_COPY = {
  * vaguer but never wrong.
  */
 export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
+  [CARD_DECLINED_MESSAGE]: CARD_DECLINED_MESSAGE,
   // Self-assignable roles (#4958, `RbacService`), each sent with the code
   // `role.not_self_assignable` and already in its reader's words: a member's
   // refused join or leave, a join by someone left out of events, a pick that

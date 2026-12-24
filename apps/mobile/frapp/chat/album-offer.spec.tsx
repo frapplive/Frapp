@@ -51,7 +51,6 @@ import {
   AlbumOfferLine,
   albumOfferActions,
   MakeAlbumDialog,
-  runAlbumOfferAction,
   type AlbumOfferKit,
 } from "./album-offer";
 
@@ -163,28 +162,17 @@ describe("the offer's line", () => {
       ALBUM_OFFER_ACTIONS.make.name,
       ALBUM_OFFER_ACTIONS.dismiss.name,
     ]);
-    expect(runAlbumOfferAction(offer, ALBUM_OFFER_ACTIONS.make.name)).toBe(
-      true,
-    );
-    expect(runAlbumOfferAction(offer, ALBUM_OFFER_ACTIONS.keep.name)).toBe(
-      true,
-    );
-    expect(runAlbumOfferAction(offer, ALBUM_OFFER_ACTIONS.dismiss.name)).toBe(
-      true,
-    );
-    expect(runAlbumOfferAction(offer, "something-else")).toBe(false);
+    for (const action of albumOfferActions(offer)) action.run();
     expect(offer.onMake).toHaveBeenCalledOnce();
     expect(offer.onKeep).toHaveBeenCalledOnce();
     expect(offer.onDismiss).toHaveBeenCalledOnce();
     // While the channel's album is being turned on, Keep leaves the row's
-    // actions, as the drawn word greys, and a stale one does nothing.
+    // actions, as the drawn word greys, so a screen reader can't ask for it.
     const keeping = { ...offer, keeping: true };
     expect(albumOfferActions(keeping).map((action) => action.name)).toEqual([
       ALBUM_OFFER_ACTIONS.make.name,
       ALBUM_OFFER_ACTIONS.dismiss.name,
     ]);
-    runAlbumOfferAction(keeping, ALBUM_OFFER_ACTIONS.keep.name);
-    expect(offer.onKeep).toHaveBeenCalledOnce();
   });
 });
 

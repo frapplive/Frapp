@@ -145,14 +145,8 @@ export function closeAddress(names: readonly string[]): void {
  */
 function closeTo(from: string, to: string): void {
   if (to === from) return;
-  const state = ownState();
-  const chain = pushedOver(state);
-  const at = chain.lastIndexOf(withoutHash(to));
-  if (at !== -1) {
-    window.history.go(at - chain.length);
-    return;
-  }
-  window.history.replaceState(state, "", to);
+  if (backToAddress((address) => address === withoutHash(to))) return;
+  window.history.replaceState(ownState(), "", to);
 }
 
 /**
@@ -185,6 +179,20 @@ export function pushAddressHref(href: string): void {
  */
 export function closeToAddress(href: string): void {
   closeTo(currentAddress(), addressWith(href, {}));
+}
+
+/**
+ * Goes Back to the last address `under` picks among those this tab pushed the
+ * current entry over, so Forward reopens what was closed, and says whether
+ * there was one.
+ */
+export function backToAddress(under: (address: string) => boolean): boolean {
+  const chain = pushedOver(ownState());
+  let at = chain.length - 1;
+  while (at >= 0 && !under(chain[at]!)) at--;
+  if (at === -1) return false;
+  window.history.go(at - chain.length);
+  return true;
 }
 
 /**
@@ -221,9 +229,7 @@ export function goWithinPage(
   if (target.origin !== window.location.origin) return false;
   if (
     target.pathname !== window.location.pathname &&
-    !(
-      sameWindow?.(target.pathname) && sameWindow(window.location.pathname)
-    )
+    !(sameWindow?.(target.pathname) && sameWindow(window.location.pathname))
   ) {
     return false;
   }

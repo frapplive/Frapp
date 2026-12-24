@@ -341,6 +341,13 @@ export const FEATURE_EVENTS = {
   'billing-interval-set': { feature: 'billing', properties: ['interval'] },
   // `flow`: the task the portal opened on, or `home` for its own page.
   'billing-portal-opened': { feature: 'billing', properties: ['flow'] },
+  'plan-canceled': { feature: 'billing', properties: ['reason', 'at_once'] },
+  'plan-kept': { feature: 'billing', properties: [] },
+  'plan-offer-taken': {
+    feature: 'billing',
+    properties: ['offer', 'while_canceling', 'reason'],
+  },
+  'summer-off-ended': { feature: 'billing', properties: ['paid'] },
 } as const satisfies Record<string, FeatureEventDefinition>;
 
 export interface FeatureEventDefinition {
