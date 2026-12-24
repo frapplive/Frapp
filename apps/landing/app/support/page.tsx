@@ -25,7 +25,7 @@ const sections = [
   {
     heading: "2. Joining a chapter",
     paragraphs: [
-      "An officer in your chapter can send you an invite link or code. If yours doesn't work, ask for a new one.",
+      "An officer in your chapter can send you an invite link. If yours doesn't work, ask for a new one.",
     ],
   },
   {
