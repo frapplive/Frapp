@@ -428,39 +428,34 @@ test("runOasdiff reads exit 0 as clean, 1 as breaking, anything else as an error
 const change = (operation, route, text, level = 3) => ({ id: "x", text, level, operation, path: route, section: "paths" });
 
 /** contractBreaks between two commits whose contracts are their own names, with what oasdiff was asked. */
-function breaksBetween(result, waivers = "") {
+function breaksBetween(result) {
   const asked = [];
   const breaks = contractBreaks({
     specAt: (ref) => `the contract at ${ref}`,
     from: SHA_A,
     to: "origin/main",
-    waivers,
     bin: "/bin/oasdiff",
     oasdiff: ({ basePath, headPath, ignorePath, format }) => {
-      asked.push({ base: readFileSync(basePath, "utf8"), head: readFileSync(headPath, "utf8"), waived: ignorePath && readFileSync(ignorePath, "utf8"), format });
+      asked.push({ base: readFileSync(basePath, "utf8"), head: readFileSync(headPath, "utf8"), ignorePath, format });
       return result;
     },
   });
   return { breaks, asked };
 }
 
-test("contractBreaks names each break as the line that would waive it, and leaves warnings out", () => {
+test("contractBreaks names each break, and leaves warnings out", () => {
   const output = JSON.stringify([change("POST", "/v1/a", "api path removed without deprecation"), change("GET", "/v1/b", "removed the optional property 'c'", 2)]);
   const { breaks, asked } = breaksBetween({ status: "breaking", output });
   assert.deepEqual(breaks, ["POST /v1/a api path removed without deprecation"]);
-  // The release is what the API is held to, never the other way round.
-  assert.deepEqual(asked, [{ base: `the contract at ${SHA_A}`, head: "the contract at origin/main", waived: undefined, format: "json" }]);
+  // The API is held to the release, never the other way round, and no waiver counts: a line written
+  // for the release stable had would hide the same route gone from under one that does call it.
+  assert.deepEqual(asked, [{ base: `the contract at ${SHA_A}`, head: "the contract at origin/main", ignorePath: undefined, format: "json" }]);
 });
 
-test("contractBreaks waives with the [stable] lines alone", () => {
-  const { breaks, asked } = breaksBetween({ status: "clean", output: "[]" }, "GET /v1/a api path removed without deprecation\n[stable] GET /v1/b api path removed without deprecation\n");
-  assert.deepEqual(breaks, []);
-  assert.equal(asked[0].waived, "GET /v1/b api path removed without deprecation\n");
-});
-
-test("contractBreaks throws when it can't compare", () => {
+test("contractBreaks answers none for a clean comparison, and throws when it can't compare", () => {
+  assert.deepEqual(breaksBetween({ status: "clean", output: "[]" }).breaks, []);
   assert.throws(() => breaksBetween({ status: "error", output: "exit status: 102\nno such spec" }), /oasdiff failed to compare .* \(exit status: 102 no such spec\)/);
-  assert.throws(() => contractBreaks({ specAt: () => null, from: SHA_A, to: SHA_B, waivers: "" }), /Cannot read apps\/api\/openapi\.json at a{40}\./);
+  assert.throws(() => contractBreaks({ specAt: () => null, from: SHA_A, to: SHA_B }), /Cannot read apps\/api\/openapi\.json at a{40}\./);
 });
 
 // ── The CI wiring ───────────────────────────────────────────────────────────

@@ -37,6 +37,8 @@ it("_plan-move.yml installs oasdiff before it plans, and a failed install doesn'
   const install = at(/run: bash scripts\/install-oasdiff\.sh/);
   assert.ok(install !== -1 && install < at(/run: node scripts\/ci\/plan-release-move\.mjs/));
   assert.match(steps[install].body, /continue-on-error: true/);
+  // The script retries a stalled download for eight minutes, and the job has ten.
+  assert.match(steps[install].body, /timeout-minutes: 2$/m);
 });
 
 describe("promote.yml", () => {

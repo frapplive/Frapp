@@ -41,10 +41,10 @@ export function isAncestor({ git = runGit, sha, of }) {
 /** Every commit a rollback took back. */
 export const takenBack = ({ git }) => new Set(releases({ git, kind: TAKEN_BACK_TAGS }).map(({ sha }) => sha));
 
-/** The releases in `history` that are older than `sha` and were never taken back, in its order. */
+/** The releases in `history` that are older than `sha` and were never taken back, in its order. An iterator: each one asks git. */
 export function releasesBefore({ git, sha, history }) {
   const bad = takenBack({ git });
-  return history.filter((release) => release.sha !== sha && !bad.has(release.sha) && isAncestor({ git, sha: release.sha, of: sha }));
+  return history.values().filter((release) => release.sha !== sha && !bad.has(release.sha) && isAncestor({ git, sha: release.sha, of: sha }));
 }
 
 /**

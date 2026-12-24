@@ -92,8 +92,8 @@ import { compareRegistries, parseRegistry } from "./ci/lib/shipped-builds-regist
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SPEC_PATH = "apps/api/openapi.json";
 const OASDIFF_BIN = path.join(REPO_ROOT, ".cache", "oasdiff", "oasdiff");
-export const IGNORE_PATH = "apps/mobile/store/api-breaking-ignore.txt";
-export const STABLE = "[stable]";
+const IGNORE_PATH = "apps/mobile/store/api-breaking-ignore.txt";
+const STABLE = "[stable]";
 /** The level `--fail-on ERR` fails on, as oasdiff's JSON has it. */
 const OASDIFF_ERR = 3;
 
@@ -204,22 +204,13 @@ export function waiverLines(text, { onStable = false } = {}) {
     .map((line) => (onStable ? line.slice(STABLE.length).trim() : line));
 }
 
-/** Writes the entries of `text` where oasdiff can read them, and answers the path, or undefined when there are none. */
-function writeWaivers({ dir, text, onStable = false }) {
-  const waivers = waiverLines(text ?? "", { onStable });
-  if (waivers.length === 0) return undefined;
-  const file = path.join(dir, onStable ? "err-ignore-stable.txt" : "err-ignore.txt");
-  writeFileSync(file, `${waivers.join("\n")}\n`, "utf8");
-  return file;
-}
-
 /**
  * What the apps built at commit `from` may call that the API at commit `to`
- * dropped or changed, each as the line that would waive it, less what the
- * `[stable]` lines of `waivers` (the ignore file's text) waive. Throws when it
- * can't compare, so that never reads as no break.
+ * dropped or changed, one line each. Throws when it can't compare, so that
+ * never reads as no break. No waiver counts: each was written after looking at
+ * other builds than this one.
  */
-export function contractBreaks({ from, to, waivers, bin = OASDIFF_BIN, specAt = specAtRef, oasdiff = runOasdiff }) {
+export function contractBreaks({ from, to, bin = OASDIFF_BIN, specAt = specAtRef, oasdiff = runOasdiff }) {
   const dir = mkdtempSync(path.join(tmpdir(), "oasdiff-release-"));
   try {
     const [basePath, headPath] = [from, to].map((ref, i) => {
@@ -229,8 +220,7 @@ export function contractBreaks({ from, to, waivers, bin = OASDIFF_BIN, specAt = 
       writeFileSync(file, spec, "utf8");
       return file;
     });
-    const ignorePath = writeWaivers({ dir, text: waivers, onStable: true });
-    const { status, output } = oasdiff({ bin, basePath, headPath, ignorePath, format: "json" });
+    const { status, output } = oasdiff({ bin, basePath, headPath, format: "json" });
     if (status === "error") throw new Error(`oasdiff failed to compare the API of ${from} with that of ${to} (${output.replace(/\s+/g, " ")}).`);
     if (status === "clean") return [];
     return JSON.parse(output)
@@ -339,8 +329,15 @@ export function checkShipped({
     return 2;
   }
   const dir = workDir();
-  const ignoreBuilds = writeWaivers({ dir, text: ignoreText });
-  const ignoreStable = writeWaivers({ dir, text: ignoreText, onStable: true });
+  const ignoreFile = (name, options) => {
+    const waivers = ignoreText === null ? [] : waiverLines(ignoreText, options);
+    if (waivers.length === 0) return undefined;
+    const file = path.join(dir, name);
+    writeFileSync(file, `${waivers.join("\n")}\n`, "utf8");
+    return file;
+  };
+  const ignoreBuilds = ignoreFile("err-ignore.txt");
+  const ignoreStable = ignoreFile("err-ignore-stable.txt", { onStable: true });
   let failed = false;
   const broken = { builds: false, stable: false };
   for (const { sha, labels, onStable } of baselines) {

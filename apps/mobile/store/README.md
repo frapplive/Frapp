@@ -1037,8 +1037,7 @@ nothing else.
 app and phone update only at Promote, so the check also compares with the release stable runs and
 the one Roll back would put it on (`stable/v*` tags). To remove something they call: ship the apps
 without the call, promote twice, then remove it. If neither the web app nor the phone app of those
-releases calls it, waive it on a line that starts with `[stable]`. Promote reads those lines too, for
-the release it would give stable.
+releases calls it, waive it on a line that starts with `[stable]`.
 
 **A break the shipped binaries don't depend on** (a route only the web dashboard calls) is waived
 in [`api-breaking-ignore.txt`](api-breaking-ignore.txt), which the check hands to oasdiff's
