@@ -238,7 +238,7 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(renderEmail(content).text).toBe(
       [
         "You're signed up",
-        'State IFC and the chapters you picked have your details, and will be in touch about recruitment.',
+        'State IFC has your details, and will be in touch about recruitment.',
         'Chapters: Alpha House, Beta House',
         'Change my chapters: https://x/i',
         'Withdraw or delete my info: https://x/w',

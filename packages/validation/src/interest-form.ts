@@ -321,11 +321,11 @@ export const COUNCIL_FORM_COPY = {
   submit: "Sign up",
   submitting: "Signing up…",
   doneTitle: "You're signed up",
-  /** Above the list of chapters they picked. */
-  doneChapters: (count: number) =>
-    count === 1
-      ? "This chapter has your details:"
-      : `These ${count} chapters have your details:`,
+  /**
+   * Above the list of chapters they picked. Never that the chapters have
+   * their details: one that isn't on Frapp yet doesn't (#9071).
+   */
+  doneChapters: "You picked:",
   doneNone: (council: string) => `${council} has your details.`,
   doneEmailed: "We've emailed you a link to change or delete this.",
 } as const;

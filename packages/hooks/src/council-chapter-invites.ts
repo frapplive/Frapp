@@ -36,9 +36,6 @@ export type DirectoryChapter = components["schemas"]["DirectoryChapterDto"];
 /** The council's invite to an officer of one. */
 export type CouncilChapterInvite =
   components["schemas"]["CouncilChapterInviteDto"];
-/** One waiting for whoever signed in with the address it went to. */
-export type WaitingCouncilInvite =
-  components["schemas"]["WaitingCouncilInviteDto"];
 
 // The council's side ------------------------------------------------------------
 
