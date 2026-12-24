@@ -89,12 +89,12 @@ describe("PhotoPages", () => {
       (node) => (node.type as unknown) === "GestureDetector",
     )[0]!.props.gesture as Built;
 
-  it("says whose it is, when, and which of how many, naming its buttons for the photo", () => {
+  it("says whose it is, which of how many, and when, naming its buttons for the photo", () => {
     const drawn = draw();
     const text = screenText(drawn);
     expect(text).toContain("Tess Vaughn");
     expect(text).toContain(
-      `Today at 6:40 PM · ${MESSAGE_WORDS.photoPlace(1, 2)}`,
+      `${MESSAGE_WORDS.photoPlace(1, 2)} · Today at 6:40 PM`,
     );
     expect(
       drawn.root.findAll(

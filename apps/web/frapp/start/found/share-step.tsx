@@ -85,6 +85,8 @@ function Message({ flow }: { flow: FoundFlow }) {
         ref={field}
         className="fr:max-h-field-area"
         value={flow.message}
+        // Its names are all spelled their own way.
+        spellCheck={false}
         onChange={(event) => flow.typeMessage(event.target.value)}
       />
     </Field>

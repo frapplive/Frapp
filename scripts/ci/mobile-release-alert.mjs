@@ -2,7 +2,8 @@
 // Emails the owner when an app release run fails: Deploy production's app
 // release (its `mobile-plan`, `walk`, `mobile` and `ota` jobs), and the desktop apps'
 // releases (`desktop-release.yml`, and Deploy production's `desktop` job,
-// #6409).
+// #6409). Deploy production's `lake` job, which changes the hourly job in
+// BigQuery, has its alert here too (#8969).
 //
 // Why it exists (Paul, 2026-11-18, "I need to know about that sooner"): the
 // phone app's iOS builds failed on the signing profile for three hours after a
@@ -24,8 +25,8 @@
 // Env inputs:
 //   GITHUB_TOKEN       — required (issues: write, actions: read)
 //   GITHUB_REPOSITORY  — required, owner/repo
-//   ALERT_CONFIG       — required, `production-mobile`, `desktop-release` or
-//                        `production-desktop`
+//   ALERT_CONFIG       — required, `production-mobile`, `desktop-release`,
+//                        `production-desktop` or `production-lake`
 //   NEEDS              — required, `toJSON(needs)` from the workflow
 //   BUILD              — the run's build choice (`auto`, `ios`, ...). The phone
 //                        app: `inputs.mobile_build`; production's desktop
@@ -156,11 +157,38 @@ export const PRODUCTION_DESKTOP_CONFIG = {
   closesOn: "the next Deploy production whose desktop job succeeds",
 };
 
+/** Deploy production's data step: `deploy-production.yml`'s `lake` job (scripts/ci/lake-deploy.mjs). */
+export const PRODUCTION_LAKE_CONFIG = {
+  name: "production-lake",
+  workflowLabel: "Deploy production",
+  workflowFile: ".github/workflows/deploy-production.yml",
+  // Skipped on a dry run or a migrations-only run.
+  gateJob: "lake",
+  releases: "the lake's SQL",
+  jobs: {
+    lake: "check the shipped commit's `lake/` on made-up records and put it in use in BigQuery",
+  },
+  alert: defineAlert({
+    title: "Deploy production could not update the lake's SQL — the hourly job goes on with what it had",
+    labels: ["area:ci", "P2"],
+  }),
+  impact: "The apps and the API shipped, and members notice nothing.",
+  howToFix:
+    "Open the failed step's log from the run link. `Assertion failed` says what should hold in `lake/check/` and doesn't: " +
+    "fix the SQL and merge. If Google refused access, or can't find `lake_sql`, the owner runs `scripts/gcp/lake.sh`. " +
+    "Anything else is Google's own error, and a line number in it counts in what `node scripts/ci/lake-deploy.mjs check` prints.",
+  closesOn: "the next Deploy production whose lake job succeeds",
+};
+
 export const ALERT_CONFIGS = {
   [PRODUCTION_MOBILE_CONFIG.name]: PRODUCTION_MOBILE_CONFIG,
   [DESKTOP_RELEASE_CONFIG.name]: DESKTOP_RELEASE_CONFIG,
   [PRODUCTION_DESKTOP_CONFIG.name]: PRODUCTION_DESKTOP_CONFIG,
+  [PRODUCTION_LAKE_CONFIG.name]: PRODUCTION_LAKE_CONFIG,
 };
+
+/** What the run was to release, in the alert's words. */
+const released = (config) => config.releases ?? "the app";
 
 const MARKER_PREFIX = "<!-- mobile-release-failing:";
 
@@ -232,7 +260,7 @@ function context({ sha, runtime, runUrl, runtimeLabel = "Runtime" }) {
 
 export function buildIssueBody(config, classified, { failedSteps = [], sha = "", runtime = "", runUrl = "" } = {}) {
   return [
-    `A **${config.workflowLabel}** run failed to release the app (\`${config.workflowFile}\`).`,
+    `A **${config.workflowLabel}** run failed to release ${released(config)} (\`${config.workflowFile}\`).`,
     "",
     ...describeFailure(config, classified, failedSteps),
     "",
@@ -250,7 +278,7 @@ export function buildIssueBody(config, classified, { failedSteps = [], sha = "",
 
 export function buildCommentBody(config, classified, { failedSteps = [], sha = "", runtime = "", runUrl = "", reopened = false } = {}) {
   return [
-    reopened ? `**Reopened.** ${config.workflowLabel} failed to release the app again.` : "What fails changed. Now:",
+    reopened ? `**Reopened.** ${config.workflowLabel} failed to release ${released(config)} again.` : "What fails changed. Now:",
     "",
     ...describeFailure(config, classified, failedSteps),
     "",
@@ -259,7 +287,7 @@ export function buildCommentBody(config, classified, { failedSteps = [], sha = "
 }
 
 export function buildRecoveryBody(config, { sha = "", runtime = "", runUrl = "" } = {}) {
-  return [`**Recovered.** A ${config.workflowLabel} run released the app with every job green.`, "", ...context({ sha, runtime, runUrl, runtimeLabel: config.runtimeLabel })].join("\n");
+  return [`**Recovered.** A ${config.workflowLabel} run released ${released(config)} with every job green.`, "", ...context({ sha, runtime, runUrl, runtimeLabel: config.runtimeLabel })].join("\n");
 }
 
 function defaultWriteSummary(markdown) {
@@ -328,7 +356,7 @@ export async function runAlert({
   logger.log?.(`[mobile-release-alert:${config.name}] verdict ${verdict}; alert ${alert.action}${alert.issueNumber ? ` #${alert.issueNumber}` : ""}`);
   writeSummary(
     [
-      `## ${config.workflowLabel}: app release alert`,
+      `## ${config.workflowLabel}: release alert`,
       "",
       `Verdict: **${verdict}**. Alert: ${alert.action}${alert.issueNumber ? ` (#${alert.issueNumber})` : ""}.`,
       ...Object.entries(classified.results).map(([job, result]) => `- \`${job}\`: ${result}`),

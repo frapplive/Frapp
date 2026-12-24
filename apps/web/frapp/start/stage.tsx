@@ -211,7 +211,7 @@ export function Stage({
                     above
                   ) : (
                     <div
-                      className="fr:absolute fr:inset-x-3 fr:bottom-full fr:flex fr:flex-col fr:justify-end"
+                      className="fr:absolute fr:inset-x-4 fr:bottom-full fr:flex fr:flex-col fr:justify-end"
                       style={{ maxHeight: seen.height - (height ?? 0) - BAR }}
                     >
                       {above}

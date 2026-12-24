@@ -162,19 +162,16 @@ export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
 }
 
 /**
- * What was refused, under the field it was typed in. Its line is there before
- * it says anything, in the space a button keeps from its field, so nothing
- * moves as it comes and goes (#8311).
+ * What was refused, under the code it is about. A labelled field says it in its
+ * label's place (`Field`'s `wrong`). Its line is there before it says anything,
+ * so nothing moves as it comes and goes (#8311).
  */
 export function Refused({
   id,
-  apart = false,
   children,
 }: {
-  /** What the field it is about points at (`Field`'s `wrong`). */
+  /** What the code's field points at. */
   id?: string;
-  /** Quiet words come next and not a button, whose space it would be in. */
-  apart?: boolean;
   children: string | null;
 }) {
   const { beside } = useAround();
@@ -185,12 +182,7 @@ export function Refused({
       id={id}
       className={cn(
         "fr:m-0 fr:min-h-lh fr:text-meta fr:text-bad",
-        !beside && "fr:text-center",
-        apart
-          ? !beside && "fr:-my-1"
-          : beside
-            ? "fr:-mt-3.5 fr:-mb-4"
-            : "fr:-mt-3 fr:-mb-3.5",
+        !beside && "fr:-my-1 fr:text-center",
       )}
     >
       {children}

@@ -13,9 +13,10 @@ import {
 } from "@repo/hooks/use-found-flow";
 import { timing } from "@repo/theme/tokens";
 import { mintJoinUrl, START_WORDS } from "@repo/validation";
+import { signInPath } from "@/lib/auth/redirect";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { FOUND_PATH, HOME_PATH, JOIN_PATH, SIGN_IN_PATH } from "../../routes";
+import { FOUND_PATH, HOME_PATH, JOIN_PATH } from "../../routes";
 import { chatAddress } from "../../shell/open-channel";
 import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "../../ui/failure-toast";
@@ -75,7 +76,7 @@ function Opened() {
       : opens.to === "app"
         ? HOME_PATH
         : opens.to === "flow" && signedOut
-          ? `${SIGN_IN_PATH}?redirectTo=${encodeURIComponent(FOUND_PATH)}`
+          ? signInPath(FOUND_PATH)
           : null;
   useEffect(() => {
     if (elsewhere) router.replace(elsewhere);

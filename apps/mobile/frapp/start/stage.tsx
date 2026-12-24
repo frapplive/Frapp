@@ -398,7 +398,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: size.startWords,
     justifyContent: "flex-end",
-    paddingHorizontal: space[3],
+    paddingHorizontal: space[4],
   },
   panel: {
     flexShrink: 1,

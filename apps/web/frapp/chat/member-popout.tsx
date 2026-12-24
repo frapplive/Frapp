@@ -7,7 +7,7 @@ import {
   type Directory,
 } from "@repo/hooks";
 import { directoryModulesOn } from "@repo/hooks/directory-views";
-import { MemberCard } from "../directory/member-card";
+import { MemberCard, type MemberCardStepBack } from "../directory/member-card";
 import { FLOAT_ROOM_CLASS, Popover } from "../ui/popover";
 import { useChapterModules } from "./chapter-modules";
 
@@ -82,6 +82,7 @@ export function MemberPopout({
   const pressedOutside = useRef(false);
   /** Whether a press or a focus outside is what is closing it. */
   const left = useRef(false);
+  const stepBackRef: MemberCardStepBack = useRef(null);
   if (!target) return null;
   return (
     <Popover
@@ -123,6 +124,12 @@ export function MemberPopout({
         pressedOutside.current =
           event.type === "dismissableLayer.pointerDownOutside";
       }}
+      // In a step inside the card, Escape goes back a step first.
+      onEscapeKeyDown={(event) => {
+        if (!stepBackRef.current) return;
+        event.preventDefault();
+        stepBackRef.current();
+      }}
       // Escape, Close and a pick give focus back to the name or row it came
       // from; a press elsewhere leaves it where the press put it.
       onCloseAutoFocus={(event) => {
@@ -140,12 +147,14 @@ export function MemberPopout({
           dir={dir}
           gone={gone}
           onClose={onClose}
+          stepBackRef={stepBackRef}
         />
       ) : (
         <ChatMemberCard
           key={target.userId}
           userId={target.userId}
           onClose={onClose}
+          stepBackRef={stepBackRef}
         />
       )}
     </Popover>
@@ -156,9 +165,11 @@ export function MemberPopout({
 function ChatMemberCard({
   userId,
   onClose,
+  stepBackRef,
 }: {
   userId: string;
   onClose: () => void;
+  stepBackRef: MemberCardStepBack;
 }) {
   const modules = useChapterModules();
   const dir = useDirectory({
@@ -167,7 +178,13 @@ function ChatMemberCard({
     ...directoryModulesOn(modules),
   });
   return (
-    <MemberCard userId={userId} dir={dir} gone={false} onClose={onClose} />
+    <MemberCard
+      userId={userId}
+      dir={dir}
+      gone={false}
+      onClose={onClose}
+      stepBackRef={stepBackRef}
+    />
   );
 }
 

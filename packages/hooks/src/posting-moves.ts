@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { memberLabel, openTaskWhoEdit, type TaskWho } from "@repo/validation";
 import { useOpenTaskOfficer } from "./open-task-officer";
-import { POSTING_PAGE_WORDS } from "./posting-page";
+import { POSTING_PAGE_WORDS, type PostingPage } from "./posting-page";
 import { useMemberDisplayNames } from "./use-members";
 import { useClaimPosting } from "./use-claim-posting";
 import type { Tell } from "./use-failure-line";
@@ -17,12 +17,16 @@ import type { OpenTask } from "./use-open-tasks";
  * first, so the page draws its own confirm while `askingTakeDown` is set.
  */
 export function usePostingMoves(go: {
+  /** The posting as the list has it (`usePostingPage`). */
+  read: PostingPage;
   say: Tell;
   openTask: (taskId: string | null) => void;
   leave: () => void;
+  here?: boolean;
 }) {
-  const { say, openTask, leave } = go;
-  const { claim, claiming } = useClaimPosting({ say, openTask });
+  const { read, say, openTask, leave, here } = go;
+  const { claim, claiming } = useClaimPosting({ say, openTask, here });
+  const [pressed, setPressed] = useState<PostingPage | null>(null);
   const { nameFor } = useMemberDisplayNames();
   const [askingTakeDown, setAskingTakeDown] = useState(false);
   const officer = useOpenTaskOfficer({
@@ -45,7 +49,16 @@ export function usePostingMoves(go: {
   });
 
   return {
-    claim: (posting: OpenTask) => claim(posting.id),
+    /**
+     * What the page draws. The list drops a posting as Claim is pressed, so
+     * until the claim answers the page keeps the one it had, never the line
+     * that says it can't be claimed.
+     */
+    page: claiming && pressed && read.status === "gone" ? pressed : read,
+    claim: (posting: OpenTask) => {
+      setPressed(read);
+      return claim(posting.id);
+    },
     claiming,
     /** Who can claim's pick, sent only when it changes anything. */
     changeWho: (posting: OpenTask, who: TaskWho | null) => {

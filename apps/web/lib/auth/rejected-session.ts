@@ -1,9 +1,15 @@
 "use client";
 
 import { isSessionOver } from "@repo/hooks/auth-error-copy";
-import { COUNCIL_REVIEW_PATH, SCHOOL_PAGE_PATH } from "@repo/validation";
-import { isAuthSessionMissingError, type User } from "@supabase/supabase-js";
+import {
+  isAuthRetryableFetchError,
+  isAuthSessionMissingError,
+  type User,
+} from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isOpenPage } from "@/lib/auth/open-pages";
+import { signInPath } from "@/lib/auth/redirect";
+import { readSession } from "@/lib/auth/request-token";
 import { signOutCurrentSession, signingOutHere } from "@/lib/auth/session";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 
@@ -41,35 +47,48 @@ let checking = false;
 /** Set once this tab is on its way to `/sign-in` with the notice. */
 let leaving = false;
 
-/** Routes a signed-out visitor belongs on; nothing here sends them away. */
-const SIGNED_OUT_ROUTES = [
-  "/sign-in",
-  "/sign-up",
-  "/join",
-  "/no-access",
-  // The camera check-in link's page: signed out, it offers the app and sign
-  // in with the link kept, and its Sign out keeps the link the same way.
-  "/check-in",
-  // Both sign in where they stand, and their links carry what they are for.
-  SCHOOL_PAGE_PATH,
-  COUNCIL_REVIEW_PATH,
-  "/auth",
-];
+/**
+ * Whether the page in this tab may stay open signed out: sign-in, the pages
+ * that open that way, and joining, which draws an invite before any account
+ * and asks for the sign-in itself.
+ */
+function mayStaySignedOut(): boolean {
+  const path = window.location.pathname;
+  return path === "/sign-in" || path === "/join" || isOpenPage(path);
+}
 
 /**
  * The session ended outside this tab's own sign-out paths: another tab of the
  * same browser signed out (they share the session cookie, and Supabase tells
  * every tab), so this one is left on a dashboard whose reads carry no token.
  * Go to `/sign-in`, unless this tab is already leaving with the notice, whose
- * URL must not be overwritten, or is on a route that is fine signed out.
+ * URL must not be overwritten, or is on a page that is fine signed out.
  */
 export function leaveWhenSignedOutElsewhere(): void {
-  if (leaving) return;
-  const path = window.location.pathname;
-  if (SIGNED_OUT_ROUTES.some((r) => path === r || path.startsWith(`${r}/`))) {
+  if (leaving || mayStaySignedOut()) return;
+  window.location.assign("/sign-in");
+}
+
+/**
+ * A page that opened with no session in the browser. The proxy signs a visit
+ * in first, but a page the browser draws from its own cache (a tab it
+ * reopens) never asks it, and a session can end between the two. Its reads
+ * would carry no token, so it goes to sign-in with its address kept, as the
+ * proxy sends it. A refresh that couldn't reach Auth says nothing about the
+ * session, so that page stays and shows its own error.
+ */
+export async function signInFirst(): Promise<void> {
+  if (mayStaySignedOut()) return;
+  try {
+    const { data, error } = await readSession(createSupabaseBrowserClient());
+    if (data.session || isAuthRetryableFetchError(error)) return;
+  } catch {
+    // The read ran out of time: no verdict either.
     return;
   }
-  window.location.assign("/sign-in");
+  if (leaving || mayStaySignedOut()) return;
+  const { pathname, search } = window.location;
+  window.location.replace(signInPath(`${pathname}${search}`));
 }
 
 /**

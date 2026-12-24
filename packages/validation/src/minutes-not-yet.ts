@@ -35,6 +35,10 @@ export const MINUTES_NOT_YET_COPY = {
   /** The note-taker's start card. */
   notesPlaceholder: "Paste or type your notes from the meeting",
   notesLabel: "Your notes from the meeting",
+  /** In place of the box when saved notes couldn't be read. */
+  notesLoadFailed: "Your notes didn't load",
+  /** Upload a transcript's hover word then. */
+  notesNotLoaded: "Notes not loaded",
   draft: "Draft the minutes",
   /** A transcript a video call exported, drafted from (#8045 step 5; Paul, 2026-12-15).
    * "Meeting" went on 2026-12-22, so Own notes only fits beside it on a phone. */

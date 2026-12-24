@@ -4,7 +4,7 @@ import { openMessageLink } from "@/lib/chat/open-link";
 import { Button } from "../../ui/button";
 import { Field, TextField } from "../../ui/field";
 import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
-import { Later, Refused } from "../words";
+import { Later } from "../words";
 
 /** An address at the school, which finds it and is sent the code. */
 export function SchoolEmail({ flow }: { flow: CouncilFlow }) {
@@ -28,14 +28,13 @@ export function SchoolEmail({ flow }: { flow: CouncilFlow }) {
           onSubmitEditing={flow.send}
         />
       </Field>
-      <Refused>{form.error}</Refused>
       <Button
         wide
         variant="main"
         label={START_WORDS.sendCode}
         pending={flow.busy}
         // Greyed only for the wait between codes: an address that isn't one
-        // yet is answered under the field, as at sign-in.
+        // yet is answered at the field, as at sign-in.
         unmet={form.email.trim() ? form.main.unmet : null}
         onPress={flow.send}
       />

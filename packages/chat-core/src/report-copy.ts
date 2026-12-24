@@ -1,5 +1,6 @@
 import { statusOf } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
+import { AI_REPORT_COPY } from "@repo/validation";
 
 /**
  * What a member reporting a message is told, on web and mobile alike (#2687).
@@ -31,6 +32,8 @@ export const REPORT_FORM_TITLE = "Report message";
 export const REPORT_FORM_PROMPT = "Why are you reporting it?";
 /** Web's reason dropdown while it is blank; the phone lists the reasons. */
 export const REPORT_REASON_BLANK = "Pick a reason";
+/** The box for a few words more, worded as every "Report this" words it. */
+export const REPORT_DETAILS_LABEL = AI_REPORT_COPY.note_label;
 /** Send's hover word while the reason is blank. */
 export const REPORT_REASON_NEEDED = "Reason needed";
 export const REPORT_SEND_LABEL = "Send report";

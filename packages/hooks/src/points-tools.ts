@@ -448,6 +448,25 @@ export function adjustMemberOptions(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/**
+ * The draft after a change. Under Fine the box itself carries the minus, so
+ * the officer sees what will be taken before they submit (#8589), and going
+ * back to Adjustment drops it.
+ */
+export function changedAdjustDraft(
+  draft: AdjustDraft,
+  patch: Partial<AdjustDraft>,
+): AdjustDraft {
+  const next = { ...draft, ...patch };
+  const amount = next.amount.trim();
+  if (next.category === "FINE") {
+    return /^\d+$/.test(amount) ? { ...next, amount: `-${amount}` } : next;
+  }
+  return draft.category === "FINE" && patch.category
+    ? { ...next, amount: amount.replace(/^-/, "") }
+    : next;
+}
+
 /** Why the adjustment can't be sent yet, or `null`: `AdjustPointsDto`'s bounds. */
 export function adjustDraftUnmet(
   draft: AdjustDraft,
@@ -509,7 +528,7 @@ export function useAdjustPointsForm({
     words,
     draft,
     set: (patch: Partial<AdjustDraft>) =>
-      setDraft((current) => ({ ...current, ...patch })),
+      setDraft((current) => changedAdjustDraft(current, patch)),
     members,
     unmet,
     /** Whether leaving now would throw typing away (the unsaved guard). */

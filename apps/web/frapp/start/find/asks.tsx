@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import {
   FIND_KINDS,
   type FindFlow,
@@ -14,7 +14,6 @@ import { Field, TextField } from "../../ui/field";
 import type { Leaving } from "../leaving";
 import { StepForm } from "../sign-in-steps";
 import { Aside, useAround, WithResults } from "../stage";
-import { Refused } from "../words";
 import { LinkWords } from "./cards";
 import { useLitLine } from "./lit-line";
 import { Schools } from "./schools";
@@ -29,10 +28,9 @@ export function LinkField({
   >;
 }) {
   const { beside } = useAround();
-  const why = useId();
   return (
     <StepForm onSubmit={flow.openLink}>
-      <Field label={START_WORDS.linkLabel} wrong={flow.linkError && why}>
+      <Field label={START_WORDS.linkLabel} wrong={flow.linkError}>
         <TextField
           value={flow.link}
           // A member lands here, with their invites over it: a phone's
@@ -48,7 +46,6 @@ export function LinkField({
           onChange={(event) => flow.typeLink(event.target.value)}
         />
       </Field>
-      <Refused id={why}>{flow.linkError}</Refused>
       <Button type="submit" variant="main" className="fr:w-full">
         {START_WORDS.openLink}
       </Button>

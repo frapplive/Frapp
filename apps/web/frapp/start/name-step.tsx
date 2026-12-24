@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  type KeyboardEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-} from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
 import { pingOf, yourFrame } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
 import type { HouseLook, HouseView, HouseYou } from "@repo/house-scene/view";
@@ -26,7 +20,7 @@ import type { HeldPhoto } from "./held-photo";
 import { StepForm } from "./sign-in-steps";
 import { Aside, Stage } from "./stage";
 import { useSeen } from "./use-seen";
-import { Later, Refused, Says, TermsLine } from "./words";
+import { Later, Says, TermsLine } from "./words";
 
 /**
  * Who you are, with your own frame over the fire filling in as you type
@@ -82,7 +76,6 @@ export function NameStep({
 }) {
   const first = useRef<HTMLInputElement>(null);
   const last = useRef<HTMLInputElement>(null);
-  const why = useId();
   const { asks, name, ready, keepOld, known } = named;
   // A phone's keyboard would cover the room as they come into it.
   const { beside } = useSeen();
@@ -121,51 +114,48 @@ export function NameStep({
         }}
       >
         {asks ? (
-          <>
-            <div className="fr:flex fr:items-start fr:gap-2">
-              <Box
-                label={REAL_NAME_COPY.firstLabel}
-                wrong={named.lineFor("first") && why}
-              >
-                <TextField
-                  ref={first}
-                  name="given-name"
-                  autoFocus={beside}
-                  value={name.first}
-                  disabled={held}
-                  maxLength={DISPLAY_NAME_MAX_LENGTH}
-                  autoComplete="given-name"
-                  autoCapitalize="words"
-                  autoCorrect="off"
-                  enterKeyHint="next"
-                  onKeyDown={(event) => goesOn(event, last.current)}
-                  onChange={(event) => named.type("first", event.target.value)}
-                  onBlur={() => named.leaveBox("first")}
-                />
-              </Box>
-              <Box
-                label={REAL_NAME_COPY.lastLabel}
-                wrong={named.lineFor("last") && why}
-              >
-                <TextField
-                  ref={last}
-                  name="family-name"
-                  value={name.last}
-                  disabled={held}
-                  maxLength={DISPLAY_NAME_MAX_LENGTH}
-                  autoComplete="family-name"
-                  autoCapitalize="words"
-                  autoCorrect="off"
-                  enterKeyHint="done"
-                  onChange={(event) => named.type("last", event.target.value)}
-                  onBlur={() => named.leaveBox("last")}
-                />
-              </Box>
-            </div>
-            <Refused id={why}>
-              {named.lineFor("first") ?? named.lineFor("last")}
-            </Refused>
-          </>
+          <div className="fr:flex fr:items-start fr:gap-2">
+            <Box
+              label={REAL_NAME_COPY.firstLabel}
+              wrong={named.lineFor("first")}
+            >
+              <TextField
+                ref={first}
+                name="given-name"
+                autoFocus={beside}
+                value={name.first}
+                disabled={held}
+                maxLength={DISPLAY_NAME_MAX_LENGTH}
+                autoComplete="given-name"
+                autoCapitalize="words"
+                autoCorrect="off"
+                enterKeyHint="next"
+                onKeyDown={(event) => goesOn(event, last.current)}
+                onChange={(event) => named.type("first", event.target.value)}
+                onBlur={() => named.leaveBox("first")}
+              />
+            </Box>
+            <Box label={REAL_NAME_COPY.lastLabel} wrong={named.lineFor("last")}>
+              <TextField
+                ref={last}
+                name="family-name"
+                value={name.last}
+                disabled={held}
+                maxLength={DISPLAY_NAME_MAX_LENGTH}
+                autoComplete="family-name"
+                autoCapitalize="words"
+                autoCorrect="off"
+                enterKeyHint="done"
+                // Return asks for the button, so it says what is wrong here
+                // as leaving the box does.
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") named.leaveBox("last");
+                }}
+                onChange={(event) => named.type("last", event.target.value)}
+                onBlur={() => named.leaveBox("last")}
+              />
+            </Box>
+          </div>
         ) : null}
         {keepOld ? (
           <Aside>

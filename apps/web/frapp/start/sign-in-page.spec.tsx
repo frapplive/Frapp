@@ -8,7 +8,7 @@ import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import type { HouseView } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
-import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../proxy";
+import { AUTH_ROUTES, needsAuth } from "../../proxy";
 import { AUTH_FLIP_MAP } from "../flip-map.js";
 
 const state = vi.hoisted(() => ({
@@ -402,12 +402,7 @@ describe("the web's sign-in", () => {
 describe("its address", () => {
   it("is never signed in first, and takes sign-up's", () => {
     for (const route of ["/sign-in", "/desktop-sign-in"]) {
-      expect(
-        PROTECTED_ROUTE_PREFIXES.some(
-          (prefix) => route === prefix || route.startsWith(`${prefix}/`),
-        ),
-        route,
-      ).toBe(false);
+      expect(needsAuth(route), route).toBe(false);
     }
     // Signed in, the proxy sends a visit to sign-in on to where it was going.
     expect(AUTH_ROUTES).toEqual(["/sign-in"]);

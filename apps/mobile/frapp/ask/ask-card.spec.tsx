@@ -149,8 +149,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("../shell/use-shell-nav", () => ({
   useShellNav: () => state.navigate,
 }));
-vi.mock("../events/report-suggestion-sheet", () => ({
-  ReportSuggestionSheet: () => null,
+vi.mock("./report-answer-sheet", () => ({
+  ReportAnswerSheet: () => null,
 }));
 // The forms are New event's and New task's own (their specs); here, only
 // what the card seeds them with and what their Create and Cancel come to.

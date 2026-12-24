@@ -36,6 +36,8 @@ const WEB_PLUMBING_MODULES = [
   "auth/live-account",
   "auth/use-auth-user-id",
   "auth/rejected-session",
+  // The pages that open signed out, which the proxy reads too (#8155).
+  "auth/open-pages",
   "auth/base64url",
   // The chapter the app is showing: the store both apps keep it in, the
   // sign-in's claim that seeds it, and choosing another.

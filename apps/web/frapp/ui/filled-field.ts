@@ -50,3 +50,6 @@ export const FIELD_FOCUS_WITHIN_CLASS = "fr:focus-within:border-accent-text";
 
 /** Something is wrong with what is in it. */
 export const FIELD_INVALID_CLASS = "fr:aria-invalid:border-bad-edge";
+
+/** The same over the house, where a faint edge reads as switched off. */
+export const FIELD_INVALID_ON_HOUSE_CLASS = "fr:aria-invalid:border-bad";

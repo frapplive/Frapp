@@ -128,12 +128,12 @@ describe("CodeBoxes", () => {
     expect(gold()).toHaveLength(6);
     rerender(code({ value: "", invalid: true }));
     expect(gold()).toHaveLength(0);
-    for (const box of drawn()) expect(box).toHaveClass("fr:border-bad-edge");
+    for (const box of drawn()) expect(box).toHaveClass("fr:border-bad");
     expect(field()).toBeInvalid();
     // The first is where the next one is typed.
     act(() => field().focus());
     const [again, ...wrong] = drawn();
-    expect(again).not.toHaveClass("fr:border-bad-edge");
-    for (const box of wrong) expect(box).toHaveClass("fr:border-bad-edge");
+    expect(again).not.toHaveClass("fr:border-bad");
+    for (const box of wrong) expect(box).toHaveClass("fr:border-bad");
   });
 });

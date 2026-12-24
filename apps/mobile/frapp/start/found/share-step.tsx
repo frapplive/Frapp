@@ -24,7 +24,12 @@ export function ShareStep({ flow }: { flow: FoundFlow }) {
     >
       <Says title={START_WORDS.inviteMembers} />
       <Field label={START_WORDS.messageLabel}>
-        <TextArea value={flow.message} onChangeText={flow.typeMessage} />
+        <TextArea
+          value={flow.message}
+          // Its names are all spelled their own way.
+          spellCheck={false}
+          onChangeText={flow.typeMessage}
+        />
       </Field>
       <Aside>
         <View style={styles.card}>

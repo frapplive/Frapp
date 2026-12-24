@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { isSessionOver } from "@repo/hooks/auth-error-copy";
 
+const session = vi.hoisted(() => ({ answer: undefined as unknown }));
+vi.mock("@/lib/supabase/client", () => ({
+  createSupabaseBrowserClient: () => ({
+    auth: { getSession: async () => session.answer },
+  }),
+}));
+
 const user = { id: "u1" };
 
 describe("isSessionOver", () => {
@@ -71,8 +78,9 @@ describe("leaveWhenSignedOutElsewhere", () => {
       ["/members", 1],
       ["/sign-in", 0],
       ["/join", 0],
-      ["/no-access", 0],
       ["/check-in", 0],
+      ["/f/sigma-spring", 0],
+      ["/no-such-page", 1],
       ["/school", 0],
       ["/council-review", 0],
     ] as const) {
@@ -82,5 +90,47 @@ describe("leaveWhenSignedOutElsewhere", () => {
       expect(assign).toHaveBeenCalledTimes(expected);
     }
     vi.unstubAllGlobals();
+  });
+});
+
+describe("signInFirst", () => {
+  const replace = vi.fn();
+  const arrive = async (path: string, answer: unknown) => {
+    replace.mockClear();
+    session.answer = answer;
+    const { pathname, search } = new URL(path, "https://app.example.com");
+    vi.stubGlobal("location", { pathname, search, replace });
+    const { signInFirst } = await import("./rejected-session");
+    await signInFirst();
+    vi.unstubAllGlobals();
+  };
+  const none = { data: { session: null }, error: null };
+
+  it("sends a page that opened with no session to sign-in, its address kept", async () => {
+    await arrive("/suggestions?sort=new", none);
+    expect(replace).toHaveBeenCalledWith(
+      "/sign-in?redirectTo=%2Fsuggestions%3Fsort%3Dnew",
+    );
+  });
+
+  it("does the same once Auth refuses the stored session's refresh", async () => {
+    const error = new AuthApiError("gone", 400, "refresh_token_not_found");
+    await arrive("/chat", { data: { session: null }, error });
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays while signed in, and while Auth can't be reached", async () => {
+    await arrive("/chat", { data: { session: { user } }, error: null });
+    expect(replace).not.toHaveBeenCalled();
+    const error = new AuthRetryableFetchError("fetch failed", 0);
+    await arrive("/chat", { data: { session: null }, error });
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("leaves an invite, sign-in and the public pages open", async () => {
+    for (const path of ["/join?token=abc", "/sign-in", "/withdraw", "/bid"]) {
+      await arrive(path, none);
+      expect(replace, path).not.toHaveBeenCalled();
+    }
   });
 });

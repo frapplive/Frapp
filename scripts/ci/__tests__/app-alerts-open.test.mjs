@@ -5,20 +5,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appAlerts, main } from "../app-alerts-open.mjs";
-import { DESKTOP_RELEASE_CONFIG, PRODUCTION_DESKTOP_CONFIG, PRODUCTION_MOBILE_CONFIG } from "../mobile-release-alert.mjs";
+import { DESKTOP_RELEASE_CONFIG, PRODUCTION_DESKTOP_CONFIG, PRODUCTION_LAKE_CONFIG, PRODUCTION_MOBILE_CONFIG } from "../mobile-release-alert.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
 
+const CONFIGS = [PRODUCTION_MOBILE_CONFIG, PRODUCTION_DESKTOP_CONFIG, PRODUCTION_LAKE_CONFIG];
 const issue = (config, state) => ({ number: 1, title: config.alert.title, state });
 const github = (issues, status = 200) => makeFetchMock([{ method: "GET", path: "/issues?state=all", status, body: issues }]).fetchImpl;
 const ask = (issues, status) => appAlerts({ token: "t", repo: "o/r", fetchImpl: github(issues, status) });
 
-test("`none` only when both of Deploy production's app alerts are closed or absent", async () => {
+test("`none` only when all of Deploy production's release alerts are closed or absent", async () => {
   assert.equal(await ask([]), "none");
-  assert.equal(await ask([issue(PRODUCTION_MOBILE_CONFIG, "closed"), issue(PRODUCTION_DESKTOP_CONFIG, "closed")]), "none");
+  assert.equal(await ask(CONFIGS.map((config) => issue(config, "closed"))), "none");
   // Desktop release has an alert of its own, which these jobs never close.
   assert.equal(await ask([issue(DESKTOP_RELEASE_CONFIG, "open")]), "none");
-  for (const config of [PRODUCTION_MOBILE_CONFIG, PRODUCTION_DESKTOP_CONFIG]) assert.equal(await ask([issue(config, "open")]), "open", config.name);
+  for (const config of CONFIGS) assert.equal(await ask([issue(config, "open")]), "open", config.name);
 });
 
 test("a read that fails counts as open", async () => {

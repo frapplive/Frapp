@@ -248,6 +248,22 @@ describe("how often it draws", () => {
   });
 });
 
+it("fades one house into the next where its words are, and lets go of the last picture", () => {
+  scene.send({ type: "frame", frame: PHONE });
+  scene.send({ type: "view", view: FRAPP_HOUSE });
+  run(60);
+  scene.send({ type: "view", view: { ...FRAPP_HOUSE, letters: "KTG" } });
+  // The new screen's words are measured a moment after it.
+  run(2);
+  scene.send({ type: "frame", frame: { ...PHONE, bottom: 420 } });
+  run(1);
+  expect(words()).toBe(420);
+  expect(parts().stage.before).not.toBeNull();
+  run(60);
+  expect(parts().state.before).toBe(0);
+  expect(parts().stage.before).toBeNull();
+});
+
 it("comes to rest over the words after the walk without a lurch", () => {
   scene.send({ type: "frame", frame: PHONE });
   scene.send({ type: "view", view: FRAPP_HOUSE });
@@ -375,22 +391,18 @@ describe.each(SCREENS)("on a screen of $width by $height", (screen) => {
   });
 
   it.each([true, false])(
-    "holds a picture still while it fades out for the next (motion reduced: %s)",
+    "fades into the next house where it will stay (motion reduced: %s)",
     (reduced) => {
-      const { stage, state } = parts();
+      const { stage } = parts();
       onA(screen, { type: "motion", reduced }, free(screen, 300), {
         type: "view",
         view: FRAPP_HOUSE,
       });
       run(60);
-      const before = [stage.scaleAt(0), stage.project([180, 54, 0])[1]];
       const now = () => [stage.scaleAt(0), stage.project([180, 54, 0])[1]];
       scene.send(free(screen, 470));
       scene.send({ type: "view", view: { ...porch, letters: "KTG" } });
-      while (state.letters !== "KTG") {
-        expect(now()).toEqual(before);
-        run(1);
-      }
+      run(1);
       const opened = now();
       run(60);
       now().forEach((at, i) => expect(at).toBeCloseTo(opened[i] ?? 0));

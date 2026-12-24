@@ -223,7 +223,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | `NEXT_PUBLIC_IOS_INSTALL_URL`, `NEXT_PUBLIC_ANDROID_INSTALL_URL` | `staging`; `prod` only to override the store listing | The install buttons |
 | `SENTRY_AUTH_TOKEN` | optional, build only | [§ apps/api](#appsapi-nestjs--cloud-run) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_RELEASE` | never set | `next.config.js` derives them from Vercel's `VERCEL_ENV` and `VERCEL_GIT_COMMIT_SHA`. A Vercel preview build is tagged `staging` |
-| `SUPABASE_AUTH_BYPASS` | tests only | Lets Playwright skip sign-in. Ignored when `NODE_ENV` is `production` |
+| `SUPABASE_AUTH_BYPASS` | tests only | Stops the proxy redirecting to sign-in, so Playwright runs without Supabase. Ignored when `NODE_ENV` is `production` |
 
 A production build fails unless the API and Supabase addresses are production's and the key is a client key. A secret key would publish access past RLS to every visitor. If the message says the anon key is empty, fix `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Infisical `prod`, not on Vercel.
 
