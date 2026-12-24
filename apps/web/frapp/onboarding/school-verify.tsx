@@ -67,7 +67,8 @@ function useCheckFailed(record: RecordStartStep) {
  * answer while the next is out), the code is sign-in's boxes, which check
  * themselves at six digits. It works the way Handshake's and Discord
  * Student Hubs' school check does: only an address on the school's domain
- * counts, proved by a code.
+ * counts, proved by a code. A school with no domain on record takes any
+ * `.edu` that is no other school's, and our team confirms it (#8915).
  *
  * It sits inside a page's own pane and draws no frame or way out: the page
  * around it has those. Confirming refreshes the caller's schools
@@ -147,10 +148,7 @@ export function SchoolVerify({
   );
 }
 
-/**
- * The search and a row per school. A school that can't verify students yet
- * says so under the list and stays picked, so the founder sees why.
- */
+/** The search and a row per school. Any of them can be picked (#8915). */
 function PickSchool({
   query,
   record,
@@ -162,7 +160,6 @@ function PickSchool({
   onQuery: (query: string) => void;
   onPick: (school: SchoolSummary) => void;
 }) {
-  const [unready, setUnready] = useState<SchoolSummary | null>(null);
   const debounced = useDebouncedValue(query, timing.searchDebounce);
   const search = useSchoolSearch(debounced);
   const trimmed = debounced.trim();
@@ -214,19 +211,7 @@ function PickSchool({
           <li key={row.id} className="fr:border-line fr:not-last:border-b">
             <button
               type="button"
-              aria-current={unready?.id === row.id || undefined}
-              onClick={() => {
-                if (row.verifiable) {
-                  onPick(row);
-                  return;
-                }
-                record({
-                  step: "verify-school",
-                  outcome: "failed",
-                  reason: "not_set_up",
-                });
-                setUnready(row);
-              }}
+              onClick={() => onPick(row)}
               className="fr:flex fr:w-full fr:cursor-pointer fr:flex-col fr:bg-transparent fr:p-3 fr:text-left fr:transition-colors fr:hover:bg-fill-hover fr:focus-visible:bg-fill-hover fr:focus-visible:outline-none"
             >
               <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">
@@ -248,20 +233,12 @@ function PickSchool({
     <div className="fr:flex fr:flex-col fr:gap-3">
       <SearchField
         value={query}
-        onChange={(next) => {
-          onQuery(next);
-          setUnready(null);
-        }}
+        onChange={onQuery}
         label={WORDS.searchLabel}
         placeholder={WORDS.searchPlaceholder}
         autoFocus
       />
       {results}
-      {unready ? (
-        <p role="status" className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {WORDS.notSetUp}
-        </p>
-      ) : null}
     </div>
   );
 }

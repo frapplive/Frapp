@@ -104,10 +104,10 @@ export function hashCodeIp(
   return createHash('sha256').update(`${scope}:${normalized}`).digest('hex');
 }
 
-function unavailable(): ConflictError {
-  return new ConflictError({
-    code: SCHOOL_REFUSAL.unavailable,
-    message: SCHOOL_STEP_COPY.notSetUp,
+function notFound(): NotFoundError {
+  return new NotFoundError({
+    code: SCHOOL_REFUSAL.notFound,
+    message: SCHOOL_REFUSAL_COPY.notFound,
   });
 }
 
@@ -120,8 +120,9 @@ function unavailable(): ConflictError {
  * for it), with its own ceilings: per address, per IP and per account over a
  * rolling hour, counted by the database under locks so they hold across API
  * replicas (`start_school_email_verification`). Only an address on one of
- * the school's verified domains is sent a code, and the database checks the
- * domain again when the code is typed.
+ * the school's verified domains is sent a code or, while it has none, a
+ * `.edu` address that is no other school's (#8915). The database decides
+ * (`school_takes_email_domain`), and again when the code is typed.
  */
 @Injectable()
 export class SchoolService {
@@ -143,7 +144,7 @@ export class SchoolService {
       name: row.name,
       short_name: row.short_name,
       slug: row.slug,
-      verifiable: row.verifiable,
+      verifiable: true,
       email_domains: row.email_domains,
     }));
   }
@@ -197,8 +198,8 @@ export class SchoolService {
 
   /**
    * Sends a code to a school address. Refused, before anything is sent, for
-   * an unknown school (404), one that can't verify students yet (409), an
-   * address off its domains (400) and any ceiling (429).
+   * an unknown school (404), an address that doesn't prove it (400) and any
+   * ceiling (429).
    */
   async startVerification(
     userId: string,
@@ -211,7 +212,6 @@ export class SchoolService {
     const domains =
       (await this.schools.findVerifiedDomains([school.id])).get(school.id) ??
       [];
-    if (school.status !== 'verified' || !domains.length) throw unavailable();
     // Only a plain `local@domain` address: a quoted local part could carry
     // a second `@` and name a domain other than the one mail goes to.
     if (!isPlainSchoolEmail(email)) {
@@ -246,7 +246,7 @@ export class SchoolService {
         case 'wrong_domain':
           throw this.wrongDomain(school, domains);
         case 'school_not_verifiable':
-          throw unavailable();
+          throw notFound();
         case 'cooldown':
           throw new RateLimitedError({
             code: SCHOOL_REFUSAL.cooldown,
@@ -350,7 +350,7 @@ export class SchoolService {
             message: SCHOOL_REFUSAL_COPY.emailTaken,
           });
         case 'school_not_verifiable':
-          throw unavailable();
+          throw notFound();
         default:
           throw new InvalidInputError({
             code: SCHOOL_REFUSAL.noCode,
@@ -429,10 +429,7 @@ export class SchoolService {
   private async requireSchool(schoolId: string): Promise<School> {
     const school = await this.schools.findById(schoolId);
     if (!school || school.status === 'suspended') {
-      throw new NotFoundError({
-        code: SCHOOL_REFUSAL.notFound,
-        message: SCHOOL_REFUSAL_COPY.notFound,
-      });
+      throw notFound();
     }
     return school;
   }
@@ -457,7 +454,7 @@ export class SchoolService {
         name: school.name,
         short_name: school.short_name,
         slug: slugs.get(school.id) ?? null,
-        verifiable: school.status === 'verified' && schoolDomains.length > 0,
+        verifiable: true,
         email_domains: schoolDomains,
       },
       status: membership.status,

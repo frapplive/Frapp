@@ -118,6 +118,18 @@ try {
     )
   ).rows[0];
 
+  const schoolRow = (
+    await db.query(
+      `select s.status,
+              (select jsonb_agg(jsonb_build_array(d.domain, d.verified_via, d.verified_by))
+                 from school_email_domains d where d.school_id = s.id) as domains
+         from schools s where s.id = $1`,
+      [SCHOOL],
+    )
+  ).rows[0];
+  const addsAfter = (await one("select public.council_review_facts($1)", [IFC]))
+    ?.adds_domain;
+
   const checks = [
     {
       name: "a council opens its own review, waiting, with the team's email owed",
@@ -172,6 +184,15 @@ try {
         openedExpired.reason,
       ],
       want: ["Tier IFC", "own_council", "own_council", "not_found"],
+    },
+    {
+      name: "a school with no domain shows the one approving adds, and approving adds it (#8915)",
+      got: [first?.adds_domain, schoolRow, addsAfter],
+      want: [
+        "rts.edu",
+        { status: "verified", domains: [["rts.edu", "staff", STAFF]] },
+        null,
+      ],
     },
     { name: "the team is tried past six", got: teamNeverStops, want: 1 },
     { name: "the founder isn't", got: founderStops, want: 0 },

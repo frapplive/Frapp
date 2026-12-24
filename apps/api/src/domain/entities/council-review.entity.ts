@@ -33,6 +33,8 @@ export interface CouncilReviewFacts {
   started_by_name: string | null;
   /** The school address they proved; null once they left or were deleted. */
   started_by_email: string | null;
+  /** The domain approving adds for a school that has none; else null (#8915). */
+  adds_domain: string | null;
   started_title: string | null;
   /** The council's website or Instagram, as typed. */
   reference: string | null;

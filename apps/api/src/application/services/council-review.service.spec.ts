@@ -30,6 +30,7 @@ const mail = (
   started_at: '2026-12-22T18:40:00Z',
   started_by_name: 'Jordan Reyes',
   started_by_email: 'jreyes@northfield.edu',
+  adds_domain: null,
   started_title: 'President',
   reference: '@northfieldifc',
   proof: null,

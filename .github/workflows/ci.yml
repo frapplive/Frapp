@@ -177,6 +177,7 @@ jobs:
               - 'supabase/seed/**'
               - 'scripts/load-chapter-directory.mjs'
               - 'scripts/lib/chapter-directory-seed.mjs'
+              - 'scripts/school-email-domains.mjs'
               # The seed check in ci-scripts-tests gates on this filter too (#7326).
               - 'scripts/check-chapter-directory-seed.mjs'
               # ...and the App Review demo seed (#2308) with the modules it imports.

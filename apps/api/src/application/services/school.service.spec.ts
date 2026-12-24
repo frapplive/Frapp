@@ -203,30 +203,34 @@ describe('SchoolService', () => {
       });
     });
 
-    it("refuses a school that can't verify students yet, before anything is written", async () => {
+    it('sends a school with no domain on record its code: the database checks the address', async () => {
+      repo.findById.mockResolvedValue(school({ status: 'unverified' }));
       repo.findVerifiedDomains.mockResolvedValue(new Map());
 
-      const { status, body } = await refusal(
-        service.startVerification(USER_ID, SCHOOL_ID, 'a@rpi.edu', undefined),
+      await service.startVerification(
+        USER_ID,
+        SCHOOL_ID,
+        'student@example.edu',
+        undefined,
       );
 
-      expect(status).toBe(409);
-      expect(body).toMatchObject({
-        code: SCHOOL_REFUSAL.unavailable,
-        message: SCHOOL_STEP_COPY.notSetUp,
-      });
-      expect(repo.startVerification).not.toHaveBeenCalled();
-      expect(email.sendSchoolCodeEmail).not.toHaveBeenCalled();
+      expect(repo.startVerification).toHaveBeenCalled();
+      expect(email.sendSchoolCodeEmail).toHaveBeenCalled();
     });
 
-    it('refuses an unverified school the same way, domains or not', async () => {
-      repo.findById.mockResolvedValue(school({ status: 'unverified' }));
+    it('says .edu when a school with no domain on record is given another address', async () => {
+      repo.findVerifiedDomains.mockResolvedValue(new Map());
+      repo.startVerification.mockResolvedValue({
+        ok: false,
+        reason: 'wrong_domain',
+      });
 
-      const { status } = await refusal(
-        service.startVerification(USER_ID, SCHOOL_ID, 'a@rpi.edu', undefined),
+      const { status, body } = await refusal(
+        service.startVerification(USER_ID, SCHOOL_ID, 'a@gmail.com', undefined),
       );
 
-      expect(status).toBe(409);
+      expect(status).toBe(400);
+      expect(body.message).toMatch(/ending in \.edu\.$/);
     });
 
     it('answers 404 for a school that is unknown or suspended', async () => {
@@ -401,7 +405,7 @@ describe('SchoolService', () => {
       ['expired', 400, SCHOOL_REFUSAL.expired],
       ['too_many_attempts', 429, SCHOOL_REFUSAL.tooManyAttempts],
       ['address_taken', 409, SCHOOL_REFUSAL.emailTaken],
-      ['school_not_verifiable', 409, SCHOOL_REFUSAL.unavailable],
+      ['school_not_verifiable', 404, SCHOOL_REFUSAL.notFound],
       ['no_code', 400, SCHOOL_REFUSAL.noCode],
     ] as const)('answers %s with %d %s', async (reason, status, code) => {
       repo.confirmVerification.mockResolvedValue({

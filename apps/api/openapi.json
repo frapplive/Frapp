@@ -33438,10 +33438,10 @@
           },
           "verifiable": {
             "type": "boolean",
-            "description": "Whether a student can verify at this school today: the school is verified and has at least one verified email domain."
+            "description": "Always true: any school on Frapp can check a `.edu` address. Kept for app versions that read it."
           },
           "email_domains": {
-            "description": "The school's verified email domains, for the address field's placeholder. Empty when it can't verify students.",
+            "description": "The school's verified email domains, for the address field's placeholder. Empty when none is on record: any `.edu` address that is no other school's is taken then.",
             "example": [
               "rpi.edu"
             ],
@@ -61786,6 +61786,11 @@
             "nullable": true,
             "description": "The school address they proved with a code."
           },
+          "adds_domain": {
+            "type": "string",
+            "nullable": true,
+            "description": "The email domain approving adds for the school, from that address. Null when the school already has one."
+          },
           "started_title": {
             "type": "string",
             "nullable": true
@@ -61832,6 +61837,7 @@
           "started_at",
           "started_by_name",
           "started_by_email",
+          "adds_domain",
           "started_title",
           "reference",
           "proof",

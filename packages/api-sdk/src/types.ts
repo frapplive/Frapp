@@ -10524,10 +10524,10 @@ export interface components {
              * @example rpi
              */
             slug: string | null;
-            /** @description Whether a student can verify at this school today: the school is verified and has at least one verified email domain. */
+            /** @description Always true: any school on Frapp can check a `.edu` address. Kept for app versions that read it. */
             verifiable: boolean;
             /**
-             * @description The school's verified email domains, for the address field's placeholder. Empty when it can't verify students.
+             * @description The school's verified email domains, for the address field's placeholder. Empty when none is on record: any `.edu` address that is no other school's is taken then.
              * @example [
              *       "rpi.edu"
              *     ]
@@ -20973,6 +20973,8 @@ export interface components {
             started_by_name: string | null;
             /** @description The school address they proved with a code. */
             started_by_email: string | null;
+            /** @description The email domain approving adds for the school, from that address. Null when the school already has one. */
+            adds_domain: string | null;
             started_title: string | null;
             /** @description The council's website or Instagram, as typed. */
             reference: string | null;

@@ -57,10 +57,30 @@ export function isPlainSchoolEmail(email: string): boolean {
   return PLAIN_EMAIL.test(email.trim());
 }
 
+/** A host a school gives its graduates: `alumni.example.edu`. */
+const ALUMNI_HOST = /(^|\.)(alum|alums|alumni|alumnae|alumnus)\./;
+
+/**
+ * Whether an address is on one of the school's domains or a host under one,
+ * graduates' hosts aside. The database's rule (`schools_for_email_domain`)
+ * for a school's own list, so a form can say so before it is sent.
+ */
+export function isOnSchoolDomain(
+  email: string,
+  domains: readonly string[],
+): boolean {
+  const address = email.trim().toLowerCase();
+  if (!isPlainSchoolEmail(address)) return false;
+  const host = address.slice(address.lastIndexOf("@") + 1);
+  return (
+    !ALUMNI_HOST.test(host) &&
+    domains.some((domain) => host === domain || host.endsWith(`.${domain}`))
+  );
+}
+
 /** The refusal codes the school routes answer with. */
 export const SCHOOL_REFUSAL = {
   notFound: "school.not_found",
-  unavailable: "school.verification_unavailable",
   wrongDomain: "school.email.wrong_domain",
   invalidEmail: "school.email.invalid",
   emailTaken: "school.email.taken",
@@ -84,7 +104,6 @@ export const SCHOOL_STEP_COPY = {
   /** Where there is no skip: Start a council's own school step (#8150). */
   noMatchNoSkip: "No school matches that. Check the spelling.",
   searchFailed: "Couldn't search schools. Check your connection and try again.",
-  notSetUp: "Your school isn't set up for verification yet.",
   change: "Change",
   emailLabel: "School email",
   sendCode: "Send code",
@@ -128,12 +147,16 @@ export function schoolDomainList(domains: readonly string[]): string {
   return `${shown.slice(0, -1).join(", ")} or ${shown[shown.length - 1]}`;
 }
 
-/** The refusal for an address on another domain. */
+/**
+ * The refusal for an address that doesn't prove the school. A school with no
+ * domain on record takes any `.edu` that is no other school's.
+ */
 export function schoolWrongDomainLine(
   schoolName: string,
   domains: readonly string[],
 ): string {
-  return `Use your ${schoolName} email, ending in ${schoolDomainList(domains)}.`;
+  const ending = domains.length ? schoolDomainList(domains) : ".edu";
+  return `Use your ${schoolName} email, ending in ${ending}.`;
 }
 
 /** The refusal for a ceiling, with how long to wait. */

@@ -57,6 +57,7 @@ const waiting = {
   started_at: "2026-12-22T18:40:00Z",
   started_by_name: "Jordan Reyes",
   started_by_email: "jreyes@northfield.edu",
+  adds_domain: null,
   started_title: "President",
   reference: "@northfieldifc",
   proof: null,
@@ -94,6 +95,14 @@ describe("the Frapp team's check of a council (#8756)", () => {
     expect(state.mutate.mock.calls[0]?.[0]).toBe("approve");
     fireEvent.click(screen.getByRole("button", { name: WORDS.ask }));
     expect(state.mutate.mock.calls[1]?.[0]).toBe("ask");
+  });
+
+  it("says which address approving adds, for a school with none (#8915)", async () => {
+    state.review = { ...waiting, adds_domain: "northfield.edu" };
+    render(<CouncilReviewPage />);
+    expect(
+      await screen.findByText(WORDS.addsDomain("northfield.edu")),
+    ).toBeInTheDocument();
   });
 
   it("says who approved it, with nothing left to press", async () => {
