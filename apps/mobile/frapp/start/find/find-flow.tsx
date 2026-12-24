@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import { Keyboard } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -78,12 +77,8 @@ function Finding({ starts }: { starts: string }) {
   useEffect(() => {
     if (status === "unauthenticated") router.replace(SIGN_IN_FLOW_PATH);
   }, [status, router]);
-  const { step } = flow;
-  useEffect(() => {
-    if (!TYPED.includes(step)) Keyboard.dismiss();
-  }, [step]);
 
-  const { title, otherAccount } = flow;
+  const { step, title, otherAccount } = flow;
   return (
     <>
       <Stage
@@ -110,7 +105,7 @@ function Finding({ starts }: { starts: string }) {
             {title.shown ? (
               <Says title={title.label} line={title.line} />
             ) : null}
-            <FieldRelay at={step}>
+            <FieldRelay at={step} typed={TYPED.includes(step)}>
               {(at) => <Asked at={at as FindStep} flow={flow} />}
             </FieldRelay>
             {step === "find" ? (

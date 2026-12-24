@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -115,6 +116,7 @@ describe("one step over the house", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    vi.mocked(Keyboard.dismiss).mockReset();
     vi.useRealTimers();
   });
 
@@ -353,7 +355,7 @@ describe("one step over the house", () => {
     const relay = (at: string) =>
       draw({
         children: (
-          <FieldRelay at={at}>
+          <FieldRelay at={at} typed>
             {(step) => <TextInput accessibilityLabel={step} />}
           </FieldRelay>
         ),
@@ -367,5 +369,52 @@ describe("one step over the house", () => {
     expect(fields()).toEqual(["email", "code"]);
     act(() => void vi.advanceTimersByTime(timing.fieldRelay));
     expect(fields()).toEqual(["code"]);
+    expect(Keyboard.dismiss).not.toHaveBeenCalled();
+  });
+
+  /** Whether the field was still there each time the keyboard was put away. */
+  const letGo = (here: { field: boolean }) => {
+    const there: boolean[] = [];
+    vi.mocked(Keyboard.dismiss).mockImplementation(
+      () => void there.push(here.field),
+    );
+    return there;
+  };
+  /** A field that says when it goes, as React Native's own tidies up. */
+  function Typed({ here }: { here: { field: boolean } }) {
+    useLayoutEffect(() => {
+      here.field = true;
+      return () => void (here.field = false);
+    }, [here]);
+    return <TextInput />;
+  }
+
+  it("lets go of the keyboard before its field goes with it", () => {
+    const here = { field: false };
+    draw({ children: <Typed here={here} /> });
+    const there = letGo(here);
+    act(() => tree!.unmount());
+    expect(there).toEqual([true]);
+    expect(here.field).toBe(false);
+  });
+
+  it("puts the keyboard away for a step with nothing to type in, from the field", () => {
+    const here = { field: false };
+    const relay = (at: "email" | "ways") =>
+      draw({
+        children: (
+          <FieldRelay at={at} typed={at === "email"}>
+            {(step) => (step === "email" ? <Typed here={here} /> : null)}
+          </FieldRelay>
+        ),
+      });
+    relay("email");
+    const there = letGo(here);
+    relay("ways");
+    expect(there).toEqual([true]);
+    // Android keeps a view that can collapse out of the way, and moves the
+    // field into it as it leaves, which takes the keyboard's field from it.
+    const kept = tree!.root.findAll((node) => node.props.collapsable === false);
+    expect(kept.length).toBeGreaterThan(0);
   });
 });
