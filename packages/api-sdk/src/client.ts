@@ -113,14 +113,17 @@ export interface FrappClientConfig {
    */
   onCall?: (call: ApiCall) => (ended: ApiCallEnd) => void;
   /**
-   * What a call to `route` waits for, asked as it is made: `send` before it
-   * goes out, and `answer` once it has answered or failed, before that is
-   * handed over (null: nothing). The apps hold everything but the access
-   * check's own reads while they draw a saved copy (`access-hold.ts` in
-   * `@repo/hooks`, #8691). A call that waits longer than its own limit fails
-   * as timed out.
+   * What a call to `route`, filled in with `path`, waits for, asked as it is
+   * made: `send` before it goes out, and `answer` once it has answered or
+   * failed, before that is handed over (null: nothing). The apps hold
+   * everything but the access check's own reads while they draw a saved copy
+   * (`access-hold.ts` in `@repo/hooks`, #8691). A call that waits longer than
+   * its own limit fails as timed out.
    */
-  holdFor?: (route: string) => {
+  holdFor?: (
+    route: string,
+    path?: Readonly<Record<string, unknown>>,
+  ) => {
     send: Promise<void> | null;
     answer: () => Promise<void> | null;
   } | null;
@@ -544,7 +547,7 @@ export const createFrappClient = (config: FrappClientConfig) => {
       if (!read || route === CHANNEL_OPEN_ROUTE) started(headers);
       let result: CallResult;
       try {
-        const hold = config.holdFor?.(route);
+        const hold = config.holdFor?.(route, given?.params?.path);
         if (hold?.send) await held(route, hold.send);
         const passed = async () => {
           const after = hold?.answer();
