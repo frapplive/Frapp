@@ -1,7 +1,8 @@
 /**
  * Draws the still pictures of the house (`assets/images/house-street.webp`,
  * `house-short.webp` and `house-room.webp`) that stand in until the drawing is up, and where it
- * can't be (`frapp/house/house.tsx`). Run it by hand after the drawing in
+ * can't be, and the light inside the door (`house-light.webp`) that Android
+ * goes into the app from (`frapp/house/house.tsx`). Run it by hand after the drawing in
  * `packages/house-scene` changes, which `frapp/house/house-still.spec.ts`
  * tells you: `node scripts/house-stills.cjs`.
  */
@@ -27,6 +28,11 @@ const STILLS = [
     file: "house-room.webp",
     view: { ...FRAPP_HOUSE, place: "room", light: 0.25 },
     ...STILL.room,
+  },
+  {
+    file: "house-light.webp",
+    view: { ...FRAPP_HOUSE, place: "through" },
+    ...STILL.light,
   },
 ];
 

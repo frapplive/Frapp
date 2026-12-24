@@ -96,7 +96,7 @@ export function StartLayout({
         importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
         aria-hidden={covered}
       >
-        <HouseProvider>
+        <HouseProvider door={opens ? (open ? "open" : "opening") : null}>
           <AwayProvider value={away}>
             <Routes screenLayout={frappStackScreenLayout} />
           </AwayProvider>

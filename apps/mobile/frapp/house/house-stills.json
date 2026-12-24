@@ -1,5 +1,5 @@
 {
-  "stamp": "cb4852ad7006ec9d",
+  "stamp": "a86730b2644fe38c",
   "still": {
     "wide": 402,
     "street": {
@@ -16,6 +16,11 @@
       "high": 874,
       "top": 62,
       "bottom": 320
+    },
+    "light": {
+      "high": 874,
+      "top": 0,
+      "bottom": 0
     }
   }
 }

@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -34,6 +35,7 @@ vi.mock("./house-still", async (actual) => ({
 }));
 
 import * as router from "expo-router";
+import { flatStyle } from "@/test/flat-style";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { WORDS_WAIT_MS } from "@repo/hooks/house-behind";
 import { timing } from "../theme";
@@ -86,10 +88,11 @@ const standing = ({ place, room, letters }: HouseView): HouseEvent => ({
 
 describe("the house behind the screens before the app", () => {
   let tree: ReactTestRenderer;
+  let door: "opening" | "open" | null = null;
   const draw = (view?: HouseView | null, more?: Omit<Shown, "view">) =>
     act(() => {
       const screens = (
-        <HouseProvider>
+        <HouseProvider door={door}>
           <Screen view={view} {...more} />
         </HouseProvider>
       );
@@ -97,6 +100,7 @@ describe("the house behind the screens before the app", () => {
       else tree = create(screens);
     });
   const still = () => tree.root.findAllByProps({ testID: "house-still" });
+  const light = () => tree.root.findAllByProps({ testID: "house-light" });
   /** Up and drawing, at the street. */
   const up = () => {
     draw();
@@ -109,6 +113,7 @@ describe("the house behind the screens before the app", () => {
     tree = undefined as unknown as ReactTestRenderer;
     page = null;
     told = [];
+    door = null;
     setWebViewLoaderForTests(() => ({ WebView: FakeWebView }));
   });
   afterEach(() => {
@@ -246,6 +251,29 @@ describe("the house behind the screens before the app", () => {
     expect(launch.holds.size).toBe(0);
     draw(ROOM);
     expect(words.arrived).toBe(true);
+  });
+
+  // Android closes the page as these screens are taken down: signing back in
+  // went from the open door to a black screen, and then to the app.
+  it("has the light inside the door lie over the page by the time the app is next, on Android", () => {
+    const os = vi.spyOn(Platform, "OS", "get").mockReturnValue("android");
+    const THROUGH: HouseView = { ...FRAPP_HOUSE, place: "through" };
+    up();
+    expect(light()).toHaveLength(0);
+    door = "opening";
+    draw(THROUGH);
+    expect(flatStyle(light()[0]!.props.style).opacity).toBe(0);
+    door = "open";
+    draw(THROUGH);
+    expect(flatStyle(light()[0]!.props.style).opacity).toBeUndefined();
+    os.mockRestore();
+  });
+
+  it("leaves the light to the drawing on an iPhone, which keeps the page", () => {
+    up();
+    door = "open";
+    draw({ ...FRAPP_HOUSE, place: "through" });
+    expect(light()).toHaveLength(0);
   });
 
   it("rests while another kind of screen is in front, and takes nothing from the one behind", () => {
