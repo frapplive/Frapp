@@ -136,7 +136,7 @@ export function InviteFlow({ token }: { token: string }) {
             flow={flow}
             step="dead"
             brand={!signedIn}
-            title={card.dead}
+            title={START_WORDS.deadLink}
           >
             <OtherLink flow={flow} />
           </InviteAnswer>

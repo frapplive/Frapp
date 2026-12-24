@@ -445,13 +445,10 @@ describe("an invite on the web", () => {
     expect(state.redeem).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ["expired", START_WORDS.deadLink],
-    ["locked", START_WORDS.lockedLink(KTG)],
-  ])("a link that is %s says so, with no way in", (link, words) => {
-    state.details = read(card({ state: link, house: null }));
+  it("a dead link says so, with no way in", () => {
+    state.details = read(card({ state: "expired", house: null }));
     open();
-    expect(title()).toBe(words);
+    expect(title()).toBe(START_WORDS.deadLink);
     expect(ways.some(here)).toBe(false);
   });
 

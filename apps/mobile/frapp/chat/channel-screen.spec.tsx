@@ -461,6 +461,7 @@ vi.mock("@repo/hooks", async () => {
       enabled: boolean,
     ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
+    useChatOnly: () => false,
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,

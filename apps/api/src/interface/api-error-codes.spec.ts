@@ -22,7 +22,8 @@ import * as domainErrors from '#domain/errors/domain-error';
  * objects under `src`, outside
  * specs. Inside one, a code is a dotted lowercase string literal
  * (`'chapter.context.required'`, the shape every refusal code has), or an
- * identifier ending `_CODE` that `@repo/validation` exports. It cannot see a
+ * identifier ending `_CODE` that `@repo/validation` exports. The subscription
+ * refusals are a table there, read whole. It cannot see a
  * code built by a helper, held in a variable of another name, or written
  * without a dot.
  */
@@ -67,7 +68,12 @@ function objectAt(source: string, start: number): string {
 
 function thrownCodes(): Map<string, string> {
   const constants = validation as unknown as Record<string, unknown>;
-  const found = new Map<string, string>();
+  const found = new Map<string, string>(
+    Object.values(validation.SUBSCRIPTION_REFUSALS).map(({ code }) => [
+      code,
+      path.join('interface', 'guards', 'chapter.guard.ts'),
+    ]),
+  );
   for (const file of sourceFiles(SRC)) {
     const source = fs.readFileSync(file, 'utf8');
     for (const match of source.matchAll(EXCEPTION_OBJECT)) {

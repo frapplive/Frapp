@@ -12,7 +12,6 @@ const state = vi.hoisted(() => ({
   configFailed: false,
   patch: vi.fn(),
   roster: vi.fn(),
-  hold: null as string | null,
   offline: false,
   open: vi.fn(),
   shareCsv: vi.fn(),
@@ -51,7 +50,6 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     status: "ready",
     isEnabled: (key: string) => key !== "reports" || state.reportsOn,
   }),
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("@/lib/chat/share-csv", () => ({ shareCsv: state.shareCsv }));
 vi.mock("@/lib/more/document-file", () => ({
@@ -134,7 +132,6 @@ describe("the phone's Chapter › Reports and data", () => {
     state.reportsOn = true;
     state.config = { analytics_opt_out: false };
     state.configFailed = false;
-    state.hold = null;
     state.offline = false;
     state.patch.mockResolvedValue({});
     state.shareCsv.mockResolvedValue(true);
@@ -248,8 +245,8 @@ describe("the phone's Chapter › Reports and data", () => {
     expect(toast).toHaveBeenCalled();
   });
 
-  it("holds Generate while the subscription doesn't allow it", async () => {
-    state.hold = "Payment past due";
+  it("holds Generate while offline", async () => {
+    state.offline = true;
     await draw("roster");
     await act(async () => pressable("Generate report")!.props.onPress());
     expect(state.roster).not.toHaveBeenCalled();

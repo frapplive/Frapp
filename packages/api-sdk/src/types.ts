@@ -10206,12 +10206,19 @@ export interface components {
             name: string;
             university: string;
             /**
-             * @description Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`.
+             * @description Read by installed builds, which gate on it. See `chapter-member-view.ts`.
              * @enum {string}
              */
             subscription_status: "incomplete" | "active" | "past_due" | "canceled";
-            /** @description Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it. */
+            /** @description Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`. */
             past_due_since: string | null;
+            /** @description Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it. */
+            chat_only: boolean;
+            /**
+             * Format: date
+             * @description The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.
+             */
+            chat_only_since: string | null;
             accent_color: string | null;
             logo_path: string | null;
             donation_url: string | null;
@@ -10277,12 +10284,19 @@ export interface components {
             name: string;
             university: string;
             /**
-             * @description Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`.
+             * @description Read by installed builds, which gate on it. See `chapter-member-view.ts`.
              * @enum {string}
              */
             subscription_status: "incomplete" | "active" | "past_due" | "canceled";
-            /** @description Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it. */
+            /** @description Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`. */
             past_due_since: string | null;
+            /** @description Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it. */
+            chat_only: boolean;
+            /**
+             * Format: date
+             * @description The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.
+             */
+            chat_only_since: string | null;
             accent_color: string | null;
             logo_path: string | null;
             donation_url: string | null;
@@ -10348,12 +10362,19 @@ export interface components {
             name: string;
             university: string;
             /**
-             * @description Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`.
+             * @description Read by installed builds, which gate on it. See `chapter-member-view.ts`.
              * @enum {string}
              */
             subscription_status: "incomplete" | "active" | "past_due" | "canceled";
-            /** @description Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it. */
+            /** @description Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`. */
             past_due_since: string | null;
+            /** @description Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it. */
+            chat_only: boolean;
+            /**
+             * Format: date
+             * @description The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.
+             */
+            chat_only_since: string | null;
             accent_color: string | null;
             logo_path: string | null;
             donation_url: string | null;
@@ -12755,10 +12776,10 @@ export interface components {
             /** @description The chapter's house with its members' faces (#6560), for a live link only. Null for a link that does not work, which draws a greyed outline with no counts and no faces. */
             house: components["schemas"]["InviteHouseDto"] | null;
             /**
-             * @description Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined.
+             * @description Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role). Only `live` can be joined.
              * @enum {string}
              */
-            state: "live" | "expired" | "used" | "off" | "locked";
+            state: "live" | "expired" | "used" | "off";
             /**
              * Format: uuid
              * @description The invite's chapter, so a signed-in visitor already in it is told so instead of offered Join.
@@ -14149,6 +14170,13 @@ export interface components {
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the ledger row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — keep a recorded row and warn, without implying the adjustment failed. Absent means the server reported no outcome (a dashboard adjustment, or a replay of a row with no stored origin channel). A replay whose origin is stored reports this field like a first attempt. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
             card_posted?: boolean;
         };
+        BillingContactDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            /** @description The role's name in this chapter. */
+            role: string;
+        };
         ChapterBillingStatusDto: {
             /** @enum {string} */
             subscription_status: "incomplete" | "active" | "past_due" | "canceled";
@@ -14185,6 +14213,13 @@ export interface components {
              * @description The last day of a plan that was canceled (US Eastern). Null while it renews.
              */
             ends_on: string | null;
+            /**
+             * Format: date
+             * @description The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing.
+             */
+            works_until: string | null;
+            /** @description Who hears about the plan first: the treasurer, or the president while the chapter has none. */
+            contact: components["schemas"]["BillingContactDto"] | null;
         };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */
@@ -18850,6 +18885,18 @@ export interface components {
             /** @description How many names are open that the caller may answer and hasn’t: 1 or more. */
             left: number;
         };
+        NeedsYouBillingDto: {
+            /**
+             * @description `free_ending`: the free days are ending with no card. `free_ended`: they ended. `card_failed`: a charge was declined. `plan_ending`: the plan was canceled and is about to end.
+             * @enum {string}
+             */
+            kind: "free_ending" | "free_ended" | "card_failed" | "plan_ending";
+            /**
+             * Format: date
+             * @description The last free or paid day; for `free_ended` and `card_failed`, the day the chapter goes chat only.
+             */
+            on: string;
+        };
         NeedsYouDto: {
             /** @description The chat cards waiting on the caller’s answer, soonest to close first and those with no closing time last, at most 25. */
             asks: components["schemas"]["NeedsYouAskDto"][];
@@ -18859,6 +18906,8 @@ export interface components {
             reminders: components["schemas"]["ActivityReminderDto"][];
             /** @description The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read. */
             bid_vote: components["schemas"]["NeedsYouBidVoteDto"] | null;
+            /** @description What the chapter's plan waits on an officer for, to whoever can see billing (`billing:view`). Null otherwise, and when it could not be read. */
+            billing: components["schemas"]["NeedsYouBillingDto"] | null;
         };
         ActivityArchiveDto: {
             /** @description Events that invited the caller whose check-in has closed (15 minutes after the end), ending in the last 30 days and starting after the caller joined, newest first, at most 25. Each meeting of a series is its own row. `checked_in` says whether the caller was marked present or late; `check_in_open` is always false. */

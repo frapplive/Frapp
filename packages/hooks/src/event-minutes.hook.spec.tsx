@@ -6,7 +6,7 @@
  */
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_MEETING_CONTENT } from "@repo/validation";
+import { EMPTY_MEETING_CONTENT, MINUTES_NOT_YET_COPY } from "@repo/validation";
 import {
   useEventMinutes,
   useEventMinutesComing,
@@ -31,6 +31,7 @@ const state = vi.hoisted(() => ({
   draftingPending: false,
   update: vi.fn(),
   canManageTasks: false,
+  chatOnly: false,
 }));
 
 /** Stored minutes are read through their schema, which takes ids as UUIDs. */
@@ -59,7 +60,10 @@ vi.mock("./use-members", () => ({
     avatarFor: () => null,
   }),
 }));
-vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
+vi.mock("./chapter-gates", () => ({
+  useMeetingsOn: () => state.on,
+  useChatOnly: () => state.chatOnly,
+}));
 vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => query(state.chapterRead ? { id: "c1" } : undefined),
 }));
@@ -147,6 +151,7 @@ function meeting(fields: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  state.chatOnly = false;
   state.canManageTasks = false;
   state.list = [{ id: "m1", status: "posted" }];
   state.listError = null;
@@ -199,6 +204,31 @@ describe("useEventMinutes", () => {
       can_edit: true,
       content: EMPTY_MEETING_CONTENT,
     });
+    expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
+      "none",
+    );
+  });
+
+  it("reads the reader's own draft as the minutes while the chapter is chat only, and never an empty one (#8877)", () => {
+    state.chatOnly = true;
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.meeting = meeting({
+      status: "draft",
+      can_edit: false,
+      posted_at: null,
+      posted_by: null,
+      updated_at: "2026-11-29T22:00:00.000Z",
+    });
+    expect(
+      renderHook(() => useEventMinutes("e1")).result.current,
+    ).toMatchObject({
+      status: "posted",
+      postedLine: MINUTES_NOT_YET_COPY.draftRow,
+    });
+    state.meeting = {
+      ...state.meeting,
+      content: EMPTY_MEETING_CONTENT,
+    };
     expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
       "none",
     );

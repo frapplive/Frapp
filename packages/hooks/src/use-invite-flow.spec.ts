@@ -290,15 +290,6 @@ describe("what it says", () => {
     });
     expect(JSON.stringify(words)).not.toContain("Casey");
   });
-
-  it("says the link has expired only where a new one would work", () => {
-    for (const state of ["expired", "used", "off"] as const) {
-      reads(card({ state }));
-      expect(start().result.current.card?.dead).toBe(START_WORDS.deadLink);
-    }
-    reads(card({ state: "locked" }));
-    expect(start().result.current.card?.dead).toBe(START_WORDS.lockedLink(KTG));
-  });
 });
 
 describe("the house behind it", () => {

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  useChatOnly,
   useActivityStanding,
   useDeleteServiceEntry,
   useGetServiceProofUrl,
@@ -86,7 +87,8 @@ export function HoursTab({
   const study = useMyStudyPage({ tell });
   const log = useLogHours();
   // Filing an entry is `service:log`, as the legacy log screens gate it.
-  const mayLog = can("service:log", usePermissionList());
+  const chatOnly = useChatOnly();
+  const mayLog = can("service:log", usePermissionList()) && !chatOnly;
   useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
@@ -359,7 +361,8 @@ export function ServiceEntryPane({
   const faces = useMemberDisplayNames();
   const actions = useEntryActions(entry, onBack);
   const log = useLogHours();
-  const mayLog = can("service:log", usePermissionList());
+  const chatOnly = useChatOnly();
+  const mayLog = can("service:log", usePermissionList()) && !chatOnly;
   const symbol = serviceSymbol(entry.status);
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (

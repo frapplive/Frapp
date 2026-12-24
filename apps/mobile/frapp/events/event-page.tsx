@@ -33,6 +33,7 @@ import {
   minutesPartPath,
   minutesPath,
 } from "../shell/places";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
@@ -456,6 +457,7 @@ export function EventScreen({
           bodyY.current = event.nativeEvent.layout.y;
         }}
       >
+        <ReadOnlyRow />
         <EventScreenBody
           page={page}
           minutes={minutes}

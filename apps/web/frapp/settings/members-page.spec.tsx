@@ -83,6 +83,10 @@ vi.mock("@repo/hooks/use-custom-fields", async (importOriginal) => ({
     await import("@repo/hooks/members-settings-fixtures")
   ).memberFieldWriteMocks(state),
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChatOnly: () => false,
+}));
 vi.mock("@repo/hooks", async () => {
   const { membersHookMocks } =
     await import("@repo/hooks/members-settings-fixtures");
@@ -91,6 +95,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...actual,
     ...membersHookMocks(state, vi.fn),
+    useChatOnly: () => false,
     useInvitedList: () => ({
       data: state.invitedLoaded
         ? {

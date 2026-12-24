@@ -7,6 +7,7 @@ import {
   useSemesterArchives,
   useSemesterDraft,
   type SettingsPageView,
+  useChatOnly,
 } from "@repo/hooks";
 import { semesterRowValues, useNewSemester } from "@repo/hooks/new-semester";
 import {
@@ -56,7 +57,9 @@ export function SemesterPageScreen({
   straight?: boolean;
 }) {
   const permissions = usePermissionList();
-  const canStart = canAll(SEMESTER_ROLLOVER_PERMISSIONS, permissions);
+  const chatOnly = useChatOnly();
+  const canStart =
+    !chatOnly && canAll(SEMESTER_ROLLOVER_PERMISSIONS, permissions);
   // A viewer who can't start one, arriving by a link, gets the page.
   return view === "new-semester" && canStart ? (
     <NewSemesterScreen canPromote={can("roles:manage", permissions)} />

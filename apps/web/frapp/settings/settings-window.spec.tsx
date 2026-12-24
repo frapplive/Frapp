@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   prefetch: vi.fn(),
   warm: vi.fn(),
   ring: undefined as string | undefined,
+  chatOnly: false,
 }));
 
 // The window reads where it is from the address (#7605): here, jsdom's own,
@@ -35,6 +36,7 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({ data: { display_name: "Elias Brandt" } }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useWarmSettingsPages: () => state.warm,
+    useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
     useSettingsPages: () => {
       const context = {
@@ -59,6 +61,9 @@ vi.mock("@repo/hooks", async () => {
 
 // The built pages read the API; their own specs draw them. Here each is a
 // stand-in that says which page is open.
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => <p>read only row</p>,
+}));
 vi.mock("./notifications-page", () => ({
   NotificationsPage: () => <p>notifications page</p>,
 }));
@@ -139,6 +144,7 @@ describe("the Settings window", () => {
     state.aiKnown = true;
     state.failed = undefined;
     state.ring = undefined;
+    state.chatOnly = false;
     vi.unstubAllEnvs();
     state.retry.mockReset();
     state.push.mockReset();
@@ -325,6 +331,19 @@ describe("the Settings window", () => {
       screen.getByRole("heading", { level: 1, name: "Points and hours" }),
     ).toBeInTheDocument();
     expect(screen.getByText("points page")).toBeInTheDocument();
+  });
+
+  it("opens a page whose settings are all outside chat on the Read only row (#8877)", () => {
+    state.permissions = ["*"];
+    const paid = render(<SettingsWindow area="chapter" slug="points" />);
+    expect(screen.queryByText("read only row")).toBeNull();
+    paid.unmount();
+    state.chatOnly = true;
+    const { unmount } = render(<SettingsWindow area="chapter" slug="points" />);
+    expect(screen.getByText("read only row")).toBeInTheDocument();
+    unmount();
+    render(<SettingsWindow area="chapter" slug="billing" />);
+    expect(screen.queryByText("read only row")).toBeNull();
   });
 
   it("goes back to the top of the open page when the list opens it again", async () => {

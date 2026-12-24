@@ -10,6 +10,7 @@ import { FrappLinkService } from '../../application/services/frapp-link/frapp-li
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import {
   CurrentChapterId,
@@ -50,6 +51,7 @@ function targetOf(dto: FrappLinkTargetDto): FrappLinkTarget {
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
+@FreeTier()
 @Controller('frapp-links')
 export class FrappLinkController {
   constructor(private readonly links: FrappLinkService) {}

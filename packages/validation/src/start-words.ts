@@ -194,9 +194,6 @@ export const START_WORDS = {
     name.length > FITS_A_BUTTON ? "Open" : `Open ${together(name)}`,
   alreadyMember: (name: string) => `You're already in ${together(name)}`,
   deadLink: "This invite link has expired",
-  /** The link works, and its chapter can't let anyone in: another won't help. */
-  lockedLink: (name: string) =>
-    `${together(name)} isn't taking new members right now`,
   unknownLink: "This invite link doesn't work",
   inviteFailed: "Couldn't load this invite",
   /** Over "Kamryn Gavin is already a member of Kappa Tau Gamma." */

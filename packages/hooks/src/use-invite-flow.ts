@@ -540,8 +540,6 @@ export type InviteCardWords = {
   sharer: { name: string; title: string | null; photo: string | null } | null;
   title: string;
   line: string;
-  /** What a link that doesn't work says instead. */
-  dead: string;
 };
 
 export function inviteCardWords(invite: InviteDetails): InviteCardWords {
@@ -562,9 +560,5 @@ export function inviteCardWords(invite: InviteDetails): InviteCardWords {
       ? START_WORDS.invited(first, chapter)
       : START_WORDS.invitedBy(chapter),
     line: START_WORDS.inside(invite.member_count),
-    dead:
-      invite.state === "locked"
-        ? START_WORDS.lockedLink(chapter)
-        : START_WORDS.deadLink,
   };
 }

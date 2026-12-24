@@ -22,6 +22,12 @@ const state = vi.hoisted(() => ({
   post: vi.fn(),
   link: vi.fn(),
   unlink: vi.fn(),
+  chatOnly: false,
+}));
+
+vi.mock("./chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
 }));
 
 vi.mock("./use-meetings", () => ({
@@ -36,6 +42,11 @@ vi.mock("./use-meetings", () => ({
   usePostMeeting: () => ({ mutateAsync: state.post }),
   useLinkMeetingEvent: () => ({ mutateAsync: state.link }),
   useUnlinkMeetingEvent: () => ({ mutateAsync: state.unlink }),
+}));
+
+vi.mock("./use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-user")>()),
+  useViewerUserId: () => "me",
 }));
 
 function minutes(overrides: Partial<Meeting> = {}): Meeting {
@@ -62,6 +73,7 @@ function ready(result: { current: MinutesEditorRead }) {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  state.chatOnly = false;
   state.meeting = minutes();
   state.error = null;
   state.refetch = vi.fn();
@@ -260,6 +272,20 @@ describe("useMinutesEditor", () => {
     state.meeting = minutes({ status: "posted", can_edit: false });
     const { result } = renderHook(() => useMinutesEditor("m1"));
     expect(result.current.status).toBe("readOnly");
+  });
+
+  it("offers no form while the chapter is chat only, and opens where the minutes read (#8877)", () => {
+    state.chatOnly = true;
+    state.meeting = minutes({
+      status: "draft",
+      can_edit: false,
+      created_by: "me",
+    });
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    expect(result.current).toMatchObject({
+      status: "readOnly",
+      opens: { kind: "event", eventId: "e1" },
+    });
   });
 
   it("never saves posted minutes by itself: they wait for Save, and Cancel puts them back", async () => {

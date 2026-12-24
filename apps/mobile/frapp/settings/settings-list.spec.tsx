@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-import { Platform } from "react-native";
+import { Platform, Text } from "react-native";
 
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   retry: vi.fn(),
   warm: vi.fn(),
   ring: undefined as string | undefined,
+  chatOnly: false,
 }));
 
 // Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
@@ -38,6 +39,7 @@ vi.mock("@repo/hooks", async () => {
     ...report,
     useChapterAccent: () => null,
     useWarmSettingsPages: () => state.warm,
+    useChatOnly: () => state.chatOnly,
     useMyReleaseRing: () => ({ data: state.ring }),
     useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
     useSettingsPages: () => {
@@ -87,8 +89,17 @@ vi.mock("./meetings-screen", () => ({
   MeetingsScreen: () => null,
   MeetingSectionsScreen: () => null,
 }));
+// Draws what a page is given while it is locked (#8877): each control's word,
+// and the row for the top.
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => <Text>{"Northfield's plan ended October 31"}</Text>,
+}));
 vi.mock("./calendar-screen", () => ({
-  CalendarScreen: () => null,
+  CalendarScreen: () => (
+    <Screen header={null}>
+      <Text>{useLock(null) ?? "Open to change"}</Text>
+    </Screen>
+  ),
   CalendarEventTypesScreen: () => null,
 }));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
@@ -111,7 +122,9 @@ import {
   SettingsPageScreen,
 } from "@/frapp/settings/settings-page-screen";
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
+import { useLock } from "@/frapp/ui/locked";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { screenText } from "@/test/screen-text";
 
 /**
@@ -126,6 +139,7 @@ describe("the phone's Settings lists", () => {
     vi.clearAllMocks();
     state.permissions = ["members:view"];
     state.council = false;
+    state.chatOnly = false;
     state.aiKnown = true;
     state.failed = undefined;
     state.retrying = false;
@@ -259,6 +273,18 @@ describe("the phone's Settings lists", () => {
     expect(opened).toHaveBeenCalledWith(
       expect.objectContaining({ straight: true }),
     );
+  });
+
+  it("opens a page a chat only chapter can't change on Read only, its controls as facts (#8877)", async () => {
+    state.permissions = ["*"];
+    await draw(<SettingsPageScreen id="calendar" />);
+    expect(screenText(tree!)).toContain("Open to change");
+    act(() => tree?.unmount());
+    state.chatOnly = true;
+    await draw(<SettingsPageScreen id="calendar" />);
+    expect(screenText(tree!)).toContain("Northfield's plan ended October 31");
+    expect(screenText(tree!)).toContain("Read only");
+    expect(screenText(tree!)).not.toContain("Open to change");
   });
 
   it("opens one channel's reports from the route's item, as a channel's Details links it (#7899)", async () => {

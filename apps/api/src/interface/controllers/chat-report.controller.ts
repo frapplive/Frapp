@@ -24,7 +24,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 import {
   FeatureEvent,
@@ -56,16 +56,9 @@ import {
  * at `chat/reports` removes the ordering constraint instead of adding one more
  * route that depends on it.
  *
- * **`@SubscriptionExempt()`, not `@FreeTier()`, and that is the deliberate
- * difference from every other chat controller.** A chapter whose card has
- * failed is hard-locked for writes once its grace window closes — `@FreeTier()`
- * does not survive that, and `canceled` it never survives at all. Reporting
- * objectionable content is not a feature a chapter buys; a member being
- * harassed in a chapter that missed a payment needs this route exactly as much
- * as one in a paid chapter, and Guideline 1.2 does not have a billing
- * exception. The marker's docblock and three prose sites used to describe the
- * exemption as billing recovery only; they now say "billing recovery and member
- * safety" because of this controller and `ChatBlockController`.
+ * **`@FreeTier()`**: a member being harassed in a chapter that stopped paying
+ * needs this as much as one in a chapter that pays, and Guideline 1.2 has no
+ * billing exception.
  *
  * `MEMBERS_VIEW` at the class is the same floor chat itself requires.
  * `@RequirePermissions` is a pure AND merged across class and handler, so the
@@ -91,7 +84,7 @@ import {
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
-@SubscriptionExempt()
+@FreeTier()
 // Councils too (#5933): the council space reuses the chapter shell.
 @TenantKinds('chapter', 'council')
 @Controller('chat/reports')
@@ -227,7 +220,7 @@ export class ChatReportController {
    *
    * `channels:manage` on top of the class floor, like the queue: the same
    * holders who can read a report can act on it. Inherits the class-level
-   * `@SubscriptionExempt()` — removing reported harassment is member safety.
+   * Removing reported harassment is member safety.
    *
    * The report is claimed (`open` → `actioned`, conditionally) before the
    * message is touched, so a Dismiss that lands first is a 409 with nothing

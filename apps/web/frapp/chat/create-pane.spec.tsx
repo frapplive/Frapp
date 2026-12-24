@@ -338,9 +338,9 @@ describe("New event", () => {
     );
   });
 
-  it("is held with the reason while the chapter's subscription doesn't allow it", async () => {
+  it("is held with the reason in a chat only chapter", async () => {
     const user = userEvent.setup();
-    chapter.data = { enabled_modules: {}, subscription_status: "canceled" };
+    chapter.data = { enabled_modules: {}, chat_only: true };
     const { props } = pane("event");
     await user.type(
       screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
@@ -348,7 +348,7 @@ describe("New event", () => {
     );
     const create = main(EVENT_FORM_LABELS.create);
     expect(create.getAttribute("aria-disabled")).toBe("true");
-    expect(reasonOf(create)).not.toBeNull();
+    expect(reasonOf(create)).toBe("Read only");
     await user.click(create);
     expect(props.posts.event).not.toHaveBeenCalled();
   });

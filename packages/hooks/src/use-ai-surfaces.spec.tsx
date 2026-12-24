@@ -25,6 +25,11 @@ const state = vi.hoisted(() => ({
   permissions: { data: undefined as unknown, isPending: true },
   actEnabled: undefined as boolean | undefined,
   actions: undefined as unknown,
+  chatOnly: false,
+}));
+vi.mock("./chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
 }));
 vi.mock("./use-ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-ai")>()),
@@ -73,6 +78,7 @@ function readMayAct(): boolean {
 const CONSENT = { answer: null, sheet: { version: 2 } };
 
 beforeEach(() => {
+  state.chatOnly = false;
   state.consent = { data: CONSENT, isError: false };
   state.settings = {
     data: { ask: true, meeting_notes: true },
@@ -99,6 +105,19 @@ describe("useAiSurfaces", () => {
       ready: true,
     });
     expect(state.settingsEnabled).toBe(false);
+  });
+
+  it("offers nothing while the chapter is chat only (#8877)", () => {
+    state.chatOnly = true;
+    expect(read()).toEqual({
+      available: false,
+      ask: false,
+      askAccess: "no",
+      askReads: "in",
+      catchUp: false,
+      meetingNotes: false,
+      ready: true,
+    });
   });
 
   it("offers nothing in a council, whose AI routes refuse it (#5933)", () => {

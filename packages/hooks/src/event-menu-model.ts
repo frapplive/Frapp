@@ -62,7 +62,7 @@ export function useEventMenuModel<E>({
   onDeleted,
 }: {
   grants: EventMenuGrants;
-  /** A paid write is on hold: Edit and Duplicate are greyed. */
+  /** A paid write is on hold: Edit, Duplicate and Delete are greyed. */
   held: boolean;
   make: (
     key: EventMenuKey,
@@ -97,7 +97,8 @@ export function useEventMenuModel<E>({
     make(key, {
       label: EVENT_MENU_WORDS[key],
       danger: key === "delete",
-      disabled: held && (key === "edit" || key === "duplicate"),
+      disabled:
+        held && (key === "edit" || key === "duplicate" || key === "delete"),
       onSelect: () =>
         key === "delete"
           ? setDeleting({

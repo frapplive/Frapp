@@ -35,7 +35,8 @@ import {
   GIF_PICKER_WORDS,
   type AskAccess,
 } from "@repo/validation";
-import { Composer, type ComposerCreate } from "./composer";
+import { Composer } from "./composer";
+import type { ComposerCreate } from "./composer-plus";
 import { resetStagedFilesForTests } from "./staged-files";
 import { REACH_CLASS } from "../ui/focus";
 import { emojiSources, notoPath } from "@/tests/emoji";

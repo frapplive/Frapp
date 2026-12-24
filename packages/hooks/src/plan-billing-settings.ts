@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
-import { formatDay, localIsoDate } from "@repo/formatting";
+import { formatDay } from "@repo/formatting";
 import {
+  BILLING_NOTICE_TITLES,
   can,
   FOUNDING_CHAPTER_COUNT,
   FRAPP_PRO_PRICES,
@@ -55,11 +56,12 @@ export const PLAN_BILLING_WORDS = {
   proOnPhone: "Frapp",
   noSubscription: "No subscription",
   subscription: "Subscription",
-  pastDueSince: (day: string) => `Past due since ${day}`,
   founding: (number: number) =>
     `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
   firstDays: "First 30 days",
   freeUntil: (day: string) => `Free until ${day}`,
+  /** The phone's, which has no Add card beside it to say so. */
+  freeNoCard: (day: string) => `Free until ${day} · no card added`,
   freeEnded: (day: string) => `Free period ended ${day}`,
   nothingToPay: "Nothing to pay",
   /** What a plan costs, whole dollars: "$39". */
@@ -71,8 +73,10 @@ export const PLAN_BILLING_WORDS = {
     `First charge ${day} · ${price}`,
   /** The phone's line for a plan that goes on, with no price. */
   renews: (day: string) => `Renews ${day}`,
-  ends: (day: string) => `Ends ${day}`,
-  readOnlyAfter: "Read-only after that",
+  ends: (day: string) => `Frapp ends ${day}`,
+  cardFailed: BILLING_NOTICE_TITLES.card_failed,
+  chatOnlySince: (day: string | null) =>
+    day ? `Chat only since ${day}` : "Chat only",
   addCard: "Add card",
   goYearly: "Go yearly",
   change: "Change",
@@ -89,12 +93,12 @@ export const PLAN_BILLING_WORDS = {
   cancelPlan: "Cancel plan",
   statusReadFailed: "Couldn't load this chapter's Stripe details.",
   retry: "Retry",
-  updatePayment: "Update payment method",
-  restart: "Restart subscription",
+  fixCard: "Fix card",
+  bringBack: "Bring it back",
   completeCheckout: "Complete checkout",
-  askUpdatePayment: "Ask an officer to update the payment method.",
+  askFixCard: "Ask an officer to fix the card.",
   askAddCard: "Ask an officer to add a card.",
-  askRestart: "Ask an officer to restart the subscription.",
+  askBringBack: "Ask an officer to bring it back.",
   askCompleteCheckout: "Ask an officer to complete checkout.",
   checkoutFailed: "Couldn't start checkout",
   emailMissing: "Your account email hasn't loaded yet. Retry in a moment.",
@@ -103,16 +107,12 @@ export const PLAN_BILLING_WORDS = {
   tryAgain: "Try again in a moment.",
   noCheckoutUrl: "Checkout did not return a URL.",
   noPortalUrl: "Billing portal did not return a URL.",
-  canceledBanner:
-    "This chapter's subscription is canceled and the chapter is read-only.",
-  pastDueBanner:
-    "This chapter's subscription is past due. Write actions stay blocked until payment clears.",
-  /** The plan's row already says the free days ended. */
-  freeEndedBanner: "Write actions are blocked until payment clears.",
+  /** Who hears about the plan first. */
+  contact: "Billing contact",
+  contactValue: (name: string, role: string) => `${name} · ${role}`,
   more: "More",
   modules: (count: number) => `${count} modules`,
   closeBefore: "To close the chapter for good, write to",
-  closeAfter: "Its history is kept, locked for editing.",
   /** The phone's one row in place of every Stripe control. */
   manageOnWebMeta: "Plan changes are made on the web dashboard.",
 } as const;
@@ -174,18 +174,6 @@ export function subscriptionStatusSymbol(
   }
 }
 
-/** The one-line lapse banner, at the top of this page only (`4d` note 4). */
-export function lapseBanner(
-  status: SubscriptionStatus | null,
-  firstChargePending = false,
-): string | null {
-  if (status === "canceled") return PLAN_BILLING_WORDS.canceledBanner;
-  if (status !== "past_due") return null;
-  return firstChargePending
-    ? PLAN_BILLING_WORDS.freeEndedBanner
-    : PLAN_BILLING_WORDS.pastDueBanner;
-}
-
 /** What the chapter's subscription says, off `/v1/billing/status`. */
 export type PlanTerms = {
   subscription_id?: string | null;
@@ -198,63 +186,70 @@ export type PlanTerms = {
   first_charge_pending?: boolean;
   next_charge_on?: string | null;
   ends_on?: string | null;
+  /** The day an unpaid chapter goes chat only; `null` while it owes nothing. */
+  works_until?: string | null;
 };
 
-/** The days a chapter starts with ended, and it added no card. */
-function startEnded(
-  status: SubscriptionStatus | null,
-  terms: PlanTerms,
-  now: Date,
-): boolean {
-  return (
-    status === "past_due" ||
-    (!!terms.active_through && terms.active_through < localIsoDate(now))
-  );
-}
+/** Whether the chapter is chat only and since when, off its own record. */
+export type ChatOnly = { chatOnly: boolean; since: string | null };
+
+const NOT_CHAT_ONLY: ChatOnly = { chatOnly: false, since: null };
 
 /**
- * How the plan reads (#8877): the day it ends once it is canceled, the days
- * it started with while it has them, what it pays and when, or nothing to
- * pay. The phone's lines (`priced` false) leave out the plan's name and its
- * price. `null` for a lapsed chapter, and where the terms are unread.
+ * How the plan reads (#8877): that the chapter is chat only, what it owes and
+ * its last day, the day a canceled plan ends, the days it
+ * started with while it has them, what it pays and when, or nothing to pay.
+ * The phone's lines (`priced` false) leave out the plan's name and its price.
+ * `null` where the terms are unread.
  */
 export function planLines(
   status: SubscriptionStatus | null,
   terms: PlanTerms | undefined,
   priced: boolean,
   now: Date = new Date(),
-): { name: string; meta: string } | null {
+  { chatOnly, since }: ChatOnly = NOT_CHAT_ONLY,
+): { name: string; meta?: string } | null {
+  if (chatOnly) {
+    return {
+      name: PLAN_BILLING_WORDS.chatOnlySince(formatDay(since, now)),
+    };
+  }
   if (!terms) return null;
   const pending = Boolean(terms.first_charge_pending);
-  if (status !== "active" && status !== "past_due") return null;
+  const last = formatDay(terms.active_through, now);
+  if (status === "past_due") {
+    const until = formatDay(terms.works_until, now);
+    if (!until) return null;
+    return {
+      name:
+        pending && last
+          ? PLAN_BILLING_WORDS.freeEnded(last)
+          : PLAN_BILLING_WORDS.cardFailed,
+      meta: PLAN_BILLING_WORDS.ends(until),
+    };
+  }
+  if (status !== "active") return null;
 
   const ends = formatDay(terms.ends_on, now);
   if (ends) {
-    return {
-      name: PLAN_BILLING_WORDS.ends(ends),
-      meta: PLAN_BILLING_WORDS.readOnlyAfter,
-    };
+    return { name: PLAN_BILLING_WORDS.ends(ends) };
   }
-  if (status === "past_due" && !pending) return null;
 
   const interval = terms.billing_interval ?? "month";
   const price = PLAN_BILLING_WORDS.price(interval);
   const next = formatDay(terms.next_charge_on, now);
-  const last = formatDay(terms.active_through, now);
   if (pending && last) {
-    const name =
-      terms.billing_start === "founding" && terms.founding_number
-        ? PLAN_BILLING_WORDS.founding(terms.founding_number)
-        : PLAN_BILLING_WORDS.firstDays;
-    if (startEnded(status, terms, now)) {
-      return { name, meta: PLAN_BILLING_WORDS.freeEnded(last) };
-    }
     return {
-      name,
+      name:
+        terms.billing_start === "founding" && terms.founding_number
+          ? PLAN_BILLING_WORDS.founding(terms.founding_number)
+          : PLAN_BILLING_WORDS.firstDays,
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
-          : PLAN_BILLING_WORDS.freeUntil(last),
+          : priced || terms.card_on_file
+            ? PLAN_BILLING_WORDS.freeUntil(last)
+            : PLAN_BILLING_WORDS.freeNoCard(last),
     };
   }
 
@@ -276,23 +271,6 @@ export function planLines(
       };
 }
 
-/** The meta line under a plan: its status, and when a lapse began. */
-export function planMeta(input: {
-  status: string | null;
-  pastDueSince: string | null;
-}): string {
-  const lapsedOn =
-    input.status === "past_due" && input.pastDueSince
-      ? formatDay(input.pastDueSince)
-      : null;
-  return [
-    subscriptionStatusLabel(input.status),
-    lapsedOn ? PLAN_BILLING_WORDS.pastDueSince(lapsedOn) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
 /** Where in Stripe a press goes: its checkout, or its portal on one task. */
 export type StripeHandoff =
   | { to: "checkout"; interval: BillingInterval }
@@ -307,13 +285,6 @@ export type PlanAction = {
   ask: string | null;
 };
 
-const checkoutAction = (label: string, ask: string | null): PlanAction => ({
-  to: { to: "checkout" },
-  label,
-  main: true,
-  ask,
-});
-
 /**
  * The plan's one action, split by status (#929): canceled and incomplete go
  * to checkout, and a chapter that holds a subscription to the Portal, where a
@@ -323,19 +294,24 @@ const checkoutAction = (label: string, ask: string | null): PlanAction => ({
 export function planAction(
   status: SubscriptionStatus | null,
   terms: PlanTerms | undefined,
+  chatOnly = false,
 ): PlanAction | null {
   if (status === null || terms?.billing_start === "on_us") return null;
   if (status === "canceled") {
-    return checkoutAction(
-      PLAN_BILLING_WORDS.restart,
-      PLAN_BILLING_WORDS.askRestart,
-    );
+    return {
+      to: { to: "checkout" },
+      label: PLAN_BILLING_WORDS.bringBack,
+      main: true,
+      ask: PLAN_BILLING_WORDS.askBringBack,
+    };
   }
   if (status === "incomplete") {
-    return checkoutAction(
-      PLAN_BILLING_WORDS.completeCheckout,
-      PLAN_BILLING_WORDS.askCompleteCheckout,
-    );
+    return {
+      to: { to: "checkout" },
+      label: PLAN_BILLING_WORDS.completeCheckout,
+      main: true,
+      ask: PLAN_BILLING_WORDS.askCompleteCheckout,
+    };
   }
   const portal = (
     label: string,
@@ -349,15 +325,12 @@ export function planAction(
   });
   const needsCard = terms?.first_charge_pending && !terms.card_on_file;
   if (status === "past_due") {
-    return needsCard
-      ? portal(PLAN_BILLING_WORDS.addCard, "update_card", {
-          main: true,
-          ask: PLAN_BILLING_WORDS.askAddCard,
-        })
-      : portal(PLAN_BILLING_WORDS.updatePayment, "update_card", {
-          main: true,
-          ask: PLAN_BILLING_WORDS.askUpdatePayment,
-        });
+    const [label, ask] = chatOnly
+      ? [PLAN_BILLING_WORDS.bringBack, PLAN_BILLING_WORDS.askBringBack]
+      : needsCard
+        ? [PLAN_BILLING_WORDS.addCard, PLAN_BILLING_WORDS.askAddCard]
+        : [PLAN_BILLING_WORDS.fixCard, PLAN_BILLING_WORDS.askFixCard];
+    return portal(label, "update_card", { main: true, ask });
   }
   if (!terms) return null;
   if (terms.ends_on) return portal(PLAN_BILLING_WORDS.keepPlan);
@@ -381,9 +354,7 @@ export function firstCharge(
   now: Date = new Date(),
 ): string {
   const later =
-    status === "active" && terms && !startEnded(status, terms, now)
-      ? formatDay(terms.next_charge_on, now)
-      : null;
+    status === "active" ? formatDay(terms?.next_charge_on, now) : null;
   return PLAN_BILLING_WORDS.firstChargeValue(
     later ?? PLAN_BILLING_WORDS.today,
     PLAN_BILLING_WORDS.price(interval),
@@ -439,6 +410,7 @@ export function planMatrixModuleCount(): number {
 type BillingStatusRead = PlanTerms & {
   subscription_status?: string;
   stripe_customer_id?: string | null;
+  contact?: { name: string; role: string } | null;
 };
 
 /**
@@ -475,17 +447,25 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     : [];
 
   const data = chapter.data as
-    | { subscription_status?: unknown; past_due_since?: string | null }
+    | {
+        subscription_status?: unknown;
+        chat_only?: boolean;
+        chat_only_since?: string | null;
+      }
     | undefined;
   const status = isSubscriptionStatus(data?.subscription_status)
     ? data.subscription_status
     : null;
-  const pastDueSince = data?.past_due_since ?? null;
+  const chatOnly: ChatOnly = {
+    chatOnly: data?.chat_only === true,
+    since: data?.chat_only_since ?? null,
+  };
   const billingData = billing.data as BillingStatusRead | undefined;
   const shownStatus = status ?? billingData?.subscription_status ?? null;
   const terms = billing.isSuccess ? billingData : undefined;
-  const lines = planLines(status, terms, priced);
-  const action = planAction(status, terms);
+  const lines = planLines(status, terms, priced, new Date(), chatOnly);
+  const action = planAction(status, terms, chatOnly.chatOnly);
+  const contact = terms?.contact;
   const pending = Boolean(terms?.first_charge_pending) && !terms?.ends_on;
   const checksOut = action?.to.to === "checkout";
   const billingPaused = billing.isPending && billing.fetchStatus === "paused";
@@ -494,7 +474,8 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
   return {
     status,
     shownStatus,
-    onPaidPlan: status === "active" || status === "past_due",
+    onPaidPlan:
+      (status === "active" || status === "past_due") && !chatOnly.chatOnly,
     /**
      * The plan holds its shape until something can be said. A chapter that
      * holds a subscription waits for the billing read too, which says whether
@@ -517,9 +498,11 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     canManage: can("billing:manage", permissions),
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
-    banner: lapseBanner(status, terms?.first_charge_pending),
     name: lines?.name ?? planName(status),
-    meta: lines?.meta ?? planMeta({ status: shownStatus, pastDueSince }),
+    meta: lines ? lines.meta : subscriptionStatusLabel(shownStatus),
+    contact: contact
+      ? PLAN_BILLING_WORDS.contactValue(contact.name, contact.role)
+      : null,
     action,
     /**
      * How the chapter will pay, while it can still pick with no money moving:

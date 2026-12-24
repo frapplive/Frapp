@@ -33,6 +33,7 @@ export function shellLook(
     recruitmentModel: isRecruitmentModel(chapter?.recruitment_model)
       ? chapter.recruitment_model
       : undefined,
+    chatOnly: chapter?.chat_only === true,
   };
   return { chapter, access, places: shellPlaces(access) };
 }

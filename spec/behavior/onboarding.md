@@ -67,14 +67,13 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A deleted role falls back to Everyone. The invite never fails for it.
 - Making an invite is gated in the guard, and using one is gated in the service. A guard on the redeem route would check the caller's own chapter and refuse someone who has none, when the chapter that matters is the invite's.
 - A refused join never uses the invite up, so the same link works once the reason is gone.
-- The Terms check comes after the dead-link and locked-chapter checks, so those say what is really wrong.
+- The Terms check comes after the dead-link check, so that one says what is really wrong.
 - Using an invite binds the signed-in account and never compares its email with the invited address, because Apple's Hide My Email gives a different one.
 - Invites offered without a link go only to an address Supabase Auth has verified for the account, never one the client sends. The match is decided in the API and not by SQL `like`, because PostgREST reads `*` as a wildcard.
 - The invite card is readable with no account, because whoever holds a live link could join and see the same. A dead link still names the chapter and the sender for 30 days, without the member count or the role.
 - Signing in never joins by itself, so no crafted link can join a signed-in member to a chapter they never chose. It is always a press on Join, on the step that asks for a name, and the name is saved first because it is what the chapter reads. Someone whose name is already theirs only presses Join.
 - Someone who was signed in before they opened an invite is asked at its door whether it is the right account, by its address, because Join puts that one in the chapter. Signing out from there keeps the invite.
 - An invite is that chapter's own house: its letters, its color, and a room its people already live in. The room shows only what the invite card may (faces, a count, who sent it).
-- A locked chapter's link says the chapter isn't taking new members, not that the link has expired, because a new link wouldn't work either.
 - On a phone, an invite link leads only to the app (Paul, 2026-11-21), because a new member once went through both and signed in twice.
 - An invite is never carried through an app install by a third-party link service, because those send device data to someone else (Paul, 2026-11-19).
 - When someone joining looks like a member already there, the app asks before adding a second account. The answer names the member and never an address. Joining anyway is always possible, because two people can share a name.

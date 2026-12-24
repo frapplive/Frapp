@@ -21,7 +21,6 @@ import {
   SystemRoleKeys,
   WILDCARD,
 } from '#domain/constants/permissions';
-import { isSubscriptionHardLocked } from '#domain/constants/subscription-grace';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { NotificationService } from './notification.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
@@ -198,19 +197,15 @@ function inviterNoticeTitle(
 /**
  * An invite's state as its link tells it (#5625). A chapter link is never
  * `used`: any number of people join with it until it expires or is turned off.
- * A link that would otherwise work, into a chapter whose subscription locks it
- * (`isSubscriptionHardLocked`, the redeem's own 403), reads `locked`: nothing
- * is wrong with the link, and it works again once the chapter is restored.
  */
 function linkState(
   invite: Invite,
-  described: { refused: boolean; locked: boolean },
+  described: { refused: boolean },
   now: Date,
 ): InviteLinkState {
   if (invite.revoked_at || described.refused) return 'off';
   if (invite.used_at && !invite.reusable) return 'used';
   if (new Date(invite.expires_at) <= now) return 'expired';
-  if (described.locked) return 'locked';
   return 'live';
 }
 
@@ -285,10 +280,9 @@ export const INVITE_DAYS = 7;
  * before anyone signs in (`POST /v1/invites/details`, #5625). `off` covers a
  * revoked invite and one its sender can no longer grant: neither can be
  * joined, and both are answered the same way, by asking the sender for a new
- * link. `locked` is a working link into a chapter whose subscription is
- * inactive ({@link linkState}).
+ * link.
  */
-export type InviteLinkState = 'live' | 'expired' | 'used' | 'off' | 'locked';
+export type InviteLinkState = 'live' | 'expired' | 'used' | 'off';
 
 /**
  * What the invite screen shows for a link, dead or alive (#5625). The
@@ -577,12 +571,6 @@ export class InviteService {
     requestedExtras?: readonly string[],
     prospect: InviteProspect | null = null,
   ): Promise<InviteListItem> {
-    // No billing check here by design — subscription state is enforced at the
-    // request boundary by ChapterGuard, not in this service. Do not read that
-    // as "invites are ungated": the controller is @FreeTier() (so an
-    // `incomplete` chapter may mint, per the Chunk 03 wedge) but this route is
-    // also @GraceBlocked(), which blocks minting on `past_due` even inside the
-    // 3-day grace window. `canceled` blocks it too.
     const { role, extras } = await this.resolveInviteRole(
       chapterId,
       requestedRole,
@@ -756,11 +744,7 @@ export class InviteService {
 
   /**
    * Create one invite token per email address and send each an emailed join
-   * link. Same gating as `create` — no billing check here; the
-   * subscription rules live in the controller's decorators, which are
-   * `@FreeTier()` *and* `@GraceBlocked()`. The latter is what blocks minting
-   * on a `past_due` chapter, so these decorators gate this route rather than
-   * exempting it.
+   * link.
    *
    * Email delivery is best-effort per address: a send failure never rolls
    * back the invite token (the token is still valid and can be shared
@@ -1141,11 +1125,8 @@ export class InviteService {
     // the chapter link it copies (#6560): the card's date and the dead-link
     // cutoff both count from there.
     const sentAt = resolved.share?.created_at ?? invite.created_at;
-    // A locked link still works once the chapter is restored, so it is not
-    // dead and keeps answering.
     if (
       !live &&
-      state !== 'locked' &&
       now.getTime() - new Date(sentAt).getTime() >
         DEAD_INVITE_DETAILS_DAYS * DAY_MS
     ) {
@@ -1323,25 +1304,16 @@ export class InviteService {
     if (!senderMembership) return;
     const name = asker?.display_name?.trim() || 'Someone';
     const chapter = described.preview.chapter_name;
-    const locked = state === 'locked';
     await this.notificationService.notifyMembers(
       invite.chapter_id,
       [invite.created_by],
-      locked
-        ? {
-            title: `${name} tried to join with your invite`,
-            body: `${chapter} isn't taking new members while its subscription is inactive. Once it's restored, the same link works.`,
-            priority: 'NORMAL',
-            category: 'members',
-            data: { target: { screen: 'members' }, memberUserId: userId },
-          }
-        : {
-            title: `${name} asked for a new invite`,
-            body: `The link you sent them to ${chapter} no longer works. Send a new one from Invite members.`,
-            priority: 'NORMAL',
-            category: 'members',
-            data: { target: { screen: 'members' }, memberUserId: userId },
-          },
+      {
+        title: `${name} asked for a new invite`,
+        body: `The link you sent them to ${chapter} no longer works. Send a new one from Invite members.`,
+        priority: 'NORMAL',
+        category: 'members',
+        data: { target: { screen: 'members' }, memberUserId: userId },
+      },
     );
   }
 
@@ -1354,7 +1326,6 @@ export class InviteService {
     preview: InvitePreview;
     plaque: ChapterPlaque;
     refused: boolean;
-    locked: boolean;
   } | null> {
     const [chapter, inviter, { role, extras, refused }] = await Promise.all([
       this.chapterRepo.findById(invite.chapter_id),
@@ -1372,12 +1343,7 @@ export class InviteService {
       extra_roles: extras.map((extra) => extra.name),
       expires_at: invite.expires_at,
     };
-    return {
-      preview,
-      plaque: chapterPlaque(chapter.branding),
-      refused,
-      locked: isSubscriptionHardLocked(chapter),
-    };
+    return { preview, plaque: chapterPlaque(chapter.branding), refused };
   }
 
   /**
@@ -1462,35 +1428,9 @@ export class InviteService {
     if (existingMember)
       throw new ConflictError('Already a member of this chapter');
 
-    // The chapter that matters here is the INVITE's, which `ChapterGuard`
-    // never sees — it resolves the caller's active chapter, and a brand-new
-    // user has none — so the subscription lock is evaluated here (#1546).
-    // `spec/behavior/data-retention.md`: a canceled chapter cannot gain
-    // members. Minting already stops the moment a chapter lapses; this closes
-    // the 24h window in which a token minted before the lapse could still add
-    // one. Checked BEFORE the atomic claim so the token is not consumed: the
-    // chapter may recover inside the token's lifetime, and the same link then
-    // works. 403 rather than the token-terminal 410 for the same reason —
-    // nothing is wrong with the invite, and the copy should say what is. And
-    // AFTER the duplicate-membership check: a member of a locked chapter who
-    // opens a still-valid link needs the 409 the join screens special-case
-    // ("open it from your chapter list"), not advice to wait for a restore.
-    const chapter = await this.chapterRepo.findById(invite.chapter_id);
-    if (chapter && isSubscriptionHardLocked(chapter)) {
-      throw new NotAllowedError({
-        code:
-          chapter.subscription_status === 'canceled'
-            ? 'chapter.subscription.canceled'
-            : 'chapter.subscription.write_locked',
-        message:
-          "This chapter isn't accepting new members right now: its subscription is inactive. Ask a chapter officer to restore it, then use this invite again.",
-      });
-    }
-
     // Every member agrees to the Terms before they can post (#2302, Guideline
-    // 1.2). After the token and lock checks, so a dead link or a locked
-    // chapter answers with what is actually wrong rather than asking for a
-    // checkbox; before the claim, so a refusal leaves the token usable.
+    // 1.2). After the token checks, so a dead link answers with what is
+    // actually wrong rather than asking for a checkbox; before the claim, so a refusal leaves the token usable.
     await this.legalAcceptance.requireOrAccept(userId, acceptTerms);
 
     // Before the claim, so a roles outage does not consume the token (#1863),
@@ -1502,6 +1442,7 @@ export class InviteService {
     // actually wrong, and a warning leaves the token for "Join with
     // this account" (#5775).
     if (existingMemberCheck) {
+      const chapter = await this.chapterRepo.findById(invite.chapter_id);
       const message = await this.possibleExistingMember(
         userId,
         invite.chapter_id,
