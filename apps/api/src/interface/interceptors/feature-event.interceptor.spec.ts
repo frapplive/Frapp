@@ -28,7 +28,6 @@ import type { RequestContext } from '../types/request-context.types';
 import { FeatureEventInterceptor } from './feature-event.interceptor';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

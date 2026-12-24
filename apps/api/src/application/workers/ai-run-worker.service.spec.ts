@@ -11,6 +11,19 @@ import type { RbacService } from '../services/rbac.service';
 import type { AiRunRef } from '#domain/entities/ai-run.entity';
 import { AI_RUN_LEASE_MS, aiRunFailureMessage } from '#domain/utils/ai-runs';
 import { LanguageModelError } from '#domain/adapters/language-model.interface';
+import {
+  currentTrips,
+  runCountingTrips,
+} from '../../infrastructure/observability/request-trips';
+import {
+  pseudonymizeChapterId,
+  pseudonymizeUserId,
+} from '../../infrastructure/observability/pseudonyms';
+import {
+  record,
+  setRecordingRules,
+} from '../../infrastructure/observability/rows';
+import { rowsWritten } from '#test/helpers/written-rows';
 import * as caught from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -754,6 +767,99 @@ describe('AiRunWorkerService', () => {
       expect(spy.claimNext).not.toHaveBeenCalled();
       expect(spy.deleteFinishedBefore).not.toHaveBeenCalled();
     });
+  });
+
+  it('records a run about its own member and chapter, not whoever’s request found it', async () => {
+    process.env.ANALYTICS_HMAC_SALT = 'ai-run-spec-salt';
+    setRecordingRules({
+      off: new Set(['chapter-off']),
+      team: new Set([OFFICER, 'finder']),
+    });
+    const run = jest.fn(async () => {
+      record('drafted', { count: 1 });
+      return { draft_id: DRAFT };
+    });
+    registry.register(handler({ run }));
+    await enqueue();
+    await runs.enqueue({
+      chapterId: 'chapter-off',
+      kind: 'minutes_draft',
+      dedupeKey: 'meeting:off',
+      requestedBy: OFFICER,
+      actingUserId: OFFICER,
+      input: {},
+      maxAttempts: 3,
+    });
+    const w = worker();
+
+    const rows = await rowsWritten(() =>
+      runCountingTrips(async () => {
+        const { row } = currentTrips()!;
+        row.about = () => ({ userId: 'finder', chapterId: 'finders-chapter' });
+        w.wake();
+        await new Promise(setImmediate);
+        await w.idle();
+        expect(row.facts).toEqual({});
+      }),
+    );
+
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(rows).toMatchObject([
+      {
+        kind: 'job',
+        name: 'ai-run-minutes-draft',
+        outcome: 'ok',
+        facts: '{"drafted":{"count":1}}',
+        person: pseudonymizeUserId(OFFICER),
+        chapter: pseudonymizeChapterId(CHAPTER),
+      },
+    ]);
+    setRecordingRules(undefined);
+    delete process.env.ANALYTICS_HMAC_SALT;
+  });
+
+  it.each<[string, () => Promise<AiRunRef>, object]>([
+    [
+      'a failure that will not clear',
+      () => Promise.reject(new AiRunFailure('source_gone', 'gone')),
+      { outcome: 'failed', code: 'source_gone' },
+    ],
+    [
+      'a try it makes again',
+      () => Promise.reject(new AiRunFailure('spend_limit', 'later', true)),
+      { outcome: 'ok', code: 'spend_limit' },
+    ],
+    [
+      'an error nobody expected, and a try after it',
+      () => Promise.reject(new Error('boom')),
+      { outcome: 'ok', code: 'ai-run-handler-threw' },
+    ],
+    [
+      'a result that is not ids and counts',
+      () => Promise.resolve({ text: 'the minutes' }),
+      { outcome: 'failed', code: 'invalid_result' },
+    ],
+  ])('says on its row how it ended: %s', async (_what, run, expected) => {
+    registry.register(handler({ run }));
+    await enqueue();
+    const w = worker();
+    const rows = await rowsWritten(async () => {
+      await w.drain(T0);
+      await w.idle();
+    });
+    expect(rows).toMatchObject([{ kind: 'job', ...expected }]);
+  });
+
+  it('says on its row that whoever asked may no longer', async () => {
+    members.findByUserAndChapter.mockResolvedValue(null);
+    registry.register(handler());
+    await enqueue();
+    const w = worker();
+    const rows = await rowsWritten(async () => {
+      await w.drain(T0);
+      await w.idle();
+    });
+    expect(rows).toMatchObject([{ outcome: 'failed', code: 'not_permitted' }]);
   });
 
   it('prunes runs that finished more than 90 days ago, and nothing else', async () => {

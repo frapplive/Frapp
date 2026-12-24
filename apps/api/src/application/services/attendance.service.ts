@@ -1,8 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { enqueueSanitizedLog } from '../../infrastructure/analytics/posthog-runtime';
-import { pseudonymizeUserId } from '../../infrastructure/observability/pseudonyms';
-import { getRequestId } from '../../infrastructure/observability/request-als';
+import { record } from '../../infrastructure/observability/rows';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
@@ -112,17 +110,16 @@ function checkInLinkOrigin(): string {
 }
 
 /**
- * Why a check-in was turned away, for the operational log.
+ * Why a check-in was turned away, on the request's own row.
  *
- * The request log carries only the status, and several refusals share one (a
+ * The row's code is often only the status, and several refusals share one (a
  * 400 is the window, bad event times, a missing location, or a zone without
  * one; a 403 is who may check in, a bad code, the wrong place, or too far from
  * the screen). On 2026-11-13 two members' scans failed with 400s and nothing
  * recorded which, so every refusal but "already checked in" (409, the clients'
  * "you're in") names its branch here, with whether a location came and how
  * sure the phone was of it.
- * No ids, coordinates or message text: the user is a pseudonym, as on the
- * request log, and the request id joins the two.
+ * No ids, coordinates or message text.
  */
 type CheckInRefusal =
   | 'no_event'
@@ -142,26 +139,16 @@ type CheckInRefusal =
 
 function logCheckInRefusal(
   reason: CheckInRefusal,
-  userId: string,
   options: CheckInOptions,
 ): void {
-  const hasLocation =
-    typeof options.lat === 'number' && typeof options.lng === 'number';
-  const userHash = pseudonymizeUserId(userId);
-  const requestId = getRequestId();
-  enqueueSanitizedLog({
-    body: 'check_in_refused',
-    severity: 'INFO',
-    attributes: {
-      reason,
-      has_code: options.token !== undefined || options.manualCode !== undefined,
-      has_location: hasLocation,
-      ...(typeof options.accuracyMeters === 'number'
-        ? { accuracy_m: Math.round(options.accuracyMeters) }
-        : {}),
-      ...(requestId ? { request_id: requestId } : {}),
-      ...(userHash ? { user_hash: userHash } : {}),
-    },
+  record('check-in-refused', {
+    reason,
+    has_code: options.token !== undefined || options.manualCode !== undefined,
+    has_location:
+      typeof options.lat === 'number' && typeof options.lng === 'number',
+    ...(typeof options.accuracyMeters === 'number'
+      ? { accuracy_m: Math.round(options.accuracyMeters) }
+      : {}),
   });
 }
 
@@ -293,11 +280,11 @@ export class AttendanceService {
     if (!event) {
       // Also a link scanned from another of the member's chapters, which the
       // request carries the active chapter for.
-      logCheckInRefusal('no_event', userId, options);
+      logCheckInRefusal('no_event', options);
       throw new NotFoundError('Event not found');
     }
     if (!eventTakesAttendance(event)) {
-      logCheckInRefusal('no_attendance', userId, options);
+      logCheckInRefusal('no_attendance', options);
       assertTakesAttendance(event);
     }
 
@@ -306,7 +293,7 @@ export class AttendanceService {
     const end = new Date(event.end_time);
 
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      logCheckInRefusal('bad_times', userId, options);
+      logCheckInRefusal('bad_times', options);
       throw new InvalidInputError('Event times are invalid');
     }
 
@@ -318,7 +305,7 @@ export class AttendanceService {
       event.check_in_opens_minutes,
     );
     if (now < opensAt || now > closesAt) {
-      logCheckInRefusal('window', userId, options);
+      logCheckInRefusal('window', options);
       // Scanning before the doors open or after they close is normal use;
       // the code keeps it out of the clients' Sentry reports.
       throw new InvalidInputError({
@@ -346,18 +333,18 @@ export class AttendanceService {
       chapterId,
     );
     if (!member) {
-      logCheckInRefusal('not_member', userId, options);
+      logCheckInRefusal('not_member', options);
       throw new NotAllowedError('You are not a member of this chapter');
     }
     const asked = attendanceFor(event, member.role_ids, userId);
     if (asked.status === 'not_invited') {
-      logCheckInRefusal('not_invited', userId, options);
+      logCheckInRefusal('not_invited', options);
       throw new NotAllowedError(
         'You are not eligible to check in for this event',
       );
     }
     if (!asked.held) {
-      logCheckInRefusal('not_held', userId, options);
+      logCheckInRefusal('not_held', options);
       throw new NotAllowedError("There's no check-in for you at this event.");
     }
 
@@ -412,7 +399,7 @@ export class AttendanceService {
     const hasCode =
       options.token !== undefined || options.manualCode !== undefined;
     if (screensRequireCode(screens) && !hasCode) {
-      logCheckInRefusal('needs_code', userId, options);
+      logCheckInRefusal('needs_code', options);
       throw new NotAllowedError(CHECK_IN_NEEDS_CODE);
     }
 
@@ -438,7 +425,7 @@ export class AttendanceService {
           verifyManualCode(options.manualCode, eventId, secret, now.getTime()));
 
       if (!accepted) {
-        logCheckInRefusal('bad_code', userId, options);
+        logCheckInRefusal('bad_code', options);
         throw new NotAllowedError(
           'That check-in code is not valid for this event, or it has expired',
         );
@@ -456,7 +443,7 @@ export class AttendanceService {
       // would silently disable the check the row exists to encode — the exact
       // failure mode a geofence must not have.
       if (!isValidZone(event.check_in_zone)) {
-        logCheckInRefusal('zone_invalid', userId, options);
+        logCheckInRefusal('zone_invalid', options);
         throw new InvalidInputError(
           'This event has an invalid check-in area; an officer needs to redraw it',
         );
@@ -480,14 +467,14 @@ export class AttendanceService {
         // `@repo/validation`, keyed by this exact sentence), so putting the
         // guidance here is what makes that path honest — and it costs no
         // per-card fetch of the event just to learn it has a zone.
-        logCheckInRefusal('zone_needs_location', userId, options);
+        logCheckInRefusal('zone_needs_location', options);
         throw new InvalidInputError(
           'This event checks you in by location — use the Frapp mobile app to check in.',
         );
       }
 
       if (!pointInPolygon(lat, lng, event.check_in_zone)) {
-        logCheckInRefusal('outside_zone', userId, options);
+        logCheckInRefusal('outside_zone', options);
         throw new NotAllowedError('You need to be at the event to check in');
       }
     }
@@ -506,7 +493,7 @@ export class AttendanceService {
         !Number.isFinite(lat) ||
         !Number.isFinite(lng)
       ) {
-        logCheckInRefusal('needs_location', userId, options);
+        logCheckInRefusal('needs_location', options);
         throw new InvalidInputError(CHECK_IN_NEEDS_LOCATION);
       }
 
@@ -515,7 +502,7 @@ export class AttendanceService {
         isNearCheckInScreen(anchor, member),
       );
       if (!near) {
-        logCheckInRefusal('too_far', userId, options);
+        logCheckInRefusal('too_far', options);
         throw new NotAllowedError(CHECK_IN_TOO_FAR);
       }
     }

@@ -24,6 +24,12 @@ import {
 import type { Member } from '#domain/entities/member.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
 import { NotAllowedError } from '#domain/errors/domain-error';
+import { rowsWritten } from '#test/helpers/written-rows';
+import {
+  pseudonymizeChapterId,
+  pseudonymizeUserId,
+} from '../../infrastructure/observability/pseudonyms';
+import { setRecordingRules } from '../../infrastructure/observability/rows';
 
 const SALT = 'test-env-salt';
 const USER_ID = 'user-123';
@@ -115,6 +121,70 @@ describe('AnalyticsService', () => {
 
   beforeEach(() => {
     provider = { capture: jest.fn(), forget: jest.fn() };
+  });
+
+  describe('the event’s own row', () => {
+    const properties = { count: 2 };
+    /** Opted out, so the row is shown not to wait on what PostHog may have. */
+    const service = () =>
+      buildService({
+        salt: SALT,
+        chapters: makeChapterRepo({ data: { analytics_opt_out: true } }).repo,
+        provider,
+      });
+    beforeEach(() => {
+      process.env.ANALYTICS_HMAC_SALT = SALT;
+      setRecordingRules({ off: new Set(), team: new Set([USER_ID]) });
+    });
+    afterEach(() => {
+      delete process.env.ANALYTICS_HMAC_SALT;
+      setRecordingRules(undefined);
+    });
+
+    it('is about the person an event is about', async () => {
+      const analytics = await service();
+      const rows = await rowsWritten(() =>
+        analytics.track('search-completed', USER_ID, {
+          chapterId: CHAPTER_ID,
+          properties,
+          app: 'web',
+        }),
+      );
+      expect(rows).toMatchObject([
+        {
+          kind: 'fact',
+          name: 'search-completed',
+          person: pseudonymizeUserId(USER_ID),
+          chapter: pseudonymizeChapterId(CHAPTER_ID),
+          app: 'web',
+          facts: '{"count":2}',
+        },
+      ]);
+      expect(provider.capture).not.toHaveBeenCalled();
+    });
+
+    it('is about the chapter alone for an activation step or an invite visit', async () => {
+      const analytics = await service();
+      const rows = await rowsWritten(async () => {
+        await analytics.trackForChapter(
+          'chapter-ready',
+          CHAPTER_ID,
+          properties,
+        );
+        await analytics.trackInviteVisit(
+          'invite-viewed',
+          CHAPTER_ID,
+          'visit-1',
+          { properties },
+        );
+      });
+      const chapter = pseudonymizeChapterId(CHAPTER_ID);
+      expect(rows).toMatchObject([
+        { name: 'chapter-ready', chapter, app: 'api', facts: '{"count":2}' },
+        { name: 'invite-viewed', chapter, facts: '{"count":2}' },
+      ]);
+      for (const row of rows) expect(row).not.toHaveProperty('person');
+    });
   });
 
   describe('getDistinctId', () => {

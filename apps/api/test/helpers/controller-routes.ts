@@ -5,17 +5,23 @@ import {
   GUARDS_METADATA,
   METHOD_METADATA,
   PATH_METADATA,
+  ROUTE_ARGS_METADATA,
 } from '@nestjs/common/constants';
+import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import { Reflector } from '@nestjs/core';
 
 /** One route handler, as its decorators describe it. */
 export interface ControllerRoute {
   /** `POST channels/:id/read` */
   label: string;
+  /** `ChatController.markRead` */
+  key: string;
   method: RequestMethod;
   handler: object;
   /** The controller's guards and the handler's own. */
   guards: unknown[];
+  /** The class of its `@Body()`, when it takes one. */
+  body?: unknown;
 }
 
 function joinPath(base: unknown, path: unknown): string {
@@ -24,6 +30,24 @@ function joinPath(base: unknown, path: unknown): string {
     .map((part) => part.replace(/^\/+|\/+$/g, ''))
     .filter(Boolean)
     .join('/');
+}
+
+/** What a handler's whole `@Body()` is declared as. */
+function bodyClassOf(
+  controller: new (...args: never[]) => unknown,
+  name: string,
+): unknown {
+  const args = Reflect.getMetadata(ROUTE_ARGS_METADATA, controller, name) as
+    Record<string, { index: number }> | undefined;
+  const body = Object.entries(args ?? {}).find(([key]) =>
+    key.startsWith(`${RouteParamtypes.BODY}:`),
+  );
+  const types = Reflect.getMetadata(
+    'design:paramtypes',
+    controller.prototype as object,
+    name,
+  ) as unknown[] | undefined;
+  return body && types?.[body[1].index];
 }
 
 /**
@@ -54,8 +78,10 @@ export function controllerRoutes(): ControllerRoute[] {
         const path: unknown = Reflect.getMetadata(PATH_METADATA, handler);
         found.push({
           label: `${RequestMethod[method]} ${joinPath(base, path)}`,
+          key: `${controller.name}.${name}`,
           method,
           handler,
+          body: bodyClassOf(controller, name),
           guards: reflector.getAllAndMerge<unknown[]>(GUARDS_METADATA, [
             handler as () => unknown,
             controller,

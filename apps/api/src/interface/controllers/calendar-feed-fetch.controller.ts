@@ -61,7 +61,7 @@ const REMEMBERED_LINKS = 20_000;
  * No auth guard, deliberately: the caller is Apple's, Google's or
  * Microsoft's calendar server, which sends no sign-in. The token in the
  * query is the whole credential, as an invite's token is; it is in the
- * query, not the path, because the request log and Sentry keep only a
+ * query, not the path, because our logs and Sentry keep only a
  * request's path.
  *
  * `@SkipThrottle`: Google fetches every member's subscription from a shared
