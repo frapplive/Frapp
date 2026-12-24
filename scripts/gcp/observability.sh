@@ -36,7 +36,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 SERVICE="$CLOUD_RUN_SERVICE"
 
-CHANNEL_NAME="Frapp alerts"
 ERROR_METRIC="frapp_api_error_logs"
 # The service's memory limit is 1 GiB (scripts/ci/deploy-cloud-run.mjs).
 MEMORY_THRESHOLD="0.85"
@@ -73,8 +72,8 @@ require_project_with_service "$ENVIRONMENT" "$REGION" "$HOST"
 step "Turning on Cloud Monitoring"
 gc services enable monitoring.googleapis.com logging.googleapis.com
 
-step "Email channel \"$CHANNEL_NAME\""
-ensure_email_channel "$CHANNEL_NAME" "Every Frapp API alert in this project (scripts/gcp/observability.sh)" "$ALERT_EMAIL"
+step "Email channel \"$API_ALERT_CHANNEL\""
+ensure_email_channel "$API_ALERT_CHANNEL" "Every Frapp API alert in this project (scripts/gcp/observability.sh)" "$ALERT_EMAIL"
 
 UPTIME_NAME="Frapp API ($LABEL) /health/ready"
 step "Uptime check on https://$HOST/health/ready"
@@ -87,11 +86,7 @@ step "Log-based metric $ERROR_METRIC (the API's lines at ERROR or above)"
 # errors a response doesn't show, such as a failed push or a worker's error.
 LOGS="projects/$PROJECT_ID/logs/run.googleapis.com"
 ERROR_FILTER="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$SERVICE\" AND severity>=ERROR AND (logName=\"$LOGS%2Fstdout\" OR logName=\"$LOGS%2Fstderr\") AND NOT jsonPayload.data.statusCode>=500"
-if exists logging metrics describe "$ERROR_METRIC"; then
-  gc logging metrics update "$ERROR_METRIC" --log-filter="$ERROR_FILTER" >/dev/null
-else
-  gc logging metrics create "$ERROR_METRIC" --description="Frapp API log lines at ERROR or above" --log-filter="$ERROR_FILTER"
-fi
+ensure_log_metric "$ERROR_METRIC" "Frapp API log lines at ERROR or above" "$ERROR_FILTER"
 
 step "Alert policies"
 # Written by Python so the filters need no shell quoting. Every policy emails

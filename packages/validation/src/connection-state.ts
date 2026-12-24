@@ -150,8 +150,8 @@ export function connectionIndicator(
       tone: "danger",
       label: "Offline",
       description: chatOpen
-        ? "You're offline. Messages you send go out when you reconnect. Photos and files need a connection."
-        : "You're offline. Showing cached data.",
+        ? "You're offline. Messages send when you reconnect."
+        : "You're offline.",
     };
   }
   if (state === "DEGRADED") {
@@ -167,7 +167,7 @@ export function connectionIndicator(
       label: "Live updates paused",
       // `spec/ui/resilience/message-delivery.md` § Receiving Messages
       // (Realtime) holds this sentence normative.
-      description: "Real-time updates paused. Polling for new messages.",
+      description: "New messages may take a little longer.",
     };
   }
   if (realtime === "reconnecting") {

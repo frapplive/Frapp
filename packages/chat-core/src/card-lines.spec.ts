@@ -4,14 +4,15 @@ import {
   eventCardFacts,
   eventCardType,
   liveEventCard,
-  minutesCardNote,
-  cardNote,
+  drawnCardNote,
+  type DrawnCard,
   pollCardFacts,
   pollCardType,
   readDrawnCard,
   readSharedRecord,
   taskCardFacts,
 } from "./card-lines";
+import { cardNote } from "./card-note";
 import { recordMentionToken } from "@repo/validation";
 import type { ChatMessage } from "./types";
 import type { EventPayload } from "./integrations/payloads";
@@ -352,20 +353,6 @@ describe("the minutes card (#7285)", () => {
     ).toBeNull();
     expect(readDrawnCard(row(MINUTES, "x", true))).toBeNull();
   });
-
-  it("draws the sender's note, and no note when the text is the server's line", () => {
-    expect(minutesCardNote({ content: "minutes are up" }, MINUTES)).toBe(
-      "minutes are up",
-    );
-    expect(
-      minutesCardNote(
-        {
-          content: "Minutes · Chapter · Sunday, November 29 · Chapter meeting",
-        },
-        { content_is_label: true },
-      ),
-    ).toBeNull();
-  });
 });
 
 describe("cardNote (#8187)", () => {
@@ -402,8 +389,20 @@ describe("cardNote (#8187)", () => {
     expect(cardNote(row("event", null, 'Sam scheduled "Chapter"'))).toBeNull();
   });
 
-  it("keeps minutes as minutesCardNote reads them", () => {
+  it("reads minutes that say nothing about their text as carrying a note", () => {
     expect(cardNote(row("minutes", {}))).toBe("See you there");
+  });
+
+  it("gives minutes no note when the text is the server's line", () => {
+    expect(
+      cardNote(
+        row(
+          "minutes",
+          { content_is_label: true },
+          "Minutes · Chapter · Sunday, November 29 · Chapter meeting",
+        ),
+      ),
+    ).toBeNull();
   });
 
   it("gives no note to any other kind", () => {
@@ -457,5 +456,43 @@ describe("readSharedRecord (#8187, #8279)", () => {
 
   it("draws no note for a note of only spaces", () => {
     expect(readSharedRecord(text(`${token}\n   `))?.payload.note).toBeNull();
+  });
+});
+
+describe("drawnCardNote", () => {
+  const row = (kind: string, payload: unknown, content: string) =>
+    ({ kind, payload, content }) as unknown as ChatMessage;
+
+  it("draws a document's or a shared event's own note, never its whole text", () => {
+    const message = row("text", null, "the address\nRead this first");
+    for (const kind of ["document", "shared_event"] as const) {
+      const card = {
+        kind,
+        payload: { record_id: "r1", note: "Read this first" },
+      };
+      expect(drawnCardNote(message, card)).toBe("Read this first");
+      expect(
+        drawnCardNote(message, {
+          kind,
+          payload: { record_id: "r1", note: null },
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it("draws every other card's note as cardNote reads it", () => {
+    const card = { kind: "poll", payload: {} } as unknown as DrawnCard;
+    expect(
+      drawnCardNote(row("poll", { content_is_label: false }, "Vote"), card),
+    ).toBe("Vote");
+    expect(
+      drawnCardNote(row("poll", { content_is_label: true }, "Venue?"), card),
+    ).toBeNull();
+  });
+
+  it("draws nothing over a message with no card, whatever it says", () => {
+    expect(
+      drawnCardNote(row("poll", { content_is_label: false }, "Vote"), null),
+    ).toBeNull();
   });
 });

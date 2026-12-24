@@ -71,8 +71,7 @@ export const AI_REPORT_COPY = {
   } satisfies Record<AiReportReason, string>,
   note_label: "Anything to add (optional)",
   /** Who reads it. Said before the member confirms, every time. */
-  who_reads:
-    "Reports go to the Frapp team, who use them to fix what the AI gets wrong. Your chapter's officers don't see them.",
+  who_reads: "Only the Frapp team sees reports.",
   send: "Send report",
   cancel: "Cancel",
   sent_title: "Report sent",

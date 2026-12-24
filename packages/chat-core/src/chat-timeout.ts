@@ -28,8 +28,7 @@ export const CHAT_TIMEOUT_COPY = {
   duration: "How long",
   commit: "Time out",
   // What the dialog says about what a timeout does, once, under its title.
-  effect:
-    "They can still read and send DMs, but can't post or react in channels.",
+  effect: "They can't post in channels.",
   timedOut: "Timed out",
   liftConfirmTitle: (name: string) => `Lift ${name}'s timeout?`,
   liftConfirmBody: "They can post and react in channels again right away.",

@@ -752,7 +752,9 @@ describe("eventFormCardFor", () => {
     expect(eventFormCardFor({ ...body, calendar_only: true })).toBe(
       "notPostable",
     );
-    expect(eventFormNoCardLine("Alumni dinner")).toContain("calendar-only");
+    expect(eventFormNoCardLine("Alumni dinner")).toBe(
+      "Alumni dinner is on the calendar.",
+    );
   });
 });
 

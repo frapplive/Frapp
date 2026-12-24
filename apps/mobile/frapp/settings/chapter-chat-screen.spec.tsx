@@ -186,7 +186,7 @@ describe("the phone's Chapter › Chat", () => {
     state.modules = { polls: false };
     await draw(<ChapterChatScreen tab="polls" />);
     expect(switchNamed("Polls").props.value).toBe(false);
-    expect(screenText(tree!)).toContain("No one can post a new poll in chat.");
+    expect(screenText(tree!)).toContain("Nothing was deleted.");
     expect(screenText(tree!)).not.toContain("Who can");
   });
 
