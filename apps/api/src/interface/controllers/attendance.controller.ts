@@ -383,7 +383,7 @@ export class AttendanceController {
   @ApiOperation({
     summary: 'Tick a member off in the roll call',
     description:
-      "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+      "Checks the member in on the officer's word (spec/behavior/events.md § Attendance Management): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
   })
   @ApiCreatedResponse({ type: EventAttendanceDto })
   @FeatureEvent('attendance-roll-call', () => ({ ticked: true }))

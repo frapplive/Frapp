@@ -611,6 +611,8 @@ describe("notificationDestination", () => {
     expect(opens(at("members"), calendarOnly)).toBeNull();
     // Plan and billing sits in Settings, so no place gates it (#8877).
     expect(opens(at("billing"), nowhere)).toEqual({ to: "billing" });
+    // "Recruitment cards stopped": Settings, not the pipeline (#8526).
+    expect(opens(at("rush_settings"), nowhere)).toEqual({ to: "card-channel" });
     expect(opens({})).toBeNull();
   });
 

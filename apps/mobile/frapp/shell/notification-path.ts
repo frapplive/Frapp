@@ -6,6 +6,7 @@ import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
 import { minutesArrivalRoute } from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
+  CARD_CHANNEL_PATH,
   PLACE_PATHS,
   SCHOOL_AND_COUNCIL_PATH,
   SHELL_PATHS,
@@ -89,6 +90,8 @@ export function notificationPath(
       return serviceReviewPath();
     case "billing":
       return settingsPageRoute({ id: "billing" });
+    case "card-channel":
+      return CARD_CHANNEL_PATH;
     case "bid-vote":
       return bidVotePath(opens.voteId);
     case "prospect":

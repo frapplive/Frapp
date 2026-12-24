@@ -50,13 +50,13 @@ export function SuggestionFormSheet({
     <Sheet
       open
       onClose={() => {
-        if (form.pending) return;
         form.discard();
         onClose();
       }}
       title={editing ? WORDS.edit : WORDS.add}
       track={editing ? "Edit suggestion" : "New suggestion"}
       changed={form.changed}
+      busy={form.pending}
       commit={{
         label: editing ? WORDS.save : WORDS.post,
         track: editing ? "Save suggestion" : "Post suggestion",

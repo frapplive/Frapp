@@ -35,8 +35,8 @@ import type { RepeatEditSeries } from "./repeat-draft";
  * ## Repeating events
  *
  * A series is a parent row that carries the rule plus generated occurrences
- * that carry `parent_event_id` (`spec/behavior/events.md` § Recurrence edit
- * and cancellation scope). Saving an edit to one asks, as Google Calendar,
+ * that carry `parent_event_id` (`spec/behavior/events.md` § Event
+ * Creation). Saving an edit to one asks, as Google Calendar,
  * Apple Calendar and Outlook do, whether it is for this event or every
  * upcoming one. There is no "this and past": the server never rewrites a
  * meeting that already happened. A change to Repeat itself is a series
@@ -71,7 +71,7 @@ export interface EventEditTarget<
    * The series' rule: the event's own on a parent, the parent's on a
    * generated occurrence (whose own column is always empty). `null` for a
    * one-time event. A legacy token or a structured rule
-   * (`spec/behavior/events.md` § Recurring events).
+   * (`spec/behavior/events.md` § Event Creation).
    */
   seriesRule: string | null;
   /**

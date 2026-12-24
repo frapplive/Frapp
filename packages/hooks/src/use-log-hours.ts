@@ -40,6 +40,10 @@ export type RequestProofUpload = ReturnType<
  * (`proofRequired`). The proof goes up on Send, so a changed mind leaves no
  * file behind, and once up it is kept for a retry rather than sent twice.
  *
+ * While it sends, what is in the form is what is going, so nothing changes it
+ * or lets it go (#8900): both apps grey the form, and a change that still
+ * arrives does nothing.
+ *
  * `F` is what the app's picker hands back: web's file, the phone's photo.
  */
 export function useLogHoursForm<F>({
@@ -101,11 +105,8 @@ export function useLogHoursForm<F>({
     sendingNow.current = true;
     setSending(true);
     setFailure(null);
-    // Only onto the proof still picked: one let go meanwhile stays gone.
     const wentTo = (path: string | null) =>
-      setProof((now) =>
-        now !== null && now.file === proof?.file ? { ...now, path } : now,
-      );
+      setProof((now) => now && { ...now, path });
     try {
       let path = proof?.path ?? null;
       if (proof && !path) {
@@ -168,20 +169,27 @@ export function useLogHoursForm<F>({
     },
     /** Closes it and lets the draft go. */
     discard: () => {
+      if (sendingNow.current) return;
       hide();
       empty();
     },
     /** Lets a restored draft go, and stays open. */
-    empty,
+    empty: () => {
+      if (!sendingNow.current) empty();
+    },
     edit: (patch: Partial<LogHoursDraft>) => {
+      if (sendingNow.current) return;
       setFailure(null);
       setDraft({ ...draft, ...patch });
     },
     addProof: (file: F) => {
+      if (sendingNow.current) return;
       setFailure(null);
       setProof({ file, path: null });
     },
-    removeProof: () => setProof(null),
+    removeProof: () => {
+      if (!sendingNow.current) setProof(null);
+    },
     /** What was picked can't be proof, and why. */
     refuseProof: (why: string) => setFailure(why),
     send: () => void send(),

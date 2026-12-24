@@ -55,18 +55,18 @@ describe("formatTimeOfDay", () => {
     }
   });
 
-  it("drops the day period for the gutter, and nothing else", () => {
+  it("drops the day period, and nothing else", () => {
     const value = new Date(2026, 7, 16, 17, 9).toISOString();
     const short = formatTimeOfDayShort(value);
     expect(short).toMatch(/^\d{1,2}:09$/);
     expect(formatTimeOfDay(value).startsWith(short)).toBe(true);
   });
 
-  it("keeps the day period when the run began in the other one (a run across noon)", () => {
+  it("keeps the day period when the other time is in the other one (a range across noon)", () => {
     const morning = new Date(2026, 7, 16, 11, 50).toISOString();
     const afternoon = new Date(2026, 7, 16, 12, 20).toISOString();
     const later = new Date(2026, 7, 16, 11, 55).toISOString();
-    // Same period as the run's author line: the short form.
+    // Same period as the time beside it: the short form.
     expect(formatTimeOfDayShort(later, morning)).toBe(
       formatTimeOfDayShort(later),
     );
