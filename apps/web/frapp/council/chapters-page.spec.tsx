@@ -138,7 +138,17 @@ function row(
 ) {
   return {
     chapter: { id: `chapter-${id}`, name, ...listing },
-    link: { id: `link-${id}`, status, proposed_by_side: side },
+    link: {
+      id: `link-${id}`,
+      status,
+      proposed_by_side: side,
+      asked_by: {
+        name: "Morgan Ellis",
+        title: "President",
+        school_email: "morgan@northfield.edu",
+      },
+      created_at: "2026-12-23T12:00:00",
+    },
   };
 }
 
@@ -227,6 +237,18 @@ describe("a council's Chapters", () => {
     expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
   });
 
+  it("says who asked and when on a request, and when on an invite (#8916)", () => {
+    render(<ChaptersPage />);
+    const waiting = section(/Waiting on you/);
+    expect(waiting).toHaveTextContent(
+      "Morgan Ellis, President · morgan@northfield.edu",
+    );
+    expect(waiting).toHaveTextContent(/Asked December 23/);
+    const invited = section(/^Invited$/);
+    expect(invited).toHaveTextContent(/Invited December 23/);
+    expect(invited).not.toHaveTextContent("Morgan Ellis");
+  });
+
   it("says a pending council's invites haven't gone out (#8756)", () => {
     state.council = {
       ...state.council,
@@ -236,6 +258,7 @@ describe("a council's Chapters", () => {
     expect(
       within(section(/^Waiting to go out$/)).getByText("Omega Pi"),
     ).toBeTruthy();
+    expect(screen.queryByText(/Invited December 23/)).toBeNull();
   });
 
   it("leads each chapter with its own letters on a neutral tile, else its initials (#6071)", () => {

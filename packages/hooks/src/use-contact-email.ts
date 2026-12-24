@@ -1,12 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import {
   useMutation,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { codeOf } from "@repo/api-sdk";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
   CONTACT_EMAIL_CODE_LENGTH,
@@ -16,14 +14,11 @@ import {
   HIDDEN_BY_APPLE,
   isContactEmailAddress,
   preferredEmail,
-  REQUEST_VALIDATION_FAILED_CODE,
-  toastLine,
   type EmailsOfUser,
 } from "@repo/validation";
-import { canTryAgain, errorCopy, sentRefusalOf } from "./error-copy";
+import { useEmailCodeForm } from "./email-code-form";
 import { ownEmailsOf } from "./own-profile";
 import { ACCOUNT_PAGE_WORDS as WORDS } from "./settings-user-pages";
-import { useSendAgainCountdown } from "./sign-in";
 import { useFrappClient } from "./use-frapp-client";
 import {
   currentUserIdOf,
@@ -183,12 +178,6 @@ export function useContactEmailForm({
 }) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  /** Where the newest code went; `null` while the address is being typed. */
-  const [sentTo, setSentTo] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const wait = useSendAgainCountdown(0);
 
   const send = useMutation({
     mutationKey: ["contact-email.send"],
@@ -217,113 +206,24 @@ export function useContactEmailForm({
     onSuccess: (answer, _code, from) => {
       confirmed.onSuccess();
       saved(queryClient, answer, from);
-      // Nothing is waiting in an inbox, so the next address can be added now.
-      wait.restart(0);
     },
     onError: confirmed.onError,
   });
 
-  const failed = (cause: unknown, what: string) => {
-    const refusal = sentRefusalOf(cause, "contact_email.");
-    if (refusal) setError(refusal);
-    else sayFailed(toastLine(what, errorCopy(cause, what)));
-  };
-
-  async function sendTo(address: string) {
-    if (send.isPending) return;
-    setError(null);
-    try {
-      const answer = await send.mutateAsync(address);
-      setSentTo(answer.email);
-      setCode("");
-      wait.restart(answer.resend_after_seconds);
-    } catch (cause) {
-      // The address is all it sends, so a refused body is a refused address.
-      if (codeOf(cause) === REQUEST_VALIDATION_FAILED_CODE) {
-        setError(CONTACT_EMAIL_REFUSAL_COPY.invalid);
-        return;
-      }
-      failed(cause, WORDS.contactEmailSendFailed);
-    }
-  }
-
-  async function check(value: string) {
-    if (confirm.isPending || value.length < CONTACT_EMAIL_CODE_LENGTH) return;
-    setError(null);
-    try {
-      await confirm.mutateAsync(value);
-      onSaved();
-    } catch (cause) {
-      failed(cause, WORDS.contactEmailConfirmFailed);
-      // A dropped connection keeps the digits, so Confirm sends them again.
-      if (!canTryAgain(cause)) setCode("");
-    }
-  }
-
-  const typed = email.trim();
-  return {
-    sentTo,
-    email,
-    setEmail: (next: string) => {
-      setEmail(next);
-      setError(null);
+  return useEmailCodeForm({
+    words: {
+      send: WORDS.contactEmailSendCode,
+      confirm: WORDS.contactEmailConfirm,
+      notAnEmail: CONTACT_EMAIL_REFUSAL_COPY.invalid,
+      sendFailed: WORDS.contactEmailSendFailed,
+      confirmFailed: WORDS.contactEmailConfirmFailed,
     },
-    code,
-    setCode: (next: string) => {
-      setCode(next);
-      setError(null);
-    },
-    error,
-    /** Something typed that closing would lose. */
-    changed: typed.length > 0,
-    pending: send.isPending || confirm.isPending,
-    checking: confirm.isPending,
-    /** Seconds until a new code may be sent; 0 once it may. */
-    wait: wait.seconds,
-    /** The step's one main action. */
-    main:
-      sentTo === null
-        ? {
-            label: WORDS.contactEmailSendCode,
-            // The wait is the account's, so another address owes it too.
-            unmet: !typed
-              ? WORDS.contactEmailNeeded
-              : wait.seconds > 0
-                ? WORDS.contactEmailWait
-                : null,
-            press: () => {
-              if (!typed || wait.seconds > 0) return;
-              if (!isContactEmailAddress(typed)) {
-                setError(CONTACT_EMAIL_REFUSAL_COPY.invalid);
-                return;
-              }
-              void sendTo(typed);
-            },
-          }
-        : {
-            label: WORDS.contactEmailConfirm,
-            unmet:
-              code.length < CONTACT_EMAIL_CODE_LENGTH
-                ? WORDS.contactEmailCodeNeeded
-                : null,
-            press: () => void check(code),
-          },
-    check: (value: string) => void check(value),
-    resend: () => {
-      if (sentTo !== null) void sendTo(sentTo);
-    },
-    /** Back to the address, as it was typed. */
-    useAnother: () => {
-      setSentTo(null);
-      setCode("");
-      setError(null);
-    },
-    /** For the next time it opens. */
-    reset: () => {
-      setEmail("");
-      setCode("");
-      setSentTo(null);
-      setError(null);
-    },
-  };
+    codeLength: CONTACT_EMAIL_CODE_LENGTH,
+    refusals: "contact_email.",
+    isEmail: isContactEmailAddress,
+    send,
+    confirm,
+    onConfirmed: onSaved,
+    sayFailed,
+  });
 }

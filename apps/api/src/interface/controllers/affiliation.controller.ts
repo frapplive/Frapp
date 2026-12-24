@@ -15,11 +15,15 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { AffiliationService } from '../../application/services/affiliation.service';
+import { AffiliationService } from '../../application/services/affiliation/affiliation.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import {
+  ThrottleCouncilInvite,
+  ThrottleCouncilRequest,
+} from '../decorators/throttle-profiles.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 import {
@@ -106,10 +110,11 @@ export class ChapterAffiliationController {
   }
 
   @Post('councils')
+  @ThrottleCouncilRequest()
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
     summary: 'Ask to join a council',
-    description: `The council at the chapter's confirmed school accepts or declines. ${LINK_REFUSALS}`,
+    description: `The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 409 \`affiliation.school_unverified\`. ${LINK_REFUSALS}`,
   })
   @ApiCreatedResponse({ type: CouncilLinkDto })
   requestCouncil(
@@ -164,11 +169,14 @@ export class CouncilChaptersController {
   @ApiOperation({
     summary: "The council's chapters",
     description:
-      'Member chapters, suspended ones, invitations out and requests waiting on the council, newest first.',
+      'Member chapters, suspended ones, invitations out and requests waiting on the council, newest first. Who asked is there only for a caller who can answer.',
   })
   @ApiOkResponse({ type: [CouncilChapterDto] })
-  list(@CurrentChapterId() councilId: string): Promise<CouncilChapterDto[]> {
-    return this.affiliations.listForCouncil(councilId);
+  list(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<CouncilChapterDto[]> {
+    return this.affiliations.listForCouncil(councilId, userId);
   }
 
   @Get('candidates')
@@ -186,6 +194,7 @@ export class CouncilChaptersController {
   }
 
   @Post()
+  @ThrottleCouncilInvite()
   @RequirePermissions(SystemPermissions.COUNCIL_CHAPTERS_MANAGE)
   @ApiOperation({
     summary: 'Invite a chapter',

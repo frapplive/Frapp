@@ -23,6 +23,7 @@ This doc is one part of #4192's design. It covers the tables, [addresses and ten
 The concept this builds on is [#4192 § Concept](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6804509311), with Winston's answers in [#4192 § answers](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6804810927).
 
 **How to read the claims.**
+
 - **Today's code and schema** was read at `main` `88c2b85` (2026-11-11), and each claim cites the file. Counts such as "52 tables" are what a read found at that commit, not totals anything keeps current.
 - **Law** comes from search excerpts the hub relayed. It is unverified and it is not legal advice ([§ 6](#6-risks)).
 - **"Derived"** marks a statement reasoned from the code rather than run.
@@ -46,6 +47,7 @@ The concept this builds on is [#4192 § Concept](https://github.com/pdcarlson/Fr
 How a page names its chapter, council or school, and how a request carries that to the API. A **tenant** is a chapter or a council. A school is not one. The API half is built ([#5918](https://github.com/frapplive/Frapp/issues/5918), [#5929](https://github.com/frapplive/Frapp/issues/5929)). The addresses are still proposed, pending Paul. How the apps choose and switch the active chapter today is [`multi-tenancy.md`](../behavior/multi-tenancy.md)'s, under "Changing the active chapter from a client".
 
 **Built, on the API:**
+
 - **Which tenant a request acts in,** and what a wrong one is told: [`multi-tenancy.md`](../behavior/multi-tenancy.md), under "Enforcement layers".
 - **Kinds.** `chapters.kind` is `chapter` or `council`. A route lists the kinds it serves with `@TenantKinds(...)`. A route that lists none serves chapters only, so a chapter route refuses a council without being edited.
 - **Schools.** A campus request names its school in `x-school-id`, and `SchoolGuard` checks it ([§ 4.2](#42-api-guards), rule 4).
@@ -53,6 +55,7 @@ How a page names its chapter, council or school, and how a request carries that 
 - **Looking one up.** `GET /v1/chapters` lists the caller's tenants with `kind` and `slug`. `GET /v1/tenants/resolve?slug=` answers a member of that tenant, and everyone else gets the same 404, so it can't be used to learn which chapters are on Frapp. No app calls it yet.
 
 **Not built:**
+
 - **The addresses.** A chapter's or council's pages move to `/c/<slug>/…`, and a school's campus pages live at `/s/<school-slug>`. A chapter's address leaves its school out, so joining a school later changes no link. Today the web's paths are flat (`/events`), and a link opens in whichever chapter that browser is in.
 - **One tenant per tab.** The page's address, not storage that tabs share, picks the tenant its requests name. A council officer can then keep their chapter in one tab and the council in another. Each tab keeps its own tenant's cached data and live subscriptions, and leaves the other's alone. A browser test with a tab in each tenant has to prove it. The change that builds this also rewrites the client half of `multi-tenancy.md`.
 - **Where `/` goes:** the tenant the person last chose, else their only one, else a list to pick from. Someone with no chapter or council, such as a PNM, goes to their school's `/s/<school-slug>`. Only an explicit choice counts as "chose". Opening a link must not, because a phone follows that saved choice and would change chapter in the member's hand. Today the web's `/` opens Messages.
@@ -60,17 +63,17 @@ How a page names its chapter, council or school, and how a request carries that 
 
 ## 1. Decisions this design makes
 
-| # | Decision | Why, in one line |
-|---|---|---|
-| D1 | A council is a row in `chapters` with `kind = 'council'` | It gets roles, tiers, chat, documents, the audit log and Stripe for free, and membership already keeps it out of every chapter's data. Its events are its own tables ([`council-events.md`](../behavior/council-events.md), #8909) |
-| D2 | Chapters link to a school and to a council through affiliation tables (`school_chapters`, `council_chapters`), never a parent column | Paul's [#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 11 |
-| D3 | `schools` is its own table. Its email domains are rows, and a verified domain belongs to exactly one school, unless the list in the repo gives it to several campuses | Only a unique row can stop a second "school" receiving another's students |
-| D4 | `school_members` is a person's own record at a school, apart from `members` | Winston, 2026-11-11: a person belongs to their school directly and stays after leaving a chapter |
-| D5 | One `pnms` row per person per school, and a PNM needs no Frapp account | One record, many chapters' interest; a QR-code form works without the app |
-| D6 | `rush_candidates` is extended (`pnm_id`, `origin`, a separate `bid_state`), not replaced | Its API, chat commands and anonymous votes keep working, and shipped cards can't undo a new bid state. _Changed in #7674 by pdcarlson, 2026-12-22:_ those votes are gone; the chapter votes on bids instead ([`rush.md` § Voting on bids](../behavior/rush.md#voting-on-bids)) |
-| D7 | Only a PNM's own action, or their council registration, links a PNM to a chapter | A chapter can't make itself "interested" in someone and read their record |
-| D8 | Raw GPA lives in a restricted, encrypted table. Only security-definer functions reach it, and each one logs the read in the same transaction | Winston chose to store GPA "with extra care". Whether to store it at all is Paul's call ([§ 3.1](#31-the-call-for-paul)) |
-| D9 | The GPA keys are **explicit-grant only**: `*` doesn't satisfy them, and `roles:manage` can't grant them | Otherwise every council's admin, and anyone who can edit roles, reads GPAs |
+| #   | Decision                                                                                                                                                              | Why, in one line                                                                                                                                                                                                                                                               |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1  | A council is a row in `chapters` with `kind = 'council'`                                                                                                              | It gets roles, tiers, chat, documents, the audit log and Stripe for free, and membership already keeps it out of every chapter's data. Its events are its own tables ([`council-events.md`](../behavior/council-events.md), #8909)                                             |
+| D2  | Chapters link to a school and to a council through affiliation tables (`school_chapters`, `council_chapters`), never a parent column                                  | Paul's [#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 11                                                                                                                                                                                                     |
+| D3  | `schools` is its own table. Its email domains are rows, and a verified domain belongs to exactly one school, unless the list in the repo gives it to several campuses | Only a unique row can stop a second "school" receiving another's students                                                                                                                                                                                                      |
+| D4  | `school_members` is a person's own record at a school, apart from `members`                                                                                           | Winston, 2026-11-11: a person belongs to their school directly and stays after leaving a chapter                                                                                                                                                                               |
+| D5  | One `pnms` row per person per school, and a PNM needs no Frapp account                                                                                                | One record, many chapters' interest; a QR-code form works without the app                                                                                                                                                                                                      |
+| D6  | `rush_candidates` is extended (`pnm_id`, `origin`, a separate `bid_state`), not replaced                                                                              | Its API, chat commands and anonymous votes keep working, and shipped cards can't undo a new bid state. _Changed in #7674 by pdcarlson, 2026-12-22:_ those votes are gone; the chapter votes on bids instead ([`rush.md` § Voting on bids](../behavior/rush.md#voting-on-bids)) |
+| D7  | Only a PNM's own action, or their council registration, links a PNM to a chapter                                                                                      | A chapter can't make itself "interested" in someone and read their record                                                                                                                                                                                                      |
+| D8  | Raw GPA lives in a restricted, encrypted table. Only security-definer functions reach it, and each one logs the read in the same transaction                          | Winston chose to store GPA "with extra care". Whether to store it at all is Paul's call ([§ 3.1](#31-the-call-for-paul))                                                                                                                                                       |
+| D9  | The GPA keys are **explicit-grant only**: `*` doesn't satisfy them, and `roles:manage` can't grant them                                                               | Otherwise every council's admin, and anyone who can edit roles, reads GPAs                                                                                                                                                                                                     |
 
 ### Why a council is a kind of chapter (D1)
 
@@ -84,7 +87,7 @@ Winston's words: a council "literally follows the same structure, just different
   - `PermissionsGuard` reads that one column, filtered to the active tenant (`apps/api/src/interface/guards/permissions.guard.ts`).
   - A council's role editor is the same page with council keys in it.
 - **Membership keeps a council out of a chapter's data.** A council officer is a `members` row in the council tenant only. `ChapterGuard` checks membership in the tenant a request names (`apps/api/src/interface/guards/chapter.guard.ts`), so a council officer naming a chapter is refused with `403 chapter.context.invalid`. RLS agrees: `realtime_can_read_chapter_scope` checks membership by tenant id (`20260827190000_secdef_search_path_pg_temp.sql`).
-- **Membership alone doesn't keep chapter routes away from a council's own tenant.** Without a kind check, a council officer naming *their council* on `/v1/points` would be served points for the council.
+- **Membership alone doesn't keep chapter routes away from a council's own tenant.** Without a kind check, a council officer naming _their council_ on `/v1/points` would be served points for the council.
   - The kind check closes that: a route serves only the kinds it declares, chapters by default, and a wrong kind gets the same `403 chapter.context.invalid` ([§ Addresses and tenant context](#addresses-and-tenant-context)).
   - Kind comes from `chapters.kind`, never from `org_archetype`.
   - This doc relies on that check rather than adding its own (corrected 2026-11-11; an earlier draft claimed membership alone was enough).
@@ -93,6 +96,7 @@ Winston's words: a council "literally follows the same structure, just different
 **The separate-table option, and why not.** A separate `councils` table, with `council_members`, `council_roles` and council chat, events and documents, keeps the data further apart. But it rebuilds roles, tiers, overrides, rank rules, presidency transfer, the audit log, chat and billing a second time, and every later fix would land twice. The separation it buys already exists: a council and a chapter are different tenants, and the kind check holds the routes apart.
 
 **What the kind costs.**
+
 - **Every query that pages all of `chapters` must say which kinds it means.** These include:
   - the scheduled sweeps in `supabase-scheduled-jobs.repository.ts`;
   - `findChaptersWithStalePalette`;
@@ -100,6 +104,7 @@ Winston's words: a council "literally follows the same structure, just different
   - every chapter count.
 
   Each gets a kind filter, or a recorded reason for not having one, in its existing tenant-scope spec.
+
 - **`GET /v1/chapters`** (`ChapterController.listForCurrentUser`, the switcher's list) returns councils too, with `kind`.
 - **New councils start `active` and `on_us`**, like a chapter in its free period, so nothing is blocked and no route needs `@FreeTier` for a council ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). _(Corrected 2026-12-23: this said a council starts `incomplete`.)_
 
@@ -108,6 +113,7 @@ Winston's words: a council "literally follows the same structure, just different
 **House posture for every new table:** RLS on with **no policies**, reached by the API through the service-role client. This is the posture every chapter table has (`00000000000000_initial_schema.sql`: "RLS enabled with no permissive policies = default deny").
 
 The API reaches Postgres only through supabase-js over PostgREST: `@supabase/supabase-js` is its only database dependency, and `supabase/config.toml` exposes `schemas = ["public"]`. So two things this design needs are written as security-definer functions in `public`:
+
 - reaching a schema PostgREST doesn't expose ([§ 3.2](#32-storage));
 - doing two writes in one transaction ([§ 2.5](#25-pnms-and-interest)).
 
@@ -153,6 +159,7 @@ create unique index school_email_domains_verified_school_key
 **Why domains are rows.** A unique index across schools is what stops a second "school" from receiving `example.edu`'s students. A `text[]` column on `schools` can't enforce that.
 
 **Verification states.**
+
 - Only a **verified** domain verifies students, except at a school with none, below.
 - The index is partial on `verified`, so proposing a domain reserves nothing. A squatter's unverified school can't block the real one.
 - The shape check rejects a leading `@` or `.`, capitals and spaces.
@@ -160,6 +167,7 @@ create unique index school_email_domains_verified_school_key
 **One school per address.** The unique index alone can't guarantee it, because `include_subdomains` lets one row cover others. So verifying a domain (the `verify_school_domain` function) refuses it when it equals, contains or sits under another school's verified domain whose `include_subdomains` reaches it. Example: `student.example.edu` is refused while another school holds `example.edu` with subdomains. The check runs under a lock on the table, so two verifications can't race.
 
 **How a domain gets verified** (Paul, 2026-12-23: "Yes, use the list"; #8915).
+
 - **The list.** `supabase/seed/school_email_domains.json` gives the directory's schools their `.edu` domains, and a migration applies it (`apply_school_email_domains`, `edu_match`), so every environment has it with no step per school. To change it, edit the file and add a migration with what `node scripts/school-email-domains.mjs` prints; a check fails when the file and the migrations disagree. It never takes a domain staff gave to another school.
 - **Which school an address proves.** The closest verified domain wins, so a campus's own subdomain proves that campus and not the one above it. A graduate's host (`alumni.example.edu`) proves none. A domain several campuses share proves each, and the person says which by picking their school.
 - **A school with no domain** takes any `.edu` address that is no other school's. Someone starting its council gets their code, and the Frapp team's review page names the domain: approving the council adds it (`staff`) and marks the school verified.
@@ -170,6 +178,7 @@ create unique index school_email_domains_verified_school_key
 **Names.** `schools.name` and `short_name` are the school's own, editable by staff. `aliases` is copied from the directory rows the school was matched from, the same aliases `search_school_names` already matches in `20261107043000_chapter_directory_search.sql`. School search can then reuse them, so founders searching "ESU" and "Example State" land on one school.
 
 **As built (#5929, 2026-11-23).**
+
 - **`schools.directory_university`** (unique) records the exact `chapter_directory.university` a school was seeded from, so chapter setup's Find step finds a directory row's school without fuzzy matching. The draft above had no such column.
 - **Default slugs (Winston, 2026-11-23).** A school's slug is its short name when no other directory school carries that short name (`rpi`), else its full name (`arizona-state-university`: "ASU" names eight schools). A short name under 3 characters or a reserved word falls back to the full name, and a taken slug gets `-2`. The format and reserved words are the same as a chapter's. Staff rename later; no API writes `school_slugs`.
 - **`search_schools`** finds a school by name, short name or alias for the onboarding step.
@@ -201,14 +210,14 @@ create unique index school_members_verified_email_key
 
 **Statuses** (there is no `staff` status, see below):
 
-| From | To | When |
-|---|---|---|
-| (none) | `pnm` | A person with an account verifies through an interest form or council registration |
-| (none) | `member` | A person verifies their school email any other way, for example on joining a chapter at the school |
-| `pnm` | `member` | They join any chapter or council at the school |
-| `member` | `member` | They leave a chapter. **The row stays**: leaving deletes a `members` row, and nothing here references `members` (Winston's D4) |
-| `member`, `pnm` | `alum` | Graduation, by hand or from class year once there's a field for it |
-| any | (`left_at` set) | They transfer out. The row is kept for history and grants nothing |
+| From            | To              | When                                                                                                                           |
+| --------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| (none)          | `pnm`           | A person with an account verifies through an interest form or council registration                                             |
+| (none)          | `member`        | A person verifies their school email any other way, for example on joining a chapter at the school                             |
+| `pnm`           | `member`        | They join any chapter or council at the school                                                                                 |
+| `member`        | `member`        | They leave a chapter. **The row stays**: leaving deletes a `members` row, and nothing here references `members` (Winston's D4) |
+| `member`, `pnm` | `alum`          | Graduation, by hand or from class year once there's a field for it                                                             |
+| any             | (`left_at` set) | They transfer out. The row is kept for history and grants nothing                                                              |
 
 **Frapp staff aren't school members.** They're a platform identity that `SchoolGuard` admits at every school, as the campus-spaces doc has it. `verified_via = 'staff'` still means a staff member verified someone by hand.
 
@@ -221,6 +230,7 @@ create unique index school_members_verified_email_key
 **Account deletion.** `anonymize_user` tombstones the `users` row in place, so `on delete cascade` never fires (its latest definition, `20261111180000_document_pins_and_stars.sql`, says so). The function must delete the person's `school_members` rows explicitly ([§ 3.5](#35-retention-and-deletion)). _(Built 2026-11-23, #5929, as the trigger `users_drop_school_rows` on `users.deleted_at` instead: see As built below.)_
 
 **As built (#5929, 2026-11-23).**
+
 - **The code** is sign-in's pattern: six digits emailed to the address and typed on the screen that asked, good for 10 minutes and once, with 5 wrong tries. The codes live in `school_email_verifications`, which stores a salted hash, never the code, and an unkeyed hash of the IP, with IPv6 addresses reduced to their `/64` so a campus handing out IPv6 by SLAAC shares one count per `/64`, the same as a campus behind one IPv4 address (it keeps the raw address out, but isn't anonymous). Rows older than a day are deleted when the next code is asked for; nothing deletes them on a schedule. Only the account's newest code is checked, a code whose email didn't go out is deleted, the domain is read after the last `@`, and the per-address ceiling and "one address, one account" compare the mailbox with any `+tag` folded (`school_email_key`). Two service-role functions own it: `start_school_email_verification` counts the ceilings per address, per IP and per account under advisory locks, and `confirm_school_email_verification` checks the code and writes the `school_members` row in the same transaction. The limits are in [`spec/behavior/README.md` § School-email codes](../behavior/README.md#school-email-codes).
 - **The onboarding step writes status `member`**: it is the table's "any other way" row. A row that exists with `pnm` or `alum` keeps that status when the person proves the address again, and `left_at` clears.
 - **Account deletion** is a trigger, `users_drop_school_rows` on `users.deleted_at`, rather than a statement in `anonymize_user`, as the other per-person tables added since November do. It deletes the person's `school_members` and code rows whichever path writes the tombstone, and no later redefinition of `anonymize_user` can drop it.
@@ -259,11 +269,13 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 **The only kinds are `chapter` and `council`.** A school's Greek life office is not a tenant: its staff hold a role on the council ([§ 5.2](#52-school-level-roles)).
 
 **The archetype is not the council type.**
-- `chapters.org_archetype` already uses `ifc` to mean *an IFC member fraternity*: it's the default in `20260523120000_chapter_customization.sql`, and `packages/org-archetypes/src/index.ts` defines it.
+
+- `chapters.org_archetype` already uses `ifc` to mean _an IFC member fraternity_: it's the default in `20260523120000_chapter_customization.sql`, and `packages/org-archetypes/src/index.ts` defines it.
 - A council row's `org_archetype` is `council`, a marker only. Its **council profile** comes from `council_type`. Profiles are code data beside the chapter archetypes (`COUNCIL_PROFILES`, keyed by type), never a branch on a name. Each sets the module map, role pack, allowed recruitment models and link offers ([`council-types.md`](https://github.com/pdcarlson/Frapp/pull/4264) (PR #4264) § Council profiles).
 - **Link offers are an explicit map,** not `Archetype.council`: `ifc` → `ifc`, `colony`; `panhellenic` → `npc`, `colony`; `nphc` → `nphc`; `mgc` → `mgc`, `nphc`; `other` → any archetype. A council can still accept any chapter that asks ([§ 2.4](#24-affiliations)).
 
 **The recruitment model** decides whether a council handles PNMs at all.
+
 - `open_bidding` is the IFC flow. `formal` adds Panhellenic rounds and matching. `none` means no master list, no PNM records and no Recruitment area.
 - The check constraint above pins what each type allows: IFC `open_bidding` or `none`, Panhellenic `formal` or `none`, NPHC and MGC `none` only, `other` `none` or `open_bidding`. The profile sets the default.
 - **A switch to `none` is refused while a season is open.** After it, the deletion, retention, season-close and export routes keep serving the council's existing data until its last PNM record is gone.
@@ -271,10 +283,12 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 - **An `nphc`-archetype chapter never pushes anything up and never has a public form,** whatever its council's model. `record_pnm_interest` and every push-up function refuse such a chapter.
 
 **Keeping archetype and kind apart.** The code doesn't do this on its own, so the build must:
+
 - **Hide the council archetype from chapter founders.** Every client builds its archetype list from `Object.values(ARCHETYPES)`: the web wizard (`chapter-wizard.tsx`), web Settings (`settings-org-tab.tsx`) and mobile create-chapter (`create-chapter.tsx`). Those lists filter `council` out, and council creation picks it for you.
 - **Refuse archetype changes that cross kinds.** `ChapterOnboardingDto.org_archetype` is a bare `@IsString()` and refuses `council` on a chapter and any chapter archetype on a council. `PatchChapterConfigDto.org_archetype` takes only an `ARCHETYPES` key, so the config PATCH refuses `council` too (#4394, 2026-12-07).
 
 **Modules don't keep a council away from chapter features. Route kinds do.**
+
 - `enabled_modules` is deep-merged on every config patch, and `isModuleEnabled` reads a missing key as on (`packages/validation/src/index.ts`).
 - So a module map can't lock anything. What keeps points, dues, study hours, backwork, tasks and rush away from a council is the default: those routes serve the `chapter` kind only.
 - The council profile's module map just decides what the council's nav shows. Polls serve the council kind too.
@@ -324,29 +338,40 @@ create unique index council_chapters_live_pair
 ```
 
 **Why the school link is an affiliation.** Two reasons:
+
 - Decision 11: a chapter links up "through an affiliation, never a parent column".
 - City-wide chapters exist. Such a chapter has one primary school, which is where its campus link and its councils live, and can hold a second active link.
 
 **A chapter joins a school only when one of its officers confirms.** Every path into a school starts at `proposed`: the migration, a founder's pick at creation, or a council's invitation. A holder of `chapter-config:manage` in that chapter moves it to `active`. Nothing creates an `active` row directly. A founder is that officer, so the school they pick in set-up is proposed and confirmed in one go (2026-12-23, #8875). It joins no council: it lets the school's councils find the chapter, and has the chapter's interest form take only the school's addresses once the school has a verified email domain.
 
 **A council's school link is written by the creation function.** The council row, its primary `school_chapters` row (`active`, because the founder verified at that school), its tiers and its roles are all written in one transaction by `create_council`.
+
 - **Why one function.** `ChapterService.create` today issues separate inserts, chapter first, so no trigger on the chapter insert could see the affiliation.
 - **The rule it enforces:** the function writes a council only with its school. A later attempt to end a council's only primary affiliation is refused.
 
 **`council_chapters` needs both sides to agree**: one proposes, the other accepts or declines.
+
 - **Who proposes.** Either side: the council needs `council:chapters_manage`, and the chapter needs `chapter-config:manage`. The other side accepts or declines.
 - **What the function checks** (`set_council_chapter_status`, under a lock on both tenant rows):
   - `council_id` is a council;
   - `chapter_id` is a chapter;
   - the two share an active `school_chapters` row for the same school.
+- **Asking takes a school email** _(Paul, 2026-12-23, #8916)._ An officer who asks their council to take the chapter in first confirms their own address at that school, with the same code as [§ 2.2](#22-school-membership) (`POST /v1/chapter/affiliations/councils` answers 409 until they have). The council's officers who can answer see that address, their name and their office, while the person is still in the chapter. Answering an invite needs no school email, and neither does anything in chapter setup.
 - **Suspending and ending.** Only the council can suspend a link, for example over standing. Either side can end it.
 - **A council sees nothing of a chapter until the link is `accepted`.** "Nothing" means no interest, no announcement path, and no listing beyond what the chapter's public school listing shows.
+
+**Telling the other side** _(built, #8916)_. Every officer who can answer an invite or a request gets a notification and an email when it is made, and again 3 and 10 days on while it waits. It also stays in their Needs you ([`activity.md` § Needs you](../behavior/activity.md#needs-you)) until someone answers; it never expires.
+
+- Whoever asked hears the answer, either way. Cancelling tells nobody.
+- An invite from a council that isn't approved yet waits, and goes out when the council is approved.
+- What is owed sits on the link's own row (`notice_due_at` and the columns beside it), set by a trigger, so a link that changes owes only what its new state calls for. The API sends right after the step, and a sweep every 10 minutes sends what is still due.
+- One home: `apps/api/src/application/services/affiliation/` holds linking a school, confirming a school email, invites, requests and their notices.
 
 **A chapter may sit in more than one council**, for example a Panhellenic chapter at a campus that also has a multicultural council. Each council still sees only its own registrations ([§ 2.5](#25-pnms-and-interest)).
 
 **No school is required to start a chapter.** Winston set that requirement aside. A chapter with no affiliation works as today, and adding one later changes no chapter data and, since a chapter's address doesn't name its school, no chapter URL.
 
-_(Built in full 2026-11-24, #5974.)_ `school_chapters` takes `declined` and `ended` and gains `ended_at`; `council_chapters` is as drawn. `set_school_chapter_status` and `set_council_chapter_status` hold the transitions under one advisory lock per chapter (`lock_chapter_affiliations`), standing in for the lock on both tenant rows. Four differences from the text: **the council's side of the shared school is `chapters.council_school_id`** (#5933), since a council has no `school_chapters` row; **an officer naming the chapter's school confirms it in the same request** (`POST /v1/chapter/affiliations/school` proposes, then confirms as that officer), and since 2026-12-23 (#8875) the school a founder picks in set-up is confirmed the same way, so only links proposed before then still wait for an officer's Confirm or Not our school; **a second confirmed school is secondary** (`is_primary` false), and **ending a school link ends the chapter's council links at that school**. A proposer withdrawing is `ended`; a council lifting its own suspension is `accepted`. Routes: the chapter's `GET`, `POST school`, `PATCH school/:linkId`, `POST councils` and `PATCH councils/:linkId` under `/v1/chapter/affiliations` (chapter kind; `chapter-config:view` to read, `:manage` to act), and the council's `GET /v1/council/chapters` (`members:view`) and `GET …/candidates`, `POST` and `PATCH :linkId` (`council:chapters_manage`), all council kind and `@FreeTier`. A step on an existing link names it (`p_link_id`), and a link that is no longer the pair's live one is refused, so a stale page never decides a newer link. A council sees each chapter's public listing (name, archetype, school, and its text mark `mark_text`, the one a pre-sign-in invite card already shows), never its data, its `branding` or its logo. _(Text mark added 2026-12-21, #6071; whether a council may see a member chapter's logo, which sits in the private `branding` bucket, is Paul's call, #8493.)_ Both apps draw the council's Chapters from one model in `@repo/hooks` (`use-council-chapters.ts`, `council-chapter-steps.ts`): web's page at `/chapters`, and the phone's `/council-chapters`, the first row of a council's page (#8307). A row there is the chapter's mark and name, and "Suspended" with its symbol in the warning colour for a suspended member; the council's school is said once, over the list (web's header leaves it out where it is too narrow for more than its title), and each chapter's kind and school show only in Invite a chapter, whose search reads them (Paul, 2026-12-21, #8570). `GET /v1/chapters`' `school` is still always null.
+_(Built in full 2026-11-24, #5974.)_ `school_chapters` takes `declined` and `ended` and gains `ended_at`; `council_chapters` is as drawn, plus the notice columns (#8916). `set_school_chapter_status` and `set_council_chapter_status` hold the transitions under one advisory lock per chapter (`lock_chapter_affiliations`), standing in for the lock on both tenant rows. Four differences from the text: **the council's side of the shared school is `chapters.council_school_id`** (#5933), since a council has no `school_chapters` row; **an officer naming the chapter's school confirms it in the same request** (`POST /v1/chapter/affiliations/school` proposes, then confirms as that officer), and since 2026-12-23 (#8875) the school a founder picks in set-up is confirmed the same way, so only links proposed before then still wait for an officer's Confirm or Not our school; **a second confirmed school is secondary** (`is_primary` false), and **ending a school link ends the chapter's council links at that school**. A proposer withdrawing is `ended`; a council lifting its own suspension is `accepted`. Routes: the chapter's `GET`, `POST school`, `PATCH school/:linkId`, `POST councils` and `PATCH councils/:linkId` under `/v1/chapter/affiliations` (chapter kind; `chapter-config:view` to read, `:manage` to act), and the council's `GET /v1/council/chapters` (`members:view`) and `GET …/candidates`, `POST` and `PATCH :linkId` (`council:chapters_manage`), all council kind and `@FreeTier`. A step on an existing link names it (`p_link_id`), and a link that is no longer the pair's live one is refused, so a stale page never decides a newer link. A council sees each chapter's public listing (name, archetype, school, and its text mark `mark_text`, the one a pre-sign-in invite card already shows), never its data, its `branding` or its logo. _(Text mark added 2026-12-21, #6071; whether a council may see a member chapter's logo, which sits in the private `branding` bucket, is Paul's call, #8493.)_ Both apps draw the council's Chapters from one model in `@repo/hooks` (`use-council-chapters.ts`, `council-chapter-steps.ts`): web's page at `/chapters`, and the phone's `/council-chapters`, the first row of a council's page (#8307). A row there is the chapter's mark and name, and "Suspended" with its symbol in the warning colour for a suspended member; the council's school is said once, over the list (web's header leaves it out where it is too narrow for more than its title), and each chapter's kind and school show only in Invite a chapter, whose search reads them (Paul, 2026-12-21, #8570). `GET /v1/chapters`' `school` is still always null.
 
 **Built minimal (Winston, 2026-11-23, #5929).** `school_chapters` exists with the columns above minus `ended_at`, and `status` limited to `proposed` and `active`; the two indexes are as drawn. Chapter setup links the founder's school when its matched directory row's university has one, or when the request names a `school_id` (`ChapterOnboardingService`, best effort). At this step nothing confirmed a link yet, and `GET /v1/chapters`' `school` is still always null (`ChapterService`); filling it from an `active` link is for the PR that builds confirmation. The full § 2.4, with `declined`, `ended`, councils and `council_chapters`, extends this table.
 
@@ -432,16 +457,19 @@ create table rush_stages (                   -- the chapter's own stages, each i
 ```
 
 **What the recruitment doc needs stored, and where.** That doc owns the behavior. This list is only the columns:
+
 - **Stage categories:** `rush_stages`. `rush_candidates.stage` keeps holding the stage key, as it does today, so existing rows keep working. Automatic moves read the category, never the label.
 - **Bid state:** a `bid_state` column, apart from the legacy `bid_status`. Four values are written: `none`, `extended` (bid given), `accepted` (joined) and `declined` (said no). The check still allows the older `expired` and `rescinded`. Shipped cards keep reading `bid_status`'s two values, mapped from `bid_state` (`extended` and `accepted` read as `extended`, the rest as `none`). [`rush.md` § Bids](../behavior/rush.md#bids) owns the behavior.
 - **Votes:** nothing on `rush_candidates`. A vote on bids has its own tables (`rush_bid_votes`, `rush_bid_vote_*`), and a settled name's totals are on its `rush_bid_vote_names` row. _Changed in #7674 by pdcarlson, 2026-12-22:_ this asked for a `final_vote_count` column, to outlive the support vote's ballots; it was never added.
 - **Notes:** the recruitment doc's notes need a chapter key, `rush:read_notes`, separate from today's `rush:notes`. #4070's backfill (`20261111010000_rush_permissions_backfill.sql`) gave `rush:notes` to every role that held the member set, New Member and Alumni included. `rush:read_notes` goes to the top two starting tiers in `STARTING_ROLE_TIERS` for new chapters (Paul, 2026-11-11, following #4068 decision 9). For existing chapters, granting it is opt-in per chapter, per #4068 decision 9.
 
 **Identity.**
+
 - **One PNM per school,** keyed on a verified school email, as the concept and the recruitment worker both have it.
 - **Student ID** sits with the academic record ([§ 3.2](#32-storage)), never here, because a `pnms` row reaches chapters.
 
 **Who writes a link between a PNM and a chapter (D7).** A `pnm_interests` row is written only in three ways:
+
 1. the PNM submits that chapter's form;
 2. the PNM names the chapter at council registration;
 3. a council import of the PNM's own registration list names the chapter.
@@ -455,6 +483,7 @@ There is no `chapter_added` source. A chapter that adds someone by hand gets a c
 **Interest and the chapter candidate are written together.** Function `record_pnm_interest(pnm_id, chapter_id, source)` refuses a council whose model is `none` and an `nphc`-archetype chapter, then inserts the `pnm_interests` row and creates or links the chapter's `rush_candidates` row in one transaction. It also writes the council registration when the chapter's form names a council for the term.
 
 **The name rule covers hand-added candidates only.** Two different PNMs can share a name, so `rush_candidates_chapter_name_key` (`20260910020000_rush_candidates.sql`) is rebuilt as partial, `where origin = 'manual'`.
+
 - **Why `origin` and not `pnm_id is null`.** `origin` never changes. A candidate created from a PNM stays `pnm` after the PNM is deleted and `pnm_id` goes null, so a deletion can't make it collide with a hand-added row and roll back.
 - **A manual add still gets today's 409** when a hand-added candidate already has the name.
 - **The name lookup changes, per the recruitment doc.** `SupabaseRushCandidateRepository.findByNameKey` reads with `.maybeSingle()` today, which would turn two matches into a 500. It becomes a list read: one match behaves as today, and several return `409` "Several prospects match" with their ids, so the slash command shows a picker.
@@ -464,6 +493,7 @@ There is no `chapter_added` source. A chapter that adds someone by hand gets a c
 **Data flows one way.** A `pnms` row holds only what every party may see: the PNM's own contact details, given for this purpose. Everything a chapter writes stays on the chapter side and has no path up (decision 11: "prospect notes and votes have no path up at all"). That includes the stage, notes, tags, rating and votes on `rush_candidates`.
 
 **Merging duplicates** is a council officer's action (`council:recruitment_manage`) through function `merge_pnms(survivor, loser)`. It refuses when **either** row has an academic record, an eligibility verdict other than `pending`, or a release. A record must never travel to a different person, so those cases go to staff. Otherwise, in one transaction, it:
+
 1. moves the loser's registrations and interests to the survivor, dropping any that duplicate the survivor's own (unique on `(pnm_id, council_id, term)` and `(pnm_id, chapter_id)`);
 2. repoints each chapter's `rush_candidates.pnm_id` to the survivor. Where a chapter already has a candidate for the survivor, it asks that chapter to merge its two candidate rows rather than choosing for it;
 3. sets `merged_into_id` on the loser.
@@ -471,6 +501,7 @@ There is no `chapter_added` source. A chapter that adds someone by hand gets a c
 Deleting the survivor deletes its merged rows too (`on delete cascade`), because they're the same person.
 
 _(Built 2026-11-24, #5974.)_ `pnms`, `council_recruitment_seasons`, `pnm_council_registrations`, `pnm_interests` and `rush_candidates.pnm_id` and `origin` are as drawn; the other `rush_candidates` columns, `rush_stages` and the partial name index belong to the recruitment pipeline (#5972 and up), and `pnm_recruitment_events` to the push-up slice. What differs or is added:
+
 - **Identity:** `upsert_verified_pnm` finds or creates the record for a verified school email on one of the school's verified domains; a later submission from the proven address refreshes the details, and an address merged into another record finds that survivor. The schools table has no alias domains yet, so "folds the school's alias domains together" waits for one.
 - **`record_pnm_interest` writes no candidate yet.** It writes the interest (and the registration when a council and term are named), with every refusal above plus `not_at_school` (the chapter needs an active link to the PNM's school), `season_closed` and `not_affiliated`. The candidate comes with the form slice, which also settles who a PNM-created candidate's `created_by` is. `pnm_interests` gains `source_label` for the QR label. Since #5985 (2026-12-21) it also gains `push_up_email_due_at` and `push_up_email_attempts`: the push-up email still owed to the PNM, and the record of one that never went ([`ifc-recruitment.md`](../behavior/ifc-recruitment.md#before-the-chapters-council-link-is-accepted)).
 - **The merge queue** is computed on read (`GET /v1/council/recruitment/duplicates`): the same name and phone, or the same name and class year, among the council's registrants. The "two verified emails claiming one school-supplied ID" pair waits for student IDs. `pnm_duplicate_dismissals` holds "not the same person".
@@ -536,12 +567,12 @@ create table council_service_totals (      -- a push-up: one total per chapter p
 
 From [`campus-spaces.md`](https://github.com/pdcarlson/Frapp/pull/4276) (PR #4276), which owns the behavior. Listed here so the data model has one inventory:
 
-| Change | What it holds |
-|---|---|
-| `chat_channels.school_id` | A school-scoped channel (campus chat, interest channels, messages between chapters), with `chapter_id` null |
-| `chat_message_reports.school_id`, `notifications.school_id` | Reports and notifications from campus surfaces |
+| Change                                                                              | What it holds                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `chat_channels.school_id`                                                           | A school-scoped channel (campus chat, interest channels, messages between chapters), with `chapter_id` null                                                                                                                                                                                   |
+| `chat_message_reports.school_id`, `notifications.school_id`                         | Reports and notifications from campus surfaces                                                                                                                                                                                                                                                |
 | `school_member_chapters(school_member_id, chapter_id, shown_on_campus, created_at)` | **A person → chapter push-up.** Written by the chapter's own events (joining, verifying a school email, the chapter's school link becoming active) and deleted when the membership or link ends. Campus rules that need someone's chapter read this, never `members`, which keeps decision 11 |
-| `campus_role_holders` | Holders of a role a chapter chose to publish on campus, pushed up when the role is assigned or removed. Never a `MEMBER`, `NEW_MEMBER` or `ALUMNI` role |
+| `campus_role_holders`                                                               | Holders of a role a chapter chose to publish on campus, pushed up when the role is assigned or removed. Never a `MEMBER`, `NEW_MEMBER` or `ALUMNI` role                                                                                                                                       |
 
 Campus posts, events and RSVPs are campus-owned tables in that doc. The keys it needs (`council:campus_post`, `council:campus_moderate`) are in [§ 5.1](#51-council-scope).
 
@@ -551,11 +582,11 @@ Campus posts, events and RSVPs are campus-owned tables in that doc. The keys it 
 
 Holding raw GPA is a security and legal decision, so it's Paul's (AGENTS.md § Past decisions). **Decided (Paul, 2026-11-11, [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218) decision 1): option A, verdict only, for the MVP.** Option B, Winston's preference, is the later option, pending counsel's answers. The design keeps B and C written out so that moving to one is additive.
 
-| Option | What Frapp stores | What it costs | What it buys |
-|---|---|---|---|
-| **A. Verdict only** (decided for the MVP) | `pnm_eligibility` and the release. The import function computes the verdict and discards the grades in the same call | Officers can't see why someone failed, or fix an import mistake without re-importing. No grade reports later | Frapp never holds a grade value |
-| **B. GPA, encrypted, purged when recruitment closes** (later, pending counsel; Winston's "store it, with extra care") | A, plus `pnm_academic_records`, purged within 30 days of the season closing, or at once on revocation | The full storage design below, two new secrets, and a FERPA-notice rewrite | Officers can review and correct records, and the store is short-lived |
-| **C. GPA kept across terms** | B without the term purge, kept while the person is a member | Everything in B, plus long-lived records and a larger breach surface | Chapter standing and grade reporting, the concept's later phase |
+| Option                                                                                                                | What Frapp stores                                                                                                    | What it costs                                                                                                | What it buys                                                          |
+| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| **A. Verdict only** (decided for the MVP)                                                                             | `pnm_eligibility` and the release. The import function computes the verdict and discards the grades in the same call | Officers can't see why someone failed, or fix an import mistake without re-importing. No grade reports later | Frapp never holds a grade value                                       |
+| **B. GPA, encrypted, purged when recruitment closes** (later, pending counsel; Winston's "store it, with extra care") | A, plus `pnm_academic_records`, purged within 30 days of the season closing, or at once on revocation                | The full storage design below, two new secrets, and a FERPA-notice rewrite                                   | Officers can review and correct records, and the store is short-lived |
+| **C. GPA kept across terms**                                                                                          | B without the term purge, kept while the person is a member                                                          | Everything in B, plus long-lived records and a larger breach surface                                         | Chapter standing and grade reporting, the concept's later phase       |
 
 **The MVP schema is option A:** `pnm_eligibility` (with `as_of` and the clauses that passed), `ferpa_releases`, the access log and `restricted.pnm_student_ids`. `restricted.pnm_academic_records` and the grade purge are **later, pending counsel**.
 
@@ -641,6 +672,7 @@ create table public.pnm_eligibility (
 4. **One code path in the API.** An `AcademicRecordsService` with its own repository is the only caller of those functions. A dependency-cruiser rule forbids any other module importing the repository, and `check:dep-cruiser` is a required gate.
 
 **Two new secrets, in their own Infisical path.**
+
 - **The keys.** `ACADEMIC_RECORDS_ENCRYPTION_KEYS` is a JSON keyring by `key_id`, so rotation keeps old ciphertext readable until it's re-encrypted or purged. `ACADEMIC_RECORDS_HMAC_KEY` is for `student_id_hash`, with no rotation needed: rotating it only means re-hashing at the next import.
 - **Why their own path.** Infisical syncs have no per-key filter, and every sync is configured at path `/` ([`SECRETS_MANAGEMENT.md` § 5](../../docs/internal/environment/SECRETS_MANAGEMENT.md#5-configure-secret-syncs)). A secret at `/` therefore reaches every sync, including Vercel, and every Actions job that pulls the environment.
 - **So the keys live at `/academic-records`.** Only one new sync carries that path, to the API's Render service. The existing `/` syncs don't, provided they don't pull recursively. That's not checked; it's the first thing the build verifies.
@@ -671,19 +703,20 @@ create unique index pnm_student_ids_school_key
 
 ### 3.3 Who sees what
 
-| Data | Chapter recruiter | Other chapters | Council officer | Council eligibility role | School office (a council role) |
-|---|---|---|---|---|---|
-| `pnms` shared fields (name, school email, class year) | If the PNM linked to their chapter (D7) | No: option A for the MVP (Paul, [§ 8](#8-open-questions-for-paul)) | Yes, for registrants (`council:recruitment_view`) | Yes | Yes |
-| Phone | If `phone_shared` and linked | No | Only with `council:recruitment_manage`, every view logged in `council_pnm_access_log` (Paul, 2026-11-11) | Yes | No |
-| Which chapters a PNM is interested in | Own chapter only | No | **Yes, from the first day** (Paul, 2026-12-22) | Same as officer | Same as officer |
-| Bids | Own chapter only | No | Counts per chapter, and by name only who joined where | Same as officer | Same as officer |
-| `pnm_eligibility.status` | Yes, for linked PNMs, when the release names chapters | No | Yes | Yes | Yes |
-| Raw GPA, credits, student ID | **Never** | **Never** | **No, even with `*`** | Yes (`council:eligibility_manage`, explicit grant) | Only if granted `council:eligibility_manage`; `council:grades_import` uploads without reading |
-| Chapter pipeline (stage, notes, tags, rating, votes) | Own chapter | No | **No** | **No** | **No** |
+| Data                                                  | Chapter recruiter                                     | Other chapters                                                     | Council officer                                                                                          | Council eligibility role                           | School office (a council role)                                                                |
+| ----------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pnms` shared fields (name, school email, class year) | If the PNM linked to their chapter (D7)               | No: option A for the MVP (Paul, [§ 8](#8-open-questions-for-paul)) | Yes, for registrants (`council:recruitment_view`)                                                        | Yes                                                | Yes                                                                                           |
+| Phone                                                 | If `phone_shared` and linked                          | No                                                                 | Only with `council:recruitment_manage`, every view logged in `council_pnm_access_log` (Paul, 2026-11-11) | Yes                                                | No                                                                                            |
+| Which chapters a PNM is interested in                 | Own chapter only                                      | No                                                                 | **Yes, from the first day** (Paul, 2026-12-22)                                                           | Same as officer                                    | Same as officer                                                                               |
+| Bids                                                  | Own chapter only                                      | No                                                                 | Counts per chapter, and by name only who joined where                                                    | Same as officer                                    | Same as officer                                                                               |
+| `pnm_eligibility.status`                              | Yes, for linked PNMs, when the release names chapters | No                                                                 | Yes                                                                                                      | Yes                                                | Yes                                                                                           |
+| Raw GPA, credits, student ID                          | **Never**                                             | **Never**                                                          | **No, even with `*`**                                                                                    | Yes (`council:eligibility_manage`, explicit grant) | Only if granted `council:eligibility_manage`; `council:grades_import` uploads without reading |
+| Chapter pipeline (stage, notes, tags, rating, votes)  | Own chapter                                           | No                                                                 | **No**                                                                                                   | **No**                                             | **No**                                                                                        |
 
 **Why the council sees every chapter a PNM picked.** Decided by Paul, 2026-12-22 (#8788): the council's list shows every candidate with every chapter they picked, and the form each one filled out, from the first day of the season. It replaces Winston's rule of 2026-11-11 ([#4192](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6805536573)), counts only until the season closes.
 
 The reason for the older rule still holds: council officers are usually brothers in the chapters the council covers, so a reader learns who is talking to a rival. What answers it now:
+
 - **Who may open the list.** `council:recruitment_view` starts with the President and the VP Recruitment only, not the whole Executive board ([§ 5.3](#53-creating-a-council-picking-a-role-renaming-titles)).
 - **The PNM is told.** The form says the council sees which chapters they picked. A sign-up made under the older words doesn't go up until that person signs up again.
 - **Bids stay counts.** Per chapter, how many bids and how many are out. By name, only who joined.
@@ -725,6 +758,7 @@ create trigger academic_record_access_log_append_only
 **What it holds.** No grade value. Its rows have no foreign keys and outlive the record they describe, so "was this seen?" can be answered after a purge.
 
 **Who sees it.**
+
 - The council's admin and the school office's council role see it on a council settings page, and eligibility officers know their reads are on it.
 - **The PNM sees their own.** Function `read_my_record_access(pnm_id)` returns, for the PNM's own rows only, each entry's action, date, council and the actor's role title. It's called from the PNM's own view, which the recruitment doc authenticates with the PNM's verified email, and it's how a PNM answers "who saw my grades" (the compliance draft's FERPA-rights section). Test 18 covers it.
 
@@ -732,19 +766,20 @@ create trigger academic_record_access_log_append_only
 
 ### 3.5 Retention and deletion
 
-| Event | What happens |
-|---|---|
-| The season closes | An hourly scheduled sweep, the pattern of `ReportRetentionService` (`apps/api/src/application/services/report-retention.service.ts`), calls `purge_academic_records`. It deletes rows where `purge_after < now()`: the season's `closes_at` plus a council setting of 0 to 30 days, never more (the stricter rule, agreed with the recruitment and compliance drafts). Verdicts stay, and a `purge` row is logged per record. The same sweep deletes any answers still kept from the season's votes on bids; each name's totals stay (#7674) |
-| 30 days after the season closes | The chapter's notes, ratings, contact logs, form answers and follow-ups are deleted. Stage, bid outcome and dates stay (the recruitment doc's rule) |
-| The season closes plus N days, for a PNM who never joined | `delete_pnm` runs for them. N is a council setting, default 180, so someone who rushes again next term keeps their history. These defaults are the recruitment doc's decision 7 for Paul |
-| PNM revokes their release | Revocation is immediate and prospective. `revoke_ferpa_release` deletes the record, resets the verdict to `pending` with `release_id` null, and logs `revoke_purge`. The council's eligibility officers are notified. Deleting rather than keeping is the hub's "safest default"; whether the law requires it is lawyer question 4 |
-| A Frapp user deletes their account | `anonymize_user` (called by `AccountDeletionService`) gains explicit statements, because the tombstoned `users` row fires no cascade: delete the person's `school_members` rows _(built 2026-11-23, #5929, as the trigger `users_drop_school_rows` on `users.deleted_at`, which also deletes their school-email codes)_, and call `delete_pnm` for every `pnms` row with their `user_id`. That cascades registrations, interests, eligibility, releases and records. This is the PII scrub [`data-retention.md`](../behavior/data-retention.md) requires. Each chapter keeps its own candidate row with `pnm_id` null, as it keeps candidates today |
-| As built, 2026-11-24 (#5974) | The 180-day clock: `purge_expired_pnms`, hourly from `PnmRetentionWorkerService`. A PNM on a master list goes once every season they registered for has closed plus that season's `pnm_retention_days`, unless they showed interest after that close, which starts a fresh 180 days; a PNM on no master list goes 180 days after their last interest or update. `users_drop_school_rows` also deletes the person's `pnms` rows on account deletion; each chapter keeps its candidate, unlinked. The 30-day clock on chapter-private pipeline data belongs to the pipeline's own tables (#5972 and up) |
-| A PNM with no account asks for deletion | Staff, or the council's `council:recruitment_manage` holder, calls `delete_pnm`, with the same cascade. Whether each chapter's own candidate row must also go is ⚑ [Q9](#8-open-questions-for-paul) |
-| A council is deleted | Everything keyed to its `council_id` cascades: seasons, registrations, events, releases and academic records. The access log is kept. The school's `pnms` rows stay while another council at the school uses them; chapter candidates stay, unlinked |
-| The school ends Frapp's access under a DPA | `purge_academic_records` runs for that school's councils, logging a row per record |
+| Event                                                     | What happens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The season closes                                         | An hourly scheduled sweep, the pattern of `ReportRetentionService` (`apps/api/src/application/services/report-retention.service.ts`), calls `purge_academic_records`. It deletes rows where `purge_after < now()`: the season's `closes_at` plus a council setting of 0 to 30 days, never more (the stricter rule, agreed with the recruitment and compliance drafts). Verdicts stay, and a `purge` row is logged per record. The same sweep deletes any answers still kept from the season's votes on bids; each name's totals stay (#7674)                                                                                                        |
+| 30 days after the season closes                           | The chapter's notes, ratings, contact logs, form answers and follow-ups are deleted. Stage, bid outcome and dates stay (the recruitment doc's rule)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The season closes plus N days, for a PNM who never joined | `delete_pnm` runs for them. N is a council setting, default 180, so someone who rushes again next term keeps their history. These defaults are the recruitment doc's decision 7 for Paul                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| PNM revokes their release                                 | Revocation is immediate and prospective. `revoke_ferpa_release` deletes the record, resets the verdict to `pending` with `release_id` null, and logs `revoke_purge`. The council's eligibility officers are notified. Deleting rather than keeping is the hub's "safest default"; whether the law requires it is lawyer question 4                                                                                                                                                                                                                                                                                                                  |
+| A Frapp user deletes their account                        | `anonymize_user` (called by `AccountDeletionService`) gains explicit statements, because the tombstoned `users` row fires no cascade: delete the person's `school_members` rows _(built 2026-11-23, #5929, as the trigger `users_drop_school_rows` on `users.deleted_at`, which also deletes their school-email codes)_, and call `delete_pnm` for every `pnms` row with their `user_id`. That cascades registrations, interests, eligibility, releases and records. This is the PII scrub [`data-retention.md`](../behavior/data-retention.md) requires. Each chapter keeps its own candidate row with `pnm_id` null, as it keeps candidates today |
+| As built, 2026-11-24 (#5974)                              | The 180-day clock: `purge_expired_pnms`, hourly from `PnmRetentionWorkerService`. A PNM on a master list goes once every season they registered for has closed plus that season's `pnm_retention_days`, unless they showed interest after that close, which starts a fresh 180 days; a PNM on no master list goes 180 days after their last interest or update. `users_drop_school_rows` also deletes the person's `pnms` rows on account deletion; each chapter keeps its candidate, unlinked. The 30-day clock on chapter-private pipeline data belongs to the pipeline's own tables (#5972 and up)                                               |
+| A PNM with no account asks for deletion                   | Staff, or the council's `council:recruitment_manage` holder, calls `delete_pnm`, with the same cascade. Whether each chapter's own candidate row must also go is ⚑ [Q9](#8-open-questions-for-paul)                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| A council is deleted                                      | Everything keyed to its `council_id` cascades: seasons, registrations, events, releases and academic records. The access log is kept. The school's `pnms` rows stay while another council at the school uses them; chapter candidates stay, unlinked                                                                                                                                                                                                                                                                                                                                                                                                |
+| The school ends Frapp's access under a DPA                | `purge_academic_records` runs for that school's councils, logging a row per record                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **The release** ([§ 3.2](#32-storage)) follows 34 CFR 99.30: signed and dated, naming the records, the purpose and the recipients. Electronic consent is acceptable if the signer is authenticated.
+
 - **The text is legal copy, so it's Paul's** (⚑ [Q2](#8-open-questions-for-paul)). It's versioned in code so a change is reviewed.
 - **It names Frapp as the council's service provider.** That's the hub's fix for the redisclosure rule (99.33); none of the school forms it found names a vendor.
 - **Chapters are named as recipients of the verdict only.** When the release in force doesn't name chapters, chapters see `pending`.
@@ -754,14 +789,14 @@ create trigger academic_record_access_log_append_only
 
 ### 4.1 RLS
 
-| Table | RLS | Policies | Realtime |
-|---|---|---|---|
-| `schools`, `school_email_domains`, `school_members` | On | None | No |
-| `school_chapters`, `council_chapters` | On | None | No |
-| `pnms`, `pnm_council_registrations`, `pnm_interests`, `pnm_eligibility` | On | None | No |
-| `rush_candidates` (new column) | On (today) | None (today) | No |
-| `ferpa_releases`, `academic_record_access_log` | On | None. The access log adds an append-only trigger | Never |
-| `restricted.*` (encrypted grades, student IDs) | On | None, and no schema grant | Never |
+| Table                                                                   | RLS        | Policies                                         | Realtime |
+| ----------------------------------------------------------------------- | ---------- | ------------------------------------------------ | -------- |
+| `schools`, `school_email_domains`, `school_members`                     | On         | None                                             | No       |
+| `school_chapters`, `council_chapters`                                   | On         | None                                             | No       |
+| `pnms`, `pnm_council_registrations`, `pnm_interests`, `pnm_eligibility` | On         | None                                             | No       |
+| `rush_candidates` (new column)                                          | On (today) | None (today)                                     | No       |
+| `ferpa_releases`, `academic_record_access_log`                          | On         | None. The access log adds an append-only trigger | Never    |
+| `restricted.*` (encrypted grades, student IDs)                          | On         | None, and no schema grant                        | Never    |
 
 - **Council chat and events need no new RLS.** A council is a `chapters` row, so `realtime_can_read_chapter_scope(council_id)` already checks council membership.
 - **RLS work starts with campus-wide channels (phase 5).** They'd need a `realtime_can_read_school_scope` over `school_members`. That's out of scope here, and recorded so it isn't assumed.
@@ -775,6 +810,7 @@ Each rule here builds on `ChapterGuard`'s order: it resolves the tenant from `x-
    - **A chapter's own `council:` strings do nothing.** A chapter role can hold any string ([`rbac.md` § Permission Model](../behavior/rbac.md#permission-model)), so a chapter could grant itself `council:recruitment_view`, but it would never reach a council route.
 
    A contract test fails when a route requires a `council:` key without declaring the council kind ([§ 4.3](#43-tests-that-must-exist)).
+
 2. **Explicit-grant keys (D9).** `council:grades_import`, `council:eligibility_manage` and `council:matching_operate` are explicit-grant keys.
    - **`*` doesn't satisfy them.** `PermissionsGuard` today returns `true` on `*` before any key check (`permissions.guard.ts`), and `RbacService` does the same. Both check an `EXPLICIT_GRANT_PERMISSIONS` list first: a route requiring one of these passes only if one of the member's roles lists the key itself.
    - **Role edits can't grant them.** Role create and update, tier edits, overrides and custom-role capabilities all refuse to add or remove these keys (`400 roles.permission.explicit_grant`). They move only through the council's explicit-grant page, `PUT /v1/council/explicit-grants/:permission`, one assignment per key, so naming someone a match operator never also grants GPA access. It:
@@ -793,6 +829,7 @@ Each rule here builds on `ChapterGuard`'s order: it resolves the tenant from `x-
      - with interests limited to its `accepted` chapters.
 
      It never reads `rush_candidates`. An unverified council, or one with no accepted chapter, gets an empty list.
+
    - **A council reaching a chapter's officers** (phase 2). This is a council write that delivers into each accepted chapter's notifications, for the roles the chapter has marked as council contacts. It isn't a read of the chapter.
    - **School pages.** They resolve a school through `x-school-id` and `SchoolGuard`, which checks for a live `school_members` row. They read `schools`, the school's active `school_chapters`, the public fields of those tenants, and what campus spaces owns or chapters push up: `campus_posts`, `campus_events` and their RSVPs, opted-in `school_members` rows, `school_member_chapters` and `campus_role_holders` ([§ 2.7](#27-what-campus-spaces-add)). Never `members`.
 
@@ -803,6 +840,7 @@ Each rule here builds on `ChapterGuard`'s order: it resolves the tenant from `x-
 These extend the layers [`multi-tenancy.md` § How the invariant is tested](../behavior/multi-tenancy.md) already requires, and the header, kind and slug tests that exist (`cross-tenant-isolation.e2e-spec.ts`, "header-first chapter context").
 
 **Route level** (`apps/api/test/cross-tenant-isolation.e2e-spec.ts`):
+
 1. A council officer names an accepted chapter of their council on any chapter route: `403 chapter.context.invalid`, whatever their token's claim says.
 2. A chapter President (`*`) names their own chapter on every council route (enumerated from route metadata): `403 chapter.context.invalid` from the kind check.
 3. **Explicit-grant keys:**
@@ -830,6 +868,7 @@ These extend the layers [`multi-tenancy.md` § How the invariant is tested](../b
 18. **A PNM's own access log:** `read_my_record_access` returns that PNM's entries and no one else's, and a PNM session can't pass another PNM's id.
 
 **Function and migration level** (`npm run check:pglite-migrations`, which runs SQL against a real Postgres):
+
 - **Purge:** `purge_academic_records` deletes exactly the rows past `purge_after`, and keeps the one a second short of it.
 - **Account deletion:** `anonymize_user` deletes `school_members` and every `pnms` row for the user, with its cascade, and leaves the chapter's candidate row with `pnm_id` null. _(The `school_members` half is built and tested, 2026-11-23, #5929: `anonymize_user` leaves no `school_members` or code row, through the `users_drop_school_rows` trigger; `scripts/pglite/tiers/school-layer.mjs`.)_
 - **Merge:** `merge_pnms` refuses when either side has a record, a non-pending verdict or a release. On success it moves interests without violating the unique indexes.
@@ -841,6 +880,7 @@ These extend the layers [`multi-tenancy.md` § How the invariant is tested](../b
 _(2026-11-24, #5974: tests 1 and 2 for the new routes, 5's first half, 8's empty list and 14 are in `cross-tenant-isolation.e2e-spec.ts` § affiliations and PNM records; 13 and the Purge, Account deletion, Merge and Append-only cases are `scripts/pglite/tiers/school-affiliations-pnms.mjs`; 6's two councils and the colliding twins are `supabase-pnm.repository.spec.ts` and `supabase-affiliation.repository.spec.ts`. Test 5's hand-added and second halves wait for PNM-created candidates, and 7 waits for the master-list screens' routes, though no council route here reads `rush_candidates`.)_
 
 **Repository level** (`createTenantHarness`, ledgered in `tenant-scope-coverage.spec.ts`):
+
 - **A colliding-twin spec per new repository.** Two councils at one school (registrations, eligibility), two schools (`school_members`, `pnms`), two chapters (`pnm_interests`), each proving its filter is applied.
 - **The academic-records repository gets a real spec, not a backlog entry.** It passes the acting council and asserts the function's arguments carry it.
 - **Each tenant-paging sweep** gains a council twin and proves it's filtered by kind. _(2026-11-24, #5933: the weekly recap push filters to chapters, with its council twin in `supabase-chapter.repository.spec.ts`; the stale-palette sweep keeps every kind, since a council's shell reads its palette too. The birthday sweep (`findWithBirthdayChannel`) pages `chapters` with no kind filter and no council twin yet: only the chapter-only config route sets `birthday_channel_id`, so no council has one; it needs both before that setting opens to councils. The other sweeps page feature rows, not `chapters`.)_
@@ -859,21 +899,21 @@ export type PermissionScope = "chapter" | "council";
 
 New registry entries (`councilPermission(...)`) are mirrored in `SystemPermissions` (`apps/api/src/domain/constants/permissions.ts`), where `permissions.spec.ts` already fails if the two lists drift.
 
-| Key | Module | Grants |
-|---|---|---|
-| `council:chapters_manage` | council | Propose, accept, suspend and end member chapters |
-| `council:recruitment_view` | council-recruitment | Read the master list: PNM fields, the forms they filled out, the chapters they picked, bid counts per chapter, who joined where ([§ 3.3](#33-who-sees-what)) |
-| `council:recruitment_manage` | council-recruitment | The council's registration form, roster imports, merges, deleting a PNM on request, season dates and rules, and PNM phone numbers |
-| `council:grades_import` | council-recruitment | **Explicit grant.** Upload grade files and see the import summary (counts). Reads no grade |
-| `council:eligibility_manage` | council-recruitment | **Explicit grant.** Read GPA, credits and student ID, set the eligibility rule, override a verdict. Includes `council:grades_import`. Every read is logged |
-| `council:recruitment_reports` | council-recruitment | Export the Greek life office's reports |
-| `council:campus_post` | council | Post to the school's campus feed. Needs a verified council |
-| `council:campus_moderate` | council | Moderate campus spaces at the council's school: hide posts and messages, act on reports. A campus ban needs a second moderator from a different chapter, or staff |
-| `council:counselors_manage` | council-recruitment | Panhellenic: assign counselors to PNM groups, publish disaffiliation records |
-| `council:pnm_group_view` | council-recruitment | Panhellenic: a counselor's assigned group's names and schedules only |
-| `council:matching_operate` | council-recruitment | **Explicit grant.** Panhellenic: run the match and read rounds, preferences and results |
-| `council:announce` | council | Announcements to member chapters' council contacts |
-| `council:calendar_manage` | council | The council calendar member chapters see: making its events, opening check-in, and reading who came by name ([`council-events.md`](../behavior/council-events.md)) |
+| Key                           | Module              | Grants                                                                                                                                                             |
+| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `council:chapters_manage`     | council             | Propose, accept, suspend and end member chapters                                                                                                                   |
+| `council:recruitment_view`    | council-recruitment | Read the master list: PNM fields, the forms they filled out, the chapters they picked, bid counts per chapter, who joined where ([§ 3.3](#33-who-sees-what))       |
+| `council:recruitment_manage`  | council-recruitment | The council's registration form, roster imports, merges, deleting a PNM on request, season dates and rules, and PNM phone numbers                                  |
+| `council:grades_import`       | council-recruitment | **Explicit grant.** Upload grade files and see the import summary (counts). Reads no grade                                                                         |
+| `council:eligibility_manage`  | council-recruitment | **Explicit grant.** Read GPA, credits and student ID, set the eligibility rule, override a verdict. Includes `council:grades_import`. Every read is logged         |
+| `council:recruitment_reports` | council-recruitment | Export the Greek life office's reports                                                                                                                             |
+| `council:campus_post`         | council             | Post to the school's campus feed. Needs a verified council                                                                                                         |
+| `council:campus_moderate`     | council             | Moderate campus spaces at the council's school: hide posts and messages, act on reports. A campus ban needs a second moderator from a different chapter, or staff  |
+| `council:counselors_manage`   | council-recruitment | Panhellenic: assign counselors to PNM groups, publish disaffiliation records                                                                                       |
+| `council:pnm_group_view`      | council-recruitment | Panhellenic: a counselor's assigned group's names and schedules only                                                                                               |
+| `council:matching_operate`    | council-recruitment | **Explicit grant.** Panhellenic: run the match and read rounds, preferences and results                                                                            |
+| `council:announce`            | council             | Announcements to member chapters' council contacts                                                                                                                 |
+| `council:calendar_manage`     | council             | The council calendar member chapters see: making its events, opening check-in, and reading who came by name ([`council-events.md`](../behavior/council-events.md)) |
 
 - **`PERMISSION_MODULES` gains `council` and `council-recruitment`.** `PermissionDefinition` gains `explicitGrant: boolean`, and `EXPLICIT_GRANT_PERMISSIONS` is derived from it, so the guard and the role editor read one list.
 - **The catalog filters by tenant kind.** `GET /v1/roles/permissions-catalog` returns chapter keys to a chapter. A council gets the council keys, plus the shared chapter keys a council uses: `members:view`, roles, chat, events, documents, billing and the audit log. Explicit-grant keys appear in a council's role editor read-only, with a link to the explicit-grant page. The catalog also filters by recruitment model: a `none` council's editor shows no `council-recruitment` keys.
@@ -885,6 +925,7 @@ _(Built 2026-11-24, #5933.)_ `PermissionScope` is `"chapter" | "council"`, and t
 ### 5.2 School-level roles
 
 There's no school-scope key and no school tenant.
+
 - **Greek life office staff are members of the council** with a role holding `council:grades_import` and `council:recruitment_reports`, as the recruitment doc has it. They read GPA only if the council admin grants them `council:eligibility_manage`.
 - **The school-level duties** (names, domains, duplicate councils, council verification) are Frapp staff's until a school asks for more. A school tenant of its own stays possible later ([Q8](#8-open-questions-for-paul)).
 - **Campus moderation is not office work.** Winston: council officers moderate school-wide spaces, with the council keys below.
@@ -928,6 +969,7 @@ Frapp staff do, by hand, one council at a time (Paul, 2026-12-22, which settles 
 Plainly, for Paul.
 
 **Legal** (unverified, and not legal advice):
+
 - **Frapp's FERPA notice would become untrue.** [`spec/behavior/legal.md`](../behavior/legal.md) § FERPA Notice, and the published `/ferpa` page, say Frapp "does not access student education records". Options B and C break that sentence. Option A arguably doesn't hold grades, but it does hold verdicts derived from them, so A needs counsel too.
 - **FERPA binds schools, not Frapp.** Frapp is reached through the school's contract and the redisclosure rule. A school that finds a redisclosure can bar the recipient for five years (34 CFR 99.67, per the hub), so one bad export by one council could cost every chapter at that school.
 - **The lawful path is unsettled.** It's either the school-official exception (a DPA under which the school controls retention and deletion) or written consent under 99.30. The design supports both, but which applies changes who Frapp's customer is for this data. So does whether an IFC is a student organization or a school body.
@@ -936,6 +978,7 @@ Plainly, for Paul.
 - **Schools will ask for paperwork Frapp doesn't have:** a DPA (purpose limits, no sale, subprocessor approval, deletion on request, audit rights) and the HECVAT security questionnaire. Without them, an office may refuse to send grades, and the feature falls back to option A or self-report.
 
 **Security:**
+
 - **An explicit-grant check missed anywhere reopens GPA to every admin.** The wildcard short-circuit lives in both `PermissionsGuard` and `RbacService`. Both must check explicit-grant keys first, and test 3 covers each.
 - **A missing kind declaration** on a council route opens it to every chapter member who names their own chapter. The chapter-only default protects chapter routes. The contract test protects council routes.
 - **A key compromise exposes every stored GPA.** Encryption moves the crown jewel from the database to the keyring. It must live only at its own Infisical path and reach only the API's runtime, which needs a sync split that doesn't exist yet ([§ 3.2](#32-storage)).
@@ -946,6 +989,7 @@ Plainly, for Paul.
 - **A wrong merge** would show one student's verdict under another's name. `merge_pnms` refuses any merge that touches a verdict, record or release.
 
 **Product:**
+
 - **PNMs under 18.** A form submitter has no account and accepts no Terms, so nothing today stops a 17-year-old's details landing in `pnms`. The 18+ Terms (#2261) cover accounts only. Paul kept 18+ for now, so the form must ask the submitter to confirm they're 18 or older and refuse otherwise; storing no `pnms` row for a refused submission.
 - **Council officers see PNM phone numbers.** `council:recruitment_manage` shows every PNM's phone to an officer who is usually a chapter brother. Paul accepted that with every view logged ([§ 8](#8-open-questions-for-paul)).
 - **A council officer who is also a chapter member** holds two memberships. Once each tab names its own tenant, the client caches must stay apart ([§ Addresses and tenant context](#addresses-and-tenant-context)).
@@ -976,6 +1020,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 ⚑ marks a raise-first item (AGENTS.md § Past decisions: security, legal or App Store copy, data deletion, pricing). Nothing on it is built until Paul says go.
 
 **Decided by Paul, 2026-11-11** (recorded in [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218); the numbers are this doc's):
+
 - **Q1 Store GPA:** verdict only (option A) for the MVP. Storing grades waits for counsel.
 - **Q3 Council billing:** free for our IFC's pilot, priced later.
 - **Q5 What other chapters see:** option A (interested only) for the MVP, B next, never C by default.
@@ -984,6 +1029,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 - **Retention:** 30 days after season close for chapter notes and private pipeline data, and 180 days for PNMs who never join.
 
 **Still open:**
+
 1. **Q1b ⚑ Secrets.** The MVP still encrypts school-supplied student IDs (`restricted.pnm_student_ids`). May `ACADEMIC_RECORDS_ENCRYPTION_KEYS` and `ACADEMIC_RECORDS_HMAC_KEY` live at their own Infisical path, `/academic-records`, with one new sync to the API's Render service only?
 2. **Q2 ⚑ The FERPA notice, Privacy Policy and release text.** Paul approves the wording before any form goes live. Even a verdict makes `legal.md`'s "does not access student education records" untrue.
 3. **Q4 ⚑ Who creates a school?** Who verifies a council was settled 2026-12-22: Frapp staff, by hand ([§ 5.3](#who-checks-a-council)).
@@ -998,6 +1044,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 10. **When to build.** Recruitment is behind the beta.
 
 **Lawyer questions** (from the hub's FERPA research), for Q2 and before any grade store:
+
 1. Which path is Frapp on: school official (DPA), the council's agent, or a recipient named in a 99.30 consent?
 2. Is an IFC a student organization or a school body, for FERPA purposes?
 3. Does CCPA/CPRA apply to Frapp's handling of education information?
@@ -1010,13 +1057,13 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 
 If Paul accepts this, the PR that builds each part rewrites these in the same change:
 
-| Spec | What changes |
-|---|---|
-| [`spec/behavior/multi-tenancy.md`](../behavior/multi-tenancy.md) | Its invariant says every query is scoped to the caller's chapter. The council master list and school pages are the named exceptions: cross-tenant reads through the joins in [§ 4.2](#42-api-guards). The new addresses rewrite its client sections |
-| [`spec/behavior/rbac.md`](../behavior/rbac.md) | "Any string is valid" gains the reserved `council:` namespace in chapters and the explicit-grant keys. Council role packs join Role Lifecycle. If Q12 is approved, disaffiliation applies before the wildcard |
-| [`spec/behavior/chat/README.md`](../behavior/chat/README.md) | School-scoped channels (`chat_channels.school_id`) and their reports, from campus spaces. The recruitment-channel flag on chapter channels, if Q12 is approved |
-| [`spec/behavior/notifications.md`](../behavior/notifications.md) | `notifications.school_id` for campus notifications |
-| [`spec/behavior/rush.md`](../behavior/rush.md) | Through the recruitment doc (PR #4218), which owns the behavior: candidates link to a PNM, the name rule covers hand-added rows, a name matching several returns 409, `bid_state` beside `bid_status`, stage categories, `rush:read_notes` |
-| [`spec/behavior/data-retention.md`](../behavior/data-retention.md) | Account deletion scrubs `school_members` and `pnms`. Academic records have the retention in [§ 3.5](#35-retention-and-deletion) |
-| [`spec/behavior/legal.md`](../behavior/legal.md) | The FERPA notice (Q2) |
-| [`spec/architecture/README.md`](README.md) § 5 | The new tables join the data model |
+| Spec                                                               | What changes                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`spec/behavior/multi-tenancy.md`](../behavior/multi-tenancy.md)   | Its invariant says every query is scoped to the caller's chapter. The council master list and school pages are the named exceptions: cross-tenant reads through the joins in [§ 4.2](#42-api-guards). The new addresses rewrite its client sections |
+| [`spec/behavior/rbac.md`](../behavior/rbac.md)                     | "Any string is valid" gains the reserved `council:` namespace in chapters and the explicit-grant keys. Council role packs join Role Lifecycle. If Q12 is approved, disaffiliation applies before the wildcard                                       |
+| [`spec/behavior/chat/README.md`](../behavior/chat/README.md)       | School-scoped channels (`chat_channels.school_id`) and their reports, from campus spaces. The recruitment-channel flag on chapter channels, if Q12 is approved                                                                                      |
+| [`spec/behavior/notifications.md`](../behavior/notifications.md)   | `notifications.school_id` for campus notifications                                                                                                                                                                                                  |
+| [`spec/behavior/rush.md`](../behavior/rush.md)                     | Through the recruitment doc (PR #4218), which owns the behavior: candidates link to a PNM, the name rule covers hand-added rows, a name matching several returns 409, `bid_state` beside `bid_status`, stage categories, `rush:read_notes`          |
+| [`spec/behavior/data-retention.md`](../behavior/data-retention.md) | Account deletion scrubs `school_members` and `pnms`. Academic records have the retention in [§ 3.5](#35-retention-and-deletion)                                                                                                                     |
+| [`spec/behavior/legal.md`](../behavior/legal.md)                   | The FERPA notice (Q2)                                                                                                                                                                                                                               |
+| [`spec/architecture/README.md`](README.md) § 5                     | The new tables join the data model                                                                                                                                                                                                                  |

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   chapterListingLine,
   councilChapterStanding,
+  councilChapterWaiting,
   councilChaptersView,
   councilMemberSteps,
   COUNCIL_CHAPTERS_LISTS,
@@ -50,7 +51,9 @@ import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
+
+const tell = tellAs("chapters-screen: line");
 
 /**
  * A council's Chapters on the phone (#8307): web's
@@ -92,11 +95,12 @@ export function ChaptersScreen() {
       }
     | undefined;
   const { data: council } = useCouncil(space?.id, { enabled: isCouncil });
+  const held = councilPending(council?.review);
   const view = councilChaptersView({
     council: isCouncil,
     read: hasCouncilChapters(access),
     canManage,
-    approved: council !== undefined && !councilPending(council.review),
+    approved: council !== undefined && !held,
   });
   // Held until the space is known to be a council that this member may
   // read: a chapter's space never sends a read the API refuses (the gate
@@ -105,10 +109,7 @@ export function ChaptersScreen() {
   const [list, setList] = useState<CouncilChaptersList>("chapters");
   const onOfficers = view.officers && list === "officers";
   const officers = useCouncilOfficerList({ enabled: onOfficers });
-  const steps = useCouncilChapterSteps({
-    report: (line) =>
-      toast({ line, track: "chapters-screen: affiliation error copy" }),
-  });
+  const steps = useCouncilChapterSteps({ held, tell });
   const [inviting, setInviting] = useState(false);
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
@@ -183,6 +184,7 @@ export function ChaptersScreen() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
+                  waiting
                   trailing={
                     <>
                       <Button
@@ -247,11 +249,7 @@ export function ChaptersScreen() {
         {view.invited && sets.invited.length > 0 ? (
           <View>
             <SectionHeader
-              title={
-                councilPending(council?.review)
-                  ? COPY.invitedHeld
-                  : COPY.invited
-              }
+              title={held ? COPY.invitedHeld : COPY.invited}
               count={sets.invited.length}
             />
             <Group>
@@ -259,6 +257,8 @@ export function ChaptersScreen() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
+                  // Held invites haven't been sent, so they have no day.
+                  waiting={!held}
                   emphasis="read"
                   trailing={
                     <IconButton
@@ -364,20 +364,25 @@ export function ChaptersScreen() {
 
 /**
  * One chapter: its mark, its name, "Suspended" under it for a suspended
- * member, and what can be done.
+ * member, and what can be done; one waiting on an answer says who asked, and
+ * when.
  */
 function ChapterRow({
   row,
+  waiting = false,
   trailing,
   menu,
   emphasis,
 }: {
   row: CouncilChapterRow;
+  /** Says who asked and the day, for a link still waiting. */
+  waiting?: boolean;
   trailing?: React.ReactNode;
   menu?: readonly MenuEntry[];
   emphasis?: "read";
 }) {
   const standing = councilChapterStanding(row);
+  const asked = waiting ? councilChapterWaiting(row) : null;
   return (
     <Row
       lead={
@@ -389,9 +394,11 @@ function ChapterRow({
         />
       }
       title={row.chapter.name}
-      meta={standing ?? undefined}
-      metaTone="warn"
-      metaSymbol="block"
+      meta={standing ?? asked?.who ?? asked?.day ?? undefined}
+      metaTone={standing ? "warn" : "muted"}
+      metaSymbol={standing ? "block" : undefined}
+      detail={asked?.who ? (asked.day ?? undefined) : undefined}
+      wrap={Boolean(asked?.who)}
       emphasis={emphasis}
       menu={menu}
       track="Council chapter"

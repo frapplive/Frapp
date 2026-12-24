@@ -22,7 +22,7 @@ import {
 import {
   SCHOOL_CHAPTERS_LIMIT,
   SchoolService,
-} from '../../application/services/school.service';
+} from '../../application/services/affiliation/school.service';
 import type { SchoolMember } from '#domain/entities/school.entity';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { SchoolGuard, SCHOOL_HEADER } from '../guards/school.guard';

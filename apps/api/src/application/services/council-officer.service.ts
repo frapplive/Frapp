@@ -26,7 +26,10 @@ import {
 } from '#domain/repositories/user.repository.interface';
 import { AnalyticsService } from './analytics.service';
 import { tenantView, type CouncilEventTenant } from './council-event-views';
-import { councilsOfChapter, type JoinedCouncil } from './council-invites';
+import {
+  councilsOfChapter,
+  type JoinedCouncil,
+} from './affiliation/joined-councils';
 
 export interface CouncilOfficerView {
   user_id: string;
@@ -136,11 +139,11 @@ export class CouncilOfficerService {
   // The chapter's side ---------------------------------------------------------
 
   async matches(chapterId: string): Promise<ChapterCouncilMatchesView> {
-    const [{ joined }, matches] = await Promise.all([
+    const [councils, matches] = await Promise.all([
       councilsOfChapter(this.affiliations, chapterId),
       this.officers.matches(chapterId, COUNCIL_JOBS),
     ]);
-    return { councils: joined, ...matches };
+    return { councils, ...matches };
   }
 
   async match(
@@ -180,11 +183,11 @@ export class CouncilOfficerService {
     chapterId: string,
     userId: string,
   ): Promise<MyCouncilEmailView> {
-    const { joined } = await councilsOfChapter(this.affiliations, chapterId);
-    if (!joined.length) return { councils: [], shared: true };
+    const councils = await councilsOfChapter(this.affiliations, chapterId);
+    if (!councils.length) return { councils: [], shared: true };
     const self = await this.officers.self(chapterId, userId, COUNCIL_JOBS);
     return {
-      councils: self.officer ? joined : [],
+      councils: self.officer ? councils : [],
       shared: self.email_shared,
     };
   }

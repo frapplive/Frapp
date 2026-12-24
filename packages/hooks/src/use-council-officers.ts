@@ -1,13 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import {
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
   can,
   joinNames,
   type CouncilJob,
+  type CouncilLinkSide,
 } from "@repo/validation";
 import {
   councilJobAnswer,
@@ -41,6 +47,29 @@ export const councilOfficerKeys = {
   mine: (chapterId: string | null) =>
     ["council-officers", chapterId, "mine"] as const,
 };
+
+/**
+ * After a link between a chapter and a council changed. The council's list is
+ * reset, not refreshed, so a chapter that left can't show while it reads.
+ */
+export function refreshCouncilOfficers(
+  queryClient: QueryClient,
+  side: CouncilLinkSide,
+  spaceId: string | null,
+): void {
+  if (side === "council") {
+    void queryClient.resetQueries({
+      queryKey: councilOfficerKeys.list(spaceId),
+    });
+    return;
+  }
+  for (const queryKey of [
+    councilOfficerKeys.matches(spaceId),
+    councilOfficerKeys.mine(spaceId),
+  ]) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}
 
 /** Every job at once, so changing the job shown reads nothing. */
 export function useCouncilOfficers({ enabled = true } = {}) {

@@ -1,5 +1,10 @@
+import type {
+  CouncilAsker,
+  CouncilLinkSide,
+  CouncilReviewDecision,
+  SchoolPiece,
+} from '@repo/validation';
 import type { BillingReminder } from '../utils/billing-reminders';
-import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
 import type { ClaimedSuggestionMail } from '../entities/suggestion.entity';
 
@@ -100,6 +105,23 @@ export interface SendCouncilDecisionEmailParams {
   councilUrl: string;
 }
 
+/** An invite or a request to join, to an officer who can answer it (#8916). */
+export interface SendCouncilAskEmailParams {
+  to: string;
+  /** `council` invited the chapter; `chapter` asked to join. */
+  askedBy: CouncilLinkSide;
+  councilName: string;
+  chapterName: string;
+  /** Null once their account is gone. */
+  asker: CouncilAsker | null;
+  /** The day it was asked, written out. */
+  day: string;
+  /** Whether joining shows the council the chapter's sign-ups. */
+  recruits: boolean;
+  reminder: boolean;
+  answerUrl: string;
+}
+
 /** A new suggestion or a report on the board (#8869), to the team. */
 export interface SendSuggestionEmailParams {
   mail: ClaimedSuggestionMail;
@@ -179,6 +201,8 @@ export interface IEmailProvider {
   sendCouncilDecisionEmail(
     params: SendCouncilDecisionEmailParams,
   ): Promise<boolean>;
+  /** An invite or a request to join, and its reminders (#8916). Same contract. */
+  sendCouncilAskEmail(params: SendCouncilAskEmailParams): Promise<boolean>;
   /** The suggestions board's email to the Frapp team (#8869). Same contract. */
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean>;
   /** A council shares with a school address (#8827). Same contract. */

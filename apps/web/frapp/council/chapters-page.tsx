@@ -7,6 +7,7 @@ import {
   chapterListingLine,
   chapterSettingsPages,
   councilChapterStanding,
+  councilChapterWaiting,
   councilChaptersView,
   councilMemberSteps,
   COUNCIL_CHAPTERS_LISTS,
@@ -61,8 +62,10 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { errorToast } from "../ui/toast";
+import { tellAs } from "../ui/toast";
 import { CouncilOfficers } from "./council-officers";
+
+const tell = tellAs("chapters-page: line");
 
 /**
  * A council's Chapters in the new Frapp (3H step 3, #7695; board
@@ -115,23 +118,21 @@ export function ChaptersPage() {
       }
     | undefined;
   const { data: council } = useCouncil(chapter?.id, { enabled: isCouncil });
+  const held = councilPending(council?.review);
   // Held until the space is known to be a council, so a chapter's typed
   // visit never sends a read the API refuses before the gate moves it on.
   const view = councilChaptersView({
     council: isCouncil,
     read: hasCouncilChapters(access),
     canManage,
-    approved: council !== undefined && !councilPending(council.review),
+    approved: council !== undefined && !held,
   });
   const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const [list, setList] = useState<CouncilChaptersList>("chapters");
   const onOfficers = view.officers && list === "officers";
   const officers = useCouncilOfficerList({ enabled: onOfficers });
   // What each press does is the phone's too (`useCouncilChapterSteps`).
-  const steps = useCouncilChapterSteps({
-    report: (line) =>
-      errorToast({ line, track: "chapters-page: affiliation error copy" }),
-  });
+  const steps = useCouncilChapterSteps({ held, tell });
   const { asking } = steps;
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
@@ -212,6 +213,7 @@ export function ChaptersPage() {
                   key={row.link.id}
                   row={row}
                   busy={steps.busy(row)}
+                  waiting
                   action={
                     <>
                       <Button
@@ -266,11 +268,7 @@ export function ChaptersPage() {
         {view.invited && sets.invited.length > 0 ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
             <SectionHeader
-              title={
-                councilPending(council?.review)
-                  ? COPY.invitedHeld
-                  : COPY.invited
-              }
+              title={held ? COPY.invitedHeld : COPY.invited}
               count={sets.invited.length}
             />
             <Group>
@@ -279,6 +277,8 @@ export function ChaptersPage() {
                   key={row.link.id}
                   row={row}
                   busy={steps.busy(row)}
+                  // Held invites haven't been sent, so they have no day.
+                  waiting={!held}
                   emphasis="read"
                   action={
                     <IconButton
@@ -371,23 +371,27 @@ const MEMBER_STEP_ICONS: Record<CouncilMemberStep, React.ReactNode> = {
 /**
  * One chapter: its mark, its name, "Suspended" beside it for a suspended
  * member, and what can be done. One line each, so a council of 50 reads as
- * a list of names.
+ * a list of names; one waiting on an answer says who asked, and when.
  */
 function ChapterRow({
   row,
   busy,
+  waiting = false,
   action,
   entries,
   emphasis,
 }: {
   row: CouncilChapterRow;
   busy: boolean;
+  /** Says who asked and the day, for a link still waiting. */
+  waiting?: boolean;
   action?: React.ReactNode;
   /** The row's "..." entries; none draws no "...". */
   entries: readonly MenuEntry[];
   emphasis?: "read";
 }) {
   const standing = councilChapterStanding(row);
+  const asked = waiting ? councilChapterWaiting(row) : null;
   return (
     <Row
       size="compact"
@@ -419,6 +423,7 @@ function ChapterRow({
           row.chapter.name
         )
       }
+      meta={asked?.who ?? undefined}
       emphasis={emphasis}
       trailingFolds={action !== undefined}
       // The "..."'s entries on a right click too, as the phone's long press.
@@ -430,6 +435,11 @@ function ChapterRow({
             className="fr:flex fr:items-center fr:gap-1"
             aria-busy={busy ? true : undefined}
           >
+            {asked?.day ? (
+              <span className="fr:mr-1 fr:text-meta fr:whitespace-nowrap fr:text-text-muted">
+                {asked.day}
+              </span>
+            ) : null}
             {action}
             {entries.length > 0 ? (
               <MoreMenu label={moreLabel(row.chapter.name)} entries={entries} />

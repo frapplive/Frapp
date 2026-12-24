@@ -10,19 +10,21 @@ import {
 import { settingTestId } from "@repo/hooks/settings-search";
 import {
   affiliationAskingWords,
-  councilRowMeta,
+  councilRowLines,
   councilRowStep,
   useSchoolAndCouncil,
 } from "@repo/hooks/school-and-council";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
   CONTROL_WORDS,
-  COUNCIL_CHAPTERS_COPY,
+  COUNCIL_NOTICE_SCREENS,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { CouncilAnswerSheet } from "../council/council-answer-sheet";
+import { CouncilAskDialog } from "../council/council-ask-dialog";
+import { ReadNotices } from "../shell/read-notices";
 import { space, timing } from "../theme";
-import { AboutMark } from "../ui/about-mark";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { TextField } from "../ui/field";
@@ -31,7 +33,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { tellAs } from "../ui/toast";
+import { tellAs, tellNoticeAs } from "../ui/toast";
 import { CouncilMatches } from "./council-matches";
 
 /**
@@ -45,6 +47,7 @@ import { CouncilMatches } from "./council-matches";
 export function SchoolAndCouncil() {
   const page = useSchoolAndCouncil(
     tellAs("chapter-profile-affiliations: line"),
+    tellNoticeAs("chapter-profile-affiliations: answer"),
   );
   const { isOffline } = useConnection();
   const [picking, setPicking] = useState(false);
@@ -76,6 +79,7 @@ export function SchoolAndCouncil() {
   const asked = page.asking ? affiliationAskingWords(page.asking) : null;
   return (
     <View style={styles.sections}>
+      <ReadNotices screen={COUNCIL_NOTICE_SCREENS.chapter} />
       <View testID={settingTestId("school-and-council")} style={styles.section}>
         <SectionHeader
           title={COPY.school}
@@ -157,12 +161,7 @@ export function SchoolAndCouncil() {
       <View style={styles.section}>
         <SectionHeader
           title={COPY.councils}
-          action={
-            <View style={styles.actions}>
-              {manages ? null : <ViewOnly />}
-              <AboutMark word={COPY.councilsHint} />
-            </View>
-          }
+          action={manages ? undefined : <ViewOnly />}
         />
         {!activeSchool ? (
           <EmptyLine line={COPY.confirmSchoolFirst} />
@@ -178,10 +177,11 @@ export function SchoolAndCouncil() {
                 answers={page.answers}
                 busy={page.councilBusy(row)}
                 unmet={unmet}
-                onAsk={() => page.askToJoin(row.council.id)}
-                onDecide={(status) =>
-                  row.link ? page.decideCouncil(row.link.id, status) : undefined
+                onAsk={() => page.join.open(row)}
+                onCancel={() =>
+                  row.link ? page.cancelRequest(row.link.id) : undefined
                 }
+                onAnswer={() => page.openInvite(row)}
                 onLeave={() =>
                   row.link && !isOffline
                     ? page.ask({
@@ -228,6 +228,8 @@ export function SchoolAndCouncil() {
           </>
         }
       />
+      <CouncilAskDialog join={page.join} />
+      <CouncilAnswerSheet answer={page.answer} />
     </View>
   );
 }
@@ -240,7 +242,8 @@ function CouncilRow({
   busy,
   unmet,
   onAsk,
-  onDecide,
+  onCancel,
+  onAnswer,
   onLeave,
 }: {
   row: ChapterCouncilRow;
@@ -251,7 +254,8 @@ function CouncilRow({
   busy: boolean;
   unmet: string | null;
   onAsk: () => void;
-  onDecide: (status: "accepted" | "declined" | "ended") => void;
+  onCancel: () => void;
+  onAnswer: () => void;
   onLeave: () => void;
 }) {
   const step = councilRowStep(row);
@@ -276,30 +280,20 @@ function CouncilRow({
         accessibilityLabel={`${COPY.cancelRequest}: ${name}`}
         pending={busy}
         unmet={unmet}
-        onPress={() => onDecide("ended")}
+        onPress={onCancel}
       />
     );
   } else if (answers && step === "answer") {
     trailing = (
-      <View style={styles.actions}>
-        <Button
-          size="small"
-          variant="main"
-          label={COUNCIL_CHAPTERS_COPY.accept}
-          accessibilityLabel={`${COUNCIL_CHAPTERS_COPY.accept}: ${name}`}
-          pending={busy}
-          unmet={unmet}
-          onPress={() => onDecide("accepted")}
-        />
-        <Button
-          size="small"
-          label={COUNCIL_CHAPTERS_COPY.decline}
-          accessibilityLabel={`${COUNCIL_CHAPTERS_COPY.decline}: ${name}`}
-          pending={busy}
-          unmet={unmet}
-          onPress={() => onDecide("declined")}
-        />
-      </View>
+      <Button
+        size="small"
+        variant="main"
+        label={COPY.answerInvite}
+        accessibilityLabel={`${COPY.answerInvite}: ${name}`}
+        pending={busy}
+        unmet={unmet}
+        onPress={onAnswer}
+      />
     );
   } else if (answers && step === "leave") {
     trailing = (
@@ -312,10 +306,12 @@ function CouncilRow({
       />
     );
   }
+  const [meta, detail] = councilRowLines(row);
   return (
     <Row
       title={name}
-      meta={councilRowMeta(row) || undefined}
+      meta={meta}
+      detail={detail}
       trailing={trailing ?? undefined}
     />
   );
