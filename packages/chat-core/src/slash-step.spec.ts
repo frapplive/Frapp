@@ -97,6 +97,18 @@ describe("a typed command", () => {
     });
   });
 
+  it("reads a member's whole name, as the @ list writes it (#8942)", () => {
+    expect(step('/task "Clean the kitchen" @Sam Rivera friday')).toMatchObject({
+      kind: "run",
+    });
+    const task = step("/task Clean the kitchen @Sam Rivera friday");
+    expect(task.kind === "form" && task.seed).toMatchObject({
+      title: "Clean the kitchen",
+      assigneeIds: ["u-1"],
+      due: "2026-12-18",
+    });
+  });
+
   it("is held with the form's own reason when the plus greys it, or when the plus doesn't offer it", () => {
     expect(
       step("/task", { formWhy: () => "Your role can't create tasks" }),

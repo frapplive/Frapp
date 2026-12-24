@@ -28,12 +28,24 @@ vi.mock("../directory/member-card", () => ({
   MemberCard: ({
     userId,
     onClose,
+    stepBackRef,
   }: {
     userId: string;
     onClose: () => void;
+    stepBackRef: { current: (() => void) | null };
   }) => (
     <div>
       <p>Card for {userId}</p>
+      <button
+        type="button"
+        onClick={() => {
+          stepBackRef.current = () => {
+            stepBackRef.current = null;
+          };
+        }}
+      >
+        Points
+      </button>
       <button type="button" onClick={onClose}>
         Close
       </button>
@@ -96,6 +108,16 @@ describe("a member's card", () => {
     await userEvent.click(row);
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await vi.waitFor(() => expect(row).toHaveFocus());
+  });
+
+  it("steps back inside the card on Escape before it closes (#8216)", async () => {
+    render(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Winston" }));
+    await userEvent.click(screen.getByRole("button", { name: "Points" }));
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("opens beside the name, named for the member, and the same press closes it", async () => {

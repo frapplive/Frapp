@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { CHANNEL_VIEW_WORDS, CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
 import { LinksScreen } from "@/frapp/chat/links-screen";
-import { EmptyLine } from "@/frapp/ui/states";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -13,6 +13,6 @@ export default function NewFrappChannelLinks() {
     [CHAT_LINK_CHANNEL_PARAM]?: string | string[];
   }>();
   const channelId = firstParam(params[CHAT_LINK_CHANNEL_PARAM]);
-  if (!channelId) return <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />;
+  if (!channelId) return <GoneScreen line={CHANNEL_VIEW_WORDS.gone} />;
   return <LinksScreen channelId={channelId} />;
 }

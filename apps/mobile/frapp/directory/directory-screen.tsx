@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_DEFAULT_LIST_SORT,
@@ -826,6 +826,7 @@ export function MemberRows({
   laid?: boolean;
 }) {
   const faces = useMemberDisplayNames();
+  const { width } = useWindowDimensions();
   const twoLines = laid && !ranked && !mode;
   return (
     <Group>
@@ -892,7 +893,15 @@ export function MemberRows({
                   {office ? (
                     <Text
                       numberOfLines={1}
-                      style={styles.office}
+                      style={[
+                        styles.office,
+                        {
+                          maxWidth: Math.min(
+                            size.classColumn,
+                            width * OFFICE_SHARE,
+                          ),
+                        },
+                      ]}
                       importantForAccessibility="no"
                     >
                       {office}
@@ -924,6 +933,13 @@ export function MemberRows({
 }
 
 type MenuAction = Exclude<MenuEntry, "separator">;
+
+/**
+ * The most of the screen's width the office at a row's end takes, up to a
+ * class column's: on a narrow phone it is cut before the name, which is what
+ * a member is found by (#8732).
+ */
+const OFFICE_SHARE = 0.33;
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
@@ -967,11 +983,5 @@ const styles = StyleSheet.create({
   },
   figure: { ...text("meta"), color: color.textMuted },
   end: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  // The office at a row's end takes at most a class column's width, so the
-  // name keeps the rest of a phone's row.
-  office: {
-    ...text("meta"),
-    color: color.textMuted,
-    maxWidth: size.classColumn,
-  },
+  office: { ...text("meta"), color: color.textMuted },
 });

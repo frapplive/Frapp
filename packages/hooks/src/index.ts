@@ -213,7 +213,6 @@ export {
   useSetSidebarSectionCollapsed,
   useSidebarPinsKnown,
   useSidebarPreferences,
-  useSidebarPreferencesRefetch,
 } from "./use-chat-sidebar";
 export * from "./use-chat-timeout";
 export * from "./use-class-words";

@@ -13,10 +13,7 @@ import { stripAuthority } from '@repo/observability';
  *
  * `spec/behavior/observability.md` § Metrics → Security events specifies the
  * `security_event` `path` field as "Request path without the query string".
- * Only that row: § Structured Logging listed the request-log fields as
- * "endpoint", never a `path`, so the request log and the internal-error record
- * were covered by nothing. Rule 1 of § Structured Logging, added alongside this
- * helper, is what generalizes the requirement — every log site writing a
+ * § Structured Logging holds every other log site to it: each one writing a
  * request path routes it through this function.
  *
  * No allowlist. Keeping selected parameters would mean each new query parameter

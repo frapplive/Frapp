@@ -217,18 +217,6 @@ export function findTimeClosesAt(
   return closesAtFor(choice, new Date(now))?.toISOString() ?? null;
 }
 
-/** A close choice folded into a line: "Answers close in 3 days". */
-export function findTimeCloseSummary(choice: FindTimeCloseChoice): string {
-  const found =
-    FIND_TIME_CLOSE_CHOICES.find((each) => each.id === choice) ??
-    FIND_TIME_CLOSE_CHOICES.find(
-      (each) => each.id === DEFAULT_FIND_TIME_CLOSE,
-    )!;
-  return found.minutes === null
-    ? "Answers don't close"
-    : `Answers close in ${found.label}`;
-}
-
 /**
  * Where a new time starts in a form: the evening after the last time the
  * draft holds, so adding a few walks through the week; or tomorrow at 7 PM

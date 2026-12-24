@@ -228,8 +228,8 @@ jobs:
       resolved: ${{ steps.resolve.outcome == 'success' }}
       # What this ship will be tagged, or empty: the web build says it in Settings.
       version: ${{ steps.version.outputs.version }}
-      # `none` when neither app alert is open: a green `mobile-outcome` or
-      # `desktop-outcome` then has nothing to close and doesn't start (#8841).
+      # `none` when no release alert is open: `mobile-outcome`, `desktop-outcome`
+      # and `lake-outcome` then have nothing to close and don't start (#8841).
       app_alerts: ${{ steps.app-alerts.outputs.app_alerts }}
     steps:
       # First, before anyone is asked: `_deploy.yml` refuses a re-run too.
@@ -867,6 +867,96 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: node scripts/ci/mobile-release-alert.mjs
 
+  # Puts the shipped commit's `lake/` in use in BigQuery when it changed, once it
+  # holds on made-up records (scripts/ci/lake-deploy.mjs). Nothing that ships waits
+  # for this job, and the next deploy waits for it no longer than its time limit.
+  #
+  # It names `production`, because only a job in that environment may sign in to
+  # production's Google Cloud project. `deployment: false`: it ships no app.
+  lake:
+    name: Update the lake's SQL if it changed
+    needs: [validate, approve, deploy]
+    if: ${{ needs.deploy.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run: nobody would be asked. Dispatch Deploy production again."
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Before the second checkout, so the action loads from this ref.
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      # The shipped commit's files, read for `lake/` and nothing else.
+      - name: Check out the shipped commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          path: shipped
+          persist-credentials: false
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Check and replace the hourly job
+        env:
+          TREE: shipped
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+        run: node scripts/ci/lake-deploy.mjs
+
+  # Emails the owner when `lake` fails, as `desktop-outcome` does for the desktop
+  # app, and like it starts only when it failed or an alert may need closing.
+  lake-outcome:
+    name: Email the owner if the lake's SQL wasn't updated
+    needs: [validate, lake]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.lake.result != 'skipped' && (needs.validate.outputs.app_alerts != 'none' || github.run_attempt != '1' || needs.lake.result != 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Raise or close the alert
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ALERT_CONFIG: production-lake
+          NEEDS: ${{ toJSON(needs) }}
+          BUILD: auto
+          SHA: ${{ needs.validate.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: node scripts/ci/mobile-release-alert.mjs
+
   # Terminal reporting. A `workflow_dispatch` failure reds one row in the
   # Actions list and emails the actor, which is thin for the only path to
   # production, and it cannot express "deployed fine, then failed to tag". So
@@ -1047,7 +1137,7 @@ jobs:
   # merge waits for this run to end before it picks.
   next-deploy:
     name: Start the next merge's deploy
-    needs: [validate, approve, deploy, snapshot, release, mobile-plan, mobile, walk, ota, mobile-outcome, desktop, app-review-seed, desktop-outcome, deploy-outcome]
+    needs: [validate, approve, deploy, snapshot, release, mobile-plan, mobile, walk, ota, mobile-outcome, desktop, app-review-seed, desktop-outcome, lake, lake-outcome, deploy-outcome]
     if: ${{ always() && vars.PRODUCTION_AUTO_DEPLOY == 'on' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

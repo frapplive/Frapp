@@ -16,7 +16,6 @@ import {
   mixHex,
   normalizeHex,
   parseHex,
-  pickAccessibleColor,
   relativeLuminance,
   roundRatio,
 } from "./index";
@@ -104,53 +103,6 @@ describe("meetsContrast", () => {
     const pair = [rgb("#7A5A2F"), rgb("#221E18")] as const;
     expect(meetsContrast(...pair, { minimum: AA_NORMAL })).toBe(false);
     expect(meetsContrast(...pair, { minimum: 2 })).toBe(true);
-  });
-});
-
-describe("pickAccessibleColor", () => {
-  // A fixture ladder (legacy bronze / lighter bronze / bone), not a live one.
-  const LADDER = ["#7A5A2F", "#C8A062", "#F7F3EC"] as const;
-
-  it("returns the first candidate that clears the threshold", () => {
-    // Bronze is legible on bone, so the ladder stops immediately.
-    expect(pickAccessibleColor(LADDER, rgb("#F7F3EC"))).toBe("#7A5A2F");
-  });
-
-  /**
-   * This is #797's defect, stated as a test.
-   *
-   * Bronze scores 2.63:1 on the dark card — worse than inputs it would be
-   * substituted for. A resolver that emits its fallback unchecked would return
-   * bronze here; escalating through the ladder returns a legible color instead.
-   */
-  it("escalates past a fallback that is itself illegible", () => {
-    const onDarkCard = pickAccessibleColor(LADDER, rgb("#221E18"));
-
-    expect(onDarkCard).not.toBe("#7A5A2F");
-    expect(meetsContrast(rgb(onDarkCard), rgb("#221E18"))).toBe(true);
-  });
-
-  it("returns null when no candidate passes", () => {
-    expect(pickAccessibleColor(["#FFFFFF", "#FEFEFE"], rgb("#FFFFFF"))).toBe(
-      null,
-    );
-  });
-
-  /**
-   * A ladder anchored at ink and bone is not automatically safe. Mid-tone
-   * backgrounds fail against both ends, which is why this returns null instead
-   * of quietly emitting its last entry — the caller has to name a last resort.
-   */
-  it("runs dry on a mid-tone background", () => {
-    expect(pickAccessibleColor(["#1F1A15", "#FAF7F2"], rgb("#767676"))).toBe(
-      null,
-    );
-  });
-
-  it("skips unparseable candidates rather than emitting them", () => {
-    expect(
-      pickAccessibleColor(["not-a-color", "#000000"], rgb("#FFFFFF")),
-    ).toBe("#000000");
   });
 });
 

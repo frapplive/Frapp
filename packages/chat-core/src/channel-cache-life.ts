@@ -7,9 +7,9 @@
 
 /**
  * How long a channel's messages stay cached once no screen shows them. Each
- * app's thread query (`use-chat-channel.ts`) and the phone's read-ahead
- * (`prefetch-channel.ts`) use the same value, so a page read ahead outlives
- * the walk from chat home to the channel.
+ * app's thread query (`use-chat-channel.ts`) and the phone's read of a tapped
+ * notification's chat (`tapped-chat.ts`) use the same value, so that page
+ * outlives the wait for its screen.
  *
  * Four hours, so a channel read earlier in an evening paints at once however
  * the network is doing (2026-12-19, FRAPP-MOBILE-2C: a channel last read about

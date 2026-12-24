@@ -25,7 +25,10 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
-import { enqueueSanitizedLog } from '../../infrastructure/analytics/posthog-runtime';
+import {
+  currentTrips,
+  runCountingTrips,
+} from '../../infrastructure/observability/request-trips';
 import {
   ConflictError,
   InvalidInputError,
@@ -33,10 +36,6 @@ import {
   NotFoundError,
   UnavailableError,
 } from '#domain/errors/domain-error';
-
-jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
-}));
 
 /** The machine `code` on the refusal `pending` rejects with. */
 async function refusalCode(pending: Promise<unknown>): Promise<unknown> {
@@ -2061,42 +2060,44 @@ describe('AttendanceService', () => {
       expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
     });
 
-    it('logs why a check-in was refused, without where the member was', async () => {
-      const log = jest.mocked(enqueueSanitizedLog);
-      log.mockClear();
+    it('records why a check-in was refused, without where the member was', async () => {
       mockScreenRepo.findLive.mockResolvedValue([locatedScreen]);
+      /** The refusal, and all that the request's row then holds. */
+      const refused = (options: Parameters<typeof service.checkIn>[3]) =>
+        runCountingTrips(async () => {
+          const error: unknown = await service
+            .checkIn('evt-1', 'user-1', 'ch-1', options)
+            .catch((e: unknown) => e);
+          return { error, facts: currentTrips()!.row.facts };
+        });
 
-      await expect(
-        service.checkIn('evt-1', 'user-1', 'ch-1', { token: freshToken() }),
-      ).rejects.toThrow(CHECK_IN_NEEDS_LOCATION);
-      expect(log).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          body: 'check_in_refused',
-          attributes: expect.objectContaining({
-            reason: 'needs_location',
-            has_code: true,
-            has_location: false,
-          }),
-        }),
-      );
+      const unplaced = await refused({ token: freshToken() });
+      expect(unplaced.error).toMatchObject({
+        message: CHECK_IN_NEEDS_LOCATION,
+      });
+      expect(unplaced.facts).toEqual({
+        'check-in-refused': {
+          reason: 'needs_location',
+          has_code: true,
+          has_location: false,
+        },
+      });
 
       const far = north(274);
-      await expect(
-        service.checkIn('evt-1', 'user-1', 'ch-1', {
-          token: freshToken(),
-          ...far,
-          accuracyMeters: 20,
-        }),
-      ).rejects.toThrow(CHECK_IN_TOO_FAR);
-      const entry = log.mock.lastCall![0];
-      expect(entry.attributes).toMatchObject({
-        reason: 'too_far',
-        has_location: true,
+      const away = await refused({
+        token: freshToken(),
+        ...far,
+        accuracyMeters: 20,
       });
-      const written = JSON.stringify(entry);
-      expect(written).not.toContain(String(far.lat));
-      expect(written).not.toContain('evt-1');
-      expect(written).not.toContain('user-1');
+      expect(away.error).toMatchObject({ message: CHECK_IN_TOO_FAR });
+      expect(away.facts).toEqual({
+        'check-in-refused': {
+          reason: 'too_far',
+          has_code: true,
+          has_location: true,
+          accuracy_m: 20,
+        },
+      });
     });
 
     it('mints the QR as a check-in link on the configured dashboard origin', async () => {

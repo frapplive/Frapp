@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 const SUPABASE_ENV_KEYS = [
@@ -40,11 +42,27 @@ describe("apps/web/proxy.ts", () => {
     });
   });
 
-  test("matcher gates every protected and auth route, skipping only dashboard prefetches", async () => {
+  /** The pages in one of `app/(frapp)/`'s groups, as their addresses. */
+  const pagesIn = (group: string) => {
+    const root = join(__dirname, "../app/(frapp)", group);
+    return readdirSync(root, { recursive: true, encoding: "utf8" })
+      .filter((file) => basename(file) === "page.tsx")
+      .map((file) => `/${dirname(file)}`)
+      .filter((route) => !route.startsWith("/[..."));
+  };
+  const visitOf = (route: string) => route.replace(/\[\w+\]/g, "abc");
+
+  test("the pages that open signed out are the folders that hold them (#8155)", async () => {
+    const { OPEN_PAGES } = await import("../lib/auth/open-pages");
+    const folders = ["(public)", "(open)", "(handoff)"].flatMap(pagesIn);
+    expect([...OPEN_PAGES]).toEqual(folders.sort());
+  });
+
+  test("runs on every address but the open pages and the app's own files", async () => {
     // Compiled by Next's own build-time matcher code, so this checks what a
     // deployment actually runs, not a hand-copied regex.
-    const { config, PROTECTED_PAGES, PROTECTED_ROUTE_PREFIXES, AUTH_ROUTES } =
-      await import("../proxy");
+    const { config, AUTH_ROUTES } = await import("../proxy");
+    const { OPEN_PAGES } = await import("../lib/auth/open-pages");
     // Internal Next module: it exports this at runtime, but its type
     // declarations leave it out.
     const { getMiddlewareMatchers } =
@@ -63,93 +81,77 @@ describe("apps/web/proxy.ts", () => {
     const onPrefetch = (path: string) =>
       compiled.some((m) => !m.skipsPrefetch && m.re.test(path));
 
-    // Static routes: Next reuses their prefetch as the navigation, so the
-    // proxy must run on the prefetch too.
-    const staticRoutes = [
+    // Static routes outside the shell's rule: Next reuses their prefetch as
+    // the navigation, so the proxy must run on the prefetch too.
+    const onEveryRequest = [
       "/",
       ...AUTH_ROUTES,
-      "/join",
-      "/welcome",
-      "/start-council",
-      "/found",
+      ...pagesIn("(standalone)"),
+      "/recruitment",
       "/dashboard",
-      ...PROTECTED_PAGES,
     ];
-    for (const path of staticRoutes) {
+    for (const path of onEveryRequest) {
       expect(onNavigation(path), path).toBe(true);
       expect(onPrefetch(path), path).toBe(true);
     }
     expect(onNavigation("/index.rsc"), "/index.rsc").toBe(true);
-    // Only the page itself: a public one sits under it.
-    expect(onNavigation("/recruitment/confirm")).toBe(false);
 
-    const dynamicPrefixes = PROTECTED_ROUTE_PREFIXES.filter(
-      (prefix) => !staticRoutes.includes(prefix),
-    );
-    expect(dynamicPrefixes.length).toBeGreaterThan(10);
-    for (const prefix of dynamicPrefixes) {
-      for (const path of [prefix, `${prefix}/x`]) {
-        expect(onNavigation(path), path).toBe(true);
-        expect(onPrefetch(path), path).toBe(false);
-      }
-      expect(onNavigation(`${prefix}x`), `${prefix}x`).toBe(false);
+    const shell = pagesIn("(shell)")
+      .map(visitOf)
+      .filter((path) => !onEveryRequest.includes(path));
+    expect(shell.length).toBeGreaterThan(10);
+    for (const path of [
+      ...shell,
+      // An address with no page, and ones that only begin like an open page.
+      "/no-such-page",
+      "/members/x",
+      "/withdraw/more",
+      "/schools",
+      "/f",
+      "/f/one/two",
+      "/authors",
+    ]) {
+      expect(onNavigation(path), path).toBe(true);
+      expect(onPrefetch(path), path).toBe(false);
     }
 
-    // And the other direction: every route the regex spells out is still a
-    // protected prefix. A route deleted from the array but left in the regex
-    // keeps a billed proxy run on a path that now 404s, which is how `polls`
-    // outlived the `/polls` page (#3871) with every check above green.
-    const spelled = config.matcher.flatMap((entry) =>
-      typeof entry === "string" ? [] : [entry.source],
-    );
-    const alternatives = spelled.flatMap(
-      (source) => /\(\?:([^)]*)\)/.exec(source)?.[1]?.split("|") ?? [],
-    );
-    expect(alternatives.length).toBeGreaterThan(0);
-    expect(alternatives.map((name) => `/${name}`).sort()).toEqual(
-      [...dynamicPrefixes].sort(),
-    );
+    // Routes that answer without a page: a sign-in's return (the desktop
+    // app's too, #4841), a join link's picture, the phone apps' link files.
+    const handlers = readdirSync(join(__dirname, "../app"), {
+      recursive: true,
+      encoding: "utf8",
+    })
+      .filter((file) => /^route\.tsx?$/.test(basename(file)))
+      .map((file) => `/${dirname(file)}`);
+    expect(handlers).toContain("/join-card");
 
     for (const path of [
+      ...OPEN_PAGES.map(visitOf),
+      ...handlers,
       "/robots.txt",
-      "/auth/callback",
-      // The desktop app's sign-in returns here signed out (#4841).
-      "/auth/desktop",
-      "/desktop-sign-in",
+      "/favicon.ico",
+      "/icon.png",
+      "/apple-icon.png",
+      "/brand/signet-emblem-B.png",
+      "/emoji/1/a.png",
+      "/pdfjs/pdf.worker.mjs",
       "/_next/static/a.js",
     ]) {
       expect(onNavigation(path), path).toBe(false);
     }
   });
 
-  test("gates every page of the new Frapp's shell and its own pages outside it", async () => {
-    // `/meetings` and `/whats-new` (2026-11-22) were once left out
-    // of both lists, so a signed-out visit rendered an empty shell instead of
-    // going to sign-in, and the check above, which only holds the two lists
-    // to each other, stayed green. Since the flip (#6460) the pages are the
-    // new tree's: the shell's, and `(standalone)`'s but sign-in.
-    const { readdirSync, statSync } = await import("node:fs");
-    const { join } = await import("node:path");
+  test("gates every page of the shell, its pages outside it, and an address with no page", async () => {
+    // `/meetings` and `/whats-new` (2026-11-22) were once left out of the
+    // list of gated pages, so a signed-out visit rendered an empty shell.
+    // `/suggestions` failed the same way on the released build, which had no
+    // such page yet (#8155).
     const { needsAuth, AUTH_ROUTES } = await import("../proxy");
-    const routesIn = (group: string) => {
-      const dir = join(__dirname, "../app/(frapp)", group);
-      return readdirSync(dir)
-        .filter(
-          (name) =>
-            statSync(join(dir, name)).isDirectory() &&
-            !name.startsWith("(") &&
-            !name.startsWith("[") &&
-            !name.startsWith("_"),
-        )
-        .map((name) => `/${name}`);
-    };
-    const shell = routesIn("(shell)");
-    expect(shell.length).toBeGreaterThan(10);
-    const standalone = routesIn("(standalone)").filter(
-      (route) => !AUTH_ROUTES.includes(route),
-    );
-    expect(standalone).toContain("/join");
-    for (const route of [...shell, ...standalone]) {
+    const gated = [...pagesIn("(shell)"), ...pagesIn("(standalone)")]
+      .filter((route) => !AUTH_ROUTES.includes(route))
+      .map(visitOf);
+    expect(gated).toContain("/join");
+    for (const route of [...gated, "/no-such-page", "/withdraw/more"]) {
       expect(needsAuth(route), route).toBe(true);
     }
   });
@@ -210,15 +212,14 @@ describe("apps/web/proxy.ts", () => {
     expect(visit("https://app.frapp.live/chat?token=abc")).toBe(false);
   });
 
-  test("leaves the new app's public pages open to a signed-out prospect", async () => {
-    // 3G9 (#7422): a prospect opens the interest form and the withdraw link
-    // with no account, and an old bid link (`/bid`, `/recruitment/confirm`)
-    // still opens its page. Gating them would send every prospect to sign-in
-    // instead of the form. The Frapp team's council review (#8756) opens
-    // signed out and asks for the sign-in itself. And the page a desktop
-    // app's sign-in ends on (#4841).
+  test("leaves the public pages and sign-in open to a signed-out visitor", async () => {
+    // A prospect opens the interest form and the withdraw link with no
+    // account, and an old bid link still opens its page (3G9, #7422). The
+    // council review (#8756) and the school's page ask for the sign-in
+    // themselves, and a desktop app's sign-in ends on its own (#4841).
     const { needsAuth } = await import("../proxy");
-    const open = [
+    for (const route of [
+      "/sign-in",
       "/f/sigma-spring",
       "/withdraw",
       "/recruitment/confirm",
@@ -229,8 +230,7 @@ describe("apps/web/proxy.ts", () => {
       // A council event's code on the big screen, and what scanning it opens.
       "/event-code/abc",
       "/check-in",
-    ];
-    for (const route of open) {
+    ]) {
       expect(needsAuth(route), route).toBe(false);
     }
   });

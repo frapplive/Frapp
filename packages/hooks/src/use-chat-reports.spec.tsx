@@ -7,7 +7,6 @@ import {
   removalOutcomeUnknown,
   useChatReportAttachments,
   useChatReports,
-  useInvalidateChatReports,
   useRemoveReportedMessage,
   useResolveChatReport,
   type ReportedMessageTimeline,
@@ -222,51 +221,6 @@ describe("useResolveChatReport", () => {
       result.current.mutateAsync({ id: "r-1", status: "reviewed" }),
     ).rejects.toThrow("network");
     expect(mockPatch).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("useInvalidateChatReports", () => {
-  it("marks every slice of this chapter's queue stale, and no other chapter's", async () => {
-    const queryClient = createTestQueryClient();
-    queryClient.setQueryData(
-      chatReportKeys.list(CHAPTER, { status: "open" }),
-      [],
-    );
-    queryClient.setQueryData(
-      chatReportKeys.list(CHAPTER, { status: "actioned" }),
-      [],
-    );
-    queryClient.setQueryData(
-      chatReportKeys.list("chap-2", { status: "open" }),
-      [],
-    );
-    const { result } = renderHook(() => useInvalidateChatReports(), {
-      wrapper: createWrapper(queryClient, {}),
-    });
-
-    await result.current();
-
-    const stale = (key: readonly unknown[]) =>
-      queryClient.getQueryState(key)?.isInvalidated;
-    expect(stale(chatReportKeys.list(CHAPTER, { status: "open" }))).toBe(true);
-    expect(stale(chatReportKeys.list(CHAPTER, { status: "actioned" }))).toBe(
-      true,
-    );
-    expect(stale(chatReportKeys.list("chap-2", { status: "open" }))).toBe(
-      false,
-    );
-  });
-
-  it("does nothing without an active chapter", async () => {
-    const queryClient = createTestQueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useInvalidateChatReports(), {
-      wrapper: createWrapper(queryClient, {}, null),
-    });
-
-    await result.current();
-
-    expect(invalidate).not.toHaveBeenCalled();
   });
 });
 

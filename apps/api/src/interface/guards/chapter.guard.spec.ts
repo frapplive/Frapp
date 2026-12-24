@@ -368,16 +368,18 @@ describe('ChapterGuard', () => {
 
     it('rejects a chapter the caller is not a member of (chapter.context.invalid)', async () => {
       mockSupabaseChain({ appUser: { id: 'user-1' }, member: null });
-      const ctx = mockExecutionContext(
-        buildRequest({
-          headers: { 'x-chapter-id': 'ffffffff-0000-4000-8000-000000000003' },
-        }),
-      );
+      const request = buildRequest({
+        headers: { 'x-chapter-id': 'ffffffff-0000-4000-8000-000000000003' },
+      });
+      const ctx = mockExecutionContext(request);
 
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({
         response: { code: 'chapter.context.invalid' },
         status: 403,
       });
+      // The refusal's own records say who, and never a chapter not theirs.
+      expect(request.appUser).toEqual({ id: 'user-1' });
+      expect(request.chapterId).toBeUndefined();
     });
 
     // #3143: Postgres answers a malformed uuid comparison with an error, which

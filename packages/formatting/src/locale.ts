@@ -1,17 +1,16 @@
 /**
- * Generic locale clock and time-of-day formatters (`formatClock`,
- * `formatTimeOfDay`, `formatTimeOfDayShort`).
+ * Generic locale time-of-day formatters (`formatTimeOfDay`,
+ * `formatTimeOfDayShort`).
  *
  * Each takes an ISO timestamp or a `Date` (the instant it is, #4976) and
  * treats anything else, an `Invalid Date` included, as missing.
  *
  * Do **not** fold the protected clusters into these:
- * - stopwatch padding (`formatPaddedStopwatch` / `formatTimer`)
+ * - stopwatch padding (`formatTimer`)
  * - bare-date timezone parsing (`parseBareDateLocalMidnight` / `parseBareDateLocalNoon`),
- *   and its own formatters `formatBareDateMedium` / `formatBareDateShort` —
- *   they parse a bare `YYYY-MM-DD` at local noon where `parseInstant` (and
- *   therefore `formatClock`) reads it as UTC midnight. A `date` column takes
- *   a display helper or `formatBareDateMedium` / `formatBareDateShort`.
+ *   and its own formatter `formatBareDateMedium`, which parses a bare
+ *   `YYYY-MM-DD` at local noon where `parseInstant` reads it as UTC midnight.
+ *   A `date` column takes a display helper or `formatBareDateMedium`.
  * - minute-duration rounding (`formatMinutesExact` / `formatMinutesRounded`)
  *
  * Specs in `protected-clusters.spec.ts` fail if a merge attempt uses these
@@ -19,26 +18,6 @@
  */
 
 import { readInstant } from "./instant";
-
-/**
- * A clock with its date: `"August 16 at 5:09 PM"` (locale-dependent), or `""` when
- * missing. The chat popovers (pins, saved messages, search) and the events
- * calendar use it. The thread's author line does not: it takes
- * `formatMessageTime` (`display.ts`), the day in words before today.
- *
- * Empty string, not `"—"`, because callers concatenate this next to a name
- * and a missing timestamp should not paint an em dash.
- */
-export function formatClock(value: unknown): string {
-  const parsed = readInstant(value);
-  if (!parsed) return "";
-  return parsed.toLocaleString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    month: "long",
-    day: "numeric",
-  });
-}
 
 /**
  * Cached: constructing an `Intl.DateTimeFormat` is the expensive part, and the

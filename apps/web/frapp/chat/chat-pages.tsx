@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import {
@@ -33,6 +33,7 @@ import {
   useSidebarThreads,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
+import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
@@ -104,21 +105,9 @@ export function ChatPage() {
     () => channels.filter((channel) => !isDirectChannel(channel)),
     [channels],
   );
-  const state = useNamedConversation(
-    "channels",
-    listed,
-    channels,
-    query.isSuccess,
-    query.refetch,
-  );
-  if (query.isError && channels.length === 0) {
-    return (
-      <Pane>
-        <PaneBody className="fr:justify-center">
-          <ErrorCard error={query.error} onRetry={() => void query.refetch()} />
-        </PaneBody>
-      </Pane>
-    );
+  const state = useNamedConversation("channels", listed, channels, query);
+  if ((query.isError && channels.length === 0) || state.kind === "failed") {
+    return <ListFailed query={query} />;
   }
   if (state.kind === "open") {
     return <Conversation key={state.channel.id} channel={state.channel} />;
@@ -222,8 +211,7 @@ export function MessagesPage() {
     "direct",
     ordered,
     channels,
-    query.isSuccess,
-    query.refetch,
+    query,
     // A new message opens on itself: landing would write the address over it.
     !single && !writing,
   );
@@ -409,7 +397,9 @@ export function MessagesPage() {
           />
         </div>
         <PaneBody keep="messages" className="fr:gap-0 fr:px-3.5">
-          {query.isError && channels.length === 0 ? (
+          {(query.isError && channels.length === 0) ||
+          // One column has no pane beside the list to say it in.
+          (single && state.kind === "failed") ? (
             <ErrorCard
               title={MESSAGES_PAGE_WORDS.failed}
               error={query.error}
@@ -464,6 +454,8 @@ export function MessagesPage() {
         newMessage()
       ) : open ? (
         <Conversation key={open.id} channel={open} />
+      ) : state.kind === "failed" ? (
+        <ListFailed query={query} />
       ) : (
         <Pane>
           <PaneBody className="fr:items-center fr:justify-center">
@@ -520,6 +512,8 @@ export type ConversationState =
    * old: the list is read again before anything is called gone.
    */
   | { kind: "checking" }
+  /** The named conversation isn't in the list held, and it didn't load again. */
+  | { kind: "failed" }
   /** The named conversation isn't in the member's list, read afresh. */
   | { kind: "gone" }
   /** Nothing is named: open this one and say so in the address. */
@@ -528,9 +522,16 @@ export type ConversationState =
   | { kind: "move"; channelId: string; view: ChatView }
   | { kind: "open"; channel: ChatChannel };
 
+/** A conversation is named by its id, or by its name as today's links may. */
+function channelNamed(all: readonly ChatChannel[], named: string) {
+  return (
+    all.find((entry) => entry.id === named) ??
+    all.find((entry) => entry.name === named)
+  );
+}
+
 /**
- * Which conversation a chat page shows, as today's chat decides it. A
- * conversation is named by its id, or by its name as today's links may.
+ * Which conversation a chat page shows, as today's chat decides it.
  * With none named, chat lands on the channel last open, then the chapter's
  * default; Messages lands only on the member's own last conversation,
  * since opening one they didn't pick would mark it read. Landing waits for
@@ -549,21 +550,23 @@ export function conversationState(input: {
   /** The member's last conversation of this kind, `undefined` while unknown. */
   last: string | null | undefined;
   /**
-   * The list was read again for this name. A link can name a conversation
-   * newer than the list held (a direct conversation someone just started, a
-   * channel the member was just added to), and a notification is exactly
-   * when that happens, so "not in the list" is only believed of a list
-   * read since the link arrived, as today's chat reads it again for every
-   * link's target.
+   * The list was read again for this name and lacks it still. A link can name
+   * a conversation newer than the list held (a direct conversation someone
+   * just started, a channel the member was just added to), and a notification
+   * is exactly when that happens.
    */
-  verified: boolean;
+  gone: boolean;
+  /** The list didn't load again, so nothing says the name is gone. */
+  failed: boolean;
 }): ConversationState {
   if (!input.loaded) return { kind: "waiting" };
   if (input.named) {
-    const channel =
-      input.all.find((entry) => entry.id === input.named) ??
-      input.all.find((entry) => entry.name === input.named);
-    if (!channel) return { kind: input.verified ? "gone" : "checking" };
+    const channel = channelNamed(input.all, input.named);
+    if (!channel) {
+      return {
+        kind: input.gone ? "gone" : input.failed ? "failed" : "checking",
+      };
+    }
     const kind: ChatView = isDirectChannel(channel) ? "direct" : "channels";
     return kind === input.view
       ? { kind: "open", channel }
@@ -611,8 +614,7 @@ function useNamedConversation(
   view: ChatView,
   candidates: readonly ChatChannel[],
   all: readonly ChatChannel[],
-  loaded: boolean,
-  refetch: () => Promise<unknown>,
+  query: ReturnType<typeof useChannels>,
   land = true,
 ): ConversationState & {
   /** The conversation being waited for, when one is known (#8037). */
@@ -629,8 +631,14 @@ function useNamedConversation(
   const last = viewerId
     ? readLastChannel(viewerId, chapterId, view)
     : undefined;
-  // The name the list was last read again for (`conversationState`).
-  const [verified, setVerified] = useState<string | null>(null);
+  // Its rows, not its last read: a list that failed to refresh is still held,
+  // and the conversation open from it stays.
+  const loaded = query.data !== undefined;
+  const gone = useGoneAfterRecheck(
+    named,
+    query,
+    (_rows, name) => channelNamed(all, name) !== undefined,
+  );
   const state = conversationState({
     view,
     named,
@@ -639,7 +647,8 @@ function useNamedConversation(
     candidates,
     all,
     last,
-    verified: named !== null && verified === named,
+    gone,
+    failed: query.isError,
   });
   const prefetchId =
     state.kind === "land" || state.kind === "move"
@@ -661,13 +670,6 @@ function useNamedConversation(
     }
     prefetchConversationMessages(queryClient, apiClient, prefetchId, viewerId);
   }, [chapterId, prefetchId, queryClient, apiClient, viewerId]);
-  const checking = state.kind === "checking";
-  useEffect(() => {
-    if (!checking || !named) return;
-    // Whatever the read answers, the list is as fresh as it gets.
-    const done = () => setVerified(named);
-    void refetch().then(done, done);
-  }, [checking, named, refetch]);
 
   const target = redirectTarget(state, view, {
     thread: params.get(CHAT_THREAD_PARAM),
@@ -693,6 +695,21 @@ function useNamedConversation(
   }, [id, viewerId, chapterId, view]);
 
   return { ...state, waitingFor: prefetchId };
+}
+
+/** The pane when the conversations didn't load, with a way to ask again. */
+function ListFailed({ query }: { query: ReturnType<typeof useChannels> }) {
+  return (
+    <Pane>
+      <PaneBody className="fr:justify-center">
+        <ErrorCard
+          error={query.error}
+          retrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      </PaneBody>
+    </Pane>
+  );
 }
 
 /**

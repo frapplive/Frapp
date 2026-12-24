@@ -9,6 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { CoalescingRunner, laterDate } from './coalescing-runner';
 import { ReportedCron } from './reported-cron.decorator';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { noteOnRow } from '../../infrastructure/observability/request-trips';
+import { runJob } from '../../infrastructure/observability/run-job';
 import type {
   AiRun,
   AiRunFailureReason,
@@ -77,7 +79,8 @@ const SHUTDOWN_WAIT_MS = 10_000;
  * With no AI on the server it does nothing at all, not even a query.
  *
  * Logs carry run ids, kinds and attempt numbers only, never a prompt, an
- * answer or member text.
+ * answer or member text. Each try leaves a `job` row of its own (`runJob`),
+ * whose code says why it ended without a result.
  */
 @Injectable()
 export class AiRunWorkerService implements OnApplicationShutdown {
@@ -224,8 +227,15 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       );
       if (!run) break;
       started += 1;
-      const work: Promise<void> = this.execute(run)
-        .catch((error: unknown) => {
+      // The request or tick that found it is often another chapter's.
+      const who = {
+        chapterId: run.chapter_id,
+        userId: run.acting_user_id ?? undefined,
+      };
+      // lake/answers/pulse.sql leaves these out by how the name starts.
+      const name = `ai-run-${run.kind.replace(/_/g, '-')}`;
+      const work: Promise<void> = runJob(name, who, () =>
+        this.execute(run).catch((error: unknown) => {
           // `execute` handles the handler's own errors; this is the
           // database failing under it. The lease runs out and the next
           // tick tries again.
@@ -235,11 +245,11 @@ export class AiRunWorkerService implements OnApplicationShutdown {
             message: `AI run ${run.id} could not record its outcome`,
             error,
           });
-        })
-        .finally(() => {
-          this.active.delete(work);
-          this.refill();
-        });
+        }),
+      ).finally(() => {
+        this.active.delete(work);
+        this.refill();
+      });
       this.active.add(work);
     }
     return started;
@@ -285,13 +295,14 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       this.logger.warn(
         `AI run ${run.id} has kind "${run.kind}", which no handler serves`,
       );
-      await this.runs.fail(run.id, token, 'unknown_kind', this.now());
+      await this.fail(run, token, 'unknown_kind', this.now());
       return;
     }
 
     if (!isAiEnabled()) {
       // Switched off between the claim and here: give it back for later,
       // without counting this claim as a try.
+      noteOnRow({ code: 'ai_unavailable' });
       await this.runs.release(
         run.id,
         token,
@@ -303,7 +314,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
     }
 
     if (!(await this.actingMemberMayRun(handler, run))) {
-      await this.runs.fail(run.id, token, 'not_permitted', this.now());
+      await this.fail(run, token, 'not_permitted', this.now());
       return;
     }
 
@@ -323,7 +334,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
         message: `AI run ${run.id} (${run.kind}) returned a result that is not ids and counts`,
         tags: { kind: run.kind },
       });
-      await this.runs.fail(run.id, token, 'invalid_result', this.now());
+      await this.fail(run, token, 'invalid_result', this.now());
       return;
     }
 
@@ -334,10 +345,22 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       this.now(),
     );
     if (!recorded) {
+      noteOnRow({ code: 'lease_lost' });
       this.logger.warn(
         `AI run ${run.id} finished but was cancelled or taken over first; its result is dropped`,
       );
     }
+  }
+
+  /** Ends the run for good, and says why on this try's row. */
+  private async fail(
+    run: AiRun,
+    token: string,
+    reason: AiRunFailureReason,
+    now: Date,
+  ): Promise<void> {
+    noteOnRow({ code: reason, lost: true });
+    await this.runs.fail(run.id, token, reason, now);
   }
 
   /**
@@ -477,6 +500,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
     error: unknown,
   ): Promise<AiRunFailureReason | null> {
     const now = this.now();
+    if (error instanceof TryStopped) noteOnRow({ code: error.stop });
     if (error instanceof TryStopped && error.stop === 'lease_lost') {
       this.logger.warn(
         `AI run ${run.id} was cancelled or taken over during try ${run.attempt_count}; stopping`,
@@ -504,6 +528,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       !ours && (timedOut || failure === null || failure.retryable);
 
     if (failure) {
+      noteOnRow({ code: failure.reason });
       this.logger.warn(
         `AI run ${run.id} (${run.kind}) try ${run.attempt_count} of ${run.max_attempts} ended: ${failure.reason}`,
       );
@@ -537,7 +562,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       : retryable || !failure
         ? 'attempts_exhausted'
         : failure.reason;
-    await this.runs.fail(run.id, token, reason, now);
+    await this.fail(run, token, reason, now);
     if (reason === 'attempts_exhausted') {
       // Every try failed and whoever asked got nothing: say so on its own,
       // keyed by kind, so a feature that starts failing opens an issue of

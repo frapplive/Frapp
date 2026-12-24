@@ -36,10 +36,6 @@ export const GOOGLE_CALENDAR_CONNECT_COPY = {
  * subscription): copying it, the apps it opens in, and making a new one.
  */
 export const CALENDAR_LINK_COPY = {
-  copied:
-    "Link copied. Paste it where your calendar app adds a calendar by URL.",
-  copyFailedTitle: "Copy failed",
-  copyFailedLine: "Try again, or add it to a calendar app instead.",
   resetTitle: "Reset your calendar link?",
   resetLine: "Your current link stops working.",
   resetConfirm: "Reset link",

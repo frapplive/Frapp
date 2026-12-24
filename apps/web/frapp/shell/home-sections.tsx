@@ -86,7 +86,7 @@ const DAY_UNDER_TICK_CLASS =
   "fr:group-hover:invisible fr:group-has-[[data-tick]:focus-visible]:invisible fr:pointer-coarse:invisible";
 /** The tick over that day: on hover, on focus, and always for a finger. */
 const TICK_CLASS =
-  "fr:absolute fr:right-1 fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-within:opacity-shown fr:pointer-coarse:opacity-shown";
+  "fr:absolute fr:right-1 fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-visible-within:opacity-shown fr:pointer-coarse:opacity-shown";
 
 /**
  * What the sidebar shows over the channels (#8304, #8301): a new chapter's

@@ -767,10 +767,6 @@ class ChatRealtimeManager {
         if (state) state.heldUnseen = false;
 
         if (this.newestReads.get(channelId) !== read) return;
-        if (read.startedWhileLive) {
-          this.newestReads.delete(channelId);
-          return;
-        }
         if (read.subscribedDuringRead) {
           this.newestReads.delete(channelId);
           if (!state || state.status !== "live") return;
@@ -790,14 +786,16 @@ class ChatRealtimeManager {
           }
           return;
         }
-        read.status = "completed";
+        // The thread was live as it began, so no join waits to hear of it.
+        if (read.startedWhileLive) this.newestReads.delete(channelId);
+        else read.status = "completed";
       },
       fail: () => {
         if (settled) return;
         settled = true;
         if (this.newestReads.get(channelId) !== read) return;
         this.newestReads.delete(channelId);
-        if (read.startedWhileLive || !read.subscribedDuringRead) return;
+        if (!read.subscribedDuringRead) return;
         const state = this.channels.get(channelId);
         if (state && state.status === "live") {
           void this.runBackfill(channelId, { held: false });
@@ -1732,10 +1730,9 @@ class ChatRealtimeManager {
   ): "skip" | "defer" | "backfill" {
     const read = this.newestReads.get(channelId);
     if (read) {
-      if (read.startedWhileLive) {
-        this.newestReads.delete(channelId);
-        return "skip";
-      }
+      // One started while an earlier subscription was live too: this join
+      // follows a leave (a tapped notification replacing the open thread,
+      // #8982), and what was sent in between reached no subscription.
       if (read.status === "in-flight") {
         read.subscribedDuringRead = true;
         read.subscribedInboxLive = this.inboxLive;

@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   notThisYear: vi.fn(async () => ({ ok: true, line: "Skipped" })),
   made: vi.fn(),
   pushed: [] as string[],
+  /** The chapter's own colour, `null` for one that picked none. */
+  accent: null as unknown,
   toasts: [] as { line: string }[],
   eventScreen: vi.fn(),
 }));
@@ -37,7 +39,7 @@ vi.mock("@repo/hooks", async () => {
     ...names,
     useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn() }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useChapterAccent: () => null,
+    useChapterAccent: () => state.accent,
     useCurrentChapter: () => ({ data: undefined }),
   };
 });
@@ -68,7 +70,9 @@ import {
   LastYearRowView,
 } from "@/frapp/calendar/last-year";
 import { FrappUi } from "@/frapp/ui/provider";
+import { accent } from "@/frapp/theme";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 const eventRow = {
   kind: "last-year" as const,
@@ -86,6 +90,7 @@ describe("This time last year on the phone (#7811)", () => {
     state.form = { status: "loading" };
     state.permissions = ["events:create", "members:view"];
     state.pushed = [];
+    state.accent = null;
     state.toasts = [];
     state.made.mockClear();
     state.eventScreen.mockClear();
@@ -116,6 +121,15 @@ describe("This time last year on the phone (#7811)", () => {
       node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
   };
+
+  it("marks its row in the chapter's own colour (#8648)", async () => {
+    const text = "#3366aa";
+    state.accent = { ...accent, text };
+    await draw(<LastYearRowView row={eventRow} />);
+    expect(
+      drawnSymbols(tree!.root).find(({ name }) => name === "history")?.color,
+    ).toBe(text);
+  });
 
   it("opens Add to calendar from a tap, and saves Already planned and Not this year from its menu", async () => {
     await draw(<LastYearRowView row={eventRow} />);

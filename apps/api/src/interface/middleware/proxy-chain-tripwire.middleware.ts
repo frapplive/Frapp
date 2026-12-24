@@ -1,7 +1,18 @@
 import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
-import { forwardedShape } from '../utils/http-request-log';
+
+/**
+ * How many entries the `X-Forwarded-For` chain holds; never the addresses.
+ * Read from the header rather than `req.ips`, which Express leaves empty until
+ * `trust proxy` is set, and not with `getHeaderValue`, which would undercount a
+ * chain split across several header lines.
+ */
+export function forwardedCount(request: Request): number {
+  const header = request.headers['x-forwarded-for'];
+  const chain = Array.isArray(header) ? header.join(',') : (header ?? '');
+  return chain.split(',').filter((entry) => entry.trim() !== '').length;
+}
 
 /**
  * Make a wrong `trust proxy` hop count loud (#2972).
@@ -12,7 +23,7 @@ import { forwardedShape } from '../utils/http-request-log';
  * picks the caller's own rate-limit bucket and `originHash`. Nothing about that
  * fails: every request still succeeds and resolves *an* address. Production
  * ran that way from its first deploy (a two-hop chain under a count measured
- * as three on staging) until the request log's `xffCount` was read.
+ * as three on staging) until somebody read the chain's length in a log.
  *
  * The chain the proxies append is a floor on what a deployed request carries:
  * a client can add entries, never remove the ones appended after it. So an
@@ -34,7 +45,7 @@ export function createProxyChainTripwire(trustedHops: number) {
     next: NextFunction,
   ): void {
     if (!reported) {
-      const { xffCount } = forwardedShape(request);
+      const xffCount = forwardedCount(request);
       if (xffCount > 0 && xffCount < trustedHops) {
         reported = true;
         const message = `trust proxy is ${trustedHops} hops, but a request arrived with a ${xffCount}-entry X-Forwarded-For chain. req.ip is client-controlled until the hop count is re-measured (#2972).`;

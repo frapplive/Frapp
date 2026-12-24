@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useRouter } from "expo-router";
 import type { ForwardTarget } from "@repo/chat-core/forward";
 import { stageForward } from "@repo/chat-core/staged-forward";
@@ -9,8 +9,7 @@ import {
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
 import { useWaitingForward } from "@repo/hooks/use-waiting-forward";
-import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
-import { useConnection } from "@/lib/connection/use-connection";
+import type { MentionPick } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { channelPath } from "../shell/places";
 import { errorToast, toast } from "../ui/toast";
@@ -37,6 +36,7 @@ export function useForward({
   channelId,
   focused,
   canWait,
+  putInBox,
   onLanded,
 }: {
   channelId: string;
@@ -44,13 +44,11 @@ export function useForward({
   focused: boolean;
   /** The conversation has a composer (`useWaitingForward`). */
   canWait: boolean;
+  /** Puts it in the box (`useComposerTarget`). */
+  putInBox: (target: ComposerTarget) => void;
   /** The forward is in the timeline: take the list to it. */
   onLanded: () => void;
 }): {
-  /** The message waiting above the composer, or `null`. */
-  target: ComposerTarget | null;
-  /** Its remove: nothing is forwarded or sent. */
-  cancel: () => void;
   /** A message's sheet picked where it goes (`useMessageActions`). */
   forwardTo: (waiting: ForwardTarget, destination: ForwardDestination) => void;
   /** The composer's Send while one waits. */
@@ -59,13 +57,9 @@ export function useForward({
     note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
-  /** Why Send waits (offline), or `null`. */
-  hold: string | null;
 } {
   const router = useRouter();
-  const { isOffline } = useConnection();
   const { nameFor } = useMemberDisplayNames();
-  const [target, setTarget] = useState<ComposerTarget | null>(null);
 
   // Taken each time this conversation comes to the front, or picked for here.
   const wait = useWaitingForward({
@@ -73,7 +67,7 @@ export function useForward({
     canWait,
     inFront: focused,
     nameFor,
-    setTarget,
+    setTarget: putInBox,
     errorToast,
   });
 
@@ -102,13 +96,7 @@ export function useForward({
     [forward, onLanded],
   );
 
-  return {
-    target,
-    cancel: useCallback(() => setTarget(null), []),
-    forwardTo,
-    send,
-    hold: isOffline && target ? COMPOSER_WORDS.forwardOffline : null,
-  };
+  return { forwardTo, send };
 }
 
 /**

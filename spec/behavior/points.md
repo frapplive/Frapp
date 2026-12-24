@@ -13,6 +13,7 @@ What someone changing points has to know and can't get from the code or the test
 ## Admin Adjustments
 - Only a member of the chapter can be adjusted. This is checked before the replay, the rate limit and the notification, because the guards check only the caller and the foreign keys accept any user.
 - Someone in another chapter, someone who left and an id that names nobody all get the same 404, so the answer says nothing about other chapters.
+- A fine always takes points away. The server makes a fine's amount negative whatever was sent, because older apps send what was typed.
 - Alumni stay adjustable, because a wrong grant to someone who just graduated must still be correctable.
 
 ## Anti-Fraud

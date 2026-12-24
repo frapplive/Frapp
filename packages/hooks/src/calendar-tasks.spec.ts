@@ -1,10 +1,7 @@
 import { keptCalendarTasks } from "./use-tasks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ALL_CALENDAR_LAYERS,
-  calendarKindOf,
   calendarTaskAccessibleLabel,
-  calendarTasksByDay,
   openTasksByMeeting,
   selectCalendarTasks,
   type CalendarAssignedTask,
@@ -36,12 +33,6 @@ function task(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
-
-/** Due at 9 this morning, so overdue on its own day. */
-const LATE_TODAY = {
-  status: "OVERDUE",
-  due_at: new Date(2026, 10, 12, 9).toISOString(),
-};
 
 describe("selectCalendarTasks", () => {
   // The server ends a day's task where its assignee is (#8008); this device's
@@ -157,57 +148,6 @@ describe("selectCalendarTasks", () => {
   });
 });
 
-describe("calendarTasksByDay", () => {
-  const items = selectCalendarTasks(
-    [
-      task({ id: "1", title: "Zeta", status: "COMPLETED" }),
-      task({ id: "2", title: "Alpha" }),
-      task({ id: "3", title: "Beta", ...LATE_TODAY }),
-      task({ id: "4", title: "Aaa", assignee_id: "m1", created_by: ME }),
-    ],
-    ME,
-  );
-
-  it("lists own before assigned, most urgent first", () => {
-    const day = calendarTasksByDay(items, ALL_CALENDAR_LAYERS).get(
-      "2026-11-12",
-    );
-    expect(day?.map((item) => item.title)).toEqual([
-      "Beta",
-      "Alpha",
-      "Zeta",
-      "Aaa",
-    ]);
-  });
-
-  it("hides a layer that is switched off", () => {
-    const day = calendarTasksByDay(items, new Set(["events", "assigned"])).get(
-      "2026-11-12",
-    );
-    expect(day?.map((item) => item.kind)).toEqual(["assigned"]);
-  });
-});
-
-describe("colour key kinds (#5560)", () => {
-  it("files own and assigned tasks as Tasks, and birthdays as Birthdays", () => {
-    const [mine, assigned] = selectCalendarTasks(
-      [task(), task({ assignee_id: "m1", created_by: ME })],
-      ME,
-    );
-    expect(calendarKindOf(mine!)).toBe("tasks");
-    expect(calendarKindOf(assigned!)).toBe("tasks");
-    expect(
-      calendarKindOf({
-        kind: "birthdays",
-        key: "b",
-        title: "Dana",
-        userId: "u",
-        day: "2026-11-12",
-      }),
-    ).toBe("birthdays");
-  });
-});
-
 describe("calendarTaskAccessibleLabel", () => {
   it("says whose task it is and where it stands", () => {
     const [mine, assigned] = selectCalendarTasks(
@@ -306,31 +246,6 @@ describe("tasks due at a time (#5116)", () => {
       ["9:30 AM", 2],
       ["5 PM", 1],
       [null, 1],
-    ]);
-  });
-
-  it("lists a day's timed tasks first by time, then the untimed ones, as Tasks does", () => {
-    const items = selectCalendarTasks(
-      [
-        task({ id: "1", title: "Late", due_at: at(12, 20) }),
-        task({ id: "2", title: "Anytime", status: "COMPLETED" }),
-        task({
-          id: "3",
-          title: "Early, assigned",
-          assignee_id: "m1",
-          created_by: ME,
-          due_at: at(12, 8),
-        }),
-      ],
-      ME,
-    );
-    const day = calendarTasksByDay(items, ALL_CALENDAR_LAYERS).get(
-      "2026-11-12",
-    );
-    expect(day?.map((item) => item.title)).toEqual([
-      "Early, assigned",
-      "Late",
-      "Anytime",
     ]);
   });
 

@@ -125,34 +125,6 @@ export function meetsContrast(
   return (options?.round ? roundRatio(ratio) : ratio) >= minimum;
 }
 
-/**
- * First candidate that clears `minimum` against `background`, or `null` when
- * none do.
- *
- * `null` rather than a built-in last resort, because there is no answer that is
- * right for every caller and the fallback is not always reachable-by-luck: a
- * mid-tone background (say `#767676`) fails against both ink and bone, so a
- * ladder anchored at the extremes can still run dry. Each caller names its own
- * last resort at the call site, where the consequence is visible.
- */
-export function pickAccessibleColor(
-  candidates: readonly string[],
-  background: Rgb,
-  options?: MeetsContrastOptions,
-): string | null {
-  for (const candidate of candidates) {
-    const normalized = normalizeHex(candidate);
-    if (!normalized) continue;
-
-    const rgb = parseHex(normalized);
-    if (rgb && meetsContrast(rgb, background, options)) {
-      return normalized;
-    }
-  }
-
-  return null;
-}
-
 // ── Layers ───────────────────────────────────────────────────────────────────
 
 /**

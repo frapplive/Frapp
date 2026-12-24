@@ -121,14 +121,14 @@ vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
     isFetching: false,
     refetch: state.refetch,
   }),
-  useClaimOpenTask: () => mutation(state.claim),
+  useClaimOpenTask: () => ({ mutateAsync: state.claim, isPending: false }),
   useAssignOpenTask: () => mutation(state.assign),
   useUpdateOpenTask: () => mutation(state.update),
   useDeleteOpenTask: () => mutation(state.remove),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useClaimOpenTask: () => mutation(state.claim),
+  useClaimOpenTask: () => ({ mutateAsync: state.claim, isPending: false }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => names[id] ?? null,
     avatarFor: () => null,
@@ -201,7 +201,9 @@ describe("reading it", () => {
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.backToTasks }),
     );
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=chapter");
+    expect(state.replace).toHaveBeenCalledWith(
+      "/events?view=tasks&whose=chapter",
+    );
   });
 
   it("closes to the page that opened it (#8669)", async () => {
@@ -227,9 +229,7 @@ describe("reading it", () => {
 
 describe("a member", () => {
   it("claims it and lands on the new task, with no manager's moves", async () => {
-    state.claim.mockImplementation((_id, options) =>
-      options.onSuccess({ id: "t-9" }),
-    );
+    state.claim.mockResolvedValue({ id: "t-9" });
     draw();
     expect(
       screen.queryByRole("button", { name: POSTING_PAGE_WORDS.edit }),
@@ -238,7 +238,7 @@ describe("a member", () => {
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.claim }),
     );
-    expect(state.claim).toHaveBeenCalledWith("open-1", expect.anything());
+    expect(state.claim).toHaveBeenCalledWith("open-1");
     expect(state.toast).toHaveBeenCalledWith(
       expect.objectContaining({ line: TASK_VIEW_WORDS.claimed }),
     );
@@ -249,9 +249,7 @@ describe("a member", () => {
   });
 
   it("says a claim someone else got to first", async () => {
-    state.claim.mockImplementation((_id, options) =>
-      options.onError({ status: 409 }),
-    );
+    state.claim.mockRejectedValue({ status: 409 });
     draw();
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.claim }),
@@ -343,7 +341,9 @@ describe("a manager", () => {
       within(dialog).getByRole("button", { name: POSTING_PAGE_WORDS.takeDown }),
     );
     expect(state.remove).toHaveBeenCalledWith("open-1", expect.anything());
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=chapter");
+    expect(state.replace).toHaveBeenCalledWith(
+      "/events?view=tasks&whose=chapter",
+    );
   });
 
   it("hands it over once, however many names are ticked before the answer", async () => {

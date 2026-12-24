@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPaddedStopwatch, formatTimer } from "./stopwatch";
-
-describe("formatPaddedStopwatch", () => {
-  it("zero-pads minutes below an hour", () => {
-    expect(formatPaddedStopwatch(4 * 60 + 12)).toBe("04:12");
-  });
-
-  it("renders hours without padding the hour segment", () => {
-    expect(formatPaddedStopwatch(1 * 3600 + 24 * 60 + 36)).toBe("1:24:36");
-  });
-});
+import { formatTimer } from "./stopwatch";
 
 describe("formatTimer", () => {
   it("renders the drawn over-an-hour reading", () => {

@@ -1,14 +1,12 @@
 export {
-  formatClock,
   formatTimeOfDay,
   formatTimeOfDayShort,
 } from "./locale";
-export { formatPaddedStopwatch, formatTimer } from "./stopwatch";
+export { formatTimer } from "./stopwatch";
 export { parseInstant } from "./instant";
 export { CLOSES_AT_CASES, closesAtHasPassed } from "./deadline";
 export {
   formatBareDateMedium,
-  formatBareDateShort,
   parseBareDateLocalMidnight,
   parseBareDateLocalNoon,
   parseInstantOrBareLocalNoon,
@@ -19,7 +17,6 @@ export {
   clampIsoDay,
   dayDelta,
   monthGrid,
-  startOfMonth,
 } from "./calendar-days";
 export { formatMinutesExact, formatMinutesRounded } from "./minutes";
 export { recapFigures, type RecapFigure } from "./recap-figures";
@@ -31,7 +28,6 @@ export {
   formatDayHeading,
   formatDayWords,
   formatPastDayHeading,
-  formatDayRange,
   formatDayTime,
   formatDayTimeRange,
   formatTimeRange,
@@ -43,7 +39,6 @@ export {
   formatDueOn,
   formatEventWindow,
   formatPoints,
-  formatPointsChip,
   formatRelativeDayTime,
   formatSentLabel,
   formatActedLabel,
@@ -68,15 +63,13 @@ export {
   type DateLean,
   dueEntryFields,
   dueEntryFromTask,
-  formatDateEntry,
-  parseDateEntry,
   parseDateEntryWithTime,
   parseTimeEntry,
   addMinutesToTime,
   TIME_OF_DAY,
   timeSpanMinutes,
 } from "./date-entry";
-export { eventDayKeys, eventsByDay } from "./event-days";
+export { eventsByDay } from "./event-days";
 export {
   datedDaysThisYear,
   lastYearBareDay,
