@@ -3796,6 +3796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/interval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Pay monthly or yearly, before the first charge */
+        patch: operations["BillingController_setInterval_v1"];
+        trace?: never;
+    };
     "/v1/webhooks/stripe": {
         parameters: {
             query?: never;
@@ -14134,6 +14151,25 @@ export interface components {
              * @description The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.
              */
             active_through: string | null;
+            /**
+             * @description How often the chapter pays, or will. Null until it has a subscription.
+             * @enum {string|null}
+             */
+            billing_interval: "month" | "year" | null;
+            /** @description Whether Stripe has a card to charge. */
+            card_on_file: boolean;
+            /** @description Whether the chapter is still on the days it started with, or paused at their end with no card. */
+            first_charge_pending: boolean;
+            /**
+             * Format: date
+             * @description The day of the next charge (US Eastern). Null with no plan, or one that was canceled.
+             */
+            next_charge_on: string | null;
+            /**
+             * Format: date
+             * @description The last day of a plan that was canceled (US Eastern). Null while it renews.
+             */
+            ends_on: string | null;
         };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */
@@ -14142,10 +14178,30 @@ export interface components {
             success_url: string;
             /** @description URL to redirect on canceled payment */
             cancel_url: string;
+            /**
+             * @description Pay monthly or for the year.
+             * @default month
+             * @enum {string}
+             */
+            interval: "month" | "year";
         };
         CreatePortalDto: {
             /** @description URL to redirect when leaving the portal */
             return_url: string;
+            /**
+             * @description Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.
+             * @enum {string}
+             */
+            flow?: "update_card" | "go_yearly" | "cancel";
+            /** @description Where Stripe sends receipts, kept only if it has no address. */
+            customer_email?: string;
+        };
+        SetBillingIntervalDto: {
+            /**
+             * @description Pay monthly or for the year.
+             * @enum {string}
+             */
+            interval: "month" | "year";
         };
         TransitionInvoiceStatusDto: {
             /**
@@ -29276,6 +29332,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_setInterval_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBillingIntervalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
             };
             /** @description Error */
             default: {

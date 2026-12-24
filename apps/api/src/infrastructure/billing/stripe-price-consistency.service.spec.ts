@@ -9,18 +9,29 @@ jest.mock('stripe');
 const StripeCtor = Stripe as unknown as jest.Mock;
 
 const REAL_SECRET = 'sk_test_consistency_gate_ok';
-const PRICE_ID = 'price_1U93Pm3Dzz3XLCb6okJnzjat';
+const MONTHLY = {
+  lookup_key: 'frapp_pro_monthly',
+  unit_amount: 39_00,
+  currency: 'usd',
+  recurring: { interval: 'month', interval_count: 1 },
+};
+const YEARLY = {
+  lookup_key: 'frapp_pro_yearly',
+  unit_amount: 390_00,
+  currency: 'usd',
+  recurring: { interval: 'year', interval_count: 1 },
+};
 
 describe('StripePriceConsistencyService', () => {
-  const retrieve = jest.fn();
+  const list = jest.fn();
   let warn: jest.SpyInstance;
   let errorLog: jest.SpyInstance;
 
   beforeEach(() => {
-    retrieve.mockReset();
+    list.mockReset();
     StripeCtor.mockReset();
     StripeCtor.mockImplementation(() => ({
-      prices: { retrieve },
+      prices: { list },
     }));
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     errorLog = jest
@@ -32,34 +43,26 @@ describe('StripePriceConsistencyService', () => {
     jest.restoreAllMocks();
   });
 
-  function serviceWith(env: {
-    secret?: string;
-    priceId?: string;
-  }): StripePriceConsistencyService {
+  function serviceWith(secret: string): StripePriceConsistencyService {
     const config = {
-      get: jest.fn((key: string) => {
-        if (key === 'STRIPE_SECRET_KEY') return env.secret;
-        if (key === 'STRIPE_PRICE_ID') return env.priceId;
-        return undefined;
-      }),
+      get: jest.fn((key: string) =>
+        key === 'STRIPE_SECRET_KEY' ? secret : undefined,
+      ),
     } as unknown as ConfigService;
     return new StripePriceConsistencyService(config);
   }
 
-  it('does not construct Stripe or retrieve when the secret is a placeholder', async () => {
-    const service = serviceWith({
-      secret: 'sk_test_ci_not_real',
-      priceId: 'price_ci_not_real',
-    });
+  it('does not call Stripe when the secret is a placeholder', async () => {
+    const service = serviceWith('sk_test_ci_not_real');
 
     await expect(service.onModuleInit()).resolves.toBeUndefined();
     expect(StripeCtor).not.toHaveBeenCalled();
-    expect(retrieve).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
   });
 
-  it('passes when the configured Price is active on this account', async () => {
-    retrieve.mockResolvedValue({ id: PRICE_ID, active: true });
-    const service = serviceWith({ secret: REAL_SECRET, priceId: PRICE_ID });
+  it('passes when the account sells both Prices as the app does', async () => {
+    list.mockResolvedValue({ data: [YEARLY, MONTHLY] });
+    const service = serviceWith(REAL_SECRET);
 
     await expect(service.assertConfiguredPrice()).resolves.toBeUndefined();
     expect(StripeCtor).toHaveBeenCalledWith(
@@ -69,17 +72,20 @@ describe('StripePriceConsistencyService', () => {
         maxNetworkRetries: 0,
       }),
     );
-    expect(retrieve).toHaveBeenCalledWith(PRICE_ID);
+    expect(list).toHaveBeenCalledWith({
+      lookup_keys: ['frapp_pro_monthly', 'frapp_pro_yearly'],
+      active: true,
+    });
   });
 
-  it('refuses boot when the Price is missing on the secret key account', async () => {
-    retrieve.mockRejectedValue({
+  it("refuses boot, keeping Stripe's reason, when Stripe rejects the read", async () => {
+    list.mockRejectedValue({
       code: 'resource_missing',
       type: 'invalid_request_error',
       message: 'No such price',
       param: 'id',
     });
-    const service = serviceWith({ secret: REAL_SECRET, priceId: PRICE_ID });
+    const service = serviceWith(REAL_SECRET);
 
     const thrown = await service
       .onModuleInit()
@@ -97,18 +103,25 @@ describe('StripePriceConsistencyService', () => {
       'resource_missing',
     );
     // With the body reduced to that category, this log line is where the
-    // Price id and Stripe's own reason survive, next to the request id.
+    // lookup keys and Stripe's own reason survive, next to the request id.
     expect(errorLog).toHaveBeenCalledWith(
-      expect.stringContaining(`STRIPE_PRICE_ID=${PRICE_ID}`),
+      expect.stringContaining('frapp_pro_monthly, frapp_pro_yearly'),
     );
     expect(errorLog).toHaveBeenCalledWith(
       expect.stringContaining('resource_missing: No such price'),
     );
   });
 
-  it('refuses boot when the configured Price is inactive', async () => {
-    retrieve.mockResolvedValue({ id: PRICE_ID, active: false });
-    const service = serviceWith({ secret: REAL_SECRET, priceId: PRICE_ID });
+  it.each([
+    ['is missing or inactive', [MONTHLY], 'price_missing'],
+    [
+      'costs something else than the app says',
+      [MONTHLY, { ...YEARLY, unit_amount: 400_00 }],
+      'price_differs',
+    ],
+  ])('refuses boot when a Price %s', async (_label, data, code) => {
+    list.mockResolvedValue({ data });
+    const service = serviceWith(REAL_SECRET);
 
     const thrown = await service
       .assertConfiguredPrice()
@@ -116,22 +129,20 @@ describe('StripePriceConsistencyService', () => {
 
     expect(thrown).toBeInstanceOf(StripePriceAccountMismatchError);
     // No Stripe error to carry, so the variant is named by `code` instead.
-    expect(thrown).toMatchObject({ code: 'price_inactive' });
+    expect(thrown).toMatchObject({ code });
     expect((thrown as Error).cause).toBeUndefined();
     expect(errorLog).toHaveBeenCalledWith(
-      expect.stringContaining(
-        `configured Price is inactive; STRIPE_PRICE_ID=${PRICE_ID}`,
-      ),
+      expect.stringContaining('lookup key frapp_pro_yearly'),
     );
   });
 
   it('does not refuse boot on a transient Stripe error', async () => {
-    retrieve.mockRejectedValue({
+    list.mockRejectedValue({
       type: 'api_error',
       name: 'StripeConnectionError',
       message: 'stripe is unreachable',
     });
-    const service = serviceWith({ secret: REAL_SECRET, priceId: PRICE_ID });
+    const service = serviceWith(REAL_SECRET);
 
     await expect(service.assertConfiguredPrice()).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
