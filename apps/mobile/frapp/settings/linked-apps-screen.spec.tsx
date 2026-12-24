@@ -20,8 +20,19 @@ const state = vi.hoisted(() => ({
   unlinkDiscord: vi.fn(),
   reset: vi.fn(),
   toast: vi.fn(),
+  readLink: vi.fn(),
+  write: vi.fn(),
 }));
 
+vi.mock("@/frapp/ui/copy", async () => {
+  const { useCopyState } = await import("@repo/hooks/use-copy-state");
+  return {
+    useCopying: () =>
+      useCopyState(async (value, target) => {
+        await state.write(await value(), target);
+      }, 2000),
+  };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -48,7 +59,7 @@ vi.mock("@repo/hooks", async () => {
     useCalendarFeedLink: () => ({
       data: undefined,
       isFetching: false,
-      refetch: vi.fn(),
+      refetch: state.readLink,
     }),
     useResetCalendarFeedLink: () => ({
       mutateAsync: state.reset,
@@ -101,6 +112,7 @@ vi.mock("@/frapp/ui/toast", async () => {
 });
 
 import { LinkedAppsScreen } from "@/frapp/settings/linked-apps-screen";
+import { CALENDAR_LINK_COPY } from "@repo/hooks/settings-user-pages";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -230,6 +242,31 @@ describe("the phone's Linked apps", () => {
     // Unlink is the row's own button: no one-item sheet (#7900).
     await press("Unlink Discord");
     expect(state.unlinkDiscord).toHaveBeenCalled();
+  });
+
+  it("says on Copy link itself that it copied, or couldn't (#8600)", async () => {
+    state.readLink.mockResolvedValue({ data: { url: "https://x.test/c.ics" } });
+    await draw();
+    state.write.mockRejectedValueOnce(new Error("refused"));
+    await press("Copy link");
+    expect(state.write).toHaveBeenCalledWith(
+      "https://x.test/c.ics",
+      "Copy calendar link",
+    );
+    await press("Couldn't copy");
+    expect(names()).toContain("Copied");
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("says a calendar link that won't load, and copies nothing (#8600)", async () => {
+    state.readLink.mockResolvedValue({ data: undefined });
+    await draw();
+    await press("Copy link");
+    expect(state.write).not.toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: CALENDAR_LINK_COPY.loadFailed }),
+    );
+    expect(names()).toContain("Copy link");
   });
 
   it("asks before making a new calendar link", async () => {

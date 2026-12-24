@@ -56,6 +56,7 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 const copyText = vi.hoisted(() => vi.fn());
+const copied = vi.hoisted(() => vi.fn());
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
 const pointWords = vi.hoisted(() => ({
@@ -80,7 +81,16 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
-vi.mock("../ui/copy", () => ({ copyText }));
+vi.mock("../ui/copy", async () => {
+  const { useCopyState } = await import("@repo/hooks/use-copy-state");
+  return {
+    copyText,
+    useCopying: () =>
+      useCopyState(async (value, target) => {
+        copied(await value(), target);
+      }, 2000),
+  };
+});
 vi.mock("@repo/hooks/use-ask-feedback", () => ({
   useAskThumbs: () => ({
     state: { rating: state.rating, reason: state.reason },
@@ -608,11 +618,11 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     ];
     render(pane());
     await userEvent.click(screen.getByRole("button", { name: "Copy answer" }));
-    expect(copyText).toHaveBeenCalledWith(
-      "Formal is April 11.",
-      "Copied",
-      "Copy answer",
-    );
+    expect(copied).toHaveBeenCalledWith("Formal is April 11.", "Copy answer");
+    // The button itself says it took (#8600).
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
   });
 
   it("says so when a backwork file it found won't download", async () => {

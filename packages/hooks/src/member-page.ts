@@ -52,7 +52,7 @@ import { useBlockedUserIds } from "./use-chat-safety";
 import type { Directory } from "./use-directory";
 import { useNowDate } from "./use-now";
 import { ledgerAccess, POINTS_LEDGER_WORDS } from "./points-tools";
-import { pointsRecord } from "./profile-records";
+import { pointsRecord, PROFILE_RECORDS_WORDS } from "./profile-records";
 import { usePointWords } from "./use-point-words";
 import { useMemberPoints } from "./use-points";
 import {
@@ -763,6 +763,19 @@ export function memberHistoryAsked(
     member.is_alumni !== true &&
     member.user_id !== dir.viewerId
   );
+}
+
+/**
+ * The card's Points row: their total and place, or, for an officer who reads
+ * the ledger, the way into their history while the leaderboard hasn't
+ * answered or failed (#8216). `null` hides the row.
+ */
+export function memberCardPoints(
+  read: { total: string; place: string | null } | null,
+  opensHistory: boolean,
+): { total: string; place: string | null } | null {
+  if (read || !opensHistory) return read;
+  return { total: PROFILE_RECORDS_WORDS.history, place: null };
 }
 
 /** A fact's Copy (an email or a number only), or `null` for none. */

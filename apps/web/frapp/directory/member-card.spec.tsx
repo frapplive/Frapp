@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,6 +30,8 @@ const state = vi.hoisted(() => ({
   unblock: vi.fn(),
   toast: vi.fn(),
   permissions: [] as string[],
+  /** The leaderboard read failed. */
+  standingsFailed: false,
   memberPoints: undefined as unknown,
   adjust: vi.fn(),
   setRoles: vi.fn(),
@@ -181,7 +183,7 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
     tiedOf: () => 1,
     figure: (total: number) => `${total}`,
     isLoading: false,
-    isError: false,
+    isError: state.standingsFailed,
     refetch: vi.fn(),
   }),
 }));
@@ -274,6 +276,7 @@ function open(overrides: Record<string, unknown> = {}, props = {}) {
 }
 
 beforeEach(() => {
+  state.standingsFailed = false;
   vi.clearAllMocks();
   state.member = { ...COLE };
   state.memberError = false;
@@ -1050,6 +1053,33 @@ describe("MemberCard", () => {
       expect(
         screen.getByRole("button", { name: "Message" }),
       ).toBeInTheDocument();
+    });
+
+    it("opens the history when the leaderboard can't be read (#8216)", async () => {
+      state.standingsFailed = true;
+      state.memberPoints = LEDGER;
+      const { unmount } = open();
+      expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+      unmount();
+      state.permissions = ["points:view_all"];
+      open();
+      await userEvent.click(screen.getByRole("button", { name: "History" }));
+      expect(
+        screen.getByText("Ran the philanthropy table"),
+      ).toBeInTheDocument();
+    });
+
+    it("hands Escape its way back only while the history shows (#8216)", async () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      const stepBack: { current: (() => void) | null } = { current: null };
+      open({}, { stepBack });
+      expect(stepBack.current).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: /^212/ }));
+      act(() => stepBack.current?.());
+      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+      expect(screen.getByRole("button", { name: /^212/ })).toHaveFocus();
+      expect(stepBack.current).toBeNull();
     });
 
     it("shows a member no one's ledger, only the place every member sees", () => {

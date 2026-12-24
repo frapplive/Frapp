@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   DIRECTORY_WORDS as WORDS,
@@ -10,6 +16,7 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  memberCardPoints,
   memberContactCopy,
   memberFactCopy,
   memberHistoryAsked,
@@ -77,6 +84,9 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { MoreMenu } from "../ui/menu";
 import { CONTROL_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 
+/** The way back from a step inside the card, for whoever holds its Escape. */
+export type MemberCardStepBack = RefObject<(() => void) | null>;
+
 /**
  * A member's card: the one place another member is read on web (Paul,
  * 2026-12-17: "lets lean those out ... getting rid of the full profile
@@ -111,12 +121,15 @@ export function MemberCard({
   dir,
   gone,
   onClose,
+  stepBack,
 }: {
   userId: string;
   dir: Directory;
   /** The list was read again and still doesn't hold them. */
   gone: boolean;
   onClose: () => void;
+  /** Filled while the card shows a step inside it: what Escape does there. */
+  stepBack?: MemberCardStepBack;
 }) {
   const router = useRouter();
   const modules = useChapterModules();
@@ -223,6 +236,7 @@ export function MemberCard({
           givable.length > 0 && profile ? () => setAsking("role") : undefined
         }
         more={page.entries}
+        stepBack={stepBack}
         onClose={onClose}
       />
       {profile ? (
@@ -322,6 +336,7 @@ function MemberBody({
   messaging,
   onAddRole,
   more,
+  stepBack,
   onClose,
 }: {
   member: MemberPageMember;
@@ -334,6 +349,7 @@ function MemberBody({
   onAddRole?: () => void;
   /** Their "..." on the band. */
   more: readonly MenuEntry[];
+  stepBack?: MemberCardStepBack;
   onClose: () => void;
 }) {
   const words = usePointWords();
@@ -367,6 +383,16 @@ function MemberBody({
         ?.focus();
     }
   }, [showsHistory]);
+  // Escape in the history steps back to the card, as Back does (#8216).
+  const inHistory = showsHistory && history.shown;
+  useEffect(() => {
+    if (!stepBack || !inHistory) return;
+    stepBack.current = () => swapTo(false);
+    return () => {
+      stepBack.current = null;
+    };
+  }, [stepBack, inHistory]);
+  const points = memberCardPoints(body.points, history.shown);
   const custom = presence.lineOf(userId);
   const { state: messageState, pending: messagePending, message } = messaging;
 
@@ -379,7 +405,7 @@ function MemberBody({
     />
   );
 
-  if (showsHistory && history.shown) {
+  if (inHistory) {
     return (
       <>
         {band}
@@ -499,7 +525,7 @@ function MemberBody({
           </Section>
         ) : null}
 
-        {body.facts.length + body.details.length > 0 || body.points ? (
+        {body.facts.length + body.details.length > 0 || points ? (
           <div role="list" aria-label={name} className="fr:flex fr:flex-col">
             {body.facts.map((fact) => (
               <FactRow
@@ -525,13 +551,13 @@ function MemberBody({
                 value={detail.value}
               />
             ))}
-            {body.points ? (
+            {points ? (
               <FactRow
                 label={WORDS.points(words)}
                 value={
                   <PointsTotal
-                    total={body.points.total}
-                    place={body.points.place}
+                    total={points.total}
+                    place={points.place}
                     onOpen={history.shown ? () => swapTo(true) : undefined}
                   />
                 }
