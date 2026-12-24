@@ -1028,6 +1028,12 @@ describe("slash commands in a channel's own box (#7873)", () => {
     const list = screen.getByRole("listbox", { name: SLASH_WORDS.list });
     expect(within(list).getAllByRole("option")[0]).toHaveTextContent("/event");
     expect(within(list).queryByText("/dues")).not.toBeInTheDocument();
+    // The cursor stays in the field, which says where the list is.
+    expect(box).toHaveAttribute("aria-controls", list.id);
+    expect(box).toHaveAttribute(
+      "aria-activedescendant",
+      within(list).getAllByRole("option")[0]!.id,
+    );
     await user.keyboard("{ArrowDown}{Enter}");
     expect(box).toHaveValue("/task ");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
