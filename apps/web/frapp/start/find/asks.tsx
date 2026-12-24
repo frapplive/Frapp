@@ -191,7 +191,8 @@ export function WordsField({
       <Button
         type="submit"
         variant="main"
-        className="fr:w-full"
+        // As far from its field as a button under a line for what was refused.
+        className="fr:mt-1.5 fr:w-full"
         pending={here && pending}
         unmet={here ? unmet : null}
       >

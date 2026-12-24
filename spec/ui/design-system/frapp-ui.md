@@ -582,7 +582,7 @@ It is never also written on the page. These stay where they are:
 
 ## Before the app
 
-Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8736; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
+Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8984; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
 
 ### The house
 

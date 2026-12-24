@@ -12,6 +12,7 @@ import {
   useLegalAcceptance,
   useListChapters,
   useMyPermissions,
+  useOpensOnlyChapter,
   type AppGateVerdict,
 } from "@repo/hooks";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useKeptCopy } from "@/lib/launch/kept-shell-provider";
+import { useSelectChapter } from "@/lib/select-chapter";
 import {
   CHAPTER_ONLY_PATHS,
   COUNCIL_ONLY_PATHS,
@@ -115,10 +117,15 @@ export function AppGate({ children }: { children: ReactNode }) {
       COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)));
 
   const memberships = membershipsRead(chapters);
+  const openingOnlyChapter = useOpensOnlyChapter({
+    memberships: memberships.data,
+    chosen: !!chapterId || isChapterResolving,
+    select: useSelectChapter(),
+  });
   const verdict = resolveAppGate({
     memberships,
     activeChapterId: chapterId,
-    chapterSettling: isChapterResolving,
+    chapterSettling: isChapterResolving || openingOnlyChapter,
     legal: { data: legal.data, failed: legal.isError },
     permissions: {
       data: Array.isArray(permissions.data?.permissions)

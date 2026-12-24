@@ -1279,6 +1279,8 @@ export const layer = {
   scrim: 50,
   dialog: 60,
   toast: 70,
+  /** The house you just walked through, over the app while that opens. */
+  house: 80,
 } as const;
 
 export type LayerToken = keyof typeof layer;
@@ -1412,6 +1414,17 @@ export const timing = {
   stepTakesTaps: 350,
   /** Signed in: the longest the door waits to hear whether there is an app to open. */
   chapterKnown: 2000,
+  /**
+   * The web: the longest someone just hung on the wall waits for what came of
+   * it to be told. It is how long their frame and the bunting take to settle.
+   */
+  joinTold: 1000,
+  /**
+   * The web: how long the app has to have had nothing loading before the house
+   * over it lifts, and the longest it stays, however long the app takes.
+   */
+  houseLifts: 120,
+  houseStays: 4000,
   /**
    * The web: the longest a room waits for the street to be drawn, when Apple or
    * Google has just sent someone back to be walked in from there.

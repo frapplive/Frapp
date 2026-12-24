@@ -98,10 +98,11 @@ export function CodeBoxes({
   }));
 
   const edge = (at: number) => {
-    if (invalid) return color.badEdge;
+    // After a wrong code too: it is where the next one is typed.
     if (focused && !checking && at === next) {
       return onHouse ? color.text : accent.text;
     }
+    if (invalid) return color.badEdge;
     if (!onHouse) return color.clear;
     return checking || at < value.length ? color.houseGold : color.controlEdge;
   };

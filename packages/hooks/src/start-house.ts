@@ -17,7 +17,7 @@ import {
   type HouseYou,
 } from "@repo/house-scene/view";
 import {
-  chapterInitials,
+  flagLetters,
   SCHOOL_CODE_LENGTH,
   type CouncilType,
 } from "@repo/validation";
@@ -201,7 +201,7 @@ export function chapterOnTheStreet(
   return {
     ...FRAPP_HOUSE,
     accent,
-    letters: letters || (name ? chapterInitials(name) : null),
+    letters: letters || (name ? flagLetters(name) : null),
   };
 }
 

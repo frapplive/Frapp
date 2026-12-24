@@ -18,7 +18,9 @@ import {
 } from "@repo/hooks/house-behind";
 import { HouseLink } from "@repo/house-scene/link";
 import type { HouseEvent, HouseFrame, HouseView } from "@repo/house-scene/view";
+import { motion, timing } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
+import { contentIsLoading } from "../ui/content-ready";
 import { usePrefersReducedMotion } from "../ui/reduced-motion";
 import { Wash } from "../ui/wash";
 import { reportHouseFailure, reportHousePace } from "./house-report";
@@ -30,21 +32,25 @@ const HouseContext = createContext<HouseBehind | null>(null);
  * `frapp/house/house.tsx`: one drawing for all of them, so going from one to
  * the next is a walk and not a new picture.
  *
- * Mounted by the pages' layout, above the gate, so it outlives a page. The
- * drawing is loaded when the first page asks for the house (`useHouse`), and
- * a page that doesn't has none of it.
+ * Mounted by the new tree's layout, above every gate and shell, so it outlives
+ * a page. The drawing is loaded when the first page asks for the house
+ * (`useHouse`), and a page that doesn't has none of it.
+ *
+ * **Into the app.** Once no page stands on it, it goes over whatever comes
+ * next until that has something to show, and then fades off it: someone who
+ * has just come through the door never sees the app being put together.
  */
 export function HouseProvider({ children }: { children: ReactNode }) {
   const [asked, setAsked] = useState(false);
   const [inFront, setInFront] = useState(0);
   const [stage, setStage] = useState<HouseStage>("opening");
   const [standing, setStanding] = useState<string | null>(null);
+  const [lifting, setLifting] = useState(false);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [link] = useState(() => new HouseLink());
 
   const reduced = usePrefersReducedMotion();
   useEffect(() => link.move(reduced), [link, reduced]);
-  useEffect(() => link.pause(inFront === 0), [link, inFront]);
 
   const enter = useCallback(() => {
     setAsked(true);
@@ -101,7 +107,35 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     };
   }, [asked, link]);
 
-  const shown = stage === "up" && inFront > 0;
+  const left = asked && inFront === 0;
+  useEffect(() => {
+    if (!left) return;
+    const drop = () => {
+      setAsked(false);
+      setStage("opening");
+      setStanding(null);
+      setLifting(false);
+    };
+    // Nobody has seen it yet, or it can't be drawn: it hides nothing.
+    if (stage !== "up") {
+      const now = setTimeout(drop);
+      return () => clearTimeout(now);
+    }
+    const longest = Date.now() + timing.houseStays;
+    let gone: ReturnType<typeof setTimeout> | undefined;
+    const look = setInterval(() => {
+      if (contentIsLoading() && Date.now() < longest) return;
+      clearInterval(look);
+      setLifting(true);
+      gone = setTimeout(drop, motion.context.duration);
+    }, timing.houseLifts);
+    return () => {
+      clearInterval(look);
+      clearTimeout(gone);
+      setLifting(false);
+    };
+  }, [left, stage]);
+
   const house = useMemo(
     () => ({ link, stage, standing, enter }),
     [link, stage, standing, enter],
@@ -122,8 +156,13 @@ export function HouseProvider({ children }: { children: ReactNode }) {
           ref={canvas}
           aria-hidden="true"
           className={cn(
-            "fr:pointer-events-none fr:fixed fr:inset-0 fr:size-full fr:font-sans fr:transition-opacity fr:duration-context fr:motion-reduce:transition-none",
-            shown ? "fr:opacity-shown" : "fr:opacity-hidden",
+            "fr:fixed fr:inset-0 fr:size-full fr:font-sans fr:transition-opacity fr:duration-context fr:motion-reduce:transition-none",
+            stage === "up" && !lifting
+              ? "fr:opacity-shown"
+              : "fr:opacity-hidden",
+            left ? "fr:z-house" : null,
+            // While it is over the app, a press on it presses nothing.
+            left && !lifting ? null : "fr:pointer-events-none",
           )}
         />
       ) : null}
@@ -133,7 +172,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
 }
 
 /** The house behind this page (`useScreenOnHouse`), while it is open. */
-export function useHouse(view: HouseView, free: HouseFrame | null) {
+export function useHouse(view: HouseView | null, free: HouseFrame | null) {
   return useScreenOnHouse(useContext(HouseContext), true, view, free);
 }
 

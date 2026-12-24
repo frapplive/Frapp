@@ -1,6 +1,12 @@
 "use client";
 
-import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { pingOf, yourFrame } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
 import type { HouseLook, HouseView, HouseYou } from "@repo/house-scene/view";
@@ -19,6 +25,7 @@ import type { BrowserBack } from "./browser-back";
 import type { HeldPhoto } from "./held-photo";
 import { StepForm } from "./sign-in-steps";
 import { Aside, Stage } from "./stage";
+import { useSeen } from "./use-seen";
 import { Later, Refused, Says, TermsLine } from "./words";
 
 /**
@@ -73,9 +80,19 @@ export function NameStep({
   /** What the button may have to ask first (`Stage`). */
   layers?: ReactNode;
 }) {
+  const first = useRef<HTMLInputElement>(null);
   const last = useRef<HTMLInputElement>(null);
   const why = useId();
-  const { asks, name, ready, keepOld } = named;
+  const { asks, name, ready, keepOld, known } = named;
+  // A phone's keyboard would cover the room as they come into it.
+  const { beside } = useSeen();
+  // The box takes nothing until the name is known, which can be after the
+  // step came up.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (known && beside && (at === document.body || at?.tagName === "MAIN"))
+      first.current?.focus({ preventScroll: true });
+  }, [known, beside]);
   useFailureToast(named.failure, {
     track: "name-step: failed",
     retry: named.readAgain ?? onAction,
@@ -85,7 +102,7 @@ export function NameStep({
   );
   const title = asks || !named.shown ? START_WORDS.nameTitle : named.shown;
   const hasPhoto = photo?.picked || named.photo !== null;
-  const held = !named.known || doing;
+  const held = !known || doing;
 
   return (
     <Stage
@@ -111,7 +128,9 @@ export function NameStep({
                 wrong={named.lineFor("first") && why}
               >
                 <TextField
+                  ref={first}
                   name="given-name"
+                  autoFocus={beside}
                   value={name.first}
                   disabled={held}
                   maxLength={DISPLAY_NAME_MAX_LENGTH}

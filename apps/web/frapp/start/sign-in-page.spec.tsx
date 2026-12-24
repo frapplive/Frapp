@@ -19,8 +19,8 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   clearShellCache: vi.fn(),
   replace: vi.fn(),
-  assign: vi.fn(),
-  replacePage: vi.fn(),
+  refresh: vi.fn(),
+  loadPage: vi.fn(),
   user: null as { id: string } | null,
   GET: vi.fn(),
   view: null as HouseView | null,
@@ -30,7 +30,7 @@ vi.mock("next/navigation", () => ({
   // The Window's Toaster reads it.
   usePathname: () => null,
   useSearchParams: () => state.params,
-  useRouter: () => ({ replace: state.replace }),
+  useRouter: () => ({ replace: state.replace, refresh: state.refresh }),
 }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
@@ -104,8 +104,8 @@ beforeEach(() => {
   vi.stubGlobal("location", {
     ...window.location,
     origin: "https://app.frapp.test",
-    assign: state.assign,
-    replace: state.replacePage,
+    assign: state.loadPage,
+    replace: state.loadPage,
   });
   state.user = null;
 });
@@ -207,7 +207,7 @@ describe("the web's sign-in", () => {
       expect(field(START_WORDS.codeLabel)).toHaveAccessibleDescription(
         EMAIL_CODE_COPY.wrongCode,
       );
-      expect(state.assign).not.toHaveBeenCalled();
+      expect(state.replace).not.toHaveBeenCalled();
     });
 
     it("puts you back in the boxes after another is sent", async () => {
@@ -251,7 +251,7 @@ describe("the web's sign-in", () => {
       email: EMAIL,
       password: "a long password",
     });
-    await waitFor(() => expect(state.assign).toHaveBeenCalled());
+    await waitFor(() => expect(state.replace).toHaveBeenCalled());
   });
 
   describe("signed in", () => {
@@ -259,12 +259,15 @@ describe("the web's sign-in", () => {
       await toTheCode({ redirectTo: "/check-in?event=e1" });
       await enterCode();
       await waitFor(() =>
-        expect(state.assign).toHaveBeenCalledExactlyOnceWith(
+        expect(state.replace).toHaveBeenCalledExactlyOnceWith(
           "/check-in?event=e1",
         ),
       );
       expect(state.view).toMatchObject({ place: "through" });
-      expect(state.replace).not.toHaveBeenCalled();
+      // The house stays over the app while it opens, so the page is never loaded
+      // again, and nothing from before signing in is kept either.
+      expect(state.refresh).toHaveBeenCalledOnce();
+      expect(state.loadPage).not.toHaveBeenCalled();
     });
 
     it("walks an account with no chapter into the room", async () => {
@@ -272,7 +275,18 @@ describe("the web's sign-in", () => {
       await toTheCode();
       await enterCode();
       await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/join"));
-      expect(state.assign).not.toHaveBeenCalled();
+      expect(state.view).not.toMatchObject({ place: "through" });
+    });
+
+    it("goes back to a council's scan, in a chapter or not (#8909)", async () => {
+      state.GET.mockResolvedValue({ data: [] });
+      await toTheCode({ redirectTo: "/check-in?council=e1&t=abc" });
+      await enterCode();
+      await waitFor(() =>
+        expect(state.replace).toHaveBeenCalledExactlyOnceWith(
+          "/check-in?council=e1&t=abc",
+        ),
+      );
     });
 
     it("goes back to an invite without asking which chapters there are", async () => {
@@ -295,7 +309,7 @@ describe("the web's sign-in", () => {
       open({ redirectTo: "/events" });
       expect(putAway()).toBe(true);
       await waitFor(() =>
-        expect(state.replacePage).toHaveBeenCalledExactlyOnceWith("/events"),
+        expect(state.replace).toHaveBeenCalledExactlyOnceWith("/events"),
       );
       expect(putAway()).toBe(true);
       cleanup();
@@ -319,7 +333,7 @@ describe("the web's sign-in", () => {
         `${EMAIL}{Enter}`,
       );
       await userEvent.keyboard("a long password{Enter}");
-      await waitFor(() => expect(state.assign).toHaveBeenCalled());
+      await waitFor(() => expect(state.replace).toHaveBeenCalled());
       const words = field(START_WORDS.emailLabel);
       expect(words.closest("[inert]")).not.toBeNull();
       act(
@@ -336,7 +350,9 @@ describe("the web's sign-in", () => {
       state.GET.mockRejectedValue(new TypeError("Failed to fetch"));
       await toTheCode();
       await enterCode();
-      await waitFor(() => expect(state.assign).toHaveBeenCalledOnce());
+      await waitFor(() =>
+        expect(state.replace).toHaveBeenCalledExactlyOnceWith("/chat"),
+      );
     });
   });
 

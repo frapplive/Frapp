@@ -9,6 +9,8 @@ const POSTS = [
   { z: -140, out: 104 },
   { z: -236, out: 104 },
 ] as const;
+/** How far out from the path the nearest pair goes, with their feet, and where they stand. */
+export const STREET = { half: POSTS[2].out + 3, z: POSTS[2].z } as const;
 const SIDES = [-1, 1] as const;
 const LEAVES = ["#1f4d54", "#27616a", "#2f7078"] as const;
 
@@ -173,22 +175,25 @@ export function garden({ stage }: Parts, leafy: number): void {
     high,
     2.2,
   );
-  leaves(
-    -318,
-    across(-318, 1, 252) - sway * 0.5,
-    up(-318, 72),
-    right,
-    high,
-    2.2,
-  );
   leaves(-286, across(-286, -1, 92) + sway * 0.3, 226, low, deep, 2);
-  leaves(
-    -296,
-    across(-296, 1, 272) - sway * 0.3,
-    230,
-    [low[1], low[0]],
-    deep,
-    2,
-  );
+  // On a computer this side has nothing over it for them to be the edge of.
+  if (!stage.beside) {
+    leaves(
+      -318,
+      across(-318, 1, 252) - sway * 0.5,
+      up(-318, 72),
+      right,
+      high,
+      2.2,
+    );
+    leaves(
+      -296,
+      across(-296, 1, 272) - sway * 0.3,
+      230,
+      [low[1], low[0]],
+      deep,
+      2,
+    );
+  }
   ctx.restore();
 }

@@ -13,15 +13,15 @@ const { buildHouseCard } = require("./build-card.cjs");
 const PACKAGE = join(__dirname, "..");
 
 /**
- * The top of the house, from its flag down, so its letters can be read this
- * small. A card shows as much of it as it is tall, at least `size.linkPicture`.
+ * The house from its flag to its steps in a square, and its path under that. A
+ * card shows as much of it as it is tall, at least `size.linkPicture`.
  */
 const LAYOUT = {
   width: 72,
   height: 120,
   density: 3,
-  unit: 0.828,
-  frame: { top: -30, right: -119.52, bottom: -138, left: -139.68 },
+  unit: 0.29,
+  frame: { top: 0, right: 0, bottom: 22, left: 0 },
 };
 
 /** What it is drawn from, as one short word: it is out of date once this changes. */

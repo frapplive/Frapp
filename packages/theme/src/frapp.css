@@ -375,6 +375,7 @@
   --z-index-scrim: 50;
   --z-index-dialog: 60;
   --z-index-toast: 70;
+  --z-index-house: 80;
 
   /* Opacity */
   --opacity-hidden: 0;

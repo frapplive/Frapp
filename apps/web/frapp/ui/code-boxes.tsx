@@ -76,10 +76,11 @@ export function CodeBoxes({
   }, [wrong, reduced]);
 
   const edgeClass = (at: number) => {
-    if (invalid) return "fr:border-bad-edge";
+    // After a wrong code too: it is where the next one is typed.
     if (focused && !checking && at === next) {
       return onHouse ? "fr:border-text" : "fr:border-accent-text";
     }
+    if (invalid) return "fr:border-bad-edge";
     const filled = checking || at < value.length;
     if (onHouse && filled) return "fr:border-house-gold";
     return onHouse ? "fr:border-control-edge" : "fr:border-transparent";

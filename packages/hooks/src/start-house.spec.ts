@@ -51,7 +51,7 @@ describe("signing in at a house", () => {
 describe("a chapter's house", () => {
   it("carries its own letters, or its initials where it has none", () => {
     expect(chapterOnTheStreet(KTG, "ΚΤΓ").letters).toBe("ΚΤΓ");
-    expect(chapterOnTheStreet(KTG).letters).toBe("KT");
+    expect(chapterOnTheStreet(KTG).letters).toBe("KTG");
     expect(chapterOnTheStreet({ name: "" }).letters).toBeNull();
   });
 

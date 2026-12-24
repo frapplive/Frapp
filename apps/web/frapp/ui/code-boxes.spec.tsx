@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodeBoxes, codeDigits } from "./code-boxes";
@@ -124,5 +130,10 @@ describe("CodeBoxes", () => {
     expect(gold()).toHaveLength(0);
     for (const box of drawn()) expect(box).toHaveClass("fr:border-bad-edge");
     expect(field()).toBeInvalid();
+    // The first is where the next one is typed.
+    act(() => field().focus());
+    const [again, ...wrong] = drawn();
+    expect(again).not.toHaveClass("fr:border-bad-edge");
+    for (const box of wrong) expect(box).toHaveClass("fr:border-bad-edge");
   });
 });

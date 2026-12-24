@@ -14,6 +14,7 @@ import {
   useCurrentUser,
   useLegalAcceptance,
   useMyPermissions,
+  useOpensOnlyChapter,
   type AppGateVerdict,
 } from "@repo/hooks";
 import {
@@ -35,7 +36,6 @@ import {
   WELCOME_PATH,
   WELCOME_QUIET_ROUTES,
 } from "../routes";
-import { HouseProvider } from "../house/house";
 import { AppFrame } from "../shell/app-frame";
 import { ChaptersPage } from "../start/gate/chapters-page";
 import { TermsPage } from "../start/gate/terms-page";
@@ -100,25 +100,11 @@ export function AppGate({ children }: { children: ReactNode }) {
     storeRead,
     select: selectChapter,
   });
-  // A member of one chapter is never asked which: it is opened for them.
-  const onlyChapterId =
-    !activeChapterId && storeRead && !followingLink && memberships?.length === 1
-      ? (memberships[0]?.chapter_id ?? null)
-      : null;
-  const openingOnly = useRef<string | null>(null);
-  // The one chapter that failed to open by itself. The gate then stops
-  // holding and shows the chooser with that one chapter, whose press tries
-  // again and says why it failed, rather than a blank window (#6447 review).
-  const [onlyFailed, setOnlyFailed] = useState<string | null>(null);
-  useEffect(() => {
-    if (!onlyChapterId || openingOnly.current === onlyChapterId) return;
-    openingOnly.current = onlyChapterId;
-    void selectChapter(onlyChapterId).then((opened) => {
-      if (!opened) setOnlyFailed(onlyChapterId);
-    });
-  }, [onlyChapterId, selectChapter]);
-  const openingOnlyChapter =
-    onlyChapterId !== null && onlyFailed !== onlyChapterId;
+  const openingOnlyChapter = useOpensOnlyChapter({
+    memberships,
+    chosen: !!activeChapterId || !storeRead || followingLink,
+    select: selectChapter,
+  });
 
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
@@ -213,14 +199,8 @@ export function AppGate({ children }: { children: ReactNode }) {
       <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
   }
-  // Both stand at the house, which stays up from one to the other.
-  if (verdict === "terms" || choosing || atTheDoor) {
-    return (
-      <HouseProvider>
-        {verdict === "terms" ? <TermsPage /> : <ChaptersPage />}
-      </HouseProvider>
-    );
-  }
+  if (verdict === "terms") return <TermsPage />;
+  if (choosing || atTheDoor) return <ChaptersPage />;
   if (verdict === "no-access") {
     return (
       <NoAccessPage

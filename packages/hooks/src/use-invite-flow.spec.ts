@@ -6,7 +6,11 @@ import {
   START_WORDS,
 } from "@repo/validation";
 import type { InviteDetails } from "./invite-card";
-import { useInviteFlow, type InviteFlowApp } from "./use-invite-flow";
+import {
+  HOUSE_KNOWN_MS,
+  useInviteFlow,
+  type InviteFlowApp,
+} from "./use-invite-flow";
 
 const KTG = "Kappa Tau Gamma";
 
@@ -316,24 +320,39 @@ describe("the house behind it", () => {
     expect(room.light).toBeLessThan(1);
   });
 
-  it("is Frapp's own while the link is read, and the bare room for someone looking for a chapter", () => {
+  it("isn't shown until it is known whose it is, and is Frapp's own when that takes long", () => {
+    vi.useFakeTimers();
     reads(undefined);
     const { result, now } = start({
       session: "out",
       door: { opened: () => false, open: notes("door") },
     });
-    expect(result.current.whileReading).toMatchObject({
+    expect(result.current.whileReading()).toBeNull();
+    // Back from Apple or Google, who left from the street.
+    now({ session: "in" });
+    expect(result.current.whileReading(true)).toBeNull();
+    act(() => vi.advanceTimersByTime(HOUSE_KNOWN_MS));
+    expect(result.current.whileReading(true)).toMatchObject({
       place: "street",
       letters: null,
     });
+    vi.useRealTimers();
+  });
+
+  it("is the bare room for someone looking for a chapter", () => {
+    reads(undefined);
+    const { result, now } = start({
+      session: "out",
+      door: { opened: () => false, open: notes("door") },
+    });
     now({ session: "in" });
-    expect(result.current.whileReading).toMatchObject({
+    expect(result.current.whileReading()).toMatchObject({
       place: "room",
       name: "",
     });
     memberOf("other");
     now();
-    expect(result.current.whileReading.place).toBe("street");
+    expect(result.current.whileReading()).toBeNull();
   });
 
   it("is the chapter's as soon as its invite is read, and stays it as the account changes", () => {
@@ -341,7 +360,7 @@ describe("the house behind it", () => {
       session: "reading",
       door: { opened: () => false, open: notes("door") },
     });
-    expect(result.current.whileReading).toMatchObject({
+    expect(result.current.whileReading()).toMatchObject({
       place: "street",
       letters: "KTG",
     });

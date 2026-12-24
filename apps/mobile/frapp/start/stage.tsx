@@ -85,7 +85,8 @@ export function Stage({
   step: string;
   /** What this step is, for a screen reader: its title, where it has one. */
   label: string;
-  view: HouseView;
+  /** What the house shows. Null leaves it as it is, or away if it isn't up. */
+  view: HouseView | null;
   /** Frapp's mark and name at the top, outside the house. */
   brand?: boolean;
   back?: (() => void) | null;
@@ -109,14 +110,14 @@ export function Stage({
       ? null
       : {
           // A chapter's flag flies under Frapp's name, not behind it.
-          top: insets.top + (brand && view.letters ? BAR : 0),
+          top: insets.top + (brand && view?.letters ? BAR : 0),
           right: 0,
           bottom: Math.round(panel.height + lifted),
           left: 0,
           corners: CORNER,
         };
   const { arrived, hurry } = useHouse(
-    {
+    view && {
       ...view,
       place: through ? "through" : view.place,
       // Only what is being typed is looked at up close.
@@ -124,7 +125,7 @@ export function Stage({
     },
     free,
   );
-  const shown = !away.words && (view.place !== "room" || arrived);
+  const shown = !away.words && (view?.place !== "room" || arrived);
   useEffect(() => {
     if (arrived) through?.();
   }, [arrived, through]);

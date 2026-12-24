@@ -254,7 +254,7 @@ describe("the phone's sign-in", () => {
       expect(house.view).toMatchObject({ knocks: 1, digits: 0 });
       expect(screenText(tree!)).toContain(EMAIL_CODE_COPY.wrongCode);
       expect(
-        flatStyle(tree!.root.findByProps({ testID: "code-box-0" }).props.style)
+        flatStyle(tree!.root.findByProps({ testID: "code-box-1" }).props.style)
           .borderColor,
       ).toBe(color.badEdge);
       // Heard again by a screen reader that lands back in the boxes.

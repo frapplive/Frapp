@@ -20,7 +20,7 @@ describe("joinCardModel", () => {
     expect(joinCardModel(LIVE)).toEqual({
       title: START_WORDS.invited("Casey", "Kappa Tau Gamma"),
       line: START_WORDS.inside(48),
-      house: { accent: "#8b8cf6", letters: "KT" },
+      house: { accent: "#8b8cf6", letters: "KTG" },
     });
   });
 
@@ -30,7 +30,7 @@ describe("joinCardModel", () => {
   });
 
   it("flies its initials for letters the font hasn't got, and none for those either", () => {
-    expect(lettersOf({ letters: "仮名" })).toBe("KT");
+    expect(lettersOf({ letters: "仮名" })).toBe("KTG");
     expect(lettersOf({ letters: "仮名", chapterName: "仮名" })).toBe("");
   });
 

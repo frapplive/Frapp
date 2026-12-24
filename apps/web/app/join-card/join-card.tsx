@@ -1,4 +1,4 @@
-import { chapterInitials, START_WORDS } from "@repo/validation";
+import { flagLetters, START_WORDS } from "@repo/validation";
 import { chapterOnTheStreet } from "@repo/hooks/start-house";
 import { inkOn, toneOf } from "@repo/house-scene/colours";
 import { FRAPP_CREST_PATH, FRAPP_CREST_VIEW_BOX } from "@repo/theme/crest";
@@ -64,7 +64,7 @@ export function joinCardModel(preview: InvitePreview | null): JoinCardModel {
       accent: own.accent,
       // A flag with a box on it, for a letter the font hasn't got, is worse than none.
       letters:
-        [own.letters ?? "", chapterInitials(name)].find((letters) =>
+        [own.letters ?? "", flagLetters(name)].find((letters) =>
           [...letters].every((letter) => letter in WIDE),
         ) ?? "",
     },

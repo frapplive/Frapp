@@ -135,6 +135,22 @@ afterEach(() => vi.unstubAllGlobals());
 
 const failures = () => heard.filter(({ type }) => type === "failed");
 
+describe("a member on their way to the app", () => {
+  it("never sees the places kept for a new chapter's name", () => {
+    scene.send({ type: "frame", frame: PHONE });
+    scene.send({ type: "view", view: FRAPP_HOUSE });
+    run(120);
+    scene.send({ type: "view", view: { ...FRAPP_HOUSE, place: "through" } });
+    run(180);
+    expect(parts().state.dash).toBe(1);
+    expect(parts().state.blank).toBeLessThan(0.02);
+    // They turned out to have no chapter: it is all kept for them.
+    scene.send({ type: "view", view: ROOM });
+    run(180);
+    expect(parts().state.blank).toBeGreaterThan(0.98);
+  });
+});
+
 describe("the screen changing under it", () => {
   it("lives through a window that is narrower than the words last left free", () => {
     canvas.clientWidth = 1100;
@@ -200,6 +216,8 @@ describe("how often it draws", () => {
     // A phone that can't keep up.
     run(200, 60);
     expect(canvas.width).toBeLessThan(sharp);
+    // 390 points at 1.25 is 487.5: half a dot would be a bright line down the side.
+    expect(canvas.width).toBe(487);
     run(120);
     pictures = 0;
     run(60);

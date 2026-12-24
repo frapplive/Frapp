@@ -20,8 +20,15 @@ const FRAME = { width: 15.8, height: 20.4, edge: 1.9 };
 const YOURS = { x: 163.5, y: 106, width: 33, height: 41, edge: 2.6 };
 const WOODS = ["#c9a24a", "#efe0c4", "#8a5a3c", "#d6c9dc", "#b88a3a"];
 
+/** A one-line pennant: how far out its point is, and half of how tall it is at the pole. */
+export const FELT = { long: 62, half: 10.5 } as const;
+/** Where the school's name starts on it, and the felt left over and under its letters. */
+export const NAME = { from: 6.4, air: 1.5 } as const;
+/** Half of a capital, at a size of 1. */
+export const CAPITAL = 0.36;
+
 const pennant = once(() => ({
-  one: cut("M0 -10.5L62 0L0 10.5Z"),
+  one: cut(`M0 -${FELT.half}L${FELT.long} 0L0 ${FELT.half}Z`),
   two: cut("M0 -10.5L70 -7.6L64.6 0L70 7.6L0 10.5Z"),
 }));
 
@@ -84,11 +91,27 @@ function school({ stage, state }: Parts, name: string): void {
   ctx.fillRect(0, -10.5, 3.4, 21);
   ctx.fillStyle = inkOn(felt);
   ctx.textAlign = "left";
-  const type = fitAll(stage, lines, 900, two ? 6.6 : 11, two ? 55 : 38);
+  const type = two
+    ? fitAll(stage, lines, 900, 6.6, 55)
+    : fitPennant(stage, lines[0] ?? "");
   lines.forEach((line, i) =>
-    ctx.fillText(line, 6.4, type * (two ? (i ? 1.06 : -0.22) : 0.35)),
+    ctx.fillText(line, NAME.from, type * (two ? (i ? 1.06 : -0.22) : 0.35)),
   );
   ctx.restore();
+}
+
+/** As big as a pennant that narrows to a point lets its last letter be; leaves the font set to it. */
+export function fitPennant(stage: Stage, name: string): number {
+  const { ctx } = stage;
+  ctx.font = stage.font(900, 10);
+  const wide = ctx.measureText(name).width / 10;
+  const narrows = FELT.half / FELT.long;
+  const type = Math.min(
+    11,
+    (FELT.half - NAME.air - NAME.from * narrows) / (CAPITAL + wide * narrows),
+  );
+  ctx.font = stage.font(900, type);
+  return type;
 }
 
 /** The largest size up to `size` at which every line fits `room`; leaves the font set to it. */

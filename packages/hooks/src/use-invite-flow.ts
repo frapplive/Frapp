@@ -53,6 +53,9 @@ import { useInviteCardViewed, useInviteFunnel } from "./use-invite-funnel";
 import { useInviteDetails, useRedeemInvite } from "./use-invites";
 import type { NameStepState } from "./use-name-step";
 
+/** How long plain ground waits to be told whose house it is, before Frapp's stands in. */
+export const HOUSE_KNOWN_MS = 1_200;
+
 export type InviteStep =
   /** Nothing is said until every read it depends on is in. */
   | "reading"
@@ -381,6 +384,13 @@ export function useInviteFlow(input: InviteFlowApp) {
   }
 
   const known = invite && inviteRoom(invite);
+  // Nobody is shown one house and then another, unless the first is a long
+  // wait's only sign of life.
+  const [longRead, setLongRead] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLongRead(true), HOUSE_KNOWN_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const outside = known
     ? chapterOnTheStreet(known.room, invite.mark_text)
     : FRAPP_HOUSE;
@@ -399,8 +409,11 @@ export function useInviteFlow(input: InviteFlowApp) {
       step === "paste" && known
         ? ({ ...outside, place: "porch" } satisfies HouseView)
         : outside,
-    /** Where they stand while it is being read. */
-    whileReading: whileReading(),
+    /**
+     * Where they stand while it is being read: null while it isn't known whose
+     * house this is. `onStreet`: back from Apple or Google, who left from there.
+     */
+    whileReading,
     /** The chapter's room, with your own frame as it stands. */
     room: (you: HouseYou): HouseView =>
       known
@@ -490,11 +503,12 @@ export function useInviteFlow(input: InviteFlowApp) {
     }
   }
 
-  function whileReading(): HouseView {
+  function whileReading(onStreet = false): HouseView | null {
     // Someone looking for their chapter is in the bare room already, and
     // someone who has been through this door is on the way to its own.
     const inside = signedIn && (opened || (!chaptersPending && !elsewhere));
-    return inside ? BARE_ROOM : outside;
+    if (inside && !onStreet) return BARE_ROOM;
+    return known || longRead ? outside : null;
   }
 }
 

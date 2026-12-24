@@ -43,14 +43,20 @@ vi.mock("@repo/house-scene", () => ({
   },
 }));
 
+import { motion, timing } from "@repo/theme/tokens";
+import { Skeleton } from "../ui/states";
 import { HouseProvider, useHouse } from "./house";
 
 const FREE = { top: 40, right: 0, bottom: 40, left: 440 };
 const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room" };
 
-function Page({ view = FRAPP_HOUSE }: { view?: HouseView }) {
+function Page({ view = FRAPP_HOUSE }: { view?: HouseView | null }) {
   const { arrived } = useHouse(view, FREE);
   return arrived ? <p>Words</p> : null;
+}
+
+function Loading() {
+  return <Skeleton label="Loading the chat">{null}</Skeleton>;
 }
 
 const settled = ({ place, room }: HouseView): HouseEvent => ({
@@ -106,11 +112,63 @@ describe("the house behind the pages before the app", () => {
     expect(scene.all).toHaveLength(1);
   });
 
-  it("stops while no page stands on it", async () => {
-    const go = await show(<Page />);
-    go(<p>Plain</p>);
-    expect(scene.all[0]!.told.at(-1)).toEqual({ type: "pause", paused: true });
-    expect(scene.all[0]!.over).toBe(false);
+  it("doesn't put up a house until a page knows whose it is", async () => {
+    const go = await show(<Page view={null} />);
+    const views = () =>
+      scene.all[0]!.told.filter(({ type }) => type === "view");
+    expect(views()).toEqual([]);
+    go(<Page view={ROOM} />);
+    expect(views()).toEqual([{ type: "view", view: ROOM }]);
+    expect(scene.all).toHaveLength(1);
+  });
+
+  describe("left for the app", () => {
+    const over = () => canvas()!.className.includes("fr:z-house");
+    const shown = () => canvas()!.className.includes("fr:opacity-shown");
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    async function leave(app: React.ReactNode, drawn = true) {
+      const go = await show(<Page />);
+      if (drawn) tell(settled(FRAPP_HOUSE), { type: "drawn" });
+      vi.useFakeTimers();
+      go(app);
+      return go;
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it("stays over it until nothing in it is loading, then goes", async () => {
+      const go = await leave(<Loading />);
+      await wait(timing.houseLifts * 5);
+      expect([over(), shown()]).toEqual([true, true]);
+      go(<p>Chat</p>);
+      await wait(timing.houseLifts);
+      expect([over(), shown()]).toEqual([true, false]);
+      await wait(motion.context.duration);
+      expect(canvas()).toBeNull();
+      expect(scene.all[0]!.over).toBe(true);
+    });
+
+    it("never stays longer than it may", async () => {
+      await leave(<Loading />);
+      await wait(timing.houseStays + timing.houseLifts);
+      expect(shown()).toBe(false);
+      await wait(motion.context.duration);
+      expect(canvas()).toBeNull();
+    });
+
+    it("goes at once when nobody had seen it", async () => {
+      await leave(<Loading />, false);
+      await wait(0);
+      expect(canvas()).toBeNull();
+    });
+
+    it("is stood on again by a page that comes back first", async () => {
+      const go = await leave(<Loading />);
+      await wait(timing.houseLifts);
+      go(<Page view={ROOM} />);
+      await wait(timing.houseStays * 2);
+      expect([over(), shown()]).toEqual([false, true]);
+      expect(scene.all).toHaveLength(1);
+    });
   });
 
   it.each([

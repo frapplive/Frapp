@@ -129,14 +129,16 @@ export function WordsField({
           onSubmitEditing={here ? onAction : undefined}
         />
       </Field>
-      <Button
-        wide
-        variant="main"
-        label={action}
-        pending={here && pending}
-        unmet={here ? unmet : null}
-        onPress={onAction}
-      />
+      <View style={styles.next}>
+        <Button
+          wide
+          variant="main"
+          label={action}
+          pending={here && pending}
+          unmet={here ? unmet : null}
+          onPress={onAction}
+        />
+      </View>
     </>
   );
 }
@@ -216,6 +218,8 @@ export function AnotherSignIn({
 }
 
 const styles = StyleSheet.create({
+  // As far from its field as a button under a line for what was refused.
+  next: { marginTop: space[1.5] },
   kinds: {
     flexDirection: "row",
     flexWrap: "wrap",
