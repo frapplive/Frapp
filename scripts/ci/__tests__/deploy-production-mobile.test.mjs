@@ -207,12 +207,12 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
     }
   });
 
-  // #8841: the next deploy after a merge waits for this run to end, so the two alert
+  // #8841: the next deploy after a merge waits for this run to end, so the three alert
   // jobs start only when they have something to raise or close.
-  describe("the app alert jobs", () => {
+  describe("the release alert jobs", () => {
     const outcome = (over = {}, results = {}) => {
       const { app_alerts = "none", run_attempt = "1", held = "none", cancelled = false, ref = "refs/heads/main" } = over;
-      const needs = { validate: "success", release: "success", "mobile-plan": "success", walk: "success", mobile: "skipped", ota: "success", desktop: "success", ...results };
+      const needs = { validate: "success", release: "success", "mobile-plan": "success", walk: "success", mobile: "skipped", ota: "success", desktop: "success", lake: "success", ...results };
       return {
         cancelled,
         github: { ref, run_attempt },
@@ -230,7 +230,7 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
 
     it("stay out of a clean run with no alert open", () => {
       assert.equal(starts("mobile-outcome", outcome()), false);
-      assert.equal(starts("desktop-outcome", outcome()), false);
+      for (const job of ["desktop", "lake"]) assert.equal(starts(`${job}-outcome`, outcome()), false, job);
       // A run that built for a store, or for one platform only.
       assert.equal(starts("mobile-outcome", outcome({}, { mobile: "success", ota: "skipped", walk: "skipped" })), false);
     });
@@ -238,20 +238,20 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
     it("run when an alert is open, or `validate` couldn't tell, so a closed one still closes", () => {
       for (const app_alerts of ["open", ""]) {
         assert.equal(starts("mobile-outcome", outcome({ app_alerts })), true, app_alerts);
-        assert.equal(starts("desktop-outcome", outcome({ app_alerts })), true, app_alerts);
+        for (const job of ["desktop", "lake"]) assert.equal(starts(`${job}-outcome`, outcome({ app_alerts })), true, `${job} ${app_alerts}`);
       }
     });
 
     it("run on every re-run: the first attempt looked before it raised its own alert", () => {
       assert.equal(starts("mobile-outcome", outcome({ run_attempt: "2" })), true);
-      assert.equal(starts("desktop-outcome", outcome({ run_attempt: "2" })), true);
+      for (const job of ["desktop", "lake"]) assert.equal(starts(`${job}-outcome`, outcome({ run_attempt: "2" })), true, job);
     });
 
     it("run when an app job failed or never got a machine, or a phone waits for a store build", () => {
       // The results the alert script calls a failure: one missing here is an alert nobody gets.
       for (const result of FAILED_RESULTS) {
         for (const job of ["mobile-plan", "walk", "mobile", "ota"]) assert.equal(starts("mobile-outcome", outcome({}, { [job]: result })), true, `${job} ${result}`);
-        assert.equal(starts("desktop-outcome", outcome({}, { desktop: result })), true, result);
+        for (const job of ["desktop", "lake"]) assert.equal(starts(`${job}-outcome`, outcome({}, { [job]: result })), true, `${job} ${result}`);
       }
       for (const held of ["ios", "android", "all", ""]) assert.equal(starts("mobile-outcome", outcome({ held })), true, held);
     });
@@ -261,8 +261,8 @@ describe("the app jobs act only after a live, tagged full ship, for a value name
         assert.equal(starts("mobile-outcome", outcome({ app_alerts: "open" }, { release, ota: "skipped" })), false, release);
       }
       assert.equal(starts("mobile-outcome", outcome({ app_alerts: "open" }, { "mobile-plan": "skipped" })), false, "mobile_build: none");
-      assert.equal(starts("desktop-outcome", outcome({ app_alerts: "open" }, { desktop: "skipped" })), false);
-      for (const id of ["mobile-outcome", "desktop-outcome"]) {
+      for (const job of ["desktop", "lake"]) assert.equal(starts(`${job}-outcome`, outcome({ app_alerts: "open" }, { [job]: "skipped" })), false, job);
+      for (const id of ["mobile-outcome", "desktop-outcome", "lake-outcome"]) {
         assert.equal(starts(id, outcome({ app_alerts: "open", cancelled: true })), false, id);
         assert.equal(starts(id, outcome({ app_alerts: "open", ref: "refs/heads/x" })), false, id);
       }

@@ -62,9 +62,9 @@ const ENDING_POLLS = 48;
 /** A run unfinished for this long is waiting for someone (an approval nobody gave), not deploying: one takes about 90 minutes. */
 const STALLED_AFTER_MS = 4 * 60 * 60_000;
 
-/** What Deploy production ships besides the API and the two sites: the database, the apps and Cloud Run's settings. */
+/** What Deploy production ships besides the API and the two sites: the database, the apps, the lake's SQL and Cloud Run's settings. */
 const OTHER_SHIPPED_PATHS =
-  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|\.github\/environments\.json$|scripts\/ci\/deploy-cloud-run\.mjs$)/;
+  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|lake\/|\.github\/environments\.json$|scripts\/ci\/deploy-cloud-run\.mjs$)/;
 
 export const ALERT = defineAlert({
   title: "Merges are not deploying to production by themselves",
