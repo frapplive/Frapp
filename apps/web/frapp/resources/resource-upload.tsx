@@ -147,10 +147,6 @@ export function ResourceUploadPane({
     if (line) toast({ line, track: "resource-upload: line" });
   };
 
-  const unmet =
-    queue.summary.waiting === 0 && !queue.summary.finished
-      ? UPLOAD_WORDS.noFiles
-      : null;
   return (
     <Pane aria-label={UPLOAD_WORDS.title}>
       <PaneHeader
@@ -162,13 +158,11 @@ export function ResourceUploadPane({
             track="resource-upload: done"
             variant="main"
             size="small"
-            unmet={unmet}
+            unmet={queue.summary.unmet}
             pending={queue.sending}
             onClick={() => void send()}
           >
-            {queue.summary.finished
-              ? UPLOAD_WORDS.done
-              : UPLOAD_WORDS.send(Math.max(queue.summary.waiting, 1))}
+            {queue.summary.button}
           </Button>
         }
       />

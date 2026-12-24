@@ -10,6 +10,7 @@ import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
 import { createGuardStubs, AllowAllGuard } from './helpers/guard-stubs.factory';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 const CHANNEL_ID = '11111111-1111-4111-8111-111111111111';
@@ -82,7 +83,7 @@ describe('Task chat card — create endpoint wiring (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(() => {

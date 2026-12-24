@@ -131,6 +131,7 @@ vi.mock("@/lib/address/address", () => ({
   pushAddressHref: state.push,
   // Off Calendar's own page, so each move is the router's.
   backToAddress: () => false,
+  backToPage: () => false,
   goWithinPage: () => false,
 }));
 vi.mock("@repo/hooks/minutes-not-yet", () => ({

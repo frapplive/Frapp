@@ -35,6 +35,7 @@ import {
   trustedWord,
 } from '../../infrastructure/observability/rows';
 import { UNRECORDED_ROUTES } from './request-trips.middleware';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   ...jest.requireActual<object>(
@@ -171,7 +172,7 @@ describe('the request row', () => {
     }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
-    await app.listen(0);
+    await listenForTests(app);
   });
   afterAll(async () => {
     setRecordingRules(undefined);

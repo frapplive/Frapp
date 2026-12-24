@@ -94,6 +94,12 @@ describe('council route kinds', () => {
     expect(wrong).toEqual([]);
   });
 
+  it("officers' emails are the council's exec board's alone (#8921)", () => {
+    const list = routes.find((r) => r.key === 'CouncilOfficersController.list');
+    expect(list?.permissions).toEqual(['council:chapters_manage']);
+    expect(list?.guards).toContain('PermissionsGuard');
+  });
+
   it('every route declaring the council kind runs ChapterGuard, which reads it', () => {
     const unread = routes
       .filter((r) => r.kinds.includes('council'))

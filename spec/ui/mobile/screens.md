@@ -15,7 +15,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 ## Inventory
 
 - The Terms prompt carries sign-out and Delete account, because Settings is unreachable while the gate holds a member there (Apple 5.1.1(v)).
-- A council's chapters are shown by their public listing only, never anything of their members.
+- A council's chapters are shown by their public listing, and of their members only the officers a chapter matched to the council's jobs ([`council-officers.md`](../../behavior/council-officers.md)).
 - A check-in refused with 409 says only that the member is already on the attendance list, because their row may be an officer's excused or absent mark.
 
 ### Find your chapter and an invite (`/join`)

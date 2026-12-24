@@ -2,6 +2,7 @@ import { Logger, Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AnalyticsService } from '../../application/services/analytics.service';
+import { LakeStateService } from '../../application/workers/lake-state.service';
 import { RecordingRulesService } from '../../application/workers/recording-rules.service';
 import { AnalyticsController } from '../../interface/controllers/analytics.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
@@ -22,6 +23,8 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import { SupabaseLakeStateRepository } from '../../infrastructure/supabase/repositories/supabase-lake-state.repository';
+import { LAKE_STATE_REPOSITORY } from '#domain/repositories/lake-state.repository.interface';
 import { SupabaseRecordingRulesRepository } from '../../infrastructure/supabase/repositories/supabase-recording-rules.repository';
 import { RECORDING_RULES_REPOSITORY } from '#domain/repositories/recording-rules.repository.interface';
 
@@ -120,6 +123,8 @@ export function selectAnalyticsProvider(
       provide: RECORDING_RULES_REPOSITORY,
       useClass: SupabaseRecordingRulesRepository,
     },
+    LakeStateService,
+    { provide: LAKE_STATE_REPOSITORY, useClass: SupabaseLakeStateRepository },
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
     // The per-chapter opt-out read; provided directly for the same reason.
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },

@@ -56,6 +56,7 @@ const ICONS = {
   playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
   metrics: "M4 20h16M7 16v-4M12 16V6M17 16v-7",
+  members: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 4.5a3.5 3.5 0 010 6.5M18 14.8c1.9.8 3 2.7 3 5.2",
   settings:
     "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z",
   gateway: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
@@ -96,8 +97,9 @@ export const TAB_ICON =
 export const SECTIONS = [
   { path: "/work", title: "Work", icon: "queue" },
   { path: "/roadmap", title: "Roadmap", icon: "roadmap" },
-  { path: "/metrics", title: "Metrics", icon: "metrics" },
+  { path: "/members", title: "Members", icon: "members" },
   { path: "/health", title: "Health", icon: "health" },
+  { path: "/shipping", title: "Shipping", icon: "metrics" },
 ] as const;
 
 type SectionPath = (typeof SECTIONS)[number]["path"];

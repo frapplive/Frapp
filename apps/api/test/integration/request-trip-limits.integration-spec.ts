@@ -28,6 +28,7 @@ import {
   createServiceRoleClient,
   describeIntegration,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 /**
  * What the guards ask, on every route alike. A read may be answered from a
@@ -153,7 +154,7 @@ describeIntegration('Calls per request on the busy routes', () => {
         logged.push(JSON.parse(line) as (typeof logged)[number]);
       }
     });
-    await app.init();
+    await listenForTests(app);
   }, 60_000);
 
   afterAll(async () => {

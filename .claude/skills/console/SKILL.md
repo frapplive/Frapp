@@ -62,7 +62,8 @@ files the issue first when a person asked for the work (`find_issues`, then `cre
   short id), `sentry_events` (its recent events), `sentry_event` (one event's breadcrumbs: screens,
   taps, network calls, console lines; and its device, OS and app version), `sentry_usage` (errors or spans per project and day; `environment` for one
   environment), `analytics_query` (PostHog event counts by day, by event, platform, app version
-  or release), `console_records` (audit log, meter readings, starts, slowest queries). Each answers in
+  or release), `metric` (counts about the chapters in production: `pulse`, `chapters`, `chapter_weeks`; a chapter
+  is a code), `console_records` (audit log, meter readings, starts, slowest queries). Each answers in
   5 seconds, at most 200 rows (`more` when cut), 20 calls a minute per session, and never a user,
   a request, a person's properties or a key. When `report_gap` answers `use_instead`, use those.
 

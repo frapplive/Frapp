@@ -15,6 +15,7 @@ import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { configureApp } from '../src/bootstrap';
 import { AllowAllGuard } from './helpers/guard-stubs.factory';
 import { authSyncProviders } from './helpers/auth-sync-providers';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -86,7 +87,7 @@ describe('PATCH /v1/settings — quiet_hours_tz validation (#687)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

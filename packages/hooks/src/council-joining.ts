@@ -35,6 +35,7 @@ import {
   type CouncilChapterRow,
   type CouncilLink,
 } from "./use-council-chapters";
+import { refreshCouncilOfficers } from "./use-council-officers";
 import type { Notice, Tell } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import {
@@ -228,6 +229,11 @@ export function useCouncilAnswer(notify: (notice: Notice) => void): {
           status,
         });
       } finally {
+        refreshCouncilOfficers(
+          queryClient,
+          invite ? "chapter" : "council",
+          spaceId,
+        );
         await queryClient.invalidateQueries({
           queryKey: invite
             ? chapterAffiliationsKey(spaceId)

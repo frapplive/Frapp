@@ -41,6 +41,7 @@ vi.mock("next/navigation", async () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
+  useWholeWindowForm: () => state.form,
 }));
 vi.mock("../ui/copy", async (importOriginal) => ({
   ...(await importOriginal<object>()),

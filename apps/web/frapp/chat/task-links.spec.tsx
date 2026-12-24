@@ -345,6 +345,34 @@ describe("the composer's + list (R6Composer)", () => {
     expect(state.refresh).toHaveBeenCalledWith(saved);
   });
 
+  it("keeps a link picked in an edit before the chapter's names come in (#8791)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const user = userEvent.setup();
+    const target: ComposerTarget = {
+      kind: "edit",
+      messageId: "m1",
+      text: "@Riley Park see",
+      mentioned: ["u1"],
+    };
+    const { rerender } = render(
+      <Harness
+        onSaveEdit={onSaveEdit}
+        target={target}
+        mentions={{ ...MENTIONS, members: [] }}
+      />,
+    );
+    await user.type(field(), " +ris");
+    await user.keyboard("{Enter}");
+    rerender(<Harness onSaveEdit={onSaveEdit} target={target} />);
+    await user.keyboard("{Enter}");
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m1",
+      `@Riley Park see ${taskMentionToken(RISK)}`,
+      [{ user_id: "u1", label: "Riley Park" }],
+      [],
+    );
+  });
+
   it("spends the picks with the send: the same words typed again link nothing", async () => {
     const onSend = vi.fn();
     const user = userEvent.setup();

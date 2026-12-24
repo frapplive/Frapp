@@ -57,6 +57,7 @@ function setup(waiting: CouncilWaiting) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData<NeedsYouRead>(KEY, {
     asks: [],
+    council_jobs: null,
     council_invites: [
       {
         link_id: "link-1",
@@ -227,8 +228,19 @@ describe("useCouncilAnswer (#8875, #8916)", () => {
     act(() => hook().answer("accepted"));
     await waitFor(() => expect(said).toHaveLength(1));
     expect(refreshed.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([
+      ["council-officers", "space-1", "matches"],
+      ["council-officers", "space-1", "mine"],
       ["chapter-affiliations", "space-1"],
     ]);
+  });
+
+  it("empties the council's Officers list, so a new chapter's are read (#8921)", async () => {
+    const { queryClient, hook } = setup(request);
+    const list = ["council-officers", "space-1", "list"];
+    queryClient.setQueryData(list, []);
+    act(() => hook().answer("accepted"));
+    await waitFor(() => expect(said).toHaveLength(1));
+    expect(queryClient.getQueryData(list)).toBeUndefined();
   });
 
   it("holds each link's row until its own answer is in, and answers it once", async () => {

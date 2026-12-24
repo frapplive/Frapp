@@ -443,7 +443,11 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     renderHook(() => usePushRuntime());
 
     expect(mockState.readTappedChat.mock.calls).toEqual([
-      ["query-client", "api-client", { channelId: "c1", messageId: "m9" }],
+      [
+        "query-client",
+        "api-client",
+        { channelId: "c1", threadRootId: null, messageId: "m9" },
+      ],
     ]);
     const [read] = mockState.readTappedChat.mock.invocationCallOrder;
     expect(read).toBeLessThan(mockState.markRead.mock.invocationCallOrder[0]!);
@@ -459,7 +463,9 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     expect(reads()).toEqual([]);
     mockState.status = "authenticated";
     rerender();
-    expect(reads()).toEqual([{ channelId: "c1", messageId: "m9" }]);
+    expect(reads()).toEqual([
+      { channelId: "c1", threadRootId: null, messageId: "m9" },
+    ]);
   });
 
   it("only once the phone has moved to the push's chapter", async () => {
@@ -473,21 +479,37 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     await waitFor(() => expect(reads()).toHaveLength(1));
   });
 
-  it("reads nothing for a thread's reply or another screen", () => {
+  it("reads nothing for another screen", () => {
     renderHook(() => usePushRuntime());
-    const elsewhere: Record<string, string>[] = [
-      { screen: "chat", channelId: "c1", threadRootId: "r1" },
-      { screen: "events", eventId: "e1" },
-    ];
-    for (const target of elsewhere) {
-      act(() => {
-        for (const listener of mockState.responseListeners) {
-          listener(tap(target, { messageId: "m9" }));
-        }
-      });
-    }
+    deliver(tap({ screen: "events", eventId: "e1" }, { messageId: "m9" }));
     expect(reads()).toEqual([]);
     expect(mockState.startTapTiming).not.toHaveBeenCalled();
+  });
+
+  it("reads the thread a reply is in, and says when that thread is already on screen", () => {
+    const { rerender } = renderHook(() => usePushRuntime());
+    const replyTap = tap(
+      { screen: "chat", channelId: "c1", threadRootId: "r1" },
+      { messageId: "m9" },
+    );
+    const thread = { channelId: "c1", threadRootId: "r1", messageId: "m9" };
+    deliver(replyTap);
+    expect(reads()).toEqual([thread]);
+    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
+      launchedApp: false,
+      inThread: true,
+      onScreen: false,
+    });
+
+    mockState.searchParams = { thread: "r1" };
+    rerender();
+    deliver(replyTap);
+    expect(reads()).toEqual([thread, thread]);
+    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
+      launchedApp: false,
+      inThread: true,
+      onScreen: true,
+    });
   });
 
   const deliver = (response: unknown) =>
@@ -499,14 +521,20 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     mockState.status = "hydrating";
     mockState.launchResponse = chatTap;
     const { rerender } = renderHook(() => usePushRuntime());
-    expect(mockState.startTapTiming.mock.calls).toEqual([["m9", true]]);
+    expect(mockState.startTapTiming.mock.calls).toEqual([
+      ["m9", { launchedApp: true, inThread: false, onScreen: false }],
+    ]);
     mockState.readTappedChat.mockReturnValue(true);
     mockState.status = "authenticated";
     rerender();
     expect(mockState.noteTapHeldBefore).toHaveBeenCalledWith("m9");
 
     deliver(chatTap);
-    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", false);
+    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
+      launchedApp: false,
+      inThread: false,
+      onScreen: false,
+    });
   });
 
   it("ends the timing when the app is put away, and when another screen is tapped for", () => {

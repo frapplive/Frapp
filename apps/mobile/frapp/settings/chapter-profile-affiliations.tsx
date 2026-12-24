@@ -34,6 +34,7 @@ import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs, tellNoticeAs } from "../ui/toast";
+import { CouncilMatches } from "./council-matches";
 
 /**
  * Chapter profile › School and council's School and Councils on the phone
@@ -195,6 +196,8 @@ export function SchoolAndCouncil() {
           </Group>
         )}
       </View>
+
+      {page.lists.joined ? <CouncilMatches /> : null}
 
       <SchoolPickerSheet
         open={picking}

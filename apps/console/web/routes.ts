@@ -712,10 +712,40 @@ export interface DecisionCard {
 /** What an answer or a Granted press tells the page it was made on: where to go, what came of it, or why nothing was done. */
 export type CardReply = { href: string; notice?: string } | { notice: string } | { problem: string };
 
-/** The Metrics page's address (#7185). Its read is the same address with `.json`. */
-export const METRICS_PATH = "/metrics";
+/** The Members page's address. Its read is the same address with `.json`. */
+export const MEMBERS_PATH = "/members";
 
-/** The periods Metrics offers, in days; the first time it opens, the middle one. */
+/** One chapter on Members: its name, the one thing to know, and what is under it. */
+export interface MembersChapter {
+  key: string;
+  name: string;
+  /** "Council" on a council; null on a chapter. */
+  chip: string | null;
+  /** "24 members · started November 24". */
+  sub: string;
+  big: string | null;
+  lines: readonly string[];
+  /** Its people this week where it is one row, "12 of 22"; null when it has too few to count, or wasn't counted. */
+  end: string | null;
+  /** How many people did something each week, oldest first; null while there are too few. `off` is a week without school, `partial` one too short so far to stand beside the others. */
+  weeks: { bars: readonly { week: string; people: number; off: boolean; partial: boolean }[]; from: string; to: string; said: string } | null;
+}
+
+/** `GET /members.json`: whether the numbers can be trusted now, then the chapters, the one that needs a person first. Every word comes from the server. */
+export interface MembersData {
+  line: { symbol: StatusSymbol; word: string; title: string; detail: string };
+  /** `key` stays the same when a new count changes the title. `whole` is on a section whose chapters are never one row each, because why it lists them is under their names. */
+  sections: readonly { key: string; title: string; whole?: boolean; chapters: readonly MembersChapter[] }[];
+  places: { title: string; detail: string } | null;
+}
+
+/** The answers are counts made elsewhere, so nothing announced on the console changes them (src/lake.ts). */
+export const MEMBERS_READ: Read = { key: ["members"], url: `${MEMBERS_PATH}.json`, facts: [] };
+
+/** The Shipping page's address (#7185); it was Metrics until Members came. Its read is the same address with `.json`. */
+export const SHIPPING_PATH = "/shipping";
+
+/** The periods Shipping offers, in days; the first time it opens, the middle one. */
 export const METRIC_PERIODS = [7, 14, 30] as const;
 export type MetricPeriod = (typeof METRIC_PERIODS)[number];
 const METRIC_PERIOD_DEFAULT: MetricPeriod = 14;
@@ -723,7 +753,7 @@ const METRIC_PERIOD_DEFAULT: MetricPeriod = 14;
 /** The period an address asks for, or the default for anything else. */
 export const periodOf = (asked: string | null): MetricPeriod => METRIC_PERIODS.find((days) => String(days) === asked) ?? METRIC_PERIOD_DEFAULT;
 
-/** A plan in one of Metrics' lists: its issue, and the one word for where it stands or how long it took. */
+/** A plan in one of Shipping's lists: its issue, and the one word for where it stands or how long it took. */
 export interface MetricsPlan {
   plan: number;
   issue: number;
@@ -752,7 +782,7 @@ export interface MetricsTile {
   outs?: readonly { name: string; until: string | null; word: string }[];
 }
 
-/** `GET /metrics.json` (#7601): shipping, waits, waste and account room for a period and an account. Every word comes from the server, but a reset time. */
+/** `GET /shipping.json` (#7601): shipping, waits, waste and account room for a period and an account. Every word comes from the server, but a reset time. */
 export interface MetricsData {
   days: MetricPeriod;
   /** The filter's choices: each period in words ("7 days"), and every account seen, by its name ("Account A (octo)" where two people share it). */
@@ -796,7 +826,7 @@ export interface MetricsData {
   history: string;
 }
 
-/** Metrics' address for a period, an account, the chart's view and an open list, without the parts that are the default. */
+/** Shipping's address for a period, an account, the chart's view and an open list, without the parts that are the default. */
 export function metricsHref({
   days = METRIC_PERIOD_DEFAULT,
   account = null,
@@ -817,11 +847,11 @@ export function metricsHref({
   if (never) query.set("never", never);
   if (stage) query.set("stage", stage);
   const search = query.toString();
-  return search ? `${METRICS_PATH}?${search}` : METRICS_PATH;
+  return search ? `${SHIPPING_PATH}?${search}` : SHIPPING_PATH;
 }
 
 /**
- * Metrics' read for an address: its period and account. The chart's view and an open list are drawn from the same
+ * Shipping's read for an address: its period and account. The chart's view and an open list are drawn from the same
  * answer, so they are not in it. It changes when a journey is written (src/journeys.ts announces "journeys" once it has
  * caught up with a plan, card or pull request), and when an account's meter or state moves ("agents").
  */
@@ -830,7 +860,7 @@ export function metricsRead(search: URLSearchParams): Read {
   const account = (search.get("account") ?? "").trim().slice(0, 100);
   const query = new URLSearchParams({ days: String(days) });
   if (account) query.set("account", account);
-  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, facts: ["journeys", "agents"] };
+  return { key: ["shipping", String(days), account], url: `${SHIPPING_PATH}.json?${query}`, facts: ["journeys", "agents"] };
 }
 
 /** What came of a press, as part 1 of #7182 says it (src/facts.ts `PressNow`): the chip that takes the button's place. */
@@ -1622,7 +1652,7 @@ export function connectRead(search: URLSearchParams): Read {
 export type ConnectAnswer = { href: string; notice: string } | { notice: string; found?: string } | { problem: string };
 
 export interface MovedRoute {
-  id: "find" | "work" | "metrics" | "health" | "health-access" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
+  id: "find" | "work" | "members" | "shipping" | "health" | "health-access" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
@@ -1752,9 +1782,11 @@ export const ROUTES: readonly MovedRoute[] = [
   // Work now always reads beside the rest (#7646, stalls.ts `stuckNow` and `outOfUsageNow`). One more for the builds stopped at
   // their limit that Move to another account offers (#7732, queue.ts `stoppedAtLimit`), read beside the rest.
   { id: "work", path: WORK_PATH, read: () => WORK_READ, budget: { queries: 33, waves: 3, github: 0 } },
+  // Nothing of the console's database: its answers are BigQuery's (src/lake.ts).
+  { id: "members", path: MEMBERS_PATH, read: () => MEMBERS_READ, budget: { queries: 1, waves: 1, github: 0 } },
   {
-    id: "metrics",
-    path: METRICS_PATH,
+    id: "shipping",
+    path: SHIPPING_PATH,
     read: metricsRead,
     budget: { queries: 10, waves: 2, github: 0 },
   },

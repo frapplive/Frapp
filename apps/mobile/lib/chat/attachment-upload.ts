@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { codeOf } from "@repo/api-sdk";
-import { abortable } from "@repo/api-sdk/abort";
+import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
@@ -115,7 +115,10 @@ import {
 export type RequestUploadUrls = RequestChatUploadUrls;
 
 export type AttachmentPickResult =
-  /** The member backed out of the picker, or declined the library. */
+  /**
+   * The member backed out of the picker, declined the library, or removed the
+   * photo before it was up.
+   */
   | { status: "cancelled" }
   /** The bytes are in the bucket; `attachment` is the claim to send. */
   | { status: "attached"; attachment: OutboxAttachment }
@@ -835,6 +838,25 @@ function signedUploadBody(
   };
 }
 
+/** What an upload takes beside its image and link. */
+interface UploadPickedImageOptions {
+  /**
+   * A local JPEG to upload beside the image as its preview copy (chat photos,
+   * `photo-preview.ts`). Best effort: a preview that fails to upload is left
+   * out of the result, and the image is still uploaded.
+   */
+  previewUri?: string | null;
+  /**
+   * The sentence a failed PUT reads as. A photo's by default; s21's Files
+   * pick passes its own, since "that photo" misnames a PDF.
+   */
+  failedCopy?: string;
+  /** Told how much of the image has gone up, 0 to 1, as it goes. */
+  onProgress?: UploadProgress;
+  /** Aborted when the image is removed: both PUTs stop where they are. */
+  signal?: AbortSignal;
+}
+
 /**
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
@@ -842,19 +864,12 @@ function signedUploadBody(
 async function uploadPickedImageUntracked(
   image: PickedImage,
   requestUploadUrl: RequestSignedUpload,
-  /**
-   * A local JPEG to upload beside the image as its preview copy (chat photos,
-   * `photo-preview.ts`). Best effort: a preview that fails to upload is left
-   * out of the result, and the image is still uploaded.
-   */
-  previewUri: string | null = null,
-  /**
-   * The sentence a failed PUT reads as. A photo's by default; s21's Files
-   * pick passes its own, since "that photo" misnames a PDF.
-   */
-  failedCopy: string = UPLOAD_FAILED,
-  /** Told how much of the image has gone up, 0 to 1, as it goes. */
-  onProgress?: UploadProgress,
+  {
+    previewUri = null,
+    failedCopy = UPLOAD_FAILED,
+    onProgress,
+    signal,
+  }: UploadPickedImageOptions = {},
 ): Promise<Exclude<ImageUploadResult, { status: "cancelled" }>> {
   try {
     const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
@@ -864,9 +879,11 @@ async function uploadPickedImageUntracked(
     // Both PUTs at once: the preview is a fraction of the original's bytes,
     // so it adds next to nothing to the wait.
     const [, previewOk] = await Promise.all([
-      putFile(signedUrl, image.uri, image.contentType, onProgress),
+      putFile(signedUrl, image.uri, image.contentType, { onProgress, signal }),
       previewTicket && previewUri
-        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg").then(
+        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
+            signal,
+          }).then(
             () => true,
             () => false,
           )
@@ -916,16 +933,21 @@ export type UploadProgress = (sent: number) => void;
 
 /**
  * PUT the file at `uri` to a signed upload URL. Resolves on a 2xx, and
- * throws a `SignedUploadError` for any other answer, as web's PUT does. With
- * `onProgress`, it is told the share of the bytes sent as they go (the
- * composer's ring, #8179).
+ * throws a `SignedUploadError` for any other answer, as web's PUT does.
+ * `onProgress` is told the share of the bytes sent as they go (the composer's
+ * ring, #8179), and `signal` stops the request where it is, so a removed
+ * photo leaves no file behind (#8543).
  */
 async function putFile(
   signedUrl: string,
   uri: string,
   contentType: string,
-  onProgress?: UploadProgress,
+  {
+    onProgress,
+    signal,
+  }: Pick<UploadPickedImageOptions, "onProgress" | "signal"> = {},
 ): Promise<void> {
+  throwIfAborted(signal);
   // `useUploadSignedUrl` in `@repo/hooks` is not reachable from here: it
   // PUTs a DOM `File`, which React Native has no equivalent of for a
   // `file://` URI. `uploadAsync` with BINARY_CONTENT is the same request
@@ -943,15 +965,17 @@ async function putFile(
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
   };
-  const response = onProgress
-    ? // The same request as a task, whose events say how far it has got.
-      await FileSystem.createUploadTask(signedUrl, uri, options, (data) => {
-        if (data.totalBytesExpectedToSend > 0) {
-          onProgress(data.totalBytesSent / data.totalBytesExpectedToSend);
-        }
-      }).uploadAsync()
-    : await FileSystem.uploadAsync(signedUrl, uri, options);
-  // No answer at all (a cancelled task) is a failure with no status.
+  const task = FileSystem.createUploadTask(signedUrl, uri, options, (data) => {
+    if (data.totalBytesExpectedToSend > 0) {
+      onProgress?.(data.totalBytesSent / data.totalBytesExpectedToSend);
+    }
+  });
+  const stop = () => void task.cancelAsync().catch(() => undefined);
+  signal?.addEventListener("abort", stop, { once: true });
+  const response = await abortable(task.uploadAsync(), signal).finally(() =>
+    signal?.removeEventListener("abort", stop),
+  );
+  // No answer at all is a failure with no status.
   if (!response) throw new Error("The upload got no answer.");
   if (response.status < 200 || response.status >= 300) {
     throw new SignedUploadError(
@@ -1257,15 +1281,16 @@ async function sendChatPhoto(
   ticket: () => Promise<unknown>,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
+  signal?: AbortSignal,
 ): Promise<AttachmentPickResult> {
   const { described } = prepared;
-  const result = await uploadPickedImage(
-    prepared.image,
-    ticket,
-    described.previewUri,
-    undefined,
+  const result = await uploadPickedImage(prepared.image, ticket, {
+    previewUri: described.previewUri,
     onProgress,
-  );
+    signal,
+  });
+  // Removed while it waited or went up: nothing failed.
+  if (signal?.aborted) return { status: "cancelled" };
   if (result.status !== "uploaded") return result;
   return {
     status: "attached",
@@ -1291,7 +1316,7 @@ export async function uploadChatPhoto(
   onProgress?: UploadProgress,
   /**
    * `forThread` when uploading for a thread reply; `signal` aborts when the
-   * photo is removed, so its link stops waiting out the upload limit.
+   * photo is removed, which stops its link's wait and its PUT.
    */
   options?: { forThread?: boolean; signal?: AbortSignal },
 ): Promise<AttachmentPickResult> {
@@ -1310,6 +1335,7 @@ export async function uploadChatPhoto(
         },
       ),
     onProgress,
+    options?.signal,
   );
 }
 
@@ -1385,7 +1411,12 @@ export function uploadChatPick(
       first = false;
       const ready = await prepared;
       if (ready.status !== "ready") return ready;
-      return sendChatPhoto(ready, () => abortable(ticket, signal), onProgress);
+      return sendChatPhoto(
+        ready,
+        () => abortable(ticket, signal),
+        onProgress,
+        signal,
+      );
     };
   });
 }

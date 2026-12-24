@@ -45,6 +45,10 @@ import {
   CHAT_MESSAGE_ACTION_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
+import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
+import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
+import { COUNCIL_OFFICER_REPOSITORY } from '#domain/repositories/council-officer.repository.interface';
+import { SupabaseCouncilOfficerRepository } from '../../infrastructure/supabase/repositories/supabase-council-officer.repository';
 import { AffiliationModule } from '../affiliation/affiliation.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
@@ -109,6 +113,15 @@ import { TaskModule } from '../task/task.module';
     ActivityService,
     // What waits on the caller in chat, for Channels (#8301).
     ActivityNeedsYouService,
+    // The jobs its council looks for (#8921).
+    {
+      provide: COUNCIL_OFFICER_REPOSITORY,
+      useClass: SupabaseCouncilOfficerRepository,
+    },
+    {
+      provide: AFFILIATION_REPOSITORY,
+      useClass: SupabaseAffiliationRepository,
+    },
     // To do's minutes rows (#5949), read through `MeetingService` in one
     // round trip (#6061 step 2).
     ActivityMinutesService,

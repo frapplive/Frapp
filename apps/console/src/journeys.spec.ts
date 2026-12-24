@@ -405,7 +405,7 @@ describe("the journeys table", () => {
       announce(live, ["pulls", "health"]);
       await expect.poll(() => journeyOfPlan(db, id), { timeout: 2_000 }).toMatchObject({ stage: "waiting_for_yes" });
       await queued(id, 1, "waiting");
-      // A pass that wrote a journey says so, for what reads journeys (Metrics); one that changed nothing is silent.
+      // A pass that wrote a journey says so, for what reads journeys (Shipping); one that changed nothing is silent.
       expect(heard.filter((change) => change.areas.includes("journeys"))).toHaveLength(1);
       await keeper.sweep();
       expect((await journey(id)).stage).toBe("in_line");
