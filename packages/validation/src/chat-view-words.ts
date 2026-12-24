@@ -511,6 +511,8 @@ export const SLASH_WORDS = {
   /** The answer was lost, so it may or may not have run. */
   unconfirmed: (token: string) =>
     `Couldn't confirm /${token} ran. Check before you send it again.`,
+  /** Its Retry settled nothing either: no answer, or a refusal. */
+  stillUnconfirmed: "Still couldn't confirm these points.",
 } as const;
 
 /** The composer (R6Composer, R15Messages). */
@@ -851,7 +853,7 @@ export const SIDE_PANE_WORDS = {
   searchFailed: "The search didn't finish",
   noResults: "No messages match.",
   /** The search stopped before it looked everywhere: not "nothing found". */
-  searchTimedOut: "The search took too long and stopped. Try fewer words.",
+  searchTimedOut: "The search took too long and stopped. Try other words.",
   searchPartial: "The search stopped early. Some messages may be missing.",
   /** On a result from another conversation: "in # Cabinet". */
   resultIn: (name: string, direct: boolean) =>

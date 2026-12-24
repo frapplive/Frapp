@@ -14,7 +14,7 @@ import {
 } from "./task-who-picker";
 
 /** Where a part of the directory stands, for the picker's empty lines. */
-export type WhoReadState = "loading" | "ready" | "error";
+type WhoReadState = "loading" | "ready" | "error";
 
 export interface WhoDirectoryRead {
   directory: WhoDirectory;
@@ -73,7 +73,7 @@ interface Read<T> {
 }
 
 /** The reads {@link useWhoDirectory} draws the directory from. */
-export interface WhoDirectoryReads {
+interface WhoDirectoryReads {
   members: Read<readonly WhoMemberSource[]>;
   roster: Read<readonly WhoMemberSource[]>;
   roles: Read<unknown>;
@@ -86,12 +86,10 @@ export interface WhoDirectoryReads {
 }
 
 /**
- * {@link useWhoDirectory} from reads the caller made: the hook itself, and
- * web specs that stub those reads on the `@repo/hooks` barrel, which the
- * hook's own imports don't go through. One place for the states and the
- * roster rule, so a spec's picker reads the way the app's does.
+ * {@link useWhoDirectory} from the reads it made: the states and the roster
+ * rule.
  */
-export function useWhoDirectoryOf(reads: WhoDirectoryReads): WhoDirectoryRead {
+function useWhoDirectoryOf(reads: WhoDirectoryReads): WhoDirectoryRead {
   const { members, roster, roles, tiers, groups, viewerUserId, withSets } =
     reads;
   const { classTerm } = reads;

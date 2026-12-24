@@ -83,6 +83,44 @@ describe('SupabaseMeetingNotesRepository — tenant scope', () => {
     expect(rowOf('notes-b')?.notes).toBe('new notes');
   });
 
+  it('upsert with a version writes only over that version', async () => {
+    const mine = {
+      meeting_id: MEETING,
+      chapter_id: CHAPTER_B,
+      user_id: MEMBER,
+      notes: 'new notes',
+      added_by: null,
+    };
+    expect(await repo.upsert(mine, '2026-11-09T00:00:00.000Z')).toBeNull();
+    expect(rowOf('notes-b')?.notes).toBe('Secret notes');
+    expect((await repo.upsert(mine, AT))?.notes).toBe('new notes');
+  });
+
+  it('upsert over "none yet" writes nothing over a row that is there', async () => {
+    const mine = {
+      meeting_id: MEETING,
+      chapter_id: CHAPTER_B,
+      user_id: MEMBER,
+      notes: 'new notes',
+      added_by: null,
+    };
+    expect(await repo.upsert(mine, null)).toBeNull();
+    expect(rowOf('notes-b')?.notes).toBe('Secret notes');
+    const other = '0c000000-0000-4000-8000-0000000000a7';
+    expect((await repo.upsert({ ...mine, user_id: other }, null))?.notes).toBe(
+      'new notes',
+    );
+  });
+
+  it('delete with a version deletes only that version', async () => {
+    const at = (expected: string) =>
+      repo.delete(CHAPTER_B, MEETING, MEMBER, expected);
+    expect(await at('2026-11-09T00:00:00.000Z')).toBe(false);
+    expect(rowOf('notes-b')).toBeDefined();
+    expect(await at(AT)).toBe(true);
+    expect(rowOf('notes-b')).toBeUndefined();
+  });
+
   it("delete leaves another chapter's notes alone", async () => {
     await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.delete(CHAPTER_B, MEETING, MEMBER),

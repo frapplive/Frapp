@@ -42,7 +42,7 @@ export const WHO_FINDER_WORDS = {
  * a tier's, or a role's or class's people, so a line reads as a set before
  * its name is read.
  */
-export type WhoChoiceMark = "chapter" | "tier" | "role" | "group";
+type WhoChoiceMark = "chapter" | "tier" | "role" | "group";
 
 /**
  * How a person's line looks, as a chat row draws them: their photo or

@@ -87,7 +87,7 @@ export class MeetingNotesController {
   @Put('meetings/:id/notes')
   @ApiOperation({
     summary:
-      'Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused`',
+      'Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused`',
   })
   @ApiOkResponse({ type: MeetingNotesDto })
   async save(
@@ -96,7 +96,13 @@ export class MeetingNotesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SaveMeetingNotesDto,
   ): Promise<MeetingNotesDto> {
-    return this.notes.save(chapterId, id, userId, dto.notes);
+    return this.notes.save(
+      chapterId,
+      id,
+      userId,
+      dto.notes,
+      dto.expected_updated_at,
+    );
   }
 
   @Post('meetings/:id/note-takers')

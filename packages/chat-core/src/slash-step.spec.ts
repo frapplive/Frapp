@@ -224,6 +224,14 @@ describe("a run's answer", () => {
       failure: null,
       lasting: SLASH_WORDS.unconfirmed("poll"),
     });
+    // Its row says so beside its own Retry, which a toast would cover (#8592).
+    expect(
+      slashRunOutcome({ ok: true, unconfirmed: true, onRow: true }, poll),
+    ).toEqual({ failure: null, lasting: null });
+    // Nobody sees that row from another conversation.
+    expect(
+      slashRunOutcome({ ok: true, unconfirmed: true, onRow: true }, poll, false),
+    ).toEqual({ failure: null, lasting: SLASH_WORDS.unconfirmed("poll") });
     expect(
       slashRunOutcome({ ok: true, warning: "Card didn't post" }, poll),
     ).toEqual({

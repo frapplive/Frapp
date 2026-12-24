@@ -160,6 +160,7 @@ function draw(
     openThread: null,
     retry: vi.fn(),
     discard: vi.fn(),
+    replay: null,
     jumpTo: vi.fn(),
     act: null,
     memberCount: null,
@@ -594,6 +595,59 @@ describe("a message that didn't send", () => {
     expect(
       screen.getByRole("button", { name: MESSAGE_WORDS.discard }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a command's row whose card won't come", () => {
+  const REPLAY = {
+    command: "points",
+    clientMessageId: "cmid-1",
+    channelId: "general",
+  } as ChatMessage["_replay"];
+  const LOST = "Couldn't confirm these points were recorded.";
+
+  it("says the answer was lost and sends the same request again on Retry (#8592)", async () => {
+    let answered = () => {};
+    const replay = vi.fn(() => new Promise<void>((done) => (answered = done)));
+    const row = message({
+      sender_id: VIEWER,
+      kind: "loading",
+      _status: "unconfirmed",
+      _error: LOST,
+      _replay: REPLAY,
+    });
+    draw(row, { replay });
+    expect(screen.getByText(LOST)).toBeInTheDocument();
+    // It can be the only trace of points that were given.
+    expect(
+      screen.queryByRole("button", { name: MESSAGE_WORDS.discard }),
+    ).toBeNull();
+    const retry = screen.getByRole("button", { name: MESSAGE_WORDS.retry });
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    expect(replay.mock.calls).toEqual([[row]]);
+    await act(async () => answered());
+    fireEvent.click(retry);
+    expect(replay).toHaveBeenCalledTimes(2);
+  });
+
+  it("says what was saved when only the card is missing, with nothing to press", () => {
+    draw(
+      message({
+        sender_id: VIEWER,
+        kind: "loading",
+        _status: "recorded",
+        _error: "Task created. Its card didn't post, so don't send it again.",
+      }),
+      { replay: vi.fn() },
+    );
+    expect(
+      screen.getByText(
+        "Task created. Its card didn't post, so don't send it again.",
+      ),
+    ).toBeInTheDocument();
+    for (const name of [MESSAGE_WORDS.retry, MESSAGE_WORDS.discard])
+      expect(screen.queryByRole("button", { name })).toBeNull();
   });
 });
 

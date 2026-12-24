@@ -579,7 +579,7 @@ export async function journeyOfPlan(db: Db, plan: number): Promise<JourneyRow | 
   return rows[0] ? rowOf(rows[0]) : null;
 }
 
-/** A journey with who posted its plan: the account (person and name) the Metrics page counts it under, with its builds' accounts. */
+/** A journey with who posted its plan: the account (person and name) the Shipping page counts it under, with its builds' accounts. */
 export interface PostedJourney extends JourneyRow {
   postedBy: string;
   /** The poster's GitHub login: two people's connections may share a name (#7377). */
@@ -591,7 +591,7 @@ const postedOf = (row: PostedRow): PostedJourney => ({ ...rowOf(row), postedBy: 
 
 /**
  * Every journey whose plan was posted from `from` to `to`, oldest first: the
- * Metrics page (metrics.ts) counts each one once. Bounded by the plan's
+ * Shipping page (metrics.ts) counts each one once. Bounded by the plan's
  * post time, which has no index of its own (only with its issue, and for
  * waiting plans), so this reads the plans table through: a few hundred rows.
  */
@@ -603,7 +603,7 @@ export async function journeysPosted(db: Db, from: Date, to: Date): Promise<Post
   return rows.map(postedOf);
 }
 
-/** Every journey that merged from `from` to `to`, oldest merge first, whenever its plan was posted: Metrics' merge counts. */
+/** Every journey that merged from `from` to `to`, oldest merge first, whenever its plan was posted: Shipping's merge counts. */
 export async function journeysMerged(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
   const { rows } = await db.query<PostedRow>(
     `select ${COLUMNS}, p.by_label, p.by_login from ${FROM} where j.merged_at >= $1 and j.merged_at <= $2 order by j.merged_at, j.plan_id`,
@@ -676,7 +676,7 @@ export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: 
     try {
       const list = open ? [...new Set([...asked, ...(await issuesToRefresh(db))])] : asked;
       // A journey written is announced on its own: a plan, card or pull request change reaches it seconds later, and what
-      // reads journeys (the Metrics page) would otherwise have read them before they moved. Nothing here hears it back.
+      // reads journeys (the Shipping page) would otherwise have read them before they moved. Nothing here hears it back.
       if (list.length && (await refreshJourneys(db, { issues: list })) > 0) announce(live, ["journeys"]);
     } catch (error) {
       log(JSON.stringify({ event: "journeys_failed", reason: error instanceof Error ? error.message : String(error) }));

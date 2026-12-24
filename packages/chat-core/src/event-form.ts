@@ -161,7 +161,7 @@ export interface EventFormZonePoint {
 }
 
 /** Points for coming on a new event: the spec's default. */
-export const EVENT_FORM_DEFAULT_POINTS = 10;
+const EVENT_FORM_DEFAULT_POINTS = 10;
 
 /**
  * A new event's draft, from whatever the plus, a `/event`, a calendar day or

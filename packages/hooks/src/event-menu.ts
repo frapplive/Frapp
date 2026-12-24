@@ -13,10 +13,8 @@ import {
 
 /**
  * An event's ⋯ in the new look (#7897), on its page and on Calendar's rows
- * (right click on web, a long press on the phone), as today's event menu
- * offers it (`apps/mobile/lib/events/use-event-menu.tsx`, web's event
- * sheet): Edit, Duplicate, Copy link, Send in chat (#8187), then after a
- * line Delete. Web
+ * (right click on web, a long press on the phone): Edit, Duplicate, Copy
+ * link, Send in chat (#8187), then after a line Delete. Web
  * (`apps/web/frapp/events/event-menu.tsx`) and the phone
  * (`apps/mobile/frapp/events/event-menu.tsx`) draw these rows, in this
  * order and these words, so they can't drift. A page folds its minutes'

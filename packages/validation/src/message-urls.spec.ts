@@ -34,9 +34,7 @@ describe("isOpenableHref", () => {
   });
 });
 
-// The markdown syntax (`[text](url)`, `<url>`, code) is the parser's; the
-// mobile renderer's spec (`apps/mobile/components/chat/message-markdown.spec.tsx`)
-// covers how those and bare URLs come out of a parsed body.
+// The markdown syntax (`[text](url)`, `<url>`, code) is the parser's.
 describe("bareUrls", () => {
   const link = (text: string, start: number, href = text.slice(start)) => ({
     start,

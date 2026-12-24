@@ -9313,7 +9313,7 @@ export interface paths {
         };
         /** The caller’s own notes on these minutes and who else takes notes; the author and editors read everyone’s */
         get: operations["MeetingNotesController_get_v1"];
-        /** Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused` */
+        /** Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused` */
         put: operations["MeetingNotesController_save_v1"];
         post?: never;
         delete?: never;
@@ -21238,6 +21238,11 @@ export interface components {
         SaveMeetingNotesDto: {
             /** @description The caller’s own notes, as typed. Empty clears them. Kept only while the minutes are a draft, and 30 days at most. */
             notes: string;
+            /**
+             * Format: date-time
+             * @description The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there.
+             */
+            expected_updated_at?: string | null;
         };
         AddMeetingNoteTakerDto: {
             /**

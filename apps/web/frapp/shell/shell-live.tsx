@@ -2,7 +2,11 @@
 
 import { Suspense, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useMarkNotificationScreensSeen, useMyChatTimeout } from "@repo/hooks";
+import {
+  useMarkNotificationScreensSeen,
+  useMyChatTimeout,
+  useReportQueueFollowsNotices,
+} from "@repo/hooks";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { isModuleEnabled } from "@repo/validation";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
@@ -79,6 +83,7 @@ function LiveBindings() {
     invalidate: [["notifications"]],
     enabled: Boolean(userId),
   });
+  useReportQueueFollowsNotices();
   const { access } = useShellAccess();
   useBidVoteLive(
     access.kind === "chapter" && isModuleEnabled(access.enabledModules, "rush"),

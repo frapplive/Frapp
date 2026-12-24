@@ -34,43 +34,24 @@ const state = vi.hoisted(() => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", async () => {
-  const jump = await vi.importActual<typeof import("@repo/hooks/channel-jump")>(
-    "@repo/hooks/channel-jump",
-  );
-  const find = await vi.importActual<typeof import("@repo/hooks/find-results")>(
-    "@repo/hooks/find-results",
-  );
-  const settings = await vi.importActual<
-    typeof import("@repo/hooks/settings-search")
-  >("@repo/hooks/settings-search");
-  const pages = await vi.importActual<
-    typeof import("@repo/hooks/settings-pages")
-  >("@repo/hooks/settings-pages");
-  const browse = await vi.importActual<
+vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-threads")>()),
+  useAskThreads: () => ({ startThread: state.startThread }),
+}));
+vi.mock("@repo/hooks/resources-view", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@repo/hooks/resources-view")>();
+  const { prepareResourceSearch, searchResources } = await vi.importActual<
     typeof import("@repo/hooks/resources-browse")
   >("@repo/hooks/resources-browse");
-  const { RESOURCES_WORDS } = await vi.importActual<
-    typeof import("@repo/hooks/resources-view")
-  >("@repo/hooks/resources-view");
   return {
-    ...jump,
-    ...find,
-    ...settings,
-    ...pages,
-    ...browse,
-    RESOURCES_WORDS,
-    useAskThreads: () => ({ startThread: state.startThread }),
+    ...actual,
     useFindDocuments: (query: string, enabled: boolean) => {
       const index = (state.resources as { index: never }).index;
       return {
         documents:
           enabled && index
-            ? browse.searchResources(
-                index,
-                browse.prepareResourceSearch(index),
-                query,
-              )
+            ? searchResources(index, prepareResourceSearch(index), query)
             : undefined,
         loading: false,
         failed: false,
@@ -79,41 +60,61 @@ vi.mock("@repo/hooks", async () => {
         retry: () => undefined,
       };
     },
-    // The Settings lists' rule, read from this spec's permissions (#6456).
-    useSettingsPages: () => ({
-      pages: [],
-      ready: true,
-      context: {
-        permissions: state.permissions,
-        platform: "phone",
-        aiAvailable: true,
-        isModuleEnabled: () => true,
-      },
-    }),
-    SEARCH_MIN_QUERY_LENGTH: 3,
-    useChapterAccent: () => null,
-    useCurrentChapter: () => ({ data: state.chapter }),
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useCurrentUser: () => ({ data: { id: "u1" } }),
-    // The debounce has let the words go.
-    useDebouncedValue: (value: string) => value,
-    useSearch: (query: string) => {
-      state.asked.push(query);
-      return state.search;
-    },
-    useChannelJump: () => ({
-      channels: state.channels,
-      findChannels: state.channels,
-      recent: state.channels.filter((c) => state.recentIds.includes(c.id)),
-      unread: state.channels.filter((c) => state.unreadIds.includes(c.id)),
-      countsFor: (id: string) =>
-        state.unreadIds.includes(id)
-          ? { unreadCount: 3, mentionCount: 0 }
-          : undefined,
-      categoryOf: (channel: { category?: string }) => channel.category,
-    }),
   };
 });
+// The Settings lists' rule, read from this spec's permissions (#6456).
+vi.mock("@repo/hooks/use-settings-pages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-settings-pages")>()),
+  useSettingsPages: () => ({
+    pages: [],
+    ready: true,
+    context: {
+      platform: "phone",
+      permissions: state.permissions,
+      aiAvailable: true,
+      isModuleEnabled: () => true,
+    },
+  }),
+}));
+vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
+  useChapterAccent: () => null,
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: state.chapter }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useCurrentUser: () => ({ data: { id: "u1" } }),
+}));
+// The debounce has let the words go.
+vi.mock("@repo/hooks/use-debounced-value", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-debounced-value")>()),
+  useDebouncedValue: <T,>(value: T) => value,
+}));
+vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-search")>()),
+  useSearch: (query: string) => {
+    state.asked.push(query);
+    return state.search;
+  },
+}));
+vi.mock("@repo/hooks/use-channel-jump", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-channel-jump")>()),
+  useChannelJump: () => ({
+    channels: state.channels,
+    findChannels: state.channels,
+    recent: state.channels.filter((c) => state.recentIds.includes(c.id)),
+    unread: state.channels.filter((c) => state.unreadIds.includes(c.id)),
+    countsFor: (id: string) =>
+      state.unreadIds.includes(id)
+        ? { unreadCount: 3, mentionCount: 0 }
+        : undefined,
+    categoryOf: (channel: { category?: string }) => channel.category,
+  }),
+}));
 // Who has Frapp Intelligence, as the Ask page reads it (#7427): the member
 // holds `ai:use` and the space is a chapter's.
 vi.mock("@/frapp/ask/ask-access", () => ({
@@ -439,6 +440,17 @@ describe("the phone's search", () => {
   it("says the search didn't finish, and tries again", async () => {
     state.search.isError = true;
     state.search.error = { statusCode: 503 };
+    await draw();
+    await type("zzzz");
+    const said = screenText(tree!);
+    expect(said).toContain(SEARCH_WORDS.failed);
+    expect(said).not.toContain("Nothing for");
+    await press("Try again");
+    expect(state.search.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when part of the search ran out of time, never that there is nothing (#8591)", async () => {
+    state.search.data = { payload: {}, timedOutSources: ["members"] };
     await draw();
     await type("zzzz");
     const said = screenText(tree!);

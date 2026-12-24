@@ -88,10 +88,10 @@ export type KeptChapter = {
 };
 
 /** A channel category as the channel list heads its sections. */
-export type KeptCategory = { id: string; name: string; display_order: number };
+type KeptCategory = { id: string; name: string; display_order: number };
 
 /** The member's own arrangement of the channel list. */
-export type KeptArrangement = {
+type KeptArrangement = {
   pinned_channel_ids: string[];
   collapsed_sections: string[];
   unread_only: boolean;

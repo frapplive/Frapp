@@ -330,7 +330,7 @@ function asEcho(row: RawChatMessage): RawChatMessage {
   return echo;
 }
 
-export interface NewestReadHandle {
+interface NewestReadHandle {
   complete: (newestMessageId: string | null) => void;
   fail: () => void;
 }

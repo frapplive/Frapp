@@ -160,7 +160,7 @@ interface CachedTask {
 }
 
 /** One line of a task's checklist (#4003), as the task reads carry it. */
-export type TaskSubtask = components["schemas"]["TaskSubtaskDto"];
+type TaskSubtask = components["schemas"]["TaskSubtaskDto"];
 
 type TaskPatch = Partial<
   Pick<
@@ -686,13 +686,13 @@ export type TaskEdit = components["schemas"]["UpdateTaskDto"];
 export type TaskEditScope = NonNullable<TaskEdit["scope"]>;
 
 /** How a task read says it repeats (#5119); null on a task that doesn't. */
-export type TaskSeriesSummary = components["schemas"]["TaskSeriesSummaryDto"];
+type TaskSeriesSummary = components["schemas"]["TaskSeriesSummaryDto"];
 
 /**
  * How far a group task is (#4295 step 3), on each of its copies; null on a
  * task given to one person.
  */
-export type TaskGroupSummary = components["schemas"]["TaskGroupSummaryDto"];
+type TaskGroupSummary = components["schemas"]["TaskGroupSummaryDto"];
 
 /**
  * An officer edits a task (#4296). Send only the fields that changed; `null`

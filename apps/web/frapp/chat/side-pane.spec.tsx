@@ -237,6 +237,7 @@ const KIT: RowKit = {
   openThread: null,
   retry: vi.fn(),
   discard: vi.fn(),
+  replay: null,
   jumpTo: vi.fn(),
   act: null,
   memberCount: null,
