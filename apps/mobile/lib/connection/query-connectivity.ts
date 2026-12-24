@@ -4,15 +4,8 @@
  * ## The gap this closes
  *
  * Nothing in this app wired `onlineManager` or `focusManager`, and
- * `lib/frapp-client.tsx` sets `refetchOnWindowFocus: false`. The consequence was
- * written down three separate times, each next to a control added to work
- * around it:
- *
- * - `components/state-block.tsx` — "`ErrorState` takes an explicit `onRetry`
- *   because … nothing wires `onlineManager`. Without a retry control a blip at
- *   launch leaves a screen dead until a force-quit."
- * - `app/(app)/(tabs)/index.tsx` and `app/(app)/events.tsx` — the same reasoning, in
- *   full, above their retry buttons.
+ * `lib/frapp-client.tsx` sets `refetchOnWindowFocus: false`, so a blip at launch
+ * left a screen dead until a force-quit unless it drew a retry control.
  *
  * With both managers wired, `refetchOnReconnect` (a TanStack default) starts
  * firing: stale queries are read again when the network comes back, and when

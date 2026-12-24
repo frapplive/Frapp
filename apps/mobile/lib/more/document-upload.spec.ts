@@ -3,6 +3,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { moduleDisabledMessage } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
@@ -21,6 +22,11 @@ import {
   uploadDocumentPhoto,
   uploadDocumentVersion,
 } from "./document-upload";
+
+vi.mock("@repo/observability/identified-posthog", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  captureUiEvent: vi.fn(),
+}));
 
 /**
  * s21's wire steps (#3399). What these pin: the pick sends nothing, the upload
@@ -71,6 +77,18 @@ beforeEach(() => {
 });
 
 const filePicker = vi.mocked(DocumentPicker);
+
+/** What a native module throws: a code, and a message that is never recorded. */
+function threw(code: string) {
+  return Object.assign(new Error("file:///cache/IMG_2.HEIC"), { code });
+}
+
+/** The codes of the failures recorded for PostHog (#9010). */
+function recorded() {
+  return vi
+    .mocked(captureUiEvent)
+    .mock.calls.map(([event, sent]) => event === "upload-failed" && sent?.code);
+}
 
 function filePick(asset: {
   uri: string;
@@ -213,7 +231,7 @@ describe("pickDocumentFile (#3401)", () => {
 
   it("reads a photo that won't decode as a photo failure, not a wrong type", async () => {
     vi.mocked(ImageManipulator.manipulate).mockImplementationOnce((() => ({
-      renderAsync: vi.fn().mockRejectedValue(new Error("decode")),
+      renderAsync: vi.fn().mockRejectedValue(threw("ERR_IMAGE_LOADING")),
     })) as never);
     filePick({
       uri: "file:///cache/IMG_2.HEIC",
@@ -225,14 +243,16 @@ describe("pickDocumentFile (#3401)", () => {
       status: "refused",
       reason: PHOTO_FILE_FAILED,
     });
+    expect(recorded()).toEqual(["ERR_IMAGE_LOADING"]);
   });
 
   it("reads a picker that throws as a sentence, never a rejection", async () => {
-    filePicker.getDocumentAsync.mockRejectedValue(new Error("busy"));
+    filePicker.getDocumentAsync.mockRejectedValue(threw("ERR_PICKING"));
     await expect(pickDocumentFile()).resolves.toEqual({
       status: "refused",
       reason: "Couldn't open that file. Try again in a moment.",
     });
+    expect(recorded()).toEqual(["ERR_PICKING"]);
   });
 });
 

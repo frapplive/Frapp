@@ -1,17 +1,12 @@
 /**
- * The member's recent emoji and the quick reactions, without the emoji
- * catalog (`./emoji` imports that), so a message row's quick-reaction bar can
- * record a use without pulling ~110 KB into the chunk that paints the thread.
+ * The quick reactions, how two spellings of one emoji compare, and the recent
+ * emoji an older build stored, without the emoji catalog (`./emoji` imports
+ * that), so a message row's quick-reaction bar doesn't pull ~110 KB into the
+ * chunk that paints the thread.
  *
- * Recent, not frequent: the list is most-recently-used, as iMessage's tapback
- * row and keyboard keep it. Discord's count-ranked "Frequently used" is the
- * one its members ask to reset, because an emoji used a lot last month holds
- * its slot long after they've moved on. Kept per device (localStorage on web,
- * AsyncStorage on mobile), like the system keyboards' own recents.
- *
- * The current look's pickers. The new look ranks by fading frequency
- * instead (`./emoji-frequent`, Paul's pick for #6735, 2026-12-03), which
- * answers the same complaint by letting old uses fade.
+ * Nothing writes the recents now: the pickers rank by fading frequency
+ * (`./emoji-frequent`). A device that has none of those yet starts from its
+ * recents (`seedFromRecentEmoji`).
  */
 
 /**
@@ -20,7 +15,7 @@
  */
 export const QUICK_REACTIONS: readonly string[] = ["👍", "🙏", "✅", "🔥"];
 
-/** How many recent emoji a picker shows: two lines of eight. */
+/** The most recents an older build kept. */
 export const RECENT_EMOJI_LIMIT = 16;
 
 /** Storage key on both surfaces. `v1`: a space-separated list, newest first. */
@@ -46,18 +41,6 @@ export function canonicalEmoji(
 ): string {
   const key = emojiKey(emoji);
   return existing.find((e) => emojiKey(e) === key) ?? emoji;
-}
-
-/** `emoji` moved to the front of `recent`, once, capped at the limit. */
-export function withRecentEmoji(
-  recent: readonly string[],
-  emoji: string,
-): string[] {
-  const key = emojiKey(emoji);
-  return [emoji, ...recent.filter((e) => emojiKey(e) !== key)].slice(
-    0,
-    RECENT_EMOJI_LIMIT,
-  );
 }
 
 /**
@@ -93,8 +76,4 @@ export function parseRecentEmoji(raw: unknown): string[] {
     if (out.length === RECENT_EMOJI_LIMIT) break;
   }
   return out;
-}
-
-export function serializeRecentEmoji(recent: readonly string[]): string {
-  return recent.join(" ");
 }

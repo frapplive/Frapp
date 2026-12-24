@@ -13,12 +13,11 @@ import { ErrorCard } from "../ui/states";
 
 /**
  * The new Frapp's own error screen on the phone (3H, #7693; board
- * P3HPhoneError): a screen that throws inside the new tree lands here, in
- * the new look, never on today's `components/route-error.tsx` screen. The
- * words are web's (`FRAPP_ERROR_WORDS` in `@repo/validation`), so a failure
+ * P3HPhoneError): a signed-in screen that throws lands here. The root
+ * layout's own fallback is `components/route-error.tsx`. The words are web's (`FRAPP_ERROR_WORDS` in `@repo/validation`), so a failure
  * reads one way on both apps.
  *
- * Its rules are today's (`components/route-error.tsx`, #3378): each screen
+ * Its rules (#3378): each screen
  * of the new stack and each of its tabs sits in its own boundary
  * (`frappStackScreenLayout`, `frappTabScreenLayout`), so the rest of the app
  * keeps working; a pushed screen keeps a way back, a tab has the tab bar;

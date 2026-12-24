@@ -29,14 +29,6 @@ export function dayWord(day: string): string {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(at);
 }
 
-/** The axis top: the smallest of 1, 2 or 5 times a power of ten at or above the largest value, so the axis reads in round numbers. */
-export function niceTop(most: number): number {
-  if (most <= 0) return 1;
-  const power = 10 ** Math.floor(Math.log10(most));
-  for (const step of [1, 2, 5, 10]) if (step * power >= most) return step * power;
-  return 10 * power;
-}
-
 const plain = (value: number) => count(Math.round(value * 10) / 10);
 
 /** The day with the most, as "Dec 3 (7)"; empty when every day is zero. */

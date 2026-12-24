@@ -11,21 +11,15 @@
  * the keys are `CHAT_BACKGROUND_BUILT_INS` in `@repo/validation`.
  *
  * Here and not in `@repo/theme` since #6851: all of that package but its
- * tokens is fenced from the new tree (`spec/ui/cutover.md` § The fence), and
- * a background is something a chapter picked, not a look's chrome, so both
- * looks draw the same paints. Two values do belong to a look, and each is
- * handed in as `ground`, the colour of that look's window: Plain's base, and
- * the colour of the scrim over a photo. `@repo/theme/chat-backgrounds` binds
- * them to the legacy look's ground; the new tree passes its own.
+ * tokens is fenced from the new tree (`spec/ui/cutover.md` § The fence). Two
+ * values belong to the look, and are handed in as `ground`, the colour of its
+ * window: Plain's base, and the colour of the scrim over a photo.
  *
- * Every one is dark, because both looks are dark-only and a thread's text
- * tokens are tuned for a dark ground. Each look has an AA guard that measures
- * its text tokens against every pixel colour a background can produce
- * (`chatBackgroundPaintSamples`), so a new or brighter background fails there
- * rather than on a member's screen:
- * `apps/web/components/chat/chat-background-contrast.spec.ts` for the legacy
- * look and `apps/mobile/frapp/chat/chat-background-contrast.spec.ts` for the
- * new one.
+ * Every one is dark, because the look is dark-only and a thread's text tokens
+ * are tuned for a dark ground. An AA guard measures the text tokens against
+ * every pixel colour a background can produce (`chatBackgroundPaintSamples`),
+ * so a new or brighter background fails there rather than on a member's
+ * screen: `apps/mobile/frapp/chat/chat-background-contrast.spec.ts`.
  */
 import { mixHex } from "@repo/color";
 
@@ -145,7 +139,7 @@ const SNOW_FLAKES = [
 ] as const;
 
 /**
- * Every built-in but Plain: its colours are its own, the same in both looks.
+ * Every built-in but Plain: its colours are its own.
  */
 const PICKED_PAINTS: Record<
   Exclude<ChatBackgroundBuiltInKey, "plain">,
@@ -154,7 +148,7 @@ const PICKED_PAINTS: Record<
   "gold-glow": {
     base: "#0B0A08",
     // The concept page's top glow was 0.20; where the two glows meet that put
-    // the legacy look's `muted` text at 4.33:1, so it is 0.16 here (the AA guard measures it).
+    // muted text at 4.33:1 in the old look, so it is 0.16 here.
     layers: [
       {
         kind: "radial",

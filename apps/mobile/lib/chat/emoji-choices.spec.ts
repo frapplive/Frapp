@@ -19,7 +19,6 @@ import {
   useQuickReactions,
   useSkinTone,
 } from "./emoji-choices";
-import { resetRecentEmojiForTests } from "./recent-emoji";
 
 const multiGet = vi.mocked(AsyncStorage.multiGet);
 const getItem = vi.mocked(AsyncStorage.getItem);
@@ -64,7 +63,6 @@ function lastStoredFrequent(): string[] {
 describe("the member's emoji choices on the phone", () => {
   beforeEach(() => {
     resetEmojiChoicesForTests();
-    resetRecentEmojiForTests();
     multiGet.mockReset();
     getItem.mockReset();
     getItem.mockResolvedValue(null);
@@ -121,7 +119,7 @@ describe("the member's emoji choices on the phone", () => {
     expect(lastStoredFrequent()).toEqual(["🎉", "🔥"]);
   });
 
-  it("climbs an emoji with each use and also keeps today's recents", async () => {
+  it("climbs an emoji with each use", async () => {
     stored({
       [FREQUENT_EMOJI_STORAGE_KEY]: JSON.stringify([["🎉", 1, Date.now()]]),
     });
@@ -129,7 +127,6 @@ describe("the member's emoji choices on the phone", () => {
     recordEmojiUse("🔥");
     await settle();
     expect(lastStoredFrequent()[0]).toBe("🔥");
-    expect(setItem).toHaveBeenCalledWith(RECENT_EMOJI_STORAGE_KEY, "🔥");
   });
 
   it("ranks a use for this run but never writes over a store it couldn't read", async () => {
