@@ -2,7 +2,6 @@ import createClient, { Middleware } from "openapi-fetch";
 import { abortReason } from "./abort";
 import { codeOf, failureOf } from "./api-error";
 import {
-  CLIENT_APP_HEADER,
   CLIENT_BUILD_HEADER,
   CLIENT_DEVICE_HEADER,
   CLIENT_HIDDEN_HEADER,
@@ -38,12 +37,6 @@ export interface FrappClientConfig {
    * (#6611), which the policy doesn't govern, and nothing in a browser.
    */
   clientVersion?: string;
-  /**
-   * The calling app's id, sent as {@link CLIENT_APP_HEADER} on every request
-   * (#6487): `live.frapp.mobile` or `live.frapp.mobile.staging`. Mobile native
-   * builds set it; web and Expo Go leave it unset.
-   */
-  clientApp?: string;
   /**
    * The web app's build, sent as {@link CLIENT_BUILD_HEADER} on every request
    * so the API's speed recorder can tell builds of the dashboard apart
@@ -293,7 +286,7 @@ type CallResult = { error?: unknown; response: Response };
 
 // The request headers this client sets, defined once in `@repo/validation`,
 // which the API reads them from too. Re-exported for the SDK's consumers.
-export { CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
+export { CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
 
 /** Whether this browser page is hidden right now, or null off the browser. */
 function pageHidden(): boolean | null {
@@ -459,10 +452,6 @@ export const createFrappClient = (config: FrappClientConfig) => {
 
       if (config.clientVersion) {
         request.headers.set(CLIENT_VERSION_HEADER, config.clientVersion);
-      }
-
-      if (config.clientApp) {
-        request.headers.set(CLIENT_APP_HEADER, config.clientApp);
       }
 
       if (config.clientBuild) {

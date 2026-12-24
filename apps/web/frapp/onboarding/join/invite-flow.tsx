@@ -30,7 +30,7 @@ import {
   openInAppUrl,
 } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
-import { useAppInstall } from "@/lib/app-install";
+import { appInstallUrl } from "@/lib/app-install";
 import {
   clearJoinMark,
   inviteVisitId,
@@ -95,7 +95,6 @@ export function InviteFlow({ token }: { token: string }) {
   const [visitId] = useState(() => inviteVisitId(token));
   const record = useInviteFunnel(token, visitId);
   const phone = usePhonePlatform();
-  const { app, installUrl } = useAppInstall(phone);
 
   const [askOpen, setAskOpen] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -334,19 +333,19 @@ export function InviteFlow({ token }: { token: string }) {
   } else if (offerApp) {
     panel = (
       <>
-        {countLine(JOIN_WORDS.phoneLine(app.name))}
+        {countLine(JOIN_WORDS.phoneLine)}
         <Button asChild variant="main" className="fr:w-full">
-          <a href={openInAppUrl(phone, token, app)}>
-            {JOIN_WORDS.openInApp(app.name)}
+          <a href={openInAppUrl(phone, token)}>{JOIN_WORDS.openInApp}</a>
+        </Button>
+        <Button asChild className="fr:w-full">
+          <a
+            href={appInstallUrl(phone)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {JOIN_WORDS.getApp}
           </a>
         </Button>
-        {installUrl ? (
-          <Button asChild className="fr:w-full">
-            <a href={installUrl} target="_blank" rel="noopener noreferrer">
-              {JOIN_WORDS.getApp(app.name)}
-            </a>
-          </Button>
-        ) : null}
       </>
     );
   } else if (step === "existing") {

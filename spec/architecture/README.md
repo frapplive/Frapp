@@ -60,7 +60,6 @@ What to know before adding one:
 - Staging sleeps when nobody uses it. A database job wakes it only for the work named in `api_work_due` and `api_morning_work_due`, so a new time-critical job must be added there or it won't run on staging.
 - A job runs across every chapter, because it has no caller. Whatever it writes is tied to the chapter of the row it found.
 - A cron hour is UTC.
-- On staging, a chapter that has moved to production is skipped, unless the job sets `keepWhenMoved: true`. That is only for deletion sweeps that must finish past a retention date.
 
 The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.mdx`.
 

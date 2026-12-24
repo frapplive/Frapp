@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   STORE_LISTING_URLS,
   extractInviteToken,
-  nativeAppForOrigin,
   openAppUrl,
-  PRODUCTION_APP_ORIGIN,
-  PRODUCTION_NATIVE_APP,
-  STAGING_NATIVE_APP,
   openInAppUrl,
   phonePlatform,
 } from "./index";
@@ -61,57 +57,11 @@ describe("STORE_LISTING_URLS", () => {
   });
 });
 
-describe("installUrls (#6487)", () => {
-  it("installs the store app from its listings, and keeps Frapp Staging's links out of code", () => {
-    expect(PRODUCTION_NATIVE_APP.installUrls).toEqual(STORE_LISTING_URLS);
-    expect(STAGING_NATIVE_APP.installUrls).toEqual({
-      ios: null,
-      android: null,
-    });
-  });
-
-  it("never points Frapp Staging at the store app's listing", () => {
-    for (const url of Object.values(STAGING_NATIVE_APP.installUrls)) {
-      expect(Object.values(STORE_LISTING_URLS)).not.toContain(url);
-    }
-  });
-});
-
 describe("openAppUrl (#4002)", () => {
   it("opens the app at home on iOS, and through Chrome's intent on Android", () => {
     expect(openAppUrl("ios")).toBe("frapp://");
     expect(openAppUrl("android")).toBe(
       "intent://#Intent;scheme=frapp;package=live.frapp.mobile;end",
-    );
-  });
-});
-
-describe("nativeAppForOrigin (2026-11-17)", () => {
-  it("hands production's web to the store app and every other origin to Frapp Staging", () => {
-    expect(nativeAppForOrigin("https://app.frapp.live").id).toBe(
-      "live.frapp.mobile",
-    );
-    expect(nativeAppForOrigin("https://app.staging.frapp.live")).toBe(
-      STAGING_NATIVE_APP,
-    );
-    expect(nativeAppForOrigin("http://localhost:3000")).toBe(
-      STAGING_NATIVE_APP,
-    );
-    expect(nativeAppForOrigin("not a url")).toBe(STAGING_NATIVE_APP);
-  });
-
-  it("opens the staging app's own scheme and package from the staging web", () => {
-    expect(openAppUrl("ios", STAGING_NATIVE_APP)).toBe("frapp-staging://");
-    expect(openInAppUrl("android", "abc", STAGING_NATIVE_APP)).toBe(
-      "intent://join?token=abc#Intent;scheme=frapp-staging;package=live.frapp.mobile.staging;end",
-    );
-  });
-});
-
-describe("the production origin nativeAppForOrigin checks", () => {
-  it("is the invite link's production origin", () => {
-    expect(nativeAppForOrigin(PRODUCTION_APP_ORIGIN)).toBe(
-      PRODUCTION_NATIVE_APP,
     );
   });
 });

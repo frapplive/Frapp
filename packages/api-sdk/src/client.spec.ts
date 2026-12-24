@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CLIENT_APP_HEADER,
   CLIENT_VERSION_HEADER,
   TIME_ZONE_HEADER,
   REQUEST_ID_HEADER,
@@ -208,21 +207,6 @@ describe("createFrappClient client version", () => {
     await client.GET("/v1/client-policy");
 
     expect(sentRequest().headers.has(CLIENT_VERSION_HEADER)).toBe(false);
-    expect(sentRequest().headers.has(CLIENT_APP_HEADER)).toBe(false);
-  });
-
-  it("sends the configured app id on every request (#6487)", async () => {
-    stubFetch();
-    const client = createFrappClient({
-      baseUrl: "http://api.test",
-      clientApp: "live.frapp.mobile.staging",
-    });
-
-    await client.GET("/v1/client-policy");
-
-    expect(sentRequest().headers.get(CLIENT_APP_HEADER)).toBe(
-      "live.frapp.mobile.staging",
-    );
   });
 
   it("sends the web build, and marks a call from a hidden tab (#7512)", async () => {

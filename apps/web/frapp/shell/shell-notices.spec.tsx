@@ -6,7 +6,6 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PRODUCTION_NATIVE_APP, type NativeApp } from "@repo/validation";
 
 const MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15";
@@ -14,7 +13,6 @@ const MAC =
 const state = vi.hoisted(() => ({
   push: vi.fn(),
   phone: null as "ios" | "android" | null,
-  app: null as NativeApp | null,
   downloads: undefined as
     | Record<
         "windows" | "mac" | "linux",
@@ -49,7 +47,6 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => state.phone,
-  useNativeApp: () => state.app,
 }));
 vi.mock("@repo/hooks", () => ({
   useDesktopDownloads: () => ({ data: state.downloads }),
@@ -83,7 +80,6 @@ beforeEach(() => {
   resetGetTheDesktopAppForTests();
   state.push.mockReset();
   state.phone = null;
-  state.app = PRODUCTION_NATIVE_APP;
   state.downloads = {
     windows: null,
     mac: { version: "0.1.1", file: "Frapp-0.1.1-universal.dmg" },

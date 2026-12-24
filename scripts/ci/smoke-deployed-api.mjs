@@ -91,12 +91,6 @@ export const APP_JSON = "apps/mobile/app.json";
 /** Every build uploaded to TestFlight or a Play track (apps/mobile/store/README.md). */
 export const SHIPPED_BUILDS = "apps/mobile/store/shipped-builds.json";
 
-/**
- * The probe names the store app (`X-Client-App`, `CLIENT_APP_HEADER` in
- * `@repo/validation`): its builds are what it asks about.
- */
-export const PROBE_APP = "live.frapp.mobile";
-
 /** The API's platforms, from the copy of its rule the parity test pins (`lib/client-version.mjs`). */
 export const PLATFORMS = CLIENT_PLATFORMS;
 
@@ -304,7 +298,7 @@ export async function checkClientPolicy({ apiBase, probe, fetchImpl }) {
   let response;
   try {
     response = await fetchImpl(url, {
-      headers: { Accept: "application/json", "X-Client-Version": header, "X-Client-App": PROBE_APP },
+      headers: { Accept: "application/json", "X-Client-Version": header },
     });
   } catch (error) {
     return fail(check, `${asked} got no answer: ${describeError(error)}.`);

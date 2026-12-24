@@ -19,7 +19,7 @@ import { ReportedCron } from './reported-cron.decorator';
 export class AskHistorySweepService {
   constructor(private readonly history: AskHistoryService) {}
 
-  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
+  @ReportedCron(CronExpression.EVERY_HOUR)
   async handleAskHistorySweep(): Promise<void> {
     await this.sweep(new Date());
   }

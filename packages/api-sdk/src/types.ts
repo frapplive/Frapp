@@ -19210,12 +19210,10 @@ export interface components {
             /** @description True when the build named in X-Client-Version is below this deployment's minimum for its platform. The app then shows a blocking update screen. False whenever the header is missing, malformed, or names an unknown platform, and whenever no minimum is set. */
             update_required: boolean;
             /**
-             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.
+             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform; update_required is then false.
              * @example https://apps.apple.com/app/id6812025642
              */
             update_url: string | null;
-            /** @description True on a staging whose chapter moved to production (#7334). Frapp Staging is then always told to update (update_required, with update_url the store app's link) and shows a notice that the chapter moved instead of its update screen; the staging web and desktop, which send no version header, read this alone and show the same notice. Always false on production. */
-            moved: boolean;
         };
         NewFrappPreviewDto: {
             /** @description Whether the caller sees the "New Frapp" switch. True for every signed-in account since 2026-12-10. */
@@ -38967,8 +38965,6 @@ export interface operations {
             header?: {
                 /** @description The calling build, as `<ios|android>/<version>+<build>` (for example `ios/0.9.0+12`). Mobile sends it on every request. */
                 "x-client-version"?: string;
-                /** @description The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request. */
-                "x-client-app"?: string;
             };
             path?: never;
             cookie?: never;

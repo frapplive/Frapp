@@ -58,7 +58,6 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | `SENTRY_AUTH_TOKEN` | empty | set | set | Build time only: see [§ apps/api](#appsapi-nestjs--cloud-run) |
 | `SUPABASE_JWT_SECRET` | empty | empty | empty | Read only for tokens signed with HS256. All our projects sign with ES256, so leave it out |
 | `EVENT_CHECK_IN_TOKEN_SECRET` | optional | set | set | Signs event check-in codes. `openssl rand -base64 48`, a different one per environment. Unset, showing a check-in code answers 503 |
-| `MOVED_TO_PRODUCTION` | empty | `true` | empty | Exactly `true` locks staging behind a "moved" notice and stops its jobs and pushes. Ignored outside staging |
 | `LOG_REQUEST_TRIPS` | optional | empty | empty | `1` logs each request's database trips, for measuring on a laptop |
 
 **The phone app's minimum version and install links**

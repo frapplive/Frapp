@@ -1,12 +1,4 @@
-import {
-  PRODUCTION_NATIVE_APP,
-  STAGING_NATIVE_APP,
-  STORE_LISTING_URLS,
-} from '@repo/validation';
-
-// Frapp Staging's links are staging settings, never code (2026-12-07).
-const STAGING_TESTFLIGHT_URL = 'https://testflight.apple.com/join/example';
-const STAGING_LINKS = { MOBILE_UPDATE_URL_IOS: STAGING_TESTFLIGHT_URL };
+import { STORE_LISTING_URLS } from '@repo/validation';
 import {
   resolveClientPolicy,
   validateClientPolicyEnv,
@@ -56,52 +48,6 @@ describe('resolveClientPolicy', () => {
     expect(resolveClientPolicy('android/0.9.0', env).updateUrl).toBe(
       STORE_LISTING_URLS.android,
     );
-  });
-
-  // FRAPP-MOBILE-1N / 1P (2026-12-01): staging had no link set, so an old
-  // Frapp Staging iPhone would have been sent to the store app's listing.
-  it("sends Frapp Staging to staging's own TestFlight link", () => {
-    expect(
-      resolveClientPolicy('ios/0.14.0+23', STAGING_LINKS, STAGING_NATIVE_APP),
-    ).toEqual({ updateRequired: false, updateUrl: STAGING_TESTFLIGHT_URL });
-    expect(
-      resolveClientPolicy(
-        'ios/0.14.0+23',
-        { ...STAGING_LINKS, MOBILE_MIN_VERSION_IOS: '0.15.0+27' },
-        STAGING_NATIVE_APP,
-      ),
-    ).toEqual({ updateRequired: true, updateUrl: STAGING_TESTFLIGHT_URL });
-  });
-
-  it('never sends Frapp Staging to the store listing where it has no link', () => {
-    for (const header of ['ios/0.14.0+23', 'android/0.15.0+14']) {
-      expect(
-        resolveClientPolicy(header, {}, STAGING_NATIVE_APP).updateUrl,
-      ).toBeNull();
-    }
-  });
-
-  // A hand-set minimum with nowhere to send the member would strand them on a
-  // screen with no button, so it waits for a link like the floor does.
-  it('blocks nothing on a platform with no link, even below a hand-set minimum', () => {
-    expect(
-      resolveClientPolicy(
-        'ios/0.14.0+23',
-        { MOBILE_MIN_VERSION_IOS: '0.15.0+27' },
-        STAGING_NATIVE_APP,
-      ),
-    ).toEqual({ updateRequired: false, updateUrl: null });
-  });
-
-  it("lets a configured link override the app's own", () => {
-    const env = {
-      MOBILE_UPDATE_URL_ANDROID:
-        'https://play.google.com/apps/testing/live.frapp.mobile.staging',
-    };
-    expect(
-      resolveClientPolicy('android/0.15.0+14', env, STAGING_NATIVE_APP)
-        .updateUrl,
-    ).toBe('https://play.google.com/apps/testing/live.frapp.mobile.staging');
   });
 
   // Boot validation refuses both, so these can only arrive by a path around it
@@ -159,41 +105,5 @@ describe('validateClientPolicyEnv', () => {
       expect.stringContaining('MOBILE_MIN_VERSION_IOS'),
       expect.stringContaining('MOBILE_UPDATE_URL_IOS'),
     ]);
-  });
-});
-
-describe('resolveClientPolicy on a moved staging (#7334)', () => {
-  const env = {
-    MOBILE_UPDATE_URL_IOS: 'https://testflight.apple.com/join/example',
-  };
-
-  it('sends every build to the app the chapter moved to, newest included', () => {
-    expect(
-      resolveClientPolicy(
-        'ios/99.0.0+999',
-        env,
-        STAGING_NATIVE_APP,
-        PRODUCTION_NATIVE_APP,
-      ),
-    ).toEqual({ updateRequired: true, updateUrl: STORE_LISTING_URLS.ios });
-    expect(
-      resolveClientPolicy(
-        'android/0.1.0+1',
-        {},
-        STAGING_NATIVE_APP,
-        PRODUCTION_NATIVE_APP,
-      ),
-    ).toEqual({ updateRequired: true, updateUrl: STORE_LISTING_URLS.android });
-  });
-
-  it('blocks nothing without a version header to name a platform', () => {
-    expect(
-      resolveClientPolicy(
-        undefined,
-        env,
-        STAGING_NATIVE_APP,
-        PRODUCTION_NATIVE_APP,
-      ),
-    ).toEqual({ updateRequired: false, updateUrl: null });
   });
 });

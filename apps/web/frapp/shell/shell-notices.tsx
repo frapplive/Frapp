@@ -14,7 +14,7 @@ import {
   ROLE_PREVIEW_WORDS,
   openAppUrl,
 } from "@repo/validation";
-import { useAppInstall } from "@/lib/app-install";
+import { appInstallUrl } from "@/lib/app-install";
 import { desktopOpenLink } from "@/lib/desktop/bridge";
 import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
 import {
@@ -282,11 +282,10 @@ function PresidencyClaimBar() {
  * Get the app, in a phone's browser until this browser closes it (#4002),
  * and never in the app's own in-app browser (`?from=app`). Get the app is
  * the main button, since most who see it don't have the app yet; Open the
- * app is for those who do. A link-less environment draws no Get the app.
+ * app is for those who do.
  */
 function GetTheAppBar() {
   const phone = usePhonePlatform();
-  const { app, installUrl } = useAppInstall(phone);
   const dismissed = useGetTheAppDismissed();
   if (phone === null || dismissed) return null;
   return (
@@ -319,13 +318,11 @@ function GetTheAppBar() {
       </p>
       <div className="fr:flex fr:justify-end fr:gap-2">
         <Button asChild size="small">
-          <a href={openAppUrl(phone, app)}>{SHELL_NOTICE_WORDS.openApp}</a>
+          <a href={openAppUrl(phone)}>{SHELL_NOTICE_WORDS.openApp}</a>
         </Button>
-        {installUrl ? (
-          <Button asChild size="small" variant="main">
-            <a href={installUrl}>{SHELL_NOTICE_WORDS.getApp}</a>
-          </Button>
-        ) : null}
+        <Button asChild size="small" variant="main">
+          <a href={appInstallUrl(phone)}>{SHELL_NOTICE_WORDS.getApp}</a>
+        </Button>
       </div>
     </section>
   );

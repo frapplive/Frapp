@@ -65,7 +65,7 @@ Server-side routing, preferences, and delivery are owned by [`../../behavior/not
 
 A store build stays as shipped until its owner updates it. This check is how the server tells a build it is too old, and it only works because every build carries it.
 
-- Every request from a store build names its version (`X-Client-Version`) and its app (`X-Client-App`). Expo Go and browsers send no version, so a minimum can never lock out development.
+- Every request from a store build names its version (`X-Client-Version`). Expo Go and browsers send no version, so a minimum can never lock out development.
 - The server decides (`GET /v1/client-policy`). It needs no sign-in, because a build too old to sign in is the one that most needs telling. Setting a minimum: [`ENV_REFERENCE.md`](../../../docs/internal/environment/ENV_REFERENCE.md) § API-Only Settings.
 - `update_required` and `update_url` are read by builds that can't be updated over the air. Add fields beside them. Never change what they mean.
 - It fails open. Only a successful answer of `update_required: true` blocks, and only a successful `false` lifts the block. An error, a timeout or no connection does neither.

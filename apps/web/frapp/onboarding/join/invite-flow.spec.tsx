@@ -95,10 +95,7 @@ vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => state.phone,
 }));
 vi.mock("@/lib/app-install", () => ({
-  useAppInstall: () => ({
-    app: { name: "Frapp", scheme: "frapp", id: "live.frapp" },
-    installUrl: "https://apps.apple.com/frapp",
-  }),
+  appInstallUrl: () => "https://apps.apple.com/frapp",
 }));
 vi.mock("@/lib/auth/oauth", () => ({
   startWebOAuth: state.startOAuth,
@@ -399,7 +396,7 @@ describe("a live link someone shared", () => {
     state.phone = "ios";
     render(<InviteFlow token="tok-1" />);
     expect(
-      screen.getByRole("link", { name: JOIN_WORDS.openInApp("Frapp") }),
+      screen.getByRole("link", { name: JOIN_WORDS.openInApp }),
     ).toHaveAttribute("href", "frapp://join?token=tok-1");
     expect(screen.queryByRole("button", { name: JOIN_WORDS.apple })).toBeNull();
   });

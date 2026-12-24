@@ -41,12 +41,17 @@ export const JOIN_WORDS = {
 
   /** Under the title: "Marcus H., Treasurer · November 28". */
   sharerLine: (sharer: string, role: string | null, sharedAt: string | null) =>
-    [role ? `${sharer}, ${role}` : sharer, sharedAt ? joinShortDate(sharedAt) : ""]
+    [
+      role ? `${sharer}, ${role}` : sharer,
+      sharedAt ? joinShortDate(sharedAt) : "",
+    ]
       .filter(Boolean)
       .join(" · "),
   /** A dead link's: "From Marcus H. · sent November 21". */
   expiredSharerLine: (sharer: string, sentAt: string | null) =>
-    sentAt ? `From ${sharer} · sent ${joinShortDate(sentAt)}` : `From ${sharer}`,
+    sentAt
+      ? `From ${sharer} · sent ${joinShortDate(sentAt)}`
+      : `From ${sharer}`,
   /** No sharer: "From Northfield · 47 members". */
   chapterLine: (chapter: string, members: number) =>
     `From ${chapter} · ${members} ${members === 1 ? "member" : "members"}`,
@@ -107,10 +112,10 @@ export const JOIN_WORDS = {
   phoneInsteadTitle: "On your phone instead",
   phoneInsteadLine: "Scan to open this seat in the app.",
   /** A phone's browser: the app is the only way in (2026-11-21). */
-  openInApp: (app: string) => `Open in ${app}`,
-  getApp: (app: string) => `Get ${app}`,
-  phoneLine: (app: string) =>
-    `Your seat opens in ${app}, so you sign in once and land in your chapter.`,
+  openInApp: "Open in Frapp",
+  getApp: "Get Frapp",
+  phoneLine:
+    "Your seat opens in Frapp, so you sign in once and land in your chapter.",
 
   /** The email code's address, inline under the invite (the rest is `EMAIL_CODE_COPY`). */
   emailLabel: "Email",
@@ -178,7 +183,10 @@ export const JOIN_WORDS = {
   notifySamples: (chapter: string) =>
     [
       { title: chapter, line: "When someone mentions you in chat" },
-      { title: "Chapter meeting", line: "A reminder before events you're going to" },
+      {
+        title: "Chapter meeting",
+        line: "A reminder before events you're going to",
+      },
       { title: "Tasks", line: "When a task is yours, or due soon" },
     ] as const,
   turnOnNotifications: "Turn on notifications",

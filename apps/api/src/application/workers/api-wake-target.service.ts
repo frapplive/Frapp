@@ -9,7 +9,6 @@ import {
   API_WAKE_REPOSITORY,
   type IApiWakeRepository,
 } from '#domain/repositories/api-wake.repository.interface';
-import { movedToProduction } from '#domain/utils/deployment-environment';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { apiBaseUrl } from '#domain/utils/api-base-url';
 
@@ -63,15 +62,8 @@ export class ApiWakeTargetService implements OnApplicationBootstrap {
 
   /** The write, awaited. Exposed for unit tests. */
   async record(): Promise<void> {
-    // A staging whose chapter moved to production clears its address, so the
-    // database stops waking an API whose sweeps no longer claim the work that
-    // keeps asking for one (`api_work_due`). The next boot unlocked records
-    // it again.
-    const moved = movedToProduction();
-    const origin = moved
-      ? null
-      : wakeOrigin(this.config.get<string>('API_URL'));
-    if (origin === null && !moved) return;
+    const origin = wakeOrigin(this.config.get<string>('API_URL'));
+    if (origin === null) return;
     try {
       await this.wake.setUrl(origin);
     } catch (err) {
