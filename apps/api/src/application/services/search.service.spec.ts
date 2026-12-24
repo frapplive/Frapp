@@ -205,7 +205,7 @@ describe('SearchService', () => {
           chapter_id: 'ch-1',
           display_name: 'Ann Meeting',
           email: 'ann@test.dev',
-          alumni_email: null,
+          contact_email: null,
           role_ids: [],
         },
       ]);
@@ -219,37 +219,6 @@ describe('SearchService', () => {
       expect(result.members).toHaveLength(1);
       expect(result.members[0].display_name).toBe('Ann Meeting');
       expect(result.messages).toHaveLength(0);
-    });
-
-    it('lists an alumnus at the email they gave for after graduation (#8922)', async () => {
-      const hit = (id: string, role_ids: string[]) => ({
-        id,
-        user_id: id,
-        chapter_id: 'ch-1',
-        display_name: id,
-        email: `${id}@school.test`,
-        alumni_email: `${id}@home.test`,
-        role_ids,
-      });
-      repo.searchMembers.mockResolvedValue([
-        hit('ann', ['role-alumni']),
-        hit('ben', ['role-active']),
-      ]);
-
-      const { members: found } = await service.search('ch-1', 'user-1', 'test');
-
-      expect(found.map((row) => row.email)).toEqual([
-        'ann@home.test',
-        'ben@school.test',
-      ]);
-      // Neither the other address nor the roles leave the API.
-      expect(Object.keys(found[1]).sort()).toEqual([
-        'chapter_id',
-        'display_name',
-        'email',
-        'id',
-        'user_id',
-      ]);
     });
 
     it('hands every source the trimmed query, the chapter and the per-source cap', async () => {

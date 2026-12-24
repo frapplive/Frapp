@@ -19,13 +19,9 @@ const state = vi.hoisted(() => ({
   signOut: vi.fn(),
   deleteAccount: vi.fn(),
   toast: vi.fn(),
-  alumni: { status: "ready", error: null, retry: () => {}, email: null } as {
-    status: string;
-    error: unknown;
-    retry: () => void;
-    email: string | null;
-  },
-  removeAlumni: vi.fn(),
+  emails: {} as ReturnType<typeof useContactEmails>,
+  preferEmail: vi.fn(),
+  removeEmail: vi.fn(),
   formOptions: null as object | null,
   form: {} as Record<string, unknown>,
 }));
@@ -111,20 +107,34 @@ vi.mock("@/frapp/ui/toast", async () => {
   };
 });
 
-vi.mock("@repo/hooks/use-alumni-email", async (importOriginal) => ({
+vi.mock("@repo/hooks/use-contact-email", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useAlumniEmail: () => state.alumni,
-  useRemoveAlumniEmail: () => ({
-    mutate: state.removeAlumni,
+  useContactEmails: () => state.emails,
+  usePreferContactEmail: () => ({
+    mutate: state.preferEmail,
     isPending: false,
   }),
-  useAlumniEmailForm: (options: object) => {
+  useRemoveContactEmail: () => ({
+    mutate: state.removeEmail,
+    isPending: false,
+  }),
+  useContactEmailForm: (options: object) => {
     state.formOptions = options;
     return state.form;
   },
 }));
 
+import {
+  contactEmailRows,
+  type useContactEmails,
+} from "@repo/hooks/use-contact-email";
 import { AccountScreen } from "@/frapp/settings/account-screen";
+
+/** Signs in with one, added another. */
+const MINE = {
+  email: "maya@school.edu",
+  contact_emails: ["maya@example.com"],
+};
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -164,11 +174,12 @@ describe("the phone's Account settings", () => {
     state.methods = [EMAIL, APPLE_OFF, GOOGLE_ON];
     state.methodsFailed = false;
     state.signOut.mockResolvedValue(undefined);
-    state.alumni = {
+    state.emails = {
       status: "ready",
       error: null,
       retry: vi.fn(),
-      email: null,
+      rows: contactEmailRows(MINE),
+      full: null,
     };
     state.form = {
       sentTo: null,
@@ -297,9 +308,9 @@ describe("the phone's Account settings", () => {
     expect(state.signOut).toHaveBeenCalled();
   });
 
-  it("adds an email for after graduation: the address, then its code (#8922)", async () => {
+  it("adds an email: the address, then its code (#8944)", async () => {
     await draw();
-    await press("Add");
+    await press("Add email");
     await press("Send code");
     expect((state.form.main as { press: () => void }).press).toHaveBeenCalled();
     state.form = {
@@ -322,17 +333,22 @@ describe("the phone's Account settings", () => {
     await expect(press("Send a new code")).rejects.toThrow();
   });
 
-  it("offers Change and Remove on a confirmed one", async () => {
-    state.alumni = { ...state.alumni, email: "ana@example.com" };
+  it("marks the preferred email, and offers Make preferred and Remove on another", async () => {
     await draw();
-    await press("ana@example.com");
-    expect(screenText(tree!)).toContain("Change");
+    // The one you sign in with has nothing to do while it is preferred.
+    expect(screenText(tree!)).toContain("Preferred");
+    await expect(press("maya@school.edu, Preferred")).rejects.toThrow();
+    await press("maya@example.com");
+    await press("Make preferred");
+    expect(state.preferEmail.mock.calls[0]![0]).toBe("maya@example.com");
+
+    await press("maya@example.com");
     await press("Remove");
     // It asks first, as Unlink does.
-    expect(state.removeAlumni).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain("Remove your email after graduation?");
+    expect(state.removeEmail).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain("Remove this email?");
     await press("Remove");
-    expect(state.removeAlumni).toHaveBeenCalledOnce();
+    expect(state.removeEmail.mock.calls[0]![0]).toBe("maya@example.com");
   });
 
   it("has no My invoices row (#7928)", async () => {

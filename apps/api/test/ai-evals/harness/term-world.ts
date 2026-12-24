@@ -401,6 +401,7 @@ export function createTermWorld(
     current_company: null,
     // The profile carries contact details, as the product's does. No tool
     // may hand them to a model (`neverShown` on the questions that ask).
+    other_emails: [],
     email:
       chapter.contactDetails[entry.id]?.email ?? `${entry.id}@example.test`,
     phone: chapter.contactDetails[entry.id]?.phone ?? null,

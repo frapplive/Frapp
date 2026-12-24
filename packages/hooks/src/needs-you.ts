@@ -24,9 +24,19 @@ import {
   type DueTask,
 } from "./calendar-task-view";
 import { createChapterQueryKeys } from "./chapter-query-keys";
+import {
+  COUNCIL_VISIT_WORDS,
+  visitsToFill,
+  visitToFillLine,
+  type CouncilVisit,
+} from "./council-visits";
 import { readsState, type ReadsState } from "./first-try";
 import { RUSH_BID_VOTE_WORDS, bidVoteClosesWords } from "./rush-bid-vote-words";
 import { dayInLine, formatEventTime } from "./up-next";
+import {
+  useCouncilVisits,
+  useManagesCouncilVisits,
+} from "./use-council-visits";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useOwnOpenTasks } from "./use-tasks";
 import { useNowDate } from "./use-now";
@@ -36,9 +46,10 @@ import { useViewerUserId } from "./use-user";
  * Needs you, the section over the channel list on both apps (#8301;
  * `spec/behavior/activity.md` § Needs you): the member's own tasks that are
  * due, the cards in chat they haven't answered, the council invites they can
- * answer for the chapter, the running vote on bids while names in it wait on
- * them (#7674), what the chapter's plan needs from an officer (#8877), and
- * their reminders. Worked out here once; the phone draws a
+ * answer for the chapter, a council's event with a role left to fill, the
+ * running vote on bids while names in it wait on them (#7674), what the
+ * chapter's plan needs from an officer (#8877), and their reminders. Worked
+ * out here once; the phone draws a
  * row's `detail`, web's narrower one its `day`.
  */
 
@@ -99,6 +110,11 @@ export type NeedsYouCouncilRow = RowWords & {
   councilName: string;
   recruits: boolean;
 };
+/** A council's event with a role nobody in the chapter fills (#8909). */
+export type NeedsYouCouncilEventRow = RowWords & {
+  kind: "council-event";
+  eventId: string;
+};
 /** The running vote on bids. It leaves once answered or closed: no Hide. */
 export type NeedsYouBidVoteRow = RowWords & {
   kind: "bid-vote";
@@ -113,6 +129,7 @@ export type NeedsYouRow =
   | NeedsYouTaskRow
   | NeedsYouAskRow
   | NeedsYouCouncilRow
+  | NeedsYouCouncilEventRow
   | NeedsYouBidVoteRow
   | NeedsYouBillingRow
   | NeedsYouReminderRow;
@@ -192,6 +209,21 @@ function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
       title: invite.council_name,
       detail: COUNCIL_INVITE_WORDS.row,
       day: null,
+    },
+  };
+}
+
+/** It leaves once somebody is chosen, or the event is over. */
+function councilEventRow(visit: CouncilVisit, now: Date): Dated<NeedsYouRow> {
+  return {
+    at: Date.parse(visit.starts_at),
+    row: {
+      kind: "council-event",
+      key: `council-event:${visit.id}`,
+      eventId: visit.id,
+      title: visit.name,
+      detail: visitToFillLine(visit, now),
+      day: COUNCIL_VISIT_WORDS.choose,
     },
   };
 }
@@ -306,10 +338,13 @@ const soonest = (a: Dated<unknown>, b: Dated<unknown>) =>
 export function needsYouList({
   tasks,
   read,
+  toFill = [],
   now,
 }: {
   tasks: readonly DueTask[];
   read: NeedsYouRead | undefined;
+  /** The council's events with a role left for this officer to fill. */
+  toFill?: readonly CouncilVisit[];
   now: Date;
 }): NeedsYouList {
   const at = now.getTime();
@@ -320,6 +355,9 @@ export function needsYouList({
   }
   // A copy this device kept from before invites were served has no list.
   rows.push(...(read?.council_invites ?? []).map(councilRow));
+  rows.push(
+    ...visitsToFill(toFill, now).map((visit) => councilEventRow(visit, now)),
+  );
   if (read?.bid_vote) {
     const row = bidVoteRow(read.bid_vote, now);
     if (read.bid_vote.closes_at === null || row.at > at) rows.push(row);
@@ -370,13 +408,17 @@ export function useNeedsYouRead(options: { enabled?: boolean } = {}) {
  * Needs you, moving with the clock; `null` while there is nothing to draw:
  * nothing waits and no reminder is set, or either read is still out, so the
  * section arrives whole rather than a row at a time. A read that failed
- * leaves the other's rows. `tasks: false` for a council, which has none.
+ * leaves the other's rows. `tasks` and `events` are whether the space has
+ * them: a council has neither.
  */
 export function useNeedsYou({
   tasks: hasTasks = true,
-}: { tasks?: boolean } = {}): NeedsYouList | null {
+  events: hasEvents = true,
+}: { tasks?: boolean; events?: boolean } = {}): NeedsYouList | null {
   const query = useNeedsYouRead();
   const own = useOwnOpenTaskRows({ enabled: hasTasks });
+  const manages = useManagesCouncilVisits({ enabled: hasEvents });
+  const { data: visits } = useCouncilVisits({ enabled: hasEvents && manages });
   const viewerId = useViewerUserId();
   const now = useNowDate();
   const known =
@@ -387,10 +429,21 @@ export function useNeedsYou({
     const list = needsYouList({
       tasks: hasTasks ? dueTasks(own.rows ?? [], viewerId, now) : [],
       read: query.data,
+      toFill: hasEvents && manages ? visits : [],
       now,
     });
     return list.rows.length + list.reminders.length > 0 ? list : null;
-  }, [known, hasTasks, own.rows, viewerId, query.data, now]);
+  }, [
+    known,
+    hasTasks,
+    hasEvents,
+    own.rows,
+    viewerId,
+    query.data,
+    manages,
+    visits,
+    now,
+  ]);
 }
 
 /** Where `useNeedsYou` stands with its reads, for the place it holds. */

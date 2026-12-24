@@ -69,7 +69,7 @@ What someone changing events, the calendar or attendance has to know and can't g
 - A type's color is stored, not worked out from its place in the list, so reordering or deleting types changes nobody's color.
 
 ## Check-In
-- Attendance is the organizer's to take, and members don't check themselves in (Paul, 2026-11-30). The check-in, code and host-screen routes stay only for installed phone builds. Don't build on them.
+- Attendance is the organizer's to take, and members don't check themselves in (Paul, 2026-11-30). The check-in, code and host-screen routes stay only for installed phone builds. Don't build on them. A council's event is the exception: people scan in to it themselves, on routes of its own ([`council-events.md`](council-events.md), Paul, 2026-12-23).
 - For those builds:
   - A code works once per member, not once, because the whole room scans the same one.
   - A valid code isn't enough where the event has a drawn zone or a host screen that knows where it is. The member's location is checked too, because a code can be forwarded.

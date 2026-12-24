@@ -12,7 +12,7 @@ import {
 import { useKeptView } from "@repo/hooks/kept-view";
 import { monthCellSummary } from "@repo/hooks/month-cell";
 import { formatWeekdayDay, parseBareDateLocalNoon } from "@repo/formatting";
-import { eventWebHref, moreLabel } from "@repo/validation";
+import { councilVisitWebHref, eventWebHref, moreLabel } from "@repo/validation";
 import {
   useDayPanel,
   useDayPanelHref,
@@ -61,6 +61,9 @@ export function monthCell(
   ) => boolean,
   dayHref?: (day: string) => string,
 ): MonthCellBase {
+  const hrefs = new Map(
+    day.events.map(({ event }) => [event.id, hrefOf(event)]),
+  );
   const colors = new Map<string, EventColor | null>(
     day.events.map(({ event, color }) => [event.id, color]),
   );
@@ -91,7 +94,7 @@ export function monthCell(
         title: event.name,
         color,
         kind: "event",
-        href: eventWebHref(event.id),
+        href: hrefOf(event),
       })),
     ...day.birthdays
       .filter((birthday) => !shownBirthdays.has(birthday.key))
@@ -129,7 +132,7 @@ export function monthCell(
             title: line.title,
             color: colors.get(line.key) ?? null,
             kind: "event",
-            href: eventWebHref(line.key),
+            href: hrefs.get(line.key),
           }
         : {
             key: line.key,
@@ -155,6 +158,10 @@ export function monthCell(
     label: said.length > 0 ? `${date}: ${said.join(", ")}` : date,
     href: dayHref?.(day.day),
   };
+}
+
+function hrefOf(event: MonthDay["events"][number]["event"]): string {
+  return event.council ? councilVisitWebHref(event.id) : eventWebHref(event.id);
 }
 
 function toggleSetKey(set: Set<string>, key: string): Set<string> {
@@ -210,12 +217,14 @@ export function MonthView({
     return event
       ? {
           ...chip,
-          href: eventHref(event.id),
+          href: eventHref(event),
           current: event.id === openEventId,
-          menu: {
-            entries: () => menu.entriesFor(event),
-            label: moreLabel(event.name),
-          },
+          menu: event.council
+            ? undefined
+            : {
+                entries: () => menu.entriesFor(event),
+                label: moreLabel(event.name),
+              },
         }
       : chip;
   };

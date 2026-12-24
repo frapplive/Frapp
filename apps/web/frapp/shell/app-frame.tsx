@@ -23,6 +23,7 @@ import { FRAME_DEFAULT_CSS } from "./frame-copy-css";
 import { shellPageFor } from "./pages";
 import {
   CHAPTERS_ROW,
+  COUNCIL_CALENDAR_ROW,
   COUNCIL_RECRUITMENT_ROW,
   NAV_ROW_BASE_CLASS,
   NAV_ROW_CLASSES,
@@ -103,6 +104,7 @@ function SidebarFrame() {
   const [messages, ...places] = PLACE_ROWS;
   const rows = [
     messages!,
+    COUNCIL_CALENDAR_ROW,
     COUNCIL_RECRUITMENT_ROW,
     CHAPTERS_ROW,
     ...places,

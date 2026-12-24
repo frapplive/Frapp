@@ -308,7 +308,7 @@ function formClosed(): ConflictError {
 function councilFormClosed(): ConflictError {
   return new ConflictError({
     code: INTEREST_FORM_REFUSAL.closed,
-    message: COUNCIL_FORM_COPY.closedBody,
+    message: COUNCIL_FORM_COPY.closedTitle,
   });
 }
 

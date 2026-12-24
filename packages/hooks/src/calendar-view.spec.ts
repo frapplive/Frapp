@@ -530,6 +530,22 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
   });
 });
 
+describe("a council's event (#8909)", () => {
+  it("says how many the chapter still sends, until it has sent them", () => {
+    const meta = (needed: number) => {
+      const event = {
+        ...events([eventRow("visit", 0, 18)])[0]!,
+        council: { name: "Interfraternity Council", mine: true, needed },
+      };
+      const [row] = calendarDay(input({ events: [event] }), day(0)).rows;
+      return row?.kind === "event" ? row.meta : null;
+    };
+    expect(meta(8)).toContain("Interfraternity Council");
+    expect(meta(8)).toContain("8 from us");
+    expect(meta(0)).not.toContain("from us");
+  });
+});
+
 describe("scheduleNow", () => {
   const START = new Date("2026-12-14T23:00:00.000Z");
   const minutes = (count: number) => new Date(START.getTime() + count * 60_000);

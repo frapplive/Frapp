@@ -189,8 +189,6 @@ describe('SupabaseSearchRepository — tenant scope', () => {
         chapter_id: CHAPTER_B,
         display_name: 'Ann Budgetson',
         email: 'ann@x.dev',
-        alumni_email: null,
-        role_ids: ['role-officer'],
       },
     ]);
   });
@@ -371,7 +369,7 @@ describe('SupabaseSearchRepository — query shape', () => {
 
     // one query, with the join and the match both pushed into SQL
     expect(chains.members.select).toHaveBeenCalledWith(
-      'id, user_id, chapter_id, role_ids, users!members_user_id_fkey!inner(id, display_name, email, alumni_email)',
+      'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email, contact_email, contact_emails)',
     );
     expect(chains.members.eq).toHaveBeenCalledWith('chapter_id', 'ch-1');
     expect(chains.members.limit).toHaveBeenCalledWith(10);
@@ -390,7 +388,6 @@ describe('SupabaseSearchRepository — query shape', () => {
           id: 'm-1',
           user_id: 'u-1',
           chapter_id: 'ch-1',
-          role_ids: ['role-alumni'],
           users: { id: 'u-1', display_name: 'Bob Budgetson', email: 'b@x.dev' },
         },
         {
@@ -402,7 +399,8 @@ describe('SupabaseSearchRepository — query shape', () => {
               id: 'u-2',
               display_name: 'Ann Budgetson',
               email: 'a@x.dev',
-              alumni_email: 'a@home.dev',
+              contact_email: 'a@home.dev',
+              contact_emails: ['a@home.dev'],
             },
           ],
         },
@@ -420,17 +418,14 @@ describe('SupabaseSearchRepository — query shape', () => {
         chapter_id: 'ch-1',
         display_name: 'Bob Budgetson',
         email: 'b@x.dev',
-        alumni_email: null,
-        role_ids: ['role-alumni'],
       },
       {
         id: 'm-2',
         user_id: 'u-2',
         chapter_id: 'ch-1',
         display_name: 'Ann Budgetson',
-        email: 'a@x.dev',
-        alumni_email: 'a@home.dev',
-        role_ids: [],
+        // The one they prefer (#8944).
+        email: 'a@home.dev',
       },
     ]);
   });

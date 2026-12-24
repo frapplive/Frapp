@@ -39,16 +39,20 @@ export function useNewActionKeys(): PlusSheetActionKey[] {
  * their screens (#6989), New event and New task Calendar's forms (3A9,
  * #7008), Log hours and Study your Profile's Hours tab (3D7, #7439), New
  * minutes the pick of a meeting web's Resources opens (#7713), Invite the
- * Directory's Invite sheet and Upload Resources' Upload (#8191).
+ * Directory's Invite sheet and Upload Resources' Upload (#8191). In a
+ * council's space New event is its own calendar's form (#8909).
  */
-export function newActionPath(key: PlusSheetActionKey): string {
+export function newActionPath(
+  key: PlusSheetActionKey,
+  council = false,
+): string {
   switch (key) {
     case "search":
       return SHELL_PATHS.search;
     case "message":
       return SHELL_PATHS.newMessage;
     case "newEvent":
-      return SHELL_PATHS.eventNew;
+      return council ? SHELL_PATHS.councilEventNew : SHELL_PATHS.eventNew;
     case "newTask":
       return SHELL_PATHS.taskNew;
     // Your Profile's Hours tab holds Log hours and the study timer (3D7,

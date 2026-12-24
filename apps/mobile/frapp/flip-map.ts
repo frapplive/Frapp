@@ -8,7 +8,10 @@ import {
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
+  CHECK_IN_LINK_TOKEN_PARAM,
+  COUNCIL_CHECK_IN_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
+  councilCheckInTarget,
 } from "@repo/validation";
 import {
   CHAT_REPORTS_SCREEN,
@@ -45,6 +48,7 @@ import {
   settingsPageRoute,
   taskPath,
   threadPath,
+  councilCheckInPath,
 } from "./shell/places";
 
 /**
@@ -262,9 +266,15 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
       one(params, CHAT_LINK_MESSAGE_PARAM) ?? undefined,
     );
   },
-  // Member check-in and its codes are cut: the organizer takes attendance
-  // on the event's page (Paul, 2026-11-30).
+  // A council event's code checks its scanner in (#8909). A chapter's own
+  // member check-in and its codes are cut: the organizer takes attendance on
+  // the event's page (Paul, 2026-11-30).
   "/check-in": (params) => {
+    const scan = councilCheckInTarget(
+      one(params, COUNCIL_CHECK_IN_PARAM),
+      one(params, CHECK_IN_LINK_TOKEN_PARAM),
+    );
+    if (scan) return councilCheckInPath(scan.eventId, scan.token);
     const event = one(params, "event") ?? one(params, "eventId");
     return event ? eventPath(event) : TABS.calendar.path;
   },
