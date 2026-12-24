@@ -1,12 +1,13 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, STATUS_ERROR_COPY } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
   pickChatPhotos,
+  pickImage,
   pickImages,
   recoverChatPhotos,
   resolveUploadable,
@@ -17,7 +18,6 @@ import {
   pickUploadAndConfirmImage,
   uploadPickedImage,
   uploadChatPhoto,
-  prepareChatPhoto,
   uploadChatPick,
   type RequestUploadUrls,
   safeBasename,
@@ -991,48 +991,78 @@ describe("pickChatPhotos", () => {
     const result = await pickChatPhotos();
     expect(result.status).toBe("refused");
   });
+});
 
-  it("records why the picker threw, by the platform's own code (#9010)", async () => {
-    grantedLibrary();
+describe("a pick that threw is recorded, by the platform's own code (#9010)", () => {
+  const copy = { askAccess: "a", settingsAccess: "s", type: "t", size: "z" };
+  const options = { kind: "image" as const, copy };
+  const TRY_AGAIN = "Couldn't add that photo. Try again in a moment.";
+  const threw = Object.assign(
+    new Error("Failed to write a file 'file:///cache/a.jpeg'"),
+    { code: "ERR_FAILED_TO_WRITE_FILE" },
+  );
+  const record = [
+    "upload-failed",
+    { kind: "error", status: "none", code: "ERR_FAILED_TO_WRITE_FILE" },
+  ];
+  let warned: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
     vi.mocked(captureUiEvent).mockClear();
-    picker.launchImageLibraryAsync.mockRejectedValue(
-      Object.assign(
-        new Error("Failed to write a file 'file:///cache/a.jpeg'"),
-        {
-          code: "ERR_FAILED_TO_WRITE_FILE",
-        },
-      ),
-    );
+    warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warned.mockRestore());
 
-    await pickChatPhotos();
+  it.each([
+    ["the library, for chat", () => pickChatPhotos()],
+    ["the library, for one photo", () => pickImage(options)],
+    ["the library, for several", () => pickImages(options, 4)],
+    ["the camera, for chat", () => takeChatPhoto()],
+    ["the camera, for one photo", () => takeImage(options)],
+  ])("%s", async (_, pick) => {
+    grantedLibrary();
+    grantedCamera();
+    picker.launchImageLibraryAsync.mockRejectedValue(threw);
+    picker.launchCameraAsync.mockRejectedValue(threw);
 
-    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
-      [
-        "upload-failed",
-        { kind: "error", status: "none", code: "ERR_FAILED_TO_WRITE_FILE" },
-      ],
+    expect(await pick()).toEqual({ status: "refused", reason: TRY_AGAIN });
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([record]);
+    // The code alone: the message can hold a file's path.
+    expect(warned.mock.calls).toEqual([
+      ["A picked file couldn't be read: ERR_FAILED_TO_WRITE_FILE"],
     ]);
   });
 
-  it("records a photo whose re-encode threw (#9010)", async () => {
+  it.each([
+    // A JPEG is not the wrong type: it can go again.
+    ["a.jpg", "image/jpeg", { reason: TRY_AGAIN, retryable: true }],
+    [
+      "a.heic",
+      "image/heic",
+      {
+        reason:
+          "Chat accepts common images — JPEG, PNG, GIF and WebP (no SVG).",
+        retryable: false,
+      },
+    ],
+  ])("the re-encode of %s", async (fileName, mimeType, refusal) => {
     grantedLibrary();
-    picked({ uri: "file:///a.jpg", fileName: "a.jpg", mimeType: "image/jpeg" });
+    picked({ uri: `file:///${fileName}`, fileName, mimeType });
     const result = await pickChatPhotos();
     if (result.status !== "picked") throw new Error(result.status);
-    vi.mocked(captureUiEvent).mockClear();
     manipulator.manipulate.mockImplementationOnce(() => {
-      throw Object.assign(new Error("gone"), { code: "ERR_IMAGE_LOADING" });
+      throw threw;
     });
 
-    const prepared = await prepareChatPhoto(result.photos[0]!);
-
-    expect(prepared).toMatchObject({ status: "refused" });
-    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
-      [
-        "upload-failed",
-        { kind: "error", status: "none", code: "ERR_IMAGE_LOADING" },
-      ],
-    ]);
+    const sent = await uploadChatPhoto(
+      "ch1",
+      result.photos[0]!,
+      oneAtATime(vi.fn()),
+    );
+    expect(sent).toEqual({
+      status: "refused",
+      ...refusal,
+    });
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([record]);
   });
 });
 

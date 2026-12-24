@@ -101,7 +101,8 @@ for i in $(seq 1 "$REPEATS"); do
     node scripts/ci/emulator-screen-text.mjs "$run/hierarchy.csv" || true
     echo "::endgroup::"
     # Android's photo library is a process of its own, and a photo it couldn't
-    # hand over is in its lines, not the app's.
+    # hand over is in its lines, not the app's. The log names the processes
+    # that started since it began; these are any that were up before.
     pids="$(adb shell ps -A -o PID,NAME 2>/dev/null | tr -d '\r' | awk '/live\.frapp\.mobile|providers\.media|photopicker/ {print $1}' || true)"
     echo "::group::${run##*/}: the phone's warnings and errors"
     # shellcheck disable=SC2086
@@ -170,7 +171,7 @@ kill "$logcat" 2>/dev/null || true
 # the release build has no Sentry DSN, so this is all of it there is.
 grep -E "Screen stalled|ui\.move|ReactNativeJS" "$RESULTS/logcat.txt" | tail -n 200 >"$RESULTS/app-lines.txt" || true
 echo "::group::The app's JS warnings and errors (logcat)"
-node scripts/ci/emulator-log-lines.mjs "$RESULTS/logcat.txt" 0 || true
+node scripts/ci/emulator-log-lines.mjs "$RESULTS/logcat.txt" || true
 echo "::endgroup::"
 cat "$RESULTS/timings.txt"
 

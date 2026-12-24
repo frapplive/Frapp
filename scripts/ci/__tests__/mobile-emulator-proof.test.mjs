@@ -311,15 +311,36 @@ describe("emulator-log-lines", () => {
     ]);
   });
 
-  it("starts after the lines it is told to skip, and says so when there is nothing", () => {
+  const print = (text, ...args) => {
     const file = join(mkdtempSync(join(tmpdir(), "log-lines-")), "logcat.txt");
-    writeFileSync(file, log);
+    writeFileSync(file, text);
     const script = join(dirname(fileURLToPath(import.meta.url)), "../emulator-log-lines.mjs");
-    const run = (...args) => spawnSync(process.execPath, [script, file, ...args], { encoding: "utf8" });
-    assert.equal(run("6", "1202").stdout, "12-24 06:49:04.000 E/AndroidRuntime: FATAL EXCEPTION: main\n");
-    const none = run("7");
-    assert.equal(none.status, 0);
-    assert.equal(none.stdout, "No warnings or errors.\n");
+    const run = spawnSync(process.execPath, [script, file, ...args], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trimEnd().split("\n");
+  };
+
+  it("starts after the lines it is told to skip, and says so when there is nothing", () => {
+    assert.deepEqual(print(log, "6", "1202"), ["12-24 06:49:04.000 E/AndroidRuntime: FATAL EXCEPTION: main"]);
+    assert.deepEqual(print(log, "7"), ["No warnings or errors."]);
+  });
+
+  it("keeps what a process said before it died, though its pid is gone by the time it is asked", () => {
+    const died = [
+      "12-24 06:48:50.000 I/ActivityManager(  544): Start proc 15061:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+      "12-24 06:48:50.100 I/ActivityManager(  544): Start proc 15099:com.google.android.providers.media.module/u0a77 for content provider {x}",
+      "12-24 06:48:50.200 I/ActivityManager(  544): Start proc 15100:com.android.camera2/u0a80 for broadcast {y}",
+      "12-24 06:49:01.000 W/PickerDataLayer(15099): sync cancelled",
+      "12-24 06:49:01.100 W/CameraApp(15100): not ours",
+      "12-24 06:49:02.000 F/libc    (15061): Fatal signal 11 (SIGSEGV)",
+      "12-24 06:49:02.500 I/ActivityManager(  544): Start proc 16456:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+    ].join("\n");
+    assert.deepEqual(print(died, "3", "16456"), [
+      "12-24 06:49:01.000 W/PickerDataLayer: sync cancelled",
+      "12-24 06:49:02.000 F/libc: Fatal signal 11 (SIGSEGV)",
+    ]);
+    // The end of the run asks for the console and crashes alone.
+    assert.deepEqual(print(died), ["No warnings or errors."]);
   });
 });
 

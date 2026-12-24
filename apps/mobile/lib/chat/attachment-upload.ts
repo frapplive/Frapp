@@ -158,6 +158,34 @@ export function safeBasename(value: string, fallback: string): string {
   return last.length > 0 && last !== "." ? last : fallback;
 }
 
+/** The allowlisted type a picked photo already is, or null when it is none. */
+function allowlistedType(
+  asset: { uri: string; fileName?: string | null; mimeType?: string },
+  kind: UploadKind,
+): string | null {
+  const filename = safeBasename(asset.fileName ?? asset.uri, "photo.jpg");
+
+  // `asset.mimeType` is optional and, on Android, occasionally a generic
+  // `application/octet-stream`, so the extension map gets a say too — it is
+  // what `mimeForUploadFile` prefers for exactly this reason.
+  const declared =
+    asset.mimeType && isAllowedUploadMime(kind, asset.mimeType)
+      ? asset.mimeType
+      : mimeForUploadFile(kind, {
+          name: filename,
+          type: asset.mimeType ?? "",
+        });
+
+  // Both halves, not just the MIME: `inspectUploadFile` downstream requires an
+  // allowlisted extension as well, so accepting on the MIME alone would skip
+  // the transcode for a file the gate then refuses anyway — and refuse it with
+  // "Chat accepts common images", about an actual JPEG. A `photo.jfif` saved by
+  // Chrome (`mimeType: "image/jpeg"`, extension off the list) and an asset with
+  // no `fileName` at all both land here; iOS returns a null `fileName` for a
+  // limited-permission library pick, which is not a rare path.
+  return declared && isAllowedUploadExtension(kind, filename) ? declared : null;
+}
+
 /**
  * Resolve the type to declare, transcoding only when nothing allowlisted fits.
  *
@@ -187,25 +215,8 @@ export async function resolveUploadable(
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const filename = safeBasename(asset.fileName ?? asset.uri, "photo.jpg");
 
-  // `asset.mimeType` is optional and, on Android, occasionally a generic
-  // `application/octet-stream`, so the extension map gets a say too — it is
-  // what `mimeForUploadFile` prefers for exactly this reason.
-  const declared =
-    asset.mimeType && isAllowedUploadMime(kind, asset.mimeType)
-      ? asset.mimeType
-      : mimeForUploadFile(kind, {
-          name: filename,
-          type: asset.mimeType ?? "",
-        });
-
-  // Both halves, not just the MIME: `inspectUploadFile` downstream requires an
-  // allowlisted extension as well, so accepting on the MIME alone would skip
-  // the transcode for a file the gate then refuses anyway — and refuse it with
-  // "Chat accepts common images", about an actual JPEG. A `photo.jfif` saved by
-  // Chrome (`mimeType: "image/jpeg"`, extension off the list) and an asset with
-  // no `fileName` at all both land here; iOS returns a null `fileName` for a
-  // limited-permission library pick, which is not a rare path.
-  if (declared && isAllowedUploadExtension(kind, filename)) {
+  const declared = allowlistedType(asset, kind);
+  if (declared) {
     // A camera JPEG is the one allowlisted type re-encoded: no transparency
     // or animation to lose, a phone's 12-48 MP original is most of what made
     // an upload slow (see `PHOTO_MAX_EDGE`), and the re-encode drops the EXIF
@@ -666,7 +677,13 @@ async function preparePickedAsset(
           )
         : await resolveUploadable(asset, kind);
   } catch (error) {
-    return pickFailed(error, copy.type);
+    // A photo already of an accepted type isn't the wrong type, so it reads as
+    // one to try again. One that had to be turned into a JPEG and couldn't be
+    // (HEIC on an Android phone that can't read it) needs another type.
+    return pickFailed(
+      error,
+      allowlistedType(asset, kind) ? PICK_FAILED : copy.type,
+    );
   }
 
   // `asset.fileSize` describes what the member picked. If `resolveUploadable`
