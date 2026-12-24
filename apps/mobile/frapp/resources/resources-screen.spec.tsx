@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DRIVE_STATE_MARK,
+  RESOURCES_WORDS,
   type ActivityMinutesToWrite,
   type MeetingSummary,
   type ResourceDocumentRow,
@@ -390,11 +391,28 @@ describe("the phone's Resources", () => {
     },
   );
 
+  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(RESOURCES_WORDS.upload);
+    expect(text.indexOf("Resources")).toBeGreaterThan(
+      text.indexOf(RESOURCES_WORDS.upload),
+    );
+  });
+
   it("offers an officer the ways in on day one", async () => {
     state.data = resources({ folders: [], documents: [] });
     await draw();
     expect(named("Connect")).toBeDefined();
     expect(named("New folder")).toBeDefined();
+  });
+
+  it("offers no Backwork on a folder's page before its library is read", async () => {
+    state.data = resources(library(), true, { index: null, failed: true });
+    await draw("d-c");
+    expect(named(RESOURCES_WORDS.backwork)).toBeUndefined();
+    await draw();
+    expect(named(RESOURCES_WORDS.backwork)).toBeDefined();
   });
 
   it("says it didn't load, with Try again", async () => {
