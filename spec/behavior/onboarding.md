@@ -41,6 +41,18 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A chapter that couldn't be made goes back to the name step with everything kept, and one press tries again.
 - Then the founder can send the invite link, or leave it for later, and lands in #general.
 
+## Starting a council
+- It is the less common way in, so it splits off as a quiet line and shares nothing with founding but the house (Paul, 2026-12-23: "we should fold council sign up into the new onboarding design"). It has a room of its own.
+- The school email comes first, because everything after it depends on the school. Only someone starting a council confirms one; nobody starting or joining a chapter is asked (Paul, 2026-12-23).
+- The address finds the school, so nobody picks one from a list. Only an address several campuses share asks which, and an address no school is known by asks for the school after it.
+- Someone who signed in with their school's address, or is verified there already, is asked for nothing again.
+- The councils the school already has are shown before the types, so nobody starts a second IFC. Theirs opens, and someone else's is asked to join.
+- It is named for its type. Only a council of no listed type is given a name.
+- It ends waiting on the Frapp team, and still opens: setting it up doesn't wait for the approval (Paul, 2026-12-22: "In the meantime they can continue to set up their council"). The approval email goes to the school address, because that is the one we checked.
+- It asks for no website or Instagram. When the team needs one to check a council by, it asks, and the council's own page takes the answer.
+- What was put in is kept for someone who goes back and comes in again, and is let go at sign-out.
+- What a council's start does on the server, asking to join one, and who approves it: [`school-layer.md` § 5.3](../architecture/school-layer.md#53-creating-a-council-picking-a-role-renaming-titles).
+
 ## First-Officer Onboarding Wizard
 - "This account has no chapter" is the only safe reason to offer founding by itself. No client can tell a chapter that was never set up from one that kept the defaults.
 - The founder is always the signed-in account, never an id from the request.

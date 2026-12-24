@@ -129,6 +129,7 @@ export function useSchoolShareForm({
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(schoolKeys.shares(councilId), saved);
+      void queryClient.invalidateQueries({ queryKey: ["setup-checklist"] });
       onSaved();
     },
     onError: (error) => {
@@ -219,6 +220,7 @@ export function useStopSharing(tell: Tell) {
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(schoolKeys.shares(councilId), saved);
+      void queryClient.invalidateQueries({ queryKey: ["setup-checklist"] });
       setAsking(null);
     },
     onError: (error) => {

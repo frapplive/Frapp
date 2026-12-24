@@ -1,3 +1,4 @@
+import { runsRecruitment, type RecruitmentModel } from "./council";
 import { isModuleEnabled } from "./module-enablement";
 import { canAll, EVENT_CREATE_PERMISSIONS } from "./permissions";
 import type { TenantKind } from "./tenant-slug";
@@ -15,11 +16,17 @@ export const SETUP_LINE_KEYS = [
   "document",
   "council-chapters",
   "council-officers",
+  "council-season",
+  "council-form",
+  "council-school",
 ] as const;
 
 export type SetupLineKey = (typeof SETUP_LINE_KEYS)[number];
 
-/** What a line takes: its kind of space, every permission its action needs, and its module. */
+/**
+ * What a line takes: its kind of space, every permission its action needs, its
+ * module, and for a council whether it is one that runs recruitment.
+ */
 const SETUP_LINE_RULES: Readonly<
   Record<
     SetupLineKey,
@@ -27,6 +34,7 @@ const SETUP_LINE_RULES: Readonly<
       kind: TenantKind;
       permissions: readonly string[];
       module: string | null;
+      recruits?: true;
     }
   >
 > = {
@@ -58,18 +66,49 @@ const SETUP_LINE_RULES: Readonly<
     permissions: ["members:invite"],
     module: null,
   },
+  "council-season": {
+    kind: "council",
+    permissions: ["council:recruitment_manage"],
+    module: null,
+    recruits: true,
+  },
+  "council-form": {
+    kind: "council",
+    permissions: ["council:recruitment_manage"],
+    module: null,
+    recruits: true,
+  },
+  "council-school": {
+    kind: "council",
+    permissions: ["council:recruitment_manage"],
+    module: null,
+  },
 };
+
+/** A line setup is finished without: most councils share nothing with their school. */
+export function isOptionalSetupLine(key: SetupLineKey): boolean {
+  return key === "council-school";
+}
+
+/** The space a checklist is for, as far as its lines depend on it. */
+export interface SetupTenant {
+  kind: TenantKind;
+  /** A council's; a chapter has none. */
+  recruitmentModel?: RecruitmentModel | null;
+}
 
 /** The lines this officer can do, in the order an officer does them. */
 export function setupLinesFor(
   permissions: readonly string[],
   enabledModules: Record<string, boolean> | null | undefined,
-  tenant: TenantKind = "chapter",
+  tenant: SetupTenant = { kind: "chapter" },
 ): SetupLineKey[] {
   return SETUP_LINE_KEYS.filter((key) => {
-    const { kind, permissions: needs, module } = SETUP_LINE_RULES[key];
+    const rule = SETUP_LINE_RULES[key];
+    const { permissions: needs, module } = rule;
     return (
-      kind === tenant &&
+      rule.kind === tenant.kind &&
+      (!rule.recruits || runsRecruitment(tenant.recruitmentModel)) &&
       canAll(needs, permissions) &&
       (module === null || isModuleEnabled(enabledModules, module))
     );
@@ -99,6 +138,9 @@ export const SETUP_CHECKLIST_WORDS = {
     document: "Upload the bylaws",
     "council-chapters": "Chapters",
     "council-officers": "Officers",
+    "council-season": "This season",
+    "council-form": "The sign-up form",
+    "council-school": "A school address",
   } satisfies Record<SetupLineKey, string>,
   /** Said of a line by a screen reader, after its name. */
   lineDone: "done",
@@ -115,6 +157,11 @@ export const SETUP_CHECKLIST_WORDS = {
   noDocument: "Nothing in Resources",
   noChapters: "No chapters yet",
   inCouncil: (count: number) => `${count} in the council`,
+  noSeason: "No dates yet",
+  formOpen: "Open",
+  formNotOpen: "Not open yet",
+  optional: "Optional",
+  addresses: (count: number) => `${count} addresses`,
   hide: "Hide setup",
   hidden: "Setup hidden",
   failed: "Setup didn't load",

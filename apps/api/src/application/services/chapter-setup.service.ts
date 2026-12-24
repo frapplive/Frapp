@@ -9,10 +9,18 @@ import {
 } from '@repo/validation';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import { COUNCIL_SCHOOL_SHARE_REPOSITORY } from '#domain/repositories/council-school-share.repository.interface';
+import type { ICouncilSchoolShareRepository } from '#domain/repositories/council-school-share.repository.interface';
+import { INTEREST_FORM_REPOSITORY } from '#domain/repositories/interest-form.repository.interface';
+import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import { PNM_REPOSITORY } from '#domain/repositories/pnm.repository.interface';
+import type { IPnmRepository } from '#domain/repositories/pnm.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { ROLE_TIER_REPOSITORY } from '#domain/repositories/role-tier.repository.interface';
@@ -29,14 +37,18 @@ export interface ChapterSetupLine {
   done: boolean;
   /**
    * `members` and `council-officers`: who is in it. `roles`: who holds an
-   * office. `council-chapters`: chapters that joined.
+   * office. `council-chapters`: chapters that joined. `council-school`: the
+   * addresses it shares with.
    */
   count: number | null;
   /** `members` and the council's two: invites nobody has answered yet. */
   waiting: number | null;
   /** `roles`: the caller is the only one who holds an office. */
   only_you: boolean;
-  /** The event's or document's name, once there is one. */
+  /**
+   * The event's or document's name, the season's, or the one school address,
+   * once there is one.
+   */
   name: string | null;
   /** When the named event starts: an instant, or the plain day of a dated one. */
   starts_at: string | null;
@@ -82,6 +94,14 @@ export class ChapterSetupService {
     private readonly documents: ChapterDocumentService,
     @Inject(AFFILIATION_REPOSITORY)
     private readonly affiliations: IAffiliationRepository,
+    @Inject(CHAPTER_REPOSITORY)
+    private readonly chapterRepo: IChapterRepository,
+    @Inject(PNM_REPOSITORY)
+    private readonly pnms: IPnmRepository,
+    @Inject(INTEREST_FORM_REPOSITORY)
+    private readonly forms: IInterestFormRepository,
+    @Inject(COUNCIL_SCHOOL_SHARE_REPOSITORY)
+    private readonly shares: ICouncilSchoolShareRepository,
   ) {}
 
   async read(
@@ -91,10 +111,10 @@ export class ChapterSetupService {
     kind: TenantKind,
     now: Date,
   ): Promise<ChapterSetup> {
-    const permissions = await this.rbac.getEffectivePermissions(
-      chapterId,
-      userId,
-    );
+    const [permissions, council] = await Promise.all([
+      this.rbac.getEffectivePermissions(chapterId, userId),
+      kind === 'council' ? this.chapterRepo.findById(chapterId) : null,
+    ]);
     const readers: Record<SetupLineKey, () => Promise<ChapterSetupLine>> = {
       members: () => this.members('members', chapterId, now),
       roles: () => this.roles(chapterId, userId),
@@ -103,12 +123,16 @@ export class ChapterSetupService {
       'council-chapters': () => this.councilChapters(chapterId),
       'council-officers': () =>
         this.members('council-officers', chapterId, now),
+      'council-season': () => this.councilSeason(chapterId, now),
+      'council-form': () => this.councilForm(chapterId),
+      'council-school': () => this.councilSchool(chapterId),
     };
     return {
       lines: await Promise.all(
-        setupLinesFor(permissions, enabledModules, kind).map((key) =>
-          readers[key](),
-        ),
+        setupLinesFor(permissions, enabledModules, {
+          kind,
+          recruitmentModel: council?.recruitment_model,
+        }).map((key) => readers[key]()),
       ),
     };
   }
@@ -209,6 +233,39 @@ export class ChapterSetupService {
       done: count > 0 || waiting > 0,
       count,
       waiting,
+    };
+  }
+
+  /** A season is open or still to come. */
+  private async councilSeason(
+    councilId: string,
+    now: Date,
+  ): Promise<ChapterSetupLine> {
+    const season = await this.pnms.findLatestSeason(councilId);
+    const current =
+      season !== null && Date.parse(season.closes_at) > now.getTime();
+    return {
+      ...EMPTY,
+      key: 'council-season',
+      done: current,
+      name: current ? season.term : null,
+    };
+  }
+
+  /** Its form was opened and nobody stopped it. The first look makes it. */
+  private async councilForm(councilId: string): Promise<ChapterSetupLine> {
+    const form = await this.forms.findLiveForm(councilId);
+    return { ...EMPTY, key: 'council-form', done: form?.is_open === true };
+  }
+
+  private async councilSchool(councilId: string): Promise<ChapterSetupLine> {
+    const shares = await this.shares.findByCouncil(councilId);
+    return {
+      ...EMPTY,
+      key: 'council-school',
+      done: shares.length > 0,
+      count: shares.length,
+      name: shares.length === 1 ? shares[0].email : null,
     };
   }
 }

@@ -248,7 +248,17 @@ A new chapter's officers get one **Set up your chapter** list instead of an offi
 | Schedule the first event | `events:create`, `events:update` and `members:view` (`events:update` keeps it with the officers who run the calendar, since every member can create an event) | `events` | the chapter has an event |
 | Upload the bylaws | `chapter_docs:upload` | `documents` | Resources has a document this officer can see |
 
-- An officer sees only the lines they can do, in a chapter's first 60 days. A council has no list.
+A council's officers get their own lines (#8757):
+
+| Line | Shown to holders of | Done when |
+| --- | --- | --- |
+| Chapters | `council:chapters_manage` | a chapter joined, or was invited |
+| Officers | `members:invite` | another officer is here, or an invite is out |
+| This season | `council:recruitment_manage`, where the council runs recruitment | a season is open or still to come |
+| The sign-up form | `council:recruitment_manage`, where the council runs recruitment | the form is open, which the first look at it does |
+| A school address | `council:recruitment_manage` | the council shares with one. Optional, so it isn't counted and the list is finished without it |
+
+- An officer sees only the lines they can do, in a chapter's or a council's first 60 days.
 - It goes for good once every line of theirs is done, or when they press Hide setup, which has one Undo. Deleting the only event later doesn't bring it back. Both are kept per officer per chapter, as `setup-checklist` in `members.dismissed_ops_nudges`.
 - The row draws nothing until its read has loaded, and nothing when it fails; the page says it failed and offers a retry.
 

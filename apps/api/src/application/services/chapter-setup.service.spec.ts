@@ -3,8 +3,12 @@ import type { ChapterDocumentService } from './chapter-document.service';
 import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import type { ICouncilSchoolShareRepository } from '#domain/repositories/council-school-share.repository.interface';
+import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import type { IPnmRepository } from '#domain/repositories/pnm.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 
@@ -60,6 +64,10 @@ function setup() {
     events: jest.fn().mockResolvedValue([]),
     title: jest.fn().mockResolvedValue(null),
     links: jest.fn().mockResolvedValue([]),
+    tenant: jest.fn().mockResolvedValue({ recruitment_model: 'open_bidding' }),
+    season: jest.fn().mockResolvedValue(null),
+    form: jest.fn().mockResolvedValue(null),
+    shares: jest.fn().mockResolvedValue([]),
   };
   const service = new ChapterSetupService(
     { getEffectivePermissions: mocks.permissions } as unknown as RbacService,
@@ -75,6 +83,12 @@ function setup() {
     {
       findLiveLinksForCouncil: mocks.links,
     } as unknown as IAffiliationRepository,
+    { findById: mocks.tenant } as unknown as IChapterRepository,
+    { findLatestSeason: mocks.season } as unknown as IPnmRepository,
+    { findLiveForm: mocks.form } as unknown as IInterestFormRepository,
+    {
+      findByCouncil: mocks.shares,
+    } as unknown as ICouncilSchoolShareRepository,
   );
   const line = async (key: string) =>
     (await service.read(CHAPTER, ME, null, 'chapter', NOW)).lines.find(
@@ -230,12 +244,69 @@ describe('ChapterSetupService (#6563)', () => {
     };
     type Mocks = ReturnType<typeof setup>['mocks'];
 
-    it('is Chapters and Officers, undone for a new one', async () => {
+    it('is chapters, officers, the season, the form and the school, undone for a new one', async () => {
       const lines = await council(() => undefined);
       expect(lines.map(({ key, done }) => [key, done])).toEqual([
         ['council-chapters', false],
         ['council-officers', false],
+        ['council-season', false],
+        ['council-form', false],
+        ['council-school', false],
       ]);
+    });
+
+    it('asks a council that runs no recruitment for no season or form', async () => {
+      const lines = await council((mocks) =>
+        mocks.tenant.mockResolvedValue({ recruitment_model: 'none' }),
+      );
+      expect(lines.map(({ key }) => key)).toEqual([
+        'council-chapters',
+        'council-officers',
+        'council-school',
+      ]);
+    });
+
+    it.each([
+      ['open or still to come', LATER, { done: true, name: 'Spring 2027' }],
+      ['over', EARLIER, { done: false, name: null }],
+    ])('reads the season when the latest is %s', async (_, closes_at, is) => {
+      const lines = await council((mocks) =>
+        mocks.season.mockResolvedValue({ term: 'Spring 2027', closes_at }),
+      );
+      expect(lines.find(({ key }) => key === 'council-season')).toMatchObject(
+        is,
+      );
+    });
+
+    it.each([true, false])(
+      'ticks the form by whether it is open: %s',
+      async (is_open) => {
+        const lines = await council((mocks) =>
+          mocks.form.mockResolvedValue({ is_open }),
+        );
+        expect(lines.find(({ key }) => key === 'council-form')?.done).toBe(
+          is_open,
+        );
+      },
+    );
+
+    it('names the one school address, and counts more', async () => {
+      const school = async (emails: string[]) =>
+        (
+          await council((mocks) =>
+            mocks.shares.mockResolvedValue(emails.map((email) => ({ email }))),
+          )
+        ).find(({ key }) => key === 'council-school');
+      await expect(school(['fsl@example.edu'])).resolves.toMatchObject({
+        done: true,
+        count: 1,
+        name: 'fsl@example.edu',
+      });
+      await expect(school(['a@x.edu', 'b@x.edu'])).resolves.toMatchObject({
+        done: true,
+        count: 2,
+        name: null,
+      });
     });
 
     it('counts chapters that joined and ones the council asked, not one on hold or one asking', async () => {

@@ -430,21 +430,40 @@ export class ChapterOnboardingService {
       : await this.startedByHand(userId, dto);
     if (!standing) return null;
 
+    const met = await this.meetStanding(
+      userId,
+      standing,
+      await this.chapterRepo.wasUsed(standing.id),
+    );
+    // Somebody is in it, or was. By hand, nothing says it is the same chapter.
+    if (met === 'taken' && dto.directory_id) throw alreadyOnFrapp();
+    return met === 'theirs' ? standing : null;
+  }
+
+  /**
+   * What a start finds where a chapter or council already stands: `theirs`,
+   * whole, from a first try in the last day; `taken`, because somebody used
+   * it (`used`); or `cleared`, one that stopped before anybody got in, which
+   * is deleted here. Council creation (#8895) asks the same.
+   */
+  async meetStanding(
+    userId: string,
+    standing: Pick<Chapter, 'id' | 'created_at' | 'legal_accepted_by'>,
+    used: boolean,
+  ): Promise<'theirs' | 'taken' | 'cleared'> {
     const age = Date.now() - Date.parse(standing.created_at);
     if (
       standing.legal_accepted_by === userId &&
       age < DAILY_LIMIT_WINDOW_MS &&
       (await this.memberRepo.findByUserAndChapter(userId, standing.id))
     ) {
-      return standing;
+      return 'theirs';
     }
-    if (!(await this.chapterRepo.wasUsed(standing.id))) {
-      if (age < SETUP_WINDOW_MS) throw stillOpening();
-      if (await this.chapterRepo.deleteUnopened(standing.id)) return null;
-    }
-    // Somebody is in it, or was. By hand, nothing says it is the same chapter.
-    if (dto.directory_id) throw alreadyOnFrapp();
-    return null;
+    if (used) return 'taken';
+    if (age < SETUP_WINDOW_MS) throw stillOpening();
+    return (await this.chapterRepo.deleteUnopened(standing.id))
+      ? 'cleared'
+      : 'taken';
   }
 
   /**

@@ -112,6 +112,11 @@ export class CouncilReviewService {
     }
   }
 
+  /** Whether {@link started} ever ran for it: the council was made whole. */
+  async wasStarted(councilId: string): Promise<boolean> {
+    return (await this.reviews.find(councilId))?.started_title != null;
+  }
+
   /** Where the check stands, for the council's own members. */
   async stateFor(
     councilId: string,

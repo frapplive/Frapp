@@ -56,8 +56,10 @@ function useCouncilFormWrite<V>(
       if (error || !data) throw error;
       return data;
     },
-    onSuccess: (settings) =>
-      queryClient.setQueryData(councilFormKey(councilId), settings),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(councilFormKey(councilId), settings);
+      void queryClient.invalidateQueries({ queryKey: ["setup-checklist"] });
+    },
   });
 }
 

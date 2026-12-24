@@ -8,7 +8,11 @@ import {
   useSetupChecklist,
   type SetupRow,
 } from "@repo/hooks";
-import { SETUP_CHECKLIST_WORDS, type SetupLineKey } from "@repo/validation";
+import {
+  SETUP_CHECKLIST_WORDS,
+  WEB_ADDRESS_PARAMS,
+  type SetupLineKey,
+} from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Pane, PaneBody } from "../ui/pane";
@@ -28,6 +32,9 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   document: newIntentPath(PLACE_PATHS.resources),
   "council-chapters": PAGE_PATHS.chapters,
   "council-officers": newIntentPath(PLACE_PATHS.directory),
+  "council-season": PAGE_PATHS.councilRecruitment,
+  "council-form": `${PAGE_PATHS.councilRecruitment}?${WEB_ADDRESS_PARAMS.councilRecruitment.form}=1`,
+  "council-school": PLACE_PATHS.directory,
 };
 
 /**

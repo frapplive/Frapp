@@ -11,6 +11,7 @@ import {
   DIRECTORY_INVITE_PATH,
   HOME_PATH,
   newEventPath,
+  PLACE_PATHS,
   resourceUploadPath,
   settingsPageRoute,
   SHELL_PATHS,
@@ -35,6 +36,9 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   document: resourceUploadPath(null),
   "council-chapters": SHELL_PATHS.councilChapters,
   "council-officers": DIRECTORY_INVITE_PATH,
+  "council-season": SHELL_PATHS.councilRecruitment,
+  "council-form": SHELL_PATHS.councilForm,
+  "council-school": PLACE_PATHS.directory,
 };
 
 /**

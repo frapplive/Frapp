@@ -22144,17 +22144,17 @@ export interface components {
             standing: "member" | "asked" | "none";
         };
         /** @enum {string} */
-        SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers";
+        SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
             done: boolean;
-            /** @description `members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. Null on the other lines. */
+            /** @description `members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. `council-school`: how many addresses it shares with. Null on the other lines. */
             count: number | null;
             /** @description `members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines. */
             waiting: number | null;
             /** @description `roles`: the caller is the only one who holds an office. */
             only_you: boolean;
-            /** @description The name of the event or document that finished the line. */
+            /** @description What finished the line: the event, the document, the season, or the one school address. */
             name: string | null;
             /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
             starts_at: string | null;

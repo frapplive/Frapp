@@ -22,6 +22,7 @@ try {
   const CHAPTER = id("c1");
   const IFC = id("c2");
   const ELSEWHERE = id("c3");
+  const STOPPED = id("c4");
   const STARTER = id("e1");
   const ASKER = id("e2");
   const LEFT = id("e3");
@@ -55,7 +56,8 @@ try {
     insert into chapters (id, name, university, kind, council_type, recruitment_model,
                           council_school_id, org_archetype, legal_accepted_by) values
       ('${IFC}', 'Join Tier IFC', 'JTS', 'council', 'ifc', 'open_bidding', '${SCHOOL}', 'council', '${STARTER}'),
-      ('${ELSEWHERE}', 'Elsewhere IFC', 'OJT', 'council', 'ifc', 'open_bidding', '${OTHER_SCHOOL}', 'council', '${STARTER}');
+      ('${ELSEWHERE}', 'Elsewhere IFC', 'OJT', 'council', 'ifc', 'open_bidding', '${OTHER_SCHOOL}', 'council', '${STARTER}'),
+      ('${STOPPED}', 'Join Tier Panhellenic', 'JTS', 'council', 'panhellenic', 'formal', '${SCHOOL}', 'council', '${STARTER}');
     insert into members (chapter_id, user_id) values ('${IFC}', '${STARTER}');
   `);
 
@@ -65,6 +67,13 @@ try {
     c.started_by_name,
     c.standing,
   ]);
+  await db.exec(
+    `update council_reviews set started_title = 'President' where council_id = '${STOPPED}'`,
+  );
+  const listedOnceWhole = (await councils(ASKER)).map((c) => c.name);
+  await db.exec(
+    `update council_reviews set started_title = null where council_id = '${STOPPED}'`,
+  );
   const starterStanding = await standing(STARTER);
   const memberAsk = await ask(STARTER);
   const first = await ask(ASKER);
@@ -121,6 +130,11 @@ try {
       want: [["Join Tier IFC", "ifc", "Tier Starter", "none"]],
     },
     {
+      name: "a council that stopped while it was being made isn't listed until it is whole",
+      got: listedOnceWhole,
+      want: ["Join Tier IFC", "Join Tier Panhellenic"],
+    },
+    {
       name: "someone in the council is a member there, and can't ask",
       got: [starterStanding, memberAsk],
       want: ["member", false],
@@ -170,7 +184,7 @@ try {
 
   await db.exec(`
     delete from members where chapter_id = '${IFC}';
-    delete from chapters where id in ('${CHAPTER}', '${IFC}', '${ELSEWHERE}');
+    delete from chapters where id in ('${CHAPTER}', '${IFC}', '${ELSEWHERE}', '${STOPPED}');
     delete from school_members where school_id in ('${SCHOOL}', '${OTHER_SCHOOL}');
     delete from users where id in ('${STARTER}', '${ASKER}', '${LEFT}');
     delete from schools where id in ('${SCHOOL}', '${OTHER_SCHOOL}');

@@ -29,11 +29,13 @@ function setup() {
   const onboarding = {
     chapterStartRefusal: jest.fn().mockResolvedValue(null),
     startLimitFromCreateError: jest.fn(async (error: unknown) => error),
+    meetStanding: jest.fn().mockResolvedValue('taken'),
   };
   const legal = { requireOrAccept: jest.fn().mockResolvedValue(undefined) };
   const chapterRepo = {
     findCouncilBySchoolAndType: jest.fn().mockResolvedValue(null),
     findById: jest.fn(),
+    wasUsed: jest.fn().mockResolvedValue(false),
   };
   const schoolRepo = {
     findById: jest.fn().mockResolvedValue({
@@ -46,6 +48,7 @@ function setup() {
   };
   const reviews = {
     started: jest.fn().mockResolvedValue(undefined),
+    wasStarted: jest.fn().mockResolvedValue(false),
     stateFor: jest.fn().mockResolvedValue(null),
   };
   const service = new CouncilService(
@@ -283,6 +286,49 @@ describe('CouncilService.create', () => {
       code: 'council.type_taken',
     });
     expect(chapterService.create).not.toHaveBeenCalled();
+  });
+
+  it('makes it in the place of one that stopped halfway (#8895)', async () => {
+    const { service, chapterRepo, chapterService, onboarding } = setup();
+    const stopped = { id: 'x' };
+    chapterRepo.findCouncilBySchoolAndType.mockResolvedValue(stopped);
+    onboarding.meetStanding.mockResolvedValue('cleared');
+
+    await expect(service.create(USER, input())).resolves.toMatchObject({
+      id: 'council-1',
+    });
+    expect(onboarding.meetStanding).toHaveBeenCalledWith(USER, stopped, false);
+    expect(chapterService.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['its founder said what it is', { wasStarted: true, wasUsed: false }],
+    ['somebody is in it', { wasStarted: false, wasUsed: true }],
+  ])('counts one as opened when %s', async (_, signs) => {
+    const { service, chapterRepo, reviews, onboarding } = setup();
+    chapterRepo.findCouncilBySchoolAndType.mockResolvedValue({ id: 'x' });
+    chapterRepo.wasUsed.mockResolvedValue(signs.wasUsed);
+    reviews.wasStarted.mockResolvedValue(signs.wasStarted);
+
+    await expect(service.create(USER, input())).rejects.toBeInstanceOf(
+      ConflictError,
+    );
+    expect(onboarding.meetStanding).toHaveBeenCalledWith(
+      USER,
+      { id: 'x' },
+      true,
+    );
+  });
+
+  it("answers the council a founder's first try made, and tells nobody twice", async () => {
+    const { service, chapterRepo, chapterService, onboarding, reviews } =
+      setup();
+    chapterRepo.findCouncilBySchoolAndType.mockResolvedValue({ id: 'x' });
+    onboarding.meetStanding.mockResolvedValue('theirs');
+
+    await expect(service.create(USER, input())).resolves.toEqual({ id: 'x' });
+    expect(chapterService.create).not.toHaveBeenCalled();
+    expect(reviews.started).not.toHaveBeenCalled();
   });
 
   it('never looks for a taken type for `other`', async () => {

@@ -157,7 +157,10 @@ as $$
     left join public.users u on u.id = r.started_by and u.deleted_at is null
     left join public.members m on m.chapter_id = c.id and m.user_id = p_user_id
     left join public.join_requests j on j.chapter_id = c.id and j.user_id = p_user_id
-   where c.kind = 'council' and c.council_school_id = p_school_id;
+   where c.kind = 'council' and c.council_school_id = p_school_id
+     -- One that stopped while it was being made isn't there to join (#8895).
+     and (r.started_title is not null
+          or exists (select 1 from public.members any_m where any_m.chapter_id = c.id));
 $$;
 
 revoke all on function public.school_councils(uuid, uuid) from public, anon, authenticated;

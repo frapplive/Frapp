@@ -12,7 +12,7 @@ export class ChapterSetupLineDto {
     type: Number,
     nullable: true,
     description:
-      '`members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. Null on the other lines.',
+      '`members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. `council-school`: how many addresses it shares with. Null on the other lines.',
   })
   count: number | null;
 
@@ -32,7 +32,8 @@ export class ChapterSetupLineDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'The name of the event or document that finished the line.',
+    description:
+      'What finished the line: the event, the document, the season, or the one school address.',
   })
   name: string | null;
 
