@@ -72,7 +72,7 @@ type EventLike = MeetingEventLike & { calendar_only?: boolean | null };
  * and the likely one's id or {@link NO_MEETING}. `taken` holds the events a
  * start found already had minutes this member can't read.
  */
-function newMinutesChoices({
+export function newMinutesChoices({
   events,
   meetings,
   taken,
