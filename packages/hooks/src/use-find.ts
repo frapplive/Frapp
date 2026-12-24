@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   SEARCH_WORDS,
+  SIDE_PANE_WORDS,
   can,
   hasShellPlace,
   lookedInLine,
@@ -25,7 +26,11 @@ import { isSettingsPageBuilt, withHomeHints } from "./settings-pages";
 import { SETTINGS_SEARCH_COPY, searchSettings } from "./settings-search";
 import { useChannelJump } from "./use-channel-jump";
 import { useDebouncedValue } from "./use-debounced-value";
-import { SEARCH_MIN_QUERY_LENGTH, useSearch } from "./use-search";
+import {
+  SEARCH_MIN_QUERY_LENGTH,
+  useSearch,
+  type SearchSource,
+} from "./use-search";
 import { useSettingsPages } from "./use-settings-pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
@@ -39,6 +44,14 @@ const FIND_KINDS = [
 ] as const satisfies readonly { group: FindGroup; label: string }[];
 
 export type FindKind = (typeof FIND_KINDS)[number];
+
+/** What each part of the search endpoint finds. */
+const SOURCE_GROUPS: Record<SearchSource, FindGroup> = {
+  messages: "Messages",
+  members: "Members",
+  events: "Events",
+  backwork: "Backwork",
+};
 
 /** The kinds this member can't find here: no grant, module or route for it. */
 function hiddenKinds(access: ShellAccess, searches: boolean): Set<FindGroup> {
@@ -154,8 +167,21 @@ export function useFind({
   const settling = searches && mode === null && query !== letters;
   const waiting =
     none && (settling || (running && search.isFetching) || files.loading);
-  const failed = none && running && search.isError;
-  const filesFailed = none && files.failed;
+  /** Whether this member is looking for this kind, with the chips as they are. */
+  const looksFor = (group: FindGroup) =>
+    !hidden.has(group) && (filter === "All" || filter === group);
+  // The answer on hand is to the words as typed now, not to the last ones.
+  const answered = running && !settling;
+  const cutShort =
+    answered &&
+    (search.data?.timedOutSources ?? []).some((source) =>
+      looksFor(SOURCE_GROUPS[source]),
+    );
+  const failed =
+    answered &&
+    search.isError &&
+    Object.values(SOURCE_GROUPS).some((group) => looksFor(group));
+  const filesFailed = files.failed && looksFor("Documents");
 
   return {
     typed,
@@ -185,14 +211,25 @@ export function useFind({
       rows: results.filter((result) => result.group === found.group),
     })),
     waiting,
-    /** The search failed with nothing to show; null while it hasn't. */
-    failure: failed
-      ? {
-          error: search.error,
-          retrying: search.isFetching,
-          retry: () => void search.refetch(),
-        }
-      : null,
+    /**
+     * The search failed, or stopped before it had looked everywhere, whatever
+     * was found meanwhile: a miss would say nobody is there when nobody
+     * finished looking (#8591). `error` is the failure, and `line` the words
+     * for one that ran out of time. Null while neither is so.
+     */
+    failure:
+      failed || cutShort
+        ? {
+            error: failed ? search.error : undefined,
+            line: failed
+              ? undefined
+              : none
+                ? SIDE_PANE_WORDS.searchTimedOut
+                : SEARCH_WORDS.someMissing,
+            retrying: search.isFetching,
+            retry: () => void search.refetch(),
+          }
+        : null,
     /** The same for the library's files. */
     filesFailure: filesFailed
       ? { error: files.error, retrying: files.retrying, retry: files.retry }
@@ -207,6 +244,7 @@ export function useFind({
       lettersMatches.length === 0 &&
       !waiting &&
       !failed &&
+      !cutShort &&
       !filesFailed
         ? lookedInLine(
             // Under three letters only channel names are looked through; the

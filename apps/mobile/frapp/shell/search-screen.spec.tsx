@@ -449,6 +449,17 @@ describe("the phone's search", () => {
     expect(state.search.refetch).toHaveBeenCalledTimes(1);
   });
 
+  it("says when part of the search ran out of time, never that there is nothing (#8591)", async () => {
+    state.search.data = { payload: {}, timedOutSources: ["members"] };
+    await draw();
+    await type("zzzz");
+    const said = screenText(tree!);
+    expect(said).toContain(SEARCH_WORDS.failed);
+    expect(said).not.toContain("Nothing for");
+    await press("Try again");
+    expect(state.search.refetch).toHaveBeenCalledTimes(1);
+  });
+
   it("finds only channels and settings for someone who can't read the roster, and offers no question to someone who can't ask", async () => {
     state.permissions = [];
     await draw();

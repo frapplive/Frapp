@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 // Spec default: global search ignores queries shorter than 3 characters
@@ -8,7 +9,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 export const SEARCH_MIN_QUERY_LENGTH = 3;
 
 /** A source name as it appears in `x-search-timeout-sources` and in the search payload's own keys. */
-type SearchSource = "backwork" | "events" | "members" | "messages";
+export type SearchSource = "backwork" | "events" | "members" | "messages";
 
 /**
  * Search payload plus the per-source timeout signal (spec/behavior/search.md
@@ -127,16 +128,19 @@ export function useSearch(query: string, filters?: SearchFilters) {
         },
       });
       if (error) throw error;
-      return {
-        payload: data,
-        timedOut: response.headers.get("x-search-timeout") === "1",
-        timedOutSources: (
-          response.headers.get("x-search-timeout-sources") ?? ""
-        )
-          .split(",")
-          .map((s) => s.trim())
-          .filter(isSearchSource),
-      };
+      const timedOut = response.headers.get("x-search-timeout") === "1";
+      const timedOutSources = (
+        response.headers.get("x-search-timeout-sources") ?? ""
+      )
+        .split(",")
+        .map((s) => s.trim())
+        .filter(isSearchSource);
+      if (timedOut) {
+        captureUiEvent("search-cut-short", {
+          sources: timedOutSources.join(","),
+        });
+      }
+      return { payload: data, timedOut, timedOutSources };
     },
     staleTime: 0,
     enabled: !!chapterId && isSearchRunnable(query, filters),

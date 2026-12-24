@@ -60,6 +60,7 @@ vi.mock("./use-settings-pages", () => ({
   }),
 }));
 
+import { SEARCH_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { useFind } from "./use-find";
 
 const ACCESS = {
@@ -135,7 +136,7 @@ describe("useFind", () => {
     expect(find.lookedIn).toBeNull();
   });
 
-  it("says what failed, never a miss, and nothing once there is a result to show", () => {
+  it("says what failed, never a miss, and still says it beside what was found", () => {
     state.search.isError = true;
     state.search.error = new Error("no");
     state.filesFailed = true;
@@ -145,9 +146,35 @@ describe("useFind", () => {
     expect(find.lookedIn).toBeNull();
     find.failure?.retry();
     expect(state.search.refetch).toHaveBeenCalledTimes(1);
-    const found = typing("banquet").current;
-    expect(found.failure).toBeNull();
-    expect(found.filesFailure).toBeNull();
+    const found = typing("banquet");
+    expect(found.current.failure).not.toBeNull();
+    expect(found.current.filesFailure).not.toBeNull();
+    // Channels are matched here, so nothing about them is missing.
+    act(() => found.current.toggle("Channels"));
+    expect(found.current.failure).toBeNull();
+    expect(found.current.filesFailure).toBeNull();
+  });
+
+  it("says when part of the search ran out of time, never a miss, and tries again (#8591)", () => {
+    state.search.data = { payload: {}, timedOutSources: ["members"] };
+    const missed = typing("zzzz");
+    expect(missed.current.lookedIn).toBeNull();
+    expect(missed.current.failure?.error).toBeUndefined();
+    expect(missed.current.failure?.line).toBe(SIDE_PANE_WORDS.searchTimedOut);
+    missed.current.failure?.retry();
+    expect(state.search.refetch).toHaveBeenCalledTimes(1);
+    // Events were looked through to the end, so a miss there is a miss.
+    act(() => missed.current.toggle("Events"));
+    expect(missed.current.failure).toBeNull();
+    expect(missed.current.lookedIn).toBe("Looked in events");
+    expect(typing("banquet").current.failure?.line).toBe(
+      SEARCH_WORDS.someMissing,
+    );
+  });
+
+  it("says nothing of a part this member can't find anyway", () => {
+    state.search.data = { payload: {}, timedOutSources: ["backwork"] };
+    expect(typing("zzzz").current.failure).toBeNull();
   });
 
   it("finds a council only its channels", () => {

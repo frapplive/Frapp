@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -381,5 +381,17 @@ describe("the search dialog", () => {
     expect(
       await screen.findByText("Looked in channels, settings and documents"),
     ).toBeInTheDocument();
+  });
+
+  it("says when part of the search ran out of time, never that there is nothing (#8591)", async () => {
+    state.searchData = { payload: {}, timedOutSources: ["members"] };
+    const { user, field } = draw();
+    await user.type(field, "zzzz");
+    const card = await screen.findByRole("alert");
+    expect(card).toHaveTextContent("Search didn't finish");
+    expect(
+      within(card).getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing for/)).toBeNull();
   });
 });

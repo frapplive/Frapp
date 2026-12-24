@@ -193,6 +193,12 @@ export const UI_EVENTS = {
    */
   "upload-failed": ["kind", "status", "code"],
   /**
+   * A search answered before it had looked everywhere (#8591). `sources` is
+   * what ran out of time, comma-joined: `messages`, `members`, `events`,
+   * `backwork`. Never what was searched for.
+   */
+  "search-cut-short": ["sources"],
+  /**
    * A link to the web app opened the phone app instead (#6050). `page` is the
    * page's name in code (`suggestions`, `other` for one the app doesn't
    * claim); `opened` is `asked` (the screen the link names), `nearest` (no

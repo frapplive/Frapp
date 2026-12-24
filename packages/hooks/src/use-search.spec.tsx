@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isSearchRunnable, useSearch } from "./use-search";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
+const { captureUiEvent } = vi.hoisted(() => ({ captureUiEvent: vi.fn() }));
+vi.mock("@repo/observability/identified-posthog", () => ({ captureUiEvent }));
+
 const SEARCH_ENDPOINT = "/v1/search";
 
 /** A minimal `Response`-shaped stand-in — only `.headers.get` is used by the hook. */
@@ -32,6 +35,7 @@ describe("useSearch", () => {
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
+    captureUiEvent.mockClear();
   });
 
   it("returns search payload when the API request succeeds", async () => {
@@ -289,6 +293,10 @@ describe("useSearch", () => {
       expect(result.current.data?.timedOutSources).toEqual([
         "messages",
         "events",
+      ]);
+      // Recorded with what ran out of time, never what was searched (#8591).
+      expect(captureUiEvent.mock.calls).toEqual([
+        ["search-cut-short", { sources: "messages,events" }],
       ]);
     });
 

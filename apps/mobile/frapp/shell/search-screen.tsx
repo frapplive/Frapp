@@ -272,6 +272,7 @@ export function SearchScreen() {
           <ErrorCard
             title={SEARCH_WORDS.failed}
             error={find.failure.error}
+            body={find.failure.line}
             retrying={find.failure.retrying}
             onRetry={find.failure.retry}
           />
