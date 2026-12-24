@@ -515,23 +515,19 @@ function BackgroundRow({ channelId }: { channelId: string }) {
         size="base"
         title={CHANNEL_LOOK_WORDS.background}
         trailing={
-          <WithAbout about={CHANNEL_LOOK_WORDS.backgroundLine}>
-            {coming ? (
-              <SkeletonControl size="picker" />
-            ) : (
-              <Picker<string>
-                size="small"
-                label={CHANNEL_LOOK_WORDS.background}
-                placeholder={CHANNEL_LOOK_WORDS.background}
-                disabled={
-                  isOffline || picking !== null || picker.value === null
-                }
-                value={picking ?? picker.value}
-                options={picker.options}
-                onChange={(next) => void pick(next)}
-              />
-            )}
-          </WithAbout>
+          coming ? (
+            <SkeletonControl size="picker" />
+          ) : (
+            <Picker<string>
+              size="small"
+              label={CHANNEL_LOOK_WORDS.background}
+              placeholder={CHANNEL_LOOK_WORDS.background}
+              disabled={isOffline || picking !== null || picker.value === null}
+              value={picking ?? picker.value}
+              options={picker.options}
+              onChange={(next) => void pick(next)}
+            />
+          )
         }
       />
       {/* The picker only answers a change, so picking Photo again over a

@@ -302,10 +302,9 @@ describe("Send later (R15Messages)", () => {
     await user.click(
       screen.getByRole("menuitem", { name: SCHEDULE_COPY.pickDayAndTime }),
     );
-    const dialog = await screen.findByRole("dialog", {
+    await screen.findByRole("dialog", {
       name: SCHEDULE_COPY.scheduleMessage,
     });
-    expect(dialog).toHaveTextContent(SCHEDULE_COPY.onYourClock);
     await user.click(
       screen.getByRole("button", { name: SCHEDULE_COPY.schedule }),
     );

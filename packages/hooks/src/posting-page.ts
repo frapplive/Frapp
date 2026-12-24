@@ -57,7 +57,7 @@ export const POSTING_PAGE_WORDS = {
    * people the reader isn't among (a member is served only what they may
    * claim now).
    */
-  gone: "This task isn't up for grabs for you now. It was claimed, taken down, or opened to others.",
+  gone: "You can't claim this task any more.",
   backToTasks: "Back to Tasks",
   /** "12 members can claim it". */
   canClaim: (count: number) =>

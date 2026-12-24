@@ -797,8 +797,7 @@ export const TASK_FORM_LABELS = {
   none: "None",
   given: (title: string) => `${title} is given out`,
   /** Several people from chat: the API posts no card for a group's copies. */
-  givenNoCard: (count: number) =>
-    `Given to ${count} people. A task for several people isn't posted in chat yet.`,
+  givenNoCard: (count: number) => `Given to ${count} people.`,
   saved: "Saved",
   cantOpen: "Couldn't open this task",
   /** Under "All upcoming tasks": a done or overdue copy keeps its own. */

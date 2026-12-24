@@ -45,10 +45,8 @@ export const MINUTES_MENU_WORDS = {
   linkCopied: MINUTES_READ_COPY.linkCopied,
   copyFailed: "Couldn't copy the link. Copy it from the address bar.",
   deleteTitle: "Delete these minutes?",
-  deleteDraftLine:
-    "The draft is gone for good. The event stays on the calendar.",
-  deletePostedLine:
-    "Nobody can read them after this. The event stays on the calendar.",
+  deleteDraftLine: "This can't be undone.",
+  deletePostedLine: "Nobody can read them after this.",
   deleteCommit: "Delete minutes",
   deleted: "Minutes deleted",
   deleteFailed: "Couldn't delete the minutes.",

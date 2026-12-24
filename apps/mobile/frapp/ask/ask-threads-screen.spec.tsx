@@ -357,9 +357,7 @@ describe("All threads on the phone (#7369, #8548)", () => {
     await hold("who still owes service hours");
     await press(ASK_THREADS_COPY.delete);
     expect(words()).toContain(ASK_THREADS_COPY.deleteTitle);
-    expect(words()).toContain(
-      ASK_THREADS_COPY.deleteBody("who still owes service hours"),
-    );
+    expect(words()).toContain(ASK_THREADS_COPY.deleteBody);
     await press(ASK_THREADS_COPY.confirmDelete);
     expect(state.remove).toHaveBeenCalledWith("c1", expect.anything());
     expect(words()).not.toContain(ASK_THREADS_COPY.deleteTitle);

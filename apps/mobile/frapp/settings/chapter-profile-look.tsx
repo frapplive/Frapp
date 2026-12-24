@@ -26,7 +26,6 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
-  CHAT_BACKGROUND_PHOTO_NOTE,
   type ChatBackgroundKey,
 } from "@repo/validation";
 import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
@@ -35,7 +34,7 @@ import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-l
 import { ChapterMark } from "../shell/chapter-mark";
 import { color, radius, size, space } from "../theme";
 import { Button, IconButton } from "../ui/button";
-import { Group, Row, GroupNote } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
@@ -352,7 +351,6 @@ export function BackgroundScreen({
             onChange={(next) => void pick(next)}
           />
         </View>
-        <GroupNote>{CHAT_BACKGROUND_PHOTO_NOTE}</GroupNote>
         {editable && stored === "photo" ? (
           <View style={styles.actions}>
             <Button

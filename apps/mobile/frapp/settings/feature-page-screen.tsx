@@ -33,7 +33,7 @@ import { PermissionScreen, WhoCanGroup } from "./who-can";
  * same tabs, sections, words and order as web's
  * `apps/web/frapp/settings/feature-page.tsx`. Each tab holds the module's
  * switch, then Rules, Goal, Tools and Who can; a module that is off shows
- * only its switch and what turning it on adds. A tool or a permission opens
+ * only its switch. A tool or a permission opens
  * as a screen of its own, with back to this page.
  */
 

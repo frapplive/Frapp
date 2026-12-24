@@ -1129,8 +1129,7 @@ export const EVENT_FORM_WORDS = {
    * A maker's edit of their event once an officer gave it points or made
    * people required: who it reaches is the officer's now.
    */
-  officerSetWho:
-    "An officer set who must come, so only officers who manage events change who it's for",
+  officerSetWho: "Only officers who manage events can change this",
   points: POINTS_INPUT_PROBLEM,
   checkInOpens: CHECK_IN_OPENS_ERROR,
   seriesTitle: "Change which events?",
@@ -1591,7 +1590,7 @@ export function eventFormCardFor(body: EventFormBody): "card" | "notPostable" {
 
 /** What New event says once an event made from chat has no card there. */
 export function eventFormNoCardLine(name: string): string {
-  return `${name} is on the calendar. All-day, time-to-be-decided and calendar-only events aren't posted in chat.`;
+  return `${name} is on the calendar.`;
 }
 
 const whoWithCount = (name: string, count: number | null) =>
@@ -1654,8 +1653,7 @@ export const EVENT_FORM_LABELS = {
   /** More options' Check-in rows (#7897), today's editor's. */
   checkInOpens: "Check-in opens, minutes early",
   zone: "Check-in zone",
-  zoneNote:
-    "Optional. Members must be inside it to check in. At least 3 points; don't repeat the first.",
+  zoneNote: "Optional. Members must be inside it to check in.",
   zoneName: "Zone name",
   zoneLat: (n: number) => `Point ${n} latitude`,
   zoneLng: (n: number) => `Point ${n} longitude`,
