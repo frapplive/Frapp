@@ -3,7 +3,7 @@
 // throwaway stack on an Actions runner. db-backup.yml's `restore-production`
 // job runs the three steps in order:
 //
-//   restore-newest-backup.mjs fetch <staging|production> <dir>
+//   restore-newest-backup.mjs fetch production <dir>
 //     Download the newest dump under the environment's prefix. Needs the four
 //     BACKUP_S3_* names.
 //   restore-newest-backup.mjs match <dir>
@@ -14,7 +14,7 @@
 //   restore-newest-backup.mjs restore <dir>
 //     Load the dump into the local stack and compare every table's row count
 //     with the dump's own.
-//   restore-newest-backup.mjs files <staging|production>
+//   restore-newest-backup.mjs files production
 //     Read every file back from the environment's offsite mirror and compare
 //     its content with the hash Storage recorded, then put a sample of them
 //     into the local stack's Storage and read those back. Needs the four
@@ -403,7 +403,7 @@ if (isInvokedDirectly(import.meta.url)) {
   else if (command === "restore" && args.length === 1) await restore(args[0]);
   else if (command === "files" && args.length === 1) await files(args[0]);
   else {
-    console.error("Usage: restore-newest-backup.mjs fetch <staging|production> <dir> | match <dir> | restore <dir> | files <staging|production>");
+    console.error("Usage: restore-newest-backup.mjs fetch production <dir> | match <dir> | restore <dir> | files production");
     process.exit(2);
   }
 }

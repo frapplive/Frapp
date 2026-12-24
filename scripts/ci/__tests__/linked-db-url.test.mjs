@@ -69,7 +69,7 @@ test("the command checks the address against the environment it is given, not th
       spawnSync(process.execPath, [script, environment, "--file", file], {
         encoding: "utf8",
         // Whatever the job's variables say, the named environment decides.
-        env: { ...process.env, SUPABASE_PROJECT_REF: getEnvironment("staging").supabaseProjectRef },
+        env: { ...process.env, SUPABASE_PROJECT_REF: "abcdefghijklmnopqrst" },
       });
 
     writeFileSync(file, written(getEnvironment("production").supabaseProjectRef, 6543));
@@ -77,10 +77,11 @@ test("the command checks the address against the environment it is given, not th
     assert.equal(production.status, 0, production.stderr);
     assert.equal(production.stdout.trim(), written(getEnvironment("production").supabaseProjectRef));
 
-    const staging = run("staging");
-    assert.equal(staging.status, 1);
-    assert.equal(staging.stdout, "");
-    assert.match(staging.stderr, /not the one asked for/);
+    writeFileSync(file, written("abcdefghijklmnopqrst", 6543));
+    const other = run("production");
+    assert.equal(other.status, 1);
+    assert.equal(other.stdout, "");
+    assert.match(other.stderr, /not the one asked for/);
 
     const unknown = run("preview");
     assert.equal(unknown.status, 1);

@@ -18,7 +18,7 @@ description: >
 inputs:
   environment:
     description: >
-      Which deployed environment is being backed up: `staging` or `production`.
+      Which deployed environment is being backed up: `production`.
       Three things hang off it — the expected SUPABASE_PROJECT_REF is looked up
       in `.github/environments.json` and asserted against the injected one, the
       dump lands under this prefix in the bucket, and the retention prune is

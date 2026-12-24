@@ -15,17 +15,15 @@ import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL, ROLLBACK_PLAYBOOK } from "../lib/op
 // ── Doubles ─────────────────────────────────────────────────────────────────
 
 const ENVIRONMENTS = {
-  staging: {
-    name: "staging",
-    supabaseProjectRef: "stagingrefaaaaaa",
-    supabaseProjectName: "frapp-staging",
-  },
   production: {
     name: "production",
     supabaseProjectRef: "productionrefbbb",
     supabaseProjectName: "frapp-prod",
   },
 };
+
+/** A well-formed ref that is some other project's. */
+const OTHER_REF = "otherprojectaaa";
 
 const lookupEnvironment = (name) => {
   const found = ENVIRONMENTS[name];
@@ -56,7 +54,7 @@ const readDir = () => ["20260101000000_a.sql", "20260102000000_b.sql"];
 
 const baseEnv = (overrides = {}) => ({
   SUPABASE_ACCESS_TOKEN: "sbp_token",
-  SUPABASE_PROJECT_REF: ENVIRONMENTS.staging.supabaseProjectRef,
+  SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef,
   SUPABASE_DB_PASSWORD: "pw",
   ...overrides,
 });
@@ -69,8 +67,8 @@ test("parseArgs reads --env, --dry-run and --include-all", () => {
     dryRun: true,
     includeAll: false,
   });
-  assert.deepEqual(parseArgs(["--env", "staging", "--include-all"]), {
-    env: "staging",
+  assert.deepEqual(parseArgs(["--env", "production", "--include-all"]), {
+    env: "production",
     dryRun: false,
     includeAll: true,
   });
@@ -79,21 +77,21 @@ test("parseArgs reads --env, --dry-run and --include-all", () => {
 
 // ── The fence ───────────────────────────────────────────────────────────────
 
-test("THE fence: a staging label pointed at production is refused", () => {
+test("THE fence: a production label pointed at another project is refused", () => {
   // The single most important assertion in this file. Before .github/environments.json
   // existed, `--env` was validated, printed, and then dropped — `main()` used
-  // only SUPABASE_PROJECT_REF, so this invocation applied migrations to
-  // PRODUCTION while every log line said "staging".
+  // only SUPABASE_PROJECT_REF, so a label said nothing about which database
+  // the migrations were applied to.
   const result = validateInvocation({
-    args: { env: "staging", dryRun: false, includeAll: false },
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef }),
+    args: { env: "production", dryRun: false, includeAll: false },
+    env: baseEnv({ SUPABASE_PROJECT_REF: OTHER_REF }),
     lookupEnvironment,
   });
   assert.equal(result.ok, false);
   assert.equal(result.code, EXIT_BAD_INVOCATION);
-  assert.match(result.message, /does not match the 'staging' environment/);
+  assert.match(result.message, /does not match the 'production' environment/);
   // Both refs named, so the operator can see WHICH is wrong without guessing.
-  assert.match(result.message, /stagingrefaaaaaa/);
+  assert.match(result.message, /otherprojectaaa/);
   assert.match(result.message, /productionrefbbb/);
 });
 
@@ -103,22 +101,8 @@ test("THE fence, end to end: a mismatched ref never invokes the Supabase CLI", (
   // wrong project. The assertion is that NOTHING ran.
   const { supabase, calls } = makeSupabase();
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef }),
-    supabase,
-    readDir,
-    lookupEnvironment,
-    ...quiet,
-  });
-  assert.equal(code, EXIT_BAD_INVOCATION);
-  assert.deepEqual(calls, []);
-});
-
-test("the reverse mismatch is refused too — production labelled, staging ref", () => {
-  const { supabase, calls } = makeSupabase();
-  const code = runMigrationCli({
     argv: ["--env", "production"],
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.staging.supabaseProjectRef }),
+    env: baseEnv({ SUPABASE_PROJECT_REF: OTHER_REF }),
     supabase,
     readDir,
     lookupEnvironment,
@@ -132,7 +116,7 @@ test("a matching ref is allowed through and pushes", () => {
   const { supabase, calls } = makeSupabase();
   const code = runMigrationCli({
     argv: ["--env", "production"],
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef }),
+    env: baseEnv(),
     supabase,
     readDir,
     lookupEnvironment,
@@ -145,7 +129,7 @@ test("a matching ref is allowed through and pushes", () => {
 test("an unresolvable environment config fails closed rather than trusting the label", () => {
   const { supabase, calls } = makeSupabase();
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     readDir,
@@ -174,14 +158,14 @@ test("--env must name a real environment", () => {
 
 test("a missing token or ref is refused before anything runs", () => {
   const missingToken = validateInvocation({
-    args: { env: "staging", dryRun: false, includeAll: false },
-    env: { SUPABASE_PROJECT_REF: ENVIRONMENTS.staging.supabaseProjectRef },
+    args: { env: "production", dryRun: false, includeAll: false },
+    env: { SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef },
     lookupEnvironment,
   });
   assert.match(missingToken.message, /SUPABASE_ACCESS_TOKEN/);
 
   const missingRef = validateInvocation({
-    args: { env: "staging", dryRun: false, includeAll: false },
+    args: { env: "production", dryRun: false, includeAll: false },
     env: { SUPABASE_ACCESS_TOKEN: "t" },
     lookupEnvironment,
   });
@@ -198,7 +182,7 @@ test("a missing SUPABASE_DB_PASSWORD is refused before the CLI can mislead", () 
   const env = baseEnv();
   delete env.SUPABASE_DB_PASSWORD;
   const result = validateInvocation({
-    args: { env: "staging", dryRun: false, includeAll: false },
+    args: { env: "production", dryRun: false, includeAll: false },
     env,
     lookupEnvironment,
   });
@@ -211,7 +195,7 @@ test("a missing SUPABASE_DB_PASSWORD is refused before the CLI can mislead", () 
 
 test("a malformed ref is rejected on shape before it is compared", () => {
   const result = validateInvocation({
-    args: { env: "staging", dryRun: false, includeAll: false },
+    args: { env: "production", dryRun: false, includeAll: false },
     env: baseEnv({ SUPABASE_PROJECT_REF: "Not-A-Ref" }),
     lookupEnvironment,
   });
@@ -226,7 +210,7 @@ test("--include-all is refused in CI unless deliberately allowed", () => {
   // applied — the exact shape `migration-order` exists to keep off main.
   const refused = validateInvocation({
     args: { env: "production", dryRun: false, includeAll: true },
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef, CI: "true" }),
+    env: baseEnv({ CI: "true" }),
     lookupEnvironment,
   });
   assert.equal(refused.ok, false);
@@ -235,11 +219,7 @@ test("--include-all is refused in CI unless deliberately allowed", () => {
 
   const allowed = validateInvocation({
     args: { env: "production", dryRun: false, includeAll: true },
-    env: baseEnv({
-      SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef,
-      CI: "true",
-      MIGRATION_ALLOW_INCLUDE_ALL: "true",
-    }),
+    env: baseEnv({ CI: "true", MIGRATION_ALLOW_INCLUDE_ALL: "true" }),
     lookupEnvironment,
   });
   assert.equal(allowed.ok, true);
@@ -250,7 +230,7 @@ test("--include-all outside CI passes the flag through to db push", () => {
   const logged = [];
   const code = runMigrationCli({
     argv: ["--env", "production", "--include-all"],
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef }),
+    env: baseEnv(),
     supabase,
     readDir,
     lookupEnvironment,
@@ -266,7 +246,7 @@ test("--include-all outside CI passes the flag through to db push", () => {
 test("without --include-all the flag is never passed", () => {
   const { supabase, calls } = makeSupabase();
   runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     readDir,
@@ -282,7 +262,7 @@ test("without --include-all the flag is never passed", () => {
 test("--dry-run lists status and never pushes", () => {
   const { supabase, calls } = makeSupabase();
   const code = runMigrationCli({
-    argv: ["--env", "staging", "--dry-run"],
+    argv: ["--env", "production", "--dry-run"],
     env: baseEnv(),
     supabase,
     readDir,
@@ -290,14 +270,14 @@ test("--dry-run lists status and never pushes", () => {
     ...quiet,
   });
   assert.equal(code, EXIT_OK);
-  assert.deepEqual(calls, ["link --project-ref stagingrefaaaaaa", "migration list"]);
+  assert.deepEqual(calls, ["link --project-ref productionrefbbb", "migration list"]);
   assert.ok(!calls.some((c) => c.startsWith("db push")));
 });
 
 test("a readable but empty migrations directory exits 0 without touching the CLI", () => {
   const { supabase, calls } = makeSupabase();
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     readDir: () => [],
@@ -319,7 +299,7 @@ test("an UNREADABLE migrations directory is fatal, not 'nothing to apply'", () =
   let message = "";
   const code = runMigrationCli({
     argv: ["--env", "production"],
-    env: baseEnv({ SUPABASE_PROJECT_REF: ENVIRONMENTS.production.supabaseProjectRef }),
+    env: baseEnv(),
     supabase,
     readDir: () => {
       throw new Error("ENOENT: no such file or directory");
@@ -339,7 +319,7 @@ test("a failing push exits 1 rather than throwing", () => {
   const { supabase } = makeSupabase({ throwOn: "db push" });
   const errors = [];
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     readDir,
@@ -387,7 +367,7 @@ test("a link that Supabase's API answers with a 502 is retried, then pushes", ()
   const { supabase, calls } = flakyLink(2);
   const waits = [];
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     lookupEnvironment,
@@ -404,7 +384,7 @@ test("a link that Supabase's API answers with a 502 is retried, then pushes", ()
 test("a link still failing after its retries stops before any push", () => {
   const { supabase, calls } = flakyLink(LINK_RETRY_WAITS_MS.length + 1);
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     lookupEnvironment,
@@ -420,7 +400,7 @@ test("a real authorization failure is not retried", () => {
   const { supabase, calls } = flakyLink(1, "Authorization failed for the access token and project ref pair: {\"message\":\"Unauthorized\"}");
   const waits = [];
   const code = runMigrationCli({
-    argv: ["--env", "staging"],
+    argv: ["--env", "production"],
     env: baseEnv(),
     supabase,
     lookupEnvironment,

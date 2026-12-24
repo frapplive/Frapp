@@ -31,10 +31,10 @@ const ACTIONS_DIR = join(REPO_ROOT, ".github", "actions");
 const SCRIPT = join(REPO_ROOT, "scripts", "ci", "provider-ids.mjs");
 
 const cloudRun = (overrides = {}) => ({
-  projectId: "nonprod-123",
-  projectNumber: "211663803311",
-  region: "us-east4",
-  minInstances: 0,
+  projectId: "prod-456",
+  projectNumber: "930610426605",
+  region: "us-east5",
+  minInstances: 1,
   maxInstances: 1,
   watchMinutes: 10,
   ...overrides,
@@ -43,11 +43,7 @@ const cloudRun = (overrides = {}) => ({
 const config = (mutate = (c) => c) => {
   const base = {
     environments: {
-      staging: { supabaseProjectRef: "aaaaaaaaaaaaaaa", cloudRun: cloudRun() },
-      production: {
-        supabaseProjectRef: "bbbbbbbbbbbbbbb",
-        cloudRun: cloudRun({ projectId: "prod-456", projectNumber: "930610426605", region: "us-east5", minInstances: 1 }),
-      },
+      production: { supabaseProjectRef: "bbbbbbbbbbbbbbb", cloudRun: cloudRun() },
     },
     vercel: { teamId: "team_abc", webProjectId: "prj_web", landingProjectId: "prj_landing" },
   };
@@ -55,29 +51,26 @@ const config = (mutate = (c) => c) => {
 };
 
 describe("the committed config", () => {
-  it("names a distinct Google Cloud project per environment, and the Vercel team and projects", () => {
-    const seen = new Set();
+  it("names a Google Cloud project per environment, and the Vercel team and projects", () => {
     for (const name of ENVIRONMENTS) {
       const ids = providerIdsFor(name);
       assert.ok(ids.gcpProjectId, name);
       assert.match(ids.vercelTeamId, VERCEL_TEAM_ID_PATTERN, name);
       assert.match(ids.vercelWebProjectId, VERCEL_PROJECT_ID_PATTERN, name);
       assert.match(ids.vercelLandingProjectId, VERCEL_PROJECT_ID_PATTERN, name);
-      seen.add(ids.gcpProjectId);
     }
-    assert.equal(seen.size, ENVIRONMENTS.length);
   });
 
-  // Which id is which environment's, and which project is web's, can't be told
-  // from the format. A swap would send every merge to production's API, or
-  // web's bundle to the landing project, with CI green. So the committed
+  // Which project an id names, and which project is web's, can't be told from
+  // the format. A swap would send the API to another project, or web's bundle to
+  // the landing project, with CI green. So the committed
   // values are pinned here, as environments.test.mjs pins the Supabase refs,
   // and moving one is a reviewed change in two files. These are the literals
   // each workflow step used before #2806 moved them.
   it("pins which service and project each id is", () => {
-    assert.equal(providerIdsFor("staging").gcpProjectId, "cs-project-6vw9f5xp", "nonprod");
-    assert.equal(providerIdsFor("production").gcpProjectId, "cs-project-nyit2x59", "prod");
     const ids = providerIdsFor("production");
+    assert.equal(ids.gcpProjectId, "cs-project-nyit2x59", "prod");
+    assert.equal(ids.gcpRegion, "us-east5");
     assert.equal(ids.vercelWebProjectId, "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T", "frapp-web");
     assert.equal(ids.vercelLandingProjectId, "prj_aAkER9EZJcxR51vUY0mwNDnCf8vy", "frapp-landing");
     assert.equal(ids.vercelTeamId, "team_j9XLIANou5EpvALrr4bM9Nee");
@@ -86,33 +79,32 @@ describe("the committed config", () => {
 
 describe("parseProviderIds", () => {
   it("returns the named environment's project and the shared Vercel ids", () => {
-    assert.deepEqual(parseProviderIds(config(), "staging"), {
-      environment: "staging",
-      gcpProjectId: "nonprod-123",
-      gcpRegion: "us-east4",
+    assert.deepEqual(parseProviderIds(config(), "production"), {
+      environment: "production",
+      gcpProjectId: "prod-456",
+      gcpRegion: "us-east5",
       cloudRunService: "frapp-api",
-      cloudRunImage: "us-east4-docker.pkg.dev/nonprod-123/frapp/api",
-      cloudRunDeployer: "frapp-deployer@nonprod-123.iam.gserviceaccount.com",
-      cloudRunRuntime: "frapp-api-runtime@nonprod-123.iam.gserviceaccount.com",
-      cloudRunProvider: "projects/211663803311/locations/global/workloadIdentityPools/github/providers/frapplive-frapp",
-      cloudRunMinInstances: "0",
+      cloudRunImage: "us-east5-docker.pkg.dev/prod-456/frapp/api",
+      cloudRunDeployer: "frapp-deployer@prod-456.iam.gserviceaccount.com",
+      cloudRunRuntime: "frapp-api-runtime@prod-456.iam.gserviceaccount.com",
+      cloudRunProvider: "projects/930610426605/locations/global/workloadIdentityPools/github/providers/frapplive-frapp",
+      cloudRunMinInstances: "1",
       cloudRunMaxInstances: "1",
       apiWatchMinutes: "10",
       vercelTeamId: "team_abc",
       vercelWebProjectId: "prj_web",
       vercelLandingProjectId: "prj_landing",
     });
-    assert.equal(parseProviderIds(config(), "production").gcpProjectId, "prod-456");
   });
 
   // No default anywhere: a wrong id deploys to some other service.
   it("refuses an unknown environment, a missing or malformed id, and shared ids", () => {
     const refusals = [
       ["an unknown environment", config(), "preview"],
-      ["no vercel block", config((c) => (delete c.vercel, c)), "staging"],
-      ["a malformed team id", config((c) => ((c.vercel.teamId = "j9XL"), c)), "staging"],
+      ["no vercel block", config((c) => (delete c.vercel, c)), "production"],
+      ["a malformed team id", config((c) => ((c.vercel.teamId = "j9XL"), c)), "production"],
       ["a malformed project id", config((c) => ((c.vercel.landingProjectId = "landing"), c)), "production"],
-      ["one project for web and landing", config((c) => ((c.vercel.landingProjectId = "prj_web"), c)), "staging"],
+      ["one project for web and landing", config((c) => ((c.vercel.landingProjectId = "prj_web"), c)), "production"],
     ];
     for (const [label, text, name] of refusals) {
       assert.throws(() => parseProviderIds(text, name), Error, label);
@@ -122,52 +114,33 @@ describe("parseProviderIds", () => {
 
 describe("Cloud Run (#5228)", () => {
   it("derives the service, registry, accounts and sign-in provider from the project", () => {
-    const ids = parseProviderIds(config(), "staging");
+    const ids = parseProviderIds(config(), "production");
     assert.equal(ids.cloudRunService, "frapp-api");
-    assert.equal(ids.cloudRunImage, "us-east4-docker.pkg.dev/nonprod-123/frapp/api");
-    assert.equal(ids.cloudRunDeployer, "frapp-deployer@nonprod-123.iam.gserviceaccount.com");
-    assert.equal(ids.cloudRunRuntime, "frapp-api-runtime@nonprod-123.iam.gserviceaccount.com");
+    assert.equal(ids.cloudRunImage, "us-east5-docker.pkg.dev/prod-456/frapp/api");
+    assert.equal(ids.cloudRunDeployer, "frapp-deployer@prod-456.iam.gserviceaccount.com");
+    assert.equal(ids.cloudRunRuntime, "frapp-api-runtime@prod-456.iam.gserviceaccount.com");
     assert.equal(
       ids.cloudRunProvider,
-      "projects/211663803311/locations/global/workloadIdentityPools/github/providers/frapplive-frapp",
+      "projects/930610426605/locations/global/workloadIdentityPools/github/providers/frapplive-frapp",
     );
-    assert.equal(ids.cloudRunMinInstances, "0");
+    assert.equal(ids.cloudRunMinInstances, "1");
   });
 
-  it("refuses a missing or bad block and a shared project", () => {
+  it("refuses a missing or bad block", () => {
     const refusals = [
-      ["no block", config((c) => (delete c.environments.staging.cloudRun, c)), "staging"],
-      ["a malformed project", config((c) => ((c.environments.staging.cloudRun.projectId = "Bad_Id"), c)), "staging"],
-      ["a missing number", config((c) => (delete c.environments.staging.cloudRun.projectNumber, c)), "staging"],
-      ["min above max", config((c) => ((c.environments.staging.cloudRun.minInstances = 2), c)), "staging"],
-      ["no max", config((c) => (delete c.environments.staging.cloudRun.maxInstances, c)), "staging"],
-      ["no watch time", config((c) => (delete c.environments.staging.cloudRun.watchMinutes, c)), "staging"],
-      ["a watch of less than no time", config((c) => ((c.environments.staging.cloudRun.watchMinutes = -1), c)), "staging"],
+      ["no block", config((c) => (delete c.environments.production.cloudRun, c)), "production"],
+      ["a malformed project", config((c) => ((c.environments.production.cloudRun.projectId = "Bad_Id"), c)), "production"],
+      ["a missing number", config((c) => (delete c.environments.production.cloudRun.projectNumber, c)), "production"],
+      ["min above max", config((c) => ((c.environments.production.cloudRun.minInstances = 2), c)), "production"],
+      ["no max", config((c) => (delete c.environments.production.cloudRun.maxInstances, c)), "production"],
+      ["no watch time", config((c) => (delete c.environments.production.cloudRun.watchMinutes, c)), "production"],
+      ["no watch at all", config((c) => ((c.environments.production.cloudRun.watchMinutes = 0), c)), "production"],
       // Longer than the watch step's and job's time limits hold (#7641).
-      ["a watch past the time limits", config((c) => ((c.environments.staging.cloudRun.watchMinutes = 13), c)), "staging"],
-      [
-        "one project for both",
-        config((c) => ((c.environments.production.cloudRun = cloudRun({ minInstances: 1 })), c)),
-        "staging",
-      ],
+      ["a watch past the time limits", config((c) => ((c.environments.production.cloudRun.watchMinutes = 13), c)), "production"],
     ];
     for (const [label, text, name] of refusals) {
       assert.throws(() => parseProviderIds(text, name), Error, label);
     }
-  });
-
-  it("pins the committed projects: staging deploys to nonprod, production's block names prod", () => {
-    const staging = providerIdsFor("staging");
-    assert.equal(staging.gcpProjectId, "cs-project-6vw9f5xp");
-    assert.equal(staging.gcpRegion, "us-east4");
-    const production = providerIdsFor("production");
-    assert.equal(production.gcpProjectId, "cs-project-nyit2x59");
-    assert.equal(production.gcpRegion, "us-east5");
-  });
-
-  it("watches production's new API revisions and not staging's (#7643)", () => {
-    assert.equal(providerIdsFor("staging").apiWatchMinutes, "0");
-    assert.ok(Number(providerIdsFor("production").apiWatchMinutes) > 0);
   });
 });
 
@@ -197,9 +170,9 @@ describe("provider-ids.mjs", () => {
           env: { PATH: process.env.PATH, TARGET_ENVIRONMENT: environment, GITHUB_OUTPUT: out },
           encoding: "utf8",
         });
-      const ok = run("staging");
+      const ok = run("production");
       assert.equal(ok.status, 0, ok.stderr);
-      assert.equal(readFileSync(out, "utf8"), `earlier=1\n${formatProviderOutputs(providerIdsFor("staging"))}`);
+      assert.equal(readFileSync(out, "utf8"), `earlier=1\n${formatProviderOutputs(providerIdsFor("production"))}`);
       const bad = run("preview");
       assert.equal(bad.status, 1);
       assert.match(bad.stderr, /::error::Unknown environment "preview"/);

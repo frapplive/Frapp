@@ -37,15 +37,15 @@ describe("the console block", () => {
   it("is never a project the member app uses", () => {
     const ids = consoleIds();
     const environments = loadEnvironments();
-    for (const name of ["staging", "production"]) {
+    for (const name of ["production"]) {
       assert.notEqual(ids.consoleProjectId, providerIdsFor(name).gcpProjectId, name);
       assert.notEqual(ids.consoleSupabaseProjectRef, environments[name].supabaseProjectRef, name);
     }
   });
 
-  it("is refused when it names staging's or production's Google Cloud or Supabase project", () => {
+  it("is refused when it names production's Google Cloud or Supabase project", () => {
     const environments = loadEnvironments();
-    for (const name of ["staging", "production"]) {
+    for (const name of ["production"]) {
       assert.throws(
         () => parseConsoleIds(withConsole({ projectId: providerIdsFor(name).gcpProjectId })),
         new RegExp(`console\\.projectId is "${name}"'s Google Cloud project`),

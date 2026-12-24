@@ -2,7 +2,7 @@
 #
 # Link a hosted Supabase project, print its psql address, and unlink.
 #
-#   scripts/ci/link-db-url.sh <staging|production>
+#   scripts/ci/link-db-url.sh production
 #
 # The one way a CI job reaches a hosted database with psql. The App Review
 # seed (#8243, scripts/ci/app-review-seed.sh) is its caller.
@@ -28,11 +28,11 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 
 ENVIRONMENT="${1:-}"
 case "$ENVIRONMENT" in
-  staging | production) ;;
-  *) echo "Usage: link-db-url.sh <staging|production>" >&2; exit 2 ;;
+  production) ;;
+  *) echo "Usage: link-db-url.sh production" >&2; exit 2 ;;
 esac
 if [ $# -gt 1 ]; then
-  echo "Usage: link-db-url.sh <staging|production>" >&2
+  echo "Usage: link-db-url.sh production" >&2
   exit 2
 fi
 
