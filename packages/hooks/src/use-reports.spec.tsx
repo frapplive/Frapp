@@ -25,8 +25,8 @@ import { createHookWrapper, createTestQueryClient } from "./test-utils";
  * default. The latter is handled by the `include` in `vitest.config.ts`, which
  * pins collection to `src`; don't remove it.
  *
- * `web-tests` is a **required** status check, promoted by ADR-15's 2026-08-19
- * amendment because this suite is the only one covering `packages/hooks`. A red
+ * `web-tests` is a **required** status check, promoted on 2026-08-19
+ * because this suite is the only one covering `packages/hooks`. A red
  * run here blocks the merge; do not read it as advisory. The roster lives in
  * `scripts/ci/lib/required-checks.mjs`.
  */

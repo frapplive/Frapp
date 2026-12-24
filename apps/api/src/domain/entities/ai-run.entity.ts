@@ -1,5 +1,5 @@
 /**
- * One background AI job (#4310, ADR-28 decision 10): a row of `ai_runs`.
+ * One background AI job (#4310): a row of `ai_runs`.
  *
  * Every background AI feature (drafting minutes, transcribing a recording,
  * indexing a document, the later proactive features) is a run of some `kind`,

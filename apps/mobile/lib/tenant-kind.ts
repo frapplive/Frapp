@@ -2,7 +2,7 @@ import { useCurrentChapter, type ChapterMembershipSummary } from "@repo/hooks";
 import { COUNCIL_PROFILES, isCouncilType } from "@repo/validation";
 
 /**
- * What the active tenant is (ADR-27): a chapter, or a council
+ * What the active tenant is: a chapter, or a council
  * (`spec/architecture/school-layer.md` § 2.3, #5933). A council runs in the
  * chapter's shell, so the phone keeps its four tabs and asks this wherever a
  * screen would otherwise read a chapter-only route: everything under

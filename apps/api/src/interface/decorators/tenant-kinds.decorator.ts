@@ -4,8 +4,7 @@ import type { TenantKind } from '@repo/validation';
 export const TENANT_KINDS_KEY = 'tenant_kinds';
 
 /**
- * The tenant kinds (`chapters.kind`) a `ChapterGuard` route serves, per
- * ADR-27 decision 3.
+ * The tenant kinds (`chapters.kind`) a `ChapterGuard` route serves.
  *
  * A route without it serves `chapter` alone (`DEFAULT_TENANT_KINDS`), so
  * every `ChapterGuard` route written before councils existed refuses a

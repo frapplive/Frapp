@@ -66,18 +66,18 @@ const SHUTDOWN_WAIT_MS = 10_000;
  * Runs the AI run queue (#4310): claims runs from `ai_runs` with a lease and
  * hands each to its kind's handler.
  *
- * The shape is ADR-09's: in-process on the API,
+ * Like the push worker, it runs in-process on the API. It is
  * woken by `@ReportedCron`, with the database claim (`claim_ai_run`) keeping
  * two replicas off the same run. It runs several runs at
  * once, since a run mostly waits on a model, and it is also woken straight
  * after an enqueue (`wake`), so a member who asks for a draft does not wait
  * for the next tick. What wakes it is not part of the claim: on Google Cloud a
- * Cloud Tasks push can call `drain` instead of the cron (ADR-28).
+ * Cloud Tasks push can call `drain` instead of the cron.
  *
  * With no AI on the server it does nothing at all, not even a query.
  *
  * Logs carry run ids, kinds and attempt numbers only, never a prompt, an
- * answer or member text (ADR-28 decision 8).
+ * answer or member text.
  */
 @Injectable()
 export class AiRunWorkerService implements OnApplicationShutdown {
@@ -560,7 +560,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
 /**
  * A handler's unexpected error with its message left out: the error class and
  * the stack frames, which say where it broke, and nothing a provider or a
- * model said, which can quote the prompt (ADR-28 decision 8). The log and
+ * model said, which can quote the prompt. The log and
  * Sentry both get this copy.
  */
 export function withoutMessage(error: unknown): Error {

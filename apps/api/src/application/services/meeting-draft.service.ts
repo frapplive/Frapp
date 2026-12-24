@@ -216,7 +216,7 @@ export function draftFinishedNotification(
 
 /**
  * Minutes drafted from an officer's notes (`spec/behavior/meetings.md`
- * § Drafting from notes, #4312, ADR-28 decision 6).
+ * § Drafting from notes, #4312).
  *
  * The officer pastes notes and asks; the draft is written by an AI run
  * (`minutes_draft`) through the gateway, checked by Frapp

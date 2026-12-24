@@ -27,7 +27,7 @@ const SLUGS: TenantSlug[] = [
   { slug: 'gone-rpi', chapter_id: null, retired_at: null, created_at: '' },
 ];
 
-describe('TenantService.resolve (ADR-27, #5918)', () => {
+describe('TenantService.resolve (#5918)', () => {
   let service: TenantService;
   let members: jest.Mocked<IMemberRepository>;
   let slugs: jest.Mocked<ITenantSlugRepository>;

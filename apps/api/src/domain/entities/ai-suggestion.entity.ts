@@ -3,7 +3,7 @@
  * accepts, edits then accepts, or dismisses. It never acts by itself and never
  * grants anything: accepting re-checks the accepter's permission at that
  * moment and commits through the ordinary service for its kind
- * (ADR-28 decision 11, spec/behavior/ai.md § Suggestions).
+ * (spec/behavior/ai.md § Suggestions).
  */
 
 /**

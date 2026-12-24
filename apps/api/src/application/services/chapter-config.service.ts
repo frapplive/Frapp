@@ -919,7 +919,7 @@ export class ChapterConfigService {
     // insert, and activation.record have already committed. Letting it throw
     // turns a durable PATCH into HTTP 500; `usePatchOrgConfig.onError` then
     // restores the pre-mutation cache, so the officer sees a snap-back while
-    // `#chapter-audit` shows a change they believe did not happen (#1670).
+    // the audit log shows a change they believe did not happen (#1670).
     try {
       return await this.getConfig(chapterId);
     } catch (err) {

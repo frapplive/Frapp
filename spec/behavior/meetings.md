@@ -164,7 +164,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ## Voices
 
-- Frapp makes no voiceprint and keeps nothing about a voice from one meeting to the next (ADR-28, decision 7).
+- Frapp makes no voiceprint and keeps nothing about a voice from one meeting to the next, because several states treat voice as biometric data.
 
 ## Permissions
 

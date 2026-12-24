@@ -1,14 +1,16 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Stripe from 'stripe';
+import { BILLING_INTERVALS, FRAPP_PRO_PRICES } from '@repo/validation';
+import { createStripeClient } from './stripe-client';
 import {
   isStripePriceMisconfigurationError,
   shouldSkipStripePriceConsistency,
   StripePriceAccountMismatchError,
+  wrongPrice,
 } from './stripe-price-consistency';
 import { toReportableError } from '../observability/reportable-error';
 
-const PRICE_RETRIEVE_TIMEOUT_MS = 8_000;
+const PRICE_LIST_TIMEOUT_MS = 8_000;
 
 @Injectable()
 export class StripePriceConsistencyService implements OnModuleInit {
@@ -21,9 +23,9 @@ export class StripePriceConsistencyService implements OnModuleInit {
   }
 
   /**
-   * Retrieve `STRIPE_PRICE_ID` with the configured secret. Throws
-   * {@link StripePriceAccountMismatchError} when the Price is missing, on a
-   * different account, or inactive. Placeholder secrets return without calling
+   * Find Frapp Pro's two Prices with the configured secret. Throws
+   * {@link StripePriceAccountMismatchError} when one is missing, inactive or
+   * sold for another amount. Placeholder secrets return without calling
    * Stripe. Transient Stripe errors are logged and swallowed so a network blip
    * cannot cancel a deploy; `/health` liveness never calls this.
    */
@@ -33,29 +35,24 @@ export class StripePriceConsistencyService implements OnModuleInit {
       return;
     }
 
-    const priceId = this.config.get<string>('STRIPE_PRICE_ID')?.trim() ?? '';
-    if (!priceId) {
-      const err = new StripePriceAccountMismatchError(
-        '(empty)',
-        'STRIPE_PRICE_ID is empty',
-        { code: 'price_id_empty' },
-      );
-      // caught-failure-exempt: rethrown; boot failure is captured in main.ts, a readiness 503 by AllExceptionsFilter
-      this.logger.error(err.message);
-      throw err;
-    }
-
+    const lookupKeys = BILLING_INTERVALS.map(
+      (interval) => FRAPP_PRO_PRICES[interval].lookupKey,
+    );
     try {
-      const stripe = new Stripe(secret, {
-        timeout: PRICE_RETRIEVE_TIMEOUT_MS,
+      const stripe = createStripeClient(secret, {
+        timeout: PRICE_LIST_TIMEOUT_MS,
         maxNetworkRetries: 0,
       });
-      const price = await stripe.prices.retrieve(priceId);
-      if (price.active !== true) {
+      const { data } = await stripe.prices.list({
+        lookup_keys: lookupKeys,
+        active: true,
+      });
+      const wrong = wrongPrice(data);
+      if (wrong) {
         const err = new StripePriceAccountMismatchError(
-          priceId,
-          'configured Price is inactive',
-          { code: 'price_inactive' },
+          wrong.lookupKey,
+          wrong.reason,
+          { code: wrong.code },
         );
         // caught-failure-exempt: rethrown; boot failure is captured in main.ts, a readiness 503 by AllExceptionsFilter
         this.logger.error(err.message);
@@ -69,9 +66,11 @@ export class StripePriceConsistencyService implements OnModuleInit {
         const reason = stripeReason(error);
         // The Stripe error rides along as `cause`, so a missing Price and a
         // revoked key stay two Sentry issues when the readiness check 503s.
-        const err = new StripePriceAccountMismatchError(priceId, reason, {
-          cause: toReportableError(error),
-        });
+        const err = new StripePriceAccountMismatchError(
+          lookupKeys.join(', '),
+          reason,
+          { cause: toReportableError(error) },
+        );
         // caught-failure-exempt: rethrown; boot failure is captured in main.ts, a readiness 503 by AllExceptionsFilter
         this.logger.error(err.message);
         throw err;

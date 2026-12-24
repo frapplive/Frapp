@@ -352,7 +352,7 @@ inline, and you wait for its verdicts before implementing; otherwise run all thr
    in your own context to implement, so read it inline.
 
 Read AGENTS.md and the spec files the issue links. If the issue and the spec conflict, the spec wins, unless a person asked for the issue (its `Asked by:` line) and it is a change
-[`AGENTS.md` § ADR discipline](../../AGENTS.md#adr-discipline) lets their PR make to the spec: then the PR
+[`AGENTS.md` § Past decisions](../../AGENTS.md#past-decisions) lets their PR make to the spec: then the PR
 changes the spec, as that section says.
 Scale thoroughness by the brief's `depth` (the floor is always all three); `deep` also reads the
 surrounding subsystem and runtime evidence, not just the named files. Post the result to the issue
@@ -439,7 +439,7 @@ is always refused here.
 Address every finding: fix it, or file a self-contained `triage` follow-up with a reason. Commit the
 fixes, then mark the new HEAD (`node scripts/diff-review-scope.mjs --mark`); the fixes get no second
 round. This is the branch's one review: after the first push, a fix, a merge of `main` or a resolved
-conflict is pushed without one (Paul, 2026-11-10; ADR-23 amendment 2). A `/next` branch is real work about to become a PR, so the
+conflict is pushed without one (Paul, 2026-11-10). A `/next` branch is real work about to become a PR, so the
 gate's bypass (`--no-verify`) doesn't fit its first push. Never
 delete, revert, stash, or gitignore a file to make it pass. If the gate objects to a file, review the
 file.
@@ -447,7 +447,7 @@ file.
 Pass every member's "Done when" lines, word for word, as `acceptance`, and the "How it ran" draft
 for the PR as `howItRan`, to every workflow round, so its criteria finder checks them
 ([`diff-review` § 2](../skills/diff-review/SKILL.md#2-workflow-round)). A second review on
-top of it is your call (ADR-23 amendment 3); weigh it against what the gate covered, and remember no
+top of it is your call; weigh it against what the gate covered, and remember no
 human reads the diff before the PR. A `PLAUSIBLE` finding you can't settle here goes in the
 PR body under *Flagged for review*; that valve is what lets a run finish instead of stopping to ask.
 

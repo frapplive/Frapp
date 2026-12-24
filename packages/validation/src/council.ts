@@ -1,8 +1,8 @@
 /**
  * Council profiles and role packs (#5933).
  *
- * A council is a `chapters` row with `kind = 'council'` (ADR-27 decision 3,
- * `spec/architecture/school-layer.md` § 2.3). Its `council_type` selects one
+ * A council is a `chapters` row with `kind = 'council'` (`spec/architecture/school-layer.md`
+ * § 2.3). Its `council_type` selects one
  * of the profiles below: code data, like the chapter archetypes in
  * `@repo/org-archetypes`, never a branch on a name
  * (`spec/behavior/council-types.md` § Council profiles).

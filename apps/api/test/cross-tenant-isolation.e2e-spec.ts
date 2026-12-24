@@ -62,7 +62,8 @@ const EVENT_B = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const MEMBER_B_IN_A = 'abababab-abab-4aba-8aba-abababababab';
 const NOTIF_A = 'f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1';
 const NOTIF_B = 'f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2';
-// ADR-27 (#5918): a chapter Bob is not in, and a council he is an officer of.
+// Header-first context (#5918): a chapter Bob is not in, and a council he is
+// an officer of.
 const CHAPTER_C = 'c3c3c3c3-c3c3-43c3-83c3-c3c3c3c3c3c3';
 const COUNCIL = 'c4c4c4c4-c4c4-44c4-84c4-c4c4c4c4c4c4';
 const MEMBER_B_IN_COUNCIL = 'c5c5c5c5-c5c5-45c5-85c5-c5c5c5c5c5c5';
@@ -72,7 +73,7 @@ const SCHOOL_B = 'd2d2d2d2-d2d2-42d2-82d2-d2d2d2d2d2d2';
 const SCHOOL_SUSPENDED = 'd3d3d3d3-d3d3-43d3-83d3-d3d3d3d3d3d3';
 
 /**
- * A route that serves councils alone, for ADR-27 test 5: the real guards and
+ * A route that serves councils alone, for tests 5b and 5c: the real guards and
  * the declaration, with nothing but the chapter it resolved. Test 5d runs the
  * real council route, `GET /v1/council` (#5933).
  */
@@ -317,8 +318,8 @@ function seedDualChapterNotifications(): SeededTables {
  *
  * `chapter.context.mismatch` now has one source, the chapter-config handlers
  * refusing a URL that disagrees with the resolved chapter. `ChapterGuard`
- * threw it too, for a header that disagreed with the token, until ADR-27
- * made the header authoritative (#5918). The #866 cases still pass the
+ * threw it too, for a header that disagreed with the token, until #5918
+ * made the header authoritative. The #866 cases still pass the
  * handler's message as `layerMessage`, so a guard that started throwing it
  * again would fail them rather than pass for the wrong layer.
  */
@@ -497,8 +498,8 @@ describe('Cross-tenant isolation (e2e)', () => {
       );
     });
 
-    // ADR-27 test 9: the handler's own check still refuses with the header
-    // now authoritative. The header names B, the claim A, the URL A: the
+    // Case 9 of the header-first list below: the handler's own check still
+    // refuses with the header now authoritative. The header names B, the claim A, the URL A: the
     // resolved chapter is the header's, so the URL disagrees with it.
     it('rejects a URL chapter id that disagrees with the header’s chapter, whatever the claim', async () => {
       app = await boot({ active_chapter_id: CHAPTER_A });
@@ -565,14 +566,14 @@ describe('Cross-tenant isolation (e2e)', () => {
   });
 
   /**
-   * ADR-27 decision 3 (#5918): the page's URL, sent as `x-chapter-id`, names
-   * the chapter; the token's claim is only the default. Bob is a member of A
-   * and B (and an officer of the council), not of C. The numbers are the
-   * ADR's cross-tenant test list; test 8 (analytics identity) is in
-   * `analytics-identity.e2e-spec.ts`, which sets the salt it needs, and test
-   * 10 (two web tabs) belongs to rollout step 2.
+   * The `x-chapter-id` header names the chapter (#5918); the token's claim is
+   * only the default. Bob is a member of A and B (and an officer of the
+   * council), not of C. The numbers are the cases this rule has to pass. Case
+   * 8 (analytics identity) is in `analytics-identity.e2e-spec.ts`, which sets
+   * the salt it needs, and case 9 is above, with the `:id` mismatch tests. Two
+   * web tabs in two chapters have no test here.
    */
-  describe('header-first chapter context (ADR-27)', () => {
+  describe('header-first chapter context', () => {
     function seedTenants(): SeededTables {
       const tables = seedDualChapterNotifications();
       tables.members = [

@@ -1061,7 +1061,7 @@ export const evaluate = (expression, context) => truthy(evaluateValue(expression
 /** What the expression is, for an `env:` or `with:` that picks one of two values with `&&` and `||`. */
 export function evaluateValue(expression, context) {
   const source = expression.trim().replace(/^\$\{\{([\s\S]*)\}\}$/, "$1");
-  const tokens = source.match(/'(?:[^']|'')*'|&&|\|\||==|!=|!|\(|\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
+  const tokens = source.match(/'(?:[^']|'')*'|needs\.\*\.result\b|&&|\|\||==|!=|!|\(|\)|[A-Za-z_][\w.-]*|\S/g) ?? [];
   let i = 0;
   const peek = () => tokens[i];
   const take = (want) => {
@@ -1090,6 +1090,15 @@ export function evaluateValue(expression, context) {
         take();
         take(")");
         return context.cancelled;
+      }
+      // Only `contains(needs.*.result, 'x')`: whether any needed job ended that way.
+      if (token === "contains" && peek() === "(") {
+        take("(");
+        take("needs.*.result");
+        take(",");
+        const wanted = primary();
+        take(")");
+        return Object.values(context.needs).some((need) => equal(need.result, wanted));
       }
       if (peek() === "(") throw new Error(`function ${token}() is not supported in ${expression}`);
       return token.split(".").reduce((value, key) => {

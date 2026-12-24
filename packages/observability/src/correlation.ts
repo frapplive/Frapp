@@ -1,7 +1,7 @@
 /**
  * Correlation identifiers. These are distinct spaces — do not copy one
  * into another. The product table lives in `spec/behavior/observability.md`
- * § Correlation schema (`spec/behavior/observability.md`, ADR-22).
+ * § Correlation schema.
  */
 
 /** HTTP header that carries the request-correlation id. */

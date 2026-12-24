@@ -60,7 +60,7 @@ It says nothing about the repository's settings or a token's scopes, so don't as
 | Deploy on merge | `deploy-on-merge.yml` starts Deploy production for the newest green commit, only while the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`. Any other value pauses it. Set it to `off` before an `api` or `beta` run of Roll back, or the next merge would deploy over it. How it picks, waits and retries is the header of `scripts/ci/deploy-on-merge.mjs`. |
 | Promote and Roll back | `promote.yml` and `roll-back.yml`, both by hand. What each moves: [`release-rings.md` § Releasing](../../spec/behavior/release-rings.md#releasing). Both move a ring through `_move-ring.yml`. |
 | Tagging failed after a deploy | Production is already updated. Run **Release** again with the same SHA. If that deploy also asked for a store build, use *Re-run failed jobs* on the Deploy production run, which starts the build too. The App Review seed refuses a re-run, so start that workflow by itself. If it stopped on a pull request it couldn't read, pick the `bump` by hand. |
-| Vercel | Both projects are unlinked from Git on purpose ([ADR-21](../../spec/architecture/adr/adr-21.md)). A push deploys nothing, and every deployment is built and uploaded by a workflow. Never link one again: `production-guardrails.yml` treats a link as the fault. |
+| Vercel | Both projects are unlinked from Git on purpose, because what a push shipped was a dashboard setting the repo could check but not enforce. A push deploys nothing, and every deployment is built and uploaded by a workflow. Never link one again: `production-guardrails.yml` treats a link as the fault. |
 
 ## GitHub environments and bootstrap secrets
 
@@ -234,7 +234,7 @@ For `production-auth-conformance.yml`, which checks production's live settings:
 
 ## Agent dev stack (cloud sessions)
 
-Most work on the API and the database can be tested in a sandbox with no Docker, no hosted database and no Supabase keys ([ADR-12](../../spec/architecture/adr/adr-12.md)):
+Most work on the API and the database can be tested in a sandbox with no Docker, no hosted database and no Supabase keys:
 
 ```bash
 npm run test -w apps/api
@@ -243,7 +243,7 @@ npm run check:pglite-migrations
 
 - The second applies every migration to a throwaway Postgres and checks the access rules. It reads as a signed-in user on only a few tables, so a rule that lets in too much on any other table passes. `frapp-internal/security/access-tests.mdx` § RLS enforcement (scripts/pglite/) has the list.
 - It has no real sign-in, Realtime or Presence. For those, use the local stack or staging ([`live-verification`](../../.claude/skills/live-verification/SKILL.md)).
-- ADR-12 also allows a Supabase branch per session. The hook that would delete it afterwards doesn't exist yet ([#532](https://github.com/frapplive/Frapp/issues/532)), so don't create one.
+- Don't create a Supabase branch for a session. It costs money, and the hook that would delete it afterwards doesn't exist yet ([#532](https://github.com/frapplive/Frapp/issues/532)).
 - A Supabase project URL is not a secret. The service role key is.
 
 ### "Runtime checks BLOCKED" protocol

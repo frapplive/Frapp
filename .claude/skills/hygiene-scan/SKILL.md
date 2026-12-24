@@ -17,7 +17,7 @@ PR (one theme, or one small batch per Phase 2) is open for a human to merge (or 
 down why there is none), the rest is filed or ledgered, and the run report is written. The license
 and its limits:
 [`routines.md` → Shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
-rule 3, and ADR-16 amendment 7 in [`spec/architecture/adr/adr-16.md`](../../../spec/architecture/adr/adr-16.md).
+rule 3.
 It holds only while every run is grounded, whole-pattern, verified, reviewed, and human-merged.
 
 ## Hard limits
@@ -71,7 +71,7 @@ a PR and the fix is one line the new test covers.
    `AGENTS.md`, `spec/engineering.md`, a skill, a gate), and every fix names the rule it restores.
    Taste isn't a rule, and an "established idiom" isn't one until grep finds it. An ungrounded fix is
    an opinion applied to product code with nobody watching.
-2. **Question the shape, not just the diff.** The repo is mid-rebuild (since 2026-12-01 the whole UI is being rebuilt in a fenced new tree that replaces the Signet design system, [`spec/ui/cutover.md`](../../../spec/ui/cutover.md); the product is named Frapp, ADR-25): treat
+2. **Question the shape, not just the diff.** The repo is mid-rebuild (since 2026-12-01 the whole UI is being rebuilt in a fenced new tree that replaces the Signet design system, [`spec/ui/cutover.md`](../../../spec/ui/cutover.md); the product is named Frapp): treat
    existing code as possibly dead until checked, not as precedent. Read the slice whole, the oldest
    file as hard as yesterday's PR. When a legacy shape is wrong, the finding is "this should not
    exist in this form". Phase 2 bounds that judgment; it never switches it off.

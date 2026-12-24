@@ -25,7 +25,7 @@ assertProductionWebPublicEnv({
 
 /**
  * Git SHA used as Sentry `release` (runtime init AND source-map upload).
- * ADR-21 `vercel build` injects `VERCEL_GIT_COMMIT_SHA` from `DEPLOY_SHA`.
+ * CI's `vercel build` injects `VERCEL_GIT_COMMIT_SHA` from `DEPLOY_SHA`.
  */
 const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 
@@ -158,7 +158,7 @@ const nextConfig = {
     /**
      * Sentry `release`, **derived** from Vercel's git SHA rather than configured.
      * Empty locally and in non-deploy CI when `VERCEL_GIT_COMMIT_SHA` is
-     * unset. Staging/production `vercel build` (ADR-21) injects that system
+     * unset. Staging/production `vercel build` injects that system
      * variable from the named `DEPLOY_SHA` in `scripts/ci/lib/vercel-cli.mjs`
      * — Vercel's Git-linked builders used to set it; the runner path does not.
      * **Do not add `NEXT_PUBLIC_SENTRY_RELEASE` to Infisical** — this

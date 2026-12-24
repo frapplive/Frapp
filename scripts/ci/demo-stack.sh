@@ -30,7 +30,6 @@ SUPABASE_ANON_KEY="${anon}"
 SUPABASE_SERVICE_ROLE_KEY="${service}"
 STRIPE_SECRET_KEY=sk_test_placeholder_request_budget
 STRIPE_WEBHOOK_SECRET=whsec_placeholder_request_budget
-STRIPE_PRICE_ID=price_placeholder_request_budget
 EVENT_CHECK_IN_TOKEN_SECRET=request-budget-local-only
 PORT=3001
 NODE_ENV=development

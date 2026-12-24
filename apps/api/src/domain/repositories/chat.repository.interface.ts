@@ -407,7 +407,7 @@ export interface IChatMessageActionRepository {
    * Insert a per-user reaction / vote / RSVP row. Throws
    * {@link ChatMessageActionDuplicateError} on the unique index violation
    * so the caller can decide between dedup-as-success (emoji reactions)
-   * and UPSERT (vote-change, ADR-07) without a read-then-insert race.
+   * and UPSERT (vote-change) without a read-then-insert race.
    */
   create(data: {
     message_id: string;
@@ -421,7 +421,7 @@ export interface IChatMessageActionRepository {
     actionType: string,
   ): Promise<ChatMessageAction | null>;
   /**
-   * Vote-change UPSERT (ADR-07): overwrite `payload` + bump `created_at`
+   * Vote-change UPSERT: overwrite `payload` + bump `created_at`
    * on the row keyed by (message_id, user_id, action_type). The row id
    * stays stable so a subscribed client matches the Realtime UPDATE.
    * `keepCreatedAt` leaves `created_at` alone, for Find a time's answers
@@ -478,7 +478,7 @@ export interface IChatMessageActionRepository {
    * Set this member's slots on a sign-up card (#3926) in one atomic step:
    * the `claim_signup_slots` RPC locks the card's message row, refuses a slot
    * that is full of other members' claims, and writes the member's one
-   * `signup` row (inserted, or updated in place as a vote change is, ADR-07).
+   * `signup` row (inserted, or updated in place as a vote change is).
    * `note` is a headcount answer's note (null for none). Throws
    * {@link SignupClaimRefusedError} on a refusal, including a closed card. No
    * chapter argument: the caller has already authorized the member against

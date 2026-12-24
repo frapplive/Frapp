@@ -35,7 +35,7 @@ export type AiSpendReservationResult =
 
 /**
  * Seam 2 of 3 in the AI gateway: hold the call's worst-case cost against the
- * caps before it is made (ADR-28 decision 1, #714).
+ * caps before it is made (#714).
  *
  * The gateway reserves after consent and before the provider call. A refusal
  * is returned to the caller as `unavailable: spend_cap`; nothing is sent to a
