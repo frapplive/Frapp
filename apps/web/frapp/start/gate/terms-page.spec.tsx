@@ -36,7 +36,8 @@ vi.mock("../../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
 }));
-vi.mock("../../house/house", () => ({
+vi.mock("../../house/house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useHouse: (view: HouseView) => {
     state.view = view;
     return { arrived: true, hurry: () => undefined };

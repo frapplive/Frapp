@@ -1,8 +1,9 @@
 import { fade } from "../draw/colours";
-import { TAU, lerp, once, seeded } from "../draw/maths";
+import { lerp, once, seeded } from "../draw/maths";
 import { box, sheet } from "../draw/paper";
 import type { Stage } from "../draw/stage";
 import type { Parts } from "../scene-parts";
+import type { HouseFrame } from "../view";
 
 const DUSK = ["#17122b", "#2c2150", "#573259", "#8f4e4a", "#c07a55"];
 /** The light round the moon, widest first. */
@@ -20,6 +21,8 @@ const CRATERS = [
 const MOON = 28;
 /** Sky between it and whatever is under it, and over it, in points. */
 const CLEAR = 6;
+/** Sky between it and the round button in the corner, which it would look like another of. */
+export const BUTTON = 26;
 
 /** What stands up against the sky, right of the middle: from where to where, how high, and how far away. */
 const AGAINST = [
@@ -53,12 +56,24 @@ function overTheHouse(
   return lowest;
 }
 
-/** Where the moon hangs over the house: up at the porch it is between the flag and the chimney. */
-export function moonOver(stage: Stage, porch: number, flag: boolean) {
+/**
+ * Where the moon hangs over the house: up at the porch it is between the flag
+ * and the chimney, and clear of the button in the corner beside it.
+ */
+export function moonOver(
+  stage: Stage,
+  porch: number,
+  flag: boolean,
+  { right, corners = 0, menu }: HouseFrame,
+) {
   const { centre, half, unit, eye } = stage;
-  const x = centre + half * lerp(0.72, 0.52, porch) - (eye.x - 180) * 0.25;
-  const high = eye.level - Math.min(292 * unit, eye.level - 86);
   const radius = MOON * unit;
+  const beside = menu ? stage.width - right - corners - BUTTON : Infinity;
+  const x = Math.min(
+    centre + half * lerp(0.72, 0.52, porch) - (eye.x - 180) * 0.25,
+    beside - radius,
+  );
+  const high = eye.level - Math.min(292 * unit, eye.level - 86);
   const y = Math.min(high, overTheHouse(stage, x, radius, flag));
   return { x, y, whole: y >= radius + CLEAR };
 }
@@ -125,29 +140,11 @@ const wood = (
   return path;
 };
 
-const cloud = (x: number, y: number, width: number): Path2D => {
-  const path = new Path2D();
-  const puff = width * 0.13;
-  path.moveTo(x - width / 2, y);
-  path.arc(x - width * 0.28, y - puff * 0.5, puff, Math.PI, TAU * 0.98);
-  path.arc(x - width * 0.02, y - puff * 0.9, puff * 1.5, Math.PI, TAU * 0.98);
-  path.arc(x + width * 0.26, y - puff * 0.4, puff * 0.95, Math.PI, TAU);
-  path.lineTo(x + width / 2, y);
-  path.quadraticCurveTo(x, y + puff * 0.35, x - width / 2, y);
-  return path;
-};
-
 const land = once(() => ({
   far: hill(168, 24, 3),
   mid: hill(182, 20, 11),
   wood: wood(5, -700, 1100, 196, 62, 46),
   trees: wood(8, -420, 800, 206, 88, 38),
-  clouds: [
-    cloud(80, 8, 210),
-    cloud(330, -44, 170),
-    cloud(-60, -70, 190),
-    cloud(250, 60, 150),
-  ],
 }));
 
 /** The evening behind the house, from the sky to the nearest trees. */
@@ -165,14 +162,8 @@ export function sky({ stage, state }: Parts): void {
   moon();
   stars();
 
-  const { far, mid, wood: woods, trees, clouds } = land();
+  const { far, mid, wood: woods, trees } = land();
   stage.plane(900, () => sheet(stage, far, "#6d4562", 3, 0.1));
-  stage.plane(640, () => {
-    ctx.translate(Math.sin(stage.time * 0.05) * 30, 0);
-    clouds.forEach((shape, i) =>
-      sheet(stage, shape, i % 2 ? "#b2706a" : "#94597a", 3, 0.12),
-    );
-  });
   stage.plane(520, () => sheet(stage, mid, "#46305c", 3, 0.1));
   stage.plane(240, () => sheet(stage, woods, "#33305a", 2.4, 0.08));
   stage.plane(110, () => sheet(stage, trees, "#26495a", 2, 0.08));
@@ -182,7 +173,12 @@ export function sky({ stage, state }: Parts): void {
     if (up < 0.01) return;
     const size = unit * (1 + state.walk * 0.1);
     const radius = MOON * size;
-    const { x, y: lowest } = moonOver(stage, state.porch, !!state.letters);
+    const { x, y: lowest } = moonOver(
+      stage,
+      state.porch,
+      !!state.letters,
+      state.frame,
+    );
     const y = lerp(-radius * 1.2, lowest, up);
     for (const [round, colour, alpha] of HALO)
       stage.dot(x, y, round * size, fade(colour, alpha * up));

@@ -18,8 +18,8 @@ import { CAPITAL, FELT, NAME, fitPennant } from "./room/wall";
 import { SceneState } from "./state";
 import { LIGHTS } from "./street/door-lights";
 import { COLUMNS } from "./street/front";
-import { STREET } from "./street/garden";
-import { moonOver } from "./street/sky";
+import { STREET, lit } from "./street/garden";
+import { BUTTON, moonOver } from "./street/sky";
 import type { HouseRoom } from "./view";
 
 type Screen = {
@@ -273,7 +273,7 @@ describe("the house from outside", () => {
           const { stage, state } = at(screen, { porch, letters });
           if (!state.moon?.at) continue;
           out++;
-          const { x, y } = moonOver(stage, porch, !!letters);
+          const { x, y } = moonOver(stage, porch, !!letters, state.frame);
           const radius = 28 * stage.unit;
           const under = ROOF.filter(([from, to, top, z]) => {
             const [left, over] = stage.project([from, top, z]);
@@ -284,6 +284,33 @@ describe("the house from outside", () => {
         }
     expect(cut).toEqual([]);
     expect(out).toBeGreaterThan(SCREENS.length);
+  });
+
+  it("keeps the moon clear of the menu's button", () => {
+    const under: object[] = [];
+    for (const screen of SCREENS)
+      for (const porch of [0, 1]) {
+        const { stage, state } = at(screen, { porch });
+        const corners = screen.left ? 56 : 12;
+        const frame = { ...state.frame, corners, menu: true };
+        const { x } = moonOver(stage, porch, false, frame);
+        const button = screen.width - corners - BUTTON;
+        if (x + 28 * stage.unit > button) under.push({ screen, porch, x });
+      }
+    expect(under).toEqual([]);
+  });
+
+  it("has no lights left behind a computer's words at the porch", () => {
+    const shown = (screen: Screen, porch: number) => {
+      const { stage, state } = at(screen, { porch });
+      const parts = { stage, state, photos: null as never };
+      return ([-1, 1] as const).map((side) => lit(parts, side));
+    };
+    for (const screen of COMPUTERS) {
+      expect(shown(screen, 0)).toEqual([1, 1]);
+      expect(shown(screen, 1)).toEqual([0, 1]);
+    }
+    for (const screen of PHONES) expect(shown(screen, 1)).toEqual([1, 1]);
   });
 });
 

@@ -84,6 +84,7 @@ function tree(stage: Stage, x: number, z: number, which: 0 | 1, size: number) {
 /** One string of lights, from a post to the next one nearer you. */
 function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
   const { ctx, eye } = stage;
+  const { globalAlpha: all } = ctx;
   const from = POSTS[n];
   const to = POSTS[(n + 1) as 1 | 2];
   const at = (u: number) =>
@@ -111,7 +112,7 @@ function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
     const [cx, cy, scale] = stage.project([x, y + 1.3, z]);
     const radius = 9 * scale;
     ctx.save();
-    ctx.globalAlpha = clamp((z - eye.z - 9) / 16);
+    ctx.globalAlpha = all * clamp((z - eye.z - 9) / 16);
     ctx.fillStyle = stage.radial(
       cx,
       cy,
@@ -126,18 +127,33 @@ function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
   }
 }
 
+/**
+ * How much of the posts and their lights is up on each side. On a computer the
+ * ones on the left would come in behind the words as you go up to the porch.
+ */
+export function lit({ state }: Parts, side: -1 | 1): number {
+  const beside = (state.left.street ?? state.frame).left > 0;
+  return side < 0 && beside ? 1 - clamp(state.porch) : 1;
+}
+
 /** The trees, the lights over the path, and leaves close to the eye, as far as there is room for them. */
-export function garden({ stage }: Parts, leafy: number): void {
+export function garden(parts: Parts, leafy: number): void {
+  const { stage } = parts;
+  const { ctx, eye } = stage;
   tree(stage, 6, -46, 0, 1);
   tree(stage, 356, -52, 1, 1.06);
   for (const n of [0, 1, 2] as const)
     for (const side of SIDES) {
+      const up = lit(parts, side);
+      if (!up) continue;
+      ctx.save();
+      ctx.globalAlpha *= up;
       if (n) post(stage, 180 + side * POSTS[n].out, POSTS[n].z);
       if (n < 2) lights(stage, side, n as 0 | 1);
+      ctx.restore();
     }
   if (!leafy) return;
 
-  const { ctx, eye } = stage;
   ctx.save();
   ctx.globalAlpha *= leafy;
   const { left, right, low } = plants();

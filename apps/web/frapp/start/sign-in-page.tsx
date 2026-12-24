@@ -19,12 +19,14 @@ import {
   SESSION_ENDED_VALUE,
 } from "@/lib/auth/rejected-session";
 import { clearShellCache } from "@/lib/shell-cache/shell-cache-clear";
+import { useThroughTheDoor } from "../house/house";
 import {
   FOUND_PATH,
   JOIN_PATH,
   START_COUNCIL_PATH,
   WELCOME_PATH,
 } from "../routes";
+import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { errorToast, toast } from "../ui/toast";
 import { AwayProvider, type Away } from "./away";
 import { SignInSteps, useWebSignIn } from "./sign-in-steps";
@@ -96,9 +98,10 @@ const soon = <T,>(answer: Promise<T>) =>
 
 /**
  * Where a code or a password leads: into the room for an account with no
- * chapter, and through the door for everyone else. The app starts loading as
- * the door opens, so nobody waits on a picture, and the house stays over it
- * until it has something to show (`HouseProvider`).
+ * chapter, and through the door for everyone else. The app is fetched as the
+ * door opens, and put together once its light fills the window: both at once
+ * stopped the walk in the doorway for a quarter of a second. The house stays
+ * over it until it has something to show (`HouseProvider`).
  *
  * Whoever is signed in already is sent the same way, before the ways in show.
  * The proxy does it for a page load, and never sees the browser's Back, which
@@ -108,7 +111,10 @@ function useWayIn(redirectTo: string) {
   const router = useRouter();
   const client = useFrappClient();
   const queries = useQueryClient();
+  const prefetch = usePrefetchPages();
   const [away, setAway] = useState<Away>("leaving");
+  const inside = useThroughTheDoor();
+  const [lit, setLit] = useState(false);
 
   const arrive = useEffectEvent((signedIn: boolean) => {
     if (signedIn) void leave();
@@ -149,9 +155,18 @@ function useWayIn(redirectTo: string) {
     }
     // Not known: the page itself, or the app's own gate, sends them on.
     setAway("through");
+    prefetch([redirectTo]);
+    setTimeout(() => setLit(true), timing.doorLit);
+  }
+
+  const go = useEffectEvent(() => {
     router.replace(redirectTo);
     // The app starts with the session, and with nothing kept from before it.
     router.refresh();
-  }
+  });
+  const goes = away === "through" && (inside || lit);
+  useEffect(() => {
+    if (goes) go();
+  }, [goes]);
   return { away, leave };
 }

@@ -15,7 +15,8 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   useListChapters: () => ({ data: state.chapters }),
 }));
 // The drawing says nothing.
-vi.mock("../../house/house", () => ({
+vi.mock("../../house/house", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useHouse: () => ({ arrived: true, hurry: () => undefined }),
   useHouseStage: () => "up",
 }));

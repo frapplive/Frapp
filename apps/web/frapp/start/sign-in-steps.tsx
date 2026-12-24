@@ -357,7 +357,9 @@ function Code({ flow }: { flow: SignInFlow }) {
         invalid={flow.error !== null}
         describedBy={flow.error === null ? undefined : why}
       />
-      <Refused id={why}>{flow.error}</Refused>
+      <Refused id={why} apart>
+        {flow.error}
+      </Refused>
       <Later
         label={
           seconds > 0

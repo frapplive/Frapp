@@ -1415,6 +1415,11 @@ export const timing = {
   /** Signed in: the longest the door waits to hear whether there is an app to open. */
   chapterKnown: 2000,
   /**
+   * The web: how far into going through the door its light is on you. The app
+   * opens behind it then, since drawing the app holds the house still a moment.
+   */
+  doorLit: 480,
+  /**
    * The web: the longest someone just hung on the wall waits for what came of
    * it to be told. It is how long their frame and the bunting take to settle.
    */

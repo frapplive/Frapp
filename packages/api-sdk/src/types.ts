@@ -12902,7 +12902,7 @@ export interface components {
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
             /**
-             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @description `false` brings the card back: the Undo beside "First steps hidden" (#6563).
              * @default true
              */
             dismissed: boolean;

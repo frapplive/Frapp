@@ -130,8 +130,9 @@ function shade({ stage, state }: Parts, inside: boolean): void {
 /**
  * The light of the house, in its doorway, as a member signing back in comes up
  * to it and goes in. It is no more than the doorway holds, so it is the door
- * coming nearer that fills the screen with it; what is in the room behind can
- * just be made out in it.
+ * coming nearer that fills the screen with it. It stays until the app is there,
+ * low and high as a fire is: a member's room is full, and nothing here knows
+ * with whom, so what is behind can no more than be made out in it.
  */
 function flood({ stage, state }: Parts): void {
   const { ctx, width, height } = stage;
@@ -150,7 +151,7 @@ function flood({ stage, state }: Parts): void {
       fade("#e58a3a", 0),
     );
   stage.through(0, doorway(), () => {
-    ctx.globalAlpha = 0.9 * state.flood;
+    ctx.globalAlpha = (0.9 + 0.03 * Math.sin(stage.time * 2.3)) * state.flood;
     ctx.fillStyle = stage.radial(
       x,
       y,

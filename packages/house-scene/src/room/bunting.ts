@@ -61,15 +61,15 @@ export function bunting(parts: Parts): void {
   const leading = size * LEADING;
   const top = MIDDLE - (lines.length * leading) / 2;
   const sag = SAG * Math.min(1, size / 22);
-  // One line to the next they hang alike, so a string's ends never lie on the letters above.
-  const long = Math.max(...lines.map(cells)) * size + 10;
-  strings(
-    parts,
-    lines.map((_, row) => ({ y: top + row * leading, long, sag })),
-  );
+  // As long as its own word, or as the ones over it: its ends would lie on their letters.
+  let long = 0;
+  const rows = lines.map((line, row) => {
+    long = Math.max(long, cells(line) * size + 10);
+    return { line, y: top + row * leading, long, sag };
+  });
+  strings(parts, rows);
   let count = 0;
-  lines.forEach((line, row) => {
-    const y = top + row * leading;
+  rows.forEach(({ line, y, long }) => {
     const left = 180 - (cells(line) * size) / 2;
     let x = left;
     for (const word of line) {

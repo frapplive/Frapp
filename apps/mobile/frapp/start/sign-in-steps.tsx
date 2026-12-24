@@ -271,7 +271,7 @@ function Code({ flow }: { flow: SignInFlow }) {
         invalid={flow.error !== null}
         error={flow.error}
       />
-      <Refused>{flow.error}</Refused>
+      <Refused apart>{flow.error}</Refused>
       <Later
         label={
           seconds > 0

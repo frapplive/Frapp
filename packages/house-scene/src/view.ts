@@ -91,6 +91,8 @@ export type HouseFrame = {
    * top corners come. Nothing to be read is under them in a short window.
    */
   corners?: number;
+  /** There is a round button in the right one. The moon keeps its distance. */
+  menu?: boolean;
 };
 
 /** What the app tells the drawing. */

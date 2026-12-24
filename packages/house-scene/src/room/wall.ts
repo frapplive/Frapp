@@ -29,7 +29,7 @@ export const CAPITAL = 0.36;
 
 const pennant = once(() => ({
   one: cut(`M0 -${FELT.half}L${FELT.long} 0L0 ${FELT.half}Z`),
-  two: cut("M0 -10.5L70 -7.6L64.6 0L70 7.6L0 10.5Z"),
+  two: cut("M0 -10.5L63 -7.8L58.2 0L63 7.8L0 10.5Z"),
 }));
 
 /** Everything that goes up on the wall you face. */
@@ -92,7 +92,7 @@ function school({ stage, state }: Parts, name: string): void {
   ctx.fillStyle = inkOn(felt);
   ctx.textAlign = "left";
   const type = two
-    ? fitAll(stage, lines, 900, 6.6, 55)
+    ? fitAll(stage, lines, 900, 6.6, 49)
     : fitPennant(stage, lines[0] ?? "");
   lines.forEach((line, i) =>
     ctx.fillText(line, NAME.from, type * (two ? (i ? 1.06 : -0.22) : 0.35)),

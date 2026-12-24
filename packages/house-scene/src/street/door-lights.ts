@@ -67,11 +67,11 @@ export function doorLights(parts: Parts): void {
             "rgba(255,190,100,.20)",
             "rgba(255,190,100,0)",
           );
-        ctx.fillStyle = lit ? "#fff0c4" : "#2a2044";
+        ctx.fillStyle = lit ? "#fff0c4" : "#6b5a8c";
         ctx.beginPath();
         ctx.ellipse(x, y, LIGHTS.half * size, 3.8 * size, 0, 0, TAU);
         ctx.fill();
-        ctx.strokeStyle = lit ? "rgba(255,255,255,.6)" : "rgba(239,228,246,.4)";
+        ctx.strokeStyle = lit ? "rgba(255,255,255,.6)" : "rgba(239,228,246,.7)";
         ctx.lineWidth = 0.4;
         ctx.stroke();
       },
