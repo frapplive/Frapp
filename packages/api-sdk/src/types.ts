@@ -486,7 +486,7 @@ export interface paths {
         put?: never;
         /**
          * Send a code to your school email
-         * @description Emails a six-digit code to an address on one of the school's verified domains. 404 `school.not_found`; 409 `school.verification_unavailable` when the school can't verify students yet; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.
+         * @description Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.
          */
         post: operations["SchoolController_startVerification_v1"];
         delete?: never;
@@ -506,7 +506,7 @@ export interface paths {
         put?: never;
         /**
          * Confirm your school email with its code
-         * @description Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address, or `school.verification_unavailable`.
+         * @description Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address.
          */
         post: operations["SchoolController_confirmVerification_v1"];
         delete?: never;
@@ -9813,7 +9813,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a council, or ask it for more
-         * @description Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.
+         * @description Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked, or `council_review.no_school_email` when its school has no email domain and there is none to add.
          */
         post: operations["CouncilReviewsController_decide_v1"];
         delete?: never;

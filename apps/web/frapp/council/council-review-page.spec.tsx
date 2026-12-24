@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  COUNCIL_REVIEW_NO_EMAIL_CODE,
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_WORDS as WORDS,
 } from "@repo/validation";
@@ -17,9 +18,14 @@ const state = vi.hoisted(() => ({
   error: null as unknown,
   tokens: [] as (string | null)[],
   mutate: vi.fn(),
+  toast: vi.fn(),
   ways: null as null | { onStart: () => void; returnTo: string },
 }));
 
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  errorToast: state.toast,
+}));
 vi.mock("../onboarding/join/join-session", () => ({
   useJoinSession: () => ({
     state: state.session,
@@ -74,6 +80,7 @@ beforeEach(() => {
   state.error = null;
   state.tokens = [];
   state.mutate.mockReset();
+  state.toast.mockReset();
   state.ways = null;
   window.sessionStorage.clear();
   window.location.hash = "#the-token";
@@ -103,6 +110,17 @@ describe("the Frapp team's check of a council (#8756)", () => {
     expect(
       await screen.findByText(WORDS.addsDomain("northfield.edu")),
     ).toBeInTheDocument();
+  });
+
+  it("says why a council with no school email isn't approved (#8915)", async () => {
+    render(<CouncilReviewPage />);
+    await screen.findByText("Interfraternity Council");
+    fireEvent.click(screen.getByRole("button", { name: WORDS.approve }));
+    const { onError } = state.mutate.mock.calls[0]![1];
+    onError({ status: 409, code: COUNCIL_REVIEW_NO_EMAIL_CODE });
+    expect(state.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: WORDS.noEmail }),
+    );
   });
 
   it("says who approved it, with nothing left to press", async () => {

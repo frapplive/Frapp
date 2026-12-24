@@ -27,7 +27,6 @@ test("each way a line can be wrong is named", () => {
     [{ "A.edu": ["A University"] }, /not a lower-case/],
     [{ "a.org": ["A University"] }, /not a lower-case/],
     [{ edu: ["A University"] }, /not a lower-case/],
-    [{ "alumni.a.edu": ["A University"] }, /graduate/],
     [{ "b.edu": ["B College"], "a.edu": ["A University"] }, /out of order/],
     [{ "a.edu": [] }, /no school/],
     [{ "a.edu": ["A University", "A University"] }, /named twice/],

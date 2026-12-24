@@ -865,6 +865,7 @@ export class InterestFormService {
             message: schoolWrongDomainLine(
               place.schools[0]?.name ?? 'school',
               place.schools.flatMap((row) => row.domains),
+              email,
             ),
           });
         }

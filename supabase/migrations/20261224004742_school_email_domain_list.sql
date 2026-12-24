@@ -83,14 +83,18 @@ $$;
 revoke all on function public.email_domain_parents(text) from public, anon, authenticated;
 
 -- A host a school gives its graduates: `alumni.example.edu`,
--- `mail.alum.example.edu`.
+-- `mail.alum.example.edu`, `my-alumni.example.edu`, and the three that don't
+-- say so. `calumet` is a place. The one home of this rule: the list's test
+-- and the API read it here.
 create or replace function public.is_alumni_email_domain(p_domain text)
 returns boolean
 language sql
 immutable
 set search_path = public, pg_temp
 as $$
-  select lower(p_domain) ~ '(^|\.)(alum|alums|alumni|alumnae|alumnus)\.';
+  select lower(p_domain) ~ 'alum(?!et)'
+      or public.email_domain_parents(p_domain)
+         && array['aya.yale.edu', 'caa.columbia.edu', 'post.harvard.edu'];
 $$;
 
 revoke all on function public.is_alumni_email_domain(text) from public, anon, authenticated;
@@ -152,8 +156,9 @@ grant execute on function public.school_ids_for_email(text)
 -- 3. A school the list doesn't have --------------------------------------------------
 
 -- Whether a code may go to this domain for this school: one of its own, or,
--- while it has none, a `.edu` address that proves no other school. Who may
--- see a council is still the team's to say.
+-- while it has none, a `.edu` address that proves no other school and that
+-- staff haven't said isn't this one's. Who may see a council is still the
+-- team's to say.
 create or replace function public.school_takes_email_domain(
   p_school_id uuid,
   p_domain    text
@@ -172,6 +177,11 @@ as $$
     else lower(p_domain) ~ '^[a-z0-9.-]+\.edu$'
          and not public.is_alumni_email_domain(p_domain)
          and not exists (select 1 from public.schools_for_email_domain(p_domain))
+         and not exists (
+           select 1 from public.school_email_domains d
+            where d.school_id = p_school_id and d.status = 'rejected'
+              and d.domain = any (public.email_domain_parents(p_domain))
+         )
   end;
 $$;
 
@@ -180,8 +190,8 @@ revoke all on function public.school_takes_email_domain(uuid, text)
 
 -- The domain approving a council would add for its school, from the address
 -- its founder proved; null when the school already has one. The whole
--- `example.edu` when no other school is on it, else only the host itself
--- (`framingham.ma.edu` beside `westfield.ma.edu`).
+-- `example.edu` when no other school is on it and staff haven't refused it,
+-- else only the host itself (`framingham.ma.edu` beside `westfield.ma.edu`).
 create or replace function public.school_domain_to_add(
   p_school_id uuid,
   p_email     text
@@ -199,8 +209,9 @@ as $$
   select case
            when exists (
              select 1 from public.school_email_domains d
-              where d.status = 'verified'
-                and (d.domain = a.whole or right(d.domain, char_length(a.whole) + 1) = '.' || a.whole)
+              where (d.status = 'verified'
+                     and (d.domain = a.whole or right(d.domain, char_length(a.whole) + 1) = '.' || a.whole))
+                 or (d.status = 'rejected' and d.school_id = p_school_id and d.domain = a.whole)
            ) then a.host
            else a.whole
          end
@@ -510,7 +521,10 @@ $$;
 revoke all on function public.council_review_facts(uuid) from public, anon, authenticated;
 grant execute on function public.council_review_facts(uuid) to service_role;
 
--- As 20261222210842 wrote it, plus adding that domain on `approve`.
+-- As 20261222210842 wrote it, plus adding that domain on `approve`. A school
+-- must end up with a domain, or its council would be approved and every
+-- address at it refused: `no_school_email` when none can be added (another
+-- school took it meanwhile, or the founder's school email is gone).
 create or replace function public.decide_council_review(
   p_link_hash text,
   p_actor     uuid,
@@ -553,34 +567,49 @@ begin
            mail_due_at = now(), mail_attempts = 0
      where council_id = v_review.council_id;
   else
+    select council_school_id into v_school
+      from public.chapters
+     where id = v_review.council_id and kind = 'council';
+    if not exists (
+      select 1 from public.school_email_domains d
+       where d.school_id = v_school and d.status = 'verified'
+    ) then
+      -- Two councils approved at once must not both find it missing.
+      lock table public.school_email_domains in share row exclusive mode;
+      if not exists (
+        select 1 from public.school_email_domains d
+         where d.school_id = v_school and d.status = 'verified'
+      ) then
+        -- The list didn't have this school, so approving its council is what
+        -- says the founder's address is the school's.
+        select public.school_domain_to_add(v_school, sm.verified_email) into v_domain
+          from public.school_members sm
+         where sm.school_id = v_school and sm.user_id = v_review.started_by
+           and sm.left_at is null;
+        if v_domain is null then
+          return jsonb_build_object('ok', false, 'reason', 'no_school_email');
+        end if;
+        perform public.verify_school_domain(
+          v_school, v_domain,
+          not exists (
+            select 1 from public.school_email_domains d
+             where d.status = 'verified' and d.domain like '%.' || v_domain
+          ),
+          'staff', p_actor
+        );
+        update public.schools
+           set status = 'verified', updated_at = now()
+         where id = v_school and status = 'unverified';
+      end if;
+    end if;
+
     update public.council_reviews
        set status = 'approved', decided_by = p_actor, decided_at = now(),
            mail_due_at = now(), mail_attempts = 0
      where council_id = v_review.council_id;
     update public.chapters
        set council_verified_at = now(), council_verified_by = p_actor
-     where id = v_review.council_id and kind = 'council'
-    returning council_school_id into v_school;
-
-    -- The list didn't have this school, so approving its council is what
-    -- says the founder's address is the school's.
-    select public.school_domain_to_add(v_school, sm.verified_email) into v_domain
-      from public.school_members sm
-     where sm.school_id = v_school and sm.user_id = v_review.started_by
-       and sm.left_at is null;
-    if v_domain is not null then
-      perform public.verify_school_domain(
-        v_school, v_domain,
-        not exists (
-          select 1 from public.school_email_domains d
-           where d.status = 'verified' and d.domain like '%.' || v_domain
-        ),
-        'staff', p_actor
-      );
-      update public.schools
-         set status = 'verified', updated_at = now()
-       where id = v_school and status = 'unverified';
-    end if;
+     where id = v_review.council_id and kind = 'council';
   end if;
 
   return jsonb_build_object('ok', true, 'council_id', v_review.council_id);
@@ -594,8 +623,10 @@ grant execute on function public.decide_council_review(text, uuid, text) to serv
 
 -- `p_list` is the whole list: each domain with the directory names of its
 -- schools. Adds what is new, drops what it once added and no longer has, and
--- marks a school with a domain `verified`. A domain staff gave a school stays
--- that school's. Returns how many (domain, school) pairs the list now holds.
+-- marks a school with a domain `verified`. What staff said stands: a row they
+-- added or refused is never changed, and a domain they gave to a school the
+-- list doesn't name for it goes to no other. Returns how many
+-- (domain, school) pairs of the list were taken.
 create or replace function public.apply_school_email_domains(p_list jsonb)
 returns integer
 language plpgsql
@@ -613,12 +644,18 @@ begin
     from jsonb_each(p_list) e
     cross join lateral jsonb_array_elements_text(e.value) as n(name)
     join public.schools s on s.directory_university = n.name
-   where jsonb_array_length(e.value) > 1
-      or not exists (
-        select 1 from public.school_email_domains o
-         where o.domain = e.key and o.status = 'verified'
-           and o.verified_via = 'staff' and o.school_id <> s.id
-      );
+   where not exists (
+           select 1
+             from public.school_email_domains o
+             join public.schools os on os.id = o.school_id
+            where o.domain = e.key and o.status = 'verified'
+              and o.verified_via = 'staff'
+              and (os.directory_university is null or not e.value ? os.directory_university)
+         )
+     and not exists (
+           select 1 from public.school_email_domains o
+            where o.domain = e.key and o.school_id = s.id and o.status = 'rejected'
+         );
 
   delete from public.school_email_domains d
    where d.verified_via = 'edu_match'
@@ -631,7 +668,7 @@ begin
      set include_subdomains = true, shared = l.shared
     from _school_domain_list l
    where l.domain = d.domain and l.school_id = d.school_id
-     and d.status = 'verified'
+     and d.status = 'verified' and d.verified_via = 'edu_match'
      and (not d.include_subdomains or d.shared <> l.shared);
 
   insert into public.school_email_domains (
@@ -715,6 +752,7 @@ select public.apply_school_email_domains($list${
   "bates.edu": ["Bates College"],
   "baylor.edu": ["Baylor University"],
   "bc.edu": ["Boston College"],
+  "bcmail.cuny.edu": ["Brooklyn College"],
   "bellarmine.edu": ["Bellarmine University"],
   "belmont.edu": ["Belmont University"],
   "beloit.edu": ["Beloit College"],
@@ -903,7 +941,7 @@ select public.apply_school_email_domains($list${
   "ewu.edu": ["Eastern Washington University"],
   "fairfield.edu": ["Fairfield University"],
   "fairmontstate.edu": ["Fairmont State University"],
-  "famu.edu": ["Florida A&M University","Florida Agricultural and Mechanical University"],
+  "famu.edu": ["Florida A&M University","Florida A&M University–Florida State University College of Engineering","Florida Agricultural and Mechanical University"],
   "fandm.edu": ["Franklin & Marshall College"],
   "farmingdale.edu": ["Farmingdale State College"],
   "fau.edu": ["Florida Atlantic University"],
@@ -929,7 +967,7 @@ select public.apply_school_email_domains($list${
   "fredonia.edu": ["State University of New York at Fredonia"],
   "fresnostate.edu": ["California State University, Fresno"],
   "frostburg.edu": ["Frostburg State University"],
-  "fsu.edu": ["Florida State University"],
+  "fsu.edu": ["Florida A&M University–Florida State University College of Engineering","Florida State University"],
   "fullerton.edu": ["California State University, Fullerton"],
   "furman.edu": ["Furman University"],
   "fvsu.edu": ["Fort Valley State University"],
@@ -979,7 +1017,6 @@ select public.apply_school_email_domains($list${
   "holycross.edu": ["College of the Holy Cross"],
   "hope.edu": ["Hope College"],
   "howard.edu": ["Howard University"],
-  "howardcollege.edu": ["Howard College"],
   "hsc.edu": ["Hampden–Sydney College"],
   "hssu.edu": ["Harris–Stowe State University"],
   "hsu.edu": ["Henderson State University"],
@@ -1011,6 +1048,7 @@ select public.apply_school_email_domains($list${
   "ius.edu": ["Indiana University Southeast"],
   "iusb.edu": ["Indiana University South Bend"],
   "iwu.edu": ["Illinois Wesleyan University"],
+  "jaguar.tamu.edu": ["Texas A&M University–San Antonio"],
   "jarvis.edu": ["Jarvis Christian College","Jarvis Christian University"],
   "jcsu.edu": ["Johnson C. Smith University"],
   "jcu.edu": ["John Carroll University"],
@@ -1052,6 +1090,7 @@ select public.apply_school_email_domains($list${
   "latech.edu": ["Louisiana Tech University"],
   "laverne.edu": ["University of La Verne"],
   "lawrence.edu": ["Lawrence University"],
+  "lc.cuny.edu": ["Lehman College"],
   "lclark.edu": ["Lewis & Clark College"],
   "lcsc.edu": ["Lewis–Clark State College"],
   "lehigh.edu": ["Lehigh University"],
@@ -1066,7 +1105,7 @@ select public.apply_school_email_domains($list${
   "lindenwood.edu": ["Lindenwood University"],
   "linfield.edu": ["Linfield University"],
   "lipscomb.edu": ["Lipscomb University"],
-  "liu.edu": ["LIU Brooklyn","LIU Post","Long Island University","Long Island University C.W. Post Campus"],
+  "liu.edu": ["LIU Brooklyn","LIU Post","Long Island University","Long Island University C.W. Post Campus","Southampton College of LIU"],
   "liunet.edu": ["LIU Brooklyn","LIU Post","Long Island University","Long Island University C.W. Post Campus"],
   "livingstone.edu": ["Livingstone College"],
   "lmu.edu": ["Loyola Marymount University"],
@@ -1160,6 +1199,7 @@ select public.apply_school_email_domains($list${
   "msu.edu": ["Michigan State University"],
   "msubillings.edu": ["Montana State University Billings"],
   "msudenver.edu": ["Metropolitan State University of Denver"],
+  "msutexas.edu": ["Midwestern State University"],
   "mtech.edu": ["Montana Technological University"],
   "mtholyoke.edu": ["Mount Holyoke College"],
   "mtsu.edu": ["Middle Tennessee State University"],
@@ -1198,7 +1238,7 @@ select public.apply_school_email_domains($list${
   "nmsu.edu": ["New Mexico State University"],
   "nmt.edu": ["New Mexico Institute of Mining and Technology"],
   "nmu.edu": ["Northern Michigan University"],
-  "northeastern.edu": ["Northeastern University"],
+  "northeastern.edu": ["Mills College at Northeastern University","Northeastern University"],
   "northwestern.edu": ["Northwestern University"],
   "northwood.edu": ["Northwood University"],
   "norwich.edu": ["Norwich University"],
@@ -1266,6 +1306,7 @@ select public.apply_school_email_domains($list${
   "pugetsound.edu": ["College of Puget Sound","University of Puget Sound"],
   "purdue.edu": ["Purdue University"],
   "pvamu.edu": ["Prairie View A&M University"],
+  "qatar.tamu.edu": ["Texas A&M University at Qatar"],
   "qc.cuny.edu": ["Queens College, City University of New York"],
   "qmail.cuny.edu": ["Queens College, City University of New York"],
   "qu.edu": ["Quinnipiac University"],
@@ -1305,7 +1346,7 @@ select public.apply_school_email_domains($list${
   "saintpeters.edu": ["Saint Peter's College","Saint Peter's University"],
   "salemstate.edu": ["Salem State University"],
   "salisbury.edu": ["Salisbury University"],
-  "samford.edu": ["Samford University"],
+  "samford.edu": ["Howard College","Samford University"],
   "sandiego.edu": ["University of San Diego"],
   "saumag.edu": ["Southern Arkansas University"],
   "savannahstate.edu": ["Savannah State University"],
@@ -1459,6 +1500,7 @@ select public.apply_school_email_domains($list${
   "ucsb.edu": ["University of California, Santa Barbara"],
   "ucsc.edu": ["University of California, Santa Cruz"],
   "ucsd.edu": ["University of California, San Diego"],
+  "ucwv.edu": ["University of Charleston"],
   "udallas.edu": ["University of Dallas"],
   "udayton.edu": ["University of Dayton"],
   "udc.edu": ["University of the District of Columbia"],
@@ -1629,6 +1671,7 @@ select public.apply_school_email_domains($list${
   "westga.edu": ["University of West Georgia"],
   "westliberty.edu": ["West Liberty University"],
   "westminster.edu": ["Westminster College, Pennsylvania"],
+  "westpoint.edu": ["United States Military Academy"],
   "wfu.edu": ["Wake Forest University"],
   "whitman.edu": ["Whitman College"],
   "wichita.edu": ["Wichita State University"],
@@ -1674,5 +1717,6 @@ select public.apply_school_email_domains($list${
   "ycp.edu": ["York College of Pennsylvania"],
   "yhc.edu": ["Young Harris College"],
   "york.cuny.edu": ["York College, City University of New York"],
+  "yorkmail.cuny.edu": ["York College, City University of New York"],
   "ysu.edu": ["Youngstown State University"]
 }$list$::jsonb);

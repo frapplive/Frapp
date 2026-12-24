@@ -244,7 +244,7 @@ export class SchoolService {
     if (!result.ok || !result.expires_at) {
       switch (result.reason) {
         case 'wrong_domain':
-          throw this.wrongDomain(school, domains);
+          throw this.wrongDomain(school, domains, email);
         case 'school_not_verifiable':
           throw notFound();
         case 'cooldown':
@@ -434,10 +434,14 @@ export class SchoolService {
     return school;
   }
 
-  private wrongDomain(school: School, domains: string[]): InvalidInputError {
+  private wrongDomain(
+    school: School,
+    domains: string[],
+    email: string,
+  ): InvalidInputError {
     return new InvalidInputError({
       code: SCHOOL_REFUSAL.wrongDomain,
-      message: schoolWrongDomainLine(school.name, domains),
+      message: schoolWrongDomainLine(school.name, domains, email),
     });
   }
 

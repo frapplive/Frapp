@@ -64,6 +64,60 @@ try {
       await takes(bare, "alumni.list-tier.edu"),
       await takes(bare, "list-tier.com"),
     ];
+    // A code at a school with no domain goes out and is typed as at any other.
+    const student = await one(
+      `insert into users (supabase_auth_id, email, display_name)
+       values (gen_random_uuid(), 'lister@example.com', 'List Tier') returning id`,
+    );
+    const start = (school, email) =>
+      one(
+        `select public.start_school_email_verification(
+           $1, $2, $3, 'salt', 'hash', null, 600, 3600, 5, 20, 10, 0)`,
+        [student, school, email],
+      );
+    const sent = await start(bare, "s@mail.list-tier.edu");
+    const typed = await one(
+      "select public.confirm_school_email_verification($1, $2, $3, 'hash', 5)",
+      [student, bare, sent.id],
+    );
+    const codes = [
+      sent.ok,
+      typed.ok,
+      (await start(bare, "s@rpi.edu")).reason,
+      (await start(bare, "s@gmail.com")).reason,
+    ];
+
+    // What approving would add: the whole domain, or only the host where
+    // another school is beside it or staff refused the whole.
+    const adds = (email) =>
+      one("select public.school_domain_to_add($1, $2)", [bare, email]);
+    const beside = await one(
+      "insert into schools (name, short_name) values ('Beside Tier School', 'BTS') returning id",
+    );
+    await db.query(
+      "select public.verify_school_domain($1, 'west.list-system.edu', true, 'staff', null)",
+      [beside],
+    );
+    const added = [
+      await adds("s@mail.list-tier.edu"),
+      await adds("s@east.list-system.edu"),
+      await adds("s@west.list-system.edu"),
+    ];
+    await db.query(
+      `insert into school_email_domains (school_id, domain, status)
+       values ($1, 'list-refused.edu', 'rejected')`,
+      [bare],
+    );
+    const other = await one(
+      "insert into schools (name, short_name) values ('Other Tier School', 'OTS') returning id",
+    );
+    const refused = [
+      await takes(bare, "list-refused.edu"),
+      await takes(bare, "cs.list-refused.edu"),
+      await adds("s@cs.list-refused.edu"),
+      await takes(other, "list-refused.edu"),
+    ];
+
     const again = await apply(list);
     const afterAgain = (await pairs()).sort();
 
@@ -77,6 +131,44 @@ try {
     const staffKept = await one(
       "select jsonb_agg(school_id) from school_email_domains where domain = 'rpi.edu' and status = 'verified'",
     );
+
+    // Nor does a shared one go to its campuses, and a pair staff refused
+    // stays refused, and a row staff made exact stays exact.
+    const firstCampus = await idOf(sharedNames[0]);
+    await db.query("delete from school_email_domains where domain = $1", [
+      sharedDomain,
+    ]);
+    await db.query(
+      "select public.verify_school_domain($1, $2, false, 'staff', null)",
+      [bare, sharedDomain],
+    );
+    await db.query("delete from school_email_domains where domain = 'mit.edu'");
+    await db.query(
+      `insert into school_email_domains (school_id, domain, status)
+       select id, 'mit.edu', 'rejected' from schools where directory_university = $1`,
+      [list["mit.edu"][0]],
+    );
+    await db.query(
+      "delete from school_email_domains where domain = 'yale.edu'",
+    );
+    await db.query(
+      `select public.verify_school_domain(id, 'yale.edu', false, 'staff', null)
+         from schools where directory_university = 'Yale University'`,
+    );
+    await apply(list);
+    const staffStands = [
+      await one("select public.school_accepts_email_domain($1, $2)", [
+        firstCampus,
+        sharedDomain,
+      ]),
+      await one(
+        "select jsonb_agg(status) from school_email_domains where domain = 'mit.edu'",
+      ),
+      await one(
+        "select jsonb_agg(include_subdomains) from school_email_domains where domain = 'yale.edu'",
+      ),
+    ];
+    await db.query("delete from school_email_domains where domain = 'mit.edu'");
     await apply({ "mit.edu": list["mit.edu"] });
     const afterShorter = [
       await pairs(),
@@ -108,9 +200,29 @@ try {
         want: [bare],
       },
       {
+        name: "a shared domain staff gave elsewhere, a refused pair and an exact one all stand",
+        got: staffStands,
+        want: [false, ["rejected"], [false]],
+      },
+      {
+        name: "a code works at a school with no domain, for its own .edu only",
+        got: codes,
+        want: [true, true, "wrong_domain", "wrong_domain"],
+      },
+      {
+        name: "approving adds the whole domain, or the host beside another school's",
+        got: added,
+        want: ["list-tier.edu", "east.list-system.edu", null],
+      },
+      {
+        name: "a domain staff refused a school is refused to that school alone",
+        got: refused,
+        want: [false, false, null, true],
+      },
+      {
         name: "a domain that left the list goes, and staff's stay",
         got: afterShorter,
-        want: [list["mit.edu"].map((name) => `mit.edu ${name}`), 1],
+        want: [list["mit.edu"].map((name) => `mit.edu ${name}`), 2],
       },
     ];
   } finally {
@@ -118,6 +230,22 @@ try {
   }
 
   checks.push(
+    {
+      name: "a graduate's host is known however it is spelled, and none is listed",
+      got: [
+        await one(
+          `select jsonb_agg(public.is_alumni_email_domain(d) order by n) from unnest(array[
+             'alumni.a.edu', 'mail.alum.a.edu', 'gsbalum.a.edu', 'my-alumni.a.edu',
+             'aya.yale.edu', 'post.harvard.edu', 'calumet.purdue.edu', 'yale.edu'
+           ]) with ordinality t(d, n)`,
+        ),
+        await one(
+          "select coalesce(jsonb_agg(d), '[]') from jsonb_object_keys($1::jsonb) d where public.is_alumni_email_domain(d)",
+          [JSON.stringify(list)],
+        ),
+      ],
+      want: [[true, true, true, true, true, true, false, false], []],
+    },
     {
       name: "a shared address proves every campus that uses it",
       got: await schoolsFor(sharedDomain),

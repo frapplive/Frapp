@@ -37,9 +37,6 @@ export function listProblems(list, universities) {
     if (!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+edu$/.test(domain)) {
       problems.push(`${domain}: not a lower-case .edu domain`);
     }
-    if (/(^|\.)(alum|alums|alumni|alumnae|alumnus)\./.test(domain)) {
-      problems.push(`${domain}: a graduate's address doesn't prove a school`);
-    }
     if (at > 0 && domains[at - 1] > domain) {
       problems.push(
         `${domain}: out of order, it goes before ${domains[at - 1]}`,

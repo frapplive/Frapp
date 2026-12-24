@@ -1506,7 +1506,7 @@
     },
     "/v1/schools/{schoolId}/verification": {
       "post": {
-        "description": "Emails a six-digit code to an address on one of the school's verified domains. 404 `school.not_found`; 409 `school.verification_unavailable` when the school can't verify students yet; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
+        "description": "Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.",
         "operationId": "SchoolController_startVerification_v1",
         "parameters": [
           {
@@ -1563,7 +1563,7 @@
     },
     "/v1/schools/{schoolId}/verification/confirm": {
       "post": {
-        "description": "Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address, or `school.verification_unavailable`.",
+        "description": "Checks the code and makes the caller a member of the school. 400 `school.code.missing`, `school.code.expired` or `school.code.wrong`; 429 `school.code.too_many_attempts`; 409 `school.email.taken` when another account verified that address.",
         "operationId": "SchoolController_confirmVerification_v1",
         "parameters": [
           {
@@ -31543,7 +31543,7 @@
     },
     "/v1/council-reviews/decide": {
       "post": {
-        "description": "Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked.",
+        "description": "Emails the person who started it. Approving releases its chapter invites and adds its accepted chapters’ form candidates to its list. 403 `council_review.own_council` for someone in the council; 409 `council_review.decided` when it is already approved or already asked, or `council_review.no_school_email` when its school has no email domain and there is none to add.",
         "operationId": "CouncilReviewsController_decide_v1",
         "parameters": [],
         "requestBody": {

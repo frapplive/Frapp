@@ -124,7 +124,6 @@ describe("isCouncilSchoolAddress", () => {
       "dana",
       "dana@gmail.com",
       "dana@notnorthfield.edu",
-      "dana@alumni.northfield.edu",
       "dana@northfield.edu.example.com",
     ]) {
       expect(isCouncilSchoolAddress(typed, domains)).toBe(false);

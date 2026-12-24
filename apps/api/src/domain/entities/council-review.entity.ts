@@ -63,5 +63,9 @@ export type DecideCouncilReviewResult =
   | {
       ok: false;
       reason:
-        'not_found' | 'own_council' | 'already_approved' | 'already_asked';
+        | 'not_found'
+        | 'own_council'
+        | 'already_approved'
+        | 'already_asked'
+        | 'no_school_email';
     };

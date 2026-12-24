@@ -197,7 +197,7 @@ create unique index school_members_verified_email_key
   on school_members (school_id, verified_email) where verified_email is not null;
 ```
 
-**A row exists only once a person with a Frapp account has proved they're at the school.** That means a one-time code sent to an address on a verified domain, or SSO later. A chapter membership never creates one. If it did, any chapter founder could enrol a roster in a school of their choosing.
+**A row exists only once a person with a Frapp account has proved they're at the school.** That means a one-time code sent to an address on a verified domain (at a school with none, any `.edu` address that is no other school's), or SSO later. A chapter membership never creates one. If it did, any chapter founder could enrol a roster in a school of their choosing.
 
 **Statuses** (there is no `staff` status, see below):
 

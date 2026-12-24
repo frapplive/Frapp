@@ -57,13 +57,11 @@ export function isPlainSchoolEmail(email: string): boolean {
   return PLAIN_EMAIL.test(email.trim());
 }
 
-/** A host a school gives its graduates: `alumni.example.edu`. */
-const ALUMNI_HOST = /(^|\.)(alum|alums|alumni|alumnae|alumnus)\./;
-
 /**
- * Whether an address is on one of the school's domains or a host under one,
- * graduates' hosts aside. The database's rule (`schools_for_email_domain`)
- * for a school's own list, so a form can say so before it is sent.
+ * Whether an address is on one of the school's domains or a host under one:
+ * an early answer for a form. The database has the rule
+ * (`schools_for_email_domain`), which also refuses a graduate's host and
+ * another campus's own subdomain.
  */
 export function isOnSchoolDomain(
   email: string,
@@ -72,9 +70,8 @@ export function isOnSchoolDomain(
   const address = email.trim().toLowerCase();
   if (!isPlainSchoolEmail(address)) return false;
   const host = address.slice(address.lastIndexOf("@") + 1);
-  return (
-    !ALUMNI_HOST.test(host) &&
-    domains.some((domain) => host === domain || host.endsWith(`.${domain}`))
+  return domains.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
   );
 }
 
@@ -135,9 +132,12 @@ export function schoolVerifiedLine(schoolName: string): string {
   return `You're verified at ${schoolName}`;
 }
 
-/** The address field's placeholder: `you@rpi.edu`, else a generic one. */
+/**
+ * The address field's placeholder: `you@rpi.edu`. A generic one for a school
+ * with none or several, where the first may be one it no longer gives out.
+ */
 export function schoolEmailPlaceholder(domains: readonly string[]): string {
-  return domains[0] ? `you@${domains[0]}` : "you@school.edu";
+  return `you@${domains.length === 1 ? domains[0] : "school.edu"}`;
 }
 
 /** The `@rpi.edu` list a wrong address is told to use. */
@@ -149,14 +149,20 @@ export function schoolDomainList(domains: readonly string[]): string {
 
 /**
  * The refusal for an address that doesn't prove the school. A school with no
- * domain on record takes any `.edu` that is no other school's.
+ * domain on record takes any `.edu` that is no other school's, so there the
+ * address itself says which it was.
  */
 export function schoolWrongDomainLine(
   schoolName: string,
   domains: readonly string[],
+  email: string,
 ): string {
-  const ending = domains.length ? schoolDomainList(domains) : ".edu";
-  return `Use your ${schoolName} email, ending in ${ending}.`;
+  if (domains.length) {
+    return `Use your ${schoolName} email, ending in ${schoolDomainList(domains)}.`;
+  }
+  return /\.edu$/i.test(email.trim())
+    ? `That address isn't one ${schoolName} gives its students.`
+    : `Use your ${schoolName} email. It has to end in .edu.`;
 }
 
 /** The refusal for a ceiling, with how long to wait. */

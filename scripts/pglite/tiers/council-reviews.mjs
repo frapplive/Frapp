@@ -107,6 +107,17 @@ try {
     `update council_reviews set mail_attempts = 6, mail_due_at = now() where council_id = '${IFC}'`,
   );
   const founderStops = ours(await claim());
+  // The founder's school email gone, there is no address to give the school.
+  await db.query(
+    "update school_members set left_at = now() where school_id = $1",
+    [SCHOOL],
+  );
+  const noEmail = await decide("live", STAFF, "approve");
+  const afterNoEmail = await review(IFC);
+  await db.query(
+    "update school_members set left_at = null where school_id = $1",
+    [SCHOOL],
+  );
   const approved = await decide("live", STAFF, "approve");
   const approvedTwice = await decide("live", STAFF, "approve");
   const after = await review(IFC);
@@ -193,6 +204,11 @@ try {
         { status: "verified", domains: [["rts.edu", "staff", STAFF]] },
         null,
       ],
+    },
+    {
+      name: "a council whose school would be left with no address isn't approved",
+      got: [noEmail.reason, afterNoEmail.status],
+      want: ["no_school_email", "asked"],
     },
     { name: "the team is tried past six", got: teamNeverStops, want: 1 },
     { name: "the founder isn't", got: founderStops, want: 0 },
