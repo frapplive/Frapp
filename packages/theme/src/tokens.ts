@@ -1433,6 +1433,11 @@ export const timing = {
    */
   houseLaunchWait: 1500,
   /**
+   * The phone: how long a chapter's own house is waited for in the dark. After
+   * it Frapp's stands in: another house is better than none.
+   */
+  houseDarkWait: 3000,
+  /**
    * The screens before the app. How long a step that has just come up takes no
    * tap: the second half of a double tap was meant for the step before it.
    */
