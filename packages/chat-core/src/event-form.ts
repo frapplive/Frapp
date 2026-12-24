@@ -544,11 +544,17 @@ export function withEventFormTiming(
   };
 }
 
+/** When a timed event is. A council's event (#8909) moves its times alike. */
+export type EventFormTimes = Pick<
+  EventFormDraft,
+  "date" | "endDate" | "startTime" | "endTime"
+>;
+
 /** The draft after its day moves: the end moves by as many days. */
-export function withEventFormDate(
-  draft: EventFormDraft,
+export function withEventFormDate<Draft extends EventFormTimes>(
+  draft: Draft,
   date: string,
-): EventFormDraft {
+): Draft {
   const from = eventDayNumber(draft.date);
   const to = eventDayNumber(date);
   const endDate =
@@ -563,10 +569,10 @@ export function withEventFormDate(
  * keeps its length, as the quick form's does; a longer one
  * keeps its end as set.
  */
-export function withEventFormStart(
-  draft: EventFormDraft,
+export function withEventFormStart<Draft extends EventFormTimes>(
+  draft: Draft,
   startTime: string,
-): EventFormDraft {
+): Draft {
   if (draft.endDate !== draft.date) return { ...draft, startTime };
   return {
     ...draft,
@@ -580,10 +586,10 @@ export function withEventFormStart(
  * before the start is the next morning, as a calendar's end picker rolls
  * past midnight; an end after the start brings it back to the same day.
  */
-export function withEventFormEnd(
-  draft: EventFormDraft,
+export function withEventFormEnd<Draft extends EventFormTimes>(
+  draft: Draft,
   endTime: string,
-): EventFormDraft {
+): Draft {
   const nextDay = addEventDays(draft.date, 1);
   const overnight = nextDay !== null && draft.endDate === nextDay;
   if (draft.endDate !== draft.date && !overnight) {

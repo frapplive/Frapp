@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { usePathname } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { launchFromSignIn } from "@/lib/chat/last-channel";
 import {
   useAuthGateDestination,
   useChoosesChapter,
 } from "@/lib/onboarding/use-auth-gate";
 import { peekPendingLink } from "@/lib/links/pending-link";
+import { clearScanReturn, peekScanReturn } from "@/frapp/council/kept-scan";
 import {
   CHOOSE_CHAPTER_PATH,
+  COUNCIL_CHECK_IN_FLOW_PATH,
   DELIBERATE_START_PATHS,
   FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
@@ -55,19 +57,38 @@ export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
   const chooses = useChoosesChapter();
+  const router = useRouter();
+  const scanning = pathname === COUNCIL_CHECK_IN_FLOW_PATH;
+  // Signed in from a council's scan: back to it, whatever else is waiting.
+  const scan =
+    pathname === SIGN_IN_FLOW_PATH &&
+    destination !== "hold" &&
+    destination !== "sign-in"
+      ? peekScanReturn()
+      : null;
+  useEffect(() => {
+    if (scan) router.dismissTo(scan);
+  }, [scan, router]);
+  useEffect(() => {
+    if (scanning) clearScanReturn();
+  }, [scanning]);
   // Signed out on this visit: what follows is them signing in, at the house,
   // and not a member opening the app.
   const [signedOutHere, setSignedOutHere] = useState(false);
   if (destination === "sign-in" && !signedOutHere) setSignedOutHere(true);
 
   const to =
-    destination === "hold" ? null : whereTo(destination, pathname, chooses);
+    destination === "hold" || scanning || scan
+      ? null
+      : whereTo(destination, pathname, chooses);
   const goesIn = signedOutHere && to === HOME_PATH;
   useEffect(() => {
     if (goesIn) launchFromSignIn();
   }, [goesIn]);
 
-  if (destination === "hold") {
+  // Whoever scanned a council's code, before anything else asks something.
+  if (scanning) return <StartLayout />;
+  if (destination === "hold" || scan) {
     return <StartLayout screen={signedOutHere ? "away" : "covered"} />;
   }
   if (to === null) return <StartLayout />;

@@ -18,9 +18,9 @@ name: PR recheck after deploy
 # The gate reads the databases through the snapshot, which
 # `migration-snapshot.yml` publishes after each Deploy production
 # run. Fired by the deploy itself, a re-run would read the snapshot
-# from before it. Only a snapshot run a deploy started (`event ==
-# 'workflow_run'`) fires a sweep; the script decides per run whether a deploy
-# that was failing when it ran has succeeded since.
+# from before it. A dispatched publish (a deploy's, or one by hand) starts this
+# as its last step; a scheduled one doesn't. The script decides per run whether
+# a deploy that was failing when it ran has succeeded since.
 #
 # ── Why its own workflow and not a job in pr-base-sync.yml ──────────────────
 # It needs `actions: write`, which base sync doesn't hold, and none of base
@@ -29,15 +29,15 @@ name: PR recheck after deploy
 # concurrency groups are keyed by event, so a fourth trigger there would share
 # or cancel their groups.
 #
-# This runs the default branch's copy of this file and the script (workflow_run
-# semantics), so a change takes effect only after it merges. No secrets beyond
-# GITHUB_TOKEN, no npm ci: the script is dependency-free.
+# No secrets beyond GITHUB_TOKEN, no npm ci: the script is dependency-free.
 
 on:
-  workflow_run:
-    workflows: ["Migration snapshot"]
-    types: [completed]
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      snapshot_run:
+        description: "The Migration snapshot run whose snapshot the re-runs will read"
+        required: true
+        type: string
 
 permissions:
   actions: write # list runs and re-run failed jobs
@@ -45,23 +45,13 @@ permissions:
   contents: read
 
 # The newest publish supersedes an older one: a sweep reads every open PR afresh
-# and writes nothing a cancelled one would have needed. But concurrency is
-# evaluated before the job `if:`, so a completion the job will skip (a scheduled
-# or dispatched publish, a failed one) must not share the group: it would cancel
-# a running sweep and then do nothing itself, the trap pr-base-sync.yml
-# documents. Those get a group of their own run, which cancels nothing.
+# and writes nothing a cancelled one would have needed.
 concurrency:
-  group: ${{ (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_run') && 'pr-recheck-after-deploy' || format('pr-recheck-after-deploy-skip-{0}', github.run_id) }}
+  group: pr-recheck-after-deploy
   cancel-in-progress: true
 
 jobs:
   recheck:
-    # A deploy-driven publish that succeeded, in this repository. The scheduled
-    # and hand-dispatched publishes are not "after a deploy".
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'workflow_run' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -73,6 +63,5 @@ jobs:
       - name: Re-run gate runs that went red while a deploy was stuck
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SNAPSHOT_RUN_ID: ${{ github.event.workflow_run.id }}
-          SNAPSHOT_RUN_STARTED_AT: ${{ github.event.workflow_run.run_started_at }}
+          SNAPSHOT_RUN_ID: ${{ inputs.snapshot_run }}
         run: node scripts/ci/pr-recheck-after-deploy.mjs

@@ -394,6 +394,8 @@ const SIZE = {
   small: size.iconSmall,
   regular: size.icon,
   large: size.iconLarge,
+  /** Alone over a screen's one answer: You're here. */
+  answer: size.faceLarge,
 } as const;
 
 /** Lucide's line weight, which the GIF mark keeps at its own. */

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { usePathname } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -42,6 +42,11 @@ vi.mock("@/frapp/start/start-layout", async () => {
 const launch = vi.hoisted(() => ({ launchFromSignIn: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => launch);
 
+import {
+  forgetScans,
+  peekScanReturn,
+  returnToScan,
+} from "@/frapp/council/kept-scan";
 import AuthLayout, { unstable_settings } from "@/app/(auth)/_layout";
 import { clearPendingLink, rememberPendingLink } from "@/lib/links/pending-link";
 import { landingThenPath } from "@/frapp/shell/land-in-app";
@@ -123,6 +128,44 @@ describe("(auth) layout", () => {
       expect(visit("/chapters", "tabs").to).toBeNull();
       expect(visit("/join", "tabs").to).toBeNull();
     });
+  });
+
+  describe("a council's scan (#8909)", () => {
+    const SCAN = "/council-check-in?council=e1&t=code";
+
+    afterEach(forgetScans);
+
+    it.each(["hold", "sign-in", "join", "terms", "welcome", "tabs"])(
+      "stands while the gate says %s",
+      (answer) => {
+        expect(visit("/council-check-in", answer)).toEqual({
+          screen: "shown",
+          to: null,
+          opens: false,
+        });
+      },
+    );
+
+    it.each(["join", "terms", "welcome", "tabs"])(
+      "gets back whoever signed in from it, before %s",
+      (answer) => {
+        returnToScan(SCAN);
+        visit("/sign-in", "sign-in", "hold");
+        expect(router.dismissTo).not.toHaveBeenCalled();
+        expect(visit("/sign-in", answer)).toMatchObject({
+          screen: "away",
+          to: null,
+        });
+        expect(router.dismissTo).toHaveBeenCalledExactlyOnceWith(SCAN);
+        expect(launch.launchFromSignIn).not.toHaveBeenCalled();
+        expect(peekScanReturn()).toBe(SCAN);
+
+        visit("/council-check-in", answer);
+        expect(peekScanReturn()).toBeNull();
+        // The scan is in the history under sign-in, which goes with the frame.
+        expect(frame.mounts).toBe(1);
+      },
+    );
   });
 
   describe("what shows meanwhile", () => {

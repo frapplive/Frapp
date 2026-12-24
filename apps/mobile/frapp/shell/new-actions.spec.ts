@@ -18,6 +18,7 @@ describe("newActionPath", () => {
     expect(newActionPath("search")).toBe(SHELL_PATHS.search);
     expect(newActionPath("message")).toBe(SHELL_PATHS.newMessage);
     expect(newActionPath("newEvent")).toBe(SHELL_PATHS.eventNew);
+    expect(newActionPath("newEvent", true)).toBe(SHELL_PATHS.councilEventNew);
     expect(newActionPath("newTask")).toBe(SHELL_PATHS.taskNew);
   });
 
@@ -36,7 +37,9 @@ describe("newActionPath", () => {
   });
 
   it("gives every action New offers an address of its own", () => {
-    const paths = plusSheetActions(NEW_ACTION_ORDER).map(newActionPath);
+    const paths = plusSheetActions(NEW_ACTION_ORDER).map((key) =>
+      newActionPath(key),
+    );
     expect(new Set(paths).size).toBe(paths.length);
     for (const path of paths) expect(path.startsWith("/")).toBe(true);
   });

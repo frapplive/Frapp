@@ -53,6 +53,7 @@ A line marked *(untested)* is built but no test pins it.
 ### What stays, on purpose
 
 - History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions, invoices, and suggestions with their comments. Only points, messages and suggestions are tested.
+- Their rows on a council event's sign-in sheet stay under "Deleted User", so what their chapter sent still adds up. Being picked to go, and the council roles they filled, are deleted ([`council-events.md`](council-events.md#deleting)).
 - Moderation reports stay, both those the person filed and those about them, with the reported words. Otherwise anyone could clear a report by deleting their account. Reports of AI answers are different: those the person made or is quoted in are deleted.
 - Blocks other members placed on the person stay, and only the person's own block list goes. Their messages stay too, so dropping those blocks would show them again to the people who blocked them.
 - A reported message's files are kept, even after the sender deletes the message, until every report on it resolves.

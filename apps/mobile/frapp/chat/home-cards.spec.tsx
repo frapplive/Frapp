@@ -37,6 +37,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNowOrNextState: () => "in",
 }));
 
+import { councilVisitPath } from "../shell/places";
 import { NowOrNext } from "./home-cards";
 
 let renderer: ReactTestRenderer | null = null;
@@ -83,16 +84,35 @@ describe("Now and Up next (#8304)", () => {
   it("shows the next event while nothing is on, and opens its page", () => {
     data.shown = {
       kind: "next",
-      eventId: "e-1",
-      title: "Chapter meeting",
-      meta: "Today, 6:00 PM · Library",
+      rows: [
+        {
+          eventId: "v-1",
+          title: "Prevention workshop",
+          meta: "Today at 5:00 PM · 8 from us",
+          council: {
+            id: "c-1",
+            name: "Interfraternity Council",
+            mark_text: "IFC",
+          },
+        },
+        {
+          eventId: "e-1",
+          title: "Chapter meeting",
+          meta: "Today, 6:00 PM · Library",
+          council: null,
+        },
+      ],
     };
     const opened: string[] = [];
     const tree = draw(<NowOrNext onOpenPath={(path) => opened.push(path)} />);
     expect(words(tree)).toContain(CHANNELS_HOME_WORDS.upNext);
     expect(JSON.stringify(tree.toJSON())).toContain("Today, 6:00 PM · Library");
     press(tree, "Chapter meeting");
-    expect(opened).toEqual([expect.stringContaining("e-1")]);
+    press(tree, "Prevention workshop");
+    expect(opened).toEqual([
+      expect.stringContaining("e-1"),
+      councilVisitPath("v-1"),
+    ]);
   });
 
   it("gives every event that is on a row, till when and then its rest", () => {
@@ -105,6 +125,7 @@ describe("Now and Up next (#8304)", () => {
           until: "Until 8:30 PM",
           rest: "Great Hall",
           narrowRest: "Great Hall",
+          council: null,
         },
         {
           eventId: "e-2",
@@ -112,6 +133,7 @@ describe("Now and Up next (#8304)", () => {
           until: "Until 9:00 PM",
           rest: null,
           narrowRest: null,
+          council: null,
         },
       ],
     };

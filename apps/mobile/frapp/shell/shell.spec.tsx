@@ -729,8 +729,8 @@ describe("the phone's shell", () => {
       await draw(<ChapterPage />);
       expect(labels("button").slice(0, 3)).toEqual([
         "Back to Chat",
+        "Calendar",
         "Chapters",
-        "Directory",
       ]);
       await press("Chapters");
       expect(vi.mocked(router.push).mock.calls).toEqual([

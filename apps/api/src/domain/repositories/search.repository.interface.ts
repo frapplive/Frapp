@@ -10,10 +10,8 @@ export interface SearchMemberHit {
   user_id: string;
   chapter_id: string;
   display_name: string;
+  /** The preferred contact address (`preferredEmail`, #8944). */
   email: string;
-  /** With `role_ids`, what decides which email the chapter sees (#8922). */
-  alumni_email: string | null;
-  role_ids: string[];
 }
 
 /** The columns `canAccessChannel` decides a channel's readability from. */

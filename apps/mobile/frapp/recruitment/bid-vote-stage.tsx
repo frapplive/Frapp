@@ -229,8 +229,8 @@ function StageActions({
           key={action.key}
           label={action.label}
           track={`Bid vote: ${action.key}`}
-          disabled={action.disabled}
-          hint={action.why ?? undefined}
+          disabled={action.disabled && action.why === null}
+          unmet={action.why}
           onPress={() => onAction(action)}
         />
       ))}
