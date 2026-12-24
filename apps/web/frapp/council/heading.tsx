@@ -14,7 +14,7 @@ export function Heading({
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       {eyebrow ? (
-        <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-accent-primary">
+        <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-accent-text">
           {eyebrow}
         </p>
       ) : null}
