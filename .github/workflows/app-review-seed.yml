@@ -15,8 +15,7 @@ name: App Review seed
 # touches no other chapter: the removal refuses if anything outside the demo
 # chapter still points at a demo account.
 #
-# `deployment: false` keeps the environment's secrets and writes no deployment record, which the console's Health page would read
-# as the commit production runs.
+# `deployment: false` keeps the environment's secrets and writes no deployment record, which would read as a release.
 #
 # The login: APP_REVIEW_EMAIL and APP_REVIEW_PASSWORD, set in Infisical `prod`
 # only (docs/internal/environment/ENV_REFERENCE.md § App Review login).

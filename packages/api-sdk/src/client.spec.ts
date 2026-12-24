@@ -18,7 +18,6 @@ import { abortReason } from "./abort";
 import { statusOf } from "./api-error";
 import {
   CLIENT_BUILD_HEADER,
-  CLIENT_HIDDEN_HEADER,
   CLIENT_UPDATE_HEADER,
   CLIENT_VISIT_HEADER,
 } from "@repo/validation";
@@ -234,18 +233,16 @@ describe("createFrappClient client version", () => {
     );
   });
 
-  it("sends the web build, and marks a call from a hidden tab (#7512)", async () => {
+  it("sends the web build", async () => {
     stubFetch();
     const client = createFrappClient({
       baseUrl: "http://api.test",
       clientBuild: "a0c8435",
     });
-    vi.stubGlobal("document", { visibilityState: "hidden" });
 
     await client.GET("/v1/client-policy");
 
     expect(sentRequest().headers.get(CLIENT_BUILD_HEADER)).toBe("a0c8435");
-    expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("1");
   });
 
   it("sends the update, and the visit as it stands when each call is made", async () => {
@@ -272,26 +269,6 @@ describe("createFrappClient client version", () => {
       "quiet",
     ]);
     expect(sent[0].get(CLIENT_UPDATE_HEADER)).toBe("0a1b2c3d");
-  });
-
-  it("marks a visible tab 0, so the cached preflight covers both", async () => {
-    stubFetch();
-    const client = createFrappClient({ baseUrl: "http://api.test" });
-    vi.stubGlobal("document", { visibilityState: "visible" });
-
-    await client.GET("/v1/client-policy");
-
-    expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("0");
-    expect(sentRequest().headers.has(CLIENT_BUILD_HEADER)).toBe(false);
-  });
-
-  it("sends no hidden mark off the browser", async () => {
-    stubFetch();
-    const client = createFrappClient({ baseUrl: "http://api.test" });
-
-    await client.GET("/v1/client-policy");
-
-    expect(sentRequest().headers.has(CLIENT_HIDDEN_HEADER)).toBe(false);
   });
 
   it("sends the device's zone so pushes can name local times", async () => {

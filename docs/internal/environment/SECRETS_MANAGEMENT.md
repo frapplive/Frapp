@@ -67,7 +67,6 @@ As set up on 2026-11-16. If the dashboard differs, the dashboard is right: fix t
 
 To see or edit them: Infisical → Integrations → **Secret Syncs**. To make one again, first add its connection under **App Connections**, then **Add Sync** with the values above.
 
-The developer console has its own Infisical project and its own sync into `frapp-console`: `frapp-internal/console/secrets.mdx`.
 
 **No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose.
 

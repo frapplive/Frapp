@@ -8,7 +8,7 @@ WITH whole AS (
     arrived_on >= DATE_SUB(CURRENT_DATE(), INTERVAL 14 DAY)
     -- From before that, Sundays only. A night counts its own week and the eight before, so the
     -- last to count a week is a Sunday's. If that one was lost, the week stays as the Sunday
-    -- before counted it. The Sundays of 18 weeks hold the 26 weeks the console reads.
+    -- before counted it. The Sundays of 18 weeks hold 26 weeks of answers.
     OR arrived_on IN UNNEST(GENERATE_DATE_ARRAY(
       DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 18 WEEK), WEEK), CURRENT_DATE(), INTERVAL 1 WEEK
     ))

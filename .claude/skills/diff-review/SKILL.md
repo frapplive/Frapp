@@ -48,8 +48,8 @@ node scripts/diff-review-scope.mjs        # --full forces a full review
 It prints one JSON line: `mode`, `review`, `base`, `head`, `branchBase`, `reviewed`, `root`,
 `files`, `changedLines`, `dirty`, `ui`, `sensitive`. `ui` is true when the diff touches a screen (the apps' UI
 or the shared packages that shape one), which brings in the UI and UX angle. `sensitive` is true
-unless the diff is only screens, prose and tests: anything else (the API, `supabase/`, the console's
-server, CI, hooks, scripts, config) brings in the invariants finder. Use its SHAs as given and never re-resolve `origin/main`: a
+unless the diff is only screens, prose and tests: anything else (the API, `supabase/`, CI,
+hooks, scripts, config) brings in the invariants finder. Use its SHAs as given and never re-resolve `origin/main`: a
 background fetch can move it mid-review. State the scope in one line, then:
 
 | `mode` / `review` | Means | Do |
@@ -80,8 +80,7 @@ A review reports three things, in this order, and no style except copy that expl
 3. **One home**: logic that already has one, or is written twice for web and phone.
 
 **Start from the brief.** Before scoping, find the issue the branch closes (`Fixes #N` in its
-commits, or the issue the session checked in on). Read it with the console's `get_issue`, and its
-plan with `get_plan` when the console has one; without the console, read the GitHub issue. List its
+commits) and read it on GitHub. List its
 "Done when" or acceptance lines word for word: they are `acceptance`. Write `howItRan`: the "How it
 ran" text you will put in the pull request (the web walk and what it showed, the emulator run's
 link, or "not run on a phone"). The review runs before the pull request exists, so this is that

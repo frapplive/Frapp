@@ -5,7 +5,6 @@ import {
   CLIENT_APP_HEADER,
   CLIENT_BUILD_HEADER,
   CLIENT_DEVICE_HEADER,
-  CLIENT_HIDDEN_HEADER,
   CLIENT_UPDATE_HEADER,
   CLIENT_VERSION_HEADER,
   CLIENT_VISIT_HEADER,
@@ -49,8 +48,7 @@ export interface FrappClientConfig {
   clientApp?: string;
   /**
    * The web app's build, sent as {@link CLIENT_BUILD_HEADER} on every request
-   * so the API's speed recorder can tell builds of the dashboard apart
-   * (#7512): the first characters of the commit it was built from. The phone
+   * so the API's row of a call can tell builds of the dashboard apart: the first characters of the commit it was built from. The phone
    * and the desktop app name theirs in `clientVersion` instead.
    */
   clientBuild?: string;
@@ -401,14 +399,6 @@ function endingOf(
 // which the API reads them from too. Re-exported for the SDK's consumers.
 export { CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
 
-/** Whether this browser page is hidden right now, or null off the browser. */
-function pageHidden(): boolean | null {
-  const page = (globalThis as { document?: { visibilityState?: unknown } })
-    .document;
-  if (typeof page?.visibilityState !== "string") return null;
-  return page.visibilityState === "hidden";
-}
-
 /** This runtime's IANA zone, or null where `Intl` cannot say. */
 const runtimeTimeZone = (): string | null => {
   try {
@@ -626,16 +616,6 @@ export const createFrappClient = (config: FrappClientConfig) => {
 
       if (config.clientUpdate) {
         request.headers.set(CLIENT_UPDATE_HEADER, config.clientUpdate);
-      }
-
-      // A browser tab says whether it is hidden as it calls, for the speed
-      // recorder's "who is calling" (#7512). Sent on every call, `0` or `1`,
-      // so the browser's cached CORS preflight always covers it (one only
-      // sometimes sent would need a fresh preflight). Nothing off the
-      // browser has a `document`, so the phone never sends it.
-      const hidden = pageHidden();
-      if (hidden !== null) {
-        request.headers.set(CLIENT_HIDDEN_HEADER, hidden ? "1" : "0");
       }
 
       const timeZone = (config.getTimeZone ?? runtimeTimeZone)();

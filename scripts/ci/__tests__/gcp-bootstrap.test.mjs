@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { providerIdsFor } from "../lib/environments.mjs";
+
 /**
  * `scripts/gcp/bootstrap.sh` decides who may deploy to each Google Cloud project
  * (#5228), and it only runs by hand in Cloud Shell, so CI would otherwise only
@@ -126,4 +128,12 @@ test("--infisical-org-id names the sync account with the suffix Infisical requir
   // Infisical lists a project for a sync only once it can see Secret Manager is on there.
   const viewer = r.calls.find((c) => c.includes("roles/serviceusage.serviceUsageViewer")) ?? "";
   assert.match(viewer, /serviceAccount:infisical-df92581a-0fe9@nonprod-123\.iam\.gserviceaccount\.com/);
+});
+
+test("the pool and provider names match the ones a deploy signs in with", () => {
+  const lib = readFileSync(join(repoRoot, "scripts", "gcp", "lib.sh"), "utf8");
+  const pool = lib.match(/^GITHUB_POOL_ID="([^"]+)"$/m)?.[1];
+  const provider = lib.match(/^GITHUB_PROVIDER_ID="([^"]+)"$/m)?.[1];
+  assert.ok(pool && provider);
+  assert.ok(providerIdsFor("staging").cloudRunProvider.endsWith(`/workloadIdentityPools/${pool}/providers/${provider}`));
 });
