@@ -11,6 +11,7 @@ import {
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
+import { mayWriteAs } from "@repo/chat-core/message-menu";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
@@ -87,7 +88,6 @@ import { useRowPeople } from "./row-people";
  */
 const threadDrafts = new Map<string, string>();
 
-/** A thread's first read is of its newest replies: none come after them. */
 /** Within this of the foot, a new reply keeps the list at its end. */
 const AT_END_WITHIN = 80;
 
@@ -318,14 +318,12 @@ function Thread({
     readonly string[] | undefined;
   const { nameFor, isMember, markDeparted } = useRosterLookups();
   const isAuditLog = channel.is_audit_log === true;
-  // Web's rule: the first message edits as a post in the channel, which a
-  // read-only channel's thread can still take replies under.
   const channelCanPost = isAuditLog
     ? false
     : !hold && (channel.can_post ?? !channel.is_read_only);
   const canPostFor = useCallback(
     (message: ChatMessage) =>
-      message.id === rootId ? channelCanPost : canReply,
+      mayWriteAs(message.id, rootId, { canPost: channelCanPost, canReply }),
     [rootId, channelCanPost, canReply],
   );
   const messageActions = useMessageActions({

@@ -816,6 +816,42 @@ describe("the thread pane", () => {
     expect(closeCard).toHaveBeenCalledWith("r1", "root", "signup");
   });
 
+  it("reads the first message again once it is deleted, where the channel doesn't hold it", async () => {
+    const own = { ...ROOT, sender_id: "u1" };
+    const remove = vi.fn(async () => undefined);
+    const deleteFirst = async () => {
+      const first = screen
+        .getAllByRole("listitem")
+        .find((item) => item.dataset.messageId === "root")!;
+      await userEvent.click(messageMenuButton(first));
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: CONTROL_WORDS.more }),
+      );
+      await userEvent.keyboard("{ArrowRight}");
+      await userEvent.click(
+        await screen.findByRole("menuitem", {
+          name: MESSAGE_MENU_WORDS.delete,
+        }),
+      );
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: /delete/i,
+        }),
+      );
+    };
+    const { refreshRoot } = thread.current;
+    pane({ heldRoot: own, tools: tools({ remove }) });
+    await deleteFirst();
+    expect(remove).toHaveBeenCalledWith("root", null);
+    expect(refreshRoot).not.toHaveBeenCalled();
+    cleanup();
+
+    thread.current.root = own;
+    pane({ tools: tools({ remove }) });
+    await deleteFirst();
+    await waitFor(() => expect(refreshRoot).toHaveBeenCalledTimes(1));
+  });
+
   it("edits the first message as a channel message, not a reply", async () => {
     const edit = vi.fn(async () => undefined);
     pane({

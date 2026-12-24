@@ -5,6 +5,7 @@ import { CLOSE_FIND_TIME_CONFIRM_TITLE } from "./find-times";
 import { CLOSE_FORM_LABEL } from "./forms";
 import {
   closableCardKind,
+  mayWriteAs,
   MESSAGE_MENU_ROW_LABELS,
   messageMenuInputFor,
   messageMenuRows,
@@ -238,6 +239,23 @@ describe("today's rows the new look keeps (#7590)", () => {
     expect(MESSAGE_MENU_ROW_LABELS.flag).toBe(MESSAGE_MENU_WORDS.flag);
     expect(MESSAGE_MENU_ROW_LABELS.block).toBe("Block this member");
     expect(MESSAGE_MENU_ROW_LABELS.timeOut).toBe("Time out");
+  });
+});
+
+describe("mayWriteAs", () => {
+  const post = { canPost: true, canReply: false };
+  const answer = { canPost: false, canReply: true };
+
+  it("reads a thread's reply as a reply, and its first message as a post", () => {
+    expect(mayWriteAs("r1", "root", answer)).toBe(true);
+    expect(mayWriteAs("r1", "root", post)).toBe(false);
+    expect(mayWriteAs("root", "root", post)).toBe(true);
+    expect(mayWriteAs("root", "root", answer)).toBe(false);
+  });
+
+  it("reads every message outside a thread as a post", () => {
+    expect(mayWriteAs("m1", null, post)).toBe(true);
+    expect(mayWriteAs("m1", null, answer)).toBe(false);
   });
 });
 

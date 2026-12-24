@@ -11,6 +11,7 @@ import type {
 } from "@repo/chat-core/message-actions";
 import {
   closableCardKind,
+  mayWriteAs,
   messageMenuInputFor,
 } from "@repo/chat-core/message-menu";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -136,8 +137,7 @@ export function useMessageMenu({
         {
           isMember,
           canReply: !inThread && canReply,
-          // A reply edits as a reply, anything else as a channel post.
-          canPost: inList ? canPost : canReply,
+          canPost: mayWriteAs(message.id, threadRootId, { canPost, canReply }),
           canManageChannel: canManage,
           inAuditLog: isAuditLog,
           blockState,

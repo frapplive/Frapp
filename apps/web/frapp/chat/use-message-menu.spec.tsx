@@ -76,31 +76,39 @@ const calls = {
 };
 type Input = Parameters<typeof useMessageMenu>[0];
 function open(on: ChatMessage, over: Partial<Input> = {}) {
-  const { result } = renderHook(() =>
-    useMessageMenu({
-      channelId: "c1",
-      threadRootId: "root",
-      viewerId: "u1",
-      blockState: {
-        status: "ready",
-        ids: new Set(),
-        unblocked: new Set(),
-        cleared: new Set(),
-      },
-      isMember: () => true,
-      canPost: true,
-      canReply: true,
-      canManage: true,
-      isAuditLog: false,
-      takesAnswers: true,
-      list: null,
-      extrasFor: () => ({ canMention: true, on: { mention: vi.fn() } }),
-      ...calls,
-      ...over,
-    }),
+  // Held across renders, as the app holds them, so a changed one shows.
+  const input: Input = {
+    channelId: "c1",
+    threadRootId: "root",
+    viewerId: "u1",
+    blockState: {
+      status: "ready",
+      ids: new Set(),
+      unblocked: new Set(),
+      cleared: new Set(),
+    },
+    isMember: () => true,
+    canPost: true,
+    canReply: true,
+    canManage: true,
+    isAuditLog: false,
+    takesAnswers: true,
+    list: null,
+    extrasFor: () => ({ canMention: true, on: { mention: vi.fn() } }),
+    ...calls,
+    ...over,
+  };
+  const { result, rerender } = renderHook(
+    (later: Partial<Input>) => useMessageMenu({ ...input, ...later }),
+    { initialProps: {} },
   );
   const entries = result.current.menuOf(on, PHOTOS, "p1");
-  return { menu: seen.menu as MessageMenuInput, entries, result };
+  return {
+    menu: seen.menu as MessageMenuInput,
+    entries,
+    result,
+    again: rerender,
+  };
 }
 
 beforeEach(() => {
@@ -200,6 +208,50 @@ describe("a message's menu in a thread", () => {
     expect(calls.remove).toHaveBeenCalledWith(REPLY);
     expect(calls.closePoll).toHaveBeenCalledWith(REPLY);
     expect(calls.closeCard).toHaveBeenCalledWith(REPLY, "signup");
+  });
+
+  it("offers Reply in thread only where the conversation has threads", () => {
+    const list = {
+      threads: true,
+      startReply: vi.fn(),
+      openThread: vi.fn(),
+      markUnread: vi.fn(),
+      meeting: null,
+      addToAgenda: vi.fn(),
+    };
+    const offered = (threads: boolean) =>
+      open(FIRST, { threadRootId: null, list: { ...list, threads } }).menu
+        .canThread;
+    expect(offered(true)).toBe(true);
+    expect(offered(false)).toBe(false);
+  });
+
+  it("pins and closes nothing in the audit log", () => {
+    const { menu } = open(FIRST, { isAuditLog: true });
+    expect(menu.canPin).toBe(false);
+    expect(menu.canClosePoll).toBe(false);
+    expect(menu.closeCard).toBeNull();
+  });
+
+  it("follows the conversation's list as it changes", () => {
+    const listWith = (openThread: () => void) => ({
+      threads: true,
+      startReply: vi.fn(),
+      openThread,
+      markUnread: vi.fn(),
+      meeting: null,
+      addToAgenda: vi.fn(),
+    });
+    const [before, after] = [vi.fn(), vi.fn()];
+    const { result, again } = open(FIRST, {
+      threadRootId: null,
+      list: listWith(before),
+    });
+    again({ list: listWith(after) });
+    result.current.menuOf(FIRST);
+    seen.menu?.on.thread();
+    expect(before).not.toHaveBeenCalled();
+    expect(after).toHaveBeenCalledWith(FIRST);
   });
 
   it("closes nothing where answers aren't taken", () => {
