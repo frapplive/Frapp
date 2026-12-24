@@ -24,7 +24,6 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
-import { RowValue } from "./notifications-page";
 import { ConfirmDelete } from "./roles-parts";
 
 const MARK = (
@@ -126,44 +125,41 @@ export function ContactEmails() {
                 size="compact"
                 lead={MARK}
                 title={row.title}
+                // Under it, not beside: an address needs the row's width.
+                meta={row.preferred ? WORDS.contactEmailPreferred : undefined}
                 trailing={
-                  <>
-                    {row.preferred ? (
-                      <RowValue>{WORDS.contactEmailPreferred}</RowValue>
-                    ) : null}
-                    {row.canPrefer || row.canRemove ? (
-                      <MoreMenu
-                        size="small"
-                        label={WORDS.more(row.title)}
-                        entries={[
-                          ...(row.canPrefer
-                            ? [
-                                {
-                                  label: WORDS.contactEmailPrefer,
-                                  icon: <S.check aria-hidden="true" />,
-                                  disabled: busy,
-                                  onSelect: () => preferIt(row.email),
+                  row.canPrefer || row.canRemove ? (
+                    <MoreMenu
+                      size="small"
+                      label={WORDS.more(row.title)}
+                      entries={[
+                        ...(row.canPrefer
+                          ? [
+                              {
+                                label: WORDS.contactEmailPrefer,
+                                icon: <S.check aria-hidden="true" />,
+                                disabled: busy,
+                                onSelect: () => preferIt(row.email),
+                              },
+                            ]
+                          : []),
+                        ...(row.canRemove
+                          ? [
+                              {
+                                label: WORDS.contactEmailRemove,
+                                icon: <S.delete aria-hidden="true" />,
+                                danger: true,
+                                disabled: busy,
+                                onSelect: () => {
+                                  setLeaving(row.email);
+                                  setAsking(true);
                                 },
-                              ]
-                            : []),
-                          ...(row.canRemove
-                            ? [
-                                {
-                                  label: WORDS.contactEmailRemove,
-                                  icon: <S.delete aria-hidden="true" />,
-                                  danger: true,
-                                  disabled: busy,
-                                  onSelect: () => {
-                                    setLeaving(row.email);
-                                    setAsking(true);
-                                  },
-                                },
-                              ]
-                            : []),
-                        ]}
-                      />
-                    ) : null}
-                  </>
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  ) : undefined
                 }
               />
             ))

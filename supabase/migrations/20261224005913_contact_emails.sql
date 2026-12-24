@@ -8,8 +8,9 @@
 --    Constant defaults, so no row is rewritten.
 --
 -- 2. An alumnus's `alumni_email` moves over as their preferred one, which is
---    how their chapter sees it today. Anyone else's stays behind: they gave it
---    to be shown after graduation, and nobody has seen it.
+--    how their chapter sees it today, and leaves the old column, so that
+--    removing it later removes it everywhere. Anyone else's stays behind: they
+--    gave it to be shown after graduation, and nobody has seen it.
 --
 -- 3. `alumni_email_codes` is renamed to `contact_email_codes`, and its two
 --    functions are made again under the new name. A match now adds the
@@ -20,8 +21,9 @@
 --
 -- Promotion: migration before the API, which needs it. An API from #8938
 -- still running keeps reading `alumni_email`, so the column stays until no
--- deployed API names it (#8949); that API can't send or check a
--- code in between, and says so. An older API names none of this.
+-- deployed API names it (#8949). In between, that API shows an alumnus's
+-- sign-in email and can't send or check a code, and says so. An older API
+-- names none of this.
 -- Check: select count(*) from public.users where cardinality(contact_emails) > 0;
 --   is the number of alumni who had an `alumni_email`.
 -- Rollback: a later forward migration that renames the table back, makes the
@@ -44,7 +46,8 @@ comment on column public.users.contact_email is
 
 update public.users u
    set contact_emails = array[u.alumni_email],
-       contact_email = u.alumni_email
+       contact_email = u.alumni_email,
+       alumni_email = null
  where u.alumni_email is not null
    and u.deleted_at is null
    and cardinality(u.contact_emails) = 0
@@ -122,8 +125,11 @@ begin
   delete from public.contact_email_codes
    where created_at < now() - interval '1 day';
 
+  -- A code that was used starts no wait, so several can be added in a row.
   select max(created_at) into v_last
-    from public.contact_email_codes where user_id = p_user_id;
+    from public.contact_email_codes
+   where user_id = p_user_id
+     and (closed_at is null or outcome = 'exhausted');
   if v_last > now() - make_interval(secs => p_cooldown_seconds) then
     return jsonb_build_object(
       'ok', false, 'reason', 'cooldown',

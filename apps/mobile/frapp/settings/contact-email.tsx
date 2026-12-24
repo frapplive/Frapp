@@ -82,8 +82,7 @@ export function ContactEmailsGroup() {
           saved.status === "ready" ? (
             <LinkButton
               label={WORDS.contactEmailAdd}
-              disabled={saved.full !== null}
-              hint={saved.full ?? undefined}
+              unmet={saved.full}
               onPress={() => {
                 form.reset();
                 setOpen(true);

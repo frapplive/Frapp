@@ -25,7 +25,11 @@ import { ownEmailsOf } from "./own-profile";
 import { ACCOUNT_PAGE_WORDS as WORDS } from "./settings-user-pages";
 import { useSendAgainCountdown } from "./sign-in";
 import { useFrappClient } from "./use-frapp-client";
-import { useCurrentUser } from "./use-user";
+import {
+  currentUserIdOf,
+  invalidateProfileReads,
+  useCurrentUser,
+} from "./use-user";
 
 /**
  * The emails a member shares with their chapters (#8944), Settings › Account
@@ -51,22 +55,21 @@ export interface ContactEmailRow {
 export function contactEmailRows(user: EmailsOfUser): ContactEmailRow[] {
   const preferred = preferredEmail(user);
   const added = user.contact_emails ?? [];
-  const row = (email: string, canRemove: boolean): ContactEmailRow => {
+  const row = (email: string): ContactEmailRow => {
     const reach = emailReach(email);
     return {
       email,
       title: reach === "hidden" ? HIDDEN_BY_APPLE : email,
       preferred: email === preferred,
       canPrefer: email !== preferred && reach === "ok",
-      canRemove,
+      canRemove: email !== user.email,
     };
   };
   return [
     // The stand-in of a sign-in that gave no address is no email.
-    ...(emailReach(user.email) === "none" || added.includes(user.email)
-      ? []
-      : [row(user.email, false)]),
-    ...added.map((email) => row(email, true)),
+    ...(emailReach(user.email) === "none" ? [] : [row(user.email)]),
+    // One they added can become what they sign in with later.
+    ...added.filter((email) => email !== user.email).map(row),
   ];
 }
 
@@ -93,16 +96,27 @@ export function useContactEmails() {
 /** What each change answers with: the emails you added, and the choice. */
 type Saved = { contact_email: string | null; contact_emails: string[] };
 
-/** Your row, and the lists that show your address to your chapter. */
-function saved(queryClient: QueryClient, answer: Saved) {
+/** Whose change it is, read as it is sent. */
+const asker = (queryClient: QueryClient) => ({
+  userId: currentUserIdOf(queryClient.getQueryData(["user", "me"])),
+});
+
+/**
+ * Your row, and every list that shows your address. Only over the same
+ * account's row, as `useUpdateUser` does: an answer can land after a sign-out.
+ */
+function saved(
+  queryClient: QueryClient,
+  answer: Saved,
+  { userId }: ReturnType<typeof asker>,
+) {
   const { contact_email, contact_emails } = answer;
   queryClient.setQueryData(["user", "me"], (old: unknown) =>
-    old && typeof old === "object"
+    old && userId !== null && currentUserIdOf(old) === userId
       ? { ...old, contact_email, contact_emails }
       : old,
   );
-  void queryClient.invalidateQueries({ queryKey: ["user", "me"], exact: true });
-  void queryClient.invalidateQueries({ queryKey: ["members"] });
+  void invalidateProfileReads(queryClient);
 }
 
 const recordAs = (action: "send" | "confirm" | "prefer" | "remove") => ({
@@ -124,9 +138,10 @@ export function usePreferContactEmail() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (answer) => {
+    onMutate: () => asker(queryClient),
+    onSuccess: (answer, _email, from) => {
       record.onSuccess();
-      saved(queryClient, answer);
+      saved(queryClient, answer, from);
     },
     onError: record.onError,
   });
@@ -146,9 +161,10 @@ export function useRemoveContactEmail() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (answer) => {
+    onMutate: () => asker(queryClient),
+    onSuccess: (answer, _email, from) => {
       record.onSuccess();
-      saved(queryClient, answer);
+      saved(queryClient, answer, from);
     },
     onError: record.onError,
   });
@@ -197,9 +213,12 @@ export function useContactEmailForm({
       if (refused) throw refused;
       return data;
     },
-    onSuccess: (answer) => {
+    onMutate: () => asker(queryClient),
+    onSuccess: (answer, _code, from) => {
       confirmed.onSuccess();
-      saved(queryClient, answer);
+      saved(queryClient, answer, from);
+      // Nothing is waiting in an inbox, so the next address can be added now.
+      wait.restart(0);
     },
     onError: confirmed.onError,
   });

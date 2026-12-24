@@ -29,7 +29,7 @@ function draw() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return renderHook(
+  const view = renderHook(
     () => ({
       saved: useContactEmails(),
       form: useContactEmailForm({ onSaved, sayFailed }),
@@ -42,6 +42,7 @@ function draw() {
       ),
     },
   );
+  return { ...view, client };
 }
 
 const SIGN_IN = "ana@school.edu";
@@ -169,6 +170,38 @@ describe("your contact emails (#8944)", () => {
     expect(api.POST).toHaveBeenCalledOnce();
   });
 
+  it("lets the next address go straight after one is added", async () => {
+    const { result } = await toCode();
+    api.POST.mockResolvedValueOnce({ data: me(["ana@example.com"]) });
+    await act(async () => result.current.form.check("123456"));
+    act(() => result.current.form.reset());
+    act(() => result.current.form.setEmail("ben@example.com"));
+    expect(result.current.form.wait).toBe(0);
+    expect(result.current.form.main.unmet).toBeNull();
+  });
+
+  it("reads the chapter's lists again, which show the address", async () => {
+    const { result, client } = draw();
+    await waitFor(() => expect(result.current.saved.status).toBe("ready"));
+    client.setQueryData(["members", "c1"], []);
+    api.PUT.mockResolvedValue({ data: me() });
+    await act(async () => result.current.prefer.mutateAsync(SIGN_IN));
+    expect(client.getQueryState(["members", "c1"])?.isInvalidated).toBe(true);
+  });
+
+  it("never puts one account's emails on another's row", async () => {
+    const { result, client } = draw();
+    await waitFor(() => expect(result.current.saved.status).toBe("ready"));
+    const next = { ...me(), id: "u2", email: "ben@school.edu" };
+    api.GET.mockResolvedValue({ data: next });
+    api.PUT.mockImplementation(async () => {
+      client.setQueryData(["user", "me"], next);
+      return { data: me(["ana@example.com"], "ana@example.com") };
+    });
+    await act(async () => result.current.prefer.mutateAsync("ana@example.com"));
+    expect(client.getQueryData(["user", "me"])).toEqual(next);
+  });
+
   it("prefers one, then removes it, and the sign-in email is preferred again", async () => {
     api.GET.mockResolvedValue({ data: me(["ana@example.com"]) });
     const { result } = draw();
@@ -233,6 +266,16 @@ describe("contactEmailRows", () => {
     });
     expect(shown(rows)).toEqual(["Hidden by Apple", "ana@example.com *"]);
     expect(rows[0]).toMatchObject({ canPrefer: false, canRemove: false });
+  });
+
+  it("shows an added email that is now the sign-in one once, to stay", () => {
+    const rows = contactEmailRows({
+      email: SIGN_IN,
+      contact_emails: ["ana@example.com", SIGN_IN],
+      contact_email: SIGN_IN,
+    });
+    expect(shown(rows)).toEqual([`${SIGN_IN} *`, "ana@example.com"]);
+    expect(rows[0]).toMatchObject({ canRemove: false });
   });
 
   it("leaves out the stand-in of an account with no address", () => {

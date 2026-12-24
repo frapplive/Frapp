@@ -9,7 +9,9 @@
  */
 import {
   type BirthdayVisibility,
+  emailReach,
   type EmailsOfUser,
+  HIDDEN_BY_APPLE,
   isDisplayNameLocked,
   otherEmails,
   parseBirthdayVisibility,
@@ -316,9 +318,15 @@ export function ownFacts(input: {
     label: OWN_PROFILE_WORDS.phone,
     value: text(input.phoneShown),
   });
+  // As their card shows it: Apple's relay by name, a stand-in as no email.
   const email = text(profile.email);
-  if (email) {
-    facts.push({ key: "email", label: OWN_PROFILE_WORDS.email, value: email });
+  const reach = emailReach(email);
+  if (email && reach !== "none") {
+    facts.push({
+      key: "email",
+      label: OWN_PROFILE_WORDS.email,
+      value: reach === "hidden" ? HIDDEN_BY_APPLE : email,
+    });
   }
   for (const other of profile.otherEmails ?? []) {
     facts.push({
