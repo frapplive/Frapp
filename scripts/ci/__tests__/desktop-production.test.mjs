@@ -200,6 +200,14 @@ test("a kept build that beta is already past fails for that OS", async () => {
   });
   assert.equal(await ship(options), 1);
   assert.match(logs.join("\n"), /older than what beta offers/);
+
+  // A wrapper that came back is being signed again: late, not failed.
+  logs.length = 0;
+  const outputs = [];
+  const signing = { ...options, underWay: async () => "https://github.com/o/r/actions/runs/1", output: (line) => outputs.push(line) };
+  assert.equal(await ship(signing), 0);
+  assert.ok(outputs.length > 0 && outputs.every((line) => line === "late=true"), outputs.join());
+  assert.match(logs.join("\n"), /::warning::.*older than what beta offers.*still coming/);
 });
 
 test("one OS throwing still ships the others", async () => {

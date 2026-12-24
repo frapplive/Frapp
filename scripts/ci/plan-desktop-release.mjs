@@ -33,7 +33,7 @@
 // Env:
 //   MODE                  auto (after CI passed on main) or release (by hand)
 //   PLATFORMS             release only: all, mac, windows or linux
-//   SHA                   the commit; by hand it must be on `main`
+//   SHA                   the commit; it must be on `main`
 //   TREE                  a checkout of it; read, never run
 //   GITHUB_TOKEN          reads the artifact list, the commit count and `main` (`actions: read`, `contents: read`)
 //   GITHUB_REPOSITORY, GITHUB_REPOSITORY_ID, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY
@@ -72,14 +72,20 @@ export async function commitCount({ sha, repository, token, fetchImpl = fetch, s
 }
 
 /**
- * Throws unless `sha` is on `main`: a run by hand signs whatever it checks
- * out, and a commit id can name a fork's commit too.
+ * Throws unless `sha` is on `main`: the run signs whatever it checks out. A
+ * commit id can name a fork's commit, and a CI run of a tag named `main` says
+ * its branch is `main`. `main` is read as a branch for the same reason: the
+ * bare name in a comparison would mean the tag.
  */
 export async function assertOnMain({ sha, repository, token, fetchImpl = fetch, sleep }) {
-  const url = `${GITHUB_API}/repos/${repository}/compare/${sha}...main`;
-  const res = await fetchWithRetry(url, { headers: githubHeaders({ token }) }, { fetchImpl, sleep });
-  if (!res.ok) throw new Error(`GitHub answered ${res.status} comparing ${sha} with main`);
-  const { status } = await res.json();
+  const get = async (path, what) => {
+    const res = await fetchWithRetry(`${GITHUB_API}/repos/${repository}/${path}`, { headers: githubHeaders({ token }) }, { fetchImpl, sleep });
+    if (!res.ok) throw new Error(`GitHub answered ${res.status} ${what}`);
+    return res.json();
+  };
+  const tip = (await get("git/ref/heads/main", "reading the main branch")).object?.sha;
+  if (!SHA.test(tip ?? "")) throw new Error("GitHub gave no commit for the main branch.");
+  const { status } = await get(`compare/${sha}...${tip}`, `comparing ${sha} with main`);
   if (status !== "ahead" && status !== "identical") throw new Error(`${sha} is not a commit of main (${status}).`);
 }
 
@@ -145,7 +151,7 @@ export async function main({
   let result;
   try {
     const tree = env.TREE ?? ".";
-    if (mode === "release") await assertOnMain({ sha, repository, token, fetchImpl, sleep });
+    await assertOnMain({ sha, repository, token, fetchImpl, sleep });
     const fingerprint = fingerprintTree({ root: tree });
     const packageVersion = JSON.parse(readFile(path.join(tree, "apps/desktop/package.json"), "utf8")).version;
     const version = versionFor(packageVersion, await commitCount({ sha, repository, token, fetchImpl, sleep }));

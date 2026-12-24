@@ -163,9 +163,17 @@ export async function ship({
       await fetchArtifact({ artifact, repo, dir, token });
       const result = await publish({ bucket, dir, platforms: os, channels: ["beta"], gcloud, log });
       if (result.skipped.length > 0) {
+        // The wrapper came back after another one: plan-desktop-release.mjs has it signed again, higher.
+        const old = `The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}.`;
+        const signing = await underWay({ repo, token, fetchImpl });
+        if (signing) {
+          log(`::warning::${old} A newer one is still coming: ${signing} hasn't finished. The next Deploy production publishes what it signs.`);
+          output("late=true");
+          continue;
+        }
         failed = true;
         log(
-          `::error::The kept build of wrapper ${wrapper} for ${os} is ${result.version}, older than what beta offers, so ${os} stays on ${version}. ` +
+          `::error::${old} Nothing running will sign a newer one. ` +
             `Release ${sha} by hand (frapp-internal/releases/desktop-by-hand.mdx).`,
         );
         continue;

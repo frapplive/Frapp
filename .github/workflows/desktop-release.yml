@@ -75,12 +75,16 @@ on:
         type: string
         default: ""
 
-# One run at a time: two runs moving the same feeds would race. GitHub keeps
-# one waiting run per group, so a newer merge's run replaces one still waiting;
-# the newest commit still gets its run. A merge whose CI didn't pass runs no
-# job, and gets a group of its own so that it can't replace a waiting run.
+# Runs by hand go one at a time, because two moving the same feeds would race,
+# and so do the automatic ones, which publish nothing. Each kind has its own
+# group: GitHub keeps one waiting run per group and a newer one cancels it, so
+# in a shared group the next merge would drop a release being pulled back, and
+# a run waiting for the owner's click would stop the signing. A newer merge
+# replacing a waiting one is fine: the newest commit still gets its run. A
+# merge whose CI didn't pass runs no job, and gets a group of its own so that
+# it can't replace a waiting run.
 concurrency:
-  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) && 'desktop-release' || format('desktop-release-skip-{0}', github.run_id) }}
+  group: ${{ github.event_name == 'workflow_dispatch' && 'desktop-release-by-hand' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') && 'desktop-release' || format('desktop-release-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -148,7 +152,7 @@ jobs:
           path: planned
           persist-credentials: false
 
-      # A run by hand must name a commit of main; the plan checks.
+      # The commit must be on main, whoever named it; the plan checks.
       - name: Plan
         id: plan
         env:
