@@ -20,3 +20,14 @@ export function chapterCardMarkText(chapter: {
     : chapter.branding;
   return chapterTextMark(branding)?.text ?? null;
 }
+
+/** The same mark for a chapter that is only in the directory. */
+export function directoryCardMarkText(row: {
+  org_name: string;
+  org_letters: string;
+}): string | null {
+  return chapterCardMarkText({
+    name: row.org_name,
+    branding: { greek_letters: row.org_letters },
+  });
+}
