@@ -11,6 +11,7 @@ import {
   type InterestFormVerified,
   type PublicInterestForm,
 } from "@repo/hooks";
+import { canTryAgain } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import type { FormQuestion } from "@repo/chat-core/forms";
 import { formatWeekdayDay } from "@repo/formatting";
@@ -358,6 +359,9 @@ function VerifyStep({
         onSuccess: onVerified,
         onError: (caught) => {
           again.current = () => check(typed);
+          // A wrong code leaves the boxes empty for the right one; one that
+          // couldn't be checked stays, so Try again sends the same digits.
+          if (!canTryAgain(caught)) setCode("");
           say(
             caught,
             interestFormErrorCopy(caught, COPY.verifyFailed),

@@ -130,6 +130,15 @@ export function describePasswordSignInError(error: unknown): string {
   return describeEmailSendError(error);
 }
 
+/**
+ * The address or the password is what was refused, so it is said beside them.
+ * Any other refusal (too many tries, codes switched off) is a toast's.
+ */
+export function refusedWhatWasTyped(error: unknown): boolean {
+  const code = authCodeOf(error);
+  return code === "invalid_credentials" || code === "email_address_invalid";
+}
+
 /** Email codes are switched off for the project: retrying can't help. */
 export const EMAIL_CODES_OFF_COPY = "Email codes are switched off right now.";
 

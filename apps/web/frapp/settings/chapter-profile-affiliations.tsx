@@ -193,6 +193,7 @@ export function SchoolAndCouncil() {
                 key={row.council.id}
                 row={row}
                 manages={manages}
+                answers={page.answers}
                 busy={page.councilBusy(row)}
                 isOffline={isOffline}
                 onAsk={() => page.askToJoin(row.council.id)}
@@ -243,6 +244,7 @@ export function SchoolAndCouncil() {
 function CouncilRow({
   row,
   manages,
+  answers,
   busy,
   isOffline,
   onAsk,
@@ -250,7 +252,10 @@ function CouncilRow({
   onLeave,
 }: {
   row: ChapterCouncilRow;
+  /** The school, and asking to join a council. */
   manages: boolean;
+  /** Answering, canceling and leaving one. */
+  answers: boolean;
   busy: boolean;
   isOffline: boolean;
   onAsk: () => void;
@@ -273,7 +278,7 @@ function CouncilRow({
         {COPY.askToJoin}
       </Button>
     );
-  } else if (manages && step === "cancel") {
+  } else if (answers && step === "cancel") {
     trailing = (
       <Button
         size="small"
@@ -285,7 +290,7 @@ function CouncilRow({
         {COPY.cancelRequest}
       </Button>
     );
-  } else if (manages && step === "answer") {
+  } else if (answers && step === "answer") {
     trailing = (
       <span className="fr:flex fr:items-center fr:gap-1">
         <Button
@@ -309,7 +314,7 @@ function CouncilRow({
         </Button>
       </span>
     );
-  } else if (manages && step === "leave") {
+  } else if (answers && step === "leave") {
     trailing = (
       <IconButton
         size="small"

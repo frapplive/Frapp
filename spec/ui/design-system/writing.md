@@ -90,7 +90,7 @@ What a string can't show about itself:
 - The refusal of a wrong email or password (`WRONG_CREDENTIALS_COPY` in `packages/hooks/src/auth-error-copy.ts`) reads the same whether or not the address has an account, so a stranger can't find out who has one.
 - Don't promise that something will send or sync later unless a queue holds it.
   A chat message has one; an ordinary save doesn't.
-- The words a member agrees to or deletes an account under (`LEGAL_ACCEPTANCE_LABEL`, `JOIN_WORDS.terms`, `DELETE_ACCOUNT_WORDS`) repeat the Terms and the Privacy Policy.
+- The words a member agrees to or deletes an account under (`LEGAL_ACCEPTANCE_LABEL`, `START_WORDS.terms`, `DELETE_ACCOUNT_WORDS`) repeat the Terms and the Privacy Policy.
   Change one only with Paul's yes, and with the page it repeats ([`legal.md`](../../behavior/legal.md)).
 
 ### Get the app (dashboard, phones)

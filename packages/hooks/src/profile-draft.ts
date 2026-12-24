@@ -189,7 +189,7 @@ export function profilePatch(
       message: tooLongRefusal("your name", DISPLAY_NAME_MAX_LENGTH),
     };
   }
-  // The real-name rule Your room holds (#8209), which the API also checks.
+  // The real-name rule the name step holds (#8209), which the API also checks.
   if (nameChanged && realNamePartProblem(first) === "not-a-name") {
     return { ok: false, field: "firstName", message: REAL_NAME_COPY.notAName };
   }

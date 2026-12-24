@@ -56,6 +56,7 @@ export function CodeBoxes({
   checking = false,
   wrong = 0,
   invalid = false,
+  error = null,
   autoFocus = false,
   onComplete,
 }: {
@@ -69,6 +70,8 @@ export function CodeBoxes({
   /** How many codes were wrong. Each one more shakes the boxes. */
   wrong?: number;
   invalid?: boolean;
+  /** Why it is `invalid`, for a screen reader that lands here. */
+  error?: string | null;
   autoFocus?: boolean;
   /** Called with the code once the last box is filled. */
   onComplete?: (code: string) => void;
@@ -122,7 +125,7 @@ export function CodeBoxes({
       </Animated.View>
       <TextInput
         ref={field}
-        accessibilityLabel={label}
+        accessibilityLabel={error ? `${label}, ${error}` : label}
         accessibilityState={{ busy: checking }}
         value={value}
         autoFocus={autoFocus}

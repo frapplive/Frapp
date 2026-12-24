@@ -30,8 +30,18 @@ function foundedYearOf(foundedAt: unknown): number | null {
   return year !== null && year >= FOUNDED_YEAR_MIN ? year : null;
 }
 
+/**
+ * The most characters of either name the card sends. Settings puts no cap on
+ * them, and anyone with a link reads the card without signing in. Longer than
+ * any real chapter's or school's.
+ */
+export const PLAQUE_TEXT_MAX_LENGTH = 60;
+
+/** Cut by code point, so a cut never leaves half a character. */
 function text(value: unknown): string | null {
-  return asString(typeof value === 'string' ? value.trim() : null);
+  if (typeof value !== 'string') return null;
+  const cut = Array.from(value.trim()).slice(0, PLAQUE_TEXT_MAX_LENGTH);
+  return asString(cut.join('').trimEnd());
 }
 
 /** Read key by key, so one malformed value never blanks the others. */

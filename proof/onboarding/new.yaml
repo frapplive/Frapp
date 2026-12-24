@@ -38,7 +38,7 @@ appId: live.frapp.mobile
 - takeScreenshot: 05-code
 - inputText: "111111"
 - extendedWaitUntil:
-    visible: "Wrong code.*"
+    visible: "Wrong or expired code.*"
     timeout: 30000
 - takeScreenshot: 06-code-wrong
 - inputText: "222222"

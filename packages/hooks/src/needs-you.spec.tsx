@@ -77,6 +77,7 @@ const list = (
       council_invites: [],
       reminders: [],
       bid_vote: null,
+      billing: null,
       ...read,
     },
     now,
@@ -237,6 +238,44 @@ describe("needsYouList (#8301)", () => {
     expect(rows).toHaveLength(2);
   });
 
+  it("says what the chapter's plan needs, and by when (#8877)", () => {
+    const row = (kind: NonNullable<NeedsYouRead["billing"]>["kind"]) =>
+      list({ billing: { kind, on: "2027-08-31" } }).rows[0];
+    expect(row("free_ending")).toEqual({
+      kind: "billing",
+      key: "billing:free_ending",
+      title: "Free period ends",
+      detail: "August 31, 2027 · no card added",
+      day: "August 31, 2027",
+    });
+    expect(row("plan_ending")).toMatchObject({
+      title: "Frapp ends",
+      detail: "August 31, 2027",
+      day: "August 31, 2027",
+    });
+    // These two already happened: a day beside them would read as when, so
+    // they count what is left.
+    const left = (day: number) =>
+      list(
+        { billing: { kind: "card_failed", on: "2026-12-24" } },
+        [],
+        at(day, 9),
+      ).rows[0]?.day;
+    expect([21, 23, 24].map(left)).toEqual([
+      "3 days left",
+      "1 day left",
+      "Last day",
+    ]);
+    expect(row("free_ended")).toMatchObject({
+      title: "No card yet",
+      detail: "Frapp ends August 31, 2027",
+    });
+    expect(row("card_failed")).toMatchObject({
+      title: "Card declined",
+      detail: "Frapp ends August 31, 2027",
+    });
+  });
+
   it("holds reminders to come apart until they are due", () => {
     const read = {
       reminders: [
@@ -291,6 +330,7 @@ function setup(write: ReturnType<typeof vi.fn>) {
     council_invites: [],
     reminders: [reminder("contract")],
     bid_vote: null,
+    billing: null,
   });
   const wrapper = createHookWrapper({
     client: { PUT: write, DELETE: write },

@@ -103,6 +103,13 @@ describe("who you are", () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
+  it("goes to the last name on Enter in the first, and does nothing yet", async () => {
+    draw();
+    await userEvent.type(box(REAL_NAME_COPY.firstLabel), "{Enter}");
+    expect(box(REAL_NAME_COPY.lastLabel)).toHaveFocus();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(said.view?.you).toEqual({
@@ -133,6 +140,10 @@ describe("who you are", () => {
       },
     });
     expect(screen.getByText(REAL_NAME_COPY.notAName)).toBeVisible();
+    expect(box(REAL_NAME_COPY.lastLabel)).toHaveAccessibleDescription(
+      REAL_NAME_COPY.notAName,
+    );
+    expect(box(REAL_NAME_COPY.firstLabel)).toBeValid();
     await userEvent.type(box(REAL_NAME_COPY.lastLabel), "{Enter}");
     expect(onAction).not.toHaveBeenCalled();
   });
@@ -162,9 +173,14 @@ describe("who you are", () => {
   it("offers to keep an old name as the nickname (#8231)", async () => {
     const set = vi.fn();
     const label = NICKNAME_COPY.keepOld("Spitter");
-    draw({ named: { keepOld: { label, checked: true, set } } });
-    await userEvent.click(screen.getByRole("checkbox", { name: label }));
+    draw({ named: { keepOld: { label, offered: true, checked: true, set } } });
+    const offer = () => screen.getByRole("checkbox", { name: label });
+    expect(offer()).toBeVisible();
+    await userEvent.click(offer());
     expect(set).toHaveBeenCalledWith(false);
+    // Its place is there before it is, so nothing moves under their typing.
+    draw({ named: { keepOld: { label, offered: false, checked: true, set } } });
+    expect(offer().closest(".fr\\:invisible")).not.toBeNull();
   });
 
   it("says the Terms only where its button agrees to them", () => {

@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { FoundFlow, FoundRow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../../theme";
+import { useSays } from "../../ui/says";
 import { Spinner } from "../../ui/spinner";
 import { Symbol } from "../../ui/symbol";
 import { Stage } from "../stage";
@@ -27,13 +28,9 @@ export function SettingUpStep({ flow }: { flow: FoundFlow }) {
 }
 
 function Row({ words, state, spoken }: Omit<FoundRow, "key">) {
+  useSays(spoken);
   return (
-    <View
-      accessible
-      accessibilityLabel={spoken}
-      accessibilityLiveRegion="polite"
-      style={styles.row}
-    >
+    <View accessible accessibilityLabel={spoken} style={styles.row}>
       <Mark state={state} />
       <Text style={[styles.words, state === "done" && styles.wordsDone]}>
         {words}

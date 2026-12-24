@@ -10,7 +10,7 @@ a shell settings put global hide_error_dialogs 1
 a shell am force-stop com.google.android.apps.nexuslauncher
 T=240 a install -r -g "$APK"
 sleep 30
-for walk in new invite; do
+for walk in member new invite; do
   out="$PWD/out-android-$walk"; mkdir -p "$out/shots"
   node "$here/replay.mjs" "$here/$walk.json" >"$out/replay.log" 2>&1 </dev/null & replay=$!
   # A recording stops at three minutes, so the walk is filmed in parts.

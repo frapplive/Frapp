@@ -18,7 +18,7 @@ ws="$(ls -d *.xcworkspace | head -n 1)"
 xcodebuild -workspace "$ws" -scheme "${ws%.xcworkspace}" -configuration Release \
   -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
-  ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -quiet build
+  -jobs 3 ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -quiet build
 app="$(ls -d "$PWD"/build/Build/Products/Release-iphonesimulator/*.app | head -n 1)"
 mkdir -p "$RUNNER_TEMP/app" "$RUNNER_TEMP/app-upload"
 cp -R "$app" "$RUNNER_TEMP/app/"

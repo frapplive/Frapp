@@ -4,17 +4,16 @@ import { Suspense, useContext, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { isNameOnlyVisit, NAME_ONLY_PARAM } from "@repo/hooks";
 import { yourFrame } from "@repo/hooks/start-house";
-import {
-  useFinishJoining,
-  useOwnRoom,
-  useWelcomeFlow,
-} from "@repo/hooks/use-welcome-flow";
+import { useOwnRoom, useWelcomeFlow } from "@repo/hooks/use-welcome-flow";
 import { START_WORDS } from "@repo/validation";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { CHAT_PATH } from "../../shell/pages";
+import { useOwnEmail } from "../gate/own-email";
 import { useHeldPhoto } from "../held-photo";
+import { useLeaving } from "../leaving";
 import { NameStep } from "../name-step";
 import { Stage } from "../stage";
+import { FinishStep } from "./finish-step";
 
 /**
  * `/welcome`: what is left to do for a member who hasn't finished joining, in
@@ -37,23 +36,17 @@ function Welcome() {
   const track = useContext(AnalyticsContext);
   const photo = useHeldPhoto();
   const room = useOwnRoom();
-  const finish = useFinishJoining();
+  const leaving = useLeaving(useOwnEmail());
   const { step, named, doing, give } = useWelcomeFlow({
     nameOnly,
     photo,
     track: (event, properties) => track?.(event, properties),
   });
-  const done = step === "named";
+  const goIn = () => router.replace(CHAT_PATH);
+  const done = nameOnly && step === "named";
   useEffect(() => {
-    if (!done) return;
-    let live = true;
-    void (nameOnly ? Promise.resolve() : finish()).then(() => {
-      if (live) router.replace(CHAT_PATH);
-    });
-    return () => {
-      live = false;
-    };
-  }, [done, nameOnly, finish, router]);
+    if (done) router.replace(CHAT_PATH);
+  }, [done, router]);
 
   if (step === "name") {
     return (
@@ -64,18 +57,19 @@ function Welcome() {
         action={START_WORDS.continue}
         doing={doing}
         onAction={give}
+        menu={leaving.menu}
+        layers={leaving.dialog}
       />
     );
   }
   const you = named.known
     ? yourFrame({ ...named.name, photo: photo.print ?? named.photo })
     : null;
+  if (step === "named" && !nameOnly) {
+    return <FinishStep view={room(you, { isIn: true })} onIn={goIn} />;
+  }
   return (
-    <Stage
-      step="reading"
-      label={START_WORDS.brand}
-      view={room(you, { isIn: done && !nameOnly })}
-    >
+    <Stage step="reading" label={START_WORDS.brand} view={room(you)}>
       {null}
     </Stage>
   );

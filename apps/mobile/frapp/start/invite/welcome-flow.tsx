@@ -8,6 +8,7 @@ import { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { HOME_PATH } from "../../shell/places";
 import { useHeldPhoto } from "../held-photo";
+import { useLeaving } from "../leaving";
 import { NameStep } from "../name-step";
 import { SIGN_IN_FLOW_PATH } from "../paths";
 import { Stage } from "../stage";
@@ -35,6 +36,7 @@ function Welcome({ nameOnly }: Required<WelcomeProps>) {
   const router = useRouter();
   const goHome = useCallback(() => router.replace(HOME_PATH), [router]);
   const photo = useHeldPhoto();
+  const leaving = useLeaving();
   const primer = usePushPrimer();
   const room = useOwnRoom();
   const track = useLatestTrack();
@@ -50,14 +52,18 @@ function Welcome({ nameOnly }: Required<WelcomeProps>) {
 
   if (step === "name") {
     return (
-      <NameStep
-        named={named}
-        photo={photo}
-        room={(you) => room(you)}
-        action={START_WORDS.continue}
-        doing={doing}
-        onAction={give}
-      />
+      <>
+        <NameStep
+          named={named}
+          photo={photo}
+          room={(you) => room(you)}
+          action={START_WORDS.continue}
+          doing={doing}
+          onAction={give}
+          menu={leaving.menu}
+        />
+        {leaving.dialog}
+      </>
     );
   }
   const you = named.known
@@ -75,6 +81,7 @@ function Welcome({ nameOnly }: Required<WelcomeProps>) {
       primer={primer}
       view={room(you, { isIn: true })}
       onDone={goHome}
+      leavable
     />
   );
 }

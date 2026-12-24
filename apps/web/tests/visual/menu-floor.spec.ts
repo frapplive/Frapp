@@ -213,8 +213,7 @@ async function expectMenusOnScreen(page: Page, row: Locator) {
 }
 
 async function dismissDialogs(page: Page) {
-  // Any dialog the first visit raises (Terms, What's new) sits over the
-  // header.
+  // What's new, on the first visit, sits over the header.
   for (let i = 0; i < 3; i += 1) {
     if ((await page.getByRole("dialog").count()) === 0) break;
     await page.keyboard.press("Escape");

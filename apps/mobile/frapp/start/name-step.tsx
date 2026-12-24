@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { useRef } from "react";
 import { StyleSheet, Text, type TextInput, View } from "react-native";
 import { pingOf, yourFrame } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
@@ -8,11 +8,12 @@ import {
   REAL_NAME_COPY,
   START_WORDS,
 } from "@repo/validation";
-import { font, radius, space } from "../theme";
+import { font, opacity, radius, space } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
+import type { MenuEntry } from "../ui/menu";
 import type { HeldPhoto } from "./held-photo";
 import { Aside, Stage } from "./stage";
 import { Later, Refused, Says, TermsLine } from "./words";
@@ -33,6 +34,7 @@ export function NameStep({
   onAction,
   agrees = false,
   back = null,
+  menu,
 }: {
   named: NameStepState;
   photo: HeldPhoto;
@@ -48,6 +50,8 @@ export function NameStep({
   /** The button agrees to the Terms, which stand beside it. */
   agrees?: boolean;
   back?: (() => void) | null;
+  /** The account's menu, where there is no other way out of it. */
+  menu?: readonly MenuEntry[];
 }) {
   const last = useRef<TextInput>(null);
   const { asks, name, ready, keepOld } = named;
@@ -72,11 +76,12 @@ export function NameStep({
       }
       view={{ ...view, look: "you" }}
       back={doing ? null : back}
+      menu={menu}
     >
       <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
       {asks ? (
         <View style={styles.boxes}>
-          <Box label={REAL_NAME_COPY.firstLabel}>
+          <Box label={REAL_NAME_COPY.firstLabel} wrong={named.lineFor("first")}>
             <TextField
               value={name.first}
               disabled={!named.known || doing}
@@ -92,7 +97,7 @@ export function NameStep({
               onSubmitEditing={() => last.current?.focus()}
             />
           </Box>
-          <Box label={REAL_NAME_COPY.lastLabel}>
+          <Box label={REAL_NAME_COPY.lastLabel} wrong={named.lineFor("last")}>
             <TextField
               ref={last}
               value={name.last}
@@ -115,14 +120,23 @@ export function NameStep({
       ) : null}
       {keepOld ? (
         <Aside>
-          <Checkbox
-            track="name-step: keep old name"
-            checked={keepOld.checked}
-            onCheckedChange={keepOld.set}
-            disabled={doing}
+          <View
+            style={!keepOld.offered && styles.notYet}
+            pointerEvents={keepOld.offered ? "auto" : "none"}
+            accessibilityElementsHidden={!keepOld.offered}
+            importantForAccessibility={
+              keepOld.offered ? "auto" : "no-hide-descendants"
+            }
           >
-            {keepOld.label}
-          </Checkbox>
+            <Checkbox
+              track="name-step: keep old name"
+              checked={keepOld.checked}
+              onCheckedChange={keepOld.set}
+              disabled={doing}
+            >
+              {keepOld.label}
+            </Checkbox>
+          </View>
         </Aside>
       ) : null}
       <Button
@@ -146,10 +160,10 @@ export function NameStep({
   );
 }
 
-function Box({ label, children }: { label: string; children: ReactNode }) {
+function Box({ children, ...field }: Parameters<typeof Field>[0]) {
   return (
     <View style={styles.box}>
-      <Field label={label}>{children}</Field>
+      <Field {...field}>{children}</Field>
     </View>
   );
 }
@@ -172,5 +186,7 @@ function WaitingOnYou({ accent }: { accent: string }) {
 const styles = StyleSheet.create({
   boxes: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
   box: { flex: 1 },
+  // Its place is kept, so the boxes stay where they are being typed in.
+  notYet: { opacity: opacity.hidden },
   ping: { fontFamily: font.semibold, borderRadius: radius.chip },
 });

@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -17,17 +22,78 @@ vi.mock("../house/house", () => ({
     return { arrived: true, hurry: () => undefined };
   },
 }));
+/** How much of the screen the keyboard has. */
+const keys = vi.hoisted(() => ({ rest: 0 }));
+vi.mock("@/lib/keyboard", () => ({
+  useKeyboardRoom: () => ({
+    up: keys.rest > 0,
+    rest: keys.rest,
+    height: { get: () => keys.rest },
+    open: { get: () => (keys.rest > 0 ? 1 : 0) },
+  }),
+}));
 
 import { roomOfAChapter } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
 import { NICKNAME_COPY, REAL_NAME_COPY, START_WORDS } from "@repo/validation";
+import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
+import { size, space } from "../theme";
 import { FrappUi } from "../ui/provider";
 import type { HeldPhoto } from "./held-photo";
 import { NameStep } from "./name-step";
 
 const JOIN = "Join Kappa Tau Gamma";
+
+/**
+ * How tall something is drawn, by its own styles, since a spec lays nothing
+ * out: a column adds up, a row is its tallest, and text is its lines.
+ */
+function tallOf(node: ReactTestInstance, width: number): number {
+  const own = {
+    ...flatStyle(node.props.style),
+    ...flatStyle(node.props.contentContainerStyle),
+  } as Record<string, number | undefined> & { flexDirection?: string };
+  if ((own.position as unknown) === "absolute") return 0;
+  const margin =
+    (own.marginTop ?? own.marginVertical ?? 0) +
+    (own.marginBottom ?? own.marginVertical ?? 0);
+  if (own.height !== undefined) return own.height + margin;
+  const side = own.paddingHorizontal ?? 0;
+  const inside = Math.min(width, own.maxWidth ?? width) - 2 * side;
+  const padding =
+    (own.paddingTop ?? own.paddingVertical ?? 0) +
+    (own.paddingBottom ?? own.paddingVertical ?? 0);
+  let tall: number;
+  if ((node.type as unknown) === "Text") {
+    // Letters are about half as wide as they are tall.
+    const line = (drawnText(node).length * (own.fontSize ?? 0)) / 2;
+    tall = Math.max(1, Math.ceil(line / inside)) * (own.lineHeight ?? 0);
+  } else {
+    const parts = hostsIn(node);
+    const row = own.flexDirection === "row";
+    const each = parts.map((part) =>
+      tallOf(part, row ? inside / parts.length : inside),
+    );
+    tall = row
+      ? Math.max(0, ...each)
+      : each.reduce((sum, one) => sum + one, 0) +
+        (own.gap ?? 0) * Math.max(0, parts.length - 1);
+  }
+  return Math.max(own.minHeight ?? 0, tall + padding) + margin;
+}
+
+/** What is drawn straight inside it. */
+function hostsIn(node: ReactTestInstance): ReactTestInstance[] {
+  return node.children.flatMap((child) =>
+    typeof child === "string"
+      ? []
+      : typeof child.type === "string"
+        ? [child]
+        : hostsIn(child),
+  );
+}
 
 /** The name step's screen; what it holds is `use-name-step.spec.ts`'s. */
 describe("who you are", () => {
@@ -37,6 +103,10 @@ describe("who you are", () => {
   const pick = vi.fn();
   const type = vi.fn();
   const leaveBox = vi.fn();
+  /** What each box is when a ref reaches it. */
+  const nodes: Record<string, { focus: () => void }> = {
+    [REAL_NAME_COPY.lastLabel]: { focus: vi.fn() },
+  };
 
   const draw = ({
     named,
@@ -84,6 +154,13 @@ describe("who you are", () => {
             {...step}
           />
         </FrappUi>,
+        {
+          createNodeMock: ({ props }) =>
+            nodes[
+              (props as { accessibilityLabel?: string }).accessibilityLabel ??
+                ""
+            ] ?? null,
+        },
       );
     });
     return screenText(tree!);
@@ -95,7 +172,10 @@ describe("who you are", () => {
         node.props.accessibilityLabel === label,
     ).props;
 
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    keys.rest = 0;
+  });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
@@ -111,6 +191,43 @@ describe("who you are", () => {
     await press(JOIN);
     act(() => box(REAL_NAME_COPY.lastLabel).onSubmitEditing());
     expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  describe("typing it, with the keyboard up (#8872)", () => {
+    it("goes from the first name to the last without letting it down", () => {
+      draw();
+      const first = box(REAL_NAME_COPY.firstLabel);
+      // Any other answer to Next blurs the box, and the keyboard goes with it.
+      expect(first.submitBehavior).toBe("submit");
+      act(() => first.onSubmitEditing());
+      expect(nodes[REAL_NAME_COPY.lastLabel]!.focus).toHaveBeenCalledTimes(1);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { width: 320, height: 568, top: 20, keyboard: 253 },
+      { width: 390, height: 844, top: 47, keyboard: 336 },
+    ])(
+      "has both boxes and the button over it at $width by $height",
+      ({ width, height, top, keyboard }) => {
+        keys.rest = keyboard;
+        draw({ agrees: true, waiting: true, back: vi.fn() });
+        const panel = tree!.root.findByType("ScrollView" as never);
+        const inPanel = (label: string) =>
+          panel.findAll((node) => node.props.accessibilityLabel === label);
+        for (const label of [
+          REAL_NAME_COPY.firstLabel,
+          REAL_NAME_COPY.lastLabel,
+          JOIN,
+        ])
+          expect(inPanel(label)).not.toHaveLength(0);
+        const strip = size.touch + space[2];
+        expect(tallOf(panel, width)).toBeGreaterThan(size.touch * 2);
+        expect(
+          top + strip + tallOf(panel, width) + space[3.5] + keyboard,
+        ).toBeLessThanOrEqual(height);
+      },
+    );
   });
 
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
@@ -149,7 +266,12 @@ describe("who you are", () => {
     });
     expect(words).toContain(REAL_NAME_COPY.notAName);
     await press(JOIN);
-    act(() => box(REAL_NAME_COPY.lastLabel).onSubmitEditing());
+    // The box that is wrong says so to a screen reader.
+    act(() =>
+      box(
+        `${REAL_NAME_COPY.lastLabel}, ${REAL_NAME_COPY.notAName}`,
+      ).onSubmitEditing(),
+    );
     expect(onAction).not.toHaveBeenCalled();
   });
 
@@ -177,9 +299,24 @@ describe("who you are", () => {
   it("offers to keep an old name as the nickname (#8231)", async () => {
     const set = vi.fn();
     const label = NICKNAME_COPY.keepOld("Spitter");
-    draw({ named: { keepOld: { label, checked: true, set } } });
+    draw({ named: { keepOld: { label, offered: true, checked: true, set } } });
+    const place = () =>
+      tree!.root.findAll(
+        (node) => node.props.importantForAccessibility !== undefined,
+      );
+    const hidden = () =>
+      place().some(
+        (node) =>
+          node.props.importantForAccessibility === "no-hide-descendants",
+      );
     await press(label);
     expect(set).toHaveBeenCalledWith(false);
+    expect(hidden()).toBe(false);
+    act(() => tree!.unmount());
+    // Its place is there before it is, so nothing moves under their typing.
+    draw({ named: { keepOld: { label, offered: false, checked: true, set } } });
+    expect(screenText(tree!)).toContain(label);
+    expect(hidden()).toBe(true);
   });
 
   it("says the Terms only where its button agrees to them", () => {

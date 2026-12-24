@@ -33,7 +33,8 @@ export function Gallery() {
     {
       label: SHELL_WORDS.appearance,
       icon: "edit",
-      onSelect: () => router.push(asRoute(settingsPageRoute({ id: "appearance" }))),
+      onSelect: () =>
+        router.push(asRoute(settingsPageRoute({ id: "appearance" }))),
     },
     {
       label: linked ? "Remove the link" : "Add the link",

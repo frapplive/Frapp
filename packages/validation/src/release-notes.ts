@@ -83,11 +83,16 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A council's invite now shows in Needs you, where your chapter's officers can join or decline.",
       "Your profile can carry a second email for after graduation, added in Settings under Account.",
       "Alumni can be filtered by a range of graduation years, and the exec board can copy their emails.",
+      "Meeting minutes are drafted on their own once a recording ends.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",
       "New now opens beside your chat or page instead of taking its place.",
       "Billing says what your chapter pays and when, and lets it add a card or pay by the year.",
+      "Record a meeting from your browser, and take notes while it records.",
+    ],
+    phone: [
+      "On iPhone, a Frapp link you tap in a text or an email opens the app.",
     ],
   },
   {

@@ -14,7 +14,8 @@ import {
 import { size, space, timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { AwayProvider } from "./away";
-import { FieldRelay, Stage } from "./stage";
+import { TextField } from "../ui/field";
+import { FieldRelay, Stage, WithResults } from "./stage";
 import { leaveForProvider } from "./walk-in";
 import { Says, TermsLine } from "./words";
 
@@ -100,6 +101,28 @@ describe("a step over the house on the web", () => {
     expect(away()).toBe(false);
   });
 
+  it("keeps the keyboard and a screen reader out of words that are out of sight, then starts in the field", () => {
+    house.arrived = false;
+    const step = () => (
+      <Stage step="find" label="Find" view={ROOM} back={() => undefined}>
+        <TextField aria-label="Name" autoFocus />
+      </Stage>
+    );
+    const { rerender } = render(step());
+    const field = screen.getByLabelText("Name");
+    const reached = () =>
+      [field, screen.getByRole("button", { name: START_WORDS.back })].filter(
+        (one) => !one.closest("[inert]"),
+      );
+    expect(reached()).toEqual([]);
+    // A browser takes it from an inert part of the page; jsdom doesn't.
+    act(() => field.blur());
+    house.arrived = true;
+    rerender(step());
+    expect(reached()).toHaveLength(2);
+    expect(field).toHaveFocus();
+  });
+
   it("has its words up at once on the street, however long the house takes", () => {
     house.arrived = false;
     render(
@@ -182,9 +205,10 @@ describe("a phone's keyboard in its browser", () => {
     windowIs(390, 800, 336);
     expect(screen.getByRole("main").style.height).toBe("464px");
     expect(house.view?.look).toBe("name");
-    // What isn't needed to type steps away, and is back after it.
+    // What isn't needed to type steps away, and is back after it. The Terms
+    // stay: the button they stand by can still be pressed.
     expect(hidden(/What do people call/)).toBe(true);
-    expect(hidden(START_WORDS.terms.terms)).toBe(true);
+    expect(hidden(START_WORDS.terms.terms)).toBe(false);
     windowIs(390, 800);
     expect(hidden(/What do people call/)).toBe(false);
   });
@@ -251,6 +275,32 @@ describe("the browser's Back", () => {
     act(() => window.history.back());
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(back).toHaveBeenCalledOnce();
+  });
+});
+
+describe("what a field found", () => {
+  const card = () => {
+    render(
+      <Stage step="school" label="School" view={ROOM}>
+        <WithResults results={<p>Cypher College</p>}>
+          <input aria-label="School" />
+        </WithResults>
+      </Stage>,
+    );
+    return screen.getByText("Cypher College").parentElement!;
+  };
+
+  it("lies over the house on a phone turned sideways, with room for two rows over its keyboard", () => {
+    windowIs(844, 390, 255);
+    const { style, className } = card();
+    expect(className).toContain("fr:fixed");
+    expect(parseInt(style.left)).toBeGreaterThan(space[14] + size.startColumn);
+    expect(parseInt(style.maxHeight)).toBeGreaterThanOrEqual(2 * size.row);
+  });
+
+  it("lies under the field on a computer", () => {
+    windowIs(1280, 800);
+    expect(card().className).toContain("fr:top-full");
   });
 });
 

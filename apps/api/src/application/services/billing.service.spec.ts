@@ -55,7 +55,6 @@ function loggerPrinted(spy: jest.SpyInstance): string {
 }
 
 import { BillingService } from './billing.service';
-import { SystemRoleKeys } from '#domain/constants/permissions';
 import { BILLING_PROVIDER } from '#domain/adapters/billing.interface';
 import type {
   IBillingProvider,
@@ -67,21 +66,14 @@ import type {
   IChapterRepository,
   SubscriptionWebhookPatch,
 } from '#domain/repositories/chapter.repository.interface';
-import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
-import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
-import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { Chapter } from '#domain/entities/chapter.entity';
-import { NotificationService } from './notification.service';
+import { AnalyticsService } from './analytics.service';
+import { BillingReminderService } from './billing-reminder.service';
 import { ActivationService } from './activation.service';
 import { FinancialInvoiceService } from './financial-invoice.service';
-import {
-  chapterFixture,
-  memberFixture,
-  roleFixture,
-} from '#test/helpers/entity-fixtures';
+import { chapterFixture } from '#test/helpers/entity-fixtures';
 import {
   InvalidInputError,
   NotFoundError,
@@ -195,11 +187,10 @@ describe('BillingService', () => {
   let service: BillingService;
   let mockBillingProvider: jest.Mocked<IBillingProvider>;
   let mockChapterRepo: jest.Mocked<IChapterRepository>;
-  let mockMemberRepo: jest.Mocked<IMemberRepository>;
-  let mockRoleRepo: jest.Mocked<IRoleRepository>;
-  let mockNotificationService: jest.Mocked<
-    Pick<NotificationService, 'notifyUser' | 'notifyChapter'>
+  let mockReminders: jest.Mocked<
+    Pick<BillingReminderService, 'sendFor' | 'contactOf'>
   >;
+  let mockAnalytics: jest.Mocked<Pick<AnalyticsService, 'trackForChapter'>>;
   let mockFinancialInvoiceService: jest.Mocked<
     Pick<
       FinancialInvoiceService,
@@ -316,6 +307,7 @@ describe('BillingService', () => {
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn().mockResolvedValue([]),
+      findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
       wasUsed: jest.fn().mockResolvedValue(false),
@@ -350,43 +342,12 @@ describe('BillingService', () => {
       update: jest.fn(),
     };
 
-    mockMemberRepo = {
-      completeOnboarding: jest.fn(),
-      clearChatTimeout: jest.fn(),
-      findEndedChatTimeouts: jest.fn(),
-      findById: jest.fn(),
-      findByUser: jest.fn(),
-      findByUserAndChapter: jest.fn(),
-      findByChapter: jest.fn(),
-      create: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-      transferPresidencyAtomic: jest.fn(),
-      findChapterMemberIdentities: jest.fn(),
-      claimPresidencyAtomic: jest.fn(),
-      setRoleIds: jest.fn(),
-      setSelfAssignedRole: jest.fn(),
-      countByChapter: jest.fn(),
-      findShownNicknames: jest.fn().mockResolvedValue(new Map()),
+    mockReminders = {
+      sendFor: jest.fn().mockResolvedValue(undefined),
+      contactOf: jest.fn().mockResolvedValue(null),
     };
 
-    mockRoleRepo = {
-      findById: jest.fn(),
-      reorder: jest.fn(),
-      findByChapter: jest.fn(),
-      findByIds: jest.fn(),
-      findByChapterAndName: jest.fn(),
-      findByChapterAndSystemKey: jest.fn(),
-      create: jest.fn(),
-      createMany: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
-    };
-
-    mockNotificationService = {
-      notifyUser: jest.fn().mockResolvedValue(undefined),
-      notifyChapter: jest.fn().mockResolvedValue(undefined),
-    };
+    mockAnalytics = { trackForChapter: jest.fn() };
 
     mockFinancialInvoiceService = {
       applyStripePaymentSuccess: jest.fn().mockResolvedValue(undefined),
@@ -403,13 +364,12 @@ describe('BillingService', () => {
         BillingService,
         { provide: BILLING_PROVIDER, useValue: mockBillingProvider },
         { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
-        { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
-        { provide: ROLE_REPOSITORY, useValue: mockRoleRepo },
         {
           provide: STRIPE_WEBHOOK_EVENT_REPOSITORY,
           useValue: mockWebhookEventRepo,
         },
-        { provide: NotificationService, useValue: mockNotificationService },
+        { provide: BillingReminderService, useValue: mockReminders },
+        { provide: AnalyticsService, useValue: mockAnalytics },
         {
           provide: FinancialInvoiceService,
           useValue: mockFinancialInvoiceService,
@@ -440,6 +400,8 @@ describe('BillingService', () => {
         first_charge_pending: false,
         next_charge_on: null,
         ends_on: null,
+        works_until: null,
+        contact: null,
       });
     });
 
@@ -1086,6 +1048,78 @@ describe('BillingService', () => {
       expect(mockBillingProvider.startSubscription).not.toHaveBeenCalled();
     });
 
+    describe('the daily check against Stripe', () => {
+      const copy: Chapter = {
+        ...startingChapter,
+        stripe_customer_id: 'cus_new',
+        subscription_id: 'sub_open',
+        billing_interval: 'month',
+        subscription_ends_at: null,
+        first_charge_pending: true,
+        card_on_file: false,
+      };
+      const checking = (live: SubscriptionWebhookObject | null) => {
+        mockChapterRepo.findBilled.mockResolvedValue([copy]);
+        mockChapterRepo.findById.mockResolvedValue(copy);
+        mockBillingProvider.getSubscription.mockResolvedValue(live);
+        mockChapterRepo.applySubscriptionWebhook.mockImplementation(
+          (_id, _at, patch) =>
+            Promise.resolve({
+              ...copy,
+              ...patch,
+              previous_subscription_status: copy.subscription_status,
+            }),
+        );
+        return service.checkSubscriptions();
+      };
+
+      it('writes nothing when the copy is right', async () => {
+        expect(await checking(openingSubscription())).toEqual({
+          corrected: 0,
+          failed: 0,
+        });
+        expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
+      });
+
+      it('corrects a copy that missed an event, and tells the chapter', async () => {
+        expect(
+          await checking(openingSubscription({ status: 'past_due' })),
+        ).toEqual({ corrected: 1, failed: 0 });
+        expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+          'ch-1',
+          expect.any(String),
+          expect.objectContaining({
+            subscription_status: 'past_due',
+            past_due_since: expect.any(String),
+          }),
+        );
+        expect(mockReminders.sendFor).toHaveBeenCalledTimes(1);
+      });
+
+      it('charges a paused chapter whose new card it never heard about', async () => {
+        const paused = openingSubscription({ status: 'paused', ...withCard });
+        mockBillingProvider.collect.mockResolvedValue(
+          openingSubscription({ status: 'active', ...withCard }),
+        );
+        await checking(paused);
+        expect(mockBillingProvider.collect).toHaveBeenCalledWith('sub_open');
+        expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
+          'ch-1',
+          expect.any(String),
+          expect.objectContaining({ subscription_status: 'active' }),
+        );
+      });
+
+      it('leaves a paused chapter with no card alone', async () => {
+        await checking(openingSubscription({ status: 'paused' }));
+        expect(mockBillingProvider.collect).not.toHaveBeenCalled();
+      });
+
+      it('goes on past a chapter it could not read', async () => {
+        expect(await checking(null)).toEqual({ corrected: 0, failed: 1 });
+      });
+    });
+
     it.each([
       ['update_card', 'counts as setting out to pay', 1],
       ['cancel', 'does not', 0],
@@ -1143,10 +1177,11 @@ describe('BillingService', () => {
       const yearly = openingSubscription();
       yearly.items!.data[0].price = { recurring: { interval: 'year' } };
       mockBillingProvider.setInterval.mockResolvedValue(yearly);
-      mockChapterRepo.update.mockImplementation(async (_id, patch) => ({
-        ...startingChapter,
-        ...patch,
-      }));
+      mockChapterRepo.update.mockImplementation(async (_id, patch) => {
+        const switched = { ...startingChapter, ...patch };
+        mockChapterRepo.findById.mockResolvedValue(switched);
+        return switched;
+      });
 
       expect(await service.setInterval('ch-1', 'year')).toMatchObject({
         billing_interval: 'year',
@@ -1612,61 +1647,6 @@ describe('BillingService', () => {
       );
     });
 
-    it('should ignore notification if president member is not found', async () => {
-      const event = {
-        id: 'evt_no_pres_member',
-        type: 'customer.subscription.deleted',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-          },
-        },
-      };
-
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-        roleFixture({
-          id: 'role-pres',
-          name: 'President',
-          is_system: true,
-        }),
-      );
-      mockMemberRepo.findByChapter.mockResolvedValue([]);
-
-      await service.handleWebhookEvent(event);
-      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
-    });
-
-    it('should ignore notification if president role is not found', async () => {
-      const event = {
-        id: 'evt_no_pres_role',
-        type: 'customer.subscription.deleted',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-          },
-        },
-      };
-
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
-
-      await service.handleWebhookEvent(event);
-      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
-    });
-
     it('should ignore customer.subscription.deleted for non-existent chapter', async () => {
       const event = {
         id: 'evt_sub_del_no_chap',
@@ -1882,70 +1862,6 @@ describe('BillingService', () => {
           subscription_status: 'active',
         },
       );
-    });
-
-    it('should ignore notification error', async () => {
-      const event = {
-        id: 'evt_sub_del_notify_err',
-        type: 'customer.subscription.deleted',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-          },
-        },
-      };
-
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue({
-        ...activeChapter,
-        subscription_status: 'canceled',
-        previous_subscription_status: 'active',
-      });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-        roleFixture({
-          id: 'role-pres',
-          name: 'President',
-          is_system: true,
-        }),
-      );
-      mockMemberRepo.findByChapter.mockResolvedValue([
-        memberFixture({
-          id: 'member-pres',
-          user_id: 'user-pres',
-          role_ids: ['role-pres'],
-          has_completed_onboarding: true,
-        }),
-      ]);
-      mockNotificationService.notifyUser.mockRejectedValue(
-        new Error('Notification failed'),
-      );
-
-      const loggerErrorSpy = jest
-        .spyOn(service['logger'], 'error')
-        .mockImplementation(() => {});
-      const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
-
-      await service.handleWebhookEvent(event);
-
-      // Reported, not only logged (#4096).
-      expect(reported).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          level: 'error',
-          site: 'billing-president-notify',
-          message: 'Failed to notify president for chapter ch-1',
-          error: expect.objectContaining({ message: 'Notification failed' }),
-        }),
-      );
-
-      reported.mockRestore();
-      loggerErrorSpy.mockRestore();
     });
 
     // #1710. Three separate contracts live on this branch, and the bug was that
@@ -2870,18 +2786,6 @@ describe('BillingService', () => {
         data: { object: { id: 'sub_123', status } },
       });
 
-      const presidentRole = roleFixture({
-        id: 'role-pres',
-        name: 'President',
-        is_system: true,
-      });
-      const presidentMember = memberFixture({
-        id: 'member-pres',
-        user_id: 'user-pres',
-        role_ids: ['role-pres'],
-        has_completed_onboarding: true,
-      });
-
       it('ignores a customer.subscription.updated older than the high-water mark', async () => {
         const chapter = {
           ...baseChapter,
@@ -2894,7 +2798,7 @@ describe('BillingService', () => {
         await service.handleWebhookEvent(subUpdated('canceled', T_OLD));
 
         expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
-        expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+        expect(mockReminders.sendFor).not.toHaveBeenCalled();
       });
 
       it('applies a newer customer.subscription.updated and advances the mark', async () => {
@@ -2910,8 +2814,6 @@ describe('BillingService', () => {
           subscription_status: 'past_due',
           previous_subscription_status: 'active',
         });
-        mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(presidentRole);
-        mockMemberRepo.findByChapter.mockResolvedValue([presidentMember]);
 
         await service.handleWebhookEvent(subUpdated('past_due', T_NEW));
 
@@ -2923,7 +2825,7 @@ describe('BillingService', () => {
             past_due_since: NEW_ISO,
           },
         );
-        expect(mockNotificationService.notifyUser).toHaveBeenCalledTimes(1);
+        expect(mockReminders.sendFor).toHaveBeenCalledTimes(1);
       });
 
       it('applies the first subscription webhook when no mark is set yet', async () => {
@@ -2948,7 +2850,7 @@ describe('BillingService', () => {
         );
       });
 
-      it('advances the mark but does not notify when status is unchanged (AC #4)', async () => {
+      it('advances the mark but tells nobody when status is unchanged (AC #4)', async () => {
         const chapter = {
           ...baseChapter,
           subscription_status: 'past_due' as const,
@@ -2961,15 +2863,11 @@ describe('BillingService', () => {
           ...chapter,
           previous_subscription_status: 'past_due',
         });
-        // Mock a reachable president so the no-notify assertion below actually
-        // exercises the committed-row gate (not just a missing-role early return).
-        mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(presidentRole);
-        mockMemberRepo.findByChapter.mockResolvedValue([presidentMember]);
 
         await service.handleWebhookEvent(subUpdated('past_due', T_NEW));
 
         // Still past_due: the RPC keeps the clock (already past_due) and the
-        // president is not re-notified — only the ordering mark moves forward.
+        // nobody is told twice: only the ordering mark moves forward.
         expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledWith(
           'ch-1',
           NEW_ISO,
@@ -2978,7 +2876,7 @@ describe('BillingService', () => {
             past_due_since: NEW_ISO,
           },
         );
-        expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+        expect(mockReminders.sendFor).not.toHaveBeenCalled();
       });
 
       it('ignores a customer.subscription.deleted older than the high-water mark', async () => {
@@ -2998,7 +2896,7 @@ describe('BillingService', () => {
         });
 
         expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
-        expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+        expect(mockReminders.sendFor).not.toHaveBeenCalled();
       });
 
       it('ignores a stale invoice.paid so it cannot reactivate a newer state', async () => {
@@ -3167,11 +3065,7 @@ describe('BillingService', () => {
             status: start.subscription_status,
           };
           casApply(stored);
-          mockNotificationService.notifyUser.mockClear();
-          mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-            presidentRole,
-          );
-          mockMemberRepo.findByChapter.mockResolvedValue([presidentMember]);
+          mockReminders.sendFor.mockClear();
 
           const older = {
             ...subUpdated('past_due', T_OLD),
@@ -3193,13 +3087,9 @@ describe('BillingService', () => {
           expect(stored.at).toBe(NEW_ISO);
           if (order === 'new-first') {
             // Older lost the CAS — must not notify for a status that did not land.
-            expect(mockNotificationService.notifyUser).toHaveBeenCalledTimes(1);
-            expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
-              'user-pres',
-              'ch-1',
-              expect.objectContaining({
-                body: 'Your chapter subscription is now canceled',
-              }),
+            expect(mockReminders.sendFor).toHaveBeenCalledTimes(1);
+            expect(mockReminders.sendFor).toHaveBeenCalledWith(
+              expect.objectContaining({ subscription_status: 'canceled' }),
             );
           }
         };
@@ -3208,7 +3098,7 @@ describe('BillingService', () => {
         await run('new-first');
       });
 
-      it('does not notify the president when apply_subscription_webhook loses the CAS (#731)', async () => {
+      it('tells nobody when apply_subscription_webhook loses the CAS (#731)', async () => {
         const chapter = {
           ...baseChapter,
           subscription_status: 'active' as const,
@@ -3217,8 +3107,6 @@ describe('BillingService', () => {
         };
         mockChapterRepo.findBySubscriptionId.mockResolvedValue(chapter);
         mockChapterRepo.applySubscriptionWebhook.mockResolvedValue(null);
-        mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(presidentRole);
-        mockMemberRepo.findByChapter.mockResolvedValue([presidentMember]);
 
         await service.handleWebhookEvent({
           ...subUpdated('canceled', T_NEW),
@@ -3226,14 +3114,14 @@ describe('BillingService', () => {
         });
 
         expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalled();
-        expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+        expect(mockReminders.sendFor).not.toHaveBeenCalled();
       });
 
-      it('notifies the president once when two concurrent past_due events both read active (#1979)', async () => {
+      it('tells the chapter once when two concurrent past_due events both read active (#1979)', async () => {
         // Both handlers snapshot the chapter as active. The first write is the
         // into-past_due transition; the second wins the time CAS (newer or
         // same-second) but the committed row is already past_due, so it must
-        // not send a second URGENT alert.
+        // not tell the chapter a second time.
         const start = {
           ...baseChapter,
           subscription_status: 'active' as const,
@@ -3268,11 +3156,7 @@ describe('BillingService', () => {
               };
             },
           );
-          mockNotificationService.notifyUser.mockClear();
-          mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-            presidentRole,
-          );
-          mockMemberRepo.findByChapter.mockResolvedValue([presidentMember]);
+          mockReminders.sendFor.mockClear();
 
           await service.handleWebhookEvent({
             ...subUpdated('past_due', T_OLD),
@@ -3284,13 +3168,9 @@ describe('BillingService', () => {
           });
 
           expect(stored.status).toBe('past_due');
-          expect(mockNotificationService.notifyUser).toHaveBeenCalledTimes(1);
-          expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
-            'user-pres',
-            'ch-1',
-            expect.objectContaining({
-              body: 'Your chapter subscription is now past_due',
-            }),
+          expect(mockReminders.sendFor).toHaveBeenCalledTimes(1);
+          expect(mockReminders.sendFor).toHaveBeenCalledWith(
+            expect.objectContaining({ subscription_status: 'past_due' }),
           );
         };
 
@@ -3594,7 +3474,6 @@ describe('BillingService', () => {
           ...claimed,
           subscription_status: 'past_due',
         });
-        mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
 
         await service.handleWebhookEvent(
           subEvent('customer.subscription.updated', {
@@ -3684,7 +3563,7 @@ describe('BillingService', () => {
 
         expect(mockChapterRepo.claimSubscriptionId).not.toHaveBeenCalled();
         expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
-        expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+        expect(mockReminders.sendFor).not.toHaveBeenCalled();
         expect(loggerWarnSpy).toHaveBeenCalledWith(
           expect.stringMatching(
             /sub_old.*references live subscription sub_new.*superseded reference, acked/,
@@ -4133,7 +4012,7 @@ describe('BillingService', () => {
         expect(
           mockFinancialInvoiceService.applyStripePaymentSuccess,
         ).not.toHaveBeenCalled();
-        expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+        expect(mockReminders.sendFor).not.toHaveBeenCalled();
       });
 
       it('forwards a null declineReason when Stripe sent none', async () => {
@@ -4253,209 +4132,45 @@ describe('BillingService', () => {
       expect(mockChapterRepo.applySubscriptionWebhook).not.toHaveBeenCalled();
     });
 
-    it('should notify chapter president on subscription status change', async () => {
-      const event: WebhookEvent = {
-        id: 'evt_sub_update_notify',
-        type: 'customer.subscription.updated',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-            status: 'past_due',
-          },
-        },
-      };
+    it.each([
+      [
+        'customer.subscription.updated',
+        { id: 'sub_123', status: 'past_due' },
+        'past_due',
+      ],
+      ['customer.subscription.deleted', { id: 'sub_123' }, 'canceled'],
+    ] as const)(
+      'records the change and tells the chapter on %s',
+      async (type, object, to) => {
+        const activeChapter = {
+          ...baseChapter,
+          subscription_status: 'active' as const,
+          subscription_id: 'sub_123',
+        };
+        mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
+        const applied = {
+          ...activeChapter,
+          subscription_status: to,
+          previous_subscription_status: 'active' as const,
+        };
+        mockChapterRepo.applySubscriptionWebhook.mockResolvedValue(applied);
 
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue({
-        ...activeChapter,
-        subscription_status: 'past_due',
-        previous_subscription_status: 'active',
-      });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-        roleFixture({
-          id: 'role-pres',
-          name: 'President',
-          is_system: true,
-        }),
-      );
-      mockMemberRepo.findByChapter.mockResolvedValue([
-        memberFixture({
-          id: 'member-pres',
-          user_id: 'user-pres',
-          role_ids: ['role-pres'],
-          has_completed_onboarding: true,
-        }),
-      ]);
+        await service.handleWebhookEvent({
+          id: `evt_told_${to}`,
+          type,
+          created: 1_760_000_000,
+          data: { object },
+        });
 
-      await service.handleWebhookEvent(event);
-
-      expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
-        'user-pres',
-        'ch-1',
-        expect.objectContaining({
-          title: 'Subscription Status Changed',
-          priority: 'URGENT',
-          category: 'billing',
-        }),
-      );
-    });
-
-    // FRA-320: this lookup used a bare 'President' string literal, so a chapter
-    // that relabelled the role silently stopped receiving billing alerts.
-    it('still notifies the president after the President role is renamed', async () => {
-      const event: WebhookEvent = {
-        id: 'evt_sub_update_renamed_pres',
-        type: 'customer.subscription.updated',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-            status: 'past_due',
-          },
-        },
-      };
-
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue({
-        ...activeChapter,
-        subscription_status: 'past_due',
-        previous_subscription_status: 'active',
-      });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-        roleFixture({
-          id: 'role-pres',
-          // Relabelled by the chapter; only `system_key` still identifies it.
-          name: 'Chapter Chair',
-          system_key: SystemRoleKeys.PRESIDENT,
-          is_system: true,
-        }),
-      );
-      mockMemberRepo.findByChapter.mockResolvedValue([
-        memberFixture({
-          id: 'member-pres',
-          user_id: 'user-pres',
-          role_ids: ['role-pres'],
-          has_completed_onboarding: true,
-        }),
-      ]);
-
-      await service.handleWebhookEvent(event);
-
-      expect(mockRoleRepo.findByChapterAndSystemKey).toHaveBeenCalledWith(
-        'ch-1',
-        SystemRoleKeys.PRESIDENT,
-      );
-      expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
-        'user-pres',
-        'ch-1',
-        expect.objectContaining({ title: 'Subscription Status Changed' }),
-      );
-    });
-
-    it('should handle errors when notifying chapter president', async () => {
-      const event: WebhookEvent = {
-        id: 'evt_sub_update_notify_error',
-        type: 'customer.subscription.updated',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-            status: 'past_due',
-          },
-        },
-      };
-
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue({
-        ...activeChapter,
-        subscription_status: 'past_due',
-        previous_subscription_status: 'active',
-      });
-      mockRoleRepo.findByChapterAndSystemKey.mockRejectedValue(
-        new Error('Database error'),
-      );
-
-      const loggerErrorSpy = jest
-        .spyOn(service['logger'], 'error')
-        .mockImplementation(() => {});
-
-      await service.handleWebhookEvent(event);
-
-      expect(loggerErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to notify president for chapter ch-1'),
-        expect.anything(),
-      );
-
-      loggerErrorSpy.mockRestore();
-    });
-
-    it('should notify chapter president on subscription deletion', async () => {
-      const event: WebhookEvent = {
-        id: 'evt_sub_delete_notify',
-        type: 'customer.subscription.deleted',
-        created: Date.now(),
-        data: {
-          object: {
-            id: 'sub_123',
-          },
-        },
-      };
-
-      const activeChapter = {
-        ...baseChapter,
-        subscription_status: 'active' as const,
-        subscription_id: 'sub_123',
-      };
-      mockChapterRepo.findBySubscriptionId.mockResolvedValue(activeChapter);
-      mockChapterRepo.applySubscriptionWebhook.mockResolvedValue({
-        ...activeChapter,
-        subscription_status: 'canceled',
-        previous_subscription_status: 'active',
-      });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-        roleFixture({
-          id: 'role-pres',
-          name: 'President',
-          is_system: true,
-        }),
-      );
-      mockMemberRepo.findByChapter.mockResolvedValue([
-        memberFixture({
-          id: 'member-pres',
-          user_id: 'user-pres',
-          role_ids: ['role-pres'],
-          has_completed_onboarding: true,
-        }),
-      ]);
-
-      await service.handleWebhookEvent(event);
-
-      expect(mockNotificationService.notifyUser).toHaveBeenCalledWith(
-        'user-pres',
-        'ch-1',
-        expect.objectContaining({
-          title: 'Subscription Status Changed',
-          priority: 'URGENT',
-          category: 'billing',
-        }),
-      );
-    });
+        expect(mockReminders.sendFor).toHaveBeenCalledTimes(1);
+        expect(mockReminders.sendFor).toHaveBeenCalledWith(applied);
+        expect(mockAnalytics.trackForChapter).toHaveBeenCalledWith(
+          'billing-status-changed',
+          'ch-1',
+          { from: 'active', to },
+        );
+      },
+    );
   });
 
   // FRA-23. The point of every test here is that the guard survives the
@@ -4471,10 +4186,9 @@ describe('BillingService', () => {
           BillingService,
           { provide: BILLING_PROVIDER, useValue: mockBillingProvider },
           { provide: CHAPTER_REPOSITORY, useValue: mockChapterRepo },
-          { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
-          { provide: ROLE_REPOSITORY, useValue: mockRoleRepo },
           { provide: STRIPE_WEBHOOK_EVENT_REPOSITORY, useValue: repo },
-          { provide: NotificationService, useValue: mockNotificationService },
+          { provide: BillingReminderService, useValue: mockReminders },
+          { provide: AnalyticsService, useValue: mockAnalytics },
           {
             provide: FinancialInvoiceService,
             useValue: mockFinancialInvoiceService,
@@ -4532,7 +4246,6 @@ describe('BillingService', () => {
         subscription_status: 'past_due',
         previous_subscription_status: 'active',
       });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
 
       const event: WebhookEvent = {
         id: 'evt_sub_updated_dup',
@@ -4548,8 +4261,8 @@ describe('BillingService', () => {
       await afterRestart.handleWebhookEvent(event);
 
       expect(mockChapterRepo.applySubscriptionWebhook).toHaveBeenCalledTimes(1);
-      // The redelivery must not re-alert the president either.
-      expect(mockRoleRepo.findByChapterAndSystemKey).toHaveBeenCalledTimes(1);
+      // The redelivery tells nobody a second time either.
+      expect(mockReminders.sendFor).toHaveBeenCalledTimes(1);
     });
 
     it('skips a replayed customer.subscription.deleted across instances', async () => {
@@ -4559,7 +4272,6 @@ describe('BillingService', () => {
         subscription_status: 'canceled',
         previous_subscription_status: 'active',
       });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
 
       const event: WebhookEvent = {
         id: 'evt_sub_deleted_dup',

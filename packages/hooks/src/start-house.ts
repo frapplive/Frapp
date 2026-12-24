@@ -10,6 +10,7 @@
 import { contrastRatio, mixHex, parseHex } from "@repo/color";
 import {
   FRAPP_HOUSE,
+  WALL_FRAMES,
   type HouseThing,
   type HouseView,
   type HouseYou,
@@ -140,9 +141,6 @@ export function chapterOnTheStreet(
     letters: letters || (name ? chapterInitials(name) : null),
   };
 }
-
-/** How many people the drawing has frames for (`FRAME_COUNT`). */
-export const WALL_FRAMES = 12;
 
 /**
  * The room of a chapter that is already lived in: an invite's. Its people are

@@ -58,6 +58,7 @@ import {
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -345,7 +346,7 @@ function Pipeline() {
   const noneYet = (
     <EmptyLine
       action={
-        access.add ? (
+        access.add && !hold.chatOnly ? (
           <Button
             size="small"
             unmet={hold.hold}
@@ -483,7 +484,7 @@ function Pipeline() {
             ) : undefined
           }
           action={
-            access.add && moduleOn ? (
+            access.add && moduleOn && !hold.chatOnly ? (
               <NewButton
                 thing={RUSH_BOARD_WORDS.prospect}
                 unmet={hold.hold}
@@ -494,6 +495,7 @@ function Pipeline() {
           onClose={page.closes ? onClose : undefined}
         />
         <PaneBody keep={`recruitment:${view}`}>
+          <ReadOnlyRow />
           {working && runningVote ? (
             <BidVoteBanner vote={runningVote} onOpen={openVote} />
           ) : null}

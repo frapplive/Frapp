@@ -423,6 +423,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/resources",
         params: { [P.documents.folder]: "folder" },
       },
+      // Its other view, Backwork (3C12, #7304).
+      {
+        when: [P.documents.view],
+        pathname: "/resources",
+        params: { [P.documents.view]: "view" },
+      },
     ],
     // Today's phone screen takes only `type`: a document or folder link
     // stays a web page on today's tree (#7609).
@@ -507,11 +513,6 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         params: { [P.events.event]: "id", [P.events.excuse]: "excuse" },
       },
       {
-        when: [P.events.day],
-        pathname: "/calendar-day",
-        params: { [P.events.day]: "day" },
-      },
-      {
         when: [P.events.task],
         pathname: "/activity",
         params: { [P.events.task]: "task" },
@@ -523,6 +524,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/activity",
         params: { [P.events.posting]: "posting" },
         implied: [P.events.view, P.events.whose],
+      },
+      // A day, after every record a link may name beside it.
+      {
+        when: [P.events.day],
+        pathname: "/calendar-day",
+        params: { [P.events.day]: "day" },
       },
       // The Tasks view is today's phone's Activity (which hands a link on
       // to the new Calendar's Tasks with the switch on); whose tasks it
@@ -599,6 +606,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/directory",
         params: { [P.members.member]: "member" },
         implied: [P.members.tab],
+      },
+      // One of its lists (Alumni, New members, Invited): the same names on
+      // both apps (`directoryListAsked`).
+      {
+        when: [P.members.tab],
+        pathname: "/directory",
+        params: { [P.members.tab]: "list" },
       },
     ],
     phone: [

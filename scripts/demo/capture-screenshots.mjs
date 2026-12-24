@@ -29,7 +29,7 @@ import {
   TEMPLATE_NAMESPACE,
   demoIds,
 } from "./seed-demo.mjs";
-import { signInOnWeb } from "./web-sign-in.mjs";
+import { agreeButton, signInOnWeb } from "./web-sign-in.mjs";
 
 // `localhost`, not `127.0.0.1`: the API's CORS allowlist (apps/api/src/main.ts)
 // names `http://localhost:3000`, and every browser call fails preflight from
@@ -144,8 +144,8 @@ async function main() {
       if (landed.startsWith("/sign-in")) {
         throw new Error("bounced to /sign-in — session lost");
       }
-      if (await page.locator(TERMS_PROMPT_CHECKBOX).isVisible()) {
-        throw new Error("the Terms prompt is covering the page");
+      if (await agreeButton(page).isVisible()) {
+        throw new Error("the Terms page is covering this one");
       }
 
       const file = path.join(OUT_DIR, `${slug}.png`);

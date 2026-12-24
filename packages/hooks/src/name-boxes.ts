@@ -1,9 +1,10 @@
 import { useState } from "react";
 import type { ActionFailure } from "./use-failure-line";
 import {
+  isAnotherName,
   isDisplayNameLocked,
   NICKNAME_COPY,
-  offeredNickname,
+  oldNameToKeep,
   realNamePartLine,
   realNamePartProblem,
   realNameReady,
@@ -39,10 +40,10 @@ export function useNameBoxes(
   me: NamedAccount | undefined,
   /**
    * The chapter's nicknames as `useOwnNickname` reads them (#8231): whether
-   * they show, and the member's own. Absent until read, when nothing is
-   * offered.
+   * they show, and the member's own. Null where there are none to read, and
+   * absent until that is known.
    */
-  nicknames?: { enabled: boolean; nickname: string | null },
+  nicknames?: { enabled: boolean; nickname: string | null } | null,
 ) {
   const [draft, setDraft] = useState<NameParts | null>(null);
   const [left, setLeft] = useState<Record<keyof NameParts, boolean>>({
@@ -51,6 +52,7 @@ export function useNameBoxes(
   });
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const [keep, setKeep] = useState(true);
+  const [old, setOld] = useState<string | null>();
 
   const locked = isDisplayNameLocked(me);
   const start = realNameStart(me ?? {});
@@ -58,10 +60,15 @@ export function useNameBoxes(
   const ready = locked || realNameReady(name);
   // The old name a member chose, offered as their nickname (Paul's pick
   // 2026-12-17), once, where the chapter shows nicknames and they have none.
-  const keepable =
-    !locked && nicknames?.enabled === true && !nicknames.nickname
-      ? offeredNickname(me ?? {}, name)
-      : null;
+  // Settled as the boxes open, so nothing under them comes or goes after that.
+  if (me && nicknames !== undefined && old === undefined) {
+    setOld(
+      !locked && nicknames?.enabled === true && !nicknames.nickname
+        ? oldNameToKeep(me)
+        : null,
+    );
+  }
+  const offered = !!old && isAnotherName(old, name);
 
   return {
     locked,
@@ -74,11 +81,14 @@ export function useNameBoxes(
     failure,
     /**
      * The offer to keep the old name as a nickname, ticked to start; `null`
-     * when there is nothing to offer.
+     * when there is none to keep. It is `offered` once a different name is
+     * typed, and a screen keeps its place until then: the boxes over it never
+     * move as they are typed in.
      */
-    keepOld: keepable
+    keepOld: old
       ? {
-          label: NICKNAME_COPY.keepOld(keepable),
+          label: NICKNAME_COPY.keepOld(old),
+          offered,
           checked: keep,
           set: setKeep,
         }
@@ -100,7 +110,8 @@ export function useNameBoxes(
      * Then, when the member kept the offer, saves the old name as their
      * nickname through `keepAs`. If that fails they stay here once, told so
      * with the offer unticked, so the next Continue goes on without it: the
-     * name is saved, and the offer won't come back.
+     * name is saved, and the offer won't come back. `onFailed` has the cause of
+     * either, for a funnel's reason.
      */
     async save(
       send: (body: {
@@ -108,6 +119,7 @@ export function useNameBoxes(
         last_name: string;
       }) => Promise<unknown>,
       keepAs?: (nickname: string) => Promise<unknown>,
+      onFailed?: (cause: unknown) => void,
     ): Promise<boolean> {
       if (locked) return true;
       setFailure(null);
@@ -118,14 +130,16 @@ export function useNameBoxes(
         });
       } catch (error) {
         setFailure(actionFailure(error, REAL_NAME_COPY.saveFailed));
+        onFailed?.(error);
         return false;
       }
-      if (keepable && keep && keepAs) {
+      if (old && offered && keep && keepAs) {
         try {
-          await keepAs(keepable);
-        } catch {
+          await keepAs(old);
+        } catch (error) {
           setKeep(false);
           setFailure({ line: NICKNAME_COPY.keepFailed, retry: false });
+          onFailed?.(error);
           return false;
         }
       }

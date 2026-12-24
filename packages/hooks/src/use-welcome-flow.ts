@@ -15,11 +15,14 @@ import type { HouseView, HouseYou } from "@repo/house-scene/view";
 import {
   faceInitials,
   ONBOARDING_PROFILE_ANSWERED_EVENT,
+  START_WORDS,
   type AnalyticsProperties,
 } from "@repo/validation";
 import { readChapterBranding } from "./chapter-tab";
+import { failureLine } from "./error-copy";
 import { roomOfAChapter } from "./start-house";
 import { useCurrentChapter } from "./use-chapters";
+import type { ActionFailure } from "./use-failure-line";
 import { useHouse } from "./use-house";
 import type { PhotoInHand } from "./use-invite-flow";
 import { useUpdateOnboarding } from "./use-members";
@@ -55,10 +58,7 @@ export function useWelcomeFlow({
     if (await named.save()) {
       void photo.send();
       if (!nameOnly) {
-        track(
-          ONBOARDING_PROFILE_ANSWERED_EVENT,
-          named.answered(photo.picked),
-        );
+        track(ONBOARDING_PROFILE_ANSWERED_EVENT, named.answered(photo.picked));
       }
       setGiven(true);
     }
@@ -113,17 +113,43 @@ export function useOwnRoom(): (
 }
 
 /**
- * Joining is over, whatever was answered last. Marked once, and never in the
- * way: if it doesn't land, the next visit asks again.
+ * Joining is over, whatever was answered last. `finish` marks it so, once, and
+ * answers whether it landed. Nobody goes into the app until it has: the gate
+ * takes them for someone still joining, and would send them straight back.
  */
-export function useFinishJoining(): () => Promise<void> {
+export function useFinishJoining() {
   const { mutateAsync } = useUpdateOnboarding();
-  const finished = useRef<Promise<void> | null>(null);
-  return useCallback(() => {
-    finished.current ??= mutateAsync({ has_completed_onboarding: true }).then(
-      () => undefined,
-      () => undefined,
+  const finishing = useRef<Promise<boolean> | null>(null);
+  const [finished, setFinished] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [failed, setFailed] = useState(false);
+  const finish = useCallback(() => {
+    if (finishing.current) return finishing.current;
+    setFailure(null);
+    const attempt = mutateAsync({ has_completed_onboarding: true }).then(
+      () => {
+        setFinished(true);
+        return true;
+      },
+      (error: unknown) => {
+        finishing.current = null;
+        setFailed(true);
+        setFailure({
+          line: failureLine(error, START_WORDS.finishFailed),
+          retry: true,
+        });
+        return false;
+      },
     );
-    return finished.current;
+    finishing.current = attempt;
+    return attempt;
   }, [mutateAsync]);
+  return {
+    finish,
+    finished,
+    /** Why it didn't land, for the app's error toast; null on another try. */
+    failure,
+    /** It has failed once, so there is a button for it from then on. */
+    failed,
+  };
 }

@@ -182,7 +182,7 @@ A section that folds shows a chevron after its name.
 
 ### CopyWordsButton
 
-A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings.
 The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
@@ -597,7 +597,7 @@ Signing in, joining, finding and starting a chapter, agreeing to new Terms and p
 
 `Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
 
-- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong, under the field.
+- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong, under the field, on a line that is there before it says anything.
 - With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
 - A field and its results never move while someone types: the results lie over the house (`WithResults`).
 
@@ -646,7 +646,7 @@ It stays where it is from tab to tab.
 The floating glass bar that carries a screen's commit: the one main action, named, with a short summary and its related options beside it.
 The glass hugs what it holds and sits in the middle, its controls 6 apart, like the task bar Paul picked on 2026-11-18 (Paul, 2026-12-14, [#7947](https://github.com/frapplive/Frapp/issues/7947): a screen-wide bar with its buttons at opposite edges read as two stray buttons). An option that everyone reads as a symbol (Pause, Resume) is a round icon button; one that needs its word stays a quiet button.
 It is where a phone form commits, so no phone screen ends in a full-width button.
-The one exception is joining (Cutover 4.2, #6560): the picked join boards (`M-Join`, `N-InviteStates`, the "Jordan joining" lane of `O-Paths`) stack the ways in, and each step's answer, full width in a panel at the foot, as web's join does, so the phone's `Button` takes `wide` there and nowhere else.
+The one exception is before the app, where a step over the house ends in its main button, full width ([§ Stage](#stage)).
 Its main action greys the way `Button` does until it can be done.
 
 ### Sheet

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useRef } from "react";
 import { pingOf, yourFrame } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
 import type { HouseView, HouseYou } from "@repo/house-scene/view";
@@ -11,8 +11,10 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { cn } from "../ui/cn";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
+import type { MenuEntry } from "../ui/menu";
 import type { BrowserBack } from "./browser-back";
 import type { HeldPhoto } from "./held-photo";
 import { StepForm } from "./sign-in-steps";
@@ -37,6 +39,7 @@ export function NameStep({
   agrees = false,
   back = null,
   browserBack,
+  menu,
   layers,
 }: {
   named: NameStepState;
@@ -55,9 +58,13 @@ export function NameStep({
   back?: (() => void) | null;
   /** Where that isn't the arrow's (`Stage`). */
   browserBack?: BrowserBack;
+  /** The account's menu, where there is no other way out of it. */
+  menu?: readonly MenuEntry[];
   /** What the button may have to ask first (`Stage`). */
   layers?: ReactNode;
 }) {
+  const last = useRef<HTMLInputElement>(null);
+  const why = useId();
   const { asks, name, ready, keepOld } = named;
   useFailureToast(named.failure, {
     track: "name-step: failed",
@@ -77,6 +84,7 @@ export function NameStep({
       view={{ ...view, look: "you" }}
       back={doing ? null : back}
       browserBack={browserBack}
+      menu={menu}
       layers={layers}
     >
       <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
@@ -88,7 +96,10 @@ export function NameStep({
         {asks ? (
           <>
             <div className="fr:flex fr:items-start fr:gap-2">
-              <Box label={REAL_NAME_COPY.firstLabel}>
+              <Box
+                label={REAL_NAME_COPY.firstLabel}
+                wrong={named.lineFor("first") && why}
+              >
                 <TextField
                   name="given-name"
                   value={name.first}
@@ -98,12 +109,17 @@ export function NameStep({
                   autoCapitalize="words"
                   autoCorrect="off"
                   enterKeyHint="next"
+                  onKeyDown={(event) => goesOn(event, last.current)}
                   onChange={(event) => named.type("first", event.target.value)}
                   onBlur={() => named.leaveBox("first")}
                 />
               </Box>
-              <Box label={REAL_NAME_COPY.lastLabel}>
+              <Box
+                label={REAL_NAME_COPY.lastLabel}
+                wrong={named.lineFor("last") && why}
+              >
                 <TextField
+                  ref={last}
                   name="family-name"
                   value={name.last}
                   disabled={held}
@@ -117,12 +133,15 @@ export function NameStep({
                 />
               </Box>
             </div>
-            <Refused>{named.lineFor("first") ?? named.lineFor("last")}</Refused>
+            <Refused id={why}>
+              {named.lineFor("first") ?? named.lineFor("last")}
+            </Refused>
           </>
         ) : null}
         {keepOld ? (
           <Aside>
             <Checkbox
+              className={cn(!keepOld.offered && "fr:invisible")}
               track="name-step: keep old name"
               checked={keepOld.checked}
               onCheckedChange={keepOld.set}
@@ -156,9 +175,17 @@ export function NameStep({
   );
 }
 
-function Box({ label, children }: { label: string; children: ReactNode }) {
+/** The key that says Next goes to the next box, and presses nothing. */
+function goesOn(event: KeyboardEvent, next: HTMLInputElement | null) {
+  // Enter also ends a word being composed.
+  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+  event.preventDefault();
+  next?.focus();
+}
+
+function Box({ children, ...field }: Parameters<typeof Field>[0]) {
   return (
-    <Field label={label} className="fr:flex-1">
+    <Field {...field} className="fr:flex-1">
       {children}
     </Field>
   );

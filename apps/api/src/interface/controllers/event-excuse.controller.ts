@@ -23,6 +23,7 @@ import { EventExcuseService } from '../../application/services/event-excuse.serv
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
@@ -109,6 +110,7 @@ export class EventExcuseController {
   }
 
   @Delete('me')
+  @FreeTier()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Withdraw your pending or approved excuse',

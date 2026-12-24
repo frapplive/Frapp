@@ -72,6 +72,12 @@ function card(over: Partial<InviteDetails> = {}): InviteDetails {
     ...over,
   } as InviteDetails;
 }
+/** Refuses the next chapter switch, as the server or a lost connection does. */
+const wontOpen = (refused = false) =>
+  vi.mocked(app.selectChapter).mockImplementationOnce(async (_id, options) => {
+    if (refused) options.onRefused();
+    return false;
+  });
 const reads = (invite: InviteDetails | undefined, error: unknown = null) => {
   api.details = {
     data: invite,
@@ -82,9 +88,11 @@ const reads = (invite: InviteDetails | undefined, error: unknown = null) => {
   };
 };
 const memberOf = (...ids: string[]) => {
+  const data = ids.map((chapter_id) => ({ chapter_id }));
   api.chapters = {
-    data: ids.map((chapter_id) => ({ chapter_id })),
+    data,
     isPending: false,
+    refetch: vi.fn(async () => ({ data })),
   };
 };
 
@@ -94,10 +102,12 @@ let app: InviteFlowApp;
 const notes = (name: string) => () => void did.push(name);
 const who = () => ({
   named: {
-    save: vi.fn(async () => {
-      did.push("save name");
-      return true;
-    }),
+    save: vi.fn<(onFailed?: (cause: unknown) => void) => Promise<boolean>>(
+      async () => {
+        did.push("save name");
+        return true;
+      },
+    ),
     answered: () => ({ photo: "added", name_step: "added" }) as const,
   },
   photo: { picked: true, send: vi.fn(async () => void did.push("send photo")) },
@@ -122,12 +132,13 @@ beforeEach(() => {
     offline: false,
     door: { opened: () => true, open: vi.fn(notes("door")) },
     signOut: async () => void did.push("sign out"),
-    selectChapter: async (id) => void did.push(`select ${id}`),
+    selectChapter: vi.fn(async (id) => did.push(`select ${id}`) > 0),
     forget: notes("forget"),
     onJoined: notes("felt"),
     track: vi.fn((event) => void did.push(event)),
     go: {
       home: notes("home"),
+      back: notes("back"),
       find: notes("find"),
       toInvite: (token) => void did.push(`to ${token}`),
     },
@@ -230,14 +241,14 @@ describe("who the visitor is to the chapter", () => {
     expect(start().result.current.step).toBe("name");
   });
 
-  it("sends a member of another chapter back to it, and anyone else to find theirs", () => {
+  it("sends a member back to where they were, and anyone else to find their chapter", () => {
     memberOf("other");
     const { result, now } = start({
       door: { opened: () => false, open: notes("door") },
     });
     expect(result.current.findAnother).toBeNull();
     act(() => result.current.back?.());
-    expect(did).toEqual(["forget", "home"]);
+    expect(did).toEqual(["forget", "back"]);
     did = [];
     memberOf();
     now();
@@ -278,15 +289,6 @@ describe("what it says", () => {
       title: START_WORDS.invitedBy(KTG),
     });
     expect(JSON.stringify(words)).not.toContain("Casey");
-  });
-
-  it("says the link has expired only where a new one would work", () => {
-    for (const state of ["expired", "used", "off"] as const) {
-      reads(card({ state }));
-      expect(start().result.current.card?.dead).toBe(START_WORDS.deadLink);
-    }
-    reads(card({ state: "locked" }));
-    expect(start().result.current.card?.dead).toBe(START_WORDS.lockedLink(KTG));
   });
 });
 
@@ -372,9 +374,9 @@ describe("the join", () => {
       "save name",
       "redeem",
       "record joined",
-      "forget",
       "felt",
       "select ktg",
+      "forget",
     ]);
     expect(result.current).toMatchObject({ step: "joined", doing: false });
     // Not under the last chapter, or none: the app has to be in this one.
@@ -416,13 +418,17 @@ describe("the join", () => {
     expect(api.redeem).not.toHaveBeenCalled();
   });
 
-  it("doesn't join under a name that wasn't saved", async () => {
+  it("doesn't join under a name that wasn't saved, and records why", async () => {
     const { result } = start();
     const unsaved = who();
-    unsaved.named.save.mockResolvedValue(false);
+    unsaved.named.save.mockImplementation(async (onFailed) => {
+      onFailed?.({ statusCode: 503 });
+      return false;
+    });
     act(() => result.current.join(unsaved));
     await settle();
     expect(api.redeem).not.toHaveBeenCalled();
+    expect(joinFailures()).toEqual([{ step: "join-failed", reason: "server" }]);
     expect(result.current).toMatchObject({ step: "name", doing: false });
   });
 
@@ -539,8 +545,113 @@ describe("a join that fails", () => {
     const { result } = start();
     act(() => result.current.join(who()));
     await settle();
-    expect(did).toEqual(["save name", "forget", "select ktg", "home"]);
+    expect(did).toEqual(["save name", "select ktg", "forget", "home"]);
     expect(joinFailures()).toEqual([]);
+  });
+
+  /** The join landed, and its answer never came. */
+  async function unanswered() {
+    refuse(new TypeError("Failed to fetch"));
+    const flow = start();
+    act(() => flow.result.current.join(who()));
+    await settle();
+    did = [];
+    return flow;
+  }
+
+  it("goes on as joined when a one-person link was used up by a join whose answer was lost", async () => {
+    const { result } = await unanswered();
+    refuse({ statusCode: 410 });
+    api.details.refetch = vi.fn(async () => ({
+      data: card({ state: "used" }),
+    }));
+    api.chapters.refetch = vi.fn(async () => ({
+      data: [{ chapter_id: "ktg" }],
+    }));
+    act(() => result.current.join(who()));
+    await settle();
+    expect(did).toContain("record joined");
+    expect(result.current).toMatchObject({ step: "joined", failure: null });
+    // The lost one is the only failure there was.
+    expect(joinFailures()).toHaveLength(1);
+  });
+
+  it("goes on as joined when the chapter says so after a join whose answer was lost", async () => {
+    const { result } = await unanswered();
+    refuse({ statusCode: 409 });
+    act(() => result.current.join(who()));
+    await settle();
+    expect(result.current.step).toBe("joined");
+    expect(did).not.toContain("home");
+  });
+});
+
+describe("a chapter that won't open", () => {
+  it("is said, joins nobody twice, and the photo still goes once it opens", async () => {
+    const { result, now } = start();
+    wontOpen();
+    const rusty = who();
+    act(() => result.current.join(rusty));
+    await settle();
+    expect(result.current).toMatchObject({
+      step: "name",
+      doing: false,
+      back: null,
+      failure: { line: START_WORDS.chapterFailed, retry: true },
+    });
+    // The chapter they were in is still the one open, and the invite waits.
+    expect(did).not.toContain("forget");
+    act(() => result.current.join(rusty));
+    await settle();
+    expect(api.redeem).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ step: "joined", failure: null });
+    expect(did).toContain("forget");
+    api.activeChapter = "ktg";
+    now();
+    expect(rusty.photo.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a member where they are, to open it again", async () => {
+    memberOf("ktg");
+    const { result } = start();
+    wontOpen();
+    act(() => result.current.open());
+    await settle();
+    expect(did).toEqual([]);
+    expect(result.current).toMatchObject({
+      step: "member",
+      doing: false,
+      failure: { retry: true },
+    });
+    act(() => result.current.open());
+    await settle();
+    expect(did).toEqual(["select ktg", "forget", "home"]);
+  });
+
+  it("isn't tried again for someone it has removed", async () => {
+    memberOf("ktg");
+    const { result } = start();
+    wontOpen(true);
+    act(() => result.current.open());
+    await settle();
+    expect(result.current.failure).toMatchObject({
+      line: START_WORDS.chapterRefused,
+      retry: false,
+    });
+    expect(api.chapters.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("is nothing to the next account at the same door", async () => {
+    const { result, now } = start();
+    wontOpen();
+    act(() => result.current.join(who()));
+    await settle();
+    now({ session: "out" });
+    expect(result.current.step).toBe("invite");
+    now({ session: "in" });
+    act(() => result.current.join(who()));
+    await settle();
+    expect(api.redeem).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -629,11 +740,11 @@ describe("someone who may be a member under another account", () => {
 describe("opening a chapter they are in", () => {
   beforeEach(() => memberOf("ktg"));
 
-  it("puts the invite away, switches, and goes home", async () => {
+  it("switches, puts the invite away, and goes home", async () => {
     const { result } = start();
     act(() => result.current.open());
     await settle();
-    expect(did).toEqual(["forget", "select ktg", "home"]);
+    expect(did).toEqual(["select ktg", "forget", "home"]);
   });
 
   it("stays when the switch is refused", async () => {
@@ -669,7 +780,10 @@ describe("another link", () => {
     expect(flow.result.current.linkError).toBe(START_WORDS.badLink);
     act(() => flow.result.current.typeLink("hello"));
     expect(flow.result.current.linkError).toBeNull();
-    expect(did).toEqual([]);
+    expect(did).toEqual(["record join-failed"]);
+    expect(joinFailures()).toEqual([
+      { step: "join-failed", reason: "wrong_link" },
+    ]);
   });
 
   it("reads this one again when it is the same link", () => {

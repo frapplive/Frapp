@@ -22,10 +22,12 @@ export {
   FORBIDDEN_ANALYTICS_PROPERTY_KEYS,
   RESERVED_ANALYTICS_PROPERTY_KEYS_TEXT,
 } from "./analytics";
-// Client-side analytics opt-out. Fourth shared client gate alongside `can`,
-// `isModuleEnabled`, and `subscriptionWriteState`.
+// Client-side analytics opt-out. One of the shared client gates,
+// alongside `can` and `isModuleEnabled`.
 export * from "./analytics-opt-out";
 export * from "./api-error-codes";
+// Which dashboard links open the phone app (#4002, #6050).
+export * from "./app-link-paths";
 export * from "./app-moved";
 // Frapp Intelligence (#450): the request, the versioned stream format, and its copy.
 export * from "./ask";

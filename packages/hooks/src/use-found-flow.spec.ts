@@ -1,7 +1,9 @@
 /** @vitest-environment jsdom */
+import { onlineManager } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { START_WORDS } from "@repo/validation";
+import { membershipsRead } from "./app-gate";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { DEFAULT_CHAPTER_ACCENT } from "./chapter-identity";
 import {
@@ -164,6 +166,7 @@ describe("starting a chapter", () => {
   afterEach(() => {
     vi.useRealTimers();
     holdFoundingChoice(null);
+    onlineManager.setOnline(true);
   });
 
   const wait = (ms = 0) =>
@@ -444,14 +447,21 @@ describe("starting a chapter", () => {
       expect(photo.send).toHaveBeenCalledOnce();
     });
 
-    it("never leaves the app a list from before there was a chapter", async () => {
+    it("never leaves the app to take a list from before there was a chapter", async () => {
       const run = await named();
       answers["GET /v1/chapters"] = () =>
         asked.includes("POST /v1/chapters/onboard") ? never() : [];
       act(() => run.flow().setUp());
       await run.settle();
       const { queryKey } = accessibleChaptersQuery(client as never);
-      expect(queryClient.current.getQueryData(queryKey)).toBeUndefined();
+      const list = queryClient.current.getQueryState(queryKey)!;
+      expect(
+        membershipsRead({
+          data: list.data as never[],
+          isError: list.status === "error",
+          fetchStatus: list.fetchStatus,
+        }),
+      ).toEqual({ data: undefined, failed: false });
     });
 
     it("ticks each thing off when it is there, the room gaining something for each", async () => {
@@ -544,7 +554,45 @@ describe("starting a chapter", () => {
       });
       expect(run.flow().named.failure).not.toBeNull();
       expect(asked).not.toContain("POST /v1/chapters/onboard");
-      expect(steps).not.toContain("open-chapter reached");
+    });
+
+    it("answers at once with no connection, on the step they are on", async () => {
+      const run = await named();
+      asked = [];
+      onlineManager.setOnline(false);
+      act(() => run.flow().setUp());
+      expect(run.flow().step).toBe("name");
+      expect(say).toHaveBeenCalledExactlyOnceWith(
+        "Couldn't set up the chapter. No connection.",
+        "found-flow: set up failed",
+      );
+      expect(asked).toEqual([]);
+      expect(steps.slice(-2)).toEqual([
+        "open-chapter reached",
+        "open-chapter failed offline",
+      ]);
+      onlineManager.setOnline(true);
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(asked).toContain("POST /v1/chapters/onboard");
+    });
+
+    it("comes back from a connection lost under it, though the web's reads wait for one", async () => {
+      queryClient.current.setDefaultOptions({ queries: { retry: 3 } });
+      const run = await named();
+      const lost = refuses({});
+      Object.assign(answers, {
+        "PATCH /v1/users/me": () => {
+          onlineManager.setOnline(false);
+          return lost();
+        },
+        "GET /v1/chapters": lost,
+      });
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(run.flow().step).toBe("name");
+      expect(run.flow().named.failure).not.toBeNull();
+      expect(steps.at(-1)).toBe("open-chapter failed offline");
     });
 
     it("keeps the saved name when the chapter isn't made, and one press tries again", async () => {
@@ -823,6 +871,17 @@ describe("starting a chapter", () => {
         "choose-look finished",
         "open-chapter reached",
         "open-chapter failed server",
+        "open-chapter reached",
+        "open-chapter failed server",
+      ]);
+    });
+
+    it("has the press, and why, when the name isn't saved", async () => {
+      answers["PATCH /v1/users/me"] = refuses({ statusCode: 500 });
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(steps.slice(-2)).toEqual([
         "open-chapter reached",
         "open-chapter failed server",
       ]);

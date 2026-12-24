@@ -1,7 +1,7 @@
 import { localDateIn } from './zoned-time';
 
 /** The clock a chapter's billing dates are read on. */
-const BILLING_TIME_ZONE = 'America/New_York';
+export const BILLING_TIME_ZONE = 'America/New_York';
 
 /**
  * When Stripe charges a chapter whose free days end at `midnight`. Stripe

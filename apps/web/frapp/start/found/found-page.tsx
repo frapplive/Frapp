@@ -65,7 +65,7 @@ function Opened() {
     state === "checking" ? null : state === "signed-in",
   );
   // `proxy.ts` signs a visit in before it gets here: this is a session that
-  // ended since. What was picked is still held when they are back.
+  // ended since, and what was picked went with it (`FrappRoot`).
   const signedOut = state === "signed-out";
   const elsewhere =
     opens.to === "find"

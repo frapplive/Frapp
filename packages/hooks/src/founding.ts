@@ -41,7 +41,8 @@ export const FOUND_PATH = "/found";
  * The choice Find your chapter hands the founder's path: picked there (a
  * directory row's Start, or Add your chapter), read by `/found` when it
  * opens. Kept for the session, never stored: `/found` opened with nothing
- * held goes back to Find your chapter. Cleared once the chapter is made.
+ * held goes back to Find your chapter. Cleared once the chapter is made, and
+ * by each app when its account signs out or changes.
  */
 let heldChoice: FoundingChoice | null = null;
 
@@ -109,12 +110,11 @@ export type FoundingChoice = {
 };
 
 /**
- * The identity a directory row fills in, as both of today's wizards fill it
- * (`applyDirectoryMatch` in `chapter-wizard.tsx` and `create-chapter.tsx`):
- * the row's names, letters and founding year, the mark fields its
- * organization's profile decides, and the organization's own first colour
- * over the directory's placeholder gold. `previous` is the choice before
- * this pick, so a row picked over another undoes what the other set.
+ * The identity a directory row fills in: the row's names, letters and founding
+ * year, the mark fields its organization's profile decides, and the
+ * organization's own first colour over the directory's placeholder gold.
+ * `previous` is the choice before this pick, so a row picked over another
+ * undoes what the other set.
  */
 export function identityFromDirectoryRow(
   row: ChapterDirectoryResult,

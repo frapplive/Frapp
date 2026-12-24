@@ -9,6 +9,7 @@ import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { OutgoingGif } from "@repo/chat-core/types";
 import {
   gifToSend,
+  useChatOnly,
   useGifAvailability,
   useMyPermissions,
   useRequestChatUploadUrls,
@@ -372,6 +373,7 @@ export function usePlusCreateContext(): PlusCreateContext {
     role: useMyPermissions(),
     modules: useChapterModules(),
     offline: useConnection().isOffline,
+    chatOnly: useChatOnly(),
     // Read only by a form reached without its row; the plus draws no
     // footer, as web's doesn't.
     roleRetryHint: PHONE_ROLE_RETRY,

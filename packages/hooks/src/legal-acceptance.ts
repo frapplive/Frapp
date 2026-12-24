@@ -69,13 +69,12 @@ export function useLegalAcceptance(options?: { enabled?: boolean }) {
 
 /**
  * Mark the cached status accepted after a request that recorded the
- * acceptance server-side: the Terms prompt, a join with the box ticked, or
- * the create-chapter wizard.
+ * acceptance server-side: the Terms page, a join, or a new chapter.
  *
  * Written straight into the cache rather than only invalidated. Those
  * requests also refresh the viewer's memberships, and a gate that saw the new
  * membership before the refetched status would flash the Terms prompt at
- * someone who ticked the box a moment ago. The invalidation that follows
+ * someone who agreed a moment ago. The invalidation that follows
  * still reads the server's answer.
  */
 export function markLegalAcceptanceRecorded(queryClient: QueryClient): void {

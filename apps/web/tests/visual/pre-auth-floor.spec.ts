@@ -6,21 +6,10 @@ import { DASHBOARD_ROUTES, PRE_AUTH_ROUTES } from "./routes";
 /**
  * The 375px floor for the routes a signed-out visitor sees.
  *
- * `responsive-floor.spec.ts` covers the sixteen dashboard routes and cannot
- * cover these: it asserts each route did **not** land on `/sign-in`, which is
- * the guard that stops a regressed `SUPABASE_AUTH_BYPASS` from turning all
- * sixteen into green measurements of the sign-in card. For a pre-auth route
- * that assertion is inverted, so these carry a per-route expected URL instead.
- *
- * The #920 Profile & pre-auth slice rebuilt `/sign-in`, `/sign-up` and `/join`
- * and repainted `/` and `/no-access`; before it, nothing measured any of them
- * at any width. `/join` still is not measured here — see `routes.ts`.
- *
- * **Worth stating: these four are the routes this harness renders *correctly*.**
- * Its usual limitation is that a sessionless run leaves roughly ten of the
- * sixteen dashboard routes showing an empty-state card instead of their real
- * content. Signed out is not a degraded mode for a sign-in screen; it is the
- * only mode, so this suite is real coverage rather than shell coverage.
+ * `responsive-floor.spec.ts` can't cover them: it asserts each route did
+ * **not** land on `/sign-in`, the guard that stops a regressed
+ * `SUPABASE_AUTH_BYPASS` from measuring the sign-in screen under every other
+ * route's name. Here that is backwards, so each route says where it lands.
  */
 
 const FLOOR = 375;
@@ -31,64 +20,49 @@ test.describe("pre-auth routes hold the 375px floor", () => {
   });
 
   for (const { route, expectUrl } of PRE_AUTH_ROUTES) {
-    test(`${route} does not scroll horizontally at ${FLOOR}px`, async ({ page }) => {
+    test(`${route} does not scroll horizontally at ${FLOOR}px`, async ({
+      page,
+    }) => {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
 
-      // The inverse of the dashboard suite's assertion, and load-bearing for
-      // the same reason: a pre-auth route that quietly redirected would
-      // otherwise be measured under another route's name.
       await expect(page).toHaveURL(expectUrl);
-      await expect(page.locator("main")).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Continue with email" }),
+      ).toBeVisible();
 
-      const measured = await page.evaluate((floor) => {
-        const main = document.querySelector("main");
-        const style = main ? getComputedStyle(main) : null;
-        const budget =
-          floor -
-          (style
-            ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
-            : 0);
-
-        const clipped = (el: Element): boolean => {
-          for (let node: Element | null = el; node && node !== main; node = node.parentElement) {
-            const overflowX = getComputedStyle(node).overflowX;
-            if (overflowX === "auto" || overflowX === "scroll" || overflowX === "hidden") {
-              return true;
-            }
-          }
-          return false;
-        };
-
-        const widest = [...(main?.querySelectorAll("*") ?? [])]
-          .filter((el) => el.scrollWidth > budget && !clipped(el))
-          .sort((a, b) => b.scrollWidth - a.scrollWidth)[0];
-
+      // The words scroll in a box of their own (`frapp/start/stage.tsx`), so
+      // the document alone would always hold the floor.
+      const measured = await page.evaluate(() => {
+        const inside = [...document.querySelectorAll("main *")];
+        const scrollers = [
+          document.documentElement,
+          ...inside.filter((el) =>
+            /auto|scroll/.test(getComputedStyle(el).overflowX),
+          ),
+        ];
+        const widest = inside.sort(
+          (a, b) =>
+            b.getBoundingClientRect().right - a.getBoundingClientRect().right,
+        )[0];
         return {
-          scrollWidth: document.documentElement.scrollWidth,
-          budget,
+          scrollers: scrollers.length,
+          past: Math.max(
+            ...scrollers.map((el) => el.scrollWidth - el.clientWidth),
+          ),
           widest: widest
-            ? {
-                width: widest.scrollWidth,
-                tag: widest.tagName.toLowerCase(),
-                className: widest.getAttribute("class") ?? "",
-              }
-            : null,
+            ? `<${widest.tagName.toLowerCase()} class="${widest.getAttribute("class") ?? ""}">`
+            : "nothing",
         };
-      }, FLOOR);
+      });
 
+      expect(measured.scrollers, "nothing in <main> scrolls").toBeGreaterThan(
+        1,
+      );
       expect(
-        measured.scrollWidth,
-        measured.widest
-          ? `${route} overflows by ${measured.scrollWidth - FLOOR}px. The widest ` +
-            `element inside <main> is <${measured.widest.tag}> at ` +
-            `${measured.widest.width}px against a ${measured.budget}px budget: ` +
-            `class="${measured.widest.className}".`
-          : `${route} overflows by ${measured.scrollWidth - FLOOR}px, but every element ` +
-            `inside <main> fits the ${measured.budget}px budget. The pre-auth column is ` +
-            "`max-w-[400px] mx-auto` with `px-6`, so a breach here is the column's " +
-            "padding or a child that cannot wrap — check the footer link row first.",
-      ).toBeLessThanOrEqual(FLOOR);
+        measured.past,
+        `${route} overflows by ${measured.past}px. Furthest right in <main>: ${measured.widest}`,
+      ).toBeLessThanOrEqual(0);
     });
   }
 });

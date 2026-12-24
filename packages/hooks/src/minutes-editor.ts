@@ -15,6 +15,9 @@ import {
   type MeetingContent,
   type MinutesEditDraft,
 } from "@repo/validation";
+import { useChatOnly } from "./chapter-gates";
+import type { MinutesOpening } from "./resources-minutes";
+import { useViewerUserId } from "./use-user";
 import {
   useLinkMeetingEvent,
   useMeeting,
@@ -137,7 +140,15 @@ export type MinutesEditorRead =
    * by their address: the page says so rather than offering a form the
    * server would refuse (`meetings.md` § Permissions).
    */
-  | { status: "readOnly"; meeting: MeetingMinutes }
+  | {
+      status: "readOnly";
+      meeting: MeetingMinutes;
+      /**
+       * Where the viewer's own draft reads instead, while the chapter is chat
+       * only (#8877): its event's page, or its own.
+       */
+      opens: MinutesOpening | null;
+    }
   | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
   | ({ status: "ready" } & MinutesEditor);
 
@@ -197,10 +208,23 @@ function ownWords(draft: MinutesEditDraft): MinutesEditDraft {
 /** The minutes by id, and the editor over them once they are read. */
 export function useMinutesEditor(meetingId: string): MinutesEditorRead {
   const read = useMeeting(meetingId);
+  const chatOnly = useChatOnly();
+  const viewerId = useViewerUserId();
   const editable = read.data?.can_edit ? read.data : null;
   const editor = useMinutesEditorOver(editable, () => read.refetch());
   if (read.data && !read.data.can_edit) {
-    return { status: "readOnly", meeting: read.data };
+    const meeting = read.data;
+    const ownDraft =
+      chatOnly && meeting.status === "draft" && meeting.created_by === viewerId;
+    return {
+      status: "readOnly",
+      meeting,
+      opens: !ownDraft
+        ? null
+        : meeting.event_id
+          ? { kind: "event", eventId: meeting.event_id }
+          : { kind: "meeting", meetingId },
+    };
   }
   if (editor) return { status: "ready", ...editor };
   if (read.isError) {

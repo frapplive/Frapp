@@ -25,6 +25,7 @@ import { ReportExportService } from '../../application/services/report-export.se
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
@@ -196,6 +197,7 @@ function truncationNotice(result: ReportResult<unknown>): string | undefined {
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.REPORTS_EXPORT)
 @RequireModule('reports')
+@FreeTier()
 @Controller('reports')
 export class ReportController {
   private readonly logger = new Logger(ReportController.name);

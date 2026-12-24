@@ -15,9 +15,8 @@ const PRODUCTION_ORIGIN = "https://app.frapp.live";
  * and the Android package are both `live.frapp.mobile`, the scheme is `frapp://`,
  * and the App Store id is App Store Connect's Apple ID for the app
  * (`apps/mobile/eas.json` → `submit.production.ios.ascAppId`). One home, so the
- * web's invite hand-off (`apps/web/components/auth/app-handoff.tsx`), its Get
- * the app card (`apps/web/components/layout/get-the-app-card.tsx`), the API's
- * update screen default and the app-link files can't name different apps.
+ * web's invites and its offers of the app (`apps/web/lib/app-install.ts`), the
+ * API's update screen default and the app-link files can't name different apps.
  */
 
 export const NATIVE_APP_ID = "live.frapp.mobile";
@@ -99,24 +98,6 @@ export function nativeAppForOrigin(
     ? PRODUCTION_NATIVE_APP
     : STAGING_NATIVE_APP;
 }
-
-/**
- * The paths on the dashboard origin the app claims as universal links (iOS)
- * and App Links (Android): the invite, and the event check-in code a phone's
- * camera reads (`./check-in-link`, 2026-11-13). Every other dashboard page
- * stays on the web (the phone dashboard suggests the app with a card it can
- * close). The web's `/.well-known` files publish these. iOS takes its paths
- * from the web's file, so a path added here reaches every iOS build with
- * `applinks:app.frapp.live` (0.11.0 on) at the next web deploy: add one only
- * once the installed builds have its route, or they open it on Chat home.
- * Android claims each path in `apps/mobile/app.json`'s `intentFilters`, which
- * is native, so a new Android path waits on the next native version
- * (`app.config.spec.ts` lists the ones waiting). The dashboard's other
- * addresses (`./web-addresses`), a message's link among them, wait on both:
- * the phone's `+native-intent` handler reads them (#6050), and when to claim
- * them is #6185.
- */
-export const APP_LINK_PATHS = ["/join", "/check-in"] as const;
 
 /**
  * Whether `url` is on one of `origins` (a caller's dashboard origin). The one

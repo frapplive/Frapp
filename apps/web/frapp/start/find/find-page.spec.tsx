@@ -496,6 +496,9 @@ describe("finding your chapter on the web", () => {
       await paste("our group chat");
       expect(state.push).not.toHaveBeenCalled();
       expect(screen.getByRole("alert")).toHaveTextContent(START_WORDS.badLink);
+      expect(field(START_WORDS.linkLabel)).toHaveAccessibleDescription(
+        START_WORDS.badLink,
+      );
       await userEvent.type(field(START_WORDS.linkLabel), "!");
       expect(screen.queryByText(START_WORDS.badLink)).toBeNull();
     });
@@ -623,25 +626,39 @@ describe("finding your chapter on the web", () => {
         expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
       });
 
-      it("lights none on a phone, where Enter is Next", async () => {
-        windowIs(390, 844);
-        state.schools = answer([CYPHER, CRU]);
-        await atSchool();
-        await type("Cyp");
-        expect(lit(school())).toBeNull();
-        await userEvent.keyboard("{Enter}");
-        await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
-        await press(START_WORDS.kinds.ifc);
-        expect(heldFoundingChoice()).toMatchObject({
-          identity: { university: "Cyp" },
-          schoolId: null,
-        });
-      });
+      it.each([
+        ["a computer", 1280, 800],
+        ["a phone", 390, 844],
+      ])(
+        "keeps what was typed at Enter on %s, unless it is one's whole name",
+        async (_, width, height) => {
+          windowIs(width, height);
+          state.schools = answer([CYPHER, CRU]);
+          for (const [typed, schoolId] of [
+            ["Cypher", null],
+            ["cypher college", CYPHER.id],
+          ] as const) {
+            await atSchool();
+            await type(typed);
+            expect(lit(school())).toBeNull();
+            await userEvent.keyboard("{Enter}");
+            await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
+            await press(START_WORDS.kinds.ifc);
+            expect(heldFoundingChoice()).toMatchObject({
+              identity: { university: schoolId ? CYPHER.name : typed },
+              schoolId,
+            });
+            cleanup();
+            window.sessionStorage.clear();
+          }
+        },
+      );
 
       it("moves by the arrows, and Enter takes the lit line", async () => {
         state.schools = answer([CYPHER, CRU]);
         await atSchool();
         await type("Cyp");
+        await userEvent.keyboard("{ArrowDown}");
         expect(lit(school())).toBe("Cypher College");
         await userEvent.keyboard("{ArrowDown}{ArrowDown}");
         expect(lit(school())).toBe(CRU_ROW);
@@ -699,7 +716,7 @@ describe("finding your chapter on the web", () => {
         state.schools = answer([CRU]);
         await atSchool();
         await type("Cyp");
-        await userEvent.keyboard("{Enter}");
+        await userEvent.keyboard("{ArrowDown}{Enter}");
         await waitFor(() => expect(title()).toBe(START_WORDS.kindTitle));
         cleanup();
         state.schools = answer([]);
@@ -801,11 +818,10 @@ describe("finding your chapter on the web", () => {
     });
   });
 
-  it("an address Apple made up says why first, with another sign-in beside it (#5775)", async () => {
+  it("an address Apple made up says so first, with another sign-in beside it (#5775)", async () => {
     state.session = signedIn("x7@privaterelay.appleid.com");
     open();
-    expect(screen.getByText(START_WORDS.relayTitle)).toBeInTheDocument();
-    expect(screen.getByText(START_WORDS.relayLine)).toBeInTheDocument();
+    expect(screen.getByText(START_WORDS.relay)).toBeInTheDocument();
     // Offered once: not again under the search.
     expect(
       screen.getAllByRole("button", { name: START_WORDS.otherSignIn }),

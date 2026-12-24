@@ -1,9 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  countdownClock,
-  useSendAgainCountdown,
-} from "./sign-in";
+import { countdownClock, useSendAgainCountdown } from "./sign-in";
 
 describe("countdownClock", () => {
   it("writes the wait as the boards do", () => {

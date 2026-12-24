@@ -13,7 +13,7 @@ import { cn } from "../../ui/cn";
 import { Face } from "../../ui/face";
 import { LinkField } from "../find/asks";
 import { Stage, useAround } from "../stage";
-import { Later, Says, TermsLine } from "../words";
+import { Later, Says } from "../words";
 
 /**
  * An invite, said over the ways in or the way through the door: whose it is,
@@ -66,9 +66,12 @@ export function Invited({ card }: { card: InviteCardWords }) {
 export function DoorStep({
   flow,
   card,
+  email,
 }: {
   flow: InviteFlow;
   card: InviteCardWords;
+  /** The account that would go in. */
+  email: string | null;
 }) {
   return (
     <Stage step="door" label={card.title} view={flow.street} back={flow.back}>
@@ -76,8 +79,15 @@ export function DoorStep({
       <Button variant="main" className="fr:w-full" onClick={flow.goIn}>
         {START_WORDS.continue}
       </Button>
+      {email ? (
+        <Later
+          label={START_WORDS.notYou(email)}
+          track="invite-flow: not this account"
+          held={flow.doing}
+          onClick={flow.signInAnotherWay}
+        />
+      ) : null}
       <FindAnother flow={flow} />
-      <TermsLine />
     </Stage>
   );
 }

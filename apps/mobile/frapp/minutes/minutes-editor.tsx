@@ -52,6 +52,8 @@ import {
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { asRoute } from "@/lib/href";
+import { minutesOpeningRoute } from "../resources/open-file";
 import { loneEntry } from "../events/event-menu";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { LinkMeeting } from "./link-meeting";
@@ -76,7 +78,14 @@ import { MinutesProperties } from "./minutes-readers";
  * Pushed at `/minutes?id=<id>` (`minutesPath`).
  */
 export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
+  const router = useRouter();
   const read = useMinutesEditor(meetingId);
+  // A chat only chapter's draft reads on its event's page, or its own.
+  const opens = read.status === "readOnly" ? read.opens : null;
+  const readsAt = opens ? minutesOpeningRoute(opens) : null;
+  useEffect(() => {
+    if (readsAt) router.replace(asRoute(readsAt));
+  }, [router, readsAt]);
   if (read.status === "ready") return <Editor editor={read} />;
   return (
     <Screen header={<Header lead="back" />}>

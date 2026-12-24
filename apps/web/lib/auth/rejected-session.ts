@@ -1,6 +1,7 @@
 "use client";
 
 import { isSessionOver } from "@repo/hooks/auth-error-copy";
+import { COUNCIL_REVIEW_PATH, SCHOOL_PAGE_PATH } from "@repo/validation";
 import { isAuthSessionMissingError, type User } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { signOutCurrentSession, signingOutHere } from "@/lib/auth/session";
@@ -49,6 +50,9 @@ const SIGNED_OUT_ROUTES = [
   // The camera check-in link's page: signed out, it offers the app and sign
   // in with the link kept, and its Sign out keeps the link the same way.
   "/check-in",
+  // Both sign in where they stand, and their links carry what they are for.
+  SCHOOL_PAGE_PATH,
+  COUNCIL_REVIEW_PATH,
   "/auth",
 ];
 
@@ -127,8 +131,8 @@ export async function handleRejectedSession(): Promise<void> {
 
 /**
  * The signed-in user, for a page that sends a signed-out visitor to sign in
- * itself (`/join`, `/check-in`), which names itself as `screen` for the
- * failure report. Null when there is no live session, and once Auth judges
+ * itself (`/join`, `/check-in`), and for `/sign-in`, which sends a signed-in
+ * one on. Each names itself as `screen` for the failure report. Null when there is no live session, and once Auth judges
  * the browser's session over (`sessionVerdict`) the local one is cleared first.
  *
  * Clearing it is the point (#3776). `proxy.ts` decides with `getSession()`,
@@ -144,7 +148,7 @@ export async function handleRejectedSession(): Promise<void> {
  * the visitor out or bouncing them into the same loop.
  */
 export async function getLiveSessionUser(
-  screen: "/join" | "/check-in" = "/join",
+  screen: "/join" | "/check-in" | "/sign-in" = "/join",
 ): Promise<User | null> {
   const supabase = createSupabaseBrowserClient();
   // Read before asking Auth, never alongside it: a revoked session comes back
@@ -159,7 +163,12 @@ export async function getLiveSessionUser(
   );
   // No session in this browser at all: nothing to clear, nothing to report.
   if (!over && isAuthSessionMissingError(result.error)) return null;
-  reportAuthFailure({ flow: "session_check", screen, error: result.error, code });
+  reportAuthFailure({
+    flow: "session_check",
+    screen,
+    error: result.error,
+    code,
+  });
   if (!over) throw result.error;
   await signOutCurrentSession({ scope: "local" });
   return null;

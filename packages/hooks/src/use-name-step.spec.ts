@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
   account: {} as Record<string, unknown>,
   nicknames: undefined as
     { enabled: boolean; nickname: string | null } | undefined,
+  reading: false,
   update: vi.fn(),
   nickname: vi.fn(),
   refetch: vi.fn(),
@@ -15,7 +16,11 @@ vi.mock("./use-user", () => ({
   useUpdateUser: () => ({ mutateAsync: api.update }),
 }));
 vi.mock("./use-nickname", () => ({
-  useOwnNickname: () => ({ data: api.nicknames }),
+  useOwnNickname: () => ({
+    data: api.nicknames,
+    isLoading: api.reading,
+    failureCount: 0,
+  }),
   useSetOwnNickname: () => ({ mutateAsync: api.nickname }),
 }));
 
@@ -43,6 +48,7 @@ const type = ({ result }: Open, first: string, last: string) => {
 
 beforeEach(() => {
   api.nicknames = undefined;
+  api.reading = false;
   for (const call of [api.update, api.nickname]) {
     call.mockReset().mockResolvedValue(undefined);
   }
@@ -112,6 +118,38 @@ it("offers to keep an old name as the nickname, and saves it as one (#8231)", as
   );
   await act(async () => void (await step.result.current.save()));
   expect(api.nickname).toHaveBeenCalledWith("Spitter");
+});
+
+it("keeps the old name's place from the start, so the boxes never move under what is typed", async () => {
+  account({ display_name: "Spitter" });
+  api.reading = true;
+  const step = open();
+  // Nothing is typed before it is known what the step has on it.
+  expect(step.result.current.known).toBe(false);
+  api.reading = false;
+  api.nicknames = { enabled: true, nickname: null };
+  step.rerender();
+  expect(step.result.current).toMatchObject({
+    known: true,
+    keepOld: { offered: false },
+  });
+  type(step, "Casey", "Rowe");
+  expect(step.result.current.keepOld).toMatchObject({ offered: true });
+  type(step, "Spitter", "");
+  expect(step.result.current.keepOld).toMatchObject({ offered: false });
+  type(step, "Spitter", "Lane");
+  await act(async () => void (await step.result.current.save()));
+  expect(api.nickname).not.toHaveBeenCalled();
+});
+
+it("has no place for a name that could be no nickname, nor one read too late", () => {
+  account({ display_name: "Spitter" });
+  const step = open();
+  api.nicknames = { enabled: true, nickname: null };
+  step.rerender();
+  expect(step.result.current.keepOld).toBeNull();
+  account({ display_name: "Member" });
+  expect(open().result.current.keepOld).toBeNull();
 });
 
 it("says an account that couldn't be read, and reads it again", () => {

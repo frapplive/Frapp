@@ -10,14 +10,12 @@ import { bunting } from "./bunting";
 import { hang } from "./taken";
 
 /** Three frames each side of the fire, on two rows, filled from the outside in. */
-const FRAMES = [0, 1].flatMap((row) =>
+export const FRAMES = [0, 1].flatMap((row) =>
   [0, 1, 2].flatMap((i) => [
     { x: 86.5 + i * 17.7, y: 119.5 + row * 24 },
     { x: 257.7 - i * 17.7, y: 119.5 + row * 24 },
   ]),
 );
-/** How many people the wall has frames for. */
-export const FRAME_COUNT = FRAMES.length;
 const FRAME = { width: 15.8, height: 20.4, edge: 1.9 };
 const YOURS = { x: 163.5, y: 106, width: 33, height: 41, edge: 2.6 };
 const WOODS = ["#c9a24a", "#efe0c4", "#8a5a3c", "#d6c9dc", "#b88a3a"];

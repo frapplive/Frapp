@@ -93,7 +93,8 @@ import {
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
-import type { ComposerCreate, ComposerSlash } from "./composer";
+import type { ComposerCreate } from "./composer-plus";
+import type { ComposerSlash } from "./use-composer-slash";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
@@ -720,6 +721,8 @@ vi.mock("./composer", () => ({
     page.composer = props;
     return null;
   },
+}));
+vi.mock("./composer-held", () => ({
   ComposerClosed: () => null,
   ComposerHeld: (props: { hold: ComposerHold }) => {
     page.heldBox = props;

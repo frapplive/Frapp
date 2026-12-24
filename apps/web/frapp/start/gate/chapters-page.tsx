@@ -8,7 +8,6 @@ import {
 } from "react";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import {
-  type ChapterOpened,
   useYourChapters,
   type YourChapter,
 } from "@repo/hooks/use-your-chapters";
@@ -19,6 +18,7 @@ import { ChapterMark } from "../../shell/chapter-mark";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { useFailureToast } from "../../ui/failure-toast";
+import { errorToast } from "../../ui/toast";
 import { AwayProvider } from "../away";
 import { Card, CardRow, Opens, RowWords } from "../find/cards";
 import { useLeaving } from "../leaving";
@@ -26,6 +26,8 @@ import { Stage } from "../stage";
 import { Later, Says } from "../words";
 import { useSeen } from "../use-seen";
 import { useOwnEmail } from "./own-email";
+
+const OPEN_FAILED = "your-chapters: open failed";
 
 /**
  * Which chapter to open, for an account in several with none chosen
@@ -35,10 +37,13 @@ import { useOwnEmail } from "./own-email";
  * to be let in (`AppGate`).
  */
 export function ChaptersPage() {
-  const yours = useYourChapters({ open: useOpenChapter() });
+  const yours = useYourChapters({
+    select: useSelectChapter(),
+    say: (line) => errorToast({ line, track: OPEN_FAILED }),
+  });
   const leaving = useLeaving(useOwnEmail());
   useFailureToast(yours.failure, {
-    track: "your-chapters: open failed",
+    track: OPEN_FAILED,
     retry: yours.tryAgain,
   });
   const { chapters, unread, picked } = yours;
@@ -150,18 +155,4 @@ function ChapterRow({
       </CardRow>
     </div>
   );
-}
-
-/** This browser's chapter switch, and whether the server refused it. */
-function useOpenChapter(): (chapterId: string) => Promise<ChapterOpened> {
-  const select = useSelectChapter();
-  return async (chapterId) => {
-    let refused = false;
-    const opened = await select(chapterId, {
-      onRefused: () => {
-        refused = true;
-      },
-    });
-    return opened ? "opened" : refused ? "refused" : "failed";
-  };
 }

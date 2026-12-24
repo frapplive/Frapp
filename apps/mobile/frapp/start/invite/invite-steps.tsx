@@ -7,7 +7,7 @@ import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { LinkField } from "../find/asks";
 import { Stage } from "../stage";
-import { Later, Says, TermsLine } from "../words";
+import { Later, Says } from "../words";
 
 /** The narrowest phones, where the ways in need the room under the words. */
 const NARROW = 350;
@@ -54,9 +54,12 @@ export function Invited({ card }: { card: InviteCardWords }) {
 export function DoorStep({
   flow,
   card,
+  email,
 }: {
   flow: InviteFlow;
   card: InviteCardWords;
+  /** The account that would go in. */
+  email: string | null;
 }) {
   return (
     <Stage step="door" label={card.title} view={flow.street} back={flow.back}>
@@ -67,10 +70,17 @@ export function DoorStep({
         label={START_WORDS.continue}
         onPress={flow.goIn}
       />
+      {email ? (
+        <Later
+          label={START_WORDS.notYou(email)}
+          track="invite-flow: not this account"
+          held={flow.doing}
+          onPress={flow.signInAnotherWay}
+        />
+      ) : null}
       {flow.findAnother ? (
         <Later label={START_WORDS.findAnother} onPress={flow.findAnother} />
       ) : null}
-      <TermsLine />
     </Stage>
   );
 }

@@ -60,6 +60,17 @@ it("puts it in the frame at once, and sends nothing until there is a chapter", a
   );
 });
 
+it("is sent by a press that comes while its print is drawn", async () => {
+  vi.spyOn(ImageManipulator, "manipulate").mockReturnValue({
+    resize: () => ({ renderAsync: () => new Promise(() => {}) }),
+  } as never);
+  const held = open();
+  await act(async () => void held.current.pick());
+  expect(held.current.picked).toBe(true);
+  await act(() => held.current.send());
+  expect(photo.setPickedProfilePhoto).toHaveBeenCalledTimes(1);
+});
+
 it("keeps one that couldn't be drawn: it is still theirs to send", async () => {
   vi.spyOn(ImageManipulator, "manipulate").mockImplementation(() => {
     throw new Error("no memory");

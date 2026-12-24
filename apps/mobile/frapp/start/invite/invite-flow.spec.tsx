@@ -2,6 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 import * as ExpoLinking from "expo-linking";
+import { BackHandler } from "react-native";
 
 type Read = Record<string, unknown>;
 const read = (data: unknown, error: unknown = null): Read => ({
@@ -74,6 +75,12 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateOnboarding: () => ({ mutateAsync: state.finish }),
 }));
+vi.mock("../leaving", () => ({
+  useLeaving: () => ({
+    menu: [{ label: "Sign out", onSelect: vi.fn() }],
+    dialog: null,
+  }),
+}));
 vi.mock("../held-photo", () => ({
   useHeldPhoto: () => ({
     picking: false,
@@ -97,6 +104,7 @@ vi.mock("../../ui/toast", async (importOriginal) => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
+    email: "rusty@example.com",
     isConfigured: true,
     callbackError: state.callbackError,
     signOut: state.signOut,
@@ -108,6 +116,9 @@ vi.mock("@/lib/connection/use-connection", () => ({
 }));
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => state.select,
+}));
+vi.mock("@/lib/onboarding/use-auth-gate", () => ({
+  useAuthGateDestination: () => "join",
 }));
 vi.mock("@/lib/onboarding/invite-visit", () => ({
   inviteVisitId: () => "visit-1",
@@ -158,6 +169,11 @@ function card(over: Record<string, unknown> = {}) {
   };
 }
 const ways = [START_WORDS.google, START_WORDS.email];
+const SAME_NAME = {
+  statusCode: 409,
+  code: POSSIBLE_EXISTING_MEMBER_CODE,
+  message: `Rusty Cartwright is already a member of ${KTG}.`,
+};
 
 /**
  * The phone's screens for joining from an invite. Which step comes when, and
@@ -217,11 +233,12 @@ describe("an invite on the phone", () => {
     for (const call of [
       state.updateUser,
       state.finish,
-      state.select,
       state.oauth,
       state.signOut,
     ])
       call.mockReset().mockResolvedValue(undefined);
+    state.select.mockReset().mockResolvedValue(true);
+    vi.mocked(router.canGoBack).mockReturnValue(false);
     Object.assign(state.primer, {
       showPrimer: true,
       ready: true,
@@ -288,6 +305,62 @@ describe("an invite on the phone", () => {
     expect(title()).toBe(TITLE);
   });
 
+  it("says whose account would go in, and out of it with the invite kept", async () => {
+    signIn();
+    // Nothing is agreed to at this door.
+    expect(open()).not.toContain(START_WORDS.terms.privacy);
+    await press(START_WORDS.notYou("rusty@example.com"));
+    expect(state.signOut).toHaveBeenCalledTimes(1);
+    expect(state.redeem).not.toHaveBeenCalled();
+    state.status = "unauthenticated";
+    await again();
+    expect(ways.every(here)).toBe(true);
+    close();
+    expect(peekRememberedInviteToken()).toBe(TOKEN);
+  });
+
+  it("has the Terms beside both buttons that join", async () => {
+    state.redeem.mockRejectedValueOnce(SAME_NAME);
+    signIn();
+    open();
+    await press(START_WORDS.continue);
+    expect(screenText(tree!)).toContain(START_WORDS.terms.privacy);
+    await press(START_WORDS.join);
+    expect(title()).toBe(START_WORDS.maybeMember);
+    expect(screenText(tree!)).toContain(START_WORDS.terms.privacy);
+  });
+
+  describe("a member's Back", () => {
+    beforeEach(() => signIn("another"));
+
+    it("goes to the screen they came from", async () => {
+      vi.mocked(router.canGoBack).mockReturnValue(true);
+      open();
+      await press(START_WORDS.back);
+      expect(router.back).toHaveBeenCalledTimes(1);
+      expect(router.replace).not.toHaveBeenCalled();
+    });
+
+    it("goes home when the invite opened the app", async () => {
+      open();
+      await press(START_WORDS.back);
+      expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+    });
+  });
+
+  it("holds Android's Back while a join is being made", async () => {
+    state.redeem.mockReturnValueOnce(new Promise(() => {}));
+    signIn();
+    open();
+    await press(START_WORDS.continue);
+    vi.mocked(BackHandler.addEventListener).mockClear();
+    await press(START_WORDS.join);
+    const [, back] = vi.mocked(BackHandler.addEventListener).mock.lastCall!;
+    expect(back({} as never)).toBe(true);
+    expect(here(START_WORDS.join)).toBe(true);
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it("joins at Join with the name first, and asks about notifications in the same room", async () => {
     signIn();
     open();
@@ -298,7 +371,7 @@ describe("an invite on the phone", () => {
       first_name: "Rusty",
       last_name: "Cartwright",
     });
-    expect(state.select).toHaveBeenCalledWith("ktg");
+    expect(state.select).toHaveBeenCalledWith("ktg", expect.anything());
     expect(title()).toBe(START_WORDS.notifyTitle);
     expect(state.house).toMatchObject({
       place: "room",
@@ -345,7 +418,20 @@ describe("an invite on the phone", () => {
     );
     expect(state.select).not.toHaveBeenCalled();
     await act(async () => said.toast.mock.calls[0]![0].retry());
-    expect(state.select).toHaveBeenCalledWith("ktg");
+    expect(state.select).toHaveBeenCalledTimes(1);
+  });
+
+  it("says a member's chapter that wouldn't open, and stays", async () => {
+    signIn("ktg");
+    state.select.mockResolvedValueOnce(false);
+    open();
+    await press(START_WORDS.openChapter(KTG));
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: START_WORDS.chapterFailed }),
+    );
+    expect(router.replace).not.toHaveBeenCalled();
+    await act(async () => said.toast.mock.calls[0]![0].retry());
+    expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
   });
 
   it("a member is offered their chapter, and never a way in", async () => {
@@ -353,16 +439,12 @@ describe("an invite on the phone", () => {
     open();
     expect(title()).toBe(START_WORDS.alreadyMember(KTG));
     await press(START_WORDS.openChapter(KTG));
-    expect(state.select).toHaveBeenCalledWith("ktg");
+    expect(state.select).toHaveBeenCalledWith("ktg", expect.anything());
     expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
   });
 
   it("someone with a member's name can sign in another way, or join all the same (#5775)", async () => {
-    state.redeem.mockRejectedValueOnce({
-      statusCode: 409,
-      code: POSSIBLE_EXISTING_MEMBER_CODE,
-      message: `Rusty Cartwright is already a member of ${KTG}.`,
-    });
+    state.redeem.mockRejectedValueOnce(SAME_NAME);
     signIn();
     open();
     await press(START_WORDS.continue);
@@ -377,11 +459,7 @@ describe("an invite on the phone", () => {
   });
 
   it("joins them as someone new when they say so", async () => {
-    state.redeem.mockRejectedValueOnce({
-      statusCode: 409,
-      code: POSSIBLE_EXISTING_MEMBER_CODE,
-      message: `Rusty Cartwright is already a member of ${KTG}.`,
-    });
+    state.redeem.mockRejectedValueOnce(SAME_NAME);
     signIn();
     open();
     await press(START_WORDS.continue);
@@ -391,13 +469,10 @@ describe("an invite on the phone", () => {
     expect(title()).toBe(START_WORDS.notifyTitle);
   });
 
-  it.each([
-    ["expired", START_WORDS.deadLink],
-    ["locked", START_WORDS.lockedLink(KTG)],
-  ])("a link that is %s says so, with no way in", (link, words) => {
-    state.details = read(card({ state: link, house: null }));
+  it("a dead link says so, with no way in", () => {
+    state.details = read(card({ state: "expired", house: null }));
     open();
-    expect(title()).toBe(words);
+    expect(title()).toBe(START_WORDS.deadLink);
     expect(ways.some(here)).toBe(false);
   });
 
@@ -407,7 +482,9 @@ describe("an invite on the phone", () => {
     expect(title()).toBe(START_WORDS.unknownLink);
     await press(START_WORDS.pasteLink);
     const [field] = find(START_WORDS.linkLabel, "onChangeText");
-    act(() => field!.props.onChangeText("https://app.frapp.live/join?token=tok-two"));
+    act(() =>
+      field!.props.onChangeText("https://app.frapp.live/join?token=tok-two"),
+    );
     await press(START_WORDS.openLink);
     expect(router.replace).toHaveBeenCalledWith(joinFlowPath("tok-two"));
   });
@@ -503,6 +580,16 @@ describe("an invite on the phone", () => {
       await press(START_WORDS.notNow);
       expect(state.primer.notNow).toHaveBeenCalledTimes(1);
       expect(state.finish).toHaveBeenCalledTimes(1);
+      expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+    });
+
+    it("are answered Not now by Android's Back, once there is a question", async () => {
+      await joined();
+      const [, back] = vi.mocked(BackHandler.addEventListener).mock.lastCall!;
+      await act(async () => {
+        expect(back({} as never)).toBe(true);
+      });
+      expect(state.primer.notNow).toHaveBeenCalledTimes(1);
       expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
     });
 

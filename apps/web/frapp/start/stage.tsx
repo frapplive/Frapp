@@ -150,6 +150,7 @@ export function Stage({
 
   const short = beside && seen.height < SHORT;
   const typing = seen.keyboard && (!beside || short);
+  const tight = typing && narrow;
   const around = useMemo(
     () => ({ beside, narrow, short, typing }),
     [beside, narrow, short, typing],
@@ -184,12 +185,15 @@ export function Stage({
             >
               <div
                 ref={panel}
+                // Out of sight, and out of the keyboard's and a reader's way.
+                inert={!shown}
                 data-toast-clears={beside ? undefined : ""}
                 className={cn(
                   "fr:relative fr:flex fr:flex-col",
                   beside
                     ? "fr:w-start-column fr:gap-4"
-                    : "fr:mx-auto fr:w-full fr:max-w-start-words fr:gap-3.5 fr:px-4 fr:pt-2 fr:pb-4",
+                    : "fr:mx-auto fr:w-full fr:max-w-start-words fr:gap-3.5 fr:px-4 fr:pb-4",
+                  !beside && !tight && "fr:pt-2",
                   FADE_CLASS,
                   shown ? SHOWN_CLASS : HIDDEN_CLASS,
                 )}
@@ -216,6 +220,7 @@ export function Stage({
             </div>
           </div>
           <div
+            inert={!shown}
             className={cn(
               "fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-0 fr:flex fr:items-center",
               beside ? "fr:px-14" : "fr:px-3",
@@ -291,7 +296,8 @@ function useFree({ beside, keyboard, top, under }: Seen, named: number) {
 
 /**
  * Each step is told to a screen reader as it comes up, and the keyboard starts
- * at its first control, unless the step put you in a field of its own.
+ * at its first control, unless the step puts you in a field of its own. One
+ * that came up out of sight couldn't take you (`inert`), so it does here.
  */
 function useStepFocus(step: string, shown: boolean) {
   const main = useRef<HTMLElement>(null);
@@ -305,14 +311,17 @@ function useStepFocus(step: string, shown: boolean) {
       !activeElement?.closest("[aria-hidden]")
     )
       return;
-    main.current.focus({ preventScroll: true });
+    const field = main.current.querySelector<HTMLElement>(
+      "[data-autofocus]:not([aria-hidden] *)",
+    );
+    (field ?? main.current).focus({ preventScroll: true });
   }, [step, shown]);
   return main;
 }
 
 /**
  * Part of a step that isn't needed to type: a title over a field that says the
- * same, a way out, the Terms. It gives its room to a phone's keyboard.
+ * same, a way out. It gives its room to a phone's keyboard.
  */
 export function Aside({ children }: { children: ReactNode }) {
   const { typing } = useAround();
@@ -366,7 +375,8 @@ export function FieldRelay({
  * A field with what it found: over it where the words are at the foot, and
  * under it where they are beside the house. The results lie over whatever is
  * there, so the field never moves while it is typed in, and they scroll when
- * there are more than there is room for.
+ * there are more than there is room for. On a phone turned sideways its
+ * keyboard leaves no room under the field, so they lie over the house.
  */
 export function WithResults({
   results,
@@ -375,7 +385,8 @@ export function WithResults({
   results: ReactNode;
   children: ReactNode;
 }) {
-  const { beside } = useAround();
+  const { beside, typing } = useAround();
+  const overHouse = beside && typing;
   const seen = useSeen();
   const field = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
@@ -397,12 +408,23 @@ export function WithResults({
       {results ? (
         <div
           className={cn(
-            "fr:absolute fr:inset-x-0 fr:z-float fr:flex fr:flex-col",
-            beside
-              ? "fr:top-full fr:pt-2"
-              : "fr:bottom-full fr:justify-end fr:pb-3",
+            "fr:z-float fr:flex fr:flex-col",
+            overHouse
+              ? "fr:fixed fr:max-w-start-column"
+              : beside
+                ? "fr:absolute fr:inset-x-0 fr:top-full fr:pt-2"
+                : "fr:absolute fr:inset-x-0 fr:bottom-full fr:justify-end fr:pb-3",
           )}
-          style={{ maxHeight: room }}
+          style={
+            overHouse
+              ? {
+                  top: seen.top + space[2],
+                  left: COLUMN.from + COLUMN.width + space[4],
+                  right: COLUMN.from,
+                  maxHeight: seen.height - space[4],
+                }
+              : { maxHeight: room }
+          }
         >
           {results}
         </div>

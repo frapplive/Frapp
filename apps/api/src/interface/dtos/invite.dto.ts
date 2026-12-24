@@ -153,9 +153,8 @@ export class RedeemInviteDto {
    * only when the caller hasn't accepted the current Terms; `GET
    * /v1/users/me/legal-acceptance` says which. The server stamps the record,
    * so this is the user's claim, not the record itself. The join screens send
-   * it on every join (#5625): their Terms line under the buttons ("By joining
-   * you agree to…", `terms` in `join-words.ts`) is the agreement, and
-   * the old checkbox (`LEGAL_ACCEPTANCE_LABEL`) is gone from them.
+   * it on every join (#5625): the Terms line under their button
+   * (`START_WORDS.terms`) is the agreement.
    */
   @ApiPropertyOptional({
     description:
@@ -410,9 +409,9 @@ export class InviteDetailsResponseDto
   house: InviteHouseDto | null;
 
   @ApiProperty({
-    enum: ['live', 'expired', 'used', 'off', 'locked'],
+    enum: ['live', 'expired', 'used', 'off'],
     description:
-      "Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined.",
+      'Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role). Only `live` can be joined.',
   })
   state: InviteLinkState;
 

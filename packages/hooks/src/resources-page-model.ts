@@ -1,7 +1,6 @@
 import { NEW_ACTION_LABELS } from "@repo/validation";
 import { BACKWORK_WORDS } from "./backwork-view";
 import type { FilterRow } from "./filter-rows";
-import type { ResourceViewer } from "./resource-menu";
 import {
   minutesFilterRow,
   type MinutesList,
@@ -27,11 +26,6 @@ export function resourcesViewOptions(views: readonly ResourcesView[]) {
   return views.map((value) => ({ value, label: labels[value] }));
 }
 
-/** Upload shows for whoever may upload documents or manages them. */
-export function mayUploadDocuments(viewer: ResourceViewer): boolean {
-  return viewer.uploads || viewer.manages;
-}
-
 /**
  * The Minutes folder's filter (All | Chapter | Exec | Committees, R7Find)
  * for the header's Filter and its chips; none anywhere but the Minutes
@@ -42,9 +36,10 @@ export function minutesFilterRows(
   value: MinutesListFilter,
   onChange: (value: MinutesListFilter) => void,
 ): FilterRow[] {
-  return list ? [minutesFilterRow({ counts: list.counts, value, onChange })] : [];
+  return list
+    ? [minutesFilterRow({ counts: list.counts, value, onChange })]
+    : [];
 }
-
 
 /** What Resources' header offers beside Upload (#7900). */
 export type ResourcesHeaderAction = "new-folder" | "new-minutes" | "clean-up";

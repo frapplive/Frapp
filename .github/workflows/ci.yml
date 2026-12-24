@@ -766,7 +766,7 @@ jobs:
       - name: Run AI evals
         run: npm run test:ai-evals -w apps/api
         env:
-          AI_EVALS_REQUIRE_AGENT: "1"
+          AI_EVALS_REQUIRE_AGENT: '1'
 
   # ── Web unit tests (Vitest / jsdom) ─────────────────────────────────────
   web-tests:

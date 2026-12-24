@@ -9,13 +9,13 @@ import { scrollWithin } from "../../ui/scroll-within";
  */
 export function useLitLine({
   lines,
-  first,
+  first = false,
   take,
 }: {
   /** How many there are, or 0 while there is no card. */
   lines: number;
   /** Whether Enter takes the first before any was moved to. */
-  first: boolean;
+  first?: boolean;
   take: (index: number) => void;
 }) {
   const card = useId();

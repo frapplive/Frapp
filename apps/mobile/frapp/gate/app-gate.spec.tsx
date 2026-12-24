@@ -7,6 +7,7 @@ type Read<T> = {
   data: T | undefined;
   isError: boolean;
   isFetching: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
   error: unknown;
   refetch: () => Promise<unknown>;
 };
@@ -14,6 +15,7 @@ const read = <T,>(data: T | undefined, isError = false): Read<T> => ({
   data,
   isError,
   isFetching: false,
+  fetchStatus: "idle",
   // A request that got no answer: the failure a retry can fix.
   error: isError ? { statusCode: 503, message: "down" } : null,
   refetch: vi.fn(async () => undefined),
@@ -199,6 +201,13 @@ describe("the new Frapp's gate on the phone", () => {
     expect(vi.mocked(router.replace).mock.calls).toEqual([[path]]);
   });
 
+  it("waits for a list of none that is being read again: they may have just got one", () => {
+    state.chapters = { ...read([]), fetchStatus: "fetching" };
+    draw();
+    expect(showsApp()).toBe(false);
+    expectNoLeaving();
+  });
+
   it("says Frapp didn't load when a read failed, and tries only the failed read again", () => {
     state.legal = read(undefined, true);
     draw();
@@ -260,7 +269,7 @@ describe("the new Frapp's gate on the phone", () => {
     expectNoLeaving();
   });
 
-  it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
+  it("sends a set-up member who never confirmed their real name to the name step alone (#8209)", () => {
     state.me = read({ id: "u1", name_confirmed_at: null });
     draw();
     expect(showsApp()).toBe(false);

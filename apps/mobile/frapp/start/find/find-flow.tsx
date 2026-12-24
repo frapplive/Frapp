@@ -66,7 +66,10 @@ function Finding({ starts }: { starts: string }) {
       toFounding: () => router.push(FOUND_FLOW_PATH),
       toInvite: (token) => router.push(joinFlowPath(token)),
       toCouncil: () => void WebBrowser.openBrowserAsync(startCouncilUrl()),
-      home: () => router.replace(HOME_PATH),
+      home: () => {
+        if (router.canGoBack()) router.back();
+        else router.replace(HOME_PATH);
+      },
     },
   });
 

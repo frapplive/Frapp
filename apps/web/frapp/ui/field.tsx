@@ -71,6 +71,7 @@ export function Field({
   label,
   labelHidden = false,
   error,
+  wrong,
   className,
   children,
 }: {
@@ -82,6 +83,11 @@ export function Field({
   labelHidden?: boolean;
   /** What is wrong, in plain words. Pass it on blur or on submit. */
   error?: string | null;
+  /**
+   * The id of the line that says what is wrong with it, where that is the
+   * page's own (`Refused`, under several fields).
+   */
+  wrong?: string | null;
   className?: string;
   /** One control from the field set. */
   children: ReactNode;
@@ -92,8 +98,8 @@ export function Field({
     id: `${id}-control`,
     labelId: `${id}-label`,
     label,
-    describedBy: error ? `${id}-error` : undefined,
-    invalid: Boolean(error),
+    describedBy: error ? `${id}-error` : (wrong ?? undefined),
+    invalid: Boolean(error ?? wrong),
   };
   return (
     <FieldContext value={control}>
@@ -129,7 +135,7 @@ export function Field({
         <div aria-live="polite" className="fr:min-w-0">
           {error ? (
             <p
-              id={control.describedBy}
+              id={`${id}-error`}
               className="fr:mx-0 fr:mt-2 fr:mb-0 fr:text-meta fr:text-bad"
             >
               {error}
@@ -176,7 +182,10 @@ export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
   size?: FieldSize | "small";
 };
 
-/** One line of text. */
+/**
+ * One line of text. React keeps `autoFocus` off the element, so it is marked
+ * for a step that comes up out of sight (`frapp/start/stage.tsx`).
+ */
 export function TextField({
   size = "large",
   type,
@@ -191,6 +200,7 @@ export function TextField({
       id={field?.id}
       aria-describedby={field?.describedBy}
       aria-invalid={field?.invalid ? true : undefined}
+      data-autofocus={props.autoFocus ? "" : undefined}
       className={cn(
         FIELD_CLASS,
         onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
@@ -343,6 +353,7 @@ export function SearchField({
         autoComplete="off"
         spellCheck={false}
         autoFocus={autoFocus}
+        data-autofocus={autoFocus ? "" : undefined}
         disabled={disabled}
         value={value}
         placeholder={placeholder ?? label}

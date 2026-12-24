@@ -51,6 +51,16 @@ describe("a photo picked before there is a chapter to keep it in", () => {
     expect(state.toast).not.toHaveBeenCalled();
   });
 
+  it("is sent by a press that comes while its print is drawn", async () => {
+    // It is never drawn.
+    vi.stubGlobal("createImageBitmap", () => new Promise(() => {}));
+    await choose(picture);
+    expect(photo.picked).toBe(true);
+    await act(() => photo.send());
+    expect(state.send).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
   it("says so when it can't be sent, and holds nobody up", async () => {
     state.send.mockRejectedValue(new Error("offline"));
     await choose(picture);

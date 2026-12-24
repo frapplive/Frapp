@@ -281,8 +281,8 @@ describe('AuthService', () => {
   });
 
   // Apple's first and last, which the phone writes beside the full name
-  // (#8209), are kept as the parts, so Your room starts with them as Apple
-  // sent them, not a guess at the split.
+  // (#8209), are kept as the parts, so the name step starts with them as
+  // Apple sent them, not a guess at the split.
   it('stores the first and last name sign-in sent', async () => {
     mockRepo.findBySupabaseAuthId.mockResolvedValue(null);
     mockRepo.create.mockResolvedValue(userFixture({ id: 'user-12' }));

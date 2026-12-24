@@ -183,7 +183,7 @@ function StudyLists({
   back: ReturnType<typeof useStudyHoursBack>;
   onOpen: (userId: string) => void;
 }) {
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const [form, setForm] = useState<StudyHoursFormFor | null>(null);
   const { week, semester } = page;
   const totals = semester.totals;
@@ -195,10 +195,12 @@ function StudyLists({
         onBack={back.onBack}
         title={WORDS.title}
         action={
-          <Button variant="main" unmet={hold ?? null} onClick={add}>
-            <S.plus aria-hidden="true" className="fr:size-icon-small" />
-            {WORDS.add}
-          </Button>
+          chatOnly ? null : (
+            <Button variant="main" unmet={hold} onClick={add}>
+              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              {WORDS.add}
+            </Button>
+          )
         }
       />
       <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-x-4 fr:gap-y-2">
@@ -333,16 +335,18 @@ function OwedWeek({
   onOpen: (userId: string) => void;
 }) {
   const off = useTakeOffStudyList({ tell });
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const { rows } = week;
   if (rows === null) return <ReadState query={week.query} />;
   if (rows.total === 0) {
     return week.current ? (
       <EmptyLine
         action={
-          <Button size="small" unmet={hold ?? null} onClick={onAdd}>
-            {WORDS.add}
-          </Button>
+          chatOnly ? null : (
+            <Button size="small" unmet={hold} onClick={onAdd}>
+              {WORDS.add}
+            </Button>
+          )
         }
       >
         {WORDS.nobodyOwes}

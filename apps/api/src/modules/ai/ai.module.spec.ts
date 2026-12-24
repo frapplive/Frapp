@@ -10,6 +10,7 @@ import type {
 } from '#domain/entities/ai-consent.entity';
 import { AI_CONSENT_REPOSITORY } from '#domain/repositories/ai-consent.repository.interface';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import {
   AiGatewayService,
@@ -118,6 +119,8 @@ async function compile(env: Record<string, string>) {
       .useValue(fakeConsentRepository)
       .overrideProvider(ROLE_REPOSITORY)
       .useValue({})
+      .overrideProvider(CHAPTER_REPOSITORY)
+      .useValue({ findById: () => Promise.resolve(null) })
       .overrideProvider(CHAPTER_AUDIT_LOG_REPOSITORY)
       .useValue({})
       .compile();

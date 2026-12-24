@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -11,6 +11,7 @@ import { START_WORDS } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
 import { color, size, space, text } from "../theme";
 import { pressState, pressTag } from "../ui/press-name";
+import { useSays } from "../ui/says";
 import { Aside } from "./stage";
 
 /** The narrowest phones, where the words over a field are what gives way. */
@@ -111,62 +112,78 @@ export function Later({
   );
 }
 
-/** Two quiet ways on, side by side with a hairline between them. */
+/**
+ * Two quiet ways on, side by side with a hairline between them, or one under
+ * the other where the phone's text is too large for both.
+ */
 export function LaterPair({ children }: { children: [ReactNode, ReactNode] }) {
+  const [stacked, setStacked] = useState(false);
   return (
     <Aside>
       <View style={styles.pair}>
         {children[0]}
-        <View style={styles.hairline} />
-        {children[1]}
+        {/* Out of sight, not gone: its room is what the line is measured with. */}
+        <View style={[styles.hairline, stacked && styles.hairlineAway]} />
+        <View
+          style={styles.second}
+          onLayout={({ nativeEvent }) => setStacked(nativeEvent.layout.y > 0)}
+        >
+          {children[1]}
+        </View>
       </View>
     </Aside>
   );
 }
 
-/** What was refused, under the field it was typed in. */
+/**
+ * What was refused, under the field it was typed in, and said to a screen
+ * reader. Its line is there before it says anything, in the space a button
+ * keeps from its field, so nothing moves as it comes and goes (#8311).
+ */
 export function Refused({ children }: { children: string | null }) {
-  if (!children) return null;
+  useSays(children);
   return (
     <Text
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
+      accessible={children !== null}
+      importantForAccessibility={children === null ? "no" : "auto"}
       style={styles.refused}
     >
-      {children}
+      {children ?? BLANK}
     </Text>
   );
 }
 
+/** Holds a line at whatever size the phone draws its text. */
+const BLANK = "\u00a0";
+
 /**
  * The Terms line, with the two documents a press away: a press on the button
- * beside it agrees to them.
+ * beside it agrees to them, so it is there whenever that can be pressed, over
+ * the keyboard too.
  */
 export function TermsLine() {
   const { lead, terms, middle, privacy, tail } = START_WORDS.terms;
   const open = (url: string) => void WebBrowser.openBrowserAsync(url);
   return (
-    <Aside>
-      <Text style={styles.terms}>
-        {lead}
-        <Text
-          accessibilityRole="link"
-          style={styles.link}
-          onPress={() => open(TERMS_LINK.url)}
-        >
-          {terms}
-        </Text>
-        {middle}
-        <Text
-          accessibilityRole="link"
-          style={styles.link}
-          onPress={() => open(PRIVACY_LINK.url)}
-        >
-          {privacy}
-        </Text>
-        {tail}
+    <Text style={styles.terms}>
+      {lead}
+      <Text
+        accessibilityRole="link"
+        style={styles.link}
+        onPress={() => open(TERMS_LINK.url)}
+      >
+        {terms}
       </Text>
-    </Aside>
+      {middle}
+      <Text
+        accessibilityRole="link"
+        style={styles.link}
+        onPress={() => open(PRIVACY_LINK.url)}
+      >
+        {privacy}
+      </Text>
+      {tail}
+    </Text>
   );
 }
 
@@ -188,21 +205,40 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     minHeight: size.touch,
+    maxWidth: "100%",
     paddingHorizontal: space[4],
     // Its touch is taller than its words, which sit close under the button.
     marginTop: -space[1],
     marginBottom: -space[1.5],
   },
-  laterWords: { ...text("label", "medium"), color: color.textMuted },
+  laterWords: {
+    ...text("label", "medium"),
+    flexShrink: 1,
+    color: color.textMuted,
+    textAlign: "center",
+  },
   laterStrong: { color: color.text },
   laterHeld: { color: color.textFaint, fontVariant: ["tabular-nums"] },
-  pair: { flexDirection: "row", justifyContent: "center", gap: space[1] },
+  pair: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: space[1],
+  },
   hairline: {
     width: StyleSheet.hairlineWidth,
     marginVertical: space[2.5],
     backgroundColor: color.lineStrong,
   },
-  refused: { ...text("meta"), color: color.bad, textAlign: "center" },
+  hairlineAway: { backgroundColor: color.clear },
+  second: { maxWidth: "100%" },
+  refused: {
+    ...text("meta"),
+    marginTop: -space[2.5],
+    marginBottom: -space[3],
+    color: color.bad,
+    textAlign: "center",
+  },
   terms: {
     ...text("small"),
     maxWidth: size.pickerList,

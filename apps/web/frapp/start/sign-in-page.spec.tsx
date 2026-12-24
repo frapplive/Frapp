@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AuthSessionMissingError } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
+import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../proxy";
@@ -18,6 +20,8 @@ const state = vi.hoisted(() => ({
   clearShellCache: vi.fn(),
   replace: vi.fn(),
   assign: vi.fn(),
+  replacePage: vi.fn(),
+  user: null as { id: string } | null,
   GET: vi.fn(),
   view: null as HouseView | null,
 }));
@@ -30,7 +34,15 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({
-    auth: { verifyOtp: state.verify, signInWithPassword: state.password },
+    auth: {
+      verifyOtp: state.verify,
+      signInWithPassword: state.password,
+      getSession: async () => ({ data: { session: state.user } }),
+      getUser: async () => ({
+        data: { user: state.user },
+        error: state.user ? null : new AuthSessionMissingError(),
+      }),
+    },
   }),
 }));
 vi.mock("@/lib/auth/email-code", () => ({ requestEmailCode: state.send }));
@@ -93,7 +105,9 @@ beforeEach(() => {
     ...window.location,
     origin: "https://app.frapp.test",
     assign: state.assign,
+    replace: state.replacePage,
   });
+  state.user = null;
 });
 afterEach(() => {
   cleanup();
@@ -189,10 +203,31 @@ describe("the web's sign-in", () => {
       await toTheCode();
       await enterCode();
       await waitFor(() => expect(state.view?.knocks).toBe(1));
-      expect(
-        screen.getAllByRole("alert").some((alert) => alert.textContent !== ""),
-      ).toBe(true);
+      expect(field(START_WORDS.codeLabel)).toBeInvalid();
+      expect(field(START_WORDS.codeLabel)).toHaveAccessibleDescription(
+        EMAIL_CODE_COPY.wrongCode,
+      );
       expect(state.assign).not.toHaveBeenCalled();
+    });
+
+    it("puts you back in the boxes after another is sent", async () => {
+      // One went out just now, so another can be sent in a second.
+      state.send.mockRejectedValueOnce(
+        Object.assign(new Error("you can only request this after 1 seconds."), {
+          status: 429,
+          code: "over_email_send_rate_limit",
+        }),
+      );
+      await toTheCode();
+      const again = await screen.findByRole(
+        "button",
+        { name: START_WORDS.sendAgain },
+        { timeout: 3000 },
+      );
+      act(() => again.focus());
+      await userEvent.keyboard("{Enter}");
+      expect(state.send).toHaveBeenCalledTimes(2);
+      expect(field(START_WORDS.codeLabel)).toHaveFocus();
     });
   });
 
@@ -204,8 +239,12 @@ describe("the web's sign-in", () => {
     // Once the last step's field has handed over the keyboard and gone.
     await userEvent.type(
       await screen.findByLabelText(START_WORDS.emailLabel),
-      EMAIL,
+      // The key says Next: it is the password's turn.
+      `${EMAIL}{Enter}`,
     );
+    expect(field(START_WORDS.passwordLabel)).toHaveFocus();
+    await press(START_WORDS.signIn);
+    expect(state.password).not.toHaveBeenCalled();
     await userEvent.type(field(START_WORDS.passwordLabel), "a long password");
     await press(START_WORDS.signIn);
     expect(state.password).toHaveBeenCalledExactlyOnceWith({
@@ -243,6 +282,54 @@ describe("the web's sign-in", () => {
         expect(state.replace).toHaveBeenCalledWith("/join?token=abc"),
       );
       expect(state.GET).not.toHaveBeenCalled();
+    });
+
+    /** Whether the words are where nobody can see or reach them. */
+    const putAway = () =>
+      screen
+        .getByRole("button", { name: START_WORDS.apple })
+        .closest("[inert]") !== null;
+
+    it("already, goes the same way and never sees the ways in", async () => {
+      state.user = { id: "u1" };
+      open({ redirectTo: "/events" });
+      expect(putAway()).toBe(true);
+      await waitFor(() =>
+        expect(state.replacePage).toHaveBeenCalledExactlyOnceWith("/events"),
+      );
+      expect(putAway()).toBe(true);
+      cleanup();
+
+      state.GET.mockResolvedValue({ data: [] });
+      open();
+      await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/join"));
+      cleanup();
+
+      state.user = null;
+      open();
+      await waitFor(() => expect(putAway()).toBe(false));
+    });
+
+    it("and out again, has its words back when the browser's Back brings the page back", async () => {
+      open();
+      await press(START_WORDS.email);
+      await press(START_WORDS.havePassword);
+      await userEvent.type(
+        await screen.findByLabelText(START_WORDS.emailLabel),
+        `${EMAIL}{Enter}`,
+      );
+      await userEvent.keyboard("a long password{Enter}");
+      await waitFor(() => expect(state.assign).toHaveBeenCalled());
+      const words = field(START_WORDS.emailLabel);
+      expect(words.closest("[inert]")).not.toBeNull();
+      act(
+        () =>
+          void window.dispatchEvent(
+            Object.assign(new Event("pageshow"), { persisted: true }),
+          ),
+      );
+      await waitFor(() => expect(words.closest("[inert]")).toBeNull());
+      expect(state.view).toMatchObject({ place: "porch" });
     });
 
     it("lets the app's own gate decide when the chapters can't be read", async () => {

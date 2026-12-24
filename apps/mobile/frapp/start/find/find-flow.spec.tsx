@@ -351,6 +351,17 @@ describe("finding your chapter on the phone", () => {
       expect(find(START_WORDS.add("Kappa"))).not.toHaveLength(0);
     });
 
+    it("gives what tells one chapter from the next two lines", async () => {
+      state.search = answer([NEW]);
+      await draw();
+      await look("Kappa");
+      const [detail] = byTestId("find-results").findAll(
+        ({ props }) =>
+          props.children === "Epsilon Chi · Cyprus-Rhodes University",
+      );
+      expect(detail!.props.numberOfLines).toBe(2);
+    });
+
     it("draws row-shaped bars before the first answer, with Add under them", async () => {
       state.search = FIRST_ASK;
       await draw();
@@ -469,7 +480,8 @@ describe("finding your chapter on the phone", () => {
       await paste("our group chat");
       expect(router.push).not.toHaveBeenCalled();
       expect(words()).toContain(START_WORDS.badLink);
-      await type(START_WORDS.linkLabel, "our");
+      // The field says so too, to a screen reader.
+      await type(`${START_WORDS.linkLabel}, ${START_WORDS.badLink}`, "our");
       expect(words()).not.toContain(START_WORDS.badLink);
     });
   });
@@ -687,11 +699,10 @@ describe("finding your chapter on the phone", () => {
     });
   });
 
-  it("an address Apple made up says why first, with another sign-in beside it (#5775)", async () => {
+  it("an address Apple made up says so first, with another sign-in beside it (#5775)", async () => {
     state.email = "x7@privaterelay.appleid.com";
     await draw();
-    expect(words()).toContain(START_WORDS.relayTitle);
-    expect(words()).toContain(START_WORDS.relayLine);
+    expect(words()).toContain(START_WORDS.relay);
     // Offered once: not again under the search.
     expect(find(START_WORDS.otherSignIn)).toHaveLength(1);
     await press(START_WORDS.otherSignIn);
@@ -711,6 +722,11 @@ describe("finding your chapter on the phone", () => {
     expect(find(START_WORDS.startCouncil)).toHaveLength(0);
     await press(START_WORDS.back);
     expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+    // Over the app, that is the screen they came from.
+    vi.mocked(router.canGoBack).mockReturnValueOnce(true);
+    await press(START_WORDS.back);
+    expect(router.back).toHaveBeenCalledOnce();
+    expect(router.replace).toHaveBeenCalledOnce();
   });
 
   it("finds the search as it was left, coming back from starting a chapter", async () => {

@@ -9,7 +9,7 @@ import {
   type SubscriptionStatus,
   type TenantKind,
 } from '@repo/validation';
-import type { ChapterMemberViewField } from '../../application/services/chapter-member-view';
+import type { ChapterMemberView } from '../../application/services/chapter-member-view';
 import type { ChapterMembershipSummary } from '../../application/services/chapter.service';
 import type { AssertNever } from './drift-guard';
 
@@ -40,7 +40,7 @@ export class CurrentChapterResponseDto {
   @ApiProperty({
     enum: SUBSCRIPTION_STATUSES,
     description:
-      'Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`.',
+      'Read by installed builds, which gate on it. See `chapter-member-view.ts`.',
   })
   subscription_status: SubscriptionStatus;
 
@@ -48,9 +48,24 @@ export class CurrentChapterResponseDto {
     type: String,
     nullable: true,
     description:
-      'Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it.',
+      'Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`.',
   })
   past_due_since: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it.',
+  })
+  chat_only: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.',
+  })
+  chat_only_since: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   accent_color: string | null;
@@ -243,7 +258,7 @@ export class UpdateChapterResponseDto {
   @ApiProperty({
     enum: SUBSCRIPTION_STATUSES,
     description:
-      'Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`.',
+      'Read by installed builds, which gate on it. See `chapter-member-view.ts`.',
   })
   subscription_status: SubscriptionStatus;
 
@@ -251,9 +266,24 @@ export class UpdateChapterResponseDto {
     type: String,
     nullable: true,
     description:
-      'Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it.',
+      'Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`.',
   })
   past_due_since: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it.',
+  })
+  chat_only: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.',
+  })
+  chat_only_since: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   accent_color: string | null;
@@ -348,7 +378,7 @@ export class UpdateChapterResponseDto {
  * @driftguard
  */
 export type ChapterResponseDtoMissingFields = AssertNever<
-  Exclude<ChapterMemberViewField, keyof CurrentChapterResponseDto>
+  Exclude<keyof ChapterMemberView, keyof CurrentChapterResponseDto>
 >;
 
 /**
@@ -358,7 +388,7 @@ export type ChapterResponseDtoMissingFields = AssertNever<
 export type ChapterResponseDtoExtraFields = AssertNever<
   Exclude<
     keyof CurrentChapterResponseDto,
-    ChapterMemberViewField | 'logo_url' | 'org_name'
+    keyof ChapterMemberView | 'logo_url' | 'org_name'
   >
 >;
 
@@ -367,7 +397,7 @@ export type ChapterResponseDtoExtraFields = AssertNever<
  * @driftguard
  */
 export type UpdateChapterResponseDtoMissingFields = AssertNever<
-  Exclude<ChapterMemberViewField, keyof UpdateChapterResponseDto>
+  Exclude<keyof ChapterMemberView, keyof UpdateChapterResponseDto>
 >;
 
 /**
@@ -377,7 +407,7 @@ export type UpdateChapterResponseDtoMissingFields = AssertNever<
 export type UpdateChapterResponseDtoExtraFields = AssertNever<
   Exclude<
     keyof UpdateChapterResponseDto,
-    ChapterMemberViewField | 'failedContrastChecks'
+    keyof ChapterMemberView | 'failedContrastChecks'
   >
 >;
 

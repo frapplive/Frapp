@@ -40,7 +40,10 @@ export function useHeldPhoto() {
       setRefused(null);
       const result = await pickProfilePhoto();
       if (result.status === "picked") {
-        setHeld({ image: result.image, print: await printOf(result.image) });
+        const { image } = result;
+        // Held before it is drawn: it is theirs to send from this moment.
+        setHeld({ image, print: null });
+        setHeld({ image, print: await printOf(image) });
       } else if (result.status === "refused") setRefused(result.reason);
       setPicking(false);
     },

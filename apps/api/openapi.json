@@ -32187,7 +32187,7 @@
         "properties": {
           "accept_terms_privacy": {
             "type": "boolean",
-            "description": "The user ticked \"I'm 17 or older and agree to the Terms of Service and Privacy Policy.\" Must be true. The timestamp and version are recorded server-side, never from this payload."
+            "description": "The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload."
           }
         },
         "required": [
@@ -32601,12 +32601,22 @@
               "past_due",
               "canceled"
             ],
-            "description": "Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`."
+            "description": "Read by installed builds, which gate on it. See `chapter-member-view.ts`."
           },
           "past_due_since": {
             "type": "string",
             "nullable": true,
-            "description": "Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it."
+            "description": "Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`."
+          },
+          "chat_only": {
+            "type": "boolean",
+            "description": "Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it."
+          },
+          "chat_only_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -32696,6 +32706,8 @@
           "university",
           "subscription_status",
           "past_due_since",
+          "chat_only",
+          "chat_only_since",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -32784,12 +32796,22 @@
               "past_due",
               "canceled"
             ],
-            "description": "Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`."
+            "description": "Read by installed builds, which gate on it. See `chapter-member-view.ts`."
           },
           "past_due_since": {
             "type": "string",
             "nullable": true,
-            "description": "Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it."
+            "description": "Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`."
+          },
+          "chat_only": {
+            "type": "boolean",
+            "description": "Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it."
+          },
+          "chat_only_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -32889,6 +32911,8 @@
           "university",
           "subscription_status",
           "past_due_since",
+          "chat_only",
+          "chat_only_since",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -32961,12 +32985,22 @@
               "past_due",
               "canceled"
             ],
-            "description": "Read by the client subscription gate. Load-bearing — see `chapter-member-view.ts`."
+            "description": "Read by installed builds, which gate on it. See `chapter-member-view.ts`."
           },
           "past_due_since": {
             "type": "string",
             "nullable": true,
-            "description": "Timestamp the chapter entered `past_due`, or null. Drives the 3-day client grace window; the grace predicate fails open without it."
+            "description": "Timestamp the chapter entered `past_due`, or null. Installed builds work out chat only from it; newer ones read `chat_only`."
+          },
+          "chat_only": {
+            "type": "boolean",
+            "description": "Whether everything outside chat is read only, because the chapter is not paying (#8877). Worked out on the server; every client shows it and `ChapterGuard` holds it."
+          },
+          "chat_only_since": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -33063,6 +33097,8 @@
           "university",
           "subscription_status",
           "past_due_since",
+          "chat_only",
+          "chat_only_since",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -39606,10 +39642,9 @@
               "live",
               "expired",
               "used",
-              "off",
-              "locked"
+              "off"
             ],
-            "description": "Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined."
+            "description": "Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role). Only `live` can be joined."
           },
           "chapter_id": {
             "type": "string",
@@ -39719,6 +39754,7 @@
               "rate_limited",
               "offline",
               "server",
+              "wrong_link",
               "other"
             ],
             "description": "Why the join failed, for `join-failed`."
@@ -43477,6 +43513,27 @@
           "created_at"
         ]
       },
+      "BillingContactDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "description": "The role's name in this chapter."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "role"
+        ]
+      },
       "ChapterBillingStatusDto": {
         "type": "object",
         "properties": {
@@ -43546,6 +43603,22 @@
             "format": "date",
             "nullable": true,
             "description": "The last day of a plan that was canceled (US Eastern). Null while it renews."
+          },
+          "works_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing."
+          },
+          "contact": {
+            "nullable": true,
+            "description": "Who hears about the plan first: the treasurer, or the president while the chapter has none.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillingContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -43559,7 +43632,9 @@
           "card_on_file",
           "first_charge_pending",
           "next_charge_on",
-          "ends_on"
+          "ends_on",
+          "works_until",
+          "contact"
         ]
       },
       "CreateCheckoutDto": {
@@ -56106,6 +56181,30 @@
           "left"
         ]
       },
+      "NeedsYouBillingDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "free_ending",
+              "free_ended",
+              "card_failed",
+              "plan_ending"
+            ],
+            "description": "`free_ending`: the free days are ending with no card. `free_ended`: they ended. `card_failed`: a charge was declined. `plan_ending`: the plan was canceled and is about to end."
+          },
+          "on": {
+            "type": "string",
+            "format": "date",
+            "description": "The last free or paid day; for `free_ended` and `card_failed`, the day the chapter goes chat only."
+          }
+        },
+        "required": [
+          "kind",
+          "on"
+        ]
+      },
       "NeedsYouDto": {
         "type": "object",
         "properties": {
@@ -56139,13 +56238,24 @@
                 "$ref": "#/components/schemas/NeedsYouBidVoteDto"
               }
             ]
+          },
+          "billing": {
+            "nullable": true,
+            "description": "What the chapter's plan waits on an officer for, to whoever can see billing (`billing:view`). Null otherwise, and when it could not be read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouBillingDto"
+              }
+            ]
           }
         },
         "required": [
           "asks",
           "council_invites",
           "reminders",
-          "bid_vote"
+          "bid_vote",
+          "billing"
         ]
       },
       "ActivityArchiveDto": {

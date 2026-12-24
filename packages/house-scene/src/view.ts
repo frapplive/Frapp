@@ -4,7 +4,8 @@
  * a screen never scripts an animation, and a phone whose WebView was killed is
  * put right by sending the last view again.
  *
- * Types only, so React Native can import them without the drawing.
+ * Types and plain values only, so React Native can import them without the
+ * drawing.
  */
 
 /** Where you stand. */
@@ -29,6 +30,9 @@ export type HousePerson = {
   initials: string;
   photo: string | null;
 };
+
+/** How many people the wall has frames for (`room/wall.spec.ts` counts them). */
+export const WALL_FRAMES = 12;
 
 /** Your own frame, over the fire. */
 export type HouseYou = {

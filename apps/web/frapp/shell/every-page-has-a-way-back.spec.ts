@@ -62,9 +62,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // link; with no chapter there is nowhere back to.
   "/join": "Joining from an invite, before the app, with no shell around it.",
   // The steps after a join: each goes forward to the chapter's channel.
-  "/welcome": "Your room and the front door, which lead into the chapter.",
+  "/welcome": "The name step, which leads into the chapter.",
   // Founding a chapter (Cutover 4.4, #6562): before the app, outside the
-  // shell. Find your chapter goes back to joining (Paste a link); the
+  // shell. The
   // colour step goes Back to Find; once the chapter is open every step
   // leads into it.
   "/found":

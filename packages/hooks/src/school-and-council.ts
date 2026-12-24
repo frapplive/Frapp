@@ -18,6 +18,7 @@ import {
   type ChapterCouncilRow,
 } from "./use-council-chapters";
 import { useAffiliationStepRunner } from "./council-chapter-steps";
+import { useChatOnly } from "./chapter-gates";
 import { useMyPermissions } from "./use-user";
 import type { Tell } from "./use-failure-line";
 
@@ -121,7 +122,10 @@ export function affiliationAskingWords(asking: AffiliationAsking): {
 export function useSchoolAndCouncil(say: Tell) {
   const granted = useMyPermissions().data?.permissions as string[] | undefined;
   const reads = can("chapter-config:view", granted ?? []);
-  const manages = can("chapter-config:manage", granted ?? []);
+  const answers = can("chapter-config:manage", granted ?? []);
+  // A chat only chapter still answers, cancels and leaves a council; the
+  // rest of the page is read only (#8877).
+  const manages = !useChatOnly() && answers;
   const query = useChapterAffiliations({ enabled: reads });
   const linkSchool = useLinkChapterSchool();
   const decideSchool = useDecideChapterSchool();
@@ -143,6 +147,7 @@ export function useSchoolAndCouncil(say: Tell) {
     known: granted !== undefined,
     reads,
     manages,
+    answers,
     query,
     lists: schoolAndCouncilLists(query.data),
     /** Whether the step keyed by this link (or `link-school`) is on its way. */

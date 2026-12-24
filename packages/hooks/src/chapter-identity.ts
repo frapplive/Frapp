@@ -1,16 +1,7 @@
 /**
- * The chapter wizard's identity step, shared by web and mobile.
- *
- * Both first-officer wizards (`apps/web/components/onboarding/chapter-wizard.tsx`
- * and `apps/mobile/app/(auth)/create-chapter.tsx`) collect the same fields and
- * send them on the same `POST /v1/chapters/onboard` payload. Each used to carry
- * its own copy of these helpers, and the copies drifted: mobile uppercased the
- * accent and web did not, and mobile defaulted to the retired Frapp bronze while
- * web used the Signet seed (#1642, #2102). One definition means one input
- * produces one stored value on either surface. The same goes for how the
- * Organization field drives the short name and the letters switch
- * (`lettersHiddenBy`, `withOrgName`, `directoryMatchMarkFields`, on
- * `@repo/org-archetypes`' profiles): both wizards read them (#3466).
+ * What a founder says their chapter is, shared by web and mobile, which send it
+ * on the same `POST /v1/chapters/onboard` payload: one input produces one
+ * stored value on either (#1642, #2102, #3466).
  *
  * Deliberately pure: no React, no react-query. It is a subpath export, like
  * `./display-names`, so importing it does not pull a query client into a

@@ -98,7 +98,7 @@ function Words({
         {title}
       </Text>
       {detail ? (
-        <Text style={styles.detail} numberOfLines={1}>
+        <Text style={styles.detail} numberOfLines={2}>
           {detail}
         </Text>
       ) : null}
@@ -288,17 +288,14 @@ export function Invites({ flow }: { flow: FindFlow }) {
 }
 
 /**
- * Signed in with an address Apple made up (#5775): why their chapter may not
- * find them, and the way to come in as themselves.
+ * Signed in with an address Apple made up (#5775): a chapter that has them by
+ * their own can't find them, so the way to come in as themselves is beside it.
  */
 export function RelayCard({ leaving }: { leaving: Leaving }) {
   return (
     <Card>
       <View style={styles.relay}>
-        <View accessible style={styles.relayWords}>
-          <Text style={styles.title}>{START_WORDS.relayTitle}</Text>
-          <Text style={styles.line}>{START_WORDS.relayLine}</Text>
-        </View>
+        <Text style={styles.title}>{START_WORDS.relay}</Text>
         <LinkWords
           label={START_WORDS.otherSignIn}
           busy={leaving.busy}
@@ -388,7 +385,6 @@ const styles = StyleSheet.create({
   behind: { opacity: opacity.inFlight },
   unanswered: { opacity: opacity.hidden },
   relay: { gap: space[2], padding: space[3.5] },
-  relayWords: { gap: space[0.5] },
   link: {
     ...text("label", "semibold"),
     color: color.text,

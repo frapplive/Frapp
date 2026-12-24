@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BackHandler, Platform, Share } from "react-native";
+import { AccessibilityInfo, BackHandler, Platform, Share } from "react-native";
 import type { HouseView } from "@repo/house-scene/view";
 
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -345,6 +345,13 @@ describe("starting a chapter on the phone", () => {
     ).toBe(3);
 
     for (let beat = 0; beat < 5; beat += 1) await wait(timing.setUpBeat);
+    // Each is heard as it is done, on an iPhone too.
+    expect(
+      AccessibilityInfo.announceForAccessibilityWithOptions,
+    ).toHaveBeenCalledWith(
+      `Casey Cartwright, President, ${START_WORDS.rowState.done}`,
+      { queue: true },
+    );
     expect(words()).toContain(START_WORDS.isReady(KTG));
     expect(house()).toMatchObject({ frames: true, light: 1 });
     expect(state.sendPhoto).toHaveBeenCalledOnce();

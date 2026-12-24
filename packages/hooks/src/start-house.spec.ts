@@ -1,5 +1,5 @@
 import { contrastRatio, parseHex } from "@repo/color";
-import { FRAPP_HOUSE } from "@repo/house-scene/view";
+import { FRAPP_HOUSE, WALL_FRAMES } from "@repo/house-scene/view";
 import { describe, expect, it } from "vitest";
 import {
   BARE_ROOM,
@@ -9,7 +9,6 @@ import {
   roomBeingStarted,
   roomOfAChapter,
   roomThatIsReady,
-  WALL_FRAMES,
   yourFrame,
 } from "./start-house";
 
