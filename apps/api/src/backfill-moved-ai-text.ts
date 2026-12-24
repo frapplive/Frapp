@@ -314,6 +314,8 @@ async function main(): Promise<void> {
 
 if (require.main === module) {
   main().catch((error: unknown) => {
+    // caught-failure-exempt: runs on a GitHub runner, outside the app, and the
+    // red run is what reports it.
     console.error(
       `::error::${error instanceof Error ? error.message : 'the job failed'}`,
     );
