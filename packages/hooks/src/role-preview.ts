@@ -1,3 +1,5 @@
+import { READ_METHODS } from "@repo/validation";
+
 /**
  * "View as a role" (#4072), the rules both apps keep: what a preview is,
  * whose chapter it belongs to, and which writes it turns away. Each app
@@ -65,8 +67,7 @@ const BOOKKEEPING_WRITES = [
 const POSTED_READS = [/\/v1\/frapp-links\/resolve$/];
 
 export function isPreviewBlockedWrite(method: string, url: string): boolean {
-  const verb = method.toUpperCase();
-  if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return false;
+  if (READ_METHODS.has(method.toUpperCase())) return false;
   let path: string;
   try {
     path = new URL(url).pathname;

@@ -67,6 +67,8 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
   - One for each screen: which, from where, and how long until its content.
   - One for each sheet opened, each sheet closed, each toast, copy, error card and file that went up or failed to, and on the phone each photo pick.
 - A call or an upload still going after 10 seconds, 3 for a chat message, or as the app leaves the front (a read, once it has gone on for a second), leaves a `waiting` row. A later row with the same request id says how it ended. With none, it never finished there. `away` says the app was in the background meanwhile.
+- A chat message sent with no connection starts no call until it is back, so it leaves `message-held`. `outbox-confirmed` later says how long it waited.
+- A recording that the phone's own uploader sends leaves a row only when it fails: that goes on after Frapp has closed, so a missing ending would say nothing.
 - `visit` is one launch of the phone app or one load of the web app, for one account: signing in as someone else starts another. `seq` is a row's place in it.
 - `target` says whether a save was to the first, the second or a later thing written to in that visit, never which.
 - Preflights, paths no route matched, health checks, `POST /v1/rows` itself and `POST /v1/analytics/events`, whose events are rows of their own, leave none. Neither does the waitlist, because the Privacy Policy says it never goes to our analytics.
@@ -85,7 +87,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
   - Everyone else: the chapter and the exact time, and nothing that leads to the person, until the Privacy Policy that says so is live (`MEMBERS_CARRY_A_PERSON`).
 - The API believes little of a row an app sent: the person is the session's, the app is the request's, a chapter counts only when they are in it, and a clock that is over a minute off is put right. A row it can't read is dropped alone. A member with a client of their own making can still put short words in a row, and nothing tells those from ours.
 - An app sends 50 rows at a time, at most once a minute, and less often while the API is away.
-- Recording never fails or slows what a member does. Only signing out waits for it, two seconds at most.
+- Recording never fails or slows what a member does. Only signing out waits for it, a second at most.
 - A quiet event told by a request that isn't quiet leaves no row, because beside that request's own row it would say who.
 - When a quiet request is refused or fails, its `security_event` or error line and its report in Sentry and PostHog name the chapter and the route's template, never the person or the address.
 - Google's log stamps each line as it arrives. Whatever copies rows out of it keeps a quiet row's day and drops that time and the order.

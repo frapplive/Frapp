@@ -151,7 +151,14 @@ describe('POST /v1/rows', () => {
 
   it('names nobody but the team, nor anything that ties one row to another', async () => {
     await send([row()], { user: 'user-1' }).expect(204);
-    for (const key of ['person', 'team', 'visit', 'seq', 'target', 'request_id']) {
+    for (const key of [
+      'person',
+      'team',
+      'visit',
+      'seq',
+      'target',
+      'request_id',
+    ]) {
       expect(rows[0]).not.toHaveProperty(key);
     }
     expect(rows[0]).toMatchObject({ screen: 'tasks/[id]', version: '1.2.0' });

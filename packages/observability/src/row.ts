@@ -112,7 +112,6 @@ export const UNRECORDED_ROUTES: ReadonlySet<string> = new Set([
 ]);
 
 /** Every write leaves a row; a read that went well, only when it took longer than this. */
-export const READS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 export const SLOW_READ_MS = 1_000;
 
 /**

@@ -59,9 +59,8 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
   };
 });
 
-const { AnalyticsProvider, AnalyticsContext } = await import(
-  "./analytics-provider"
-);
+const { AnalyticsProvider, AnalyticsContext } =
+  await import("./analytics-provider");
 
 function Emitter() {
   const track = useContext(AnalyticsContext) ?? (() => {});

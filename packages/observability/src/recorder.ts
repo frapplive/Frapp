@@ -10,7 +10,6 @@ import {
   cleanFacts,
   type ClientRow,
   type Outcome,
-  READS,
   ROWS_PER_POST,
   SLOW_READ_MS,
   UNRECORDED_ROUTES,
@@ -38,6 +37,8 @@ export type PostRows = (post: RowsPost) => Promise<number | null>;
 /** One call the app makes to the API, as it starts (`onCall` in `@repo/api-sdk`). */
 export interface StartedCall {
   method: string;
+  /** Whether it only reads. */
+  read: boolean;
   /** Its path as the contract writes it: `/v1/tasks/{id}`. */
   route: string;
   requestId: string;
@@ -47,6 +48,14 @@ export interface StartedCall {
   /** The ids its path was given and its body. They are looked at and never kept. */
   path?: Readonly<Record<string, unknown>>;
   body?: unknown;
+}
+/** Who is signed in, where, and how to send as them. */
+export interface Connection {
+  account: string | null;
+  chapter: string | null;
+  /** Only once the chapter's own answer said so. */
+  optedOut: boolean;
+  post: PostRows;
 }
 type PickedProperties = Readonly<Record<string, string | number | boolean>>;
 export interface Ending {
@@ -70,8 +79,8 @@ const QUIET_WAIT_MS = 10 * 60_000;
 const SAVE_WITHIN_MS = 200;
 /** And how soon after that the next: each writes every row, and an outage is all failures. */
 const SAVE_GAP_MS = 30_000;
-/** How long a sign-out waits for the last rows to go. */
-const LAST_SEND_MS = 1_000;
+/** How long a sign-out waits for the last rows to go: nothing on screen says that it does. */
+const LAST_SEND_MS = 500;
 const STILL_WAITING_MS = 10_000;
 /** A message is watched as it goes. */
 const SEND_WAITING_MS = 3_000;
@@ -149,7 +158,7 @@ const after = (ms: number) =>
  * that made them and go only with that account's sign-in.
  *
  * Nothing here can fail or slow what a member does: each way in keeps its own
- * errors to itself, and nobody waits for one but a sign-out, for a second.
+ * errors to itself, and nobody waits for one but a sign-out, for half a second.
  */
 export function createRecorder({
   store,
@@ -553,6 +562,41 @@ export function createRecorder({
     stop(who);
   };
 
+  /** What the app last said, for a member whose sign-out didn't happen. */
+  let latest: Connection | null = null;
+  const connect = (to: Connection): void => {
+    latest = to;
+    // The app is still taking down the session a sign-out ended.
+    if (leaving !== null && to.account === leaving) return;
+    leaving = null;
+    post = to.post;
+    chapter = to.chapter ?? undefined;
+    optedOut = to.optedOut;
+    forgetOptedOut();
+    // Null before any session was read is "not known yet".
+    const next = to.account ?? (account === undefined ? undefined : null);
+    if (next !== account) {
+      if (account) {
+        putAway();
+        rows = [];
+        onDisk = false;
+      }
+      // Before anyone signed in there was only the one who does now.
+      if (account !== undefined) startVisit();
+      account = next;
+      if (next) {
+        key = `${keysOf(next)}${newId()}`;
+        named.restart();
+        unnamed.restart();
+        void inStore(() => store.removeItem(SIGNED_OUT));
+        // What it recorded before the session was read.
+        if (rows.length > 0) save();
+        adopt(next);
+      }
+    }
+    schedule();
+  };
+
   /** The screen being opened, written once: its content came, or it was left. */
   const endOpening = (outcome: Outcome): void => {
     if (!opening) return;
@@ -594,10 +638,9 @@ export function createRecorder({
 
     /** One call to the API; the answer says how it ended. */
     call: beginning((call: StartedCall) => {
-      const { method, route } = call;
+      const { method, read, route } = call;
       if (UNRECORDED_ROUTES.has(route)) return () => undefined;
       const name = `${method} ${route}`;
-      const read = READS.has(method);
       const quiet = isQuietRequest(route, call.body) || onQuietScreen();
       if (quiet) noteQuietCall(call.requestId);
       return watch(
@@ -660,49 +703,10 @@ export function createRecorder({
       front = true;
     },
 
-    /** Who is signed in, where, and how to send as them. */
-    connect: safely(
-      (to: {
-        account: string | null;
-        chapter: string | null;
-        /** Only once the chapter's own answer said so. */
-        optedOut: boolean;
-        post: PostRows;
-      }) => {
-        // The app is still taking down the session a sign-out ended.
-        if (leaving !== null && to.account === leaving) return;
-        leaving = null;
-        post = to.post;
-        chapter = to.chapter ?? undefined;
-        optedOut = to.optedOut;
-        forgetOptedOut();
-        // Null before any session was read is "not known yet".
-        const next = to.account ?? (account === undefined ? undefined : null);
-        if (next !== account) {
-          if (account) {
-            putAway();
-            rows = [];
-            onDisk = false;
-          }
-          // Before anyone signed in there was only the one who does now.
-          if (account !== undefined) startVisit();
-          account = next;
-          if (next) {
-            key = `${keysOf(next)}${newId()}`;
-            named.restart();
-            unnamed.restart();
-            void inStore(() => store.removeItem(SIGNED_OUT));
-            // What it recorded before the session was read.
-            if (rows.length > 0) save();
-            adopt(next);
-          }
-        }
-        schedule();
-      },
-    ),
+    connect: safely(connect),
 
     /**
-     * The member is signing out: sends what is left, for a second at most, then
+     * The member is signing out: sends what is left, for half a second at most, then
      * forgets it. Quiet rows are only forgotten, because sent now they would
      * say who. When the API refuses the session itself (401) all of them stay
      * for the account's next sign-in: they say how it ended.
@@ -730,6 +734,12 @@ export function createRecorder({
         if (account === who) safely(stop)(who);
       }
     },
+
+    /** The sign-out failed, so the member is still here: they go on in a new visit. */
+    stayed: safely(() => {
+      leaving = null;
+      if (latest) connect(latest);
+    }),
 
     /** The member deleted their account: nothing it recorded stays or goes. */
     accountDeleted: safely(() => {

@@ -41,7 +41,10 @@ describe("createMoveTimer (#7604)", () => {
     t.apiRead();
     t.apiRead();
     tick(80);
-    t.content("settings/[page]", { seenBefore: false, address: "/settings/[page]" });
+    t.content("settings/[page]", {
+      seenBefore: false,
+      address: "/settings/[page]",
+    });
     expect(moves).toEqual([
       {
         from: "chat",
@@ -133,7 +136,11 @@ describe("createMoveTimer (#7604)", () => {
     t.press(); // a scroll, or an impatient second tap
     tick(960);
     t.content("events", { seenBefore: false, address: "/events" });
-    expect(moves[0]).toMatchObject({ responseMs: 40, contentMs: 2_000, apiReads: 1 });
+    expect(moves[0]).toMatchObject({
+      responseMs: 40,
+      contentMs: 2_000,
+      apiReads: 1,
+    });
   });
 
   it("keeps a move whose screen is loading past the abandon limit, and sends it as slow (#8053)", () => {
@@ -173,7 +180,11 @@ describe("createMoveTimer (#7604)", () => {
     t.responded();
     tick(50);
     t.content("chat", { seenBefore: true, address: "/chat/home" });
-    expect(moves[0]).toMatchObject({ to: "chat", responseMs: 50, contentMs: 100 });
+    expect(moves[0]).toMatchObject({
+      to: "chat",
+      responseMs: 50,
+      contentMs: 100,
+    });
   });
 
   it("starts over from a later press however long the page took to move on", () => {
@@ -343,7 +354,10 @@ describe("the stall watch (#8053)", () => {
     const stalls: StallRecord[] = [];
     const frames: (() => void)[] = [];
     let timers: { at: number; run: () => void }[] = [];
-    const t = createMoveTimer({ now: () => clock, onMove: (m) => moves.push(m) });
+    const t = createMoveTimer({
+      now: () => clock,
+      onMove: (m) => moves.push(m),
+    });
     const g = createContentGate(t, (run) => frames.push(run), {
       now: () => clock,
       later: (run, ms) => {
@@ -491,7 +505,11 @@ describe("the stall watch (#8053)", () => {
     starve(44_000);
     tick(1_000); // the thread gets a turn at last
     expect(stalls).toEqual([
-      expect.objectContaining({ outcome: "loading", waitedMs: 45_000, lateMs: 40_000 }),
+      expect.objectContaining({
+        outcome: "loading",
+        waitedMs: 45_000,
+        lateMs: 40_000,
+      }),
     ]);
   });
 
@@ -551,7 +569,11 @@ describe("the stall watch (#8053)", () => {
     g.arm("join/code", "/join/code"); // no press: the page moved itself on
     tick(MOVE_STALL_MS - 1_000);
     expect(stalls).toEqual([
-      expect.objectContaining({ to: "join/code", outcome: "loading", waitedMs: MOVE_STALL_MS }),
+      expect.objectContaining({
+        to: "join/code",
+        outcome: "loading",
+        waitedMs: MOVE_STALL_MS,
+      }),
     ]);
   });
 
@@ -615,7 +637,11 @@ describe("the stall watch (#8053)", () => {
     g.arm("chat", "/chat");
     frame();
     expect(stalls).toEqual([
-      expect.objectContaining({ to: "chat/channel", outcome: "left", waitedMs: 10_000 }),
+      expect.objectContaining({
+        to: "chat/channel",
+        outcome: "left",
+        waitedMs: 10_000,
+      }),
     ]);
     expect(moves).toEqual([]);
   });
@@ -648,7 +674,9 @@ describe("the stall watch (#8053)", () => {
     const release = open("chat/channel", "/chat/a");
     starve(6_000);
     g.away();
-    expect(stalls).toEqual([expect.objectContaining({ outcome: "left", waitedMs: 6_000 })]);
+    expect(stalls).toEqual([
+      expect.objectContaining({ outcome: "left", waitedMs: 6_000 }),
+    ]);
     tick(600_000); // back after ten minutes
     release();
     frame();
@@ -719,7 +747,10 @@ describe("what held a stalled screen (#8162)", () => {
     const moves: MoveRecord[] = [];
     const frames: (() => void)[] = [];
     let timers: { at: number; run: () => void }[] = [];
-    const t = createMoveTimer({ now: () => clock, onMove: (m) => moves.push(m) });
+    const t = createMoveTimer({
+      now: () => clock,
+      onMove: (m) => moves.push(m),
+    });
     const g = createContentGate(t, (run) => frames.push(run), {
       now: () => clock,
       later: (run, ms) => {
@@ -811,7 +842,11 @@ describe("what held a stalled screen (#8162)", () => {
     read(false); // a 429 or a timeout: the retry is seconds away
     tick(MOVE_STALL_MS);
     expect(stalls).toEqual([
-      expect.objectContaining({ apiPending: 0, apiFailed: 1, cause: "network" }),
+      expect.objectContaining({
+        apiPending: 0,
+        apiFailed: 1,
+        cause: "network",
+      }),
     ]);
   });
 
@@ -836,7 +871,11 @@ describe("what held a stalled screen (#8162)", () => {
     release();
     frame();
     expect(stalls).toEqual([
-      expect.objectContaining({ outcome: "showed", apiPending: 0, cause: "network" }),
+      expect.objectContaining({
+        outcome: "showed",
+        apiPending: 0,
+        cause: "network",
+      }),
     ]);
   });
 
@@ -893,7 +932,11 @@ describe("what held a stalled screen (#8162)", () => {
       g.uncovered();
       tick(100);
       expect(stalls).toEqual([
-        expect.objectContaining({ outcome: "loading", lateMs: 400, cause: "screen" }),
+        expect.objectContaining({
+          outcome: "loading",
+          lateMs: 400,
+          cause: "screen",
+        }),
       ]);
     });
 
@@ -905,7 +948,11 @@ describe("what held a stalled screen (#8162)", () => {
       g.away();
       tick(600_000);
       expect(stalls).toEqual([
-        expect.objectContaining({ outcome: "left", lateMs: 2_000, cause: "app" }),
+        expect.objectContaining({
+          outcome: "left",
+          lateMs: 2_000,
+          cause: "app",
+        }),
       ]);
     });
 
@@ -1040,8 +1087,15 @@ describe("stallReport", () => {
   });
 
   it("names the cause in the message and a tag, keeping one issue per screen", () => {
-    const report = stallReport({ ...stall, lateMs: 0, apiPending: 4, cause: "network" });
-    expect(report.message).toBe("Screen stalled on loading: chat/channel (network)");
+    const report = stallReport({
+      ...stall,
+      lateMs: 0,
+      apiPending: 4,
+      cause: "network",
+    });
+    expect(report.message).toBe(
+      "Screen stalled on loading: chat/channel (network)",
+    );
     expect(report.fingerprint).toEqual(["screen-stall", "chat/channel"]);
     expect(report.tags).toMatchObject({
       "stall.cause": "network",
@@ -1051,6 +1105,10 @@ describe("stallReport", () => {
   });
 
   it("says the thread was not busy when the check ran on time", () => {
-    expect(stallReport({ ...stall, outcome: "loading", lateMs: 12 }).tags["stall.busy"]).toBe("no");
+    expect(
+      stallReport({ ...stall, outcome: "loading", lateMs: 12 }).tags[
+        "stall.busy"
+      ],
+    ).toBe("no");
   });
 });

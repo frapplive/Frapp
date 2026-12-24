@@ -775,6 +775,7 @@ describe("createFrappClient onCall", () => {
       {
         call: {
           method: "PATCH",
+          read: false,
           route: "/v1/tasks/{id}",
           requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
           chapterId: "c1",
@@ -900,19 +901,22 @@ describe("createFrappClient onCall", () => {
       },
       { outcome: "failed", status: null, code: "TypeError" },
     ],
-  ])("tells an open asked for by name once: one %s", async (_what, respond, end) => {
-    const { client, heard } = setup(respond, { batchFirstScreenReads: true });
-    await client
-      .GET("/v1/channels/{id}/open", { params: { path: { id: "c1" } } })
-      .catch(() => undefined);
-    expect(heard).toHaveLength(1);
-    expect(heard[0].call).toMatchObject({
-      route: "/v1/channels/{id}/open",
-      requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
-      batch: false,
-    });
-    expect(heard[0].ended).toEqual([end]);
-  });
+  ])(
+    "tells an open asked for by name once: one %s",
+    async (_what, respond, end) => {
+      const { client, heard } = setup(respond, { batchFirstScreenReads: true });
+      await client
+        .GET("/v1/channels/{id}/open", { params: { path: { id: "c1" } } })
+        .catch(() => undefined);
+      expect(heard).toHaveLength(1);
+      expect(heard[0].call).toMatchObject({
+        route: "/v1/channels/{id}/open",
+        requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
+        batch: false,
+      });
+      expect(heard[0].ended).toEqual([end]);
+    },
+  );
 
   it("goes on when it throws, at the start or at the end", async () => {
     const broken = () => {

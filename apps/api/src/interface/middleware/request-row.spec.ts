@@ -462,9 +462,12 @@ describe('the request row', () => {
     it('names nobody in the log when it is refused, or fails', async () => {
       const CODE = /[0-9a-f]{64}/g;
       await send(things().post('/v1/chat/reports')).set('x-refuse', '1');
+      const fromQuiet = things().post('/v1/things').set('x-refuse', '1');
+      await send(fromQuiet).set('x-client-visit', 'quiet');
       await send(things().delete('/v1/chat/blocks/user-2'));
       const chapter = rows[0].chapter;
       expect(logged).toContain('"path":"/v1/chat/reports"');
+      expect(logged).toContain('"path":"/v1/things"');
       expect(logged).toContain('"path":"/v1/chat/blocks/:userId"');
       expect(new Set(logged.match(CODE))).toEqual(new Set([chapter]));
       expect(logged).not.toMatch(/originHash|user-2/);

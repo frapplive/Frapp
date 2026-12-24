@@ -5,7 +5,7 @@ import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import { AppState, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { useDeleteAccount } from "@repo/hooks";
+import { useDeleteAccount, useFrappClient } from "@repo/hooks";
 import { clientRow, type ClientRow } from "@repo/observability";
 import {
   getRecorder,
@@ -160,6 +160,24 @@ function Page({ loading }: { loading: boolean }) {
 }
 
 describe("one row each, from the app's own code", () => {
+  it("a save, with how it ended", async () => {
+    function Save() {
+      const client = useFrappClient();
+      useEffect(
+        () =>
+          void client.POST("/v1/tasks", { body: { title: "Bob" } as never }),
+        [client],
+      );
+      return null;
+    }
+    await draw(<Save />);
+    const rows = (await sent()).filter(({ name }) => name === "POST /v1/tasks");
+    expect(rows).toMatchObject([
+      { kind: "act", outcome: "failed", code: "503", chapter: CHAPTER },
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("Bob");
+  });
+
   it("a screen, with how long until its content", async () => {
     await draw(<Page loading />);
     await pause();

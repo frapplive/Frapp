@@ -336,9 +336,7 @@ export function stallReport(stall: StallRecord): {
  * name can't ride along in one by mistake.
  */
 export function isMoveScreenName(name: string): boolean {
-  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(
-    name,
-  );
+  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(name);
 }
 
 /**

@@ -23,7 +23,7 @@ PARTITION BY arrived_on
 CLUSTER BY kind, name
 OPTIONS (partition_expiration_days = 720);
 
--- What rows say since the table was made. All but `team` only the apps say.
+-- What rows say since the table was made. `seq`, `target` and `screen` are on the apps' rows only.
 ALTER TABLE lake.events
   ADD COLUMN IF NOT EXISTS visit STRING OPTIONS (description = 'One launch of the phone app, or one load of the web app, for one account.'),
   ADD COLUMN IF NOT EXISTS seq INT64 OPTIONS (description = 'Its place in the visit. A gap is a row that never arrived.'),

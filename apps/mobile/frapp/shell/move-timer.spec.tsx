@@ -64,8 +64,8 @@ async function draw(loading: boolean) {
     else tree = create(element);
   });
   await act(async () => {
-      vi.advanceTimersByTime(1);
-    });
+    vi.advanceTimersByTime(1);
+  });
 }
 
 /** From Chat home, a touch that opens a channel still on its skeleton. */
@@ -85,8 +85,9 @@ async function openChannelLoading(channel: string) {
 }
 
 function appStateChanges(to: string) {
-  vi.mocked(AppState.addEventListener)
-    .mock.calls.findLast(([event]) => event === "change")![1](to as never);
+  vi.mocked(AppState.addEventListener).mock.calls.findLast(
+    ([event]) => event === "change",
+  )![1](to as never);
 }
 
 describe("click to content on the phone (#7604)", () => {
@@ -96,7 +97,8 @@ describe("click to content on the phone (#7604)", () => {
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
     await draw(false);
     const root = tree!.root.findAll(
-      (node) => typeof node.props.onStartShouldSetResponderCapture === "function",
+      (node) =>
+        typeof node.props.onStartShouldSetResponderCapture === "function",
     )[0]!;
     // The touch is watched, never taken.
     expect(root.props.onStartShouldSetResponderCapture()).toBe(false);
@@ -171,7 +173,9 @@ describe("click to content on the phone (#7604)", () => {
       }),
     );
     // Nothing in it could name the channel.
-    expect(JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls)).not.toContain("9a1d");
+    expect(
+      JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls),
+    ).not.toContain("9a1d");
     // The content arriving late is still sent, as a slow move.
     await act(async () => {
       vi.advanceTimersByTime(8_000);

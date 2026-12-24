@@ -14,6 +14,7 @@ import {
   CLIENT_HIDDEN_HEADER,
   CLIENT_UPDATE_HEADER,
   CLIENT_VISIT_HEADER,
+  READ_METHODS,
 } from '@repo/validation';
 import type { AppSeen } from '#domain/entities';
 import {
@@ -26,7 +27,6 @@ import {
 import { routeSpeed } from '../../infrastructure/observability/route-speed/route-speed';
 import type { RequestSample } from '../../infrastructure/observability/route-speed/route-speed-recorder';
 import { neverFails, writeRow } from '../../infrastructure/observability/rows';
-import { READ_METHODS } from '../http/read-methods';
 import { requestAppSeen } from '../http/request-app';
 import {
   getHeaderValue,
@@ -66,9 +66,7 @@ export function requestTripsMiddleware(
       trips.row.about = () => ({
         userId: request.appUser?.id,
         chapterId: request.chapterId,
-        quiet:
-          isQuiet(request) ||
-          request.headers[CLIENT_VISIT_HEADER] === QUIET_VISIT,
+        quiet: isQuiet(request),
       });
       // A request whose caller went away first (a closed tab, a phone that
       // lost signal, Cloud Run's timeout) ends in `close` with no `finish`;
@@ -117,9 +115,15 @@ export function routePathOf(request: Request): string | null {
   return typeof path === 'string' ? `${request.baseUrl ?? ''}${path}` : null;
 }
 
-/** Whether nothing recorded about a request may say who sent it. */
+/**
+ * Whether nothing recorded about a request may say who sent it: a quiet
+ * feature's, or any other the app sent from a quiet screen.
+ */
 export function isQuiet(request: Request): boolean {
-  return isQuietRequest(routePathOf(request) ?? '', request.body);
+  return (
+    request.headers?.[CLIENT_VISIT_HEADER] === QUIET_VISIT ||
+    isQuietRequest(routePathOf(request) ?? '', request.body)
+  );
 }
 
 /**

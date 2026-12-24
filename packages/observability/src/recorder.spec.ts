@@ -61,6 +61,7 @@ const call = (
   more: Partial<StartedCall> = {},
 ): StartedCall & { requestId: string } => ({
   method: name.split(" ")[0],
+  read: name.startsWith("GET "),
   route: name.split(" ")[1],
   requestId: `req_${++requests}`,
   chapterId: "c1",
@@ -863,7 +864,23 @@ describe("signing out", () => {
     expect(sent()).toHaveLength(2);
   });
 
-  it("waits a second at most, and wipes what didn't go", async () => {
+  it("goes on in a new visit when the sign-out failed and they are still here", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.fact("before", {});
+    const done = recorder.signOut();
+    await after(0);
+    await done;
+    connect("a", { chapter: "c2" });
+    recorder.stayed();
+    recorder.uiEvent("toast-shown", { toast: "sign-out-failed" });
+    await after(LATER);
+    const [before, toast] = sent();
+    expect(toast).toMatchObject({ name: "toast-shown", chapter: "c2", seq: 1 });
+    expect(toast.visit).not.toBe(before.visit);
+  });
+
+  it("waits half a second at most, and wipes what didn't go", async () => {
     const { recorder, connect, post, saved } = device();
     vi.mocked(post).mockImplementation(() => new Promise(() => {}));
     connect("a");
@@ -872,7 +889,7 @@ describe("signing out", () => {
     expect(saved()).toHaveLength(1);
     let left = false;
     void recorder.signOut().then(() => (left = true));
-    await after(999);
+    await after(499);
     expect(left).toBe(false);
     await after(1);
     expect(left).toBe(true);
@@ -958,6 +975,10 @@ describe("a recorder that breaks", () => {
         post: async () => null,
       }),
     signOut: (r) => r.signOut(),
+    stayed: (r) => {
+      ways.connect(r);
+      r.stayed();
+    },
     accountDeleted: (r) => r.accountDeleted(),
   };
 

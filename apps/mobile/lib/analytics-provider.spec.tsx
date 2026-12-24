@@ -33,7 +33,9 @@ vi.mock("@repo/hooks/use-recorder", () => ({
 
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@repo/observability/identified-posthog")>();
+    await importOriginal<
+      typeof import("@repo/observability/identified-posthog")
+    >();
   return {
     ...actual,
     // Recorded, then applied for real, so the route-view gate moves with it.
@@ -44,12 +46,10 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
   };
 });
 
-const { AnalyticsProvider, AnalyticsContext } = await import(
-  "./analytics-provider"
-);
-const { noteLinkOpened, openedLinksWaiting, settleOpenedLinks } = await import(
-  "./links/link-opened"
-);
+const { AnalyticsProvider, AnalyticsContext } =
+  await import("./analytics-provider");
+const { noteLinkOpened, openedLinksWaiting, settleOpenedLinks } =
+  await import("./links/link-opened");
 
 function TrackButton({ eventName }: { eventName: string }) {
   const track = useContext(AnalyticsContext) ?? (() => {});

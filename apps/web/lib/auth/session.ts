@@ -46,10 +46,11 @@ export async function signOutCurrentSession(
     );
   } catch (error) {
     // A sign-out that threw leaves the member signed in on this page, with no
-    // identity change to reopen the store: reopen it, or nothing is kept for
-    // the rest of the tab. The rows are already gone and come back from the
-    // next answers.
+    // identity change to reopen the store or to start the recorder again: do
+    // both, or neither keeps anything for the rest of the tab. The store's rows
+    // are already gone and come back from the next answers.
     reopenShellCache();
+    getRecorder()?.stayed();
     throw error;
   }
   resetObservabilityOnLogout();

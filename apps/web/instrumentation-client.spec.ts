@@ -61,9 +61,12 @@ describe("web browser Sentry init", () => {
     expect(isOpeningPage()).toBe(true);
   });
 
-  it("does not initialize without a DSN", async () => {
+  it("does not initialize without a DSN, and starts the recorder all the same", async () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "");
+    const { getRecorder } =
+      await import("@repo/observability/identified-posthog");
     await import("./instrumentation-client");
     expect(sentry.init).not.toHaveBeenCalled();
+    expect(getRecorder()).not.toBeNull();
   });
 });

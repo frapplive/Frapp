@@ -9,6 +9,7 @@ import {
   CLIENT_UPDATE_HEADER,
   CLIENT_VERSION_HEADER,
   CLIENT_VISIT_HEADER,
+  READ_METHODS,
   TIME_ZONE_HEADER,
 } from "@repo/validation";
 import {
@@ -128,6 +129,8 @@ export interface FrappClientConfig {
 /** One call, as {@link FrappClientConfig.onCall} hears it. */
 export type ApiCall = {
   method: string;
+  /** Whether it only reads. */
+  read: boolean;
   /** Its path as the contract writes it (`/v1/channels/{id}`), never an id. */
   route: string;
   /** The `x-request-id` it goes with, which the API's own row of it carries. */
@@ -336,9 +339,6 @@ type CallInit = {
 
 const CHANNEL_OPEN_ROUTE = "/v1/channels/{id}/open";
 
-const isRead = (method: string): boolean =>
-  ["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
-
 /**
  * Puts the visit on a call's `headers` and tells `onCall` of it; what either
  * throws never reaches the call.
@@ -508,12 +508,14 @@ export const createFrappClient = (config: FrappClientConfig) => {
       const [method, route, given] = (
         name === "request" ? args : [name, ...args]
       ) as [string, string, CallInit | undefined];
+      const read = READ_METHODS.has(method.toUpperCase());
       const made = performance.now();
       const { headers, requestId } = withRequestId(given?.headers);
       let ended: ((end: ApiCallEnd) => void) | undefined;
       const started = (sent: Headers) => {
         ended ??= startCall(config, sent, {
           method: method.toUpperCase(),
+          read,
           route,
           requestId,
           chapterId:
@@ -539,7 +541,7 @@ export const createFrappClient = (config: FrappClientConfig) => {
         ],
       };
       // An open asked for by name goes out at once, through the batch.
-      if (!isRead(method) || route === CHANNEL_OPEN_ROUTE) started(headers);
+      if (!read || route === CHANNEL_OPEN_ROUTE) started(headers);
       let result: CallResult;
       try {
         const hold = config.holdFor?.(route);
@@ -660,6 +662,7 @@ export const createFrappClient = (config: FrappClientConfig) => {
     async (request: Request): Promise<Response> => {
       const ended = startCall(config, request.headers, {
         method: "GET",
+        read: true,
         route,
         requestId: request.headers.get(REQUEST_ID_HEADER) ?? "",
         chapterId: request.headers.get("x-chapter-id"),
