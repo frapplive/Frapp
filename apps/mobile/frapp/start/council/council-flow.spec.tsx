@@ -196,7 +196,7 @@ describe("starting a council on the phone", () => {
     expect(words()).toContain(CRU.name);
   });
 
-  it("says under the field that an address is no school's", async () => {
+  it("says at the field that an address is no school's", async () => {
     await draw();
     await type(START_WORDS.schoolEmail, "casey@gmail.com");
     await tap(START_WORDS.sendCode);

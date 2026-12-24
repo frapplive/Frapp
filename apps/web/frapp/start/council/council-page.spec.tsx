@@ -178,11 +178,14 @@ describe("starting a council on the web", () => {
     screen.getByText(CRU.name);
   });
 
-  it("says under the field that an address is no school's", async () => {
+  it("says at the field that an address is no school's", async () => {
     draw();
     await type(START_WORDS.schoolEmail, "casey@gmail.com");
     await press(START_WORDS.sendCode);
     await screen.findByText(START_WORDS.notASchoolEmail);
+    expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
+      START_WORDS.notASchoolEmail,
+    );
     expect(sent).toEqual([]);
   });
 
