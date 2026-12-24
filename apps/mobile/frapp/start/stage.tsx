@@ -430,7 +430,10 @@ export function FieldRelay({
         // it leaves, and a field that is moved loses the keyboard.
         collapsable={false}
         style={step === at ? styles.aside : styles.leaving}
-        pointerEvents={step === at ? "box-none" : "none"}
+        // Never "none" for the one on its way out: iOS takes the keyboard from
+        // a field the moment nothing can touch it, before the next one has it.
+        // It has no height and can't be seen, so no touch lands in it anyway.
+        pointerEvents="box-none"
         accessibilityElementsHidden={step !== at}
         importantForAccessibility={step === at ? "auto" : "no-hide-descendants"}
       >
