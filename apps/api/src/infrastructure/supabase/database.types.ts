@@ -416,7 +416,7 @@ export interface Database {
       open_tasks: TableDefinition<OpenTask>;
       photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
       photo_albums: TableDefinition<PhotoAlbum>;
-      /** `20261224030057` (#8877): what officers said when canceling. */
+      /** `20261224035629` (#8877): what officers said when canceling. */
       plan_cancellations: TableDefinition<PlanCancellationRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
