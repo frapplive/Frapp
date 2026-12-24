@@ -192,3 +192,52 @@ tags:
     notVisible: "Not sent"
     timeout: 15000
 - takeScreenshot: proof-07-photos-sent
+# TEMPORARY, for one emulator run of #9010: the other screens the change
+# moved. The viewer's Share and Copy Image, then a document's file and photo.
+- tapOn:
+    text: "Open .*\\.jpe?g"
+    index: 0
+- extendedWaitUntil:
+    visible: "Copy Image"
+    timeout: 15000
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Sharing .*|.*Quick Share.*|.*Nearby.*|Bluetooth|Messages|Photos|Drive|Gmail|.*recommended people.*"
+    timeout: 20000
+- takeScreenshot: proof-09-share-sheet
+- back
+- extendedWaitUntil:
+    visible: "Copy Image"
+    timeout: 15000
+- assertNotVisible: "Couldn't share the photo\\."
+- tapOn: "Copy Image"
+- extendedWaitUntil:
+    visible: "Image copied"
+    timeout: 20000
+- takeScreenshot: proof-08-copied
+- openLink: frapp://resource-upload
+- extendedWaitUntil:
+    visible: "Add files"
+    timeout: 30000
+- tapOn: "Add photos"
+- extendedWaitUntil:
+    visible: "Photo taken on .*"
+    timeout: 30000
+- tapOn:
+    text: "Photo taken on .*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Remove .*"
+    timeout: 20000
+- takeScreenshot: proof-10-document-photo
+- tapOn: "Add files"
+- extendedWaitUntil:
+    visible: "walk-photo-1.jpg"
+    timeout: 30000
+- takeScreenshot: proof-11-files
+- tapOn: "walk-photo-1.jpg"
+- extendedWaitUntil:
+    visible: "Remove walk-photo-1.*"
+    timeout: 20000
+- assertNotVisible: "Couldn't.*"
+- takeScreenshot: proof-12-document-file
