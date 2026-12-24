@@ -24,42 +24,52 @@ vi.mock("./shell-panel", () => ({
   useShellPanel: () => ({ startThread: state.startThread }),
 }));
 
-vi.mock("@repo/hooks", async () => {
+vi.mock("@repo/hooks/use-channel-jump", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-channel-jump")>()),
+  useChannelJump: () => ({
+    channels: [{ ...announcements, name: state.channelName }],
+    findChannels: [
+      { ...announcements, name: state.channelName, category: undefined },
+    ],
+    unread: [],
+    recent: [],
+    countsKnown: true,
+    countsFor: () => undefined,
+    looksUnread: () => false,
+    isMuted: () => false,
+    categoryOf: () => undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({
+    data: { name: "Northfield", enabled_modules: {}, kind: state.kind },
+  }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useCurrentUser: () => ({ data: { id: "u1" } }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-debounced-value", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-debounced-value")>()),
+  useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
+}));
+vi.mock("@repo/hooks/resources-view", async (importOriginal) => {
   const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+    await importOriginal<typeof import("@repo/hooks/resources-view")>();
+  const { prepareResourceSearch, searchResources } = await vi.importActual<
+    typeof import("@repo/hooks/resources-browse")
+  >("@repo/hooks/resources-browse");
   return {
     ...actual,
-    useActiveChapterId: () => "c1",
-    useChannelJump: () => ({
-      channels: [{ ...announcements, name: state.channelName }],
-      findChannels: [
-        { ...announcements, name: state.channelName, category: undefined },
-      ],
-      unread: [],
-      recent: [],
-      countsKnown: true,
-      countsFor: () => undefined,
-      looksUnread: () => false,
-      isMuted: () => false,
-      categoryOf: () => undefined,
-    }),
-    useCurrentChapter: () => ({
-      data: { name: "Northfield", enabled_modules: {}, kind: state.kind },
-    }),
-    useCurrentUser: () => ({ data: { id: "u1" } }),
-    useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useFindDocuments: (query: string, enabled: boolean) => {
       state.filesEnabled.push(enabled);
       const index = (state.resources as { index: never }).index;
       return {
         documents:
           enabled && index
-            ? actual.searchResources(
-                index,
-                actual.prepareResourceSearch(index),
-                query,
-              )
+            ? searchResources(index, prepareResourceSearch(index), query)
             : undefined,
         loading: false,
         failed: false,
@@ -68,22 +78,36 @@ vi.mock("@repo/hooks", async () => {
         retry: () => undefined,
       };
     },
-    useSettingsPages: () => ({
-      pages: [],
-      ready: true,
-      context: {
-        platform: "web",
-        permissions: state.permissions,
-        aiAvailable: true,
-        isModuleEnabled: () => true,
-      },
-    }),
-    useSearch: (query: string) => {
-      state.searchedFor.push(query);
-      return { data: state.searchData, isFetching: false, isError: false };
-    },
   };
 });
+vi.mock("@repo/hooks/use-settings-pages", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-settings-pages")>()),
+  useSettingsPages: () => ({
+    pages: [],
+    ready: true,
+    context: {
+      platform: "web",
+      permissions: state.permissions,
+      aiAvailable: true,
+      isModuleEnabled: () => true,
+    },
+  }),
+}));
+vi.mock("@repo/hooks/use-search", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-search")>()),
+  useSearch: (query: string) => {
+    state.searchedFor.push(query);
+    return { data: state.searchData, isFetching: false, isError: false };
+  },
+}));
+// By its file: the package's `./*` export names only `.ts` modules.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    useActiveChapterId: () => "c1",
+  }),
+);
 
 import { buildResourceIndex } from "@repo/hooks";
 import { FindDialog } from "./find-dialog";

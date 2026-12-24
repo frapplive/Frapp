@@ -2,44 +2,26 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { timing } from "@repo/theme/tokens";
 import {
-  JUMP_RECENT_LIMIT,
-  JUMP_UNREAD_LIMIT,
-  SEARCH_MIN_QUERY_LENGTH,
-  buildFindResults,
-  jumpModeOf,
+  RESOURCES_WORDS,
   parseRecentChannels,
-  rankChannelMatches,
   recentChannelsStorageKey,
-  searchSettings,
   settingEntryById,
   settingNewWebPath,
   useActiveChapterId,
-  useChannelJump,
   useCurrentChapter,
   useCurrentUser,
-  useDebouncedValue,
-  useMyPermissions,
-  RESOURCES_WORDS,
-  useFindDocuments,
-  useSearch,
-  useSettingsPages,
-  withHomeHints,
-  type FindFilter,
-  type FindGroup,
+  useFind,
+  type FindKind,
   type FindResult,
 } from "@repo/hooks";
 import {
   SEARCH_WORDS,
   askAboutLabel,
-  can,
   documentWebHref,
   eventWebHref,
-  hasShellPlace,
-  isTenantKind,
-  lookedInLine,
   newCountLabel,
   nothingForLine,
   searchPlaceholder,
@@ -57,21 +39,17 @@ import { WithMark } from "../ask/wordmark";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { PLACE_PATHS, memberAddress } from "./pages";
 import { useShellPanel } from "./shell-panel";
+import { useShellAccess } from "./use-shell-access";
 
-/** The kinds search finds, in the order its chips and its results show. */
-const KINDS: readonly { group: FindGroup; label: string; icon: SymbolIcon }[] =
-  [
-    { group: "Channels", label: SEARCH_WORDS.channels, icon: S.channel },
-    {
-      group: "Settings",
-      label: SEARCH_WORDS.settings,
-      icon: S.settings,
-    },
-    { group: "Messages", label: SEARCH_WORDS.messages, icon: S.chat },
-    { group: "Members", label: SEARCH_WORDS.people, icon: S.profile },
-    { group: "Events", label: SEARCH_WORDS.events, icon: S.calendar },
-    { group: "Documents", label: SEARCH_WORDS.documents, icon: S.document },
-  ];
+/** Each kind's icon, on its rows. */
+const KIND_ICONS: Record<FindKind["group"], SymbolIcon> = {
+  Channels: S.channel,
+  Settings: S.settings,
+  Messages: S.chat,
+  Members: S.profile,
+  Events: S.calendar,
+  Documents: S.document,
+};
 
 /**
  * The dialog's surface: a solid floating layer, above the scrim, near the
@@ -138,20 +116,14 @@ function ResultRow({
  * and the chips narrow the results to one kind. The shell mounts it only
  * while it is open, so each opening starts clean.
  *
- * What it finds and how it ranks them is `@repo/hooks` (`useChannelJump`,
- * `useSearch`, `buildFindResults`), the same as the current app's Find. A
- * result opens the message, channel, member, event, setting or file itself
- * (falling back to its page when an id is absent).
+ * What it finds, and when it is looking, empty or failed, is `useFind`, the
+ * same as the phone's Search. A result opens the message, channel, member,
+ * event, setting or file itself (falling back to its page when an id is
+ * absent).
  *
  * A miss repeats the word and says what was looked through, with no
  * advice. Someone who may use Frapp Intelligence is offered the question
  * as the last row, so a search always leads somewhere.
- *
- * Documents (3C4, #7296) are matched here, over the library Resources
- * reads (`searchResources`), not by the search endpoint, which doesn't
- * return files: the library is read once Find has three letters to look
- * for, and a result opens the file in Resources' viewer (3C7, #7299). Named in the PR as not
- * built: counts on the chips.
  */
 export function FindDialog({
   open,
@@ -165,20 +137,10 @@ export function FindDialog({
   onOpenChannel: (channelId: string, messageId?: string) => void;
 }) {
   const host = useLayerHost();
-  const [typed, setTyped] = useState("");
-  const [filter, setFilter] = useState<FindFilter>("All");
   const chapterId = useActiveChapterId();
-  const chapter = useCurrentChapter().data as
-    | {
-        name?: string;
-        enabled_modules?: Record<string, boolean>;
-        kind?: unknown;
-      }
-    | undefined;
+  const chapter = useCurrentChapter().data as { name?: string } | undefined;
+  const { access } = useShellAccess();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
-  const permissions = useMyPermissions().data?.permissions as
-    string[] | undefined;
-
   const recentIds = useMemo(() => {
     if (!open || !userId || !chapterId) return [];
     try {
@@ -191,93 +153,12 @@ export function FindDialog({
       return [];
     }
   }, [open, userId, chapterId]);
-  const jump = useChannelJump(recentIds);
-
-  const { mode, letters } = jumpModeOf(typed, SEARCH_MIN_QUERY_LENGTH);
-  const query = useDebouncedValue(letters, timing.searchDebounce);
-  const access = {
-    permissions,
-    enabledModules: chapter?.enabled_modules,
-    kind: isTenantKind(chapter?.kind) ? chapter.kind : undefined,
-  };
-  const council = access.kind === "council";
-  // The search endpoint is a chapter route that reads the roster: without
-  // the grant, or in a council's space, only channels are found.
-  const searches = !council && can("members:view", permissions);
-  const running =
-    searches && mode === null && query.length >= SEARCH_MIN_QUERY_LENGTH;
-  const search = useSearch(running ? query : "");
-
-  const hiddenGroups = useMemo(() => {
-    const hidden = new Set<FindGroup>(["Backwork"]);
-    // Find's settings search reads every Chapter setting, most of which a
-    // council's routes refuse; its own are found in the Settings window's
-    // search (#5933, #7695).
-    if (council) hidden.add("Settings");
-    if (!searches) {
-      hidden.add("Members");
-      hidden.add("Messages");
-      hidden.add("Events");
-    } else if (!hasShellPlace("calendar", access)) {
-      hidden.add("Events");
-    }
-    if (!hasShellPlace("resources", access)) hidden.add("Documents");
-    return hidden;
-    // `access` is rebuilt each render from these three.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searches, permissions, chapter?.enabled_modules, chapter?.kind]);
-  const kinds = KINDS.filter((kind) => !hiddenGroups.has(kind.group));
-
-  // The library is read only once there is something to look for in it.
-  const looksInFiles =
-    !hiddenGroups.has("Documents") &&
-    mode === null &&
-    query.length >= SEARCH_MIN_QUERY_LENGTH;
-  const files = useFindDocuments(query, looksInFiles);
-  const documents = files.documents;
-  // Settings are found here with no wait for the server, by the window's
-  // own index and rule (3F, #6456), named by where they live in it.
-  const settingsContext = useSettingsPages("web").context;
-  const settings = useMemo(
-    () =>
-      mode === null && !hiddenGroups.has("Settings")
-        ? withHomeHints(searchSettings(letters, settingsContext))
-        : [],
-    [mode, letters, settingsContext, hiddenGroups],
-  );
-
-  const results = useMemo<FindResult[]>(
-    () =>
-      mode === null
-        ? buildFindResults({
-            query: letters,
-            filter,
-            channels: jump.channels,
-            payload: running ? search.data?.payload : undefined,
-            settings,
-            hiddenGroups,
-            documents,
-          })
-        : [],
-    [
-      mode,
-      letters,
-      filter,
-      jump.channels,
-      running,
-      search.data,
-      settings,
-      hiddenGroups,
-      documents,
-    ],
-  );
-  const lettersMatches = useMemo(
-    () =>
-      mode === "letters"
-        ? rankChannelMatches(jump.findChannels, letters, JUMP_UNREAD_LIMIT)
-        : [],
-    [mode, letters, jump.findChannels],
-  );
+  const find = useFind({
+    app: "web",
+    access,
+    recentIds,
+    debounceMs: timing.searchDebounce,
+  });
 
   const close = () => onOpenChange(false);
   const openChannel = (channelId: string | null, messageId?: string | null) => {
@@ -319,20 +200,7 @@ export function FindDialog({
   // Frapp Intelligence's own gate (#7427): the server has AI, the chapter has
   // it on, the role may use it, and this is no role preview.
   const panel = useShellPanel();
-  const mayAsk = useAskHost()?.access === "yes" && !council;
-  // The typed words have reached the search but the debounce hasn't let
-  // them go yet: still on the way, never a miss.
-  const settling = searches && mode === null && query !== letters;
-  const waiting =
-    (settling || (running && search.isFetching) || files.loading) &&
-    results.length === 0;
-  const missed =
-    mode !== "lists" &&
-    !waiting &&
-    results.length === 0 &&
-    lettersMatches.length === 0 &&
-    !(running && search.isError) &&
-    !files.failed;
+  const mayAsk = useAskHost()?.access === "yes" && access.kind !== "council";
 
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -353,8 +221,8 @@ export function FindDialog({
               />
               <Command.Input
                 autoFocus
-                value={typed}
-                onValueChange={setTyped}
+                value={find.typed}
+                onValueChange={find.setTyped}
                 placeholder={searchPlaceholder(chapter?.name)}
                 className="fr:h-full fr:min-w-0 fr:flex-1 fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-regular fr:text-text fr:outline-none fr:placeholder:text-text-faint"
               />
@@ -362,21 +230,16 @@ export function FindDialog({
                 esc
               </kbd>
             </div>
-            {kinds.length > 1 ? (
+            {find.kinds.length > 1 ? (
               <div className="fr:flex fr:flex-wrap fr:gap-2 fr:pointer-coarse:gap-y-4.5 fr:px-4 fr:pt-3">
-                <Chip
-                  pressed={filter === "All"}
-                  onPress={() => setFilter("All")}
-                >
+                <Chip pressed={find.filter === "All"} onPress={find.showAll}>
                   {SEARCH_WORDS.all}
                 </Chip>
-                {kinds.map((kind) => (
+                {find.kinds.map((kind) => (
                   <Chip
                     key={kind.group}
-                    pressed={filter === kind.group}
-                    onPress={() =>
-                      setFilter(filter === kind.group ? "All" : kind.group)
-                    }
+                    pressed={find.filter === kind.group}
+                    onPress={() => find.toggle(kind.group)}
                   >
                     {kind.label}
                   </Chip>
@@ -384,63 +247,46 @@ export function FindDialog({
               </div>
             ) : null}
             <Command.List className="fr:max-h-search-list fr:overflow-y-auto fr:p-1.5 fr:outline-none">
-              {mode === "lists" ? (
-                <>
-                  {jump.recent.length > 0 ? (
-                    <Command.Group
-                      heading={
-                        <span className={HEADING_CLASS}>
-                          {SEARCH_WORDS.recent}
-                        </span>
-                      }
-                    >
-                      {jump.recent
-                        .slice(0, JUMP_RECENT_LIMIT)
-                        .map((channel) => (
-                          <ResultRow
-                            key={channel.id}
-                            value={`recent-${channel.id}`}
-                            icon={S.channel}
-                            label={channel.name ?? ""}
-                            hint={jump.categoryOf(channel)}
-                            onSelect={() => openChannel(channel.id)}
-                          />
-                        ))}
-                    </Command.Group>
-                  ) : null}
-                  {jump.unread.length > 0 ? (
-                    <Command.Group
-                      heading={
-                        <span className={HEADING_CLASS}>
-                          {SEARCH_WORDS.unread}
-                        </span>
-                      }
-                    >
-                      {jump.unread
-                        .slice(0, JUMP_UNREAD_LIMIT)
-                        .map((channel) => {
-                          const counts = jump.countsFor(channel.id);
-                          const count = counts
-                            ? counts.mentionCount || counts.unreadCount
-                            : 0;
-                          return (
-                            <ResultRow
-                              key={channel.id}
-                              value={`unread-${channel.id}`}
-                              icon={S.channel}
-                              label={channel.name ?? ""}
-                              trailing={
-                                count > 0 ? newCountLabel(count) : undefined
-                              }
-                              onSelect={() => openChannel(channel.id)}
-                            />
-                          );
-                        })}
-                    </Command.Group>
-                  ) : null}
-                </>
+              {find.recent.length > 0 ? (
+                <Command.Group
+                  heading={
+                    <span className={HEADING_CLASS}>{SEARCH_WORDS.recent}</span>
+                  }
+                >
+                  {find.recent.map((channel) => (
+                    <ResultRow
+                      key={channel.id}
+                      value={`recent-${channel.id}`}
+                      icon={S.channel}
+                      label={channel.name ?? ""}
+                      hint={find.categoryOf(channel)}
+                      onSelect={() => openChannel(channel.id)}
+                    />
+                  ))}
+                </Command.Group>
               ) : null}
-              {lettersMatches.map((channel) => (
+              {find.unread.length > 0 ? (
+                <Command.Group
+                  heading={
+                    <span className={HEADING_CLASS}>{SEARCH_WORDS.unread}</span>
+                  }
+                >
+                  {find.unread.map((channel) => {
+                    const count = find.newIn(channel.id);
+                    return (
+                      <ResultRow
+                        key={channel.id}
+                        value={`unread-${channel.id}`}
+                        icon={S.channel}
+                        label={channel.name ?? ""}
+                        trailing={count > 0 ? newCountLabel(count) : undefined}
+                        onSelect={() => openChannel(channel.id)}
+                      />
+                    );
+                  })}
+                </Command.Group>
+              ) : null}
+              {find.lettersMatches.map((channel) => (
                 <ResultRow
                   key={channel.id}
                   value={`letters-${channel.id}`}
@@ -450,31 +296,28 @@ export function FindDialog({
                   onSelect={() => openChannel(channel.id)}
                 />
               ))}
-              {kinds.map((kind) => {
-                const rows = results.filter(
-                  (result) => result.group === kind.group,
-                );
-                return rows.length === 0 ? null : (
+              {find.kinds.map((kind) =>
+                kind.rows.length === 0 ? null : (
                   <Command.Group
                     key={kind.group}
                     heading={
                       <span className={HEADING_CLASS}>{kind.label}</span>
                     }
                   >
-                    {rows.map((result) => (
+                    {kind.rows.map((result) => (
                       <ResultRow
                         key={result.id}
                         value={result.id}
-                        icon={kind.icon}
+                        icon={KIND_ICONS[kind.group]}
                         label={result.label}
                         hint={result.hint}
                         onSelect={() => openResult(result)}
                       />
                     ))}
                   </Command.Group>
-                );
-              })}
-              {waiting ? (
+                ),
+              )}
+              {find.waiting ? (
                 <p
                   role="status"
                   className="fr:m-0 fr:px-2.5 fr:py-6 fr:text-center fr:text-label fr:text-text-muted"
@@ -482,46 +325,35 @@ export function FindDialog({
                   {SEARCH_WORDS.searching}
                 </p>
               ) : null}
-              {running && search.isError && results.length === 0 ? (
+              {find.failure ? (
                 <ErrorCard
                   title={SEARCH_WORDS.failed}
-                  error={search.error}
-                  retrying={search.isFetching}
-                  onRetry={() => void search.refetch()}
+                  error={find.failure.error}
+                  retrying={find.failure.retrying}
+                  onRetry={find.failure.retry}
                   className="fr:m-2"
                 />
               ) : null}
-              {files.failed && results.length === 0 ? (
+              {find.filesFailure ? (
                 <ErrorCard
                   title={RESOURCES_WORDS.cantLoad}
-                  error={files.error}
-                  retrying={files.retrying}
-                  onRetry={files.retry}
+                  error={find.filesFailure.error}
+                  retrying={find.filesFailure.retrying}
+                  onRetry={find.filesFailure.retry}
                   className="fr:m-2"
                 />
               ) : null}
-              {missed ? (
+              {find.lookedIn ? (
                 <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
                   <p className="fr:m-0 fr:text-body fr:font-semibold">
-                    {nothingForLine(letters)}
+                    {nothingForLine(find.letters)}
                   </p>
                   <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                    {lookedInLine(
-                      // Under three letters only channel names are looked
-                      // through; the search itself waits for the third.
-                      (mode === "letters"
-                        ? kinds.filter((kind) => kind.group === "Channels")
-                        : kinds
-                      )
-                        .filter(
-                          (kind) => filter === "All" || kind.group === filter,
-                        )
-                        .map((kind) => kind.label),
-                    )}
+                    {find.lookedIn}
                   </p>
                 </div>
               ) : null}
-              {mayAsk && mode !== "lists" ? (
+              {mayAsk && !find.idle ? (
                 <Command.Item
                   value="ask-frapp-intelligence"
                   {...pressAttributes("Ask about a search")}
@@ -529,7 +361,7 @@ export function FindDialog({
                     close();
                     // The words go with the row: a new thread beside the
                     // page, with them in its field and not sent (#7427).
-                    panel?.startThread({ words: letters });
+                    panel?.startThread({ words: find.letters });
                   }}
                   className={cn(
                     OPTION_ROW_CLASS,
@@ -537,7 +369,10 @@ export function FindDialog({
                   )}
                 >
                   <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:font-semibold">
-                    <WithMark words={askAboutLabel(letters)} size="label" />
+                    <WithMark
+                      words={askAboutLabel(find.letters)}
+                      size="label"
+                    />
                   </span>
                   <S.open
                     aria-hidden="true"

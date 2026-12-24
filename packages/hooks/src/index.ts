@@ -234,6 +234,7 @@ export * from "./use-event-types";
 export * from "./use-events";
 export * from "./use-events-now";
 export * from "./use-feature-module";
+export * from "./use-find";
 export * from "./use-frapp-client";
 export * from "./use-frapp-links";
 export * from "./use-front-door";

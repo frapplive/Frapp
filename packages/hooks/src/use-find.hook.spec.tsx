@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  search: {
+    data: undefined as unknown,
+    isError: false,
+    isFetching: false,
+    error: null as unknown,
+    refetch: vi.fn(),
+  },
+  filesFailed: false,
+  settled: true,
+}));
+
+const CHANNELS = [
+  { id: "ch1", name: "general", category: "Chapter" },
+  { id: "ch2", name: "banquet-planning", category: "Events" },
+];
+
+vi.mock("./use-channel-jump", () => ({
+  useChannelJump: () => ({
+    channels: CHANNELS,
+    findChannels: CHANNELS,
+    recent: [CHANNELS[0]],
+    unread: [CHANNELS[0], CHANNELS[1]],
+    categoryOf: () => undefined,
+    countsFor: (id: string) =>
+      id === "ch1"
+        ? { unreadCount: 7, mentionCount: 2 }
+        : { unreadCount: 3, mentionCount: 0 },
+  }),
+}));
+vi.mock("./use-debounced-value", () => ({
+  useDebouncedValue: (value: string) => (state.settled ? value : ""),
+}));
+vi.mock("./use-search", () => ({
+  SEARCH_MIN_QUERY_LENGTH: 3,
+  useSearch: () => state.search,
+}));
+vi.mock("./resources-view", () => ({
+  useFindDocuments: (_query: string, enabled: boolean) => ({
+    documents: undefined,
+    loading: false,
+    failed: enabled && state.filesFailed,
+    error: null,
+    retrying: false,
+    retry: () => undefined,
+  }),
+}));
+vi.mock("./use-settings-pages", () => ({
+  useSettingsPages: (platform: "web" | "phone") => ({
+    context: {
+      platform,
+      permissions: ["*"],
+      aiAvailable: true,
+      isModuleEnabled: () => true,
+    },
+  }),
+}));
+
+import { useFind } from "./use-find";
+
+const ACCESS = {
+  permissions: ["members:view"],
+  enabledModules: {},
+  kind: "chapter",
+} as const;
+
+function typing(words: string, over: Partial<Parameters<typeof useFind>[0]> = {}) {
+  const { result } = renderHook(() =>
+    useFind({ app: "web", access: ACCESS, recentIds: [], debounceMs: 0, ...over }),
+  );
+  act(() => result.current.setTyped(words));
+  return result;
+}
+
+describe("useFind", () => {
+  beforeEach(() => {
+    state.search = {
+      data: undefined,
+      isError: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+    state.filesFailed = false;
+    state.settled = true;
+  });
+
+  it("lists the channels before anything is typed, with mentions counted first", () => {
+    const find = typing("#").current;
+    expect(find.idle).toBe(true);
+    expect(find.recent.map(({ id }) => id)).toEqual(["ch1"]);
+    expect(find.unread.map(({ id }) => find.newIn(id))).toEqual([2, 3]);
+    expect(find.lookedIn).toBeNull();
+  });
+
+  it("narrows the channels on a letter or two, and a miss there names only channels", () => {
+    const find = typing("ba").current;
+    expect(find.idle).toBe(false);
+    expect(find.recent).toEqual([]);
+    expect(find.lettersMatches.map(({ id }) => id)).toEqual(["ch2"]);
+    expect(find.lookedIn).toBeNull();
+    expect(typing("zq").current.lookedIn).toBe("Looked in channels");
+  });
+
+  it("narrows to one kind, and to all again on the same one", () => {
+    state.search.data = {
+      payload: { events: [{ id: "e1", name: "Spring banquet" }] },
+    };
+    const result = typing("banquet");
+    const found = () =>
+      result.current.kinds
+        .filter(({ rows }) => rows.length > 0)
+        .map(({ group }) => group);
+    expect(found()).toEqual(["Channels", "Events"]);
+    act(() => result.current.toggle("Events"));
+    expect(found()).toEqual(["Events"]);
+    act(() => result.current.toggle("Events"));
+    expect(found()).toEqual(["Channels", "Events"]);
+  });
+
+  it("is still looking, never a miss, while the words are on their way", () => {
+    state.settled = false;
+    const find = typing("zzzz").current;
+    expect(find.waiting).toBe(true);
+    expect(find.lookedIn).toBeNull();
+  });
+
+  it("says what failed, never a miss, and nothing once there is a result to show", () => {
+    state.search.isError = true;
+    state.search.error = new Error("no");
+    state.filesFailed = true;
+    const find = typing("zzzz").current;
+    expect(find.failure?.error).toBe(state.search.error);
+    expect(find.filesFailure).not.toBeNull();
+    expect(find.lookedIn).toBeNull();
+    find.failure?.retry();
+    expect(state.search.refetch).toHaveBeenCalledTimes(1);
+    const found = typing("banquet").current;
+    expect(found.failure).toBeNull();
+    expect(found.filesFailure).toBeNull();
+  });
+
+  it("finds a council only its channels", () => {
+    const find = typing("zzzz", { access: { ...ACCESS, kind: "council" } }).current;
+    expect(find.kinds.map(({ group }) => group)).toEqual(["Channels"]);
+  });
+});
