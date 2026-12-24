@@ -35,7 +35,7 @@ export const COUNCIL_VISIT_WORDS = {
   fromUs: (count: number) => `${count.toLocaleString()} from us`,
   // Who's going
   going: "Who's going",
-  nobodyPicked: "Nobody yet. Only your chapter sees this list.",
+  nobodyPicked: "Nobody yet",
   addPeople: "Add people",
   alreadyGoing: "Going",
   add: (count: number) => (count > 0 ? `Add ${count}` : "Add"),

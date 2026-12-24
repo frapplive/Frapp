@@ -90,8 +90,7 @@ export const COUNCIL_EVENT_WORDS = {
   delete: "Delete event",
   deleteTitle: (name: string) => `Delete ${name}?`,
   deleteLine: "It comes off every chapter's calendar.",
-  deleteUsedLine:
-    "It comes off every chapter's calendar, and everyone who checked in is deleted with it.",
+  deleteUsedLine: "Everyone who checked in is deleted with it.",
   deleteFailed: "Couldn't delete the event",
   // Check-in
   checkIn: "Check-in",
@@ -118,7 +117,6 @@ export const COUNCIL_EVENT_WORDS = {
   typed: "Typed",
   removeName: "Remove name",
   removeNameTitle: (name: string) => `Remove ${name}?`,
-  removeNameLine: "They typed their name in, so they can check in again.",
   remove: "Remove",
   removeFailed: "Couldn't remove the name",
   semester: "This semester",

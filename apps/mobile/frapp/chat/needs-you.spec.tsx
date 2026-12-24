@@ -245,11 +245,11 @@ describe("Needs you (#8301)", () => {
     data.list = { rows: [rows.council], reminders: [] };
     data.invite.asking = {
       title: "Join Interfraternity Council?",
-      line: COUNCIL_INVITE_WORDS.sees(true),
+      line: COUNCIL_INVITE_WORDS.sees(true)!,
     };
     await draw();
     expect(said()).toContain("Join Interfraternity Council?");
-    expect(said()).toContain(COUNCIL_INVITE_WORDS.sees(true));
+    expect(said()).toContain(COUNCIL_INVITE_WORDS.sees(true)!);
     await press(word);
     expect(data.invite.answer).toHaveBeenCalledWith(answer);
   });

@@ -98,7 +98,7 @@ export type AffiliationAsking =
 /** The asked step's question, line and button. */
 export function affiliationAskingWords(asking: AffiliationAsking): {
   title: string;
-  line: string;
+  line?: string;
   confirm: string;
 } {
   return asking.kind === "unlink"
@@ -109,7 +109,6 @@ export function affiliationAskingWords(asking: AffiliationAsking): {
       }
     : {
         title: COPY.leaveTitle(asking.name),
-        line: COPY.leaveBody,
         confirm: COPY.leave,
       };
 }

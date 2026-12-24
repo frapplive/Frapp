@@ -449,7 +449,6 @@ export function CouncilEventChapterPane({
         onOpenChange={(open) => !open && setRemoving(null)}
         words={{
           title: WORDS.removeNameTitle(removing?.name ?? ""),
-          body: WORDS.removeNameLine,
           action: WORDS.remove,
         }}
         pending={pending}

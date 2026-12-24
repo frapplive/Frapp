@@ -291,13 +291,13 @@ describe("Needs you (#8301)", () => {
     data.list = { rows: [rows.council], reminders: [] };
     data.invite.asking = {
       title: "Join Interfraternity Council?",
-      line: COUNCIL_INVITE_WORDS.sees(true),
+      line: COUNCIL_INVITE_WORDS.sees(true)!,
     };
     render(<Sections />);
     const dialog = screen.getByRole("dialog", {
       name: "Join Interfraternity Council?",
     });
-    expect(dialog).toHaveTextContent(COUNCIL_INVITE_WORDS.sees(true));
+    expect(dialog).toHaveTextContent(COUNCIL_INVITE_WORDS.sees(true)!);
     await user.click(within(dialog).getByRole("button", { name: word }));
     expect(data.invite.answer).toHaveBeenCalledWith(answer);
   });
