@@ -43,6 +43,7 @@ import {
   TypeView,
   VocabularyView,
 } from "./chapter-profile-about";
+import { CouncilMatches } from "./council-matches";
 import { ConfigGate, Opens, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
 import {
@@ -224,6 +225,12 @@ function ViewBody({
       return <TypeView settings={settings} />;
     case "vocabulary":
       return <VocabularyView settings={settings} />;
+    case "council-officers":
+      return (
+        <ConfigGate settings={settings}>
+          <CouncilMatches alone />
+        </ConfigGate>
+      );
   }
 }
 

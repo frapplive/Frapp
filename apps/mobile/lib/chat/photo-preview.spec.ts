@@ -44,7 +44,6 @@ function photo(
   manipulator.manipulate.mockImplementation((() => {
     let size = { width, height };
     const context = {
-      release: vi.fn(),
       resize: vi.fn((to: Resize) => {
         resizes.push(to);
         const scale = to.width

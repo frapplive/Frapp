@@ -21,6 +21,7 @@ import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { School } from '#domain/entities/school.entity';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -118,7 +119,7 @@ describe('SchoolController POST /v1/schools/:schoolId/verification', () => {
 
     app = moduleRef.createNestApplication();
     configureApp(app, 'production');
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(async () => {

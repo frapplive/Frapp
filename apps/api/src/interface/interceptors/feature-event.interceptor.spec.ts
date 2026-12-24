@@ -26,6 +26,7 @@ import {
 } from '../decorators/feature-event.decorator';
 import type { RequestContext } from '../types/request-context.types';
 import { FeatureEventInterceptor } from './feature-event.interceptor';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -219,7 +220,7 @@ describe('FeatureEventInterceptor (#593)', () => {
     }).compile();
     app = moduleRef.createNestApplication({ logger: false });
     configureApp(app, 'local');
-    await app.init();
+    await listenForTests(app);
   });
 
   beforeEach(() => {

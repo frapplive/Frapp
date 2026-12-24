@@ -35,6 +35,7 @@ export * from './chat.entity';
 export * from './corpus.entity';
 export * from './council-chapter.entity';
 export * from './council-event.entity';
+export * from './council-officer.entity';
 export * from './council-review.entity';
 export * from './council-school-share.entity';
 export * from './discord-author-link.entity';

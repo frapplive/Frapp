@@ -20,6 +20,7 @@ import { getRequestId } from './infrastructure/observability/request-als';
 import type { DeploymentEnvironment } from '#domain/utils/deployment-environment';
 import { CORS_ALLOWED_ORIGINS } from './interface/http/cors.options';
 import { createProxyChainTripwire } from './interface/middleware/proxy-chain-tripwire.middleware';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('./infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -123,7 +124,7 @@ async function createConfiguredEchoApp(
   }).compile();
   const app = moduleRef.createNestApplication();
   configureApp(app, environment);
-  await app.init();
+  await listenForTests(app);
   return app;
 }
 

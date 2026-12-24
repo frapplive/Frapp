@@ -1,5 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
+import type { CouncilJob } from "@repo/validation";
 
 /**
  * A council's Chapters on the phone (#8307), web's `chapters-page.spec.tsx`
@@ -81,6 +83,33 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMyPermissions: () => ({ data: { permissions: h.permissions } }),
   useCouncil: () => ({ data: h.council }),
 }));
+/** Who the council can write to (#8921): the read is a stand-in. */
+const officers = vi.hoisted(() => ({
+  chapters: [] as CouncilChapterOfficers[],
+  enabled: [] as boolean[],
+}));
+vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
+  const { officersOfJob } = await import("@repo/hooks/council-officers");
+  const { useState } = await import("react");
+  return {
+    ...(await importOriginal<object>()),
+    useCouncilOfficerList: ({ enabled }: { enabled: boolean }) => {
+      officers.enabled.push(enabled);
+      const [job, setJob] = useState<CouncilJob>("Exec board");
+      const { people, gaps, emails } = officersOfJob(officers.chapters, job);
+      return {
+        query: { data: officers.chapters, isPending: false, isError: false },
+        job,
+        setJob,
+        people,
+        gaps,
+        emails: { ...emails, coming: false },
+        empty: officers.chapters.length === 0,
+      };
+    },
+  };
+});
+
 // The reads and writes are mocked where they live, so the shared steps
 // (`useCouncilChapterSteps`) and the barrel both get them.
 vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
@@ -148,6 +177,37 @@ const ROWS = [
   row("4", "Omega Pi", "proposed", "council"),
 ];
 
+const president = (
+  id: string,
+  name: string,
+  state: CouncilChapterOfficers["jobs"][number]["state"],
+  people: CouncilChapterOfficers["jobs"][number]["people"] = [],
+): CouncilChapterOfficers => ({
+  chapter: { id, name, mark_text: null },
+  jobs: [{ job: "President", state, people }],
+});
+const OFFICERS = [
+  president("c1", "Northfield", "matched", [
+    {
+      user_id: "u1",
+      name: "Jordan Ellis",
+      title: "Archon",
+      email: "jordan@example.com",
+      email_state: "shared",
+    },
+  ]),
+  president("c2", "Omega Pi", "own", [
+    {
+      user_id: "u2",
+      name: "Maya Kim",
+      title: "President",
+      email: null,
+      email_state: "off",
+    },
+  ]),
+  president("c3", "Theta Xi", "open"),
+];
+
 let tree: ReactTestRenderer | undefined;
 const draw = async () => {
   await act(async () => {
@@ -163,6 +223,8 @@ const { press, find } = pressByLabel(() => tree!);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  officers.chapters = OFFICERS;
+  officers.enabled = [];
   h.permissions = ["*"];
   h.kind = "council";
   h.rows = ROWS;
@@ -453,5 +515,34 @@ describe("a council's Chapters on the phone", () => {
     h.kind = "chapter";
     await draw();
     expect(h.chaptersEnabled.every((enabled) => enabled === false)).toBe(true);
+  });
+});
+
+describe("a council's Officers on the phone (#8921)", () => {
+  it("shows who does a job in each chapter, and who has no one", async () => {
+    h.council = { ...h.council, review: { status: "approved" } };
+    await draw();
+    expect(officers.enabled).not.toContain(true);
+    await press("Officers");
+    await press("President");
+    for (const words of [
+      "Northfield · Archon",
+      "jordan@example.com",
+      "Email not shared",
+      "No one to email",
+      "Not matched yet",
+    ]) {
+      expect(text()).toContain(words);
+    }
+    expect(find("Copy emails")).toBeTruthy();
+    // One address on its own, for someone who shares it and nobody else.
+    expect(find("More for Jordan Ellis")).not.toHaveLength(0);
+    expect(find("More for Maya Kim")).toHaveLength(0);
+  });
+
+  it("is not there before Frapp approves the council", async () => {
+    await draw();
+    expect(text()).not.toContain("Officers");
+    expect(officers.enabled).not.toContain(true);
   });
 });

@@ -391,6 +391,16 @@ export function Menu({
         }}
       >
         <Rows entries={entries} onClose={onClose} />
+        {/* TEMPORARY, for one emulator run of #9010: more views to take away
+            as the menu closes, so a walk over them is caught at it. */}
+        {Array.from({ length: 300 }, (_, index) => (
+          <View
+            key={`probe-${index}`}
+            collapsable={false}
+            importantForAccessibility="no"
+            style={{ position: "absolute", width: 1, height: 1 }}
+          />
+        ))}
       </Animated.View>
     </Layer>
   );

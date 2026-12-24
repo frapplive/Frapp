@@ -69,7 +69,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 - The Service hours panel is always the viewer's alone. An approver's chapter-wide read is filtered to them, which is also what keeps Withdraw, whose `DELETE` an approver may aim at anyone's entry, off other members' rows.
 
 ### Council and school links
-- A council never reads a chapter's data. A chapter shows to a council by its public listing only: its text mark, name, kind and school.
+- A chapter shows to a council by its public listing: its text mark, name, kind and school. The one thing more is who to write to ([`council-officers.md`](../../behavior/council-officers.md)).
 
 ### Two doors: Chapter settings and your Settings
 - Blocked members sit in the chapter group, not the account group the decision named, because `GET /v1/chat/blocks` is the active chapter's list.
@@ -125,7 +125,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 - **Replace:** moving through days and months, and changing the sort.
 - **Closing.** A back arrow, X or Escape on something opened in this tab goes Back, so Forward reopens it.
   On something that arrived from a link, a notification or a reload, it replaces the address with its parent.
-  A record another page opened is replaced by that page (§ Coming back to a page).
+  A record another page opened goes Back to that page too, past its panel and its full page, or is replaced by it in a browser that can't say what is under it (§ Coming back to a page).
 - **One-shot marks erase themselves** with a replace once acted on: `?new=1`, `&message=` once the jump lands, `&excuse=1`, `?setting=`, and in the new look `&pane=details` on `/chat`, which opens the channel with its details beside it, where an old link to one channel's settings lands (#6450).
 - **A dead or forbidden id** opens the page with a short inline note in place of the record, and its parameter is replaced away.
 

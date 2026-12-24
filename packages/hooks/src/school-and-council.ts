@@ -68,6 +68,8 @@ export function schoolAndCouncilLists(data: ChapterAffiliations | undefined): {
   schools: ChapterAffiliations["schools"];
   activeSchool: boolean;
   councils: ChapterCouncilRow[];
+  /** In an approved council, which reads who the chapter's officers are. */
+  joined: boolean;
 } {
   const schools = (data?.schools ?? []).filter(
     (link) => link.status === "proposed" || link.status === "active",
@@ -79,6 +81,9 @@ export function schoolAndCouncilLists(data: ChapterAffiliations | undefined): {
       (a, b) =>
         Number(b.offered) - Number(a.offered) ||
         a.council.name.localeCompare(b.council.name),
+    ),
+    joined: (data?.councils ?? []).some(
+      (row) => row.link?.status === "accepted" && row.council.verified,
     ),
   };
 }

@@ -38,7 +38,7 @@ What someone changing a council's calendar or its scan check-in has to know and 
 - The event shows in each chapter's own Calendar and home, so members never open a second place. It isn't under Calendar's Required filter, which is the absence sweep's rule.
 - Whoever holds `events:update` picks who goes and who fills each role. Everyone in the chapter reads it.
 - **No council route reads who a chapter picked.** It is the chapter's own planning, and a council learns only who came.
-- A role is filled by the person the chapter chose for it, else by whoever holds the chapter's own role of the same key or name. Chapters name their roles differently, so the choice is kept for the next event that asks for that role.
+- A role is filled by the person the chapter chose for it, else by whoever holds the chapter's own role for that job ([`council-officers.md` § Which role does a job](council-officers.md#which-role-does-a-job)). The person chosen is kept for the next event that asks for that role, until the chapter matches a role to it.
 - A role nobody fills shows in Needs you for whoever can choose, until the event is over.
 - Someone who leaves the chapter drops out of who is going.
 

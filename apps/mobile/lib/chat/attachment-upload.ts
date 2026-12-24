@@ -1,9 +1,9 @@
 import * as FileSystem from "expo-file-system/legacy";
-import { SaveFormat } from "expo-image-manipulator";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { codeOf } from "@repo/api-sdk";
-import { abortable } from "@repo/api-sdk/abort";
+import { abortable, throwIfAborted } from "@repo/api-sdk/abort";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
@@ -12,7 +12,6 @@ import {
   writeCaptureDate,
   type DatedAsset,
 } from "@/lib/photo-capture-date";
-import { measureImage, withImage } from "@/lib/render-image";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   chatPickLinks,
@@ -116,7 +115,10 @@ import {
 export type RequestUploadUrls = RequestChatUploadUrls;
 
 export type AttachmentPickResult =
-  /** The member backed out of the picker, or declined the library. */
+  /**
+   * The member backed out of the picker, declined the library, or removed the
+   * photo before it was up.
+   */
   | { status: "cancelled" }
   /** The bytes are in the bucket; `attachment` is the claim to send. */
   | { status: "attached"; attachment: OutboxAttachment }
@@ -272,19 +274,20 @@ async function encodeJpeg(asset: {
   height?: number;
   takenAt?: CaptureDate | null;
 }): Promise<string> {
-  const saved = await withImage(
-    asset.uri,
-    {
-      width: asset.width ?? 0,
-      height: asset.height ?? 0,
-      edge: PHOTO_MAX_EDGE,
-    },
-    (image) =>
-      image.saveAsync({
-        format: SaveFormat.JPEG,
-        compress: PHOTO_JPEG_QUALITY,
-      }),
-  );
+  const width = asset.width ?? 0;
+  const height = asset.height ?? 0;
+  const context = ImageManipulator.manipulate(asset.uri);
+  // One side is enough: the manipulator keeps the aspect ratio.
+  if (Math.max(width, height) > PHOTO_MAX_EDGE) {
+    context.resize(
+      width >= height ? { width: PHOTO_MAX_EDGE } : { height: PHOTO_MAX_EDGE },
+    );
+  }
+  const rendered = await context.renderAsync();
+  const saved = await rendered.saveAsync({
+    format: SaveFormat.JPEG,
+    compress: PHOTO_JPEG_QUALITY,
+  });
   // A photo whose date couldn't be written still sends, as before.
   if (asset.takenAt) await writeCaptureDate(saved.uri, asset.takenAt);
   return saved.uri;
@@ -359,10 +362,12 @@ async function encodeAvatar(
   // The picker can report 0 for either side; the rendered image knows its own.
   let width = asset.width ?? 0;
   let height = asset.height ?? 0;
+  let source: Parameters<typeof ImageManipulator.manipulate>[0] = asset.uri;
   if (!width || !height) {
-    const measured = await measureImage(asset.uri);
+    const measured = await ImageManipulator.manipulate(asset.uri).renderAsync();
     width = measured.width ?? 0;
     height = measured.height ?? 0;
+    source = measured;
   }
   const withinBound =
     width > 0 && height > 0 && Math.max(width, height) <= AVATAR_MAX_EDGE;
@@ -375,17 +380,21 @@ async function encodeAvatar(
     return original;
   }
 
+  const context = ImageManipulator.manipulate(source);
+  if (Math.max(width, height) > AVATAR_MAX_EDGE) {
+    context.resize(
+      width >= height
+        ? { width: AVATAR_MAX_EDGE }
+        : { height: AVATAR_MAX_EDGE },
+    );
+  }
   const png =
     avatar === "logo" && maybeSeeThrough(original?.contentType ?? null);
-  const saved = await withImage(
-    asset.uri,
-    { width, height, edge: AVATAR_MAX_EDGE },
-    (image) =>
-      image.saveAsync(
-        png
-          ? { format: SaveFormat.PNG }
-          : { format: SaveFormat.JPEG, compress: AVATAR_JPEG_QUALITY },
-      ),
+  const rendered = await context.renderAsync();
+  const saved = await rendered.saveAsync(
+    png
+      ? { format: SaveFormat.PNG }
+      : { format: SaveFormat.JPEG, compress: AVATAR_JPEG_QUALITY },
   );
 
   if (keepable && withinBound) {
@@ -518,7 +527,9 @@ export function pickFailed(
   recordUploadFailure(error);
   const name = error instanceof Error ? error.name : typeof error;
   console.warn(`A picked file couldn't be read: ${codeOf(error) ?? name}`);
-  console.warn(`gc probe: ${error instanceof Error ? error.message : name}`);
+  console.warn(
+    `gc probe: ${(error instanceof Error ? error.message : name).replaceAll("\n", " | ")}`,
+  );
   return { status: "refused", reason };
 }
 
@@ -830,6 +841,25 @@ function signedUploadBody(
   };
 }
 
+/** What an upload takes beside its image and link. */
+interface UploadPickedImageOptions {
+  /**
+   * A local JPEG to upload beside the image as its preview copy (chat photos,
+   * `photo-preview.ts`). Best effort: a preview that fails to upload is left
+   * out of the result, and the image is still uploaded.
+   */
+  previewUri?: string | null;
+  /**
+   * The sentence a failed PUT reads as. A photo's by default; s21's Files
+   * pick passes its own, since "that photo" misnames a PDF.
+   */
+  failedCopy?: string;
+  /** Told how much of the image has gone up, 0 to 1, as it goes. */
+  onProgress?: UploadProgress;
+  /** Aborted when the image is removed: both PUTs stop where they are. */
+  signal?: AbortSignal;
+}
+
 /**
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
@@ -837,19 +867,12 @@ function signedUploadBody(
 async function uploadPickedImageUntracked(
   image: PickedImage,
   requestUploadUrl: RequestSignedUpload,
-  /**
-   * A local JPEG to upload beside the image as its preview copy (chat photos,
-   * `photo-preview.ts`). Best effort: a preview that fails to upload is left
-   * out of the result, and the image is still uploaded.
-   */
-  previewUri: string | null = null,
-  /**
-   * The sentence a failed PUT reads as. A photo's by default; s21's Files
-   * pick passes its own, since "that photo" misnames a PDF.
-   */
-  failedCopy: string = UPLOAD_FAILED,
-  /** Told how much of the image has gone up, 0 to 1, as it goes. */
-  onProgress?: UploadProgress,
+  {
+    previewUri = null,
+    failedCopy = UPLOAD_FAILED,
+    onProgress,
+    signal,
+  }: UploadPickedImageOptions = {},
 ): Promise<Exclude<ImageUploadResult, { status: "cancelled" }>> {
   try {
     const ticket = await requestUploadUrl(signedUploadBody(image, previewUri));
@@ -859,9 +882,11 @@ async function uploadPickedImageUntracked(
     // Both PUTs at once: the preview is a fraction of the original's bytes,
     // so it adds next to nothing to the wait.
     const [, previewOk] = await Promise.all([
-      putFile(signedUrl, image.uri, image.contentType, onProgress),
+      putFile(signedUrl, image.uri, image.contentType, { onProgress, signal }),
       previewTicket && previewUri
-        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg").then(
+        ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
+            signal,
+          }).then(
             () => true,
             () => false,
           )
@@ -911,16 +936,21 @@ export type UploadProgress = (sent: number) => void;
 
 /**
  * PUT the file at `uri` to a signed upload URL. Resolves on a 2xx, and
- * throws a `SignedUploadError` for any other answer, as web's PUT does. With
- * `onProgress`, it is told the share of the bytes sent as they go (the
- * composer's ring, #8179).
+ * throws a `SignedUploadError` for any other answer, as web's PUT does.
+ * `onProgress` is told the share of the bytes sent as they go (the composer's
+ * ring, #8179), and `signal` stops the request where it is, so a removed
+ * photo leaves no file behind (#8543).
  */
 async function putFile(
   signedUrl: string,
   uri: string,
   contentType: string,
-  onProgress?: UploadProgress,
+  {
+    onProgress,
+    signal,
+  }: Pick<UploadPickedImageOptions, "onProgress" | "signal"> = {},
 ): Promise<void> {
+  throwIfAborted(signal);
   // `useUploadSignedUrl` in `@repo/hooks` is not reachable from here: it
   // PUTs a DOM `File`, which React Native has no equivalent of for a
   // `file://` URI. `uploadAsync` with BINARY_CONTENT is the same request
@@ -938,15 +968,17 @@ async function putFile(
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
   };
-  const response = onProgress
-    ? // The same request as a task, whose events say how far it has got.
-      await FileSystem.createUploadTask(signedUrl, uri, options, (data) => {
-        if (data.totalBytesExpectedToSend > 0) {
-          onProgress(data.totalBytesSent / data.totalBytesExpectedToSend);
-        }
-      }).uploadAsync()
-    : await FileSystem.uploadAsync(signedUrl, uri, options);
-  // No answer at all (a cancelled task) is a failure with no status.
+  const task = FileSystem.createUploadTask(signedUrl, uri, options, (data) => {
+    if (data.totalBytesExpectedToSend > 0) {
+      onProgress?.(data.totalBytesSent / data.totalBytesExpectedToSend);
+    }
+  });
+  const stop = () => void task.cancelAsync().catch(() => undefined);
+  signal?.addEventListener("abort", stop, { once: true });
+  const response = await abortable(task.uploadAsync(), signal).finally(() =>
+    signal?.removeEventListener("abort", stop),
+  );
+  // No answer at all is a failure with no status.
   if (!response) throw new Error("The upload got no answer.");
   if (response.status < 200 || response.status >= 300) {
     throw new SignedUploadError(
@@ -1217,18 +1249,32 @@ type PreparedChatPhoto = {
 async function prepareChatPhoto(
   photo: PickedChatPhoto,
 ): ReturnType<typeof prepareChatPhotoNow> {
-  // TEMPORARY, for one emulator run of #9010: garbage collected all through.
+  // TEMPORARY, for one emulator run of #9010: garbage collected a few times.
   const collect = (globalThis as { gc?: () => void }).gc;
-  console.warn(`gc probe: gc is ${typeof collect}`);
-  const timer = setInterval(() => {
-    const junk: unknown[] = [];
-    for (let i = 0; i < 20_000; i += 1) junk.push({ i });
-    collect?.();
-  }, 20);
+  const began = Date.now();
+  let times = 0;
+  let spent = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const next = (wait: number) => {
+    timer = setTimeout(() => {
+      const from = Date.now();
+      collect?.();
+      spent += Date.now() - from;
+      times += 1;
+      if (times < 15) next(times < 3 ? 80 : 300);
+    }, wait);
+  };
+  next(40);
+  let status = "threw";
   try {
-    return await prepareChatPhotoNow(photo);
+    const made = await prepareChatPhotoNow(photo);
+    status = made.status;
+    return made;
   } finally {
-    clearInterval(timer);
+    clearTimeout(timer);
+    console.warn(
+      `gc probe: a photo came out ${status} in ${Date.now() - began} ms, garbage collected ${times} times in ${spent} ms (gc is ${typeof collect})`,
+    );
   }
 }
 
@@ -1270,15 +1316,16 @@ async function sendChatPhoto(
   ticket: () => Promise<unknown>,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */
   onProgress?: UploadProgress,
+  signal?: AbortSignal,
 ): Promise<AttachmentPickResult> {
   const { described } = prepared;
-  const result = await uploadPickedImage(
-    prepared.image,
-    ticket,
-    described.previewUri,
-    undefined,
+  const result = await uploadPickedImage(prepared.image, ticket, {
+    previewUri: described.previewUri,
     onProgress,
-  );
+    signal,
+  });
+  // Removed while it waited or went up: nothing failed.
+  if (signal?.aborted) return { status: "cancelled" };
   if (result.status !== "uploaded") return result;
   return {
     status: "attached",
@@ -1304,7 +1351,7 @@ export async function uploadChatPhoto(
   onProgress?: UploadProgress,
   /**
    * `forThread` when uploading for a thread reply; `signal` aborts when the
-   * photo is removed, so its link stops waiting out the upload limit.
+   * photo is removed, which stops its link's wait and its PUT.
    */
   options?: { forThread?: boolean; signal?: AbortSignal },
 ): Promise<AttachmentPickResult> {
@@ -1323,6 +1370,7 @@ export async function uploadChatPhoto(
         },
       ),
     onProgress,
+    options?.signal,
   );
 }
 
@@ -1398,7 +1446,12 @@ export function uploadChatPick(
       first = false;
       const ready = await prepared;
       if (ready.status !== "ready") return ready;
-      return sendChatPhoto(ready, () => abortable(ticket, signal), onProgress);
+      return sendChatPhoto(
+        ready,
+        () => abortable(ticket, signal),
+        onProgress,
+        signal,
+      );
     };
   });
 }

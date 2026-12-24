@@ -181,6 +181,12 @@ export function useMentionList({
    */
   edit?: {
     key: string;
+    /**
+     * The chapter's names are in. When they arrive during the edit, `people`
+     * and `roles` are read again and the links stay, since a `+` may have
+     * been picked meanwhile (#8791).
+     */
+    rostered: boolean;
     links: readonly RecordMentionPick[];
     /** The people the message already picked, so they draw as chips and stay picked. */
     people?: readonly MentionPick[];
@@ -202,12 +208,20 @@ export function useMentionList({
   const editKey = edit?.key ?? null;
   const [editHeld, setEditHeld] = useState<{
     key: string;
+    rostered: boolean;
     picks: DraftPicks;
   } | null>(null);
   if (edit && editHeld?.key !== edit.key) {
     setEditHeld({
       key: edit.key,
+      rostered: edit.rostered,
       picks: editSeed(edit),
+    });
+  } else if (edit?.rostered && editHeld && !editHeld.rostered) {
+    setEditHeld({
+      ...editHeld,
+      rostered: true,
+      picks: { ...editSeed(edit), links: editHeld.picks.links },
     });
   } else if (!edit && editHeld) {
     setEditHeld(null);
@@ -219,7 +233,7 @@ export function useMentionList({
           change: (change: (was: DraftPicks) => DraftPicks) =>
             setEditHeld((was) =>
               was && was.key === editKey
-                ? { key: editKey, picks: change(was.picks) }
+                ? { ...was, picks: change(was.picks) }
                 : was,
             ),
         }

@@ -201,9 +201,7 @@ describe("pickDocumentFile (#3401)", () => {
           width: 8064,
           height: 6048,
           saveAsync: vi.fn().mockResolvedValue({ uri: "file:///out.jpg" }),
-          release: vi.fn(),
         }),
-        release: vi.fn(),
       };
       return context;
     }) as never);
@@ -234,7 +232,6 @@ describe("pickDocumentFile (#3401)", () => {
   it("reads a photo that won't decode as a photo failure, not a wrong type", async () => {
     vi.mocked(ImageManipulator.manipulate).mockImplementationOnce((() => ({
       renderAsync: vi.fn().mockRejectedValue(threw("ERR_IMAGE_LOADING")),
-      release: vi.fn(),
     })) as never);
     filePick({
       uri: "file:///cache/IMG_2.HEIC",

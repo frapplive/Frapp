@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 
 /*
  * The local demo seed's login and chapter, for the signed-in floors
- * (`signed-in.ts`) and the signed-in local modes of `menu-floor.spec.ts`,
+ * (`signed-in.ts`) and the signed-in local modes of
  * `settings-switch.spec.ts` and `picker-scroll.spec.ts`: `LOCAL_DEMO_*` and
  * `demoIds(TEMPLATE_NAMESPACE)` in `scripts/demo/seed-demo.mjs`, which notes
  * this copy. Restated rather than imported: `check-types` compiles this file,

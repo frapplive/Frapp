@@ -24,6 +24,7 @@ describe("chapter profile settings", () => {
       "identity",
       "type",
       "vocabulary",
+      "council-officers",
     ]);
   });
 

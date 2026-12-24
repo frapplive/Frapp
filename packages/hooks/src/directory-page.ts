@@ -799,10 +799,6 @@ export const DIRECTORY_WORDS = {
   columnEmail: "Email",
   /** In place of an address Apple's Hide My Email made up. */
   hiddenByApple: HIDDEN_BY_APPLE,
-  copyEmails: "Copy emails",
-  /** Why Copy emails is greyed: nobody shown has an address to copy. */
-  noEmails: "No emails to copy",
-  copyEmailsFailed: "Couldn't copy the emails",
   /** A two-line row's year, beside the class: "Graduates 2027". */
   graduatesIn: (year: number) => `Graduates ${year}`,
   /** The officer's yellow mark on a member with no base role, said on hover. */

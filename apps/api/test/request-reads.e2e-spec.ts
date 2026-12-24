@@ -13,6 +13,7 @@ import request from 'supertest';
 import { configureApp } from '../src/bootstrap';
 import { readOncePerRequest } from '../src/infrastructure/supabase/request-reads';
 import { KeepsGuardReads } from '../src/interface/decorators/keeps-guard-reads.decorator';
+import { listenForTests } from './helpers/listen-app';
 
 /**
  * `configureApp` binds the per-request read store (#3728): a request's guards
@@ -71,7 +72,7 @@ describe('Per-request reads (e2e, #3728)', () => {
     }).compile();
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

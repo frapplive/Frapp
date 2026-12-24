@@ -52,7 +52,6 @@ let saved: Record<string, unknown>[];
 function pictureOf(width: number, height: number, base64 = "cGl4ZWxz") {
   manipulate.mockImplementation((() => {
     const context = {
-      release: () => undefined,
       resize: (to: unknown) => {
         resized.push(to);
         return context;
@@ -60,7 +59,6 @@ function pictureOf(width: number, height: number, base64 = "cGl4ZWxz") {
       renderAsync: async () => ({
         width,
         height,
-        release: () => undefined,
         saveAsync: async (options: Record<string, unknown>) => {
           saved.push(options);
           return { uri: "file:///cache/drawn", base64 };

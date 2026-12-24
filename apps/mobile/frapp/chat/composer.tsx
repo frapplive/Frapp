@@ -348,8 +348,8 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
     edit: edit && {
-      // Read again once the names are in, so its picks start again.
-      key: edit.rostered ? `${edit.of}:names` : edit.of,
+      key: edit.of,
+      rostered: edit.rostered,
       links: edit.links,
       people: edit.people,
       roles: edit.roles,

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useKeptMemory, useKeptView } from "@repo/hooks/kept-view";
+import { backToPage } from "@/lib/address/address";
 import { PAGE_PATHS, PLACE_PATHS, shellPageFor } from "./pages";
 
 /**
@@ -386,7 +387,8 @@ export function useOpenedFrom(): {
   address: string;
   through: string | null;
   /**
-   * Goes there, in place of the record, so the browser's Back doesn't open
+   * Goes Back there, past the record's own page and its panel (#9011), or
+   * there in place of the record. Either way the browser's Back doesn't open
    * what was closed again.
    */
   goBack: () => void;
@@ -407,7 +409,10 @@ export function useOpenedFrom(): {
       path: page.path,
       address: opener.address,
       through: opener.through,
-      goBack: () => router.replace(comingBack(opener.address)),
+      goBack: () => {
+        const address = comingBack(opener.address);
+        if (!backToPage(address)) router.replace(address);
+      },
     }
   );
 }
