@@ -53,18 +53,24 @@ export function flag({ stage, state }: Parts): void {
 
     const colour = tone(FLAG.shade);
     sheet(stage, cloth, colour, 1.4, 0.3);
-    ctx.save();
-    ctx.clip(cloth);
-    for (let i = 0; i < FOLDS; i++) {
-      const u = i / FOLDS;
-      const turn = Math.cos(blow(u, time));
-      ctx.fillStyle =
-        turn > 0
-          ? `rgba(255,255,255,${0.12 * turn * u})`
-          : `rgba(10,4,20,${-0.26 * turn * u})`;
-      ctx.fillRect(POLE + WIDE * u, TOP - 9, WIDE / FOLDS + 0.3, 50);
-    }
-    ctx.restore();
+    // One wash of light and dark across it: folds laid side by side show their seams.
+    ctx.fillStyle = stage.linear(
+      POLE,
+      0,
+      POLE + WIDE,
+      0,
+      ...Array.from({ length: FOLDS + 1 }, (_, i): [number, string] => {
+        const u = i / FOLDS;
+        const turn = Math.cos(blow(u, time));
+        return [
+          u,
+          turn > 0
+            ? `rgba(255,255,255,${0.12 * turn * u})`
+            : `rgba(10,4,20,${-0.26 * turn * u})`,
+        ];
+      }),
+    );
+    ctx.fill(cloth);
 
     ctx.fillStyle = inkOn(colour);
     ctx.textAlign = "center";

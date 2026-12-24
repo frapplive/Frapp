@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, { FadeOut } from "react-native-reanimated";
 import {
   houseSpot,
@@ -32,12 +32,17 @@ import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
 import { color, motion, timing } from "../theme";
 import { reportHouseFailure, reportHousePace } from "./house-report";
-import { houseStill } from "./house-still";
+import { houseStill, stillRise } from "./house-still";
 
 /** How many times the page may be lost before the still picture stays. */
 const TRIES = 3;
 
-const HouseContext = createContext<HouseBehind | null>(null);
+type House = HouseBehind & {
+  /** How much of the window this screen's words take, at its foot. */
+  rest: (words: number) => void;
+};
+
+const HouseContext = createContext<House | null>(null);
 
 /**
  * The house behind the screens before the app: one drawing for all of them,
@@ -54,6 +59,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const [inFront, setInFront] = useState(0);
   const [inside, setInside] = useState<boolean | null>(null);
   const [standing, setStanding] = useState<string | null>(null);
+  const [words, rest] = useState(0);
   const [page, setPage] = useState({ lost: 0, drawn: false });
   const web = useRef<WebViewHandle | null>(null);
   const [link] = useState(() => new HouseLink());
@@ -113,7 +119,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   );
 
   const house = useMemo(
-    () => ({ link, stage, standing, enter }),
+    () => ({ link, stage, standing, enter, rest }),
     [link, stage, standing, enter],
   );
 
@@ -130,7 +136,9 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             // A page that was lost is never opened again: a new one is.
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
-          {stage === "up" || inside === null ? null : <Still inside={inside} />}
+          {stage === "up" || inside === null ? null : (
+            <Still inside={inside} words={words} />
+          )}
         </View>
       ) : null}
       {children}
@@ -171,7 +179,8 @@ function HousePage({
 }
 
 /** The house as a picture, for before the drawing is up and where it can't be. */
-function Still({ inside }: { inside: boolean }) {
+function Still({ inside, words }: { inside: boolean; words: number }) {
+  const rise = stillRise(useWindowDimensions(), words);
   return (
     <Animated.View
       testID="house-still"
@@ -180,7 +189,7 @@ function Still({ inside }: { inside: boolean }) {
     >
       <Image
         source={houseStill(inside)}
-        style={styles.still}
+        style={[styles.still, { transform: [{ translateY: -rise }] }]}
         resizeMode="cover"
         fadeDuration={0}
       />
@@ -190,7 +199,13 @@ function Still({ inside }: { inside: boolean }) {
 
 /** The house behind this screen (`useScreenOnHouse`), while it is in front. */
 export function useHouse(view: HouseView | null, free: HouseFrame | null) {
-  return useScreenOnHouse(useContext(HouseContext), useIsFocused(), view, free);
+  const house = useContext(HouseContext);
+  const inFront = useIsFocused();
+  const words = free?.bottom ?? null;
+  useEffect(() => {
+    if (inFront && words !== null) house?.rest(words);
+  }, [house, inFront, words]);
+  return useScreenOnHouse(house, inFront, view, free);
 }
 
 const styles = StyleSheet.create({
