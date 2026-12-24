@@ -62,7 +62,7 @@ This is the **behavior** part of the #4192 design. Three sibling designs own the
 - **Candidate:** today's `rush_candidates` row, the chapter's own record of a prospect.
   - A candidate may link to a PNM through `pnm_id`.
   - It may not: a prospect a member added by name has no link.
-- **Push-up event:** something a chapter or a PNM sends to the council. Under decision 11, that is the only way chapter-side facts reach the council. The council never reads a chapter's pipeline.
+- **Push-up event:** something a chapter or a PNM sends to the council. Under decision 11, that is the only way a chapter's recruitment reaches the council. The council never reads a chapter's pipeline.
 - **Season:** one recruitment cycle as the council defines it, such as Fall 2027. Rules, dates, bids and retention all hang off a season.
 - **Vocabulary:** chapter-facing copy goes through the chapter's vocabulary helper ([`rush.md` § Vocabulary](rush.md#vocabulary)). Council-facing and PNM-facing copy says "recruitment", so a PNM never sees a chapter's private word for it.
 

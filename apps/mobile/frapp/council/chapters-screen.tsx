@@ -6,6 +6,7 @@ import {
   councilChapterWaiting,
   councilChaptersView,
   councilMemberSteps,
+  COUNCIL_CHAPTERS_LISTS,
   COUNCIL_MEMBER_STEP_WORDS,
   councilIdentity,
   groupCouncilChapters,
@@ -15,13 +16,16 @@ import {
   useCouncilChapters,
   useCouncilChapterSteps,
   useCouncilInviteCandidates,
+  useCouncilOfficerList,
   type CouncilChapterRow,
+  type CouncilChaptersList,
   type CouncilMemberStep,
   type InviteCandidate,
 } from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_HOME_COPY,
+  COUNCIL_OFFICERS_WORDS,
   CONTROL_WORDS,
   can,
   councilPending,
@@ -30,10 +34,12 @@ import {
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { CouncilNotice } from "./council-notice";
+import { CouncilOfficers } from "./council-officers";
 import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
+import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
@@ -42,6 +48,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
 import { SectionHeader } from "../ui/section-header";
+import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
@@ -66,7 +73,9 @@ const tell = tellAs("chapters-screen: line");
  * neutral tile (#6071; its logo is Paul's call, #8493) and its name, with
  * its kind and school in Invite a chapter, where they are searched; the
  * council's school is said once, over the list (#8570). Every council member reads the list; only
- * `council:chapters_manage` invites, answers, suspends and removes.
+ * `council:chapters_manage` invites, answers, suspends and removes, and
+ * opens Officers beside it (#8921): who to write to in every chapter
+ * (`council-officers.tsx`).
  */
 export function ChaptersScreen() {
   const {
@@ -77,15 +86,6 @@ export function ChaptersScreen() {
   } = useShellAccess();
   const canManage = can("council:chapters_manage", permissions);
   const canInviteDelegates = can("members:invite", permissions);
-  const view = councilChaptersView({
-    council: isCouncil,
-    read: hasCouncilChapters(access),
-    canManage,
-  });
-  // Held until the space is known to be a council that this member may
-  // read: a chapter's space never sends a read the API refuses (the gate
-  // moves it on).
-  const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const space = chapter as
     | {
         id?: string;
@@ -96,6 +96,19 @@ export function ChaptersScreen() {
     | undefined;
   const { data: council } = useCouncil(space?.id, { enabled: isCouncil });
   const held = councilPending(council?.review);
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
+    approved: council !== undefined && !held,
+  });
+  // Held until the space is known to be a council that this member may
+  // read: a chapter's space never sends a read the API refuses (the gate
+  // moves it on).
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
+  const [list, setList] = useState<CouncilChaptersList>("chapters");
+  const onOfficers = view.officers && list === "officers";
+  const officers = useCouncilOfficerList({ enabled: onOfficers });
   const steps = useCouncilChapterSteps({ held, tell });
   const [inviting, setInviting] = useState(false);
   const [invitingDelegates, setInvitingDelegates] = useState(false);
@@ -139,7 +152,9 @@ export function ChaptersScreen() {
   };
 
   let body;
-  if (isCouncil && !view.read) {
+  if (onOfficers) {
+    body = <CouncilOfficers list={officers} />;
+  } else if (isCouncil && !view.read) {
     body = <EmptyLine line={COPY.noAccess} />;
   } else if (chaptersQuery.isPending) {
     body = (
@@ -273,8 +288,20 @@ export function ChaptersScreen() {
           lead="back"
           backTo={name || undefined}
           title={COPY.title}
+          views={
+            view.officers ? (
+              <ViewSwitch
+                label={COUNCIL_OFFICERS_WORDS.views}
+                views={COUNCIL_CHAPTERS_LISTS}
+                value={list}
+                onChange={setList}
+              />
+            ) : undefined
+          }
           action={
-            view.invite ? (
+            onOfficers ? (
+              <CopyEmailsButton emails={officers.emails} />
+            ) : view.invite ? (
               <IconButton
                 surface="glass"
                 symbol="plus"

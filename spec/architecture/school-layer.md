@@ -88,7 +88,7 @@ Winston's words: a council "literally follows the same structure, just different
   - The kind check closes that: a route serves only the kinds it declares, chapters by default, and a wrong kind gets the same `403 chapter.context.invalid` ([§ Addresses and tenant context](#addresses-and-tenant-context)).
   - Kind comes from `chapters.kind`, never from `org_archetype`.
   - This doc relies on that check rather than adding its own (corrected 2026-11-11; an earlier draft claimed membership alone was enough).
-- **It matches decision 11.** A council is a peer tenant that a chapter affiliates with, not a parent that reads it.
+- **It matches decision 11.** A council is a peer tenant that a chapter affiliates with, not a parent that reads it. The one exception is the officers a chapter matches to the council's jobs ([`council-officers.md`](../behavior/council-officers.md)).
 
 **The separate-table option, and why not.** A separate `councils` table, with `council_members`, `council_roles` and council chat, events and documents, keeps the data further apart. But it rebuilds roles, tiers, overrides, rank rules, presidency transfer, the audit log, chat and billing a second time, and every later fix would land twice. The separation it buys already exists: a council and a chapter are different tenants, and the kind check holds the routes apart.
 

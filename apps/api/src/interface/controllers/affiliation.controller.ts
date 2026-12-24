@@ -152,8 +152,8 @@ export class ChapterAffiliationController {
  * A council's member chapters (#5974, `school-layer.md` § 2.4): its
  * **Chapters** module. Council kind only (§ 4.2 rule 1); `@FreeTier`, since
  * a council gathers its chapters before anyone pays (§ 1). It lists each
- * chapter's public listing and the link, never chapter data (#4068
- * decision 11).
+ * chapter's public listing and the link, never chapter data; its officers
+ * are `council-officer.controller.ts`'s.
  */
 @ApiTags('Councils')
 @ApiBearerAuth()

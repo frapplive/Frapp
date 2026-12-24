@@ -107,7 +107,9 @@ export function PickerPill({
       >
         {words}
       </Text>
-      <Symbol name="expand" size="small" tint={color.textMuted} />
+      <View style={styles.chevron}>
+        <Symbol name="expand" size="small" tint={color.textMuted} />
+      </View>
     </Pressable>
   );
 }
@@ -500,6 +502,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
+    maxWidth: "100%",
     gap: space[1.5],
     height: size.controlLarge,
     paddingLeft: space[5],
@@ -532,6 +535,7 @@ const styles = StyleSheet.create({
     color: color.text,
   },
   placeholder: { color: color.textMuted },
+  chevron: { flexShrink: 0 },
   search: {
     paddingHorizontal: size.screenInset,
     paddingTop: space[1],
@@ -542,7 +546,8 @@ const styles = StyleSheet.create({
   none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   listSearched: { height: size.pickerList },
   // The pill keeps its own width; the view only gives the bubble a place.
-  anchor: { alignSelf: "flex-start" },
+  // Never past what holds it: a long value is cut inside the pill.
+  anchor: { alignSelf: "flex-start", maxWidth: "100%" },
   besideList: { minWidth: size.menu },
   option: {
     flexDirection: "row",
