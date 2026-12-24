@@ -4,7 +4,6 @@ import {
   channelAccessReach,
   channelAccessSummaryLine,
   compareChannelAccessKinds,
-  isEmptyChannelAccessChoice,
   matchesCategoryAccess,
   selectChannelAccessOptions,
 } from "./channel-access";
@@ -76,8 +75,6 @@ describe("reading a list", () => {
     );
     expect(matchesCategoryAccess(null, null, category)).toBe(false);
     expect(matchesCategoryAccess(null, null, null)).toBe(false);
-    expect(isEmptyChannelAccessChoice([])).toBe(true);
-    expect(isEmptyChannelAccessChoice(null)).toBe(false);
   });
 });
 

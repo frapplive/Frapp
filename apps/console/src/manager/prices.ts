@@ -14,7 +14,6 @@
  */
 
 export const PRICES_READ = "2026-12-05";
-export const PRICES_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing";
 
 interface Price {
   /** Per input token, in nanodollars ($ per million tokens × 1,000). */

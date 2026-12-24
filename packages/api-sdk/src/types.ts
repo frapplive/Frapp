@@ -3852,6 +3852,74 @@ export interface paths {
         patch: operations["BillingController_setInterval_v1"];
         trace?: never;
     };
+    "/v1/billing/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel the chapter's plan */
+        post: operations["BillingController_cancel_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take back a cancel before the plan ends */
+        post: operations["BillingController_keep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take half off one month, or the summer off */
+        post: operations["BillingController_takeOffer_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/summer-off/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the summer off up, before it begins or during it */
+        post: operations["BillingController_endSummerOff_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/webhooks/stripe": {
         parameters: {
             query?: never;
@@ -10593,6 +10661,11 @@ export interface components {
              * @description The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.
              */
             chat_only_since: string | null;
+            /**
+             * Format: date
+             * @description The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise.
+             */
+            chat_only_until: string | null;
             accent_color: string | null;
             logo_path: string | null;
             donation_url: string | null;
@@ -10671,6 +10744,11 @@ export interface components {
              * @description The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.
              */
             chat_only_since: string | null;
+            /**
+             * Format: date
+             * @description The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise.
+             */
+            chat_only_until: string | null;
             accent_color: string | null;
             logo_path: string | null;
             donation_url: string | null;
@@ -10749,6 +10827,11 @@ export interface components {
              * @description The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise.
              */
             chat_only_since: string | null;
+            /**
+             * Format: date
+             * @description The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise.
+             */
+            chat_only_until: string | null;
             accent_color: string | null;
             logo_path: string | null;
             donation_url: string | null;
@@ -14531,6 +14614,23 @@ export interface components {
             /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the ledger row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — keep a recorded row and warn, without implying the adjustment failed. Absent means the server reported no outcome (a dashboard adjustment, or a replay of a row with no stored origin channel). A replay whose origin is stored reports this field like a first attempt. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
             card_posted?: boolean;
         };
+        SummerOffDto: {
+            /**
+             * @description Whether the chapter can take one now, took one that has not begun, or is on it.
+             * @enum {string}
+             */
+            state: "open" | "taken" | "on";
+            /**
+             * Format: date
+             * @description Its first day, chat only and not paid for (US Eastern).
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description The day of the next charge, when everything is back.
+             */
+            back_on: string;
+        };
         BillingContactDto: {
             /** Format: uuid */
             user_id: string;
@@ -14579,6 +14679,20 @@ export interface components {
              * @description The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing.
              */
             works_until: string | null;
+            /** @description Whether the next charge is half price. */
+            half_off_next: boolean;
+            /** @description The summer off a monthly chapter took, or can take now. Null otherwise. */
+            summer_off: components["schemas"]["SummerOffDto"] | null;
+            /**
+             * @description What the cancel screen offers instead, if anything.
+             * @enum {string|null}
+             */
+            offer: "half_off" | "summer_off" | null;
+            /**
+             * Format: date
+             * @description The last day of the plan if it were canceled now (US Eastern). Null when it would end at once.
+             */
+            cancel_ends_on: string | null;
             /** @description Who hears about the plan first: the treasurer, or the president while the chapter has none. */
             contact: components["schemas"]["BillingContactDto"] | null;
         };
@@ -14613,6 +14727,35 @@ export interface components {
              * @enum {string}
              */
             interval: "month" | "year";
+        };
+        CancelPlanDto: {
+            /**
+             * @description Why, if they said.
+             * @enum {string}
+             */
+            reason?: "too_expensive" | "not_using" | "missing_something" | "switching";
+            /** @description In their words. Frapp's team reads it. */
+            comment?: string;
+        };
+        TakePlanOfferDto: {
+            /**
+             * @description Half off the next month, offered while canceling, or the summer off, open on its own too.
+             * @enum {string}
+             */
+            offer: "half_off" | "summer_off";
+            /** @description Taken on the cancel screen in place of canceling. */
+            while_canceling?: boolean;
+            /**
+             * @description Why they were canceling, if they said.
+             * @enum {string}
+             */
+            reason?: "too_expensive" | "not_using" | "missing_something" | "switching";
+            /** @description In their words. Frapp's team reads it. */
+            comment?: string;
+        };
+        EndSummerOffDto: {
+            /** @description Agrees to pay for a month today, which coming back during the summer off needs. */
+            pay_today?: boolean;
         };
         TransitionInvoiceStatusDto: {
             /**
@@ -30148,6 +30291,130 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetBillingIntervalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_cancel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPlanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_keep_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_takeOffer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TakePlanOfferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_endSummerOff_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EndSummerOffDto"];
             };
         };
         responses: {

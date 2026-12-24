@@ -5,7 +5,7 @@ What someone adding a screen, a route, an event or an error report has to know a
 Opt-out and account deletion are in [`data-retention.md`](data-retention.md#analytics-events-pseudonymous).
 
 ## Provider ownership
-- Exceptions are counted only in Sentry, and analytics and replay live only in PostHog. PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.
+- Exceptions are counted only in Sentry, and presses, route views and replay live only in PostHog. A named event goes to PostHog and is a row of our own ([§ Records](#records)). PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.
 - A provider's dashboard setting counts as behaviour. One that disagrees with this page is a bug to fix, not a reason to rewrite the page.
 - Feature flags and analytics never decide what someone may do. Guards and permissions do.
 - Staging and production share one PostHog project, because the free plan allows one (Paul, 2026-12-02). Filter every insight by `environment`. The two environments hash with different salts, so the same person has a different id in each.
@@ -57,8 +57,25 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## Logging sinks
 - The API's own logs may hold raw user and chapter ids. They never hold an email, an IP address, a token, a body or a query string.
-- PostHog's logs are a separate, scrubbed stream. Never pipe the API's own output there or to Sentry.
+- The API's own output goes to Google's log and nowhere else. Never pipe it to PostHog or Sentry.
 - Google's request log keeps the full address and the caller's IP for every request. A new route that takes a credential in its query goes on the exclusion filter in `scripts/gcp/bootstrap.sh`, or the credential is logged *(untested)*.
+
+## Records
+- The API writes one row for each request that writes, for each read that failed, was refused, took over a second, was hung up on or had something to add, for each run of a scheduled job, for each try of an AI run, and for each named event. A row is a line in Google's log, in the shape of `Row` in `@repo/observability`.
+- Preflights, paths no route matched, health checks and `POST /v1/analytics/events`, whose events are rows of their own, leave none. Neither does the waitlist, because the Privacy Policy says it never goes to our analytics.
+- A row never holds anything typed, message, document or photo content, a name, an email, an address or a record's id. People and chapters are the codes PostHog and Sentry get.
+- A request turned away before the API knew who sent it (over the rate limit, not signed in) leaves a row that names nobody. When its body couldn't be read, the row names no route either.
+- A job that a deploy cut off leaves no row, so a missing run is a gap, not a failure row.
+- A job that threw or lost work it caught itself ends `failed`. One that recovered ends `ok`, and its code still says where. An AI run that will be tried again counts as recovered.
+- `record('name', { … })` adds what only a feature knows, in one line, from anywhere in the API. A fact is a number, yes or no, or a word from a closed set, because a list of refused names can't know which text a member wrote. The compiler refuses a plain `string`; `trustedWord` is for one our own code picks. The writer drops anything longer than one short word, but it can't tell a typed word from ours.
+- Whom a row may name is decided in one function, `allowedRow` in `rows.ts`:
+  - The quiet features (bid votes, reports and blocks, event excuses, and recruits, rush and interest forms): only the chapter, what happened, how it ended and the day. An exact time, a request id, the app or a fact would line the row up with the person's others. `quiet-features.ts` lists their routes and events, and what in a request's body makes it one of them on a route that does other things too, such as marking attendance. A new one nobody decided about fails its test.
+  - The team's own accounts (`TEAM_ACCOUNT_EMAILS`): everything, with the person's code.
+  - Everyone else: the chapter and the exact time, and nothing that leads to the person, until the Privacy Policy that says so is live (`MEMBERS_CARRY_A_PERSON`).
+- A quiet event told by a request that isn't quiet leaves no row, because beside that request's own row it would say who.
+- When a quiet request is refused or fails, its `security_event` or error line and its report in Sentry and PostHog name the chapter and the route's template, never the person or the address.
+- Google's log stamps each line as it arrives. Whatever copies rows out of it keeps a quiet row's day and drops that time and the order.
+- How long rows are kept, and the chapter's opt-out: [`data-retention.md`](data-retention.md#our-own-rows).
 
 ## Sampling
 - Errors are never sampled. A noisy source is limited where it reports.
@@ -78,6 +95,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## Request Tracing
 - The request id is set in middleware, not an interceptor, so a request a guard refuses still carries one.
+- An id the caller sends is kept only when it is one short word, because it is written to the logs, Sentry and the row.
 - The Sentry SDK's `traceLifecycle` stays `static`, because its streaming mode skips the hook that scrubs transactions.
 
 ## Health Check
@@ -131,6 +149,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 #### Click to content
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
 - CI counts a move's requests, not its time, because a runner's timing says nothing about a member's phone.
+- A chat opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
 
 ### Push delivery
 - An accepted push is not a delivered one. Only the receipt says whether Apple or Google took it.
@@ -346,6 +365,10 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `checkout-started`            | Stripe issues a checkout session (`billing`). `interval` is `month` or `year`                                                                                                                                       | `interval`                                      |
 | `billing-interval-set`        | An officer picks monthly or yearly before the first charge (`billing`). `interval` is `month` or `year`                                                                                                             | `interval`                                      |
 | `billing-portal-opened`       | Stripe issues a customer portal session (`billing`). `flow` is the task it opened on, or `home` for the portal's own page                                                                                           | `flow`                                          |
+| `plan-canceled`               | An officer cancels the plan (`billing`). `reason` is the one picked, or `none`, never the text; `at_once` is a plan with nothing left paid for                                                                      | `reason`, `at_once`                             |
+| `plan-kept`                   | An officer takes a cancel back before the plan ends (`billing`)                                                                                                                                                     | —                                               |
+| `plan-offer-taken`            | An officer takes half off a month or the summer off (`billing`). `while_canceling` is whether the cancel screen offered it; `reason` as above                                                                       | `offer`, `while_canceling`, `reason`            |
+| `summer-off-ended`            | An officer gives a summer off up (`billing`). `paid` is whether it had begun and a month was charged                                                                                                                | `paid`                                          |
 
 ### Modules with no event
 

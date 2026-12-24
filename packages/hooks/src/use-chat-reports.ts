@@ -1,7 +1,6 @@
 "use client";
 
 import { chatBackgroundKeys } from "./use-chat-background";
-import { useCallback } from "react";
 import {
   queryOptions,
   useMutation,
@@ -69,11 +68,8 @@ export const chatReportKeys = createChapterQueryKeys("chat-reports");
  * One slice of the queue, newest first. `open` is the queue itself; the other
  * three statuses are history, and the API serves one status per request.
  *
- * **Freshness** is the client's defaults plus one push: the web `QueryClient`
- * refetches a stale query (30s) on focus and reconnect, and a new-report
- * notification arriving in the dashboard drawer — or its deep link being
- * followed — marks the queue stale at once ({@link useInvalidateChatReports}),
- * so an officer sent here by a report finds it listed.
+ * **Freshness** is the client's defaults: a stale query (30s) is read again on
+ * focus and reconnect.
  */
 /** The reports read useChatReports makes, for a screen that loads it ahead (#7605). */
 export function chatReportsQuery(
@@ -170,24 +166,6 @@ function invalidateReportLists(
   return queryClient.invalidateQueries({
     queryKey: chatReportKeys.lists(chapterId),
   });
-}
-
-/**
- * A function that marks this chapter's report queue stale, so a mounted queue
- * refetches and an unmounted one does on its next mount.
- *
- * For the dashboard's notification drawer: the realtime ping it hears carries
- * no row (`useRealtimeTable`), so it cannot tell a report notification from
- * any other until the notification list has refetched — and then it calls
- * this for a new `chat_reports` notification, and again when one is followed.
- */
-export function useInvalidateChatReports(): () => Promise<void> {
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  return useCallback(
-    () => invalidateReportLists(queryClient, chapterId),
-    [queryClient, chapterId],
-  );
 }
 
 /**

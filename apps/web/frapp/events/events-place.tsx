@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
@@ -35,6 +35,7 @@ import {
   validDayParam,
   type PanelItem,
 } from "../calendar/calendar-panel";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import { CalendarPage } from "../calendar/calendar-page";
 import { DayPane } from "../calendar/day-pane";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
@@ -76,7 +77,7 @@ import { MinutesPartPage } from "./minutes-part";
  * event (`?council=<id>`, #8909) opens beside the list too.
  */
 export function EventsPlace() {
-  const router = useRouter();
+  const go = useCalendarMoves();
   const params = useSearchParams();
   // A form closes to where it was opened from (#8644).
   const returnTo = useReturnTo();
@@ -92,6 +93,11 @@ export function EventsPlace() {
   const editing = params.get(WEB_ADDRESS_PARAMS.events.edit) !== null;
   const intent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
   const narrow = useWindowForm() !== "wide";
+  // Whether Calendar has been drawn here, so there is one to keep under a form.
+  const [listDrawn, setListDrawn] = useState(false);
+  if (!listDrawn && intent === null && !minutesId && !meetingId) {
+    setListDrawn(true);
+  }
   if (minutesId) {
     // Other minutes start the page afresh: no typing carries over.
     return <MinutesEditorPage key={minutesId} meetingId={minutesId} />;
@@ -114,6 +120,13 @@ export function EventsPlace() {
     <CalendarPanelHost open={item} keys={keys}>
       <CalendarPage hidden={narrow && node !== null} />
       {node}
+    </CalendarPanelHost>
+  );
+  /** A form in Calendar's place, over it when it was opened from there. */
+  const inPlace = (form: ReactNode) => (
+    <CalendarPanelHost open={null} keys={false}>
+      {listDrawn ? <CalendarPage hidden /> : null}
+      {form}
     </CalendarPanelHost>
   );
   // `&full=1` is the event or task on its own page, the panel's expand.
@@ -168,7 +181,7 @@ export function EventsPlace() {
         <LastYearTaskPlace
           key={fromSuggestion}
           suggestionId={fromSuggestion}
-          onLeave={() => router.replace(returnTo(CALENDAR_TASKS_PATH))}
+          onLeave={() => go.close(returnTo(CALENDAR_TASKS_PATH))}
         />
       );
     }
@@ -178,22 +191,18 @@ export function EventsPlace() {
         <DuplicateTaskPlace
           key={duplicateOf}
           taskId={duplicateOf}
-          onLeave={() => router.replace(returnTo(CALENDAR_TASKS_PATH))}
+          onLeave={() => go.close(returnTo(CALENDAR_TASKS_PATH))}
         />
       );
     }
-    return (
+    return inPlace(
       <NewTaskPane
         width="fill"
         prefill={day ? { due: day } : undefined}
-        // `new` is a one-shot mark: leaving replaces it, so Back never
-        // opens the form again.
         onClose={() =>
-          router.replace(
-            returnTo(day ? dayPanelAddress(day) : CALENDAR_TASKS_PATH),
-          )
+          go.close(returnTo(day ? dayPanelAddress(day) : CALENDAR_TASKS_PATH))
         }
-      />
+      />,
     );
   }
   if (
@@ -207,9 +216,9 @@ export function EventsPlace() {
           key={fromSuggestion}
           suggestionId={fromSuggestion}
           onLeave={(id) =>
-            router.replace(
-              id ? eventWebHref(id) : returnTo(CALENDAR_TASKS_PATH),
-            )
+            id
+              ? go.step(eventWebHref(id))
+              : go.close(returnTo(CALENDAR_TASKS_PATH))
           }
         />
       );
@@ -221,9 +230,9 @@ export function EventsPlace() {
           key={duplicateOf}
           eventId={duplicateOf}
           onLeave={(id) =>
-            router.replace(
-              id ? eventWebHref(id) : returnTo(PLACE_PATHS.calendar),
-            )
+            id
+              ? go.step(eventWebHref(id))
+              : go.close(returnTo(PLACE_PATHS.calendar))
           }
         />
       );
@@ -231,7 +240,7 @@ export function EventsPlace() {
     const rawDay = params.get(WEB_ADDRESS_PARAMS.events.day);
     const name = handedEventFormName(rawDay);
     const leavePath = day ? dayPanelAddress(day) : PLACE_PATHS.calendar;
-    return (
+    return inPlace(
       <NewEventPane
         width="fill"
         prefill={{
@@ -240,19 +249,19 @@ export function EventsPlace() {
         }}
         onClose={() => {
           handEventFormPrefill(null);
-          router.replace(returnTo(leavePath));
+          go.close(returnTo(leavePath));
         }}
         onCreated={(id) => {
           handEventFormPrefill(null);
-          router.replace(
-            id
-              ? day
+          if (!id) go.close(returnTo(leavePath));
+          else
+            go.step(
+              day
                 ? panelAddress(params, { kind: "event", id })
-                : eventWebHref(id)
-              : returnTo(leavePath),
-          );
+                : eventWebHref(id),
+            );
         }}
-      />
+      />,
     );
   }
   // A task opens beside the list (#8003), and its Edit there too; in a
@@ -318,7 +327,7 @@ function EventEditPlace({
   /** What anyone the form doesn't open for gets: the event, as it was. */
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const returnTo = useReturnTo();
   const read = useEvent(eventId);
   const opens = eventEditOpensFor({
@@ -330,15 +339,13 @@ function EventEditPlace({
   });
   if (!opens) return <>{children}</>;
   const back = () =>
-    router.push(
-      full ? eventFullPagePath(eventId) : returnTo(eventWebHref(eventId)),
-    );
+    close(full ? eventFullPagePath(eventId) : returnTo(eventWebHref(eventId)));
   return (
     <EditEventPane
       eventId={eventId}
       onClose={back}
       // A series save can rebuild the meeting on screen with a new id.
-      onSaved={(leave) => (leave ? router.push(PLACE_PATHS.calendar) : back())}
+      onSaved={(leave) => (leave ? close(PLACE_PATHS.calendar) : back())}
     />
   );
 }
@@ -387,13 +394,11 @@ function EditTaskPlace({
   full?: boolean;
   narrow?: boolean;
 }) {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const returnTo = useReturnTo();
   const page = useTaskPage(taskId);
   const back = () =>
-    router.push(
-      full ? taskFullPagePath(taskId) : returnTo(taskPagePath(taskId)),
-    );
+    close(full ? taskFullPagePath(taskId) : returnTo(taskPagePath(taskId)));
   const side = !full;
   if (page.status !== "ready" || !page.controls.edit) {
     return <TaskPage taskId={taskId} side={side} narrow={narrow} />;
@@ -419,7 +424,7 @@ function EditPostingPlace({
   postingId: string;
   narrow: boolean;
 }) {
-  const router = useRouter();
+  const { close } = useCalendarMoves();
   const params = useSearchParams();
   const page = usePostingPage(postingId);
   if (page.status !== "ready" || !page.canManage) {
@@ -428,7 +433,7 @@ function EditPostingPlace({
   return (
     <EditPostingPane
       posting={page.posting}
-      onClose={() => router.push(postingPanelAddress(params, postingId))}
+      onClose={() => close(postingPanelAddress(params, postingId))}
       width={narrow ? "fill" : "side"}
     />
   );

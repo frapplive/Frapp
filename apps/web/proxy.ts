@@ -2,75 +2,35 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { extractInviteTokenFromQuery } from "@repo/validation";
 import { createRefreshRefusalLogger } from "@repo/observability";
-import { assignResolvedRedirect } from "./lib/auth/redirect";
+import { isOpenPage } from "./lib/auth/open-pages";
+import { assignResolvedRedirect, signInPath } from "./lib/auth/redirect";
 import { authLinkTarget, rootTarget } from "./lib/auth/root-redirect";
 import { RING_COOKIE, isHandedToBeta, memberUrl } from "./lib/release-ring.js";
 import { reportServerAuthFailure } from "./lib/sentry/auth-failures";
 
 export const AUTH_ROUTES = ["/sign-in"];
 /**
- * The pages a session is needed for: every page of the new Frapp's shell,
- * and its pages outside it that an account reaches (joining, the welcome,
- * Start a council, founding a chapter). Not sign-in, the public pages
- * (`/f/<slug>`, `/withdraw`, and `/bid` and `/recruitment/confirm`, where old
- * bid links land), `/council-review` and the school's `/school` (which ask for
- * a sign-in themselves) or `/desktop-sign-in`. The old app's addresses whose
- * job moved never reach the proxy: `next.config.js` redirects them first
- * (`frapp/flip-map.js`). `tests/proxy.spec.ts` holds every page of the shell
- * to this list.
+ * Whether an address needs a session: every one but sign-in and the pages
+ * that open signed out (`lib/auth/open-pages.ts`), so an address the app has
+ * no page for goes to sign-in too. A browser on the released build can be
+ * handed a link to a page only the beta build has, and got the shell's
+ * "Frapp didn't load" (#8155). The old app's addresses whose job moved never
+ * reach the proxy: `next.config.js` redirects them first
+ * (`frapp/flip-map.js`).
  */
-export const PROTECTED_ROUTE_PREFIXES = [
-  "/dashboard",
-  "/members",
-  "/events",
-  "/documents",
-  // Backwork's bulk upload, `/backwork/upload`.
-  "/backwork",
-  "/chat",
-  "/billing",
-  "/profile",
-  "/settings",
-  "/meetings",
-  "/messages",
-  "/rush",
-  "/photos",
-  "/whats-new",
-  "/suggestions",
-  "/chapters",
-  // A council's event, in a chapter's own Frapp (#8909).
-  "/council-events",
-  "/setup",
-  "/gallery",
-  "/join",
-  "/welcome",
-  "/start-council",
-  // Founding a chapter (Cutover 4.4, #6562).
-  "/found",
-];
-
-/** Gated alone: a council's Recruitment, with a public page under it. */
-export const PROTECTED_PAGES = ["/recruitment"];
-
 export function needsAuth(pathname: string) {
-  return (
-    PROTECTED_PAGES.includes(pathname) ||
-    PROTECTED_ROUTE_PREFIXES.some(
-      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-    )
-  );
+  return !isAuthRoute(pathname) && !isOpenPage(pathname);
 }
 
 function isAuthRoute(pathname: string) {
-  return AUTH_ROUTES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+  return AUTH_ROUTES.includes(pathname);
 }
 
 /**
  * Where an unsigned request for a gated path is sent.
  *
- * `NextURL.clone()` keeps the inbound query string. An invite link
- * `/join?token=…` would otherwise land on
+ * Built from the path alone, never by copying the request's address: an
+ * invite link `/join?token=…` would then land on
  * `/sign-in?token=…&redirectTo=/join?token=…`, putting the invite token in
  * two places. The sign-in page does not read `token`, but Vercel logs,
  * Referer headers, and any future auth-token parser would. The invite belongs
@@ -78,13 +38,10 @@ function isAuthRoute(pathname: string) {
  * hop (`frapp/onboarding/find/find-chapter.tsx`).
  */
 export function buildSignInRedirectUrl(requestUrl: URL): URL {
-  const destination = new URL(requestUrl.href);
-  const redirectTo = `${requestUrl.pathname}${requestUrl.search}`;
-  destination.pathname = "/sign-in";
-  destination.search = "";
-  destination.hash = "";
-  destination.searchParams.set("redirectTo", redirectTo);
-  return destination;
+  return new URL(
+    signInPath(`${requestUrl.pathname}${requestUrl.search}`),
+    requestUrl,
+  );
 }
 
 /**
@@ -212,8 +169,8 @@ export async function proxy(request: NextRequest) {
 
   // Environments without Supabase credentials, or with SUPABASE_AUTH_BYPASS
   // set (e.g. the signed-out Playwright run in CI), cannot make auth
-  // decisions. All routes proceed without redirects so pages render their
-  // actual content. Real deployments always have valid env vars and never
+  // decisions, so every request goes through and the browser decides
+  // (`signInFirst` in `lib/auth/rejected-session.ts`). Real deployments always have valid env vars and never
   // set the bypass flag.
   if (!env) {
     return responseHolder.current;
@@ -264,32 +221,24 @@ export async function proxy(request: NextRequest) {
 /**
  * Which requests run the proxy at all.
  *
+ * Every address but the app's own files (`_next`, `brand`, `emoji`, `pdfjs`,
+ * the icons), the routes that answer without a page (`auth`, `join-card`,
+ * `.well-known`) and the pages that open signed out. So a page added to the
+ * app is gated without a line here, and an address with no page is too.
+ *
  * On Vercel the proxy is its own function invocation, billed as Fluid Active
- * CPU on top of the page render it guards. The `(dashboard)` layout is dynamic
- * (it reads cookies), so every visible nav `<Link>` prefetches with a server
- * request, and about twenty of them fire on each dashboard page load. Running
- * the session check on those doubled the function count for nothing, so the
- * second entry below skips router prefetches (`next-router-prefetch`) for the
- * `(dashboard)` routes only. That is safe there, and only there, because:
+ * CPU on top of the page it guards. Every visible nav `<Link>` prefetches
+ * with a server request, and about twenty of them fire on each page load.
+ * Running the session check on those doubled the function count for nothing,
+ * so the last entry skips router prefetches (`next-router-prefetch`). That is
+ * safe for the shell's pages, and only for them, because the shell renders no
+ * member data on the server: data comes from the API with the member's own
+ * token, so an unsigned prefetch gets an empty shell and no more.
  *
- * - A prefetch of a dynamic route stops at its `loading.tsx` boundary, so the
- *   real navigation is always a separate, non-prefetch request, and the proxy
- *   runs on that one.
- * - The dashboard renders no member data on the server. Data comes from the
- *   API with the member's own token, so an unsigned prefetch gets an empty
- *   shell and no more.
+ * The entries above it keep the proxy on every request, prefetch or not:
  *
- * Since the flip (#6460) the `(dashboard)` routes are gone and the same
- * addresses are the new Frapp's shell pages, under the same rule they had
- * for every member on the new look since #8023 (served there by a rewrite
- * the proxy saw at the same address). Its layout reads no cookies, so the
- * first point above no longer holds for it as written; the second does, as
- * the shell reads everything from the API with the member's token.
- *
- * Everything else keeps the proxy on every request, prefetch or not:
- *
- * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/found` and
- *   `/dashboard` are static.
+ * - `/`, sign-in, `/join`, `/welcome`, `/start-council`, `/found`,
+ *   `/recruitment` and `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -297,7 +246,7 @@ export async function proxy(request: NextRequest) {
  * - Only Next's own header is excluded, not the browser's `Purpose: prefetch`.
  *   A browser prerender is activated as the navigation itself.
  *
- * A *full* prefetch of a dashboard route (`prefetch={true}` on a `<Link>`, or
+ * A *full* prefetch of a shell page (`prefetch={true}` on a `<Link>`, or
  * `router.prefetch` with the full kind) is reused by the navigation with no
  * second request. Next 16.5 sends that fetch without `next-router-prefetch`
  * (`segment-cache/cache.js`, "We omit the prefetch header from a legacy full
@@ -310,10 +259,10 @@ export async function proxy(request: NextRequest) {
  * a Next upgrade.
  *
  * Next reads this object statically at build time, so it must stay a literal:
- * a `.map()` over `PROTECTED_ROUTE_PREFIXES` would be silently ignored. That
- * is why the dashboard prefixes are written out again in the regex.
- * `tests/proxy.spec.ts` compiles this with Next's own matcher code and checks
- * it against both arrays above, so the two cannot drift apart unnoticed.
+ * a `.map()` over `OPEN_PAGES` would be silently ignored. That is why they are
+ * written out again in the regex. `tests/proxy.spec.ts` compiles this with
+ * Next's own matcher code and checks it against that list and the app's
+ * folders, so they cannot drift apart unnoticed.
  */
 export const config = {
   matcher: [
@@ -324,10 +273,10 @@ export const config = {
     "/start-council",
     "/found",
     "/recruitment",
-    "/dashboard/:path*",
+    "/dashboard",
     {
       source:
-        "/((?:members|events|documents|backwork|chat|billing|profile|settings|meetings|messages|rush|photos|whats-new|suggestions|chapters|council-events|setup|gallery)(?:/.*)?)",
+        "/((?!(?:_next|_vercel|\\.well-known|auth|brand|emoji|pdfjs)/|(?:favicon\\.ico|icon\\.png|apple-icon\\.png|robots\\.txt|join-card|bid|check-in|council-review|desktop-sign-in|event-code/[^/]+|f/[^/]+|recruitment/confirm|school|withdraw)/?$).+)",
       missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],

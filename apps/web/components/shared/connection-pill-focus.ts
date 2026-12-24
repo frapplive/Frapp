@@ -9,7 +9,7 @@
  *
  * Lives in its own module so `subscription-gate` does not import
  * `connection-pill.tsx` (which reads `useNetwork`) — a spec that mocks
- * `network-provider` would otherwise initialize that mock while the
- * factory's `networkMock` import was still unbound.
+ * `network-provider` would otherwise initialize that mock while an import
+ * its factory uses was still unbound.
  */
 export const CONNECTION_PILL_ATTR = "data-connection-pill";

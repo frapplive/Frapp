@@ -1,5 +1,6 @@
 import {
   CHAPTER_MEMBER_VIEW_FIELDS,
+  chatOnlyView,
   toChapterMemberView,
 } from './chapter-member-view';
 import type { Chapter } from '#domain/entities/chapter.entity';
@@ -152,6 +153,31 @@ describe('toChapterMemberView', () => {
         chat_only_since: '2026-11-13',
       });
     });
+
+    it('says when a chapter on its summer off is back', () => {
+      const june = new Date('2028-06-20T12:00:00.000Z');
+      const off = {
+        ...fullChapterRow(),
+        subscription_status: 'active' as const,
+        summer_off_from: '2028-06-01T10:00:00.000Z',
+        subscription_ends_at: null,
+      };
+      expect(chatOnlyView(off, june)).toEqual({
+        chat_only: true,
+        chat_only_since: '2028-05-31',
+        chat_only_until: '2028-08-01',
+      });
+      // Canceled meanwhile, it isn't.
+      expect(
+        chatOnlyView(
+          { ...off, subscription_ends_at: '2028-08-01T10:00:00.000Z' },
+          june,
+        ).chat_only_until,
+      ).toBeNull();
+      expect(
+        chatOnlyView(off, new Date('2028-08-01T10:00:00.000Z')).chat_only,
+      ).toBe(false);
+    });
   });
 
   describe('AC #4 — a new column is not exposed by default', () => {
@@ -174,7 +200,12 @@ describe('toChapterMemberView', () => {
       const view = toChapterMemberView(fullChapterRow());
 
       expect(Object.keys(view).sort()).toEqual(
-        [...CHAPTER_MEMBER_VIEW_FIELDS, 'chat_only', 'chat_only_since'].sort(),
+        [
+          ...CHAPTER_MEMBER_VIEW_FIELDS,
+          'chat_only',
+          'chat_only_since',
+          'chat_only_until',
+        ].sort(),
       );
     });
   });

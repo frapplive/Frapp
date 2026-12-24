@@ -47,6 +47,10 @@ export const BILLING_INTERVALS = ["month", "year"] as const;
 
 export type BillingInterval = (typeof BILLING_INTERVALS)[number];
 
+/** "$39", and "$19.50" where there are cents. */
+export const dollars = (cents: number): string =>
+  `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
+
 /**
  * What Frapp Pro costs (Paul, 2026-12-23): $39 a month, or $390 for all
  * twelve months. Stripe charges by the Price that holds each lookup key, so
@@ -61,6 +65,35 @@ export const FRAPP_PRO_PRICES = {
   { cents: number; lookupKey: string }
 >;
 
+/** What a month costs at half price, once, for a chapter that was canceling. */
+export const HALF_OFF_MONTH_CENTS = FRAPP_PRO_PRICES.month.cents / 2;
+
+/** The one thing the cancel screen offers instead, when it offers one. */
+export const PLAN_OFFERS = ["half_off", "summer_off"] as const;
+
+export type PlanOffer = (typeof PLAN_OFFERS)[number];
+
+/** Why an officer cancels. Picking one is optional. */
+export const PLAN_CANCEL_REASONS = [
+  "too_expensive",
+  "not_using",
+  "missing_something",
+  "switching",
+] as const;
+
+export type PlanCancelReason = (typeof PLAN_CANCEL_REASONS)[number];
+
+/** What they type about what is missing, at most. */
+export const PLAN_CANCEL_COMMENT_MAX_LENGTH = 500;
+
+/**
+ * Where a chapter stands with a summer off: it can take one now, it took one
+ * that hasn't begun, or it is on it.
+ */
+export const SUMMER_OFF_STATES = ["open", "taken", "on"] as const;
+
+export type SummerOffState = (typeof SUMMER_OFF_STATES)[number];
+
 /**
  * Plan and billing on the web, where Stripe's returns and Frapp's billing
  * emails land.
@@ -74,6 +107,8 @@ export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
 export const BILLING_PORTAL_FLOWS = [
   "update_card",
   "go_yearly",
+  // Only stable's web app sends this (v0.58.0). It goes once stable cancels
+  // in Frapp (#8980).
   "cancel",
 ] as const;
 

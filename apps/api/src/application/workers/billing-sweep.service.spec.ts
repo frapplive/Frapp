@@ -1,5 +1,6 @@
 import type { BillingReminderService } from '../services/billing-reminder.service';
 import type { BillingService } from '../services/billing.service';
+import type { PlanChangeService } from '../services/plan-change.service';
 import { BillingSweepService } from './billing-sweep.service';
 
 describe('BillingSweepService', () => {
@@ -18,6 +19,7 @@ describe('BillingSweepService', () => {
         checkSubscriptions: check,
       } as unknown as BillingService,
       { sendDue: remind } as unknown as BillingReminderService,
+      { emailUnsent: jest.fn() } as unknown as PlanChangeService,
     );
   });
 

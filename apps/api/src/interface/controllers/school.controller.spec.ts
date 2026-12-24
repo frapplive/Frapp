@@ -23,7 +23,6 @@ import type { IAffiliationRepository } from '#domain/repositories/affiliation.re
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

@@ -26,6 +26,7 @@ import {
   authRejected,
   tokenExpired,
 } from './auth-rejected.exception';
+import { READ_METHODS } from '../http/read-methods';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 
@@ -118,17 +119,6 @@ export { IPV6_BUCKET_PREFIX };
  */
 export const THROTTLED_MESSAGE =
   'Too many requests in a short time. Wait a minute, then try again.';
-
-/**
- * Methods counted against the `read` bucket; everything else is a `write`.
- * Exported so tests derive the expected bucket from the same set the guard
- * uses, rather than from a copy that could drift away from it.
- */
-export const READ_THROTTLE_METHODS: ReadonlySet<string> = new Set([
-  'GET',
-  'HEAD',
-  'OPTIONS',
-]);
 
 @Injectable()
 export class CustomThrottlerGuard extends ThrottlerGuard {
@@ -229,7 +219,7 @@ export class CustomThrottlerGuard extends ThrottlerGuard {
     const { context, throttler } = requestProps;
     const request = context.switchToHttp().getRequest<{ method?: string }>();
     const method = request.method?.toUpperCase() ?? '';
-    const isReadMethod = READ_THROTTLE_METHODS.has(method);
+    const isReadMethod = READ_METHODS.has(method);
 
     if (throttler.name === 'write' && isReadMethod) {
       return true;

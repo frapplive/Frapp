@@ -59,6 +59,12 @@ describe("proxy(): / is answered in the proxy (#7463)", () => {
     );
   });
 
+  test("lets a member on to an address with no page, for the shell's not-found (#8155)", async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: "u" } } } });
+    const response = await visit("https://app.frapp.live/no-such-page");
+    expect(response.headers.get("location")).toBeNull();
+  });
+
   test("sends a visitor without a session to the sign-in form", async () => {
     const response = await visit("https://app.frapp.live/");
     expect(response.status).toBe(307);

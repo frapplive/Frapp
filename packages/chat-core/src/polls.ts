@@ -1,4 +1,3 @@
-import { parseInstant } from "@repo/formatting";
 import { moduleRefusalFromServerMessage } from "@repo/validation";
 import { canCloseCard, isCardClosed } from "./card-closing";
 import type { ChatMessage } from "./types";
@@ -183,17 +182,6 @@ export function readPollPayload(message: ChatMessage): PollPayload | null {
         }
       : {}),
   };
-}
-
-/**
- * The card's eyebrow on both clients: "Poll", "Poll · Closed", or, for an
- * open poll with no deadline (#3896), "Poll · No end date", so a member can
- * tell it won't close by itself. A timed, open poll reads plain "Poll", as it
- * always has.
- */
-export function pollCardEyebrow(payload: PollPayload, now: number): string {
-  if (isCardClosed(payload, now)) return "Poll · Closed";
-  return parseInstant(payload.closes_at) ? "Poll" : "Poll · No end date";
 }
 
 /**
@@ -427,21 +415,4 @@ export function pollChoiceHint(
 ): string | null {
   if (!isMultiChoicePoll(payload)) return null;
   return isClosed ? "More than one choice was allowed" : "Select one or more";
-}
-
-/** The card's footer line under its options, the same on both clients. */
-export function pollCardFooter(
-  payload: PollPayload,
-  tally: PollTally,
-  canVote: boolean,
-): string {
-  if (tally.voters === 0) {
-    return `No votes yet${canVote ? " · be the first to vote" : ""}.`;
-  }
-  const mine = tally.myVotes.length > 0;
-  if (isMultiChoicePoll(payload)) {
-    const people = tally.voters === 1 ? "1 person" : `${tally.voters} people`;
-    return `${people} voted${mine ? " · your choices are highlighted" : ""}`;
-  }
-  return `${tally.total} vote${tally.total === 1 ? "" : "s"}${mine ? " · your vote is highlighted" : ""}`;
 }

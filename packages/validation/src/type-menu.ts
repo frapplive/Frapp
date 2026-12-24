@@ -1,4 +1,4 @@
-import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
+import { raised, type PointWords } from "./point-words";
 
 /**
  * The words and rules of the one Type menu (web) and Type sheet (phone) that
@@ -34,18 +34,10 @@ export function eventTypeDeleteConsequence(words: PointWords): string {
   return `Its events keep their ${words.points} and lose the type.`;
 }
 
-/** {@link eventTypeDeleteConsequence} in the default words, for legacy screens. */
-export const EVENT_TYPE_DELETE_CONSEQUENCE =
-  eventTypeDeleteConsequence(DEFAULT_POINT_WORDS);
-
 /** The edit view's refusal for points that aren't a whole number. */
 export function eventTypePointsInvalid(words: PointWords): string {
   return `${raised(words.points)} must be a whole number of 0 or more.`;
 }
-
-/** {@link eventTypePointsInvalid} in the default words, for legacy screens. */
-export const EVENT_TYPE_POINTS_INVALID =
-  eventTypePointsInvalid(DEFAULT_POINT_WORDS);
 
 /**
  * An event type's points from its edit view's field: blank is 0, otherwise a

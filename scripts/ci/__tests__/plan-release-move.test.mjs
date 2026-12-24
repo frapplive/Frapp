@@ -2,12 +2,12 @@
 // real git history so the ancestry questions are git's own answers.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { releaseBefore, releases, stableReleases } from "../lib/release-rings.mjs";
-import { planMove, summary } from "../plan-release-move.mjs";
+import { releases, releasesBefore, stableReleases } from "../lib/release-rings.mjs";
+import { planMove, run, summary, whyStop } from "../plan-release-move.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "release-move-"));
 const git = (args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -16,11 +16,6 @@ const sha = {};
 before(() => {
   git(["init", "-q"]);
   for (const version of ["v0.8.0", "v0.9.0", "v0.10.0", "v0.11.0"]) {
-    if (version === "v0.11.0") {
-      mkdirSync(join(dir, ".github", "workflows"), { recursive: true });
-      writeFileSync(join(dir, ".github", "workflows", "promote.yml"), "");
-      git(["add", "."]);
-    }
     git(["commit", "-q", "--allow-empty", "-m", `Ship ${version}`]);
     git(["tag", "-a", version, "-m", version]);
     sha[version] = git(["rev-parse", "HEAD"]).trim();
@@ -31,7 +26,23 @@ before(() => {
 after(() => rmSync(dir, { recursive: true, force: true }));
 
 const running = (now) => async (what) => sha[now[what]] ?? null;
-const plan = (move, now, to) => planMove({ move, to, git, served: running(now) });
+/**
+ * The routes each release's API has, and `main`'s. As #8962 did it: a route comes after what stable
+ * runs and goes before any release with it was promoted. v0.11.0 is live until `main` deploys.
+ */
+const ROUTES = {
+  "v0.8.0": ["/events"],
+  "v0.9.0": ["/events"],
+  "v0.10.0": ["/events", "/councils"],
+  "v0.11.0": ["/events", "/councils", "/alumni-email"],
+  unshipped: ["/events", "/councils"],
+};
+const comparing = (main) => ({ from, to }) => {
+  const routes = (at) => (at === "origin/main" ? main : ROUTES[Object.keys(sha).find((version) => sha[version] === at)]);
+  return routes(from).filter((route) => !routes(to).includes(route)).map((route) => `GET ${route} removed`);
+};
+/** `main` drops nothing unless it is given its routes. */
+const plan = (move, now, to, main = ROUTES["v0.11.0"]) => planMove({ move, to, git, served: running(now), compare: comparing(main) });
 const USUAL = { api: "v0.11.0", beta: "v0.11.0", stable: "v0.9.0" };
 
 let clock = Date.UTC(2027, 0, 1) / 1000;
@@ -54,7 +65,7 @@ const only = async (...args) => {
 
 describe("Promote", () => {
   it("gives stable what beta runs, or an earlier release beta has had", async () => {
-    assert.deepEqual(await plan("promote", USUAL), { tag: "v0.11.0", sha: sha["v0.11.0"], from: sha["v0.9.0"], newest: true, rings: ["stable"], taken: [], unproven: false });
+    assert.deepEqual(await plan("promote", USUAL), { move: "promote", tag: "v0.11.0", sha: sha["v0.11.0"], from: sha["v0.9.0"], newest: true, rings: ["stable"], taken: [], unproven: false, breaks: [], instead: undefined, unchecked: "" });
     const earlier = await plan("promote", USUAL, "v0.10.0");
     // Beta's desktop app is newer than this release.
     assert.deepEqual([earlier.sha, earlier.newest], [sha["v0.10.0"], false]);
@@ -125,7 +136,7 @@ describe("Roll back", () => {
     const down = { beta: "v0.11.0", stable: "v0.9.0" };
     await assert.rejects(plan("api", down), /The API doesn't answer.*The newest are v0\.11\.0/);
     assert.deepEqual(await only("api", down, "v0.10.0"), { tag: "v0.10.0", rings: ["beta"], taken: ["v0.11.0"], unproven: true });
-    assert.match(summary({ move: "api", git, ...(await plan("api", down, "v0.10.0")) }), /The API doesn't answer, so what it runs now is unknown/);
+    assert.match(summary({ git, ...(await plan("api", down, "v0.10.0")) }), /The API doesn't answer, so what it runs now is unknown/);
   });
 
   it("says when the API's build is not proven to start: further back than one, or forward again", async () => {
@@ -133,12 +144,145 @@ describe("Roll back", () => {
     assert.equal((await plan("api", USUAL, "v0.9.0")).unproven, true);
     const forward = await plan("api", { ...USUAL, api: "v0.9.0", beta: "v0.9.0" }, "v0.10.0");
     assert.deepEqual([forward.tag, forward.taken, forward.unproven], ["v0.10.0", [], true]);
-    assert.match(summary({ move: "api", git, ...forward }), /What comes back:\n\n- Ship v0\.10\.0\n\n\*\*Not proven to start/);
+    assert.match(summary({ git, ...forward }), /What comes back:\n\n- Ship v0\.10\.0\n\n\*\*Not proven to start/);
+  });
+});
+
+// #8990: v0.58.0 was promoted just after `main` had removed three routes it calls.
+describe("a release whose apps call what the API has dropped", () => {
+  const DROPPED = ROUTES.unshipped;
+  const stops = async (...args) => whyStop(await plan(...args));
+
+  it("is not promoted, before the deploy that drops it too, and an earlier one without the call is named", async () => {
+    const stopped = await plan("promote", USUAL, "", DROPPED);
+    assert.deepEqual([stopped.breaks, stopped.instead.tag], [["`GET /alumni-email removed`, from the next deploy"], "v0.10.0"]);
+    assert.equal(whyStop(stopped), 'v0.11.0 would break on stable, so nothing was promoted. Run Promote again with v0.10.0 in "to", or wait for the next release to reach beta and promote that.');
+    assert.match(summary({ git, ...stopped }), /### Promote v0\.11\.0 to everyone\n\n\*\*Stopped\.\*\* v0\.11\.0 would break on stable[\s\S]*\n- `GET \/alumni-email removed`, from the next deploy\n/);
+    assert.equal(await stops("promote", USUAL, "v0.10.0", DROPPED), "");
+  });
+
+  it("is not promoted once the API without it is live, and a newer one is named", async () => {
+    git(["tag", "-a", "v0.12.0", "-m", "v0.12.0", sha.unshipped]);
+    try {
+      const now = { ...USUAL, api: "unshipped", beta: "unshipped" };
+      const stopped = await plan("promote", now, "v0.11.0", DROPPED);
+      // Gone now and on `main`, so said once.
+      assert.deepEqual([stopped.breaks, stopped.instead.tag], [["`GET /alumni-email removed`"], "v0.12.0"]);
+      assert.equal(await stops("promote", now, "", DROPPED), "");
+    } finally {
+      git(["tag", "-d", "v0.12.0"]);
+    }
+  });
+
+  it("is only swapped for one that Promote takes: not rolled back, not older than stable's, not stable's own", async () => {
+    await tagged(["taken-back/v0.10.0"], async () => {
+      const stopped = await plan("promote", USUAL, "", DROPPED);
+      assert.equal(stopped.instead, undefined);
+      assert.match(whyStop(stopped), /No recent release beta has run is free of this, so wait for the next one/);
+    });
+  });
+
+  // Its web app moved and its phones didn't.
+  it("can still be promoted again where stable already runs it", async () => {
+    const again = await plan("promote", { ...USUAL, stable: "v0.11.0" }, "v0.11.0", DROPPED);
+    assert.equal(whyStop(again), "");
+    assert.match(summary({ git, ...again }), /\*\*v0\.11\.0's apps\*\* can call these, which the API has dropped or changed:/);
+  });
+
+  it("is still gone back to, and the plan says what it calls and which release doesn't, or that none is", async () => {
+    const now = { ...USUAL, stable: "v0.11.0" };
+    await tagged(["stable/v0.8.0", "stable/v0.10.0", "stable/v0.11.0"], async () => {
+      const back = await plan("stable", now, "", ["/events", "/alumni-email"]);
+      assert.deepEqual([back.tag, back.breaks, back.instead.tag, whyStop(back)], ["v0.10.0", ["`GET /councils removed`, from the next deploy"], "v0.8.0", ""]);
+      assert.match(summary({ git, ...back }), /v0\.10\.0's apps\*\* can call these[\s\S]*\nv0\.8\.0 has none of these\. To go back to that instead, run this again with it in "to"\.\n/);
+      assert.match(summary({ git, ...(await plan("stable", now, "", [])) }), /\nNo recent release is free of these\.\n/);
+    });
+  });
+
+  it("is compared with `main` only where the next deploy leaves the apps behind", async () => {
+    // Beta gets new apps with that deploy.
+    assert.deepEqual((await plan("beta", USUAL, "", [])).breaks, []);
+    assert.deepEqual((await plan("api", USUAL, "", [])).breaks, []);
+    // Stable's apps go back with the API here, to a release that has all they call until the next deploy.
+    const both = await plan("api", USUAL, "v0.8.0", []);
+    assert.deepEqual([both.rings, both.breaks], [["beta", "stable"], ["`GET /events removed`, from the next deploy"]]);
+    assert.match(summary({ git, ...both }), /No other release was looked at, because an API further back isn't proven to start\./);
+  });
+
+  describe("when part of it can't be compared", () => {
+    /** `compare`, except that it throws for whatever `fails` picks. */
+    const failing = (move, fails, main = ROUTES["v0.11.0"], now = USUAL) =>
+      planMove({ move, git, served: running(now), compare: (pair) => {
+        if (fails(pair)) throw new Error("no oasdiff.");
+        return comparing(main)(pair);
+      } });
+
+    it("stops a Promote and never a rollback", async () => {
+      assert.equal(whyStop(await failing("promote", ({ to }) => to === "origin/main")), "v0.11.0 couldn't be compared with the API, so nothing was promoted. Run Promote again. no oasdiff.");
+      const back = await failing("beta", () => true);
+      assert.deepEqual([back.tag, back.unchecked, whyStop(back)], ["v0.10.0", "no oasdiff.", ""]);
+      assert.match(summary({ git, ...back }), /\*\*Not fully compared with the API\.\*\* no oasdiff\./);
+    });
+
+    // The live API may be one that was rolled back, and lack what `main` still has.
+    it("stops a Promote while the API doesn't answer, whether or not `main` has all it calls", async () => {
+      const down = { beta: "v0.11.0", stable: "v0.9.0" };
+      assert.match(await stops("promote", down), /couldn't be compared with the API, .* Run Promote again\. The API doesn't answer\./);
+      const broken = await plan("promote", down, "", DROPPED);
+      assert.match(whyStop(broken), /would break on stable/);
+      // The live one may have dropped it already, so the plan doesn't say when.
+      assert.deepEqual(broken.breaks, ["`GET /alumni-email removed`"]);
+    });
+
+    it("keeps the breaks it found when another release can't be compared, and doesn't name that one", async () => {
+      const stopped = await failing("promote", ({ from }) => from === sha["v0.10.0"], DROPPED);
+      assert.deepEqual([stopped.breaks.length, stopped.instead, stopped.unchecked], [1, undefined, ""]);
+    });
+  });
+
+  // A rollback waits for the search, and every deploy adds a release.
+  it("looks at ten others and no more", async () => {
+    const names = Array.from({ length: 12 }, (_, i) => `v0.7.${i}`);
+    for (const name of names) git(["tag", "-a", name, "-m", name, sha["v0.8.0"]]);
+    try {
+      const compared = [];
+      await planMove({ move: "beta", git, served: running(USUAL), compare: ({ from }) => {
+        compared.push(from);
+        return ["GET /events removed"];
+      } });
+      // The one it goes back to, then ten more.
+      assert.equal(compared.length, 11);
+    } finally {
+      for (const name of names) git(["tag", "-d", name]);
+    }
+  });
+});
+
+describe("the run", () => {
+  const files = { summaryFile: join(dir, "summary.md"), outputFile: join(dir, "outputs") };
+  const go = async (move, main, deploys = async () => []) => {
+    for (const file of Object.values(files)) rmSync(file, { force: true });
+    await run({ move, to: "", git, served: running(USUAL), compare: comparing(main), deploys, ...files, log: () => {} });
+  };
+
+  it("fails a Promote that would break stable, with the summary written and nothing for the next jobs", async () => {
+    await assert.rejects(go("promote", ROUTES.unshipped), /^Error: v0\.11\.0 would break on stable, so nothing was promoted\./);
+    assert.match(readFileSync(files.summaryFile, "utf8"), /\*\*Stopped\.\*\*/);
+    assert.equal(existsSync(files.outputFile), false);
+  });
+
+  it("hands the next jobs what moves, and names a deploy that would undo a rollback", async () => {
+    await go("promote", ROUTES["v0.11.0"]);
+    assert.equal(readFileSync(files.outputFile, "utf8"), `sha=${sha["v0.11.0"]}\ntag=v0.11.0\nnewest=true\nrings=["stable"]\ntaken=[]\n`);
+    await go("beta", ROUTES["v0.11.0"], async () => ["https://run"]);
+    assert.match(readFileSync(files.summaryFile, "utf8"), /Cancel this deploy before you approve,\*\* .*: https:\/\/run/);
+    await go("beta", ROUTES["v0.11.0"], async () => { throw new Error("no GitHub"); });
+    assert.match(readFileSync(files.outputFile, "utf8"), /^tag=v0\.10\.0$/m);
   });
 });
 
 it("a commit git can't read is an error, never a no", async () => {
-  await assert.rejects(planMove({ move: "beta", git, served: async () => "0".repeat(40) }), (error) => error.status === 128);
+  await assert.rejects(planMove({ move: "beta", git, served: async () => "0".repeat(40), compare: () => [] }), (error) => error.status === 128);
 });
 
 it("lists the kinds of tag apart", async () => {
@@ -158,19 +302,18 @@ describe("what an API change must not break on stable", () => {
   it("follows a rollback: by date and not by version, and past what was taken back", async () => {
     await tagged(["stable/v0.8.0", "stable/v0.9.0", "stable/v0.11.0", "taken-back/v0.11.0", "stable/v0.9.0"], () => {
       assert.deepEqual(tags(), ["stable/v0.9.0", "stable/v0.8.0"]);
-      assert.equal(releaseBefore({ git, sha: sha.unshipped, history: releases({ git }) }).tag, "v0.10.0");
+      assert.equal(releasesBefore({ git, sha: sha.unshipped, history: releases({ git }) }).next().value.tag, "v0.10.0");
     });
   });
 
-  it("is the last release from before Promote existed, until the first Promote", () => {
-    // v0.11.0 is the first release that has the workflow.
-    assert.deepEqual(tags(), ["v0.10.0"]);
+  it("is nothing in a checkout without the tags, which the check refuses", () => {
+    assert.deepEqual(tags(), []);
   });
 });
 
 it("the summary lists what is given or taken back", async () => {
-  const promote = summary({ move: "promote", git, ...(await plan("promote", USUAL)) });
+  const promote = summary({ git, ...(await plan("promote", USUAL)) });
   assert.match(promote, /What stable gets:\n\n- Ship v0\.11\.0\n- Ship v0\.10\.0\n\n\[New errors on beta/);
-  const api = summary({ move: "api", git, ...(await plan("api", USUAL)) });
+  const api = summary({ git, ...(await plan("api", USUAL)) });
   assert.match(api, /### Put the API on v0\.10\.0[\s\S]*What is taken back:\n\n- Ship v0\.11\.0\n\nThe beta apps move with it/);
 });

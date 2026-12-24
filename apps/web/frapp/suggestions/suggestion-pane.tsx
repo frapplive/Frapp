@@ -303,7 +303,7 @@ function Comment({
           className={cn(
             "fr:shrink-0",
             !menuOpen &&
-              "fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
+              "fr:opacity-hidden fr:group-hover:opacity-shown fr:focus-visible-within:opacity-shown fr:pointer-coarse:opacity-shown",
           )}
         >
           <MoreMenu

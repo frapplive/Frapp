@@ -43,9 +43,10 @@ export interface BillingContact {
 
 /**
  * Tells a chapter's officers what is coming on its plan (#8877): one push and
- * one email each. The president and the treasurer hear first, and the rest of
- * the exec board once a week is left. When each is due is
- * `billing-reminders.ts`; `billing_reminders` keeps any from going out twice.
+ * one email each, or the email alone. The president and the treasurer hear
+ * first, and the rest of the exec board once a week is left. When each is due
+ * is `billing-reminders.ts`; `billing_reminders` keeps any from going out
+ * twice.
  */
 @Injectable()
 export class BillingReminderService {
@@ -203,6 +204,7 @@ export class BillingReminderService {
     officers: string[],
   ): Promise<void> {
     const { title, line } = billingReminderWords(reminder, chapter.name);
+    if (!line) return;
     try {
       await this.notifications.notifyMembers(chapter.id, officers, {
         title,

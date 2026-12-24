@@ -2,6 +2,7 @@ import { Logger, Module, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { AnalyticsService } from '../../application/services/analytics.service';
+import { RecordingRulesService } from '../../application/workers/recording-rules.service';
 import { AnalyticsController } from '../../interface/controllers/analytics.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { FeatureEventInterceptor } from '../../interface/interceptors/feature-event.interceptor';
@@ -21,9 +22,11 @@ import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.inte
 import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
+import { SupabaseRecordingRulesRepository } from '../../infrastructure/supabase/repositories/supabase-recording-rules.repository';
+import { RECORDING_RULES_REPOSITORY } from '#domain/repositories/recording-rules.repository.interface';
 
 /**
- * The `environment` every PostHog event and log carries. Staging and
+ * The `environment` every PostHog event carries. Staging and
  * production share one project (Paul, 2026-12-02), so this is how they are
  * told apart; a laptop or CI run is `development`.
  */
@@ -112,6 +115,11 @@ export function selectAnalyticsProvider(
   providers: [
     AuthSyncInterceptor,
     AnalyticsService,
+    RecordingRulesService,
+    {
+      provide: RECORDING_RULES_REPOSITORY,
+      useClass: SupabaseRecordingRulesRepository,
+    },
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
     // The per-chapter opt-out read; provided directly for the same reason.
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
@@ -125,7 +133,7 @@ export function selectAnalyticsProvider(
     // APP_INTERCEPTOR to every route whichever module provides it.
     { provide: APP_INTERCEPTOR, useClass: FeatureEventInterceptor },
   ],
-  exports: [AnalyticsService],
+  exports: [AnalyticsService, RecordingRulesService],
 })
 export class AnalyticsModule implements OnModuleDestroy {
   async onModuleDestroy(): Promise<void> {

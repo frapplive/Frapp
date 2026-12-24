@@ -15,7 +15,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * `storage.calls` when the response finishes. The same store gives #7512's
  * speed recorder its time split: the wall time with any call in flight,
  * before and after the checks end (`markChecksDone`), and the held lookups.
- * Code outside a request (workers, crons) has no store and counts nothing.
+ * A job opens one too (`runJob`). Code outside both has no store and counts
+ * nothing.
  */
 export interface RequestTrips {
   /** PostgREST calls. */
@@ -61,6 +62,33 @@ export interface RequestTrips {
    */
   heldHits: number;
   heldMisses: number;
+  /** What this request's or job's own row will say (`rows.ts`). */
+  row: RowInProgress;
+}
+
+export type Facts = Record<string, string | number | boolean>;
+
+/** Who a row is about, as raw ids; only their codes are ever written. */
+export interface RowWho {
+  userId?: string;
+  chapterId?: string;
+  /** Whether the request uses a quiet feature (`quiet-features.ts`); unset outside one. */
+  quiet?: boolean;
+}
+
+interface RowInProgress {
+  /** `record()`'s facts, by name. */
+  facts: Record<string, Facts>;
+  /** The refusal's code, or where something went wrong although it answered. */
+  code?: string;
+  /** Whether what `code` names cost the job the work it ran for. */
+  lost?: boolean;
+  sentryId?: string;
+  /** Why its body was refused, before any route was looked for. */
+  unread?: string;
+  /** Who the request is about, as far as its guards have got, or the job. */
+  about?: () => RowWho;
+  written: boolean;
 }
 
 export type TripKind = 'db' | 'auth' | 'storage' | 'other';
@@ -81,6 +109,7 @@ function emptyTrips(): RequestTrips {
     busySince: 0,
     heldHits: 0,
     heldMisses: 0,
+    row: { facts: {}, written: false },
   };
 }
 
@@ -232,6 +261,25 @@ export function noteHeldLookup(hit: boolean): void {
   if (!trips) return;
   if (hit) trips.heldHits += 1;
   else trips.heldMisses += 1;
+}
+
+/** Notes on the open row why it ended as it did. */
+export function noteOnRow(
+  note: Pick<RowInProgress, 'code' | 'lost' | 'sentryId' | 'unread'>,
+): void {
+  const row = storage.getStore()?.row;
+  if (row) Object.assign(row, note);
+}
+
+/**
+ * Notes on the open row where a catch kept a failure: the first that lost
+ * work, else the first there was.
+ */
+export function noteCaughtOnRow(site: string, lost: boolean): void {
+  const row = storage.getStore()?.row;
+  if (row && (!row.code || (lost && !row.lost))) {
+    noteOnRow({ code: site, lost });
+  }
 }
 
 /** The span attributes a request's count becomes. */

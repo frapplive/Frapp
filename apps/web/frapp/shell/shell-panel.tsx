@@ -3,7 +3,6 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -102,28 +101,8 @@ export function ShellPanelProvider({ children }: { children: ReactNode }) {
     showing.current = view;
   }, [view]);
 
-  // What opened the panel takes the focus back when the panel closes with it,
-  // as a dialog's does. A close that leaves the focus somewhere (a pane the
-  // member opened in its place, a form it went to) leaves it there.
-  const opener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (view !== null) return;
-    const from = opener.current;
-    opener.current = null;
-    const lost =
-      !document.activeElement || document.activeElement === document.body;
-    if (lost && from?.isConnected) from.focus({ preventScroll: true });
-  }, [view]);
-
   const panel = useMemo<ShellPanel>(() => {
     const show = (next: ShellPanelView | null) => {
-      if (next && showing.current === null) {
-        const pressed = document.activeElement;
-        opener.current =
-          pressed instanceof HTMLElement && pressed !== document.body
-            ? pressed
-            : null;
-      }
       setHeld((was) => (was.view === next ? was : { ...was, view: next }));
     };
     return {

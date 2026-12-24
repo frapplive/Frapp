@@ -63,6 +63,8 @@ const state = vi.hoisted(() => ({
   /** Draws the conversation again, as `useChatChannel`'s state would. */
   rerender: (() => undefined) as () => void,
   refetchChannels: vi.fn() as () => unknown,
+  /** The list's last read failed; the rows it held stay. */
+  channelsFailed: false,
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
@@ -163,8 +165,9 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/use-forward-destinations`, #7062).
   useChannels: () => ({
     data: state.channels,
-    isError: false,
+    isError: state.channelsFailed,
     isFetching: false,
+    fetchStatus: "idle",
     refetch: state.refetchChannels,
   }),
   // Imported authors' own pictures (#1231): none here.
@@ -204,6 +207,23 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
 vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
 vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
 vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
+// What the screen hands the plus's GIF; the plus itself is real.
+const gifWire = vi.hoisted(() => ({
+  takeReply: null as
+    null | (() => { replyToId: string; giveBack: () => void } | null),
+  stage: null as null | ((gif: never) => boolean),
+}));
+vi.mock("./composer-attach", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./composer-attach")>();
+  return {
+    ...real,
+    useComposerAttach: (...args: Parameters<typeof real.useComposerAttach>) => {
+      gifWire.takeReply = args[3] ?? null;
+      gifWire.stage = (args[5] ?? null) as typeof gifWire.stage;
+      return real.useComposerAttach(...args);
+    },
+  };
+});
 /** On, the names and the roster catch-up are the real hooks (#8288). */
 const liveRoster = vi.hoisted(() => ({ on: false }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
@@ -438,6 +458,7 @@ vi.mock("@repo/hooks", async () => {
     // Today's rows the sheet gained (#7590): the GIF star's reads and the
     // moderation forms' hooks, which a closed form still calls.
     useGifFavorites: () => ({ isStarred: () => false }),
+    useAutoplayGifs: () => true,
     useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),
     useMemberByUserId: () => ({ data: undefined }),
     useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -463,8 +484,9 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
-      isError: false,
+      isError: state.channelsFailed,
       isFetching: false,
+      fetchStatus: "idle",
       refetch: state.refetchChannels,
     }),
     FrappClientProvider,
@@ -775,6 +797,7 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
+import * as Sentry from "@sentry/react-native";
 import { Platform, StyleSheet } from "react-native";
 import * as expoRouter from "expo-router";
 import {
@@ -818,6 +841,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
+import { startTapTiming } from "@/lib/notifications/tap-timing";
 import {
   channelPath,
   channelPinnedPath,
@@ -924,7 +948,8 @@ describe("a channel on the phone", () => {
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
-    state.refetchChannels = vi.fn();
+    state.refetchChannels = vi.fn(async () => undefined);
+    state.channelsFailed = false;
     state.held = 0;
     state.blockList = {
       status: "ready",
@@ -968,6 +993,7 @@ describe("a channel on the phone", () => {
       typingUsers: [],
       reload: vi.fn(),
       isReloading: false,
+      isReadingNewest: false,
       hasOlder: false,
       isLoadingOlder: false,
       olderError: false,
@@ -2574,6 +2600,11 @@ describe("a channel on the phone", () => {
     };
     const field = () =>
       tree!.root.find((node) => (node.type as unknown) === "TextInput");
+    /** The rows of the open sheet. */
+    const held = () =>
+      pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
     beforeEach(() => {
       state.channels = [
         { id: "ch1", name: "general", type: "TEXT", can_post: true },
@@ -2614,6 +2645,16 @@ describe("a channel on the phone", () => {
       await press(MESSAGE_MENU_WORDS.reply);
       await press(COMPOSER_WORDS.send);
       expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
+      // Send again carries it.
+      await press(COMPOSER_WORDS.send);
+      const root = (state.chat.messages as ChatMessage[])[0]!.id;
+      expect(
+        vi
+          .mocked(state.chat.send as (...args: unknown[]) => unknown)
+          .mock.calls.map(
+            (call) => (call[1] as { replyToId: string }).replyToId,
+          ),
+      ).toEqual([root, root]);
     });
 
     it("gives up a waiting forward when a reply is started", async () => {
@@ -2695,13 +2736,108 @@ describe("a channel on the phone", () => {
       await press("#general");
       await press(COMPOSER_WORDS.send);
       await holdOn("I can take four");
-      const offered = pressables()
-        .filter((node) => node.props.accessibilityRole === "menuitem")
-        .map((node) => node.props.accessibilityLabel as string);
+      const offered = held();
       expect(offered).not.toContain(MESSAGE_MENU_WORDS.reply);
       expect(offered).not.toContain(MESSAGE_MENU_WORDS.forward);
       expect(offered).toContain(MESSAGE_MENU_WORDS.copyText);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.mention);
+      await press(MESSAGE_MENU_WORDS.copyText);
+      await holdOn("Count me in");
+      expect(held()).toContain(MESSAGE_MENU_WORDS.copyText);
+      expect(held()).not.toContain(MESSAGE_MENU_WORDS.edit);
       await act(async () => land());
+    });
+
+    it("offers no Reply while an edit is saving, and no Mention while one is open", async () => {
+      let land = () => undefined as void;
+      state.chat = {
+        ...state.chat,
+        edit: vi.fn(() => new Promise<void>((resolve) => (land = resolve))),
+      };
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      await holdOn("I can take four");
+      expect(held()).toContain(MESSAGE_MENU_WORDS.reply);
+      expect(held()).not.toContain(MESSAGE_MENU_WORDS.mention);
+      await press(MESSAGE_MENU_WORDS.copyText);
+      await act(async () => field().props.onChangeText("Count me out"));
+      await press(COMPOSER_WORDS.saveEdit);
+      await holdOn("I can take four");
+      expect(held()).not.toContain(MESSAGE_MENU_WORDS.reply);
+      await act(async () => land());
+      expect(held()).toContain(MESSAGE_MENU_WORDS.reply);
+      expect(held()).toContain(MESSAGE_MENU_WORDS.mention);
+    });
+
+    it("offers no Reply in the photo viewer either while an edit is saving", async () => {
+      let land = () => undefined as void;
+      const photo = message("u1", "The dock", "2026-12-04T18:07:00Z", {
+        attachment_count: 1,
+      });
+      state.chat = {
+        ...state.chat,
+        messages: [...(state.chat.messages as ChatMessage[]), photo],
+        edit: vi.fn(() => new Promise<void>((resolve) => (land = resolve))),
+      };
+      state.attachments = {
+        [photo.id]: [
+          {
+            id: "a1",
+            message_id: photo.id,
+            filename: "IMG_1.jpg",
+            content_type: "image/jpeg",
+            download_url: "https://storage.example.test/a1",
+          },
+        ],
+      };
+      await draw();
+      const viewerReply = () =>
+        tree!.root.findAll((node) => node.props.photos && node.props.onGoTo)[0]!
+          .props.onReply as unknown;
+      expect(viewerReply()).toBeTypeOf("function");
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      await act(async () => field().props.onChangeText("Count me out"));
+      await press(COMPOSER_WORDS.saveEdit);
+      expect(viewerReply()).toBeUndefined();
+      await act(async () => land());
+      expect(viewerReply()).toBeTypeOf("function");
+    });
+
+    it("keeps a GIF as a card with nothing waiting", async () => {
+      await draw();
+      let staged = false;
+      await act(async () => {
+        staged = gifWire.stage!({
+          provider: "giphy",
+          id: "g1",
+          title: "Dancing",
+          url: "https://media.example.test/g1.gif",
+          width: 200,
+          height: 100,
+          token: "t",
+        } as never);
+      });
+      expect(staged).toBe(true);
+    });
+
+    it("sends a GIF as the staged reply, giving the reply back if it couldn't queue", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      // One waiting means the GIF goes now, rather than waiting as a card.
+      expect(gifWire.stage!({} as never)).toBe(false);
+      let taken: ReturnType<NonNullable<typeof gifWire.takeReply>> = null;
+      await act(async () => {
+        taken = gifWire.takeReply!();
+      });
+      expect(taken!.replyToId).toBe(
+        (state.chat.messages as ChatMessage[])[0]!.id,
+      );
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
+      await act(async () => taken!.giveBack());
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
     });
 
     it("keeps a message held near the foot above its sheet", async () => {
@@ -3451,12 +3587,6 @@ describe("a channel on the phone", () => {
     expect(count("Sam Rivera")).toBe(1);
   });
 
-  it("says when the channel isn't in the member's list anymore", async () => {
-    state.channels = [];
-    await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
-  });
-
   describe("while the channel list hasn't arrived (#8037)", () => {
     const drawn = (id: string) =>
       tree!.root.findAll(
@@ -3485,30 +3615,55 @@ describe("a channel on the phone", () => {
     });
   });
 
-  it("reads the list again before calling a conversation gone, and opens one just made (#6989)", async () => {
-    let answer: () => void = () => undefined;
-    state.refetchChannels = vi.fn(
-      () => new Promise<void>((resolve) => (answer = resolve)),
-    );
-    state.channels = [];
-    await draw();
-    // The list held may only be older than the conversation.
-    expect(state.refetchChannels).toHaveBeenCalledTimes(1);
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
-    state.channels = [
-      { id: "ch1", name: "general", type: "TEXT", can_post: true },
-    ];
-    // The read answers with the conversation in it, as the query would.
-    await act(async () => {
-      answer();
-      tree!.update(
-        <FrappUi>
-          <ChannelScreen channelId="ch1" />
-        </FrappUi>,
+  describe("a channel the list held lacks", () => {
+    let answer: () => void;
+    /** The list's read ends, as the query would say it. */
+    const listRead = async (
+      channels: typeof state.channels,
+      failed = false,
+    ) => {
+      state.channels = channels;
+      state.channelsFailed = failed;
+      await act(async () => {
+        answer();
+        tree!.update(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+        );
+      });
+    };
+    beforeEach(async () => {
+      state.refetchChannels = vi.fn(
+        () => new Promise<void>((resolve) => (answer = resolve)),
       );
+      state.channels = [];
+      await draw();
+      // The list held may only be older than the conversation.
+      expect(state.refetchChannels).toHaveBeenCalledTimes(1);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
     });
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
-    expect(count("Count me in")).toBe(1);
+
+    it("opens once the list read again has it, one just made say (#6989)", async () => {
+      await listRead([
+        { id: "ch1", name: "general", type: "TEXT", can_post: true },
+      ]);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+      expect(count("Count me in")).toBe(1);
+    });
+
+    it("is said to be gone once a list read again lacks it too", async () => {
+      await listRead([]);
+      expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
+    });
+
+    it("isn't when that read fails: it offers Try again (#8993)", async () => {
+      await listRead([], true);
+      expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.failed);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+      await press(CHANNEL_VIEW_WORDS.tryAgain);
+      expect(state.refetchChannels).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("offers older messages again when they didn't load", async () => {
@@ -4351,6 +4506,33 @@ describe("a channel on the phone", () => {
       // It was loaded: nothing read for it.
       expect(state.chat.loadNewer).not.toHaveBeenCalled();
       expect(state.chat.loadOlder).not.toHaveBeenCalled();
+    });
+
+    it("ends a tapped notification's timing at its message, or as the screen closes without it (#8982)", async () => {
+      const spans = vi.mocked(Sentry.startInactiveSpan);
+      spans.mockClear();
+      const outcomes = () =>
+        spans.mock.calls.map(
+          ([span]) => span.attributes?.["notification_open.outcome"],
+        );
+      startTapTiming("m2", false);
+      await draw({ messageId: "m2", onMessageSettled: vi.fn() });
+      expect(outcomes()).toEqual(["shown"]);
+      act(() => tree!.unmount());
+
+      // A channel the member can't open never draws a conversation to end it.
+      startTapTiming("m3", false);
+      await draw({ channelId: "not-theirs", messageId: "m3" });
+      act(() => tree!.unmount());
+      expect(outcomes()).toEqual(["shown", "left"]);
+
+      startTapTiming("elsewhere", false);
+      (state.chat as { loadNewer: () => Promise<number> }).loadNewer = vi.fn(
+        () => new Promise<number>(() => undefined),
+      );
+      await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
+      act(() => tree!.unmount());
+      expect(outcomes()).toEqual(["shown", "left", "left"]);
     });
 
     it("says it is looking while it reads for a message that isn't loaded", async () => {

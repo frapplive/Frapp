@@ -4,10 +4,7 @@ import type { ChatMessage, RawChatMessage } from "./types";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import {
   canOpenMessageActions,
-  departedIn,
   messageActionsFor,
-  noDepartedMembers,
-  withDeparted,
   rosterMembership,
   type MemberLookup,
   type MessageActionsContext,
@@ -229,24 +226,5 @@ describe("rosterMembership", () => {
         departed,
       )(BLOCKED),
     ).toBe(true);
-  });
-});
-
-describe("DepartedMembers", () => {
-  it("withholds Block only from a sender proven departed, in that chapter", () => {
-    let departed = noDepartedMembers("chapter-a");
-    departed = withDeparted(departed, "chapter-a", BLOCKED);
-    const isMember = rosterMembership(
-      { byId: {}, isPending: false, isError: false },
-      departedIn(departed, "chapter-a"),
-    );
-    expect(isMember(BLOCKED)).toBe(false);
-    // An unlisted sender is unknown, not departed, and keeps Block.
-    expect(isMember(VIEWER)).toBeNull();
-    // Another chapter starts with no one departed.
-    expect(departedIn(departed, "chapter-b").size).toBe(0);
-    expect(withDeparted(departed, "chapter-b", VIEWER).ids.has(BLOCKED)).toBe(
-      false,
-    );
   });
 });

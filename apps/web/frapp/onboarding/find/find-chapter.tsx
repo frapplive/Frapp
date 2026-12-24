@@ -47,6 +47,7 @@ import {
   isJoinSkipCandidate,
   shouldSkipJoinForMember,
 } from "@/lib/auth/join-visit";
+import { signInPath } from "@/lib/auth/redirect";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useLeaveAccount } from "../../gate/use-leave-account";
 import {
@@ -275,9 +276,7 @@ export function FindChapter() {
   useEffect(() => {
     // The proxy only lets a signed-out visit through with an invite.
     if (session.state === "signed-out") {
-      window.location.replace(
-        `/sign-in?redirectTo=${encodeURIComponent(JOIN_PATH)}`,
-      );
+      window.location.replace(signInPath(JOIN_PATH));
     }
   }, [session.state]);
 

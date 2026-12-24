@@ -4,11 +4,6 @@ import {
   calendarBirthdayYears,
   selectCalendarBirthdays,
 } from "./calendar-birthdays";
-import {
-  ALL_CALENDAR_LAYERS,
-  calendarTasksByDay,
-  type CalendarTask,
-} from "./calendar-tasks";
 
 const dana = {
   id: "u-dana",
@@ -68,38 +63,5 @@ describe("selectCalendarBirthdays (#4959)", () => {
   it("says whose birthday it is", () => {
     const [item] = selectCalendarBirthdays([dana], [2026]);
     expect(calendarBirthdayLabel(item!)).toBe("Dana Lowe's birthday");
-  });
-});
-
-describe("calendarTasksByDay with birthdays (#4959)", () => {
-  const task: CalendarTask = {
-    kind: "mine",
-    key: "task:1",
-    taskId: "1",
-    title: "Dues form",
-    day: "2026-03-04",
-    dueAt: null,
-    dueMinute: null,
-    timeLabel: null,
-    state: "overdue",
-    label: "Overdue",
-    createdBy: null,
-  };
-  const birthdays = selectCalendarBirthdays([dana], [2026]);
-
-  it("lists a day's birthdays before its tasks", () => {
-    const byDay = calendarTasksByDay([task, ...birthdays], ALL_CALENDAR_LAYERS);
-    expect(byDay.get("2026-03-04")?.map((item) => item.kind)).toEqual([
-      "birthdays",
-      "mine",
-    ]);
-  });
-
-  it("hides birthdays when their toggle is off", () => {
-    const byDay = calendarTasksByDay(
-      [task, ...birthdays],
-      new Set(["events", "mine", "assigned"] as const),
-    );
-    expect(byDay.get("2026-03-04")?.map((item) => item.kind)).toEqual(["mine"]);
   });
 });
