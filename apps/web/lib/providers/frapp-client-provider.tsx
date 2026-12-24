@@ -34,6 +34,7 @@ import { ShellCacheSync } from "@/lib/shell-cache/shell-cache-sync";
 import {
   handleRejectedSession,
   leaveWhenSignedOutElsewhere,
+  signInFirst,
 } from "@/lib/auth/rejected-session";
 import { recordFailedRequest } from "@repo/observability/identified-posthog";
 
@@ -223,6 +224,8 @@ export function FrappProvider({
       ),
     [queryClient],
   );
+
+  useEffect(() => void signInFirst(), []);
 
   /*
    * Drop every cached query when the auth uid changes.

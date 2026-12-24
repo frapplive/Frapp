@@ -21,6 +21,7 @@ import {
   COUNCIL_CHECK_IN_NAME_MAX,
   COUNCIL_CHECK_IN_PARAM,
 } from "@repo/validation";
+import { signInPath } from "@/lib/auth/redirect";
 import { useJoinSession } from "../../onboarding/join/join-session";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
@@ -102,7 +103,7 @@ function signInHref(eventId: string, token: string): string {
     [COUNCIL_CHECK_IN_PARAM]: eventId,
     [CHECK_IN_LINK_TOKEN_PARAM]: token,
   });
-  return `/sign-in?${new URLSearchParams({ redirectTo: `/check-in?${back}` })}`;
+  return signInPath(`/check-in?${back}`);
 }
 
 /** The page's one answer, under a large mark. */

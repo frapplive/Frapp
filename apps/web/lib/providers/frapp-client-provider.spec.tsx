@@ -331,6 +331,28 @@ describe("FrappProvider access hold", () => {
   });
 });
 
+// #8155: a page the browser drew from its own cache never asked the proxy.
+describe("FrappProvider with no session", () => {
+  it("sends the page to sign-in, its address kept", async () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", {
+      pathname: "/suggestions",
+      search: "",
+      replace,
+    });
+    try {
+      setup(makeClient());
+      await vi.waitFor(() =>
+        expect(replace).toHaveBeenCalledWith(
+          "/sign-in?redirectTo=%2Fsuggestions",
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // #6611: inside the desktop app the API client names the shell, which is how
 // the API tells a desktop member from a browser one; in a browser it names
 // nothing, and the API reads the dashboard from `Origin`.
