@@ -524,6 +524,7 @@ export function pickFailed(
   recordUploadFailure(error);
   const name = error instanceof Error ? error.name : typeof error;
   console.warn(`A picked file couldn't be read: ${codeOf(error) ?? name}`);
+  console.warn(`gc probe: ${error instanceof Error ? error.message : name}`);
   return { status: "refused", reason };
 }
 
@@ -1220,6 +1221,24 @@ type PreparedChatPhoto = {
  * bytes it will send. Never throws: a failure is a sentence for its tile.
  */
 async function prepareChatPhoto(
+  photo: PickedChatPhoto,
+): ReturnType<typeof prepareChatPhotoNow> {
+  // TEMPORARY, for one emulator run of #9010: garbage collected all through.
+  const collect = (globalThis as { gc?: () => void }).gc;
+  console.warn(`gc probe: gc is ${typeof collect}`);
+  const timer = setInterval(() => {
+    const junk: unknown[] = [];
+    for (let i = 0; i < 20_000; i += 1) junk.push({ i });
+    collect?.();
+  }, 20);
+  try {
+    return await prepareChatPhotoNow(photo);
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+async function prepareChatPhotoNow(
   photo: PickedChatPhoto,
 ): Promise<
   PreparedChatPhoto | { status: "refused"; reason: string; retryable: boolean }
