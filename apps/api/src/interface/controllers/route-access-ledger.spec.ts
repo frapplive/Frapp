@@ -128,12 +128,6 @@ const USER_ROUTES: Record<string, string> = {
     "Takes one of the caller's own added addresses off their account (#8944).",
   'UserController.preferContactEmail':
     "Picks which of the caller's own addresses is preferred (#8944).",
-  'UserController.sendAlumniEmailCode':
-    'The same code for the apps before contact emails (#8949); it stores nothing on the account.',
-  'UserController.confirmAlumniEmail':
-    "Stores that address on the caller's own account once its code matches (#8949).",
-  'UserController.removeAlumniEmail':
-    "Clears the caller's own address for after graduation (#8949).",
   'MemberDeviceController.list':
     "The caller's own signed-in devices (#6564); the SQL reads only their own Auth sessions.",
   'MemberDeviceController.signOut':

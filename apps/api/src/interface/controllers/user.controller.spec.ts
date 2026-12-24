@@ -4,7 +4,6 @@ import type { AccountDeletionService } from '../../application/services/account-
 import type { RbacService } from '../../application/services/rbac.service';
 import type { LegalAcceptanceService } from '../../application/services/legal-acceptance.service';
 import type { ContactEmailService } from '../../application/services/contact-email.service';
-import type { AlumniEmailService } from '../../application/services/alumni-email.service';
 import { InternalFaultError } from '#domain/errors/domain-error';
 
 describe('UserController', () => {
@@ -30,7 +29,6 @@ describe('UserController', () => {
       {} as RbacService,
       {} as LegalAcceptanceService,
       {} as ContactEmailService,
-      {} as AlumniEmailService,
     );
   });
 

@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { UserService } from '../../application/services/user.service';
 import { ContactEmailService } from '../../application/services/contact-email.service';
-import { AlumniEmailService } from '../../application/services/alumni-email.service';
 import { CONTACT_EMAIL_REPOSITORY } from '#domain/repositories/contact-email.repository.interface';
 import { SupabaseContactEmailRepository } from '../../infrastructure/supabase/repositories/supabase-contact-email.repository';
 import { EmailModule } from '../email/email.module';
@@ -51,7 +50,6 @@ import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/rep
   providers: [
     UserService,
     ContactEmailService,
-    AlumniEmailService,
     {
       provide: CONTACT_EMAIL_REPOSITORY,
       useClass: SupabaseContactEmailRepository,

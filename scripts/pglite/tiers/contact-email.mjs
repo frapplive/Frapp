@@ -149,15 +149,6 @@ console.log("\n=== Functional: the emails a member shares (#8944) ===");
       { full, stored: await stored(U1) },
     );
 
-    // How the API proves an address without adding it (alumni-email.service.ts).
-    const guessed = await confirm(U1, over.id, "wrong", 2, 0);
-    const proved = await confirm(U1, over.id, "h5", 2, 0);
-    check(
-      "with no room at all, only the right code answers limit",
-      guessed.reason === "wrong_code" && proved.reason === "limit",
-      { guessed, proved },
-    );
-
     const notTheirs = await change(
       "prefer_contact_email",
       U1,

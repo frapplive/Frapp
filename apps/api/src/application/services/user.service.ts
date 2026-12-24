@@ -26,7 +26,6 @@ import {
   profileFolderPrefix,
 } from '#domain/constants/storage';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
-import { AlumniEmailService } from './alumni-email.service';
 import { DisplayNameLockService } from './display-name-lock.service';
 
 /** The caller's own row, as `/v1/users/me` answers it. */
@@ -62,7 +61,6 @@ export class UserService {
     private readonly storageProvider: IStorageProvider,
     private readonly photoUrls: ProfilePhotoUrlService,
     private readonly nameLock: DisplayNameLockService,
-    private readonly alumniEmail: AlumniEmailService,
   ) {}
 
   async findById(id: string): Promise<User> {
@@ -152,17 +150,11 @@ export class UserService {
    * (#5801, {@link DisplayNameLockService}).
    */
   async ownProfile(user: User): Promise<OwnProfile> {
-    const [signed, locked, alumniEmail] = await Promise.all([
+    const [signed, locked] = await Promise.all([
       this.photoUrls.signRow(user, user.id),
       this.nameLockForDisplay(user),
-      this.alumniEmail.shown(user),
     ]);
-    return {
-      ...signed,
-      // For the apps before contact emails (#8949).
-      alumni_email: alumniEmail,
-      display_name_locked: locked,
-    };
+    return { ...signed, display_name_locked: locked };
   }
 
   /**

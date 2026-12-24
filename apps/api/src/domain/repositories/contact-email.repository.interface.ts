@@ -45,7 +45,7 @@ export interface IContactEmailRepository {
    */
   findLatestCode(
     userId: string,
-  ): Promise<Pick<ContactEmailCode, 'id' | 'email' | 'code_salt'> | null>;
+  ): Promise<Pick<ContactEmailCode, 'id' | 'code_salt'> | null>;
   confirmCode(input: {
     userId: string;
     codeId: string;

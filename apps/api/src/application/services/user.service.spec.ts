@@ -3,7 +3,6 @@ import * as Sentry from '@sentry/nestjs';
 import { Logger } from '@nestjs/common';
 import { NAME_LOCK_COPY, REAL_NAME_COPY } from '@repo/validation';
 import { UserService } from './user.service';
-import { AlumniEmailService } from './alumni-email.service';
 import { DisplayNameLockService } from './display-name-lock.service';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -76,10 +75,6 @@ describe('UserService', () => {
         { provide: USER_REPOSITORY, useValue: mockRepo },
         { provide: STORAGE_PROVIDER, useValue: mockStorageProvider },
         { provide: DisplayNameLockService, useValue: nameLock },
-        {
-          provide: AlumniEmailService,
-          useValue: { shown: jest.fn().mockResolvedValue(null) },
-        },
       ],
     }).compile();
 
