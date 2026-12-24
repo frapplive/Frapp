@@ -103,6 +103,7 @@ export * from "./contact-email";
 export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
+export * from "./council-events";
 export * from "./council-review";
 export * from "./council-school";
 export * from "./council-start";

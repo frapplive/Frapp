@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { CouncilVisit } from "./council-visits";
 import { nowOrNext } from "./now-or-next";
 import type { EventNow } from "./use-events-now";
 
@@ -39,6 +40,7 @@ describe("nowOrNext (#8304)", () => {
           until: "Until 8:30 PM",
           rest: "Great Hall",
           narrowRest: "Great Hall",
+          council: null,
         },
       ],
     });
@@ -74,9 +76,51 @@ describe("nowOrNext (#8304)", () => {
   it("gives the place back to the next event as the last one ends", () => {
     expect(nowOrNext([meeting()], upcoming, at(21, 20, 30))).toEqual({
       kind: "next",
-      eventId: "exec",
-      title: "Exec board sync",
-      meta: "Tomorrow 5:00 PM · Chapter house",
+      rows: [
+        {
+          eventId: "exec",
+          title: "Exec board sync",
+          meta: "Tomorrow 5:00 PM · Chapter house",
+          council: null,
+        },
+      ],
+    });
+  });
+
+  it("lists the council's next event with the chapter's, the sooner first", () => {
+    const visit = {
+      id: "workshop",
+      name: "Prevention workshop",
+      location: "Union 214",
+      starts_at: at(22, 15).toISOString(),
+      ends_at: at(22, 16).toISOString(),
+      need_kind: "number",
+      need_value: 8,
+      needed: 8,
+      going: 0,
+      my_pick: null,
+      my_roles: [],
+      council: { id: "c", name: "Interfraternity Council", mark_text: "IFC" },
+    } as unknown as CouncilVisit;
+    const next = nowOrNext([], upcoming, at(21, 12), {
+      visits: [visit],
+      manages: false,
+    });
+    expect(next?.rows).toEqual([
+      expect.objectContaining({
+        eventId: "workshop",
+        meta: expect.stringMatching(/8 from us$/),
+        council: visit.council,
+      }),
+      expect.objectContaining({ eventId: "exec", council: null }),
+    ]);
+    const on = nowOrNext([], upcoming, at(22, 15, 30), {
+      visits: [visit],
+      manages: false,
+    });
+    expect(on).toMatchObject({
+      kind: "now",
+      rows: [{ eventId: "workshop", rest: "Union 214" }],
     });
   });
 

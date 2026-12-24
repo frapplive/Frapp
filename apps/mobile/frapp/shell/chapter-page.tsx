@@ -11,6 +11,7 @@ import {
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
+  hasCouncilCalendar,
   hasCouncilChapters,
   hasCouncilRecruitment,
   type ShellPlace,
@@ -107,6 +108,7 @@ export function ChapterPage() {
   const pagePlaces = PAGE_PLACES.filter((place) => places.includes(place));
   const settings = useHasChapterSettings();
   const several = memberships.length > 1;
+  const councilCalendar = hasCouncilCalendar(access);
   const councilChapters = hasCouncilChapters(access);
   const councilRecruitment = hasCouncilRecruitment(access);
 
@@ -163,8 +165,23 @@ export function ChapterPage() {
         ) : null}
       </View>
       <View style={styles.groups}>
-        {pagePlaces.length > 0 || councilChapters || councilRecruitment ? (
+        {pagePlaces.length > 0 ||
+        councilCalendar ||
+        councilChapters ||
+        councilRecruitment ? (
           <Group>
+            {councilCalendar ? (
+              <Row
+                key="council-calendar"
+                size="base"
+                lead={<Symbol name="calendar" tint={color.textMuted} />}
+                title={SHELL_PLACE_NAMES.calendar}
+                trailing={
+                  <Symbol name="open" size="small" tint={color.textFaint} />
+                }
+                onOpen={() => open(SHELL_PATHS.councilCalendar)}
+              />
+            ) : null}
             {councilRecruitment ? (
               <Row
                 key="council-recruitment"

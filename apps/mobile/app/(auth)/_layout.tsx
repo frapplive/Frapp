@@ -1,7 +1,10 @@
-import { Redirect, usePathname } from "expo-router";
+import { useEffect } from "react";
+import { Redirect, usePathname, useRouter } from "expo-router";
 import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
 import { peekPendingLink } from "@/lib/links/pending-link";
+import { clearScanReturn, peekScanReturn } from "@/frapp/council/kept-scan";
 import {
+  COUNCIL_CHECK_IN_FLOW_PATH,
   DELIBERATE_NEW_FRAPP_PATHS,
   FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
@@ -48,8 +51,29 @@ export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
   const deliberate = DELIBERATE_NEW_FRAPP_PATHS.includes(pathname);
+  const router = useRouter();
+  const scanning = pathname === COUNCIL_CHECK_IN_FLOW_PATH;
+  // Signed in from a council's scan: back to it, whatever else is waiting.
+  // The stack stays mounted while it goes, because the scan is under sign-in.
+  const scan =
+    pathname === SIGN_IN_FLOW_PATH &&
+    destination !== "hold" &&
+    destination !== "sign-in"
+      ? peekScanReturn()
+      : null;
+  useEffect(() => {
+    if (scan) router.dismissTo(scan);
+  }, [scan, router]);
+  useEffect(() => {
+    if (scanning) clearScanReturn();
+  }, [scanning]);
 
-  if (destination === "hold") {
+  // Whoever scanned a council's code, before anything else asks something.
+  if (scanning) {
+    return <JoinLayout />;
+  }
+
+  if (destination === "hold" || scan) {
     return <JoinLayout covered />;
   }
 

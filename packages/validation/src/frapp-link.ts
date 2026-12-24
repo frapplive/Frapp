@@ -401,6 +401,12 @@ export const EVENT_LINK_PARAM = "event";
 export function eventWebHref(eventId: string): string {
   return `${EVENT_LINK_PATH}?${EVENT_LINK_PARAM}=${encodeURIComponent(eventId)}`;
 }
+/** A council's event opens beside a chapter's Calendar (#8909). */
+export const COUNCIL_VISIT_PARAM = "council";
+/** `/events?council=<id>`: a council's event, as its chapters see it. */
+export function councilVisitWebHref(eventId: string): string {
+  return `${EVENT_LINK_PATH}?${COUNCIL_VISIT_PARAM}=${encodeURIComponent(eventId)}`;
+}
 /** Minutes open in the new look's one-page editor in Calendar's place (#7288). */
 export const MINUTES_EDITOR_PARAM = "minutes";
 /** `/events?minutes=<id>`: those minutes in the one-page editor. */

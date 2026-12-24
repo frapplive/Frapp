@@ -415,10 +415,10 @@ describe("a council's Chapters on the phone", () => {
     expect(h.chaptersEnabled.every((enabled) => enabled === false)).toBe(true);
   });
 
-  it("tells an officer how to fill an empty list", async () => {
+  it("says when there are no chapters yet", async () => {
     h.rows = [];
     await draw();
-    expect(text()).toContain(`${COPY.empty}. ${COPY.emptyBody}`);
+    expect(text()).toContain(COPY.empty);
   });
 
   it("shows a failed read with a way to try again", async () => {

@@ -150,7 +150,11 @@ describe("the sidebar's places", () => {
     data.chapter = { enabled_modules: {}, kind: "council" };
     data.permissions = ["members:view"];
     draw("full", "chapters");
-    expect(places()).toEqual(["Messages", "Chapters"]);
+    expect(places()).toEqual(["Messages", "Calendar", "Chapters"]);
+    expect(screen.getByRole("link", { name: /Calendar/ })).toHaveAttribute(
+      "href",
+      "/council-events",
+    );
     expect(screen.getByRole("link", { name: /Chapters/ })).toHaveAttribute(
       "href",
       "/chapters",

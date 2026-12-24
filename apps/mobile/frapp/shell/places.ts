@@ -9,6 +9,8 @@ import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
+  CHECK_IN_LINK_TOKEN_PARAM,
+  COUNCIL_CHECK_IN_PARAM,
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   ONE_SHOT_ADDRESS_PARAMS,
@@ -18,6 +20,7 @@ import {
   type NewActionKey,
   type ShellPlace,
 } from "@repo/validation";
+import { COUNCIL_CHECK_IN_FLOW_PATH } from "../onboarding/join/join-paths";
 import type { SymbolName } from "../ui/symbol";
 
 /**
@@ -109,6 +112,8 @@ export const SHELL_PATHS = {
   arrangeChannels: "/arrange-channels",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/event",
+  /** Its council's event, as the chapter sees it (#8909): `councilVisitPath`. */
+  councilVisit: "/chapter-council-event",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
   minutesPart: "/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
@@ -171,6 +176,17 @@ export const SHELL_PATHS = {
   councilCandidate: "/council-candidate",
   /** One chapter's candidates, pushed over it: `councilRecruitmentChapterPath`. */
   councilRecruitmentChapter: "/council-recruitment-chapter",
+  /**
+   * A council's Calendar (#8909), pushed from the council's page, as web's
+   * sidebar opens `/council-events`. The Calendar tab is a chapter's.
+   */
+  councilCalendar: "/council-calendar",
+  /** One event on it, pushed over the list: `councilEventPath`. */
+  councilEvent: "/council-event",
+  /** One chapter at an event, pushed over it: `councilEventChapterPath`. */
+  councilEventChapter: "/council-event-chapter",
+  /** Its New event, and Edit: `councilEventEditPath`. */
+  councilEventNew: "/council-event-new",
   /** The council's own sign-up form (#8802), as web's `?form=1`. */
   councilForm: "/council-form",
   /** The officer setup checklist (#6563), pushed from its row atop Chat. */
@@ -383,6 +399,32 @@ export function councilCandidatePath(
 export const COUNCIL_CHAPTER_PARAM = "chapter";
 export function councilRecruitmentChapterPath(chapterId: string): string {
   return `${SHELL_PATHS.councilRecruitmentChapter}?${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
+}
+
+/** A council's event in one of its chapters (#8909), as web's `?council=`. */
+export const COUNCIL_VISIT_EVENT_PARAM = "event";
+export function councilVisitPath(eventId: string): string {
+  return `${SHELL_PATHS.councilVisit}?${COUNCIL_VISIT_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+
+/** One scan of a council event's code (#8909), under the link's own names. */
+export function councilCheckInPath(eventId: string, token: string): string {
+  return `${COUNCIL_CHECK_IN_FLOW_PATH}?${COUNCIL_CHECK_IN_PARAM}=${encodeURIComponent(eventId)}&${CHECK_IN_LINK_TOKEN_PARAM}=${encodeURIComponent(token)}`;
+}
+
+/** One event on a council's calendar (#8909), as web's `?council-event=`. */
+export const COUNCIL_EVENT_PARAM = WEB_ADDRESS_PARAMS.councilEvents.event;
+export function councilEventPath(eventId: string): string {
+  return `${SHELL_PATHS.councilEvent}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+export function councilEventEditPath(eventId: string): string {
+  return `${SHELL_PATHS.councilEventNew}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}`;
+}
+export function councilEventChapterPath(
+  eventId: string,
+  chapterId: string,
+): string {
+  return `${SHELL_PATHS.councilEventChapter}?${COUNCIL_EVENT_PARAM}=${encodeURIComponent(eventId)}&${COUNCIL_CHAPTER_PARAM}=${encodeURIComponent(chapterId)}`;
 }
 
 /**
@@ -793,6 +835,10 @@ export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilCandidate,
   SHELL_PATHS.councilRecruitmentChapter,
   SHELL_PATHS.councilForm,
+  SHELL_PATHS.councilCalendar,
+  SHELL_PATHS.councilEvent,
+  SHELL_PATHS.councilEventChapter,
+  SHELL_PATHS.councilEventNew,
 ];
 
 /** Each quick action's symbol on the plus sheet. */
