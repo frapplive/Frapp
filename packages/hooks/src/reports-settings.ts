@@ -11,6 +11,7 @@ import {
   REPORTS_COPY,
   can,
   privacySettingsFootnote,
+  writableEmail,
   type ReportKindKey,
 } from "@repo/validation";
 import { memberLabel } from "./display-names";
@@ -215,9 +216,8 @@ export function reportMemberOptions(
     const id = member.user_id;
     if (!id) return [];
     const name = memberLabel(member.display_name, id);
-    return [
-      { value: id, label: member.email ? `${name} (${member.email})` : name },
-    ];
+    const email = writableEmail(member.email);
+    return [{ value: id, label: email ? `${name} (${email})` : name }];
   });
 }
 

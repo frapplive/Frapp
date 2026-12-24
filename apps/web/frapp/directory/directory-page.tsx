@@ -10,12 +10,13 @@ import {
   useDirectory,
   type Directory,
   type DirectoryHeaderItem,
+  directoryListAsked,
   type DirectoryList,
   type DirectoryRow,
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
-  directoryColumnWords,
+  directoryColumns,
   directoryEmptyWords,
   directoryLookedThrough,
   directoryModulesOn,
@@ -59,6 +60,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
+import { CopyEmailsButton } from "./copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
 import {
   GiveRoleBar,
@@ -110,10 +112,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const page = shellPage(PLACE_PATHS.directory);
   const modules = useChapterModules();
   const tab = params.get(P.tab);
-  const asked: DirectoryList =
-    tab === "alumni" || tab === "invited" || tab === "new" || tab === "all"
-      ? tab
-      : "actives";
+  const asked = directoryListAsked(tab) ?? "actives";
   // A link to a list or an order shows it whole: no search or filter left
   // from before stands over it.
   const cameBack = useCameBack();
@@ -192,6 +191,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     list,
     canInvite: dir.can.invite,
     canGiveRole: dir.can.giveRole,
+    canCopyEmails: dir.can.copyEmails,
     hasMyLink: myLink !== null,
   });
   const headItem = (item: DirectoryHeaderItem) => {
@@ -334,7 +334,9 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
             action={
               head.button || lone ? (
                 <>
-                  {head.button ? (
+                  {head.button === "copyEmails" ? (
+                    <CopyEmailsButton emails={dir.emails} />
+                  ) : head.button === "invite" ? (
                     <Button
                       variant="main"
                       size="small"
@@ -415,6 +417,22 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
  * row's last place, each with its gap (about 590 besides the name).
  */
 const DIRECTORY_COLUMNS_WIDTH = 760;
+/** The same for alumni's four columns (#8922), about 740 besides the name. */
+const ALUMNI_COLUMNS_WIDTH = 910;
+
+/** A list's columns, and whether it is wide enough for them. */
+function columnsFor(
+  dir: Directory,
+  width: number | null,
+  alumni = dir.list === "alumni",
+): Pick<MemberColumns, "wide" | "cells"> {
+  return {
+    wide:
+      width !== null &&
+      width >= (alumni ? ALUMNI_COLUMNS_WIDTH : DIRECTORY_COLUMNS_WIDTH),
+    cells: directoryColumns(dir, alumni),
+  };
+}
 
 /** Search, sort and filter, then the list the sort draws. */
 function ListBody({
@@ -449,8 +467,7 @@ function ListBody({
   // Columns once the list is wide enough for them (picked 12-17); two
   // lines, the office at the end, below that.
   const columns: MemberColumns = {
-    wide: toolsWidth !== null && toolsWidth >= DIRECTORY_COLUMNS_WIDTH,
-    words: directoryColumnWords(dir),
+    ...columnsFor(dir, toolsWidth),
     messageOf,
   };
   const sortAndFilter = (
@@ -539,7 +556,10 @@ function ListBody({
         onOpen={onOpen}
         onInvite={onInvite}
         menuOf={menuOf}
-        columns={columns}
+        columnsOf={(alumni) => ({
+          ...columnsFor(dir, toolsWidth, alumni),
+          messageOf,
+        })}
       />
     );
   } else if (dir.total === 0) {
@@ -625,21 +645,22 @@ function SearchResults({
   onOpen,
   onInvite,
   menuOf,
-  columns,
+  columnsOf,
 }: {
   dir: Directory;
   openId: string | null;
   onOpen: (userId: string) => void;
   onInvite?: () => void;
   menuOf: (row: DirectoryRow) => MenuEntry[];
-  columns: MemberColumns;
+  /** Each of the two lists has its own columns. */
+  columnsOf: (alumni: boolean) => MemberColumns;
 }) {
   const { search } = dir;
   if (search.isError) {
     return <ErrorCard title={WORDS.cantLoad} onRetry={search.retry} />;
   }
   if (search.loading && search.actives.length + search.alumni.length === 0) {
-    return <DirectoryBars wide={columns.wide} />;
+    return <DirectoryBars wide={columnsOf(dir.list === "alumni").wide} />;
   }
   if (search.actives.length + search.alumni.length === 0) {
     return (
@@ -670,7 +691,7 @@ function SearchResults({
             onOpen={onOpen}
             words={search.words}
             menuOf={menuOf}
-            columns={columns}
+            columns={columnsOf(false)}
           />
         </section>
       ) : null}
@@ -683,10 +704,7 @@ function SearchResults({
             onOpen={onOpen}
             words={search.words}
             menuOf={menuOf}
-            columns={{
-              ...columns,
-              words: { ...columns.words, year: WORDS.columnGraduated },
-            }}
+            columns={columnsOf(true)}
           />
         </section>
       ) : null}

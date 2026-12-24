@@ -115,7 +115,7 @@ export function PointsLedgerRow() {
 
 export function PointsLedgerScreen() {
   const ledger = usePointsLedger();
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const [adjusting, setAdjusting] = useState(false);
   const { words, query } = ledger;
 
@@ -149,7 +149,7 @@ export function PointsLedgerScreen() {
             onChange={(show) => ledger.set({ show })}
           />
         </View>
-        {ledger.canAdjust ? (
+        {ledger.canAdjust && !chatOnly ? (
           <View testID={settingTestId("adjust-points")}>
             <Button
               track="points-tools: adjust"
@@ -514,15 +514,19 @@ export function ServiceReviewScreen() {
                         icon: "attachment" as const,
                         onSelect: () => void queue.viewProof(entry.id),
                       },
-                      "separator" as const,
+                      ...(queue.canDecide ? ["separator" as const] : []),
                     ]
                   : []),
-                {
-                  label: SERVICE_REVIEW_WORDS.reject,
-                  icon: "close",
-                  danger: true,
-                  onSelect: () => setRejecting(entry),
-                },
+                ...(queue.canDecide
+                  ? [
+                      {
+                        label: SERVICE_REVIEW_WORDS.reject,
+                        icon: "close" as const,
+                        danger: true,
+                        onSelect: () => setRejecting(entry),
+                      },
+                    ]
+                  : []),
               ];
               return (
                 <Row
@@ -530,20 +534,22 @@ export function ServiceReviewScreen() {
                   title={queue.nameOf(entry.userId)}
                   meta={pendingEntryMeta(entry)}
                   menu={menu}
-                  more
+                  more={menu.length > 0}
                   trailing={
                     <View style={styles.trailing}>
                       <StatusSymbol status={symbol.status} word={symbol.word} />
-                      <Button
-                        size="small"
-                        label={SERVICE_REVIEW_WORDS.approve}
-                        pending={approving === entry.id}
-                        onPress={async () => {
-                          setApproving(entry.id);
-                          await queue.approve(entry);
-                          setApproving(null);
-                        }}
-                      />
+                      {queue.canDecide ? (
+                        <Button
+                          size="small"
+                          label={SERVICE_REVIEW_WORDS.approve}
+                          pending={approving === entry.id}
+                          onPress={async () => {
+                            setApproving(entry.id);
+                            await queue.approve(entry);
+                            setApproving(null);
+                          }}
+                        />
+                      ) : null}
                     </View>
                   }
                 />

@@ -142,6 +142,15 @@ export const FILTER_CHIP_WORDS = {
   remove: (row: string, value: string) => `Remove filter ${row}: ${value}`,
 } as const;
 
+/** A filter picked as two ends (`rangeFilterRow`): graduating years. */
+export const FILTER_RANGE_WORDS = {
+  from: "From",
+  to: "To",
+  between: (from: string, to: string) => `${from} to ${to}`,
+  since: (from: string) => `${from} and later`,
+  until: (to: string) => `${to} and earlier`,
+} as const;
+
 /** A search that matched nothing: one line where the rows would be. */
 export function nothingMatchesLine(query: string): string {
   return `Nothing for "${query.trim()}"`;

@@ -5,6 +5,7 @@ import type {
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
+  SendBillingReminderEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
@@ -45,6 +46,14 @@ export class NoopEmailProvider implements IEmailProvider {
   sendSchoolCodeEmail(params: SendSchoolCodeEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) school code for ${params.schoolName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  /** Logs neither the code nor the address, as the school code. */
+  sendContactEmailCode(): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) alumni email code`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }
@@ -101,6 +110,15 @@ export class NoopEmailProvider implements IEmailProvider {
   ): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) council ${params.decision}: ${params.councilName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendBillingReminderEmail(
+    params: SendBillingReminderEmailParams,
+  ): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) billing ${params.reminder.kind}: ${params.chapterName}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

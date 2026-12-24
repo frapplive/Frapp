@@ -332,14 +332,14 @@ describe("workflow secrets scope (#2518)", () => {
       ["migration-order", "migration-replay"],
     );
 
-    // The one expression-named environment rule B admits, and its two
-    // callers. Production's deploy job has been this call since #2805: it
+    // The one expression-named environment rule B admits, and its
+    // caller. Production's deploy job has been this call since #2805: it
     // reads no secret itself and names no environment.
     const shared = byName.get("_deploy.yml")?.jobs.find((j) => j.id === "deploy");
     assert.ok(shared, "_deploy.yml's deploy job must be parsed");
     assert.ok(secretsOf(shared.body).includes("VERCEL_API_KEY"));
     assert.deepEqual(environmentOf(shared.body), { name: "${{ inputs.environment }}", literal: false });
-    for (const [file, environment] of [["deploy-staging.yml", "staging"], ["deploy-production.yml", "production"]]) {
+    for (const [file, environment] of [["deploy-production.yml", "production"]]) {
       const caller = byName.get(file)?.jobs.find((j) => j.id === "deploy");
       assert.ok(caller, `${file}'s deploy job must be parsed`);
       assert.equal(reusableCallOf(caller.body), "_deploy.yml", file);
@@ -349,7 +349,7 @@ describe("workflow secrets scope (#2518)", () => {
     }
     assert.deepEqual(
       callersOf("_deploy.yml").map((c) => c.at).sort(),
-      ["deploy-production.yml / deploy", "deploy-staging.yml / deploy"],
+      ["deploy-production.yml / deploy"],
     );
 
     const publish = byName.get("migration-snapshot.yml")?.jobs.find((j) => j.id === "publish");
@@ -469,7 +469,7 @@ describe("workflow secrets scope (#2518)", () => {
         }
       }
     }
-    // Non-vacuity: deploy-staging.yml's call into _deploy.yml and
+    // Non-vacuity: deploy-production.yml's call into _deploy.yml and
     // deploy-production.yml's into release.yml.
     assert.ok(calls >= 2, `expected at least two calls into secret-reading workflows, saw ${calls}`);
     assert.deepEqual(

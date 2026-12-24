@@ -21,6 +21,8 @@ import {
   tierPositionsOf,
   topRoleColor,
   officeTitle,
+  otherEmails,
+  preferredEmail,
   NICKNAME_COPY,
   nicknameProblem,
   nicknamesOf,
@@ -118,7 +120,10 @@ export interface MemberProfile {
   pronouns: string | null;
   current_city: string | null;
   current_company: string | null;
+  /** The preferred contact address (`preferredEmail`, #8944). */
   email: string;
+  /** The other emails they share (`otherEmails`). */
+  other_emails: string[];
   /**
    * `users.phone` (#3711): the member's own number, stored E.164 when it is a valid number (#5798), or null.
    * Only they set it (`PATCH /v1/users/me`).
@@ -1603,7 +1608,10 @@ export class MemberService {
         .filter(
           (u) =>
             u.display_name.toLowerCase().includes(q) ||
-            u.email.toLowerCase().includes(q),
+            // Every email their card shows, not only the preferred one.
+            [preferredEmail(u), ...otherEmails(u)].some((address) =>
+              address.toLowerCase().includes(q),
+            ),
         )
         .map((u) => u.id),
     );
@@ -1755,13 +1763,14 @@ export class MemberService {
     user: User,
     alumniRoleId: string | null,
   ): MemberProfile {
+    const isAlumni =
+      alumniRoleId !== null && member.role_ids.includes(alumniRoleId);
     return {
       ...withoutChatTimeout(member),
       // Set by the single-member read alone, where the chapter's switch is
       // checked (`buildProfile`).
       nickname: null,
-      is_alumni:
-        alumniRoleId !== null && member.role_ids.includes(alumniRoleId),
+      is_alumni: isAlumni,
       display_name: user.display_name,
       first_name: user.first_name ?? null,
       last_name: user.last_name ?? null,
@@ -1772,7 +1781,8 @@ export class MemberService {
       pronouns: user.pronouns ?? null,
       current_city: user.current_city,
       current_company: user.current_company,
-      email: user.email,
+      email: preferredEmail(user),
+      other_emails: otherEmails(user),
       phone: user.phone ?? null,
       ...sharedBirthday(user),
     };

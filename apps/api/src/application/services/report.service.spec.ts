@@ -381,6 +381,37 @@ describe('ReportService', () => {
       expect(result.rows[0]?.name).toBe('Member u-blan');
     });
 
+    it('lists each member at the email they prefer (#8944)', async () => {
+      repo.findRosterMembers.mockResolvedValue(
+        complete([member('u-1', ['r-act']), member('u-2', ['r-act'])]),
+      );
+      users.findContactsByIds.mockResolvedValue([
+        {
+          id: 'u-1',
+          display_name: 'Alice',
+          email: 'alice@school.test',
+          contact_email: 'alice@home.test',
+          contact_emails: ['alice@home.test'],
+        },
+        {
+          id: 'u-2',
+          display_name: 'Ben',
+          email: 'ben@school.test',
+          contact_email: null,
+          contact_emails: ['ben@home.test'],
+        },
+      ]);
+      repo.findMemberBalances.mockResolvedValue(complete([]));
+      roles.findByChapter.mockResolvedValue([]);
+
+      const result = await service.getRosterReport('ch-1');
+
+      expect(result.rows.map((row) => row.email)).toEqual([
+        'alice@home.test',
+        'ben@school.test',
+      ]);
+    });
+
     it('should return roster with members, roles, and point balance', async () => {
       repo.findRosterMembers.mockResolvedValue(
         complete([member('u-1', ['r-1'])]),

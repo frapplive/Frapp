@@ -12,24 +12,18 @@
 // the `automation` environment, which admits `main` only (#2583). The PR jobs
 // download what it writes, with `GITHUB_TOKEN` and no secret.
 //
-// ── One token per project ───────────────────────────────────────────────────
-// Since #2583 each Infisical environment's `SUPABASE_ACCESS_TOKEN` is a
-// read-only token for its own project, so production's cannot read staging.
-// The workflow injects both environments and keeps each token under its own
-// name; `supabaseAccessTokenFor` (`lib/environments.mjs`) picks the one for
-// each project.
-//
-// It also replaces `check-migration-order.mjs --probe`. That probe existed to
-// prove the CI credentials reach BOTH projects, which a green gate run cannot
-// show. Every run of this script is that proof: it fails unless both projects
-// answer, and its step summary is the probe's table.
+// ── Which projects ──────────────────────────────────────────────────────────
+// Every one a deploy migrates (`MIGRATED_ENVIRONMENTS` in
+// `lib/environments.mjs`), each read with its own token (#2583). Every run
+// proves the CI credential reaches them, which a green gate run cannot show: it
+// fails unless each answers.
 //
 // ── Read-only ───────────────────────────────────────────────────────────────
 // One GET per project to `GET /v1/projects/{ref}/database/migrations`. No SQL,
 // ever. Project refs come from `.github/environments.json`.
 //
 // Env inputs:
-//   SUPABASE_ACCESS_TOKEN_STAGING, SUPABASE_ACCESS_TOKEN_PRODUCTION
+//   SUPABASE_ACCESS_TOKEN_PRODUCTION
 //                          — each project's Supabase Management API token;
 //                            SUPABASE_ACCESS_TOKEN stands in for a missing one.
 //                            Every project needs one of the two
@@ -44,7 +38,7 @@
 //   1 — a project could not be read, or answered with an empty history;
 //       nothing is written. Consumers keep using the last good snapshot until
 //       a Deploy production run outdates it for the gates off main (the
-//       download action waits, then refuses one read before that run finished)
+//       download action waits, then refuses one read before that run deployed)
 //       or it ages out
 //   2 — the invocation itself is wrong (a project with no token, no --out,
 //       unreadable config)
@@ -56,7 +50,7 @@ import { dirname } from "node:path";
 
 import { fetchAppliedMigrations } from "./check-migration-drift.mjs";
 import { newestVersion, VERSION_PATTERN } from "./check-migration-order.mjs";
-import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { MIGRATED_ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { buildSnapshot, SNAPSHOT_ARTIFACT_NAME } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -103,7 +97,7 @@ export async function publishSnapshot({
     return 2;
   }
 
-  const untokened = ENVIRONMENTS.filter((name) => resolved[name] && !tokenFor(name));
+  const untokened = MIGRATED_ENVIRONMENTS.filter((name) => resolved[name] && !tokenFor(name));
   if (untokened.length > 0) {
     for (const name of untokened) {
       error(
@@ -118,7 +112,7 @@ export async function publishSnapshot({
   const read = [];
   const rows = [];
   let allOk = true;
-  for (const name of ENVIRONMENTS) {
+  for (const name of MIGRATED_ENVIRONMENTS) {
     const target = resolved[name];
     if (!target) continue;
     const ref = target.supabaseProjectRef;
@@ -130,7 +124,7 @@ export async function publishSnapshot({
       continue;
     }
     // Empty is a wrong ref or a token scoped elsewhere, not a clean database:
-    // both projects permanently hold `00000000000000_initial_schema`. Publishing
+    // every real project permanently holds `00000000000000_initial_schema`. Publishing
     // it would hand every consumer "nothing is applied", which reads as clean.
     if (applied.migrations.length === 0 && !target.allowEmptyMigrationHistory) {
       allOk = false;

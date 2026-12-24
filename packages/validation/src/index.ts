@@ -21,10 +21,12 @@ export {
   FORBIDDEN_ANALYTICS_PROPERTY_KEYS,
   RESERVED_ANALYTICS_PROPERTY_KEYS_TEXT,
 } from "./analytics";
-// Client-side analytics opt-out. Fourth shared client gate alongside `can`,
-// `isModuleEnabled`, and `subscriptionWriteState`.
+// Client-side analytics opt-out. One of the shared client gates,
+// alongside `can` and `isModuleEnabled`.
 export * from "./analytics-opt-out";
 export * from "./api-error-codes";
+// Which dashboard links open the phone app (#4002, #6050).
+export * from "./app-link-paths";
 export * from "./app-moved";
 // Frapp Intelligence (#450): the request, the versioned stream format, and its copy.
 export * from "./ask";
@@ -96,10 +98,12 @@ export * from "./component-words";
 // mobile cannot disagree about ONLINE / DEGRADED / OFFLINE. Each app owns
 // the effects that feed it; this package owns the rule.
 export * from "./connection-state";
+export * from "./contact-email";
 // Councils (#5933): profiles, role packs and recruitment models.
 export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
+export * from "./council-events";
 export * from "./council-review";
 export * from "./council-school";
 export * from "./council-start";
@@ -118,6 +122,7 @@ export * from "./drive-file-link";
 export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
 export * from "./email-look";
+export * from "./email-reach";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.

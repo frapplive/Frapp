@@ -18,6 +18,7 @@ import {
   DIRECTORY_WORDS,
   type InvitedLineRow,
   directoryHeader,
+  directoryListAsked,
   directoryRowMenu,
 } from "./directory-page";
 
@@ -26,6 +27,17 @@ const member = (
   display_name: string,
   extra: Record<string, unknown> = {},
 ) => ({ user_id, display_name, role_ids: [] as string[], ...extra });
+
+describe("directoryListAsked", () => {
+  it("reads the list an address names, and nothing else", () => {
+    for (const list of ["actives", "new", "alumni", "all", "invited"]) {
+      expect(directoryListAsked(list)).toBe(list);
+    }
+    for (const other of ["pending", "", null, undefined]) {
+      expect(directoryListAsked(other)).toBeUndefined();
+    }
+  });
+});
 
 describe("directorySorts", () => {
   it("offers actives Name, Office, the class word, then the standings that are on", () => {
@@ -269,6 +281,28 @@ describe("memberFacts", () => {
     expect(facts.map((f) => f.key)).toEqual(["company", "city", "email"]);
   });
 
+  it("says an address is hidden by Apple, and leaves out a stand-in (#8922)", () => {
+    const of = (email: string) =>
+      memberFacts({ member: { email }, className: null, classWord: "Line" });
+    expect(of("k7q2@privaterelay.appleid.com")).toEqual([
+      { key: "emailHidden", label: "Email", value: "Hidden by Apple" },
+    ]);
+    expect(of("abc@users.invalid")).toEqual([]);
+  });
+
+  it("lists the other emails a member shares after the one they prefer (#8944)", () => {
+    expect(
+      memberFacts({
+        member: { email: "c@work.test", other_emails: ["a@school.test"] },
+        className: null,
+        classWord: "Line",
+      }).map((fact) => [fact.label, fact.value]),
+    ).toEqual([
+      ["Email", "c@work.test"],
+      ["Other email", "a@school.test"],
+    ]);
+  });
+
   it("keeps the raw number to call or text", () => {
     const phone = memberFacts({
       member: { phone: "+15185550142" },
@@ -282,7 +316,12 @@ describe("memberFacts", () => {
 });
 
 describe("directoryHeader (#7898 row 13)", () => {
-  const base = { canInvite: true, canGiveRole: true, hasMyLink: true };
+  const base = {
+    canInvite: true,
+    canGiveRole: true,
+    canCopyEmails: false,
+    hasMyLink: true,
+  };
   it("keeps Invite as the one button on Actives", () => {
     expect(directoryHeader({ ...base, list: "actives" })).toEqual({
       button: "invite",
@@ -302,12 +341,23 @@ describe("directoryHeader (#7898 row 13)", () => {
       lone: null,
     });
   });
+  it("leads Alumni with Copy emails for the exec board, Invite still in ... (#8922)", () => {
+    const exec = { ...base, canCopyEmails: true };
+    expect(directoryHeader({ ...exec, list: "alumni" })).toEqual({
+      button: "copyEmails",
+      more: ["myLink", "giveRoleToSeveral", "invite"],
+      lone: null,
+    });
+    expect(directoryHeader({ ...exec, list: "actives" }).button).toBe("invite");
+    expect(directoryHeader({ ...exec, list: "invited" }).button).toBeNull();
+  });
   it("draws a one-item ... as that item's icon button", () => {
     expect(
       directoryHeader({
         list: "actives",
         canInvite: false,
         canGiveRole: false,
+        canCopyEmails: false,
         hasMyLink: true,
       }),
     ).toEqual({ button: null, more: [], lone: "myLink" });
@@ -316,6 +366,7 @@ describe("directoryHeader (#7898 row 13)", () => {
         list: "alumni",
         canInvite: false,
         canGiveRole: false,
+        canCopyEmails: false,
         hasMyLink: false,
       }),
     ).toEqual({ button: null, more: [], lone: null });

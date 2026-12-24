@@ -1,7 +1,10 @@
-import { Redirect, usePathname } from "expo-router";
+import { useEffect } from "react";
+import { Redirect, usePathname, useRouter } from "expo-router";
 import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
-import { peekPendingCheckIn } from "@/lib/events/pending-check-in";
+import { peekPendingLink } from "@/lib/links/pending-link";
+import { clearScanReturn, peekScanReturn } from "@/frapp/council/kept-scan";
 import {
+  COUNCIL_CHECK_IN_FLOW_PATH,
   DELIBERATE_NEW_FRAPP_PATHS,
   FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
@@ -11,8 +14,7 @@ import {
   isJoinFlowPath,
 } from "@/frapp/onboarding/join/join-paths";
 import { JoinLayout } from "@/frapp/onboarding/join/join-layout";
-import { landingThenPath } from "@/frapp/shell/land-in-app";
-import { HOME_PATH, eventPath } from "@/frapp/shell/places";
+import { landingPath } from "@/frapp/shell/land-in-app";
 
 /**
  * Pin the group's anchor to sign-in.
@@ -49,8 +51,29 @@ export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
   const deliberate = DELIBERATE_NEW_FRAPP_PATHS.includes(pathname);
+  const router = useRouter();
+  const scanning = pathname === COUNCIL_CHECK_IN_FLOW_PATH;
+  // Signed in from a council's scan: back to it, whatever else is waiting.
+  // The stack stays mounted while it goes, because the scan is under sign-in.
+  const scan =
+    pathname === SIGN_IN_FLOW_PATH &&
+    destination !== "hold" &&
+    destination !== "sign-in"
+      ? peekScanReturn()
+      : null;
+  useEffect(() => {
+    if (scan) router.dismissTo(scan);
+  }, [scan, router]);
+  useEffect(() => {
+    if (scanning) clearScanReturn();
+  }, [scanning]);
 
-  if (destination === "hold") {
+  // Whoever scanned a council's code, before anything else asks something.
+  if (scanning) {
+    return <JoinLayout />;
+  }
+
+  if (destination === "hold" || scan) {
     return <JoinLayout covered />;
   }
 
@@ -90,19 +113,10 @@ export default function AuthLayout() {
     return <JoinLayout />;
   }
 
-  // A check-in link that sent a signed-out member to sign-in (#4767): open
-  // its event now instead of home. Only straight from sign-in: the welcome
-  // and founding end with their own navigation home, which would replace the
-  // event a moment after it opened.
-  const pendingCheckIn =
-    pathname === SIGN_IN_FLOW_PATH ? peekPendingCheckIn() : null;
-  if (pendingCheckIn) {
-    // Over Chat home, so the event's Back has somewhere in Frapp to go
-    // (`landInApp`).
-    return (
-      <Redirect href={landingThenPath(eventPath(pendingCheckIn.eventId))} />
-    );
-  }
-
-  return <Redirect href={HOME_PATH} />;
+  // A link that sent a signed-out member to sign-in (#4767, #6050): open it now
+  // instead of home. Only straight from sign-in: the welcome and founding end
+  // with their own navigation home, which would replace it a moment after it
+  // opened.
+  const kept = pathname === SIGN_IN_FLOW_PATH ? peekPendingLink() : null;
+  return <Redirect href={landingPath(kept)} />;
 }

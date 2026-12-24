@@ -52,7 +52,7 @@ For a PR that changes `apps/web/frapp/**` or `apps/mobile/frapp/**`: how the cha
 - [ ] Async states complete (loading, empty, error, success, and offline/degraded when network-dependent).
 - [ ] Accessibility baseline verified (focus visibility, labels for icon-only controls, contrast checks, keyboard flow), per `docs/guides/accessibility-testing.md`.
 - [ ] Responsive/adaptive behavior checked for impacted surfaces.
-- [ ] Microcopy uses production-grade language (no placeholder/vibe-coded copy).
+- [ ] Copy says what someone can do and explains nothing (`.claude/skills/ui-development/rulebook.md`, "Don't explain").
 - [ ] No dead-end controls: every actionable-looking control has behavior or explicit disabled rationale.
 - [ ] Fail fast on entitlements: if a route this UI calls carries a permission, subscription, or module gate, the control that starts the flow mirrors that gate (disabled + reason + recovery path) rather than letting the user complete a form the server will reject. See the fail-fast entitlement gating standard in `spec/ui/design-system/README.md`.
 - [ ] If this PR changes UX patterns, `spec/ui/design-system/README.md` and/or `spec/ui/design-system/writing.md` were updated.

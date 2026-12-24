@@ -34,6 +34,8 @@ import type {
   ChapterActivationMilestone,
   ChapterAiSettings,
   ChapterAuditLog,
+  ChapterCouncilEvent,
+  ChapterCouncilRoleRow,
   ChapterCustomField,
   ChapterDirectoryEntry,
   ChapterDirectoryRequest,
@@ -82,13 +84,23 @@ import type {
   ClaimedCouncilSchoolMail,
   ClaimedSuggestionMail,
   ClassMemberOrder,
+  ContactEmailCode,
+  ContactEmails,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
+  CouncilCheckInResult,
+  CouncilEvent,
+  CouncilEventChapterRow,
+  CouncilEventCheckInRow,
+  CouncilEventCount,
+  CouncilEventGoing,
+  CouncilEventPerson,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
   CouncilReview,
   CouncilReviewFacts,
+  CouncilRoleHolder,
   CouncilSchoolShareRow,
   DecideCouncilReviewResult,
   DiscordAuthorLink,
@@ -261,6 +273,14 @@ type TableDefinition<Row> = {
   }[];
 };
 
+/** One billing reminder a chapter's officers were sent. */
+export type BillingReminderRow = {
+  chapter_id: string;
+  kind: string;
+  due_on: string;
+  claimed_at: string;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -285,12 +305,15 @@ export interface Database {
       backwork_departments: TableDefinition<BackworkDepartment>;
       backwork_professors: TableDefinition<BackworkProfessor>;
       backwork_resources: TableDefinition<BackworkResource>;
+      /** `20261224011701` (#8877): the billing reminders already sent. */
+      billing_reminders: TableDefinition<BillingReminderRow>;
       birthday_posts: TableDefinition<BirthdayPost>;
       calendar_feeds: TableDefinition<CalendarFeed>;
       channel_read_receipts: TableDefinition<ChannelReadReceipt>;
       chapter_activation_milestones: TableDefinition<ChapterActivationMilestone>;
       chapter_ai_settings: TableDefinition<ChapterAiSettings>;
       chapter_audit_log: TableDefinition<ChapterAuditLog>;
+      chapter_council_roles: TableDefinition<ChapterCouncilRoleRow>;
       chapter_custom_fields: TableDefinition<ChapterCustomField>;
       chapter_directory: TableDefinition<ChapterDirectoryEntry>;
       chapter_directory_requests: TableDefinition<ChapterDirectoryRequest>;
@@ -332,8 +355,13 @@ export interface Database {
       chat_sidebar_pins: TableDefinition<ChatSidebarPin>;
       chat_sidebar_preferences: TableDefinition<ChatSidebarPreferences>;
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
+      contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
       council_chapters: TableDefinition<CouncilChapter>;
+      council_event_chapters: TableDefinition<CouncilEventChapterRow>;
+      council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
+      council_event_going: TableDefinition<CouncilEventGoing>;
+      council_events: TableDefinition<CouncilEvent>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
@@ -725,6 +753,19 @@ export interface Database {
         Returns: ChannelPhotoAttachment[];
       };
       /**
+       * `20261224024051` (#8909) — `returns jsonb`. A chapter's events from
+       * the approved councils it joined, as one member reads them.
+       */
+      chapter_council_events: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_event_id?: string | null;
+          p_since?: string | null;
+        };
+        Returns: ChapterCouncilEvent[];
+      };
+      /**
        * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
        * `who_can_see` and `who_can_post` in the chapter, falling back to the
        * chapter's top tier when a list would otherwise empty. Returns the ids
@@ -946,6 +987,21 @@ export interface Database {
         Returns: Json;
       };
       /**
+       * `20261224022932` (#8944). Checks a code against the account's open one
+       * and adds its address to `users.contact_emails` on a match. Answers
+       * `{ ok, reason, contact_email, contact_emails }`.
+       */
+      confirm_contact_email_code: {
+        Args: {
+          p_user_id: string;
+          p_code_id: string;
+          p_code_hash: string;
+          p_max_attempts: number;
+          p_max_emails: number;
+        };
+        Returns: Json;
+      };
+      /**
        * `20261125005308` (#5977). Checks a code typed on an interest form and,
        * on a match, stores the hash of the proof the submission spends.
        */
@@ -998,6 +1054,30 @@ export interface Database {
         };
         Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
+      /**
+       * `20261224024051` (#8909) — `returns jsonb`. One person onto a council
+       * event's sheet, once, while check-in is open.
+       */
+      council_event_check_in: {
+        Args: {
+          p_event_id: string;
+          p_chapter_id: string;
+          p_user_id: string | null;
+          p_name: string | null;
+          p_role: string | null;
+        };
+        Returns: CouncilCheckInResult;
+      };
+      /** `20261224024051` (#8909). What each chapter had to send, and sent. */
+      council_event_counts: {
+        Args: { p_event_ids: string[]; p_chapter_id?: string | null };
+        Returns: CouncilEventCount[];
+      };
+      /** `20261224024051` (#8909) — `returns jsonb`. The sign-in sheet. */
+      council_event_sheet: {
+        Args: { p_event_id: string; p_chapter_id?: string | null };
+        Returns: CouncilEventPerson[];
+      };
       /** `20261223045600` (#8802). The listed chapters an address already picked. */
       council_interest_form_picks: {
         Args: { p_council_id: string; p_email: string };
@@ -1019,6 +1099,11 @@ export interface Database {
       council_review_facts: {
         Args: { p_council_id: string };
         Returns: CouncilReviewFacts | null;
+      };
+      /** `20261224024051` (#8909). Who in a chapter fills each of these roles. */
+      council_role_holders: {
+        Args: { p_chapter_id: string; p_labels: string[] };
+        Returns: CouncilRoleHolder[];
       };
       council_school_list: {
         Args: {
@@ -1674,6 +1759,11 @@ export interface Database {
         };
         Returns: PredictionStake;
       };
+      /** `20261224022932` (#8944). `p_email` null is the sign-in email. */
+      prefer_contact_email: {
+        Args: { p_user_id: string; p_email: string | null };
+        Returns: ContactEmails[];
+      };
       /** `20261125005308` (#5977). What the withdraw link's page shows. */
       preview_interest_form_withdrawal: {
         Args: { p_token_hash: string };
@@ -1960,6 +2050,11 @@ export interface Database {
       release_ring_of: {
         Args: { p_user_id: string };
         Returns: ReleaseRingParts[];
+      };
+      /** `20261224022932` (#8944). A preferred one leaves the sign-in email. */
+      remove_contact_email: {
+        Args: { p_user_id: string; p_email: string };
+        Returns: ContactEmails[];
       };
       remove_private_channel_member: {
         Args: {
@@ -2293,6 +2388,16 @@ export interface Database {
         };
         Returns: string | null;
       };
+      /** `20261224024051` (#8909). Chooses or clears who fills a role a council asks for. */
+      set_chapter_council_role: {
+        Args: {
+          p_chapter_id: string;
+          p_label: string;
+          p_user_id: string | null;
+          p_set_by: string;
+        };
+        Returns: undefined;
+      };
       /**
        * `20261111233000` (#3722). Sets a category's who-can-see and
        * who-can-post lists, and the same lists on every channel in it that
@@ -2492,6 +2597,27 @@ export interface Database {
       /** `20261223155246`: see `cast_rush_bid_vote`. */
       skip_rush_bid_vote_name: {
         Args: { p_chapter_id: string; p_name_id: string };
+        Returns: Json;
+      };
+      /**
+       * `20261224022932` (#8944). Counts the ceilings and stores a new code
+       * for `users.contact_emails`. Answers
+       * `{ ok, reason, id, expires_at, retry_after_seconds }`.
+       */
+      start_contact_email_code: {
+        Args: {
+          p_user_id: string;
+          p_email: string;
+          p_code_salt: string;
+          p_code_hash: string;
+          p_ip_hash: string | null;
+          p_ttl_seconds: number;
+          p_window_seconds: number;
+          p_max_per_address: number;
+          p_max_per_ip: number;
+          p_max_per_account: number;
+          p_cooldown_seconds: number;
+        };
         Returns: Json;
       };
       /** `20261125005308` (#5977). Records an interest form's code under its ceilings. */

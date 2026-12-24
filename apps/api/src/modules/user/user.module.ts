@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
 import { UserService } from '../../application/services/user.service';
+import { ContactEmailService } from '../../application/services/contact-email.service';
+import { CONTACT_EMAIL_REPOSITORY } from '#domain/repositories/contact-email.repository.interface';
+import { SupabaseContactEmailRepository } from '../../infrastructure/supabase/repositories/supabase-contact-email.repository';
+import { EmailModule } from '../email/email.module';
 import { DisplayNameLockService } from '../../application/services/display-name-lock.service';
 import { ChapterAuditLogService } from '../../application/services/chapter-audit-log.service';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
@@ -29,6 +33,8 @@ import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/rep
     AnalyticsModule,
     AuthModule,
     ChapterModule,
+    // The emails a person adds, and the codes that prove them (#8944).
+    EmailModule,
     RbacModule,
     // Account deletion sweeps the departing member's chapters' report exports
     // alongside their profile photos (spec/behavior/data-retention.md).
@@ -43,6 +49,11 @@ import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/rep
   controllers: [UserController],
   providers: [
     UserService,
+    ContactEmailService,
+    {
+      provide: CONTACT_EMAIL_REPOSITORY,
+      useClass: SupabaseContactEmailRepository,
+    },
     // #5801: whether a member's own rename is locked, and its audit line.
     // `CHAPTER_REPOSITORY` and `ROLE_REPOSITORY` come from `ChapterModule`.
     DisplayNameLockService,

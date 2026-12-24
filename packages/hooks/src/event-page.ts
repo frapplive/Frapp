@@ -34,6 +34,7 @@ import {
   midSentence,
   madeEvent,
 } from "@repo/validation";
+import { useChatOnly } from "./chapter-gates";
 import { onFirstTry } from "./first-try";
 import { rosterRowCame } from "./event-roster";
 import {
@@ -183,8 +184,7 @@ export const EVENT_PAGE_WORDS = {
     required: "Required event",
     tentative: EVENT_TENTATIVE_LABEL,
     calendarOnly: EVENT_CALENDAR_ONLY_LABEL,
-    repeats: (cadence: string) =>
-      `Repeats ${midSentence(cadence)}`,
+    repeats: (cadence: string) => `Repeats ${midSentence(cadence)}`,
     points: (points: string) => points,
   },
   /** A person's mark on People (#7897), as their symbol's word. */
@@ -640,7 +640,10 @@ export function useEventPage(
         event as unknown as EventTimingFields,
       )
     : "upcoming";
-  const takes = !!event?.can_take_attendance;
+  // A chat only chapter reads the event and changes nothing on it (#8877):
+  // the server refuses all but withdrawing the viewer's own excuse.
+  const chatOnly = useChatOnly();
+  const takes = !!event?.can_take_attendance && !chatOnly;
   const decides = !!event?.can_decide_excuses;
   const showsRoster = takes && phase !== "upcoming";
   // Who came, read only (#7897, today's `events:view_attendance` roster):
@@ -795,10 +798,11 @@ export function useEventPage(
     }
   }
 
-  const canUpdateEvents = can("events:update", permissions);
+  const canUpdateEvents = !chatOnly && can("events:update", permissions);
   // Whoever made the event edits it too (Paul, 2026-12-16), as the server's
   // `assertMayUpdate`; Required and points stay with `events:update`.
-  const canEdit = canUpdateEvents || madeEvent(event, viewerId, permissions);
+  const canEdit =
+    !chatOnly && (canUpdateEvents || madeEvent(event, viewerId, permissions));
   const deciding = { viewerId, canUpdateEvents };
   const excuseRows =
     decides && excuses.data
@@ -808,7 +812,7 @@ export function useEventPage(
               ? EVENT_PAGE_WORDS.you
               : nameFor(excuse.decided_by)
             : null;
-          const decidable = canDecideExcuse(excuse, deciding);
+          const decidable = !chatOnly && canDecideExcuse(excuse, deciding);
           const meta = excuseMeta(excuse, decider, now);
           const reason = excuse.reason.trim();
           return {
@@ -829,7 +833,7 @@ export function useEventPage(
         })
       : null;
 
-  const view = myExcuseView({
+  const asked = myExcuseView({
     required,
     mine: mine.data,
     mineUnanswered: mine.data === undefined,
@@ -840,6 +844,11 @@ export function useEventPage(
     opensMinutes: event.check_in_opens_minutes,
     now,
   });
+  const view: MyExcuseView = !chatOnly
+    ? asked
+    : asked.kind === "sent"
+      ? { ...asked, canEdit: false }
+      : { kind: "none" };
   const receiver = mine.data?.receiver?.display_name?.trim() || null;
 
   const failed = showsRoster

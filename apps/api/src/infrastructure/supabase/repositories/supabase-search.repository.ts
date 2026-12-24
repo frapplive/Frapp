@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { preferredEmail } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
 import {
@@ -99,6 +100,15 @@ function newestFirst(a: ChatMessage, b: ChatMessage): number {
   return a.id < b.id ? 1 : -1;
 }
 
+/** The columns a member hit embeds from `users`. */
+type SearchedUser = {
+  id: string;
+  display_name: string;
+  email: string;
+  contact_email: string | null;
+  contact_emails: string[] | null;
+};
+
 @Injectable()
 export class SupabaseSearchRepository implements ISearchRepository {
   constructor(
@@ -198,7 +208,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     const { data, error } = (await this.supabase
       .from('members')
       .select(
-        'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email)',
+        'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email, contact_email, contact_emails)',
       )
       .eq('chapter_id', chapterId)
       .textSearch('users.display_name_search', query, TEXT_SEARCH)
@@ -209,10 +219,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
       // PostgREST returns a to-one embed as an object, but older/looser typings
       // and the mocked client in tests can hand back a single-element array.
       // Accept both rather than letting the shape decide whether search works.
-      users:
-        | { id: string; display_name: string; email: string }
-        | { id: string; display_name: string; email: string }[]
-        | null;
+      users: SearchedUser | SearchedUser[] | null;
     }>;
     if (error) throw new SupabaseQueryError(error);
     if (!data?.length) return [];
@@ -226,7 +233,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
           user_id: row.user_id,
           chapter_id: row.chapter_id,
           display_name: user.display_name ?? '',
-          email: user.email ?? '',
+          email: preferredEmail(user),
         },
       ];
     });

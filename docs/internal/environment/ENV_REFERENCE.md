@@ -11,7 +11,7 @@ App values live in Infisical. Two sets do not: the mobile `EXPO_PUBLIC_*` values
 | UI name     | **Slug**      | When it's used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Maps to                                                                                                                                  |
 | ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Development | **`dev`**     | Running the app on your machine against local Docker Supabase                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `npm run dev:stack` (API + web + landing); per-app: see [`LOCAL_DEV.md`](./LOCAL_DEV.md)                                                 |
-| Staging     | **`staging`** | Deployed to staging when code merges to `main` branch: `deploy-staging.yml`'s call into `_deploy.yml` injects this environment once for the migrations, the staging API's image build, and the web and landing builds. Web and landing deploy from CI since the Vercel projects were unlinked from Git, and each app builds against the keys it reads ([`SECRETS_MANAGEMENT.md` § Staging web and landing](./SECRETS_MANAGEMENT.md#staging-web-and-landing-injected-at-build-not-synced)) | Vercel Preview builds (at build time, no sync), the staging API on Cloud Run (through its Secret Manager sync), Supabase staging project |
+| Staging     | **`staging`** | The old staging. Nothing deploys it any more: only its nightly backup and the storage quota check still read this environment, until staging is deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643))                                                                                                                                                                                                                                                                                                                                       | The staging API on Cloud Run (through its Secret Manager sync), Supabase staging project                                                 |
 | Production  | **`prod`**    | Deployed to production infra when a commit is dispatched through `deploy-production.yml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Vercel Production, Cloud Run production (#5228), Supabase production project                                                             |
 
 Use the slug, never the UI name: `infisical run`, a workflow's `env-slug:` and `.infisical.json` all take the slug. `npm run check:env-slugs` fails on any other.
@@ -147,7 +147,7 @@ To make the token: https://supabase.com/dashboard/account/tokens → **Generate 
 
 - `SUPABASE_ACCESS_TOKEN`: the **Read-only** preset. `supabase-quota.yml` also needs **Disk Config** and **Database** read; without one its alert reports HTTP 403.
 
-Supabase tokens expire, so note the date when you make one. Staging's current `SUPABASE_ACCESS_TOKEN` expires on 2027-09-01. Renew it before then, because staging deploys stop without it.
+Supabase tokens expire, so note the date when you make one. Staging's current `SUPABASE_ACCESS_TOKEN` expires on 2027-09-01. Staging should be gone by then ([#7643](https://github.com/frapplive/Frapp/issues/7643)).
 
 ### Offsite Backup Secrets
 
@@ -305,22 +305,7 @@ How Infisical reaches Google Cloud: [`SECRETS_MANAGEMENT.md` § 5](./SECRETS_MAN
 
 ### Dev log channel
 
-The team's Dev log channel takes one token, split so no store holds both halves: `DEV_LOG_TOKEN` in GitHub's `automation` environment, and its hash with the two ids in Infisical `staging`. Leave `dev` and `prod` empty: the team's channel is on staging (Paul, 2026-11-16), and without the hash the route answers 404.
-
-To issue a token (Paul), API side first:
-
-1. In a terminal, make the token and print its hash, 64 hex characters:
-
-   ```bash
-   TOKEN="devlog_$(openssl rand -hex 32)"
-   printf %s "$TOKEN" | sha256sum | cut -d' ' -f1
-   ```
-
-2. In Infisical `staging`, set `DEV_LOG_TOKEN_SHA256` to the hash, `DEV_LOG_CHAPTER_ID` to the team chapter's id and `DEV_LOG_CHANNEL_ID` to its Dev Log channel's id.
-3. Get staging's API redeployed. Only a merge that changes the API's image does it; re-running **Deploy staging** for the commit already serving does not.
-4. Run `printf %s "$TOKEN"`, and paste the output into GitHub → Settings → Environments → `automation` → **Add environment secret**, named `DEV_LOG_TOKEN`. Close the terminal.
-
-To revoke it, delete `DEV_LOG_TOKEN_SHA256` and redeploy as in step 3; the token works until that deploy. To rotate it, run all four steps again: posts fail with 401 between the deploy and step 4.
+These three are the API's half of a token that let a workflow post to the team's channel on staging. The workflow is gone, so nothing posts, and the route and these names go next ([#7643](https://github.com/frapplive/Frapp/issues/7643)). Set none of them anywhere: without the hash the route answers 404.
 
 ---
 

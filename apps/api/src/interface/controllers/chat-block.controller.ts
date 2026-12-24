@@ -23,7 +23,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import {
   CurrentChapterId,
@@ -44,7 +44,7 @@ import {
  * root-level literal route on `@Controller('channels')` has to be declared
  * above `@Get(':id')` or be swallowed by it (#990).
  *
- * **`@SubscriptionExempt()`** — see `ChatReportController`'s docblock for the
+ * **`@FreeTier()`** — see `ChatReportController`'s docblock for the
  * argument. Being able to stop an abusive member reaching you is not something
  * a chapter's billing status may switch off.
  *
@@ -65,7 +65,7 @@ import {
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
-@SubscriptionExempt()
+@FreeTier()
 // Councils too (#5933): the council space reuses the chapter shell.
 @TenantKinds('chapter', 'council')
 @Controller('chat/blocks')

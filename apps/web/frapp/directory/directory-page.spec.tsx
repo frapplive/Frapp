@@ -22,6 +22,7 @@ import {
   scaleRows,
 } from "@repo/hooks/directory-scale-fixtures";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
+import { Toaster } from "../ui/toast";
 import { DirectoryPage } from "./directory-page";
 
 /**
@@ -247,6 +248,86 @@ describe("DirectoryPage", () => {
     expect(
       await screen.findByRole("button", { name: "Copied" }),
     ).toBeInTheDocument();
+  });
+
+  const EXEC = {
+    list: "alumni",
+    can: { invite: false, giveRole: false, copyEmails: true },
+    emails: {
+      text: "ana@example.com, ben@example.com",
+      count: 2,
+      hidden: 1,
+      missing: 0,
+      coming: false,
+    },
+  };
+
+  it("copies the emails of everyone shown on Alumni, and says who was left out (#8922)", async () => {
+    state.dir = directory(EXEC);
+    render(
+      <>
+        <DirectoryPage />
+        <Toaster />
+      </>,
+    );
+    const user = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(screen.getByRole("button", { name: "Copy emails" }));
+    expect(write).toHaveBeenCalledWith("ana@example.com, ben@example.com");
+    expect(
+      await screen.findByText("2 emails copied, 1 hidden by Apple"),
+    ).toBeInTheDocument();
+  });
+
+  it("greys Copy emails with nobody to copy, and draws none for a member", () => {
+    state.dir = directory({
+      ...EXEC,
+      emails: { ...EXEC.emails, text: "", count: 0 },
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByRole("button", { name: "Copy emails" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    cleanup();
+    state.dir = directory({ ...EXEC, can: { invite: false, giveRole: false } });
+    render(<DirectoryPage />);
+    expect(screen.queryByRole("button", { name: "Copy emails" })).toBeNull();
+  });
+
+  it("gives alumni their own columns on a wide list, and says whose email Apple hides", () => {
+    state.width = 940;
+    const alumnus = (id: string, name: string, member: object) =>
+      row(id, name, {
+        columns: { office: null, className: null, year: 2020 },
+        member: {
+          id: `m-${id}`,
+          user_id: id,
+          is_alumni: true,
+          ...member,
+        } as never,
+      });
+    state.dir = directory({
+      ...EXEC,
+      rows: [
+        alumnus("u1", "Ana Alder", {
+          current_city: "Boston",
+          current_company: "Harbor Bank",
+          email: "ana@example.com",
+        }),
+        alumnus("u2", "Ben Birch", { email: "k7@privaterelay.appleid.com" }),
+        alumnus("u3", "Cam Cedar", { email: "x@users.invalid" }),
+      ],
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByTestId("directory-columns")).toHaveTextContent(
+      "NameGraduatedCityCompanyEmail",
+    );
+    for (const words of ["Boston", "Harbor Bank", "ana@example.com"]) {
+      expect(screen.getByText(words)).toBeInTheDocument();
+    }
+    expect(screen.getByText("Hidden by Apple")).toBeInTheDocument();
+    expect(screen.queryByText(/privaterelay|users\.invalid/)).toBeNull();
   });
 
   it('holds Invite as the button on Actives, and in "..." on Alumni (#7898 row 13)', async () => {

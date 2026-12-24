@@ -369,7 +369,7 @@ describe('SupabaseSearchRepository — query shape', () => {
 
     // one query, with the join and the match both pushed into SQL
     expect(chains.members.select).toHaveBeenCalledWith(
-      'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email)',
+      'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email, contact_email, contact_emails)',
     );
     expect(chains.members.eq).toHaveBeenCalledWith('chapter_id', 'ch-1');
     expect(chains.members.limit).toHaveBeenCalledWith(10);
@@ -395,7 +395,13 @@ describe('SupabaseSearchRepository — query shape', () => {
           user_id: 'u-2',
           chapter_id: 'ch-1',
           users: [
-            { id: 'u-2', display_name: 'Ann Budgetson', email: 'a@x.dev' },
+            {
+              id: 'u-2',
+              display_name: 'Ann Budgetson',
+              email: 'a@x.dev',
+              contact_email: 'a@home.dev',
+              contact_emails: ['a@home.dev'],
+            },
           ],
         },
         // an embed that came back empty must be dropped, not returned blank
@@ -418,7 +424,8 @@ describe('SupabaseSearchRepository — query shape', () => {
         user_id: 'u-2',
         chapter_id: 'ch-1',
         display_name: 'Ann Budgetson',
-        email: 'a@x.dev',
+        // The one they prefer (#8944).
+        email: 'a@home.dev',
       },
     ]);
   });

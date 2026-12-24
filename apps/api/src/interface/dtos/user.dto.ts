@@ -1,5 +1,6 @@
 import {
   Equals,
+  IsEmail,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -18,6 +19,7 @@ import { Transform } from 'class-transformer';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  CONTACT_EMAIL_CODE_LENGTH,
   BIRTH_YEAR_MAX,
   BIRTH_YEAR_MIN,
   BIRTHDAY_VISIBILITIES,
@@ -406,4 +408,75 @@ export class UpdateUserDto {
   @ValidateIf((_obj, value) => value !== undefined)
   @IsIn(BIRTHDAY_VISIBILITIES)
   birthday_visibility?: BirthdayVisibility;
+}
+
+/** Ask for a code to an email to add (#8944). */
+export class SendContactEmailCodeDto {
+  @ApiProperty({
+    description:
+      "The address to add. Not one the account already has, and not one of Apple's hidden addresses.",
+    example: 'jordan@example.com',
+    maxLength: 254,
+  })
+  @IsEmail()
+  @MaxLength(254)
+  email: string;
+}
+
+export class ConfirmContactEmailDto {
+  @ApiProperty({
+    description: 'The six-digit code from the email.',
+    example: '123456',
+    minLength: CONTACT_EMAIL_CODE_LENGTH,
+    maxLength: CONTACT_EMAIL_CODE_LENGTH,
+  })
+  @IsString()
+  @Matches(new RegExp(`^\\s*\\d{${CONTACT_EMAIL_CODE_LENGTH}}\\s*$`), {
+    message: `code must be ${CONTACT_EMAIL_CODE_LENGTH} digits`,
+  })
+  code: string;
+}
+
+/** A code that went out. */
+export class SentContactEmailCodeDto {
+  @ApiProperty({ description: 'The address the code went to, in lower case.' })
+  email: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the code stops working.',
+  })
+  expires_at: string;
+
+  @ApiProperty({
+    description: 'Seconds before another code can be asked for.',
+    example: 60,
+  })
+  resend_after_seconds: number;
+}
+
+/** Which of the caller's emails to prefer or remove. */
+export class PickContactEmailDto {
+  @ApiProperty({ example: 'jordan@example.com', maxLength: 254 })
+  // Not `@IsEmail()`: an Apple sign-in with no address has a stand-in.
+  @IsString()
+  @MaxLength(254)
+  email: string;
+}
+
+/** The emails the caller added, and the one they prefer. */
+export class ContactEmailsDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The one of `contact_emails` they prefer to be reached at; null is their sign-in email.',
+  })
+  contact_email: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'The emails they added beside the one they sign in with.',
+  })
+  contact_emails: string[];
 }

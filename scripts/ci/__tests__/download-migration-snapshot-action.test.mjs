@@ -6,11 +6,11 @@
 // same text-based way deploy-production-fence.test.mjs does) and run it
 // against a stubbed `gh` that answers from fixtures. What they pin:
 //
-//   - that `wait` ignores Deploy staging and any deploy still in progress. It
-//     used to wait for both, and on an evening of merges minutes apart it failed
+//   - that `wait` ignores any deploy still in progress. It used to wait for
+//     one, and on an evening of merges minutes apart it failed
 //     PRs it had not tested (#2832);
-//   - that `wait` does wait for the publish a finished Deploy production run
-//     triggers, and fails, naming the publisher, when that never lands;
+//   - that `wait` does wait for the publish a finished production deploy
+//     starts, and fails, naming the publisher, when that never lands;
 //   - that `use` looks at no deploy at all;
 //   - that a snapshot from anywhere but `main`, its forks included, is passed
 //     over: anyone who can push a branch could forge one (#2518, #2583);
@@ -29,6 +29,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+
+import { workflowJobs } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const ACTION = join(REPO_ROOT, ".github", "actions", "download-migration-snapshot", "action.yml");
@@ -175,7 +177,7 @@ const publisherRun = (id, startedAt) => ({
   id,
   head_sha: "pubsha",
   head_branch: "main",
-  event: "workflow_run",
+  event: "workflow_dispatch",
   run_started_at: startedAt,
   head_repository: { full_name: REPO },
 });
@@ -194,7 +196,14 @@ const PUBLISHER_ROUTES = [
 ];
 
 const deployRun = (id, updatedAt) => ({ id, updated_at: updatedAt, head_repository: { full_name: REPO } });
-const jobs = (...completed) => ({ jobs: completed.map((completed_at) => ({ completed_at })) });
+const DEPLOY_JOB = `${workflowJobs(join(REPO_ROOT, ".github", "workflows", "deploy-production.yml")).find((job) => job.jobId === "deploy").keys.get("name")} / deploy`;
+// A run's jobs: its deploy job's end, then the end of a phone job after it.
+const jobs = (deployed, last = deployed, conclusion = "success") => ({
+  jobs: [
+    { name: DEPLOY_JOB, conclusion, completed_at: deployed },
+    { name: "Publish the live SHA as an OTA update", conclusion: "success", completed_at: last },
+  ],
+});
 
 describe("download-migration-snapshot find step", { skip }, () => {
   before(() => {
@@ -233,26 +242,6 @@ fi
     assert.deepEqual(r.sleeps, []);
   });
 
-  it("wait: passes at once while Deploy staging is running and has finished since (#2832)", () => {
-    // Staging deploys on every merge, so "no staging deploy in flight" can stay
-    // false for hours. Every staging lookup here would answer "busy".
-    const busy = { workflow_runs: [deployRun(21, "2026-09-23T12:10:00Z")] };
-    const r = run({
-      onStale: "wait",
-      fixtures: { ...PUBLISHER, "staging-busy.json": busy, "jobs-21.json": jobs("2026-09-23T12:08:00Z") },
-      routes: [
-        ...PUBLISHER_ROUTES,
-        ["/deploy-staging\\.yml/runs", "staging-busy.json"],
-        ["/runs/21/jobs", "jobs-21.json"],
-        ["/deploy-production\\.yml/runs", "none.json"],
-      ],
-    });
-    assert.equal(r.status, 0, r.stderr + r.stdout);
-    assert.match(r.output, /run-id=7001/);
-    assert.deepEqual(r.sleeps, []);
-    assert.equal(r.calls.some((path) => path.includes("deploy-staging")), false);
-  });
-
   it("wait: asks only for finished Deploy production runs, never one in progress", () => {
     // With Deploy on merge on, production deploys much of the day. Waiting for
     // one in progress would bring #2832 back from the other side.
@@ -271,16 +260,15 @@ fi
     assert.ok(asked.every((path) => path.includes("status=completed")), asked.join("\n"));
   });
 
-  it("wait: a Deploy production run that finished before the snapshot needs no wait", () => {
+  it("wait: a run whose deploy job finished before the snapshot needs no wait, however late its phone jobs end", () => {
     const r = run({
       onStale: "wait",
       fixtures: {
         ...PUBLISHER,
-        // `updated_at` trails the last job by minutes, so only the jobs show that
-        // this run ended before the snapshot started: it is the run that
-        // triggered it.
-        "prod.json": { workflow_runs: [deployRun(23, "2026-09-23T12:03:00Z")] },
-        "jobs-23.json": jobs("2026-09-23T11:50:00Z", "2026-09-23T11:59:00Z"),
+        // Its phone jobs ended after the snapshot started, but the deploy job,
+        // which started that snapshot, ended before it.
+        "prod.json": { workflow_runs: [deployRun(23, "2026-09-23T12:13:00Z")] },
+        "jobs-23.json": jobs("2026-09-23T11:59:00Z", "2026-09-23T12:10:00Z"),
       },
       routes: [...PUBLISHER_ROUTES, ["/deploy-production\\.yml/runs", "prod.json"], ["/runs/23/jobs", "jobs-23.json"]],
     });
@@ -293,12 +281,12 @@ fi
     fixtures: {
       ...PUBLISHER,
       "prod.json": { workflow_runs: [deployRun(24, "2026-09-23T12:10:00Z")] },
-      "jobs-24.json": jobs("2026-09-23T12:05:00Z", "2026-09-23T12:08:00Z"),
+      "jobs-24.json": jobs("2026-09-23T12:08:00Z", "2026-09-23T12:09:00Z"),
     },
     routes: [...PUBLISHER_ROUTES, ["/deploy-production\\.yml/runs", "prod.json"], ["/runs/24/jobs", "jobs-24.json"]],
   };
 
-  it("wait: waits for the publish a finished Deploy production run triggers, then uses that one", () => {
+  it("wait: waits for the publish a finished Deploy production run started, then uses that one", () => {
     const r = run({
       onStale: "wait",
       fixtures: {
@@ -313,7 +301,17 @@ fi
     assert.equal(r.status, 0, r.stderr + r.stdout);
     assert.deepEqual(r.sleeps, ["45", "45"]);
     assert.match(r.output, /run-id=7002/);
-    assert.match(r.stdout, /predates a Deploy production run that finished at 2026-09-23T12:08:00Z/);
+    assert.match(r.stdout, /predates a production deploy that finished at 2026-09-23T12:08:00Z/);
+  });
+
+  it("wait: a run that skipped its deploy job changed no database, so it needs no wait", () => {
+    const r = run({
+      onStale: "wait",
+      fixtures: { ...deployedSince.fixtures, "jobs-24.json": jobs("2026-09-23T12:08:00Z", "2026-09-23T12:09:00Z", "skipped") },
+      routes: deployedSince.routes,
+    });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.deepEqual(r.sleeps, []);
   });
 
   it("wait: looks past the newest run, because a re-run of an older one can finish last", () => {

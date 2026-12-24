@@ -12,7 +12,7 @@
  * their own files, now said once for both trees.
  */
 
-import { DELETE_ACCOUNT_WORDS } from "@repo/validation";
+import { CONTACT_EMAILS_MAX, DELETE_ACCOUNT_WORDS } from "@repo/validation";
 
 /** Google Calendar on the web, which Open Google Calendar opens. */
 export const GOOGLE_CALENDAR_WEB = "https://calendar.google.com/calendar/r";
@@ -99,7 +99,35 @@ export const ACCOUNT_PAGE_WORDS = {
   /** Today's words for it, which are Paul's to change (`legal.ts`). */
   deleteAccount: DELETE_ACCOUNT_WORDS.action,
   signInLoadFailed: "Couldn't load how you sign in",
-  /** The ⋯ beside a sign-in method. */
+  /** The emails you share, one of them preferred (#8944). */
+  contactEmails: "Contact emails",
+  contactEmailNone: "None yet",
+  contactEmailAdd: "Add email",
+  /** Add email's hover word at the most there can be. */
+  contactEmailsFull: `${CONTACT_EMAILS_MAX} emails added`,
+  contactEmailPreferred: "Preferred",
+  contactEmailPrefer: "Make preferred",
+  contactEmailRemove: "Remove",
+  contactEmailField: "Email",
+  contactEmailPlaceholder: "you@example.com",
+  contactEmailNeeded: "Email needed",
+  contactEmailSendCode: "Send code",
+  contactEmailCode: "6-digit code",
+  contactEmailCodeNeeded: "Code needed",
+  contactEmailConfirm: "Confirm",
+  contactEmailResend: "Send a new code",
+  contactEmailAnother: "Use another email",
+  contactEmailSaved: "Email added",
+  contactEmailRemoveTitle: "Remove this email?",
+  /** Send code's hover word while the last code is too recent. */
+  contactEmailWait: "Wait to resend",
+  contactEmailRemoved: "Email removed",
+  contactEmailSendFailed: "Couldn't send the code",
+  contactEmailConfirmFailed: "Couldn't check the code",
+  contactEmailPreferFailed: "Couldn't change the preferred email",
+  contactEmailRemoveFailed: "Couldn't remove the email",
+  contactEmailsLoadFailed: "Couldn't load your emails",
+  /** The ⋯ beside a sign-in method or an email. */
   more: (label: string) => `More for ${label}`,
 } as const;
 

@@ -59,6 +59,8 @@ const TENANT_SCOPE_BACKLOG: Record<string, string> = {
     "member_app_seen is per-member and chapter-independent (#6611): it has no chapter column, and is written only through record_member_app_seen for the caller's own id.",
   'supabase-member-device.repository.ts':
     "member_devices is per-member and chapter-independent (#6564): it has no chapter column, and every function takes the caller's own users.id and touches only that member's Auth sessions.",
+  'supabase-contact-email.repository.ts':
+    "contact_email_codes is per-user and chapter-independent (#8944): it has no chapter column, and every call takes the caller's own users.id. What the functions hold is proven in scripts/pglite/tiers/contact-email.mjs.",
   'supabase-release-ring.repository.ts':
     'a release ring is per person and chapter-independent (#7336): release_ring_of takes a users.id and spans every chapter that person is in, and setOwn writes the one row of that person, after MemberService.memberInProfileReach has placed them in the chapter of the officer, and in no other.',
   'supabase-chat-thread.repository.ts':

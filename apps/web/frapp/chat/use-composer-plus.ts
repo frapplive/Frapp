@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import * as Sentry from "@sentry/nextjs";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { rosterResolver } from "@repo/chat-core/match-member";
-import {
-  PLUS_MENU_CREATE_ROWS,
-  plusCreateForms,
-} from "@repo/chat-core/plus-menu";
+import { plusCreateContext } from "@repo/chat-core/plus-menu";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
-import { useChannels, useChapterRoster, useMyPermissions } from "@repo/hooks";
+import {
+  useChannels,
+  useChapterRoster,
+  useChatOnly,
+  useMyPermissions,
+} from "@repo/hooks";
 import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import {
   keepCreateDraft,
@@ -20,7 +22,8 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import type { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { toast } from "../ui/toast";
 import { useChapterModules } from "./chapter-modules";
-import type { ComposerCreate, ComposerSlash } from "./composer";
+import type { ComposerCreate } from "./composer-plus";
+import type { ComposerSlash } from "./use-composer-slash";
 
 /**
  * What a conversation's composer makes besides words: the plus's Poll, Event
@@ -48,6 +51,7 @@ export function useComposerPlus({
   seeded: number;
 } {
   const modules = useChapterModules();
+  const chatOnly = useChatOnly();
   const { isOffline } = useNetwork();
   const permissionsRead = useMyPermissions();
   const permissions = permissionsRead.data?.permissions as
@@ -55,15 +59,14 @@ export function useComposerPlus({
   const keptKinds = useKeptCreateKinds(viewerId, channelId);
   const [seeded, setSeeded] = useState(0);
   const create: ComposerCreate = {
-    context: {
-      rows: PLUS_MENU_CREATE_ROWS,
-      forms: plusCreateForms(permissions, permissionsRead.isError),
-      moduleStatus: modules.status,
-      isModuleEnabled: modules.isEnabled,
+    context: plusCreateContext({
+      role: permissionsRead,
+      modules,
+      chatOnly,
       offline: isOffline,
       // Read only by the footer, which the new plus doesn't draw.
       roleRetryHint: "",
-    },
+    }),
     drafts: keptKinds,
     onOpen: (kind, seed) => {
       // A typed command's details fill the form (#7873), as today's chat

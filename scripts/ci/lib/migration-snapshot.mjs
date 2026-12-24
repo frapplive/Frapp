@@ -43,14 +43,13 @@ export const SNAPSHOT_WORKFLOW = ".github/workflows/migration-snapshot.yml";
  * main freshness rule.
  *
  * The main rule lives in `.github/actions/download-migration-snapshot`: the
- * snapshot must have been read after the latest finished `Deploy production` run
- * on `main`, which triggers a publish. Off `main` the download action waits for
+ * snapshot must have been read after the `deploy` job of the latest finished
+ * `Deploy production` run on `main`, and that run starts a publish. Off `main` the download action waits for
  * a lagging one (its header sets the budget), then fails the gates, naming the
  * publisher. Runs on `main` take the newest snapshot as it is.
  *
  * This limit is the only guard on everything else: a publisher that has been
- * failing since the last Deploy production run, staging's half, which nothing
- * waits for (the action's header says why), and an apply made by hand. Scheduled
+ * failing since the last Deploy production run, and an apply made by hand. Scheduled
  * runs here start hours late (the 06:30 `db-backup.yml` cron started at 11:52Z
  * on 2026-09-23), so 24 hours spans a missed day of the 4-hourly schedule.
  */

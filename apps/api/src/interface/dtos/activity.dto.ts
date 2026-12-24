@@ -79,7 +79,12 @@ import type {
 import type {
   NeedsYou,
   NeedsYouAsk,
+  NeedsYouBilling,
 } from '../../application/services/activity-needs-you.service';
+import {
+  NEEDS_YOU_BILLING_KINDS,
+  type NeedsYouBillingKind,
+} from '@repo/validation';
 import type { CouncilInvite } from '../../application/services/council-invites';
 import type {
   ActivityNow,
@@ -1638,6 +1643,22 @@ export class ActivityNowDto implements ActivityNow {
   events: ActivityEventDto[];
 }
 
+export class NeedsYouBillingDto implements NeedsYouBilling {
+  @ApiProperty({
+    enum: NEEDS_YOU_BILLING_KINDS,
+    description:
+      '`free_ending`: the free days are ending with no card. `free_ended`: they ended. `card_failed`: a charge was declined. `plan_ending`: the plan was canceled and is about to end.',
+  })
+  kind: NeedsYouBillingKind;
+
+  @ApiProperty({
+    format: 'date',
+    description:
+      'The last free or paid day; for `free_ended` and `card_failed`, the day the chapter goes chat only.',
+  })
+  on: string;
+}
+
 export class NeedsYouAskDto implements NeedsYouAsk {
   @ApiProperty({
     enum: ['poll', 'signup', 'headcount', 'form'],
@@ -1761,6 +1782,14 @@ export class NeedsYouDto implements NeedsYou {
       'The running vote on bids while names in it wait on the caller’s answer. Null otherwise, with Recruitment off, for a council, and when it could not be read.',
   })
   bid_vote: NeedsYouBidVoteDto | null;
+
+  @ApiProperty({
+    type: NeedsYouBillingDto,
+    nullable: true,
+    description:
+      "What the chapter's plan waits on an officer for, to whoever can see billing (`billing:view`). Null otherwise, and when it could not be read.",
+  })
+  billing: NeedsYouBillingDto | null;
 }
 
 /**

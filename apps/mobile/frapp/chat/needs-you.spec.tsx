@@ -245,11 +245,11 @@ describe("Needs you (#8301)", () => {
     data.list = { rows: [rows.council], reminders: [] };
     data.invite.asking = {
       title: "Join Interfraternity Council?",
-      line: COUNCIL_INVITE_WORDS.sees(true),
+      line: COUNCIL_INVITE_WORDS.sees(true)!,
     };
     await draw();
     expect(said()).toContain("Join Interfraternity Council?");
-    expect(said()).toContain(COUNCIL_INVITE_WORDS.sees(true));
+    expect(said()).toContain(COUNCIL_INVITE_WORDS.sees(true)!);
     await press(word);
     expect(data.invite.answer).toHaveBeenCalledWith(answer);
   });
@@ -274,6 +274,9 @@ describe("Needs you (#8301)", () => {
   it("asks for no tasks in a council, which has none", async () => {
     data.servesChapter = false;
     await draw();
-    expect(data.asked).toHaveBeenCalledWith({ tasks: false });
+    expect(data.asked).toHaveBeenCalledWith({
+      tasks: false,
+      events: false,
+    });
   });
 });

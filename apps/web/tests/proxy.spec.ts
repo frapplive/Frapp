@@ -226,6 +226,9 @@ describe("apps/web/proxy.ts", () => {
       "/council-review",
       "/school",
       "/desktop-sign-in",
+      // A council event's code on the big screen, and what scanning it opens.
+      "/event-code/abc",
+      "/check-in",
     ];
     for (const route of open) {
       expect(needsAuth(route), route).toBe(false);

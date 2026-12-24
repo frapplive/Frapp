@@ -10,6 +10,7 @@ export interface SearchMemberHit {
   user_id: string;
   chapter_id: string;
   display_name: string;
+  /** The preferred contact address (`preferredEmail`, #8944). */
   email: string;
 }
 

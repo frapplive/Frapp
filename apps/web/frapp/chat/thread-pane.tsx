@@ -10,29 +10,20 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ViewerImage } from "@repo/chat-core/attachments";
-import {
-  type ComposerTarget,
-  editTargetFor,
-} from "@repo/chat-core/composer-target";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import type {
   MemberLookup,
   MessageActions,
 } from "@repo/chat-core/message-actions";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
-import {
-  closableCardKind,
-  messageMenuInputFor,
-} from "@repo/chat-core/message-menu";
 import { reactionChipsComing, visibleReactions } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
-import { useMessageJump } from "@repo/hooks/message-jump";
+import { useThreadJump } from "@repo/hooks/thread-jump";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   COMPOSER_WORDS,
-  MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
@@ -58,22 +49,15 @@ import { useRosterCatchUp } from "@repo/hooks/use-members";
 import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { S } from "../ui/symbol";
 import { useAtNewest } from "./at-newest";
-import { Composer, ComposerClosed, ComposerHeld } from "./composer";
+import { Composer } from "./composer";
+import { ComposerClosed, ComposerHeld } from "./composer-held";
 import { ScheduledLine } from "./scheduled";
-import { useChapterModules } from "./chapter-modules";
-import {
-  CloseCardDialog,
-  ClosePollDialog,
-  closablePoll,
-  type ClosingCard,
-} from "./close-poll-dialog";
-import { DeleteMessageDialog } from "./delete-dialog";
 import { JumpLine } from "./jump-line";
 import type { ComposerMentions } from "./mention-list";
 import type { MessageExtras } from "./message-extras";
-import { messageMenu } from "./message-menu";
 import { MessageRow, type RowKit } from "./message-row";
 import { TypingRow } from "./typing-row";
+import { useMessageMenu } from "./use-message-menu";
 
 /** What a thread needs from the conversation it opened beside. */
 export type ThreadTools = {
@@ -118,8 +102,6 @@ export type ThreadTools = {
   ) => Promise<void>;
   remove: (id: string, root: string | null) => Promise<void>;
   setPinned: (id: string, pinned: boolean) => Promise<void>;
-  copy: (text: string, done: string) => void;
-  copyLink: (messageId: string) => void;
   /** Reminds the viewer of a message, at a time or one they then pick. */
   remind: (messageId: string, at: Date) => void;
   remindPick: (messageId: string) => void;
@@ -277,8 +259,6 @@ export function ThreadPane({
     [keepDraft],
   );
   const [target, setTarget] = useState<ComposerTarget | null>(null);
-  const [deleting, setDeleting] = useState<ChatMessage | null>(null);
-  const [olderFailed, setOlderFailed] = useState(false);
 
   // The first message's writes patch the channel's cache; a reply's, the
   // thread's. While the channel doesn't hold the first message, its write
@@ -321,8 +301,6 @@ export function ThreadPane({
     edit,
     remove,
     setPinned,
-    copy,
-    copyLink,
     remind,
     remindPick,
     report,
@@ -340,110 +318,31 @@ export function ThreadPane({
     mentions,
     extrasFor,
   } = tools;
-  const { pollsGate } = useChapterModules();
-  const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
-  const [closingCard, setClosingCard] = useState<ClosingCard | null>(null);
-
-  const menuOf = useCallback(
-    (
-      message: ChatMessage,
-      photos?: readonly ViewerImage[],
-      pressedFileId?: string | null,
-    ): MenuEntry[] => {
-      const first = message.id === rootId;
-      // The first message edits as a channel post; a reply as a reply. The
-      // rules both apps share (#6997), Copy text's masking among them.
-      const { actions, copyText, rows } = messageMenuInputFor(
-        message,
-        viewerId,
-        {
-          isMember,
-          canReply: false,
-          canPost: first ? canPost : canReply,
-          canManageChannel: canManage,
-          inAuditLog: isAuditLog,
-          blockState,
-          threads: false,
-          forwardIn: "rare",
-        },
-      );
-      if (!actions.canOpen) return [];
-      const more = extrasFor?.(message, actions);
-      // As Close poll: nothing where the conversation takes no answers.
-      const closable =
-        act !== null
-          ? closableCardKind(message, viewerId, Date.now(), canManage)
-          : null;
-      return messageMenu({
-        ...more,
-        ...rows,
-        canMention: false,
-        actions,
-        copyText,
-        // Download (#7567): the photos of a message that is still there.
-        photos: message.is_deleted ? [] : photos,
-        pressedFileId,
-        sentAt: message.created_at,
-        // In a thread only its first message pins and has a link; a reply
-        // isn't in the channel's list for Mark unread to move to.
-        canPin: first && rows.canPin,
-        canMarkUnread: false,
-        canCopyLink: first,
-        // Where the conversation takes no answers it takes no Close either
-        // (#5388): `act` is null there.
-        canClosePoll:
-          act !== null &&
-          closablePoll(message, viewerId, {
-            pollsGate,
-            canManageChannels: canManage,
-          }),
-        closeCard: closable,
-        on: {
-          ...more?.on,
-          mention: undefined,
-          reply: () => undefined,
-          thread: () => undefined,
-          edit: () => setTarget(editTargetFor(message)),
-          copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
-          togglePinned: () =>
-            void setPinned(message.id, !message.is_pinned).catch(
-              () => undefined,
-            ),
-          markUnread: () => undefined,
-          copyLink: () => copyLink(message.id),
-          remind: (at) => remind(message.id, at),
-          remindPick: () => remindPick(message.id),
-          report: () => report(message.id),
-          delete: () => setDeleting(message),
-          closePoll: () => setClosingPoll(message),
-          closeCard: closable
-            ? () => setClosingCard({ message, kind: closable })
-            : undefined,
-          forward: () => forward(message),
-        },
-      });
-    },
-    [
-      extrasFor,
-      forward,
-      pollsGate,
-      rootId,
-      viewerId,
-      isMember,
-      canPost,
-      canReply,
-      canManage,
-      isAuditLog,
-      blockState,
-      act,
-      copy,
-      copyLink,
-      remind,
-      remindPick,
-      setPinned,
-      report,
-    ],
-  );
+  const menu = useMessageMenu({
+    channelId,
+    threadRootId: rootId,
+    viewerId,
+    blockState,
+    isMember,
+    canPost,
+    canReply,
+    canManage,
+    isAuditLog,
+    takesAnswers: act !== null,
+    list: null,
+    extrasFor,
+    startEdit: setTarget,
+    setPinned,
+    remind,
+    remindPick,
+    report,
+    forward,
+    remove: ({ id }) => void settle(id, remove(id, rootOf(id))),
+    closePoll: ({ id }) => void settle(id, closePoll(id, rootOf(id))),
+    closeCard: ({ id }, kind) =>
+      void settle(id, closeCard(id, rootOf(id), kind)),
+  });
+  const { menuOf } = menu;
 
   const pane = useRef<HTMLElement | null>(null);
   const list = useRef<HTMLDivElement | null>(null);
@@ -537,48 +436,16 @@ export function ThreadPane({
     if (hasRoot && list.current) return newest.watch(list.current);
   }, [hasRoot, newest]);
 
-  // A link to a reply (#7194), by the conversation's own jump rules
-  // (`useMessageJump`): once its row is drawn, scroll to it and light it
-  // for a moment. One older than the loaded replies is paged back for, a
-  // page at a time, within the bound, and a failed page ends it; one held by
-  // a block list that hasn't answered waits for it; one out of reach says
-  // why over the replies. Either way the link is let go (`onSought`), and so
-  // is one into a thread that didn't load. A thread's replies are read
-  // newest first as it opens, so there is nothing newer to read for it.
-  const {
-    hasOlder: olderLeft,
-    isLoadingOlder,
-    isReadingReplies,
-    loadOlder: loadOlderReplies,
-  } = thread;
-  const rootFailed = !root && Boolean(thread.metaError);
-  const drawnIds = useMemo(
-    () => new Set(rows.map(({ row }) => row.message.id)),
-    [rows],
-  );
-  const loadOlderForJump = useCallback(async () => {
-    const result = await loadOlderReplies();
-    setOlderFailed(Boolean(result.error));
-    return result;
-  }, [loadOlderReplies]);
-  const nothingNewer = useCallback(async () => 0, []);
-  const letGo = useCallback(
-    (messageId: string) => onSought?.(messageId),
-    [onSought],
-  );
-  const jumping = useMessageJump({
+  // A link to a reply (#7194): once its row is drawn, scroll to it and light
+  // it for a moment. Reached or not, the link is let go (`onSought`), and so
+  // is one into a thread that didn't load.
+  const { jumping, olderFailed, readOlder } = useThreadJump({
     named: seek,
-    ready: hasRoot || rootFailed,
-    messages: thread.messages,
-    drawnIds,
-    isLoading: !rootFailed && (thread.isLoading || isReadingReplies),
-    loadError: rootFailed || (Boolean(thread.repliesError) && replyCount === 0),
-    hasOlder: olderLeft,
-    isLoadingOlder,
-    olderError: olderFailed,
-    loadOlder: loadOlderForJump,
-    loadNewer: nothingNewer,
-    consumeNamed: letGo,
+    hasRoot,
+    thread,
+    rows: blocked.rows,
+    failed: Boolean(thread.repliesError) && replyCount === 0,
+    onSettled: onSought,
   });
   const { landing } = jumping;
   const litId = landing?.id ?? null;
@@ -675,11 +542,7 @@ export function ThreadPane({
                 size="small"
                 variant="quiet"
                 disabled={thread.isLoadingOlder}
-                onClick={() =>
-                  void thread
-                    .loadOlder()
-                    .then(({ error }) => setOlderFailed(Boolean(error)))
-                }
+                onClick={() => void readOlder()}
               >
                 {SIDE_PANE_WORDS.earlierReplies}
               </Button>
@@ -811,30 +674,7 @@ export function ThreadPane({
       ) : (
         <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />
       )}
-      <DeleteMessageDialog
-        message={deleting}
-        onClose={() => setDeleting(null)}
-        onDelete={(message) =>
-          void settle(message.id, remove(message.id, rootOf(message.id)))
-        }
-      />
-      <ClosePollDialog
-        message={closingPoll}
-        onClose={() => setClosingPoll(null)}
-        onConfirm={(message) =>
-          void settle(message.id, closePoll(message.id, rootOf(message.id)))
-        }
-      />
-      <CloseCardDialog
-        closing={closingCard}
-        onClose={() => setClosingCard(null)}
-        onConfirm={({ message, kind }) =>
-          void settle(
-            message.id,
-            closeCard(message.id, rootOf(message.id), kind),
-          )
-        }
-      />
+      {menu.node}
     </Pane>
   );
 }

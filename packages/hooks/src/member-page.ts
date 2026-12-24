@@ -25,6 +25,7 @@ import {
   can,
   isChatTimeoutActive,
   MEMBER_CONTACT_COPY,
+  emailReach,
   needsBaseRole,
   phoneReachStateLabel,
   TASK_EXTENSION_COPY,
@@ -44,6 +45,7 @@ import {
   cutChips,
   type ChipCut,
 } from "./member-assignments";
+import { useChatOnly } from "./chapter-gates";
 import { useStandings } from "./standings";
 import { useChannels, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
@@ -490,8 +492,11 @@ export function useMemberPage<I>(
 
   // Restore extension requests (#6096), for whoever manages tasks, while the
   // member is blocked from asking: the list 403s anyone else.
+  const chatOnly = useChatOnly();
   const managesTasks =
-    options.tasksOn === true && can("tasks:manage", permissions ?? []);
+    !chatOnly &&
+    options.tasksOn === true &&
+    can("tasks:manage", permissions ?? []);
   const blocked = useBlockedFromExtensions({ enabled: managesTasks });
   const blockedFromExtensions =
     managesTasks &&
@@ -504,6 +509,7 @@ export function useMemberPage<I>(
     dir.modules.points &&
     !alumnus &&
     !self &&
+    !chatOnly &&
     ledgerAccess(permissions).canAdjust;
 
   // Which build the member gets (#7336). Offered by officers who are on beta
@@ -733,7 +739,7 @@ export function memberContactCopy(
     };
   }
   const email = member?.email?.trim();
-  if (email) {
+  if (email && emailReach(email) === "ok") {
     return {
       value: email,
       label: MEMBER_CONTACT_COPY.copyEmail,
@@ -835,7 +841,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     facts: memberCardFacts(facts),
     details: memberDetails(member.custom_fields),
     phone: facts.find((fact) => fact.key === "phone")?.raw ?? null,
-    email: member.email?.trim() || null,
+    email: facts.find((fact) => fact.key === "email")?.value ?? null,
     held,
     /**
      * Their title's role, drawn first and filled in its colour; `null` for
@@ -1017,12 +1023,13 @@ export function useMemberMessage(input: {
  */
 export function useMemberPointsHistory(userId: string, shows: boolean) {
   const access = ledgerAccess(useMyPermissions().data?.permissions);
+  const chatOnly = useChatOnly();
   const on = shows && access.canView;
   const read = useMemberPoints(userId, "semester", { enabled: on });
   const words = usePointWords();
   return {
     shown: on,
-    canAdjust: on && access.canAdjust,
+    canAdjust: on && access.canAdjust && !chatOnly,
     read,
     lines: pointsRecord(read.data, new Date(), words).lines,
   };

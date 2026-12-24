@@ -62,7 +62,7 @@ How a page names its chapter, council or school, and how a request carries that 
 
 | # | Decision | Why, in one line |
 |---|---|---|
-| D1 | A council is a row in `chapters` with `kind = 'council'` | It gets roles, tiers, chat, events, documents, the audit log and Stripe for free, and membership already keeps it out of every chapter's data |
+| D1 | A council is a row in `chapters` with `kind = 'council'` | It gets roles, tiers, chat, documents, the audit log and Stripe for free, and membership already keeps it out of every chapter's data. Its events are its own tables ([`council-events.md`](../behavior/council-events.md), #8909) |
 | D2 | Chapters link to a school and to a council through affiliation tables (`school_chapters`, `council_chapters`), never a parent column | Paul's [#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 11 |
 | D3 | `schools` is its own table. Its email domains are rows, and a verified domain belongs to exactly one school, unless the list in the repo gives it to several campuses | Only a unique row can stop a second "school" receiving another's students |
 | D4 | `school_members` is a person's own record at a school, apart from `members` | Winston, 2026-11-11: a person belongs to their school directly and stays after leaving a chapter |
@@ -873,7 +873,7 @@ New registry entries (`councilPermission(...)`) are mirrored in `SystemPermissio
 | `council:pnm_group_view` | council-recruitment | Panhellenic: a counselor's assigned group's names and schedules only |
 | `council:matching_operate` | council-recruitment | **Explicit grant.** Panhellenic: run the match and read rounds, preferences and results |
 | `council:announce` | council | Announcements to member chapters' council contacts |
-| `council:calendar_manage` | council | The council calendar member chapters see |
+| `council:calendar_manage` | council | The council calendar member chapters see: making its events, opening check-in, and reading who came by name ([`council-events.md`](../behavior/council-events.md)) |
 
 - **`PERMISSION_MODULES` gains `council` and `council-recruitment`.** `PermissionDefinition` gains `explicitGrant: boolean`, and `EXPLICIT_GRANT_PERMISSIONS` is derived from it, so the guard and the role editor read one list.
 - **The catalog filters by tenant kind.** `GET /v1/roles/permissions-catalog` returns chapter keys to a chapter. A council gets the council keys, plus the shared chapter keys a council uses: `members:view`, roles, chat, events, documents, billing and the audit log. Explicit-grant keys appear in a council's role editor read-only, with a link to the explicit-grant page. The catalog also filters by recruitment model: a `none` council's editor shows no `council-recruitment` keys.

@@ -65,6 +65,7 @@ export function DriveSettingsView() {
   if (!drive.available) return line(WORDS.unavailable);
 
   const connection = drive.connection;
+  if (!connection && !drive.canConnect) return line(WORDS.notConnected);
   if (!connection) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-3">

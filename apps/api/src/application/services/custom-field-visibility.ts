@@ -1,3 +1,4 @@
+import { canAny, EXEC_PERMISSIONS } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { CustomFieldVisibility } from '#domain/entities/chapter-custom-field.entity';
 
@@ -27,10 +28,7 @@ export function allowedVisibilities(
 ): Set<CustomFieldVisibility> {
   const perms = new Set(effectivePermissions);
   const isPresident = perms.has(SystemPermissions.WILDCARD);
-  const isExec =
-    isPresident ||
-    perms.has(SystemPermissions.ROLES_MANAGE) ||
-    perms.has(SystemPermissions.MEMBERS_REMOVE);
+  const isExec = canAny(EXEC_PERMISSIONS, effectivePermissions);
 
   const allowed = new Set<CustomFieldVisibility>();
   // `chapter` = directory viewers (`members:view`). Exec/president are strictly

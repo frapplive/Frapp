@@ -826,24 +826,14 @@ describe("the task card", () => {
     expect(data.updateStatus).not.toHaveBeenCalled();
   });
 
-  it("holds Start back on a chapter whose subscription lapsed", async () => {
+  it("holds Start back in a chat only chapter", async () => {
     data.task = liveTask();
-    for (const chapter of [
-      {
-        enabled_modules: {},
-        subscription_status: "past_due",
-        past_due_since: "2026-01-01T00:00:00Z",
-      },
-      { enabled_modules: {}, subscription_status: "canceled" },
-    ]) {
-      data.chapter = chapter;
-      draw(message({ kind: "task", payload: TASK_PAYLOAD }));
-      const start = screen.getByRole("button", { name: "Start" });
-      expect(start.getAttribute("aria-disabled")).toBe("true");
-      await userEvent.click(start);
-      expect(data.updateStatus).not.toHaveBeenCalled();
-      cleanup();
-    }
+    data.chapter = { enabled_modules: {}, chat_only: true };
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(start);
+    expect(data.updateStatus).not.toHaveBeenCalled();
   });
 
   it("confirms someone else's task that needed no proof with a press", async () => {

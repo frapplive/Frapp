@@ -171,13 +171,17 @@ export function plusMenuForms(
  * The forms the new look's plus offers ({@link PLUS_MENU_CREATE_ROWS}), each
  * with its role check: Poll and Event as {@link plusMenuForms} checks them,
  * and Task by {@link TASK_CREATE_PERMISSIONS}, since its row makes a task
- * rather than linking one.
+ * rather than linking one. A chat only chapter keeps Poll, which is chat's
+ * own; an event and a task aren't (#8877).
  */
 export function plusCreateForms(
   granted: readonly string[] | undefined,
   failed: boolean,
+  chatOnly = false,
 ): PlusMenuForm[] {
-  return PLUS_MENU_CREATE_ROWS.map((command) => {
+  return PLUS_MENU_CREATE_ROWS.filter(
+    (command) => !chatOnly || command === "poll",
+  ).map((command) => {
     const needs =
       command === "task"
         ? TASK_CREATE_PERMISSIONS
@@ -259,7 +263,7 @@ function moduleLabel(key: string): string {
  * - **The chapter turned it off:** left out, with "Polls are turned off in
  *   this chapter's Settings."
  * - **It can't work this second:** shown greyed with the reason, the same
- *   refusals web's typed command gives (`slashRefusal` in `composer.tsx`):
+ *   refusals web's typed command gives (`slashRefusal` in `slash-step.ts`):
  *   offline, an attachment staged, a reply staged. A poll queues like a
  *   message, so offline doesn't grey it. While the module read is still
  *   loading or failed, the row is greyed too rather than offered or hidden on
@@ -363,6 +367,35 @@ export type PlusCreateContext = Omit<
   PlusMenuContext,
   "replying" | "attachmentNoun" | "attachmentsStaged" | "attachmentLimit"
 >;
+
+/**
+ * What the composer's Poll, Event and Task rows read, on web and the phone:
+ * the board's rows, what the member's role may make, whether the chapter is
+ * chat only, its modules and the connection. `roleRetryHint` is what to do when the role couldn't
+ * be read, where a form says so.
+ */
+export function plusCreateContext(input: {
+  role: { data?: { permissions?: unknown }; isError: boolean };
+  modules: {
+    status: PlusMenuModuleStatus;
+    isEnabled: (moduleKey: string) => boolean;
+  };
+  offline: boolean;
+  /** The chapter stopped paying, so it makes only what chat holds. */
+  chatOnly: boolean;
+  roleRetryHint: string;
+}): PlusCreateContext {
+  const permissions = input.role.data?.permissions as
+    readonly string[] | undefined;
+  return {
+    rows: PLUS_MENU_CREATE_ROWS,
+    forms: plusCreateForms(permissions, input.role.isError, input.chatOnly),
+    moduleStatus: input.modules.status,
+    isModuleEnabled: input.modules.isEnabled,
+    offline: input.offline,
+    roleRetryHint: input.roleRetryHint,
+  };
+}
 
 /**
  * The new plus's form rows, as both apps' composers list them after Photo

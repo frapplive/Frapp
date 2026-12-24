@@ -10,7 +10,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { CurrentChapterId } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -29,7 +29,7 @@ import { assertDashboardReturnUrl } from '../http/dashboard-return-url';
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.BILLING_VIEW)
-@SubscriptionExempt()
+@FreeTier()
 @Controller('billing')
 export class BillingController {
   constructor(private readonly billingService: BillingService) {}

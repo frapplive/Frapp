@@ -7,7 +7,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import type { useRecordingScreen } from "@repo/hooks/meeting-capture";
 import { MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
-import type { RecorderBarView } from "@/lib/minutes/recorder/bar-view";
+import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { color, size } from "../theme";

@@ -10,7 +10,7 @@
 // pull request is GitHub's test merge with `main` as `main` stood then, so a
 // re-run of CI cannot pick up a fix that has since landed on `main`. The gate's
 // jobs read state that is fresh at run time: the published migration snapshot
-// (staging's and production's applied migrations). They still measure the PR
+// (production's applied migrations). They still measure the PR
 // against its frozen base, so a gate red because that base is stale needs
 // `npm run merge:main`, not a re-run. When a deploy is stuck (a migration-order
 // race, #4795, #5958), the gate goes red on the PRs that touch migrations and
@@ -21,10 +21,10 @@
 // repo, never a fork's run at the same SHA) is re-run, failed jobs only, when:
 //
 //   - it concluded `failure` and is below MAX_RUN_ATTEMPTS;
-//   - when its attempt started, the newest deploy of staging or production had
-//     FAILED (its `deploy` job, not the run: a red prune or alert job after a
+//   - when its attempt started, the newest production deploy had FAILED
+//     (its `deploy` job, not the run: a red phone or alert job after a
 //     good deploy says nothing about the database), so it read a stuck state;
-//   - a deploy of that same environment has SUCCEEDED since, and finished
+//   - a production deploy has SUCCEEDED since, and finished
 //     before the snapshot that fired this sweep started, so the snapshot holds
 //     the recovered state;
 //   - the PR's head is still the run's head (a re-run joins the gate's per-PR
@@ -32,16 +32,14 @@
 //
 // A run red for the PR's own reason with every deploy green is never re-run, and
 // one re-run per recovery is all a run gets: its new attempt starts after the
-// recovery. Skipped Deploy staging runs (CI on main red) changed no database and
-// count for nothing. Merge queue runs are never touched (`event=pull_request`).
+// recovery. A dry run changed no database and counts for nothing. Merge queue runs are never touched (`event=pull_request`).
 //
 // Env inputs:
 //   GITHUB_TOKEN             — required, `actions: write` (the re-run) and
 //                              `pull-requests: read`
 //   GITHUB_REPOSITORY        — required, owner/repo
-//   SNAPSHOT_RUN_ID          — required, the Migration snapshot run that fired this
-//   SNAPSHOT_RUN_STARTED_AT  — required, when it started reading state
-//                              (its `run_started_at`)
+//   SNAPSHOT_RUN_ID          — required, the Migration snapshot run that fired this;
+//                              its `run_started_at` is when it started reading state
 //
 // Exits 0 on every handled outcome, like the other watchdogs (a red watchdog is
 // noise); 1 only on an unexpected error or a missing input.
@@ -55,12 +53,11 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 export const GATE_WORKFLOW = "migration-drift-gate.yml";
 /**
  * The deploys whose database state the gate reads, and their deploy job as the
- * jobs API names it, `<caller job name> / <called job>`: both callers' `deploy`
- * job calls `_deploy.yml`'s job `deploy`; production's caller has a `name:`.
+ * jobs API names it, `<caller job name> / <called job>`: Deploy production's
+ * `deploy` job calls `_deploy.yml`'s job `deploy`, and has a `name:`.
  * Pinned against the workflows by pr-recheck-after-deploy.test.mjs.
  */
 export const DEPLOYS = [
-  { env: "staging", workflow: "deploy-staging.yml", job: "deploy / deploy" },
   { env: "production", workflow: "deploy-production.yml", job: "Migrate, then ship Render + Vercel / deploy" },
 ];
 // Total attempts on one run: the PR's own, then at most two bot re-runs.
@@ -138,8 +135,10 @@ export function screenRun(run, maxAttempts = MAX_RUN_ATTEMPTS) {
 async function readTimelines({ get, repo, oldestStartMs, logger }) {
   const timelines = {};
   for (const { env, workflow, job } of DEPLOYS) {
+    // Not only completed runs: the snapshot that fires this is published while the
+    // deploy's phone jobs still run. A deploy job that hasn't finished decides nothing.
     const runs = await get(
-      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=${DEPLOY_RUNS_READ}`,
+      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&per_page=${DEPLOY_RUNS_READ}`,
     );
     if (!runs.ok) {
       logger.log(`Could not read ${workflow} runs (HTTP ${runs.status}); ${env} counts as never stuck.`);
@@ -269,15 +268,20 @@ export function summaryMarkdown({ skipped, results }) {
   ].join("\n");
 }
 
+/** When a Migration snapshot run started reading state. Throws when that can't be read. */
+export async function snapshotStart({ token, repo, runId, fetchImpl = fetch }) {
+  if (!/^[0-9]+$/.test(runId)) throw new Error(`SNAPSHOT_RUN_ID is not a run id: ${runId}`);
+  const run = await ghRequest({ token, fetchImpl, path: `/repos/${repo}/actions/runs/${runId}`, retry: true });
+  const startedMs = run.ok ? timeMs(run.data?.run_started_at) : null;
+  if (startedMs === null) throw new Error(`Couldn't read when Migration snapshot run ${runId} started (HTTP ${run.status}).`);
+  return startedMs;
+}
+
 async function main() {
   const token = requireEnv("GITHUB_TOKEN");
   const repo = requireEnv("GITHUB_REPOSITORY");
   const snapshotRunId = requireEnv("SNAPSHOT_RUN_ID");
-  const snapshotStartedMs = timeMs(requireEnv("SNAPSHOT_RUN_STARTED_AT"));
-  if (snapshotStartedMs === null) {
-    console.error("SNAPSHOT_RUN_STARTED_AT is not a date.");
-    process.exit(1);
-  }
+  const snapshotStartedMs = await snapshotStart({ token, repo, runId: snapshotRunId });
   console.log(`Migration snapshot run ${snapshotRunId} read state at ${new Date(snapshotStartedMs).toISOString()}.`);
   const outcome = await sweep({ token, repo, snapshotStartedMs });
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summaryMarkdown(outcome));

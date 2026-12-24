@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { memberLabel } from '@repo/validation';
+import {
+  emailReach,
+  HIDDEN_BY_APPLE,
+  memberLabel,
+  preferredEmail,
+  writableEmail,
+} from '@repo/validation';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
 import {
@@ -32,6 +38,13 @@ export interface PointsReportRow {
   member_name: string;
   total_points: number;
   breakdown_by_category: Record<string, number>;
+}
+
+/** The roster's email column: an address to write to, or why there is none. */
+function reportEmail(email: string): string {
+  return emailReach(email) === 'hidden'
+    ? HIDDEN_BY_APPLE
+    : (writableEmail(email) ?? '');
 }
 
 export interface RosterReportRow {
@@ -283,7 +296,13 @@ export class ReportService {
     const userMap = new Map(
       users.map(
         (u) =>
-          [u.id, { display_name: u.display_name, email: u.email }] as const,
+          [
+            u.id,
+            {
+              display_name: u.display_name,
+              email: reportEmail(preferredEmail(u)),
+            },
+          ] as const,
       ),
     );
 

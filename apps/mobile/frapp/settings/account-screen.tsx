@@ -29,6 +29,7 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
+import { ContactEmailsGroup } from "./contact-email";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
@@ -40,8 +41,8 @@ type Method = SignInMethod<UserIdentity>;
  * you sign in, each way with its mark: a green check where it is set up,
  * Link where it can be added, and a press on one that can be taken away
  * opens a sheet with Unlink, offered only while another way in is left
- * (`canUnlink`). Then the two ways out, Sign out and Delete account, which
- * asks first.
+ * (`canUnlink`). Then the emails you share (#8944) and the two ways
+ * out, Sign out and Delete account, which asks first.
  * (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
  */
 export function AccountScreen() {
@@ -69,6 +70,7 @@ export function AccountScreen() {
     >
       <View style={styles.groups}>
         <SignInGroup />
+        <ContactEmailsGroup />
         <View>
           <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
           <Group>

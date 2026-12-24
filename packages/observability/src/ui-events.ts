@@ -149,9 +149,17 @@ export const UI_EVENTS = {
    * that didn't get there says `why` (#8634): `download` (its file couldn't
    * be read), `convert` (it couldn't be made into a picture the clipboard
    * takes), `refused` (the clipboard said no) or `replaced` (something
-   * copied after it came first, so it was dropped).
+   * copied after it came first, so it was dropped). A copy of many things at
+   * once (Copy emails, #8922) says how many it held (`count`) and how many it
+   * left out (`left_out`).
    */
-  copied: ["target", "ok", "why"],
+  copied: ["target", "ok", "why", "count", "left_out"],
+  /**
+   * The emails a member shares (#8944): `action` is `send` (a code went out),
+   * `confirm` (the code was checked), `prefer` or `remove`, and `ok` whether
+   * it worked. Never the address; a refusal's code is on `request-failed`.
+   */
+  "contact-email": ["action", "ok"],
   /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
@@ -176,6 +184,14 @@ export const UI_EVENTS = {
    * API's error code, or the error's name.
    */
   "upload-failed": ["kind", "status", "code"],
+  /**
+   * A link to the web app opened the phone app instead (#6050). `page` is the
+   * page's name in code (`suggestions`, `other` for one the app doesn't
+   * claim); `opened` is `asked` (the screen the link names), `nearest` (no
+   * screen reads the whole link, so its record or its page) or `unread`
+   * (not found); `cold` is whether the link started the app.
+   */
+  "app-link-opened": ["page", "opened", "cold"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;

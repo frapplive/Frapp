@@ -36,12 +36,24 @@ export interface UserContact {
   id: string;
   display_name: string;
   email: string;
+  /** Their other emails and the preferred one, as on {@link User}. */
+  contact_email?: string | null;
+  contact_emails?: string[];
 }
 
 export interface User {
   id: string;
   supabase_auth_id: string;
   email: string;
+  /**
+   * The one of `contact_emails` they prefer to be reached at, or null for
+   * `email` (#8944). Read both through `preferredEmail` and `otherEmails`
+   * (`@repo/validation`). Optional so fixtures that predate them still
+   * type-check.
+   */
+  contact_email?: string | null;
+  /** Emails they added beside `email`, each proved by a code. */
+  contact_emails?: string[];
   display_name: string;
   /**
    * First and last name (2026-12-07), kept beside `display_name`: the member
@@ -139,6 +151,26 @@ export interface User {
 export interface UserProfileCorrection {
   display_name?: string;
   graduation_year?: number | null;
+}
+
+/** The emails a person added, and the one they prefer (null: sign-in). */
+export type ContactEmails = Required<
+  Pick<User, 'contact_email' | 'contact_emails'>
+>;
+
+/** A row of `contact_email_codes`: one code sent for `users.contact_emails`. */
+export interface ContactEmailCode {
+  id: string;
+  user_id: string;
+  email: string;
+  code_salt: string;
+  code_hash: string;
+  ip_hash: string | null;
+  attempts: number;
+  expires_at: string;
+  closed_at: string | null;
+  outcome: 'verified' | 'superseded' | 'exhausted' | null;
+  created_at: string;
 }
 
 /** What {@link UserProfileCorrection}'s locked write answered (#4484). */

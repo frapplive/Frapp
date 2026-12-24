@@ -83,6 +83,16 @@ describe("NewPane", () => {
     );
   });
 
+  it("starts a council's event on the council's own Calendar (#8909)", () => {
+    state.kind = "council";
+    state.permissions = ["council:calendar_manage"];
+    draw();
+    expect(screen.getByRole("link", { name: "New event" })).toHaveAttribute(
+      "href",
+      "/council-events?new=1",
+    );
+  });
+
   it("says so when there is nothing this member can start", () => {
     state.kind = "none";
     draw();

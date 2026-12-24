@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from "vitest";
 import {
+  directoryColumns,
   directoryEmptyWords,
   directorySearchWords,
   directoryViews,
@@ -69,6 +70,24 @@ describe("directoryViews", () => {
 test("says no lists and no count until the members and roles are in", () => {
   expect(directoryViews(dir({ status: "loading" }))).toEqual([]);
   expect(directorySearchWords(dir({ status: "loading" }))).toBe("Search");
+});
+
+describe("directoryColumns", () => {
+  const labels = (list: string, alumni?: boolean) =>
+    directoryColumns({ list, classWord: "Line" } as never, alumni).map(
+      (column) => column.label,
+    );
+
+  test("alumni have where they are and how to reach them, others their office and class (#8922)", () => {
+    expect(labels("alumni")).toEqual(["Graduated", "City", "Company", "Email"]);
+    expect(labels("actives")).toEqual(["Office", "Line", "Graduates"]);
+    expect(labels("all")).toEqual(["Role", "Line", "Graduates"]);
+  });
+
+  test("a search's two lists each keep their own, whichever list is open", () => {
+    expect(labels("actives", true)).toEqual(labels("alumni"));
+    expect(labels("alumni", false)).toEqual(labels("actives"));
+  });
 });
 
 describe("directorySearchWords", () => {

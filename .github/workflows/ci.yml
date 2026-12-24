@@ -24,11 +24,8 @@ concurrency:
   # Keyed on the ref on main too, unlike migration-drift-gate.yml, and on
   # purpose. Main runs here therefore go one at a time, and GitHub drops a
   # waiting run when a newer one queues, so in a burst of merges some commits
-  # get no CI and no staging deploy. Those commits can't be picked by Deploy
-  # production, which ships the newest one that can. Running main CI in
-  # parallel would fix that but let CI finish out of order, and Deploy staging
-  # fires on CI completion: an older commit's run would then apply migrations
-  # from a tree that lacks ones a newer run already applied, and fail.
+  # get no CI. Those commits can't be picked by Deploy production, which ships
+  # the newest one that can, so nothing is lost: the next one carries them.
   # A merge queue run has its own ref per entry
   # (`refs/heads/gh-readonly-queue/main/pr-<n>-<sha>`), so queue runs never
   # share a group with each other, with a PR's runs or with main's.
@@ -56,7 +53,7 @@ concurrency:
 # commit the merge queue already passed (#5084): `changes` sets `queue_tested`
 # when a successful `merge_group` run of this workflow exists for the same SHA,
 # which the queue fast-forwarded main to, so the push run would repeat it. The
-# skips report Success, so the run stays green and Deploy staging still fires on
+# skips report Success, so the run stays green and Deploy on merge still fires on
 # it; validate-deploy-sha.mjs judges a production deploy on the queue run's check
 # runs, which sit on the same commit (a gated job the entry's own files didn't
 # reach is `skipped` there too, #5195). `changes` still runs in full, so

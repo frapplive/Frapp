@@ -12,6 +12,11 @@ const state = vi.hoisted(() => ({
   deleteAccount: vi.fn(),
   signOut: vi.fn(),
   confirmDrop: vi.fn(),
+  emails: {} as ReturnType<typeof useContactEmails>,
+  preferEmail: vi.fn(),
+  removeEmail: vi.fn(),
+  formOptions: null as object | null,
+  form: {} as Record<string, unknown>,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -59,7 +64,34 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+vi.mock("@repo/hooks/use-contact-email", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useContactEmails: () => state.emails,
+  usePreferContactEmail: () => ({
+    mutate: state.preferEmail,
+    isPending: false,
+  }),
+  useRemoveContactEmail: () => ({
+    mutate: state.removeEmail,
+    isPending: false,
+  }),
+  useContactEmailForm: (options: object) => {
+    state.formOptions = options;
+    return state.form;
+  },
+}));
+
+import {
+  contactEmailRows,
+  type useContactEmails,
+} from "@repo/hooks/use-contact-email";
 import { AccountPage } from "./account-page";
+
+/** Signs in with one, added another. */
+const MINE = {
+  email: "maya@school.edu",
+  contact_emails: ["maya@example.com"],
+};
 
 function draw() {
   const client = new QueryClient({
@@ -102,6 +134,32 @@ describe("Account", () => {
     state.deleteAccount.mockResolvedValue(undefined);
     state.signOut.mockResolvedValue(undefined);
     state.confirmDrop.mockResolvedValue(true);
+    state.preferEmail.mockReset();
+    state.removeEmail.mockReset();
+    state.emails = {
+      status: "ready",
+      error: null,
+      retry: vi.fn(),
+      rows: contactEmailRows(MINE),
+      full: null,
+    };
+    state.form = {
+      sentTo: null,
+      email: "",
+      setEmail: vi.fn(),
+      code: "",
+      setCode: vi.fn(),
+      error: null,
+      changed: false,
+      pending: false,
+      checking: false,
+      wait: 0,
+      main: { label: "Send code", unmet: null, press: vi.fn() },
+      check: vi.fn(),
+      resend: vi.fn(),
+      useAnother: vi.fn(),
+      reset: vi.fn(),
+    };
   });
 
   it("lists how you sign in: a check on each you have, Link on one you don't", async () => {
@@ -215,6 +273,77 @@ describe("Account", () => {
     );
     expect(window.location.search).toBe("?section=account");
     window.history.replaceState(null, "", "/");
+  });
+
+  it("adds an email: the address, then its code (#8944)", async () => {
+    const view = draw();
+    await screen.findByText("Apple");
+    await userEvent.click(screen.getByRole("button", { name: "Add email" }));
+    const dialog = screen.getByRole("dialog", {
+      name: "Add email",
+    });
+    await userEvent.type(within(dialog).getByLabelText("Email"), "a");
+    expect(state.form.setEmail).toHaveBeenCalledWith("a");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Send code" }),
+    );
+    expect((state.form.main as { press: () => void }).press).toHaveBeenCalled();
+
+    state.form = {
+      ...state.form,
+      sentTo: "ana@example.com",
+      error: "That code isn't right.",
+      wait: 40,
+      main: { label: "Confirm", unmet: "Code needed", press: vi.fn() },
+    };
+    view.rerender(<AccountPage />);
+    expect(dialog).toHaveTextContent("ana@example.com");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(
+      "That code isn't right.",
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: "Send a new code" }),
+    ).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Use another email" }),
+    );
+    expect(state.form.useAnother).toHaveBeenCalled();
+  });
+
+  it("marks the preferred email, and offers Make preferred and Remove on another", async () => {
+    draw();
+    await screen.findByText("Apple");
+    const mine = row("maya@school.edu");
+    expect(mine.getByText("Preferred")).toBeInTheDocument();
+    // The one you sign in with has nothing to do while it is preferred.
+    expect(mine.queryByRole("button")).toBeNull();
+
+    const other = row("maya@example.com");
+    expect(other.queryByText("Preferred")).toBeNull();
+    const more = other.getByRole("button", {
+      name: "More for maya@example.com",
+    });
+    await userEvent.click(more);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Make preferred" }),
+    );
+    expect(state.preferEmail.mock.calls[0]![0]).toBe("maya@example.com");
+
+    await userEvent.click(more);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    // It asks first, as Unlink does.
+    expect(state.removeEmail).not.toHaveBeenCalled();
+    const asks = screen.getByRole("dialog", { name: "Remove this email?" });
+    expect(asks).toHaveTextContent("maya@example.com");
+    await userEvent.click(within(asks).getByRole("button", { name: "Remove" }));
+    expect(state.removeEmail.mock.calls[0]![0]).toBe("maya@example.com");
+  });
+
+  it("greys Add email when there is no room for another", async () => {
+    state.emails = { ...state.emails, full: "5 emails added" };
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Add email" }));
+    expect(screen.queryByRole("dialog", { name: "Add email" })).toBeNull();
   });
 
   it("has no My invoices row", () => {

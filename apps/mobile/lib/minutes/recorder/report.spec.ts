@@ -9,8 +9,9 @@ vi.mock("@sentry/react-native", () => sentry);
 
 import { assertContentFreeProperties } from "@repo/validation";
 import { buildMobileSentryOptions } from "@/lib/sentry/options";
-import type { RecorderReport } from "./controller";
-import { RECORDER_EVENTS, recorderEvent, reportRecorder } from "./report";
+import type { RecorderReport } from "@repo/hooks/recorder-controller";
+import { RECORDER_EVENTS, recorderEvent } from "@repo/hooks/recorder-report";
+import { reportRecorder } from "./report";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -171,7 +172,10 @@ describe("a recording under way, told to Sentry", () => {
   it("marks a Pause or Resume the phone refused", () => {
     reportRecorder({ step: "resumed", ok: false });
     expect(sentry.addBreadcrumb).toHaveBeenCalledWith(
-      expect.objectContaining({ level: "warning", message: "resumed ok=false" }),
+      expect.objectContaining({
+        level: "warning",
+        message: "resumed ok=false",
+      }),
     );
     expect(sentry.captureMessage).not.toHaveBeenCalled();
   });
@@ -215,7 +219,9 @@ describe("what the phone's Sentry hooks let through", () => {
   it("keeps every number of a recording's history on its breadcrumbs", () => {
     for (const report of MEETING) reportRecorder(report);
     const lines = recorded().map((crumb) => crumb?.message);
-    expect(recorded().every((crumb) => crumb?.category === "recorder")).toBe(true);
+    expect(recorded().every((crumb) => crumb?.category === "recorder")).toBe(
+      true,
+    );
     expect(lines).toEqual([
       "started ms=640 mic_answered=20 saved=630",
       "paused ok=true",
@@ -235,7 +241,11 @@ describe("what the phone's Sentry hooks let through", () => {
       lastStep: "background_answered",
       ms: 40,
     });
-    reportRecorder({ step: "found_after_restart", end: "recovered", seconds: 5397 });
+    reportRecorder({
+      step: "found_after_restart",
+      end: "recovered",
+      seconds: 5397,
+    });
     expect(recorded().map((crumb) => crumb?.message)).toEqual([
       "start_refused kind=low_storage lastStep=background_answered ms=40",
       "found_after_restart end=recovered seconds=5397",
@@ -253,7 +263,11 @@ describe("what the phone's Sentry hooks let through", () => {
         recorder_gap_seconds: "60",
         recorder_tries: "12",
       },
-      { area: "recorder", recorder_step: "clock_stuck", recorder_seconds: "120" },
+      {
+        area: "recorder",
+        recorder_step: "clock_stuck",
+        recorder_seconds: "120",
+      },
       {
         area: "recorder",
         recorder_step: "stalled",
@@ -323,10 +337,18 @@ describe("recorderEvent", () => {
 
   it("sends a recording found after a restart as finished, with what the file says", () => {
     expect(
-      recorderEvent({ step: "found_after_restart", end: "recovered", seconds: 5397 }),
+      recorderEvent({
+        step: "found_after_restart",
+        end: "recovered",
+        seconds: 5397,
+      }),
     ).toEqual({
       name: "recorder-finished",
-      properties: { end: "recovered", recorded_seconds: 5397, after_restart: true },
+      properties: {
+        end: "recovered",
+        recorded_seconds: 5397,
+        after_restart: true,
+      },
     });
   });
 

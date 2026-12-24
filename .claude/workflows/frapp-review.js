@@ -90,7 +90,8 @@ const SCOPE = FULL
     `For context only, the whole branch is \`git diff ${A.branchBase} ${A.head}\`. Report defects in those changes, or ones they create with the rest of the branch`
 const CODE_AT = A.dirty ? `the working tree (commit ${A.head} plus its uncommitted changes)` : `commit ${A.head}`
 const PINNED = 'The SHAs are pinned: use them as given and never re-resolve `origin/main`, which a background fetch can move mid-review.'
-const NO_STYLE = 'Skip style, naming, wording and taste: a finding with no failure, no unmet criterion and no second home is not a finding.'
+const EXPLAINS = 'One wording finding counts: copy that breaks the "Don\'t explain" line of .claude/skills/ui-development/rulebook.md, outside the exceptions that line names. The fix for untrue copy is fewer words, never an added condition.'
+const NO_STYLE = 'Skip style, naming, wording and taste: a finding with no failure, no unmet criterion and no second home is not a finding. ' + EXPLAINS
 
 // Every agent() call sets effort. Without it an agent inherits the session's effort, which can be
 // xhigh (.claude/skills/multi-agent/SKILL.md § Effort).
@@ -247,9 +248,11 @@ async function judge(findings, lens, effort, label) {
   const ui = findings.some((f) => f.angle === 'UI and UX')
     ? ' For a UI and UX finding whose outcome depends on how the screen renders on a device, and the code neither proves nor rules it out, return PLAUSIBLE, not REFUTED.'
     : ''
+  // Copy that explains is true and breaks nothing, so the lenses above would refute it.
+  const copy = ` ${EXPLAINS} Judge such a finding against that line, not by whether anything fails.`
   const res = await safeAgent(
     `Try to disprove ${findings.length > 1 ? 'each of these review findings. They share a line, but judge each on its own' : 'this review finding'}; ` +
-      `return one verdict per finding, numbered as below.\n\n${list}\n\nThey come from a review of ${SCOPE}. ${PINNED}\n\n${ask}${crit}${ui}`,
+      `return one verdict per finding, numbered as below.\n\n${list}\n\nThey come from a review of ${SCOPE}. ${PINNED}\n\n${ask}${crit}${ui}${copy}`,
     { agentType: 'claim-verifier', effort, schema: VERDICTS, phase: 'Verify', label },
   )
   return findings.map((_, i) => (res ? res.verdicts.find((v) => v.finding === i + 1) : null) || null)

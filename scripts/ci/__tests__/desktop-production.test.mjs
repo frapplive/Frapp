@@ -122,34 +122,33 @@ test("not being able to tell whether a build is coming fails for that OS", async
   const { options, published } = deps({
     find: noMac,
     underWay: async () => {
-      throw new Error("GitHub answered 500 for desktop-release.yml's runs");
+      throw new Error("GitHub answered 500 for Desktop release's runs");
     },
   });
   assert.equal(await ship(options), 1);
   assert.equal(published.length, 2);
 });
 
-test("signing is under way while a Desktop release, or the staging deploy before it, is unfinished", async () => {
+test("signing is under way while an automatic Desktop release is unfinished", async () => {
   const run = (id, status) => ({ status, html_url: `https://github.com/o/r/actions/runs/${id}` });
-  const ask = (release, staging) => {
+  const ask = (runs) => {
     const seen = [];
     const fetchImpl = async (url) => {
       seen.push(String(url));
-      return new Response(JSON.stringify({ workflow_runs: String(url).includes("desktop-release.yml") ? release : staging }));
+      return new Response(JSON.stringify({ workflow_runs: runs }));
     };
     return signingUnderWay({ repo: "o/r", token: "t", fetchImpl }).then((result) => ({ result, seen }));
   };
   const done = run(1, "completed");
-  assert.equal((await ask([done, run(2, "in_progress")], [done])).result, run(2).html_url);
+  assert.equal((await ask([done, run(2, "in_progress")])).result, run(2).html_url);
   // `pending` is a run held by its concurrency group, `queued` one waiting for a machine.
-  assert.equal((await ask([run(3, "pending")], [])).result, run(3).html_url);
-  assert.equal((await ask([done], [run(4, "queued"), done])).result, run(4).html_url);
-  const none = await ask([done], [done]);
+  assert.equal((await ask([run(3, "pending")])).result, run(3).html_url);
+  assert.equal((await ask([run(4, "queued"), done])).result, run(4).html_url);
+  const none = await ask([done]);
   assert.equal(none.result, null);
   // Automatic runs of main only: a run by hand signs just what it was asked for.
-  for (const url of none.seen) assert.match(url, /branch=main&event=workflow_run/);
-  // The deploy first: one that ends between the two reads has its release in the second.
-  assert.deepEqual(none.seen.map((url) => /workflows\/([^/]+)\//.exec(url)[1]), ["deploy-staging.yml", "desktop-release.yml"]);
+  assert.equal(none.seen.length, 1);
+  assert.match(none.seen[0], /workflows\/desktop-release\.yml\/runs\?branch=main&event=workflow_run/);
   await assert.rejects(
     signingUnderWay({ repo: "o/r", token: "t", fetchImpl: async () => new Response("no", { status: 404 }) }),
     /GitHub answered 404/,
@@ -201,6 +200,14 @@ test("a kept build that beta is already past fails for that OS", async () => {
   });
   assert.equal(await ship(options), 1);
   assert.match(logs.join("\n"), /older than what beta offers/);
+
+  // A wrapper that came back is being signed again: late, not failed.
+  logs.length = 0;
+  const outputs = [];
+  const signing = { ...options, underWay: async () => "https://github.com/o/r/actions/runs/1", output: (line) => outputs.push(line) };
+  assert.equal(await ship(signing), 0);
+  assert.ok(outputs.length > 0 && outputs.every((line) => line === "late=true"), outputs.join());
+  assert.match(logs.join("\n"), /::warning::.*older than what beta offers.*still coming/);
 });
 
 test("one OS throwing still ships the others", async () => {

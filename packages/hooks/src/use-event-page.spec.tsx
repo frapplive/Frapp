@@ -25,6 +25,12 @@ const state = vi.hoisted(() => ({
   own: {} as Record<string, unknown>,
   now: 0,
   enabled: {} as Record<string, boolean>,
+  chatOnly: false,
+}));
+
+vi.mock("./chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
 }));
 
 const query = (data: unknown, extra: Record<string, unknown> = {}) => ({
@@ -133,6 +139,7 @@ const rosterRow = (id: string, status: string | null, required = true) => ({
 });
 
 beforeEach(() => {
+  state.chatOnly = false;
   state.event = event();
   state.eventError = null;
   state.fromList = false;
@@ -209,6 +216,21 @@ describe("useEventPage", () => {
     expect(page.attendanceAction).toBe("Take attendance");
     // One of the four has no mark yet.
     expect(page.attendanceComplete).toBe(false);
+  });
+
+  it("reads and changes nothing while the chapter is chat only (#8877)", () => {
+    state.now = DURING;
+    state.chatOnly = true;
+    state.permissions = ["events:update"];
+    state.event = event({
+      can_take_attendance: true,
+      can_decide_excuses: true,
+    });
+    const page = ready();
+    expect(state.enabled.roster).toBe(false);
+    expect(page.attendanceAction).toBeNull();
+    expect(page.canEdit).toBe(false);
+    expect(page.myExcuse).toEqual({ kind: "none" });
   });
 
   it("says attendance is complete once everyone invited has a mark (#8045)", () => {

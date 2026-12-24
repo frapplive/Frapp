@@ -85,8 +85,17 @@ export class MemberProfileDto {
   @ApiProperty({ type: String, nullable: true })
   current_company: string | null;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'The preferred contact address (#8944): one they added, else their sign-in email.',
+  })
   email: string;
+
+  @ApiProperty({
+    type: [String],
+    description: 'The other emails they share, sign-in email first.',
+  })
+  other_emails: string[];
 
   @ApiProperty({
     type: String,

@@ -1,0 +1,353 @@
+"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { codeOf, type components } from "@repo/api-sdk";
+import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
+import { COUNCIL_EVENT_REFUSAL } from "@repo/validation";
+import {
+  checkCouncilEvent,
+  COUNCIL_EVENT_WORDS as WORDS,
+  councilEventDraftOf,
+  councilEventPollMs,
+  councilEventUnmet,
+  newCouncilEventDraft,
+  type CouncilEventBody,
+  type CouncilEventChapterDetail,
+  type CouncilEventDetail,
+  type CouncilEventDraft,
+  type CouncilEventRow,
+  type CouncilEventSheetRow,
+} from "./council-events";
+import { canTryAgain, failureLine } from "./error-copy";
+import {
+  readKeptDraft,
+  useKeptDraftKeys,
+  useKeptFormDraft,
+} from "./kept-drafts";
+import { actionFailure, type Tell } from "./use-failure-line";
+import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+
+/**
+ * The council's side of its events (#8909): the calendar, one event and one
+ * chapter at it, the form, check-in and the names. Every read is keyed by
+ * the council, so a switch never shows another council's.
+ */
+const keys = {
+  all: (councilId: string | null) => ["council-events", councilId] as const,
+  list: (councilId: string | null) => [...keys.all(councilId), "list"] as const,
+  event: (councilId: string | null, id: string) =>
+    [...keys.all(councilId), "event", id] as const,
+  chapter: (councilId: string | null, id: string, chapterId: string) =>
+    [...keys.event(councilId, id), "chapter", chapterId] as const,
+  links: (councilId: string | null, id: string) =>
+    [...keys.event(councilId, id), "links"] as const,
+};
+
+export type CouncilEventLinks = components["schemas"]["CouncilEventLinksDto"];
+
+export function useCouncilEvents({ enabled = true } = {}) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    queryKey: keys.list(councilId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/council/events", {
+        signal,
+      });
+      if (error) throw error;
+      return (data ?? []) as CouncilEventRow[];
+    },
+    enabled: enabled && !!councilId,
+    staleTime: 30_000,
+  });
+}
+
+/** One event with each chapter's count, live while check-in is open. */
+export function useCouncilEvent(id: string | null) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    queryKey: keys.event(councilId, id ?? ""),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/council/events/{id}", {
+        params: { path: { id: id! } },
+        signal,
+      });
+      if (error) throw error;
+      return data as CouncilEventDetail;
+    },
+    enabled: !!councilId && !!id,
+    refetchInterval: (query) =>
+      councilEventPollMs(query.state.data, Date.now()),
+  });
+}
+
+/** Whether a read failed because the event is gone, not because it didn't load. */
+export function councilEventIsGone(error: unknown): boolean {
+  return codeOf(error) === COUNCIL_EVENT_REFUSAL.notFound;
+}
+
+/** Who is here from one chapter, and that chapter's semester (officers). */
+export function useCouncilEventChapter(
+  event: Pick<
+    CouncilEventDetail,
+    "id" | "starts_at" | "ends_at" | "check_in_open"
+  >,
+  chapterId: string | null,
+) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    queryKey: keys.chapter(councilId, event.id, chapterId ?? ""),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/council/events/{id}/chapters/{chapterId}",
+        {
+          params: { path: { id: event.id, chapterId: chapterId! } },
+          signal,
+        },
+      );
+      if (error) throw error;
+      return data as CouncilEventChapterDetail;
+    },
+    enabled: !!councilId && !!chapterId,
+    refetchInterval: () => councilEventPollMs(event, Date.now()),
+  });
+}
+
+/** The slide's link and the picture's code, read once their menu opens. */
+export function useCouncilEventLinks(id: string, enabled: boolean) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    queryKey: keys.links(councilId, id),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/council/events/{id}/links",
+        { params: { path: { id } }, signal },
+      );
+      if (error) throw error;
+      return data as CouncilEventLinks;
+    },
+    enabled: enabled && !!councilId,
+    staleTime: Infinity,
+  });
+}
+
+// The form -----------------------------------------------------------------------
+
+/**
+ * New event, and Edit on one. What was typed is kept when the page goes, and
+ * dropped by closing the form.
+ */
+export function useCouncilEventForm({
+  editing,
+  onClose,
+  onSaved,
+}: {
+  editing: CouncilEventRow | null;
+  onClose: () => void;
+  onSaved: (event: CouncilEventDetail) => void;
+}) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const drafts = useKeptDraftKeys();
+  const form = editing ? `council-event-edit:${editing.id}` : "council-event";
+  const [start] = useState<CouncilEventDraft>(() =>
+    editing ? councilEventDraftOf(editing) : newCouncilEventDraft(),
+  );
+  const [opening] = useState(() =>
+    readKeptDraft<CouncilEventDraft>(drafts.draft(form)),
+  );
+  const [draft, setDraft] = useState(opening ?? start);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const kept = useKeptFormDraft(form, true, draft, {
+    restoredAtMount: opening !== undefined,
+  });
+  const changed = JSON.stringify(draft) !== JSON.stringify(start);
+  const unmet = councilEventUnmet(draft);
+
+  const save = useMutation({
+    mutationKey: ["council-events", editing ? "change" : "create"],
+    // A create whose answer was lost would make the event twice.
+    retry: false,
+    mutationFn: async (body: CouncilEventBody) => {
+      const { data, error } = editing
+        ? await client.PUT("/v1/council/events/{id}", {
+            params: { path: { id: editing.id } },
+            body,
+          })
+        : await client.POST("/v1/council/events", { body });
+      if (error) throw error;
+      return data as CouncilEventDetail;
+    },
+  });
+
+  const submit = () => {
+    if (unmet || save.isPending) return;
+    const check = checkCouncilEvent(draft, editing ? null : new Date());
+    if (!check.ok) return setProblem(check.problem);
+    setFailure(null);
+    kept.hold();
+    // A promise, not `mutate`'s callbacks, which are dropped if the form has
+    // gone by the time it answers.
+    save.mutateAsync(check.body).then(
+      (saved) => {
+        kept.drop();
+        queryClient.setQueryData(keys.event(councilId, saved.id), saved);
+        void queryClient.invalidateQueries({ queryKey: keys.all(councilId) });
+        onSaved(saved);
+      },
+      (error: unknown) => {
+        kept.release();
+        setFailure(
+          actionFailure(
+            error,
+            failureLine(error, editing ? WORDS.saveFailed : WORDS.createFailed),
+          ),
+        );
+      },
+    );
+  };
+
+  return {
+    draft,
+    set: (
+      change:
+        | Partial<CouncilEventDraft>
+        | ((held: CouncilEventDraft) => CouncilEventDraft),
+    ) => {
+      setProblem(null);
+      setFailure(null);
+      setDraft((held) =>
+        typeof change === "function" ? change(held) : { ...held, ...change },
+      );
+    },
+    changed,
+    unmet,
+    /** What is wrong with the times, beside them. */
+    problem,
+    failure,
+    pending: save.isPending,
+    submit,
+    /** Closing it, once any question about what was typed is answered. */
+    close: () => {
+      kept.drop();
+      onClose();
+    },
+    restored: kept.restored,
+    /** Back to what it opened as. */
+    discard: () => {
+      kept.discard();
+      setDraft(start);
+      setProblem(null);
+      setFailure(null);
+    },
+  };
+}
+
+// What an officer does to one -----------------------------------------------------
+
+export function useCouncilEventActions(id: string, tell: Tell) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  const path = { id };
+
+  const refused = (error: unknown, line: string, again: () => void) =>
+    tell(
+      failureLine(error, line),
+      "failed",
+      canTryAgain(error) ? again : undefined,
+    );
+
+  const checkIn = useMutation({
+    mutationKey: ["council-events", "check-in"],
+    mutationFn: async (open: boolean) => {
+      const { data, error } = await client.PUT(
+        "/v1/council/events/{id}/check-in",
+        { params: { path }, body: { open } },
+      );
+      if (error) throw error;
+      return data as CouncilEventDetail;
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(keys.event(councilId, id), saved);
+      void queryClient.invalidateQueries({ queryKey: keys.list(councilId) });
+    },
+    onError: (error, open) =>
+      refused(error, WORDS.checkInFailed, () => checkIn.mutate(open)),
+  });
+
+  const remove = useMutation({
+    mutationKey: ["council-events", "delete"],
+    mutationFn: async () => {
+      const { error } = await client.DELETE("/v1/council/events/{id}", {
+        params: { path },
+      });
+      // Already gone is what was asked for.
+      if (error && !councilEventIsGone(error)) throw error;
+    },
+    onSuccess: () => {
+      queryClient.setQueryData<CouncilEventRow[]>(
+        keys.list(councilId),
+        (events) => events?.filter((event) => event.id !== id),
+      );
+      queryClient.removeQueries({ queryKey: keys.event(councilId, id) });
+      void queryClient.invalidateQueries({ queryKey: keys.list(councilId) });
+    },
+  });
+
+  const removeName = useMutation({
+    mutationKey: ["council-events", "remove-name"],
+    mutationFn: async (personId: string) => {
+      const { error } = await client.DELETE(
+        "/v1/council/events/{id}/people/{personId}",
+        { params: { path: { id, personId } } },
+      );
+      if (error) throw error;
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: keys.event(councilId, id) }),
+  });
+
+  const sheet = useMutation({
+    mutationKey: ["council-events", "sheet"],
+    mutationFn: async () => {
+      const { data, error } = await client.GET(
+        "/v1/council/events/{id}/people",
+        {
+          params: { path },
+        },
+      );
+      if (error) throw error;
+      return (data ?? []) as CouncilEventSheetRow[];
+    },
+  });
+
+  return {
+    /** Opens or closes check-in, shown as asked while it is on its way. */
+    setCheckIn: (open: boolean) => checkIn.mutate(open),
+    checkInAsked: checkIn.isPending ? checkIn.variables : null,
+    /** Rejects with what refused it, for the question that asked. */
+    remove: () => remove.mutateAsync(),
+    removeName: (personId: string) => removeName.mutateAsync(personId),
+    /** Reads the whole sheet and hands it to `save`, which writes the file. */
+    download: (
+      save: (people: CouncilEventSheetRow[]) => void | Promise<void>,
+    ) => {
+      const run = () => {
+        if (sheet.isPending) return;
+        sheet
+          .mutateAsync()
+          .then(save)
+          .catch((error: unknown) => refused(error, WORDS.downloadFailed, run));
+      };
+      run();
+    },
+    downloading: sheet.isPending,
+  };
+}

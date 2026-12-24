@@ -131,6 +131,14 @@ class FakeDrafts implements IMeetingDraftRepository {
     };
     return Promise.resolve({ ...this.row });
   }
+  /** A draft that waited for its officer, as they did before #8011. */
+  wait(content: Pick<MeetingDraftOutput, 'summary'>): void {
+    this.row = {
+      ...this.row!,
+      status: 'ready',
+      result: { content: { summary: content.summary } },
+    };
+  }
   setRun(_c: string, _m: string, requestId: string, runId: string) {
     if (this.row?.request_id === requestId) this.row.run_id = runId;
     return Promise.resolve();
@@ -326,6 +334,9 @@ function setup(options: Setup = {}) {
   const context = {
     contextFor: jest.fn().mockResolvedValue(options.context ?? { agenda: [] }),
   };
+  const settings = {
+    findByUser: jest.fn().mockResolvedValue({ time_zone: 'America/New_York' }),
+  };
   const service = new MeetingDraftService(
     drafts,
     {
@@ -355,6 +366,7 @@ function setup(options: Setup = {}) {
     consent as unknown as AiConsentService,
     context as unknown as MeetingDraftContextService,
     notifications as unknown as NotificationService,
+    settings as never,
   );
 
   const ask = (notes = NOTES, expected = V1) =>
@@ -394,6 +406,7 @@ function setup(options: Setup = {}) {
     work,
     context,
     notifications,
+    settings,
   };
 }
 
@@ -413,6 +426,92 @@ describe('MeetingDraftService', () => {
     expect(registry.get('minutes_draft')).toBe(service);
     expect(service.actsForMember).toBe(true);
     expect(service.runPermissions).toContain('meetings:record');
+  });
+
+  describe('the draft a recording leads to (#8011)', () => {
+    const recorded = (service: MeetingDraftService) =>
+      service.requestForRecording(CHAPTER, MEETING, SECRETARY);
+    /** The recording's transcript is in, and nobody took notes. */
+    const setupRecorded = (options: Setup = {}) => {
+      const harness = setup(options);
+      harness.notes.others = [
+        {
+          kind: 'recording',
+          label: 'Recording',
+          standing: null,
+          rank: 0,
+          userId: null,
+          text: NOTES,
+        },
+      ];
+      return harness;
+    };
+
+    it('asks as the officer who recorded, on the version the minutes have, dated on their own day', async () => {
+      const { service, drafts, runs } = setupRecorded();
+      await recorded(service);
+      expect(drafts.row).toMatchObject({
+        status: 'drafting',
+        requested_by: SECRETARY,
+        base_updated_at: V1,
+        // Midnight on the 10th in UTC is the evening of the 9th in New York.
+        meeting_date: '2026-11-09',
+        run_id: RUN,
+      });
+      expect(runs.enqueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes by the UTC day when no app has reported a zone', async () => {
+      const { service, drafts, settings } = setupRecorded();
+      settings.findByUser.mockResolvedValue(null);
+      await recorded(service);
+      expect(drafts.row?.meeting_date).toBe('2026-11-10');
+    });
+
+    it('puts the draft under what someone wrote while it was recorded', async () => {
+      const { service, work, meetings } = setupRecorded({
+        stored: meeting({ content: { summary: 'Typed by hand.' } }),
+      });
+      await recorded(service);
+      await work();
+      expect(meetings.update.mock.calls[0][3].content.summary).toBe(
+        'Typed by hand.\n\nThe chapter approved a DJ for formal.',
+      );
+    });
+
+    it('asks for nothing, and says nothing, once the minutes are posted', async () => {
+      const { service, drafts, notifications } = setupRecorded({
+        stored: meeting({ status: 'posted' }),
+      });
+      await expect(recorded(service)).resolves.toBeUndefined();
+      expect(drafts.row).toBeNull();
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('tells the officer, who was promised word of it, of a draft that was refused', async () => {
+      const { service, drafts, notifications } = setupRecorded({
+        consent: { allowed: false, reason: 'consent_required' } as never,
+      });
+      await expect(recorded(service)).resolves.toBeUndefined();
+      expect(drafts.row).toBeNull();
+      expect(notifications.notifyUser).toHaveBeenCalledWith(
+        SECRETARY,
+        CHAPTER,
+        expect.objectContaining({ title: 'Minutes not drafted' }),
+      );
+    });
+
+    it('tells the officer when the draft could not be queued, and does not throw', async () => {
+      const { service, drafts, runs, notifications } = setupRecorded();
+      runs.enqueue.mockRejectedValue(new Error('no queue'));
+      await expect(recorded(service)).resolves.toBeUndefined();
+      expect(drafts.row).toMatchObject({ status: 'failed' });
+      expect(notifications.notifyUser).toHaveBeenCalledWith(
+        SECRETARY,
+        CHAPTER,
+        expect.objectContaining({ title: 'Minutes not drafted' }),
+      );
+    });
   });
 
   describe('asking for a draft', () => {
@@ -985,18 +1084,86 @@ describe('MeetingDraftService', () => {
       });
     });
 
-    it('never overwrites a save made while it was writing: the draft waits', async () => {
+    it('goes under a save made while it was writing, at the version the minutes are at now', async () => {
       const { ask, work, meetings, service } = setup();
+      await ask();
+      const V2 = '2026-11-10T03:00:00.000Z';
+      meetings.editableBy.mockResolvedValue(
+        meeting({
+          updated_at: V2,
+          content: { tldr: 'My own line.', summary: 'Typed by hand.' },
+        }),
+      );
+      expect(await work()).toMatchObject({ applied: true });
+      const [, , , save] = meetings.update.mock.calls[0];
+      expect(save.expected_updated_at).toBe(V2);
+      expect(save.content).toMatchObject({
+        tldr: 'My own line.',
+        summary: 'Typed by hand.\n\nThe chapter approved a DJ for formal.',
+      });
+      const state = await service.state(CHAPTER, MEETING, SECRETARY);
+      expect(state.status).toBe('applied');
+    });
+
+    it('reads the minutes again when a save gets in first, and never writes over it', async () => {
+      const { ask, work, meetings } = setup();
+      await ask();
+      const V2 = '2026-11-10T03:00:00.000Z';
+      meetings.update.mockImplementationOnce(() => {
+        meetings.editableBy.mockResolvedValue(
+          meeting({ updated_at: V2, content: { summary: 'Just saved.' } }),
+        );
+        return Promise.reject(new ConflictError({ code: 'meeting.stale' }));
+      });
+      await work();
+      expect(meetings.update).toHaveBeenCalledTimes(2);
+      const [, , , save] = meetings.update.mock.calls[1];
+      expect(save.expected_updated_at).toBe(V2);
+      expect(save.content.summary).toMatch(/^Just saved\.\n\n/);
+    });
+
+    it('ends as failed, and says so, when it never gets in', async () => {
+      const { ask, work, meetings, drafts, notifications } = setup();
       await ask();
       meetings.update.mockRejectedValue(
         new ConflictError({ code: 'meeting.stale' }),
       );
-      const result = await work();
-      expect(result).toMatchObject({ applied: false });
+      await expect(work()).rejects.toMatchObject({ reason: 'handler_failed' });
+      expect(meetings.update).toHaveBeenCalledTimes(5);
+      expect(drafts.row?.status).toBe('failed');
+      expect(notifications.notifyUser.mock.calls[0][2].title).toBe(
+        'Minutes not drafted',
+      );
+    });
+
+    it('adds nothing to minutes posted while it was writing', async () => {
+      const { ask, work, meetings, notifications } = setup();
+      await ask();
+      meetings.getTemplate.mockImplementation(() => {
+        meetings.editableBy.mockResolvedValue(meeting({ status: 'posted' }));
+        return Promise.resolve([...DEFAULT_MEETING_SECTIONS]);
+      });
+      await expect(work()).rejects.toMatchObject({ reason: 'handler_failed' });
+      expect(meetings.update).not.toHaveBeenCalled();
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('goes in once, even when what it did can’t be written down', async () => {
+      const { ask, work, drafts, runs, service, notifications } = setup();
+      await ask();
+      const finish = jest
+        .spyOn(drafts, 'finish')
+        .mockRejectedValueOnce(new Error('database restarting'));
+      // A try that threw here would be tried again, and draft twice.
+      await expect(work()).resolves.toMatchObject({ applied: true });
+      expect(notifications.notifyUser.mock.calls[0][2].title).toBe(
+        'Minutes drafted',
+      );
+      finish.mockRestore();
+      expect(drafts.row?.status).toBe('drafting');
+      runs.getForMember.mockResolvedValue({ status: 'succeeded' });
       const state = await service.state(CHAPTER, MEETING, SECRETARY);
-      expect(state.status).toBe('ready');
-      expect(state.content?.decisions).toHaveLength(1);
-      expect(state.content).not.toHaveProperty('officer_reports');
+      expect(state.status).toBe('applied');
     });
 
     it('writes nothing for a request the officer replaced or cleared', async () => {
@@ -1006,17 +1173,6 @@ describe('MeetingDraftService', () => {
       await expect(work()).resolves.toBeUndefined();
       expect(seen).toHaveLength(0);
       expect(meetings.update).not.toHaveBeenCalled();
-    });
-
-    it('asks the minutes to take the draft at the version it was asked on, whatever they are at now', async () => {
-      const { ask, work, meetings } = setup();
-      await ask();
-      // Someone saved while the draft was written: the stored minutes moved.
-      meetings.editableBy.mockResolvedValue(
-        meeting({ updated_at: '2026-11-10T03:00:00.000Z' }),
-      );
-      await work();
-      expect(meetings.update.mock.calls[0][3].expected_updated_at).toBe(V1);
     });
 
     it('writes nothing when the officer stops or asks again while the model is answering', async () => {
@@ -1051,18 +1207,15 @@ describe('MeetingDraftService', () => {
     });
 
     it('puts a draft that waited into the minutes at the version on screen, once', async () => {
-      const { ask, work, meetings, service, drafts } = setup();
+      const { ask, meetings, service, drafts } = setup();
       await ask();
-      meetings.update.mockRejectedValueOnce(
-        new ConflictError({ code: 'meeting.stale' }),
-      );
-      await work();
+      drafts.wait(DRAFTED);
       const V2 = '2026-11-10T03:00:00.000Z';
       const state = await service.use(CHAPTER, MEETING, SECRETARY, V2);
       expect(state.status).toBe('applied');
-      const [, , , save] = meetings.update.mock.calls[1];
+      const [, , , save] = meetings.update.mock.calls[0];
       expect(save.expected_updated_at).toBe(V2);
-      expect(save.content.decisions).toHaveLength(1);
+      expect(save.content.summary).toBe(DRAFTED.summary);
       expect(drafts.row?.result).not.toHaveProperty('content');
       await expect(
         service.use(CHAPTER, MEETING, SECRETARY, V2),
@@ -1139,18 +1292,6 @@ describe('MeetingDraftService', () => {
       });
       expect(payload.body).toContain('Chapter meeting');
       expect(payload.body).not.toContain('DJ');
-    });
-
-    it('tells the officer when the draft waits for them, too', async () => {
-      const { ask, work, meetings, notifications } = setup();
-      await ask();
-      meetings.update.mockRejectedValue(
-        new ConflictError({ code: 'meeting.stale' }),
-      );
-      await work();
-      expect(notifications.notifyUser.mock.calls[0][2].title).toBe(
-        'Minutes drafted',
-      );
     });
 
     it('tells the officer a draft stopped, but not one they may no longer see', async () => {
@@ -1551,12 +1692,9 @@ describe('MeetingDraftService', () => {
     });
 
     it('Use the draft shows the officer’s own notes, not every source', async () => {
-      const { ask, work, drafts, meetings, service } = withSam();
+      const { ask, drafts, service } = withSam();
       await ask();
-      meetings.update.mockRejectedValueOnce(new ConflictError('stale'));
-      await work();
-      expect(drafts.row?.status).toBe('ready');
-      meetings.update.mockResolvedValue({});
+      drafts.wait(DRAFTED);
       const state = await service.use(CHAPTER, MEETING, SECRETARY, V1);
       expect(state.notes).toBe(NOTES);
     });

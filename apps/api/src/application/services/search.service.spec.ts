@@ -48,6 +48,7 @@ describe('SearchService', () => {
   let mockRbacService: {
     getChannelAccessHolder: jest.Mock;
     memberHasAnyPermission: jest.Mock;
+    getAlumniRoleId: jest.Mock;
   };
   let mockChatBlocks: { listBlockedUserIds: jest.Mock };
 
@@ -90,6 +91,7 @@ describe('SearchService', () => {
 
     mockRbacService = {
       getChannelAccessHolder: jest.fn().mockResolvedValue(MEMBER_ACCESS_HOLDER),
+      getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
       // A caller who may browse backwork and does not manage events: the
       // ordinary active member the fan-out tests assume.
       memberHasAnyPermission: jest.fn(
@@ -197,6 +199,8 @@ describe('SearchService', () => {
           chapter_id: 'ch-1',
           display_name: 'Ann Meeting',
           email: 'ann@test.dev',
+          contact_email: null,
+          role_ids: [],
         },
       ]);
       repo.findChannelsForAccess.mockResolvedValue([channel('pub', 'PUBLIC')]);
@@ -1198,6 +1202,7 @@ describe('SearchService — chapter-wide message search over many channels (#326
               .fn()
               .mockResolvedValue(MEMBER_ACCESS_HOLDER),
             memberHasAnyPermission: jest.fn().mockResolvedValue(false),
+            getAlumniRoleId: jest.fn().mockResolvedValue(null),
           },
         },
         {

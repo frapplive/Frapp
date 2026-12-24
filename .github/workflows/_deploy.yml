@@ -1,9 +1,8 @@
 name: Deploy
 
-# The deploy job both environments share (epic #2802): staging, plus the
-# production layers named `inputs.environment == 'production'`. Called by
-# deploy-staging.yml (#2804) and deploy-production.yml (#2805), each with
-# `secrets: inherit`. The order, and why it is one job and two trees:
+# The deploy job (epic #2802), called by deploy-production.yml (#2805) with
+# `secrets: inherit`. Nothing deploys staging any more (#7643): the steps for
+# `inputs.environment == 'staging'` have no caller and are deleted next. The order, and why it is one job and two trees:
 # frapp-internal/releases/staging-deploy.mdx § How Deployments Are Gated, and frapp-internal/releases/deploy-job-trust.mdx.
 #
 # Where the environments differ in a value, each has its own step with

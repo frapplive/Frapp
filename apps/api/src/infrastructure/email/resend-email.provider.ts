@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type {
   IEmailProvider,
+  SendContactEmailCodeParams,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
@@ -11,11 +12,13 @@ import type {
   SendCouncilWaitingEmailParams,
   SendSchoolCodeEmailParams,
   SendSuggestionEmailParams,
+  SendBillingReminderEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
 import { renderEmail, type EmailContent } from './layout/email-layout';
+import { contactEmailCodeEmail } from './templates/contact-email-code.email';
 import { councilFormReceiptEmail } from './templates/council-form-receipt.email';
 import {
   councilDecisionEmail,
@@ -27,6 +30,7 @@ import { interestFormPushedUpEmail } from './templates/interest-form-pushed-up.e
 import { interestFormReceiptEmail } from './templates/interest-form-receipt.email';
 import { inviteEmail } from './templates/invite.email';
 import { schoolCodeEmail } from './templates/school-code.email';
+import { billingReminderEmail } from './templates/billing-reminder.email';
 import { suggestionEmail } from './templates/suggestion.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
@@ -107,6 +111,12 @@ export class ResendEmailProvider implements IEmailProvider {
     );
   }
 
+  sendContactEmailCode(params: SendContactEmailCodeParams): Promise<boolean> {
+    return this.send('alumni email code', () =>
+      message(params.to, contactEmailCodeEmail(params)),
+    );
+  }
+
   sendInterestFormCodeEmail(
     params: SendInterestFormCodeEmailParams,
   ): Promise<boolean> {
@@ -169,6 +179,15 @@ export class ResendEmailProvider implements IEmailProvider {
     return this.send('suggestion', () =>
       message(FRAPP_TEAM_EMAIL, suggestionEmail(params)),
     );
+  }
+
+  sendBillingReminderEmail(
+    params: SendBillingReminderEmailParams,
+  ): Promise<boolean> {
+    return this.send('billing reminder', () => ({
+      ...message(params.to, billingReminderEmail(params)),
+      reply_to: FRAPP_TEAM_EMAIL,
+    }));
   }
 
   sendWaitlistJoinedEmail(

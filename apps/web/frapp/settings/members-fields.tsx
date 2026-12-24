@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
+  useChatOnly,
 } from "@repo/hooks";
 import {
   MEMBER_FIELD_CHOICE_MAX_LENGTH,
@@ -29,6 +30,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
@@ -183,10 +185,11 @@ function FieldList({
   onDelete: (field: ChapterCustomField) => void;
 }) {
   const { isOffline } = useNetwork();
+  const chatOnly = useChatOnly();
   return (
     <Sortable
       label={MEMBER_FIELDS_COPY.pageTitle}
-      movable={!isOffline && fields.length > 1}
+      movable={!isOffline && !chatOnly && fields.length > 1}
       gripSpace
       waiting={saving}
       onMove={onMove}
@@ -196,7 +199,7 @@ function FieldList({
         title: <OpenName name={field.label} onOpen={() => onOpen(field.id)} />,
         meta: memberFieldMeta(field),
         // Its one action is a button, not a one-item menu (#7900).
-        trailing: (
+        trailing: chatOnly ? undefined : (
           <IconButton
             size="small"
             label={`${MEMBER_FIELDS_COPY.deleteField}: ${field.label}`}
@@ -209,17 +212,19 @@ function FieldList({
         ),
       }))}
     >
-      <Row
-        size="compact"
-        lead={
-          <S.plus
-            aria-hidden="true"
-            className="fr:size-icon-small fr:text-text-muted"
-          />
-        }
-        title={MEMBER_FIELDS_COPY.addField}
-        onOpen={() => onOpen(NEW_FIELD)}
-      />
+      {chatOnly ? null : (
+        <Row
+          size="compact"
+          lead={
+            <S.plus
+              aria-hidden="true"
+              className="fr:size-icon-small fr:text-text-muted"
+            />
+          }
+          title={MEMBER_FIELDS_COPY.addField}
+          onOpen={() => onOpen(NEW_FIELD)}
+        />
+      )}
     </Sortable>
   );
 }
@@ -276,6 +281,7 @@ function FieldEditor({
 }) {
   const refuseOffline = useRefuseOffline();
   const { isOffline } = useNetwork();
+  const chatOnly = useChatOnly();
   const edit = useMemberFieldEditor(field, {
     errorToast,
     refuseOffline,
@@ -286,13 +292,15 @@ function FieldEditor({
       <SectionHeader
         title={field.label}
         action={
-          <IconButton
-            size="small"
-            label={MEMBER_FIELDS_COPY.deleteField}
-            onClick={onDelete}
-          >
-            <S.delete aria-hidden="true" />
-          </IconButton>
+          chatOnly ? undefined : (
+            <IconButton
+              size="small"
+              label={MEMBER_FIELDS_COPY.deleteField}
+              onClick={onDelete}
+            >
+              <S.delete aria-hidden="true" />
+            </IconButton>
+          )
         }
       />
       <SavedField
@@ -313,15 +321,25 @@ function FieldEditor({
           size="compact"
           title={MEMBER_FIELDS_COPY.visibleTo}
           trailing={
-            <Picker<CustomFieldVisibility>
-              size="chip"
-              align="end"
-              label={MEMBER_FIELDS_COPY.visibleTo}
-              value={field.visibility}
-              options={MEMBER_FIELD_VISIBILITY_OPTIONS}
-              disabled={isOffline}
-              onChange={edit.setVisibility}
-            />
+            chatOnly ? (
+              <LockedValue>
+                {
+                  MEMBER_FIELD_VISIBILITY_OPTIONS.find(
+                    (option) => option.value === field.visibility,
+                  )?.label
+                }
+              </LockedValue>
+            ) : (
+              <Picker<CustomFieldVisibility>
+                size="chip"
+                align="end"
+                label={MEMBER_FIELDS_COPY.visibleTo}
+                value={field.visibility}
+                options={MEMBER_FIELD_VISIBILITY_OPTIONS}
+                disabled={isOffline}
+                onChange={edit.setVisibility}
+              />
+            )
           }
         />
         <SwitchRow
@@ -352,7 +370,7 @@ function FieldEditor({
         <OptionsList
           choices={edit.choices}
           keepOne
-          disabled={isOffline}
+          disabled={isOffline || chatOnly}
           onChange={edit.setChoices}
         />
       ) : null}

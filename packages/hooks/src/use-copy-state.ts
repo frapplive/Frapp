@@ -16,6 +16,9 @@ export type CopyShown = keyof typeof COPY_STATE_WORDS;
  */
 export type CopySource = () => string | Promise<string>;
 
+/** What the record says of a copy of many things at once: Copy emails. */
+export type CopyFacts = { count: number; left_out: number };
+
 /**
  * Thrown by a `CopySource` that turned out to have nothing to copy: the link
  * wasn't made, or the person moved on while it was. The clipboard refused
@@ -34,7 +37,11 @@ export class NothingToCopy extends Error {}
  * again starts clean.
  */
 export function useCopyState(
-  write: (value: CopySource, target: string) => Promise<void>,
+  write: (
+    value: CopySource,
+    target: string,
+    facts?: CopyFacts,
+  ) => Promise<void>,
   copiedFor: number,
   open = true,
 ) {
@@ -60,13 +67,14 @@ export function useCopyState(
       key: string,
       value: CopySource,
       target: string,
+      facts?: CopyFacts,
     ): Promise<boolean> => {
       // Cleared first, so a second refusal is seen and heard as an answer.
       stop();
       setLast(null);
       let shown: CopyShown = "copied";
       try {
-        await write(value, target);
+        await write(value, target, facts);
       } catch (error) {
         if (error instanceof NothingToCopy) return false;
         shown = "failed";

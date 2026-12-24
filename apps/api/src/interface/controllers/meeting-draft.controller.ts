@@ -26,6 +26,7 @@ import { AiEnabledGuard } from '../guards/ai-enabled.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import { FeatureEvent } from '../decorators/feature-event.decorator';
@@ -96,7 +97,7 @@ export class MeetingDraftController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Put a draft that waited (`ready`) into the minutes at the version the editor has. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits',
+      'Put a draft that waited (`ready`) into the minutes at the version the editor has. None waits any more: a finished draft goes in by itself, under what is there. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits',
   })
   @ApiOkResponse({ type: MeetingDraftDto })
   async use(
@@ -124,6 +125,7 @@ export class MeetingDraftController {
     return this.drafts.choose(chapterId, id, userId, dto);
   }
 
+  @FreeTier()
   @Delete()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({

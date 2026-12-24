@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  useChatOnly,
   DRIVE_STATUS_WORDS,
   driveFolderLine,
   driveShortfallNote,
@@ -65,6 +66,7 @@ const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
 export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const status = useGoogleDriveStatus({ enabled });
   const sync = useSyncGoogleDrive();
+  const chatOnly = useChatOnly();
   const [open, setOpen] = useState(false);
   const settingsHref = useDriveSettingsHref();
   const connection = status.data?.connection ?? null;
@@ -123,7 +125,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           ) : null}
         </div>
         <div className="fr:flex fr:flex-wrap fr:gap-2">
-          {state !== "lost" ? (
+          {state !== "lost" && !chatOnly ? (
             <Button
               size="small"
               variant="main"

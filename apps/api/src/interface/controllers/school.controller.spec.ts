@@ -91,6 +91,7 @@ describe('SchoolController POST /v1/schools/:schoolId/verification', () => {
 
     const email = {
       sendSchoolCodeEmail: jest.fn().mockResolvedValue(true),
+      sendContactEmailCode: jest.fn().mockResolvedValue(true),
     } as unknown as IEmailProvider;
 
     // Starting a school email check links no chapter.

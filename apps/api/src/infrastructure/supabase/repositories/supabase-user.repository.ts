@@ -64,7 +64,10 @@ export class SupabaseUserRepository implements IUserRepository {
   }
 
   async findContactsByIds(ids: string[]): Promise<UserContact[]> {
-    return this.findColumnsByIds(ids, 'id, display_name, email');
+    return this.findColumnsByIds(
+      ids,
+      'id, display_name, email, contact_email, contact_emails',
+    );
   }
 
   async findSharedBirthdaysByIds(ids: string[]): Promise<UserSharedBirthday[]> {
@@ -104,7 +107,9 @@ export class SupabaseUserRepository implements IUserRepository {
    * `domain/utils/chunk-ids`). A failed chunk fails the whole read.
    */
   private async findColumnsByIds<
-    C extends 'id, display_name, avatar_url' | 'id, display_name, email',
+    C extends
+      | 'id, display_name, avatar_url'
+      | 'id, display_name, email, contact_email, contact_emails',
   >(ids: string[], columns: C) {
     if (!ids.length) return [];
     const pages = await Promise.all(

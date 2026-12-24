@@ -16,6 +16,8 @@ import {
   correctionDraft,
   correctionPatch,
   DEFAULT_POINT_WORDS,
+  emailReach,
+  HIDDEN_BY_APPLE,
   heldRoles,
   isBaseRole,
   isEveryoneRole,
@@ -42,6 +44,21 @@ import {
  * one list of everyone who isn't an alumnus under `actives`.
  */
 export type DirectoryList = "actives" | "new" | "alumni" | "all" | "invited";
+
+const DIRECTORY_LISTS: readonly DirectoryList[] = [
+  "actives",
+  "new",
+  "alumni",
+  "all",
+  "invited",
+];
+
+/** The list an address asks for (web's `?tab=`, the phone's `?list=`), if any. */
+export function directoryListAsked(
+  asked: string | null | undefined,
+): DirectoryList | undefined {
+  return DIRECTORY_LISTS.find((list) => list === asked);
+}
 
 /** The lists of people who aren't alumni: each offers Actives' sorts. */
 export function isCurrentList(list: DirectoryList): boolean {
@@ -100,7 +117,10 @@ export function directorySorts(input: {
     ];
   }
   if (input.list === "alumni") {
-    return [sortOption("name:asc", "Name"), sortOption("year", "Class year")];
+    return [
+      sortOption("name:asc", "Name"),
+      sortOption("year", DIRECTORY_WORDS.classYear),
+    ];
   }
   return [
     sortOption("name:asc", "Name"),
@@ -386,6 +406,8 @@ export type MemberFact = {
     | "birthday"
     | "phone"
     | "email"
+    /** An address Apple made up: said, never copied or written to. */
+    | "emailHidden"
     | "joined"
     | "invitedBy"
     | "since";
@@ -427,7 +449,9 @@ export function memberFacts(input: {
     birthday_month?: number | null;
     birthday_day?: number | null;
     phone?: string | null;
+    /** The one they prefer. */
     email?: string | null;
+    other_emails?: readonly string[];
     /**
      * When their membership was made in Frapp: "Member since March 2024",
      * as today's profile labels it. Not when they joined the chapter
@@ -503,7 +527,15 @@ export function memberFacts(input: {
       member.phone.trim(),
     );
   }
-  push("email", DIRECTORY_WORDS.email, member.email);
+  const reach = emailReach(member.email);
+  if (reach === "ok") push("email", DIRECTORY_WORDS.email, member.email);
+  else if (reach === "hidden") {
+    push("emailHidden", DIRECTORY_WORDS.email, DIRECTORY_WORDS.hiddenByApple);
+  }
+  // The others they share, after the preferred one (#8944).
+  for (const other of member.other_emails ?? []) {
+    push("email", DIRECTORY_WORDS.otherEmail, other);
+  }
   push("since", DIRECTORY_WORDS.memberSince, monthAndYear(member.created_at));
   return facts;
 }
@@ -519,34 +551,41 @@ function monthAndYear(at: string | null | undefined): string | null {
 /** What the Directory's header holds (#7898 row 13), the same on web and phone. */
 export type DirectoryHeaderItem = "invite" | "myLink" | "giveRoleToSeveral";
 
+/** The one worded action a list's header leads with. */
+export type DirectoryHeaderButton = "invite" | "copyEmails";
+
 /**
  * One rule for the Directory's header on both apps: Invite is its one
  * action button on Actives (where people are invited to), for a viewer who
  * may invite; everywhere else it joins "...", after My link and Give a role
- * to several. A "..." that would hold one item is that item's icon button
+ * to several. On Alumni the button is Copy emails, for the exec board (#8922). A "..." that would hold one item is that item's icon button
  * instead (`lone`), and none is drawn when it holds nothing.
  */
 export function directoryHeader(input: {
   list: DirectoryList;
   canInvite: boolean;
   canGiveRole: boolean;
+  /** The exec board (`EXEC_PERMISSIONS`). */
+  canCopyEmails: boolean;
   /** The viewer has a link of their own to share. */
   hasMyLink: boolean;
 }): {
-  button: "invite" | null;
+  button: DirectoryHeaderButton | null;
   more: DirectoryHeaderItem[];
   lone: DirectoryHeaderItem | null;
 } {
   const button =
     input.canInvite && (input.list === "actives" || input.list === "all")
       ? "invite"
-      : null;
+      : input.canCopyEmails && input.list === "alumni"
+        ? "copyEmails"
+        : null;
   const more: DirectoryHeaderItem[] = [
     ...(input.hasMyLink ? (["myLink"] as const) : []),
     ...(input.canGiveRole && input.list !== "invited"
       ? (["giveRoleToSeveral"] as const)
       : []),
-    ...(input.canInvite && button === null ? (["invite"] as const) : []),
+    ...(input.canInvite && button !== "invite" ? (["invite"] as const) : []),
   ];
   return more.length === 1
     ? { button, more: [], lone: more[0]! }
@@ -753,6 +792,16 @@ export const DIRECTORY_WORDS = {
   columnRole: "Role",
   columnGraduates: "Graduates",
   columnGraduated: "Graduated",
+  /** Alumni's own columns (#8922). */
+  columnCity: "City",
+  columnCompany: "Company",
+  columnEmail: "Email",
+  /** In place of an address Apple's Hide My Email made up. */
+  hiddenByApple: HIDDEN_BY_APPLE,
+  copyEmails: "Copy emails",
+  /** Why Copy emails is greyed: nobody shown has an address to copy. */
+  noEmails: "No emails to copy",
+  copyEmailsFailed: "Couldn't copy the emails",
   /** A two-line row's year, beside the class: "Graduates 2027". */
   graduatesIn: (year: number) => `Graduates ${year}`,
   /** The officer's yellow mark on a member with no base role, said on hover. */
@@ -787,7 +836,11 @@ export const DIRECTORY_WORDS = {
   people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
   showAll: (count: number) => `Show all ${count}`,
   noPledgeClass: (word: string) => `No ${word.toLowerCase()}`,
-  classOf: (year: number) => `Class of ${year}`,
+  /** A year, or a range of them as the filter's chip: "Class of 2018 to 2022". */
+  classOf: (year: number | string) => `Class of ${year}`,
+  classYear: "Class year",
+  /** The other lists' chip: "Graduating 2027 to 2029". */
+  graduatingYears: (years: string) => `Graduating ${years}`,
   noClassYear: "No class year",
   pending: "Not finished setting up",
   noBaseRoleYet: "No base role",
@@ -826,6 +879,7 @@ export const DIRECTORY_WORDS = {
   call: "Call",
   text: "Text",
   email: "Email",
+  otherEmail: "Other email",
   worksAt: "Works at",
   livesIn: "Lives in",
   graduating: "Graduating",

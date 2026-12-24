@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { mayUploadDocuments } from "./resource-menu";
 import type { MinutesList } from "./resources-minutes";
 import {
-  mayUploadDocuments,
   minutesFilterRows,
   resourcesHeaderActions,
   resourcesHeaderEntries,
@@ -22,6 +22,10 @@ describe("Resources' page model", () => {
     expect(mayUploadDocuments(viewer)).toBe(false);
     expect(mayUploadDocuments({ ...viewer, uploads: true })).toBe(true);
     expect(mayUploadDocuments({ ...viewer, manages: true })).toBe(true);
+    // Not while the chapter is chat only (#8877).
+    expect(
+      mayUploadDocuments({ ...viewer, manages: true, readOnly: true }),
+    ).toBe(false);
   });
 
   it("has the Minutes filter only where there is a Minutes list", () => {
@@ -76,7 +80,12 @@ describe("Resources' page model", () => {
     });
 
     it("offers New minutes in the Minutes folder, and nothing new in another folder", () => {
-      const inFolder = { ...base, atTop: false, manages: true, mayStartMinutes: true };
+      const inFolder = {
+        ...base,
+        atTop: false,
+        manages: true,
+        mayStartMinutes: true,
+      };
       expect(resourcesHeaderActions({ ...inFolder, inMinutes: true })).toEqual([
         "new-minutes",
       ]);
@@ -84,10 +93,15 @@ describe("Resources' page model", () => {
     });
 
     it("gives Backwork's admin the clean-up, and nobody else anything there", () => {
-      const backwork = { ...base, view: "backwork" as const, manages: true, mayStartMinutes: true };
-      expect(resourcesHeaderActions({ ...backwork, backworkAdmin: true })).toEqual([
-        "clean-up",
-      ]);
+      const backwork = {
+        ...base,
+        view: "backwork" as const,
+        manages: true,
+        mayStartMinutes: true,
+      };
+      expect(
+        resourcesHeaderActions({ ...backwork, backworkAdmin: true }),
+      ).toEqual(["clean-up"]);
       expect(resourcesHeaderActions(backwork)).toEqual([]);
     });
 
@@ -103,9 +117,9 @@ describe("Resources' page model", () => {
         "separator",
         "Clean up courses, professors and departments",
       ]);
-      expect(resourcesHeaderEntries(["clean-up"], (_a, label) => label)).toEqual([
-        "Clean up courses, professors and departments",
-      ]);
+      expect(
+        resourcesHeaderEntries(["clean-up"], (_a, label) => label),
+      ).toEqual(["Clean up courses, professors and departments"]);
     });
   });
 });

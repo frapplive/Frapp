@@ -4,6 +4,7 @@ import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,
   PLUS_MENU_ROWS,
+  plusCreateContext,
   plusCreateForms,
   plusCreateHold,
   plusCreateRows,
@@ -294,6 +295,12 @@ describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
     ]);
   });
 
+  it("offers a chat only chapter Poll alone (#8877)", () => {
+    expect(
+      plusCreateForms(["*"], false, true).map((form) => form.command),
+    ).toEqual(["poll"]);
+  });
+
   it("offers Task to a role that can make a task, not to one that can only read them", () => {
     const reader = plusCreateForms(["members:view"], false);
     expect(reader.find((form) => form.command === "task")!.roleAllows).toBe(
@@ -316,6 +323,50 @@ describe("the new look's plus (R6Composer, #6450 step 3c)", () => {
       "unknown",
       "unknown",
     ]);
+  });
+});
+
+describe("what both apps' plus reads (#8917)", () => {
+  const isEnabled = (key: string) => key === "polls";
+  const read = (
+    role: Parameters<typeof plusCreateContext>[0]["role"],
+    chatOnly = false,
+  ) =>
+    plusCreateContext({
+      role,
+      modules: { status: "offline", isEnabled },
+      offline: true,
+      chatOnly,
+      roleRetryHint: "Reload to try again.",
+    });
+
+  it("hands on the app's modules, connection and hint with the board's rows", () => {
+    expect(
+      read({ data: { permissions: ["polls:create"] }, isError: false }),
+    ).toEqual({
+      rows: PLUS_MENU_CREATE_ROWS,
+      forms: plusCreateForms(["polls:create"], false),
+      moduleStatus: "offline",
+      isModuleEnabled: isEnabled,
+      offline: true,
+      roleRetryHint: "Reload to try again.",
+    });
+  });
+
+  it("keeps the poll alone in a chapter that is chat only", () => {
+    const role = { data: { permissions: ["polls:create"] }, isError: false };
+    expect(read(role, true).forms.map((form) => form.command)).toEqual([
+      "poll",
+    ]);
+  });
+
+  it("tells a role still being read from one that couldn't be", () => {
+    expect(read({ isError: false }).forms).toEqual(
+      plusCreateForms(undefined, false),
+    );
+    expect(read({ isError: true }).forms).toEqual(
+      plusCreateForms(undefined, true),
+    );
   });
 });
 

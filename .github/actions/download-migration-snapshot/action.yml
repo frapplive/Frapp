@@ -14,8 +14,8 @@ description: >
 # fetch the result here.
 #
 # ── Which run is trusted ────────────────────────────────────────────────────
-# A successful run of THIS repository's publisher, triggered by `workflow_run`,
-# `schedule` or `workflow_dispatch`, whose commit is on `main`. That last check
+# A successful run of THIS repository's publisher, triggered by `schedule` or
+# `workflow_dispatch`, whose commit is on `main`. That last check
 # carries the weight. A branch can edit its own copy of
 # `migration-snapshot.yml`, make it need no secret, run it, and upload an
 # artifact with the same name. `event` and `head_branch` catch the obvious
@@ -34,9 +34,9 @@ description: >
 # pull request, a merge queue entry (#4795), and also a dispatch on a PR's
 # branch, whose check runs land on the PR's head too. Those callers pass
 # `on-stale: wait`. The step then requires the snapshot to have been read after
-# the latest finished `Deploy production` run on `main`, which triggers a
-# publish as it finishes. Until that publish is in, the step polls every 45
-# seconds, for up to 25 minutes, and then fails and names the publisher.
+# the `deploy` job of the latest finished `Deploy production` run on `main`,
+# which dispatches a publish as that job ends. Until that publish is in, the step
+# polls every 45 seconds, for up to 25 minutes, and then fails and names the publisher.
 # Without this, a failed publish would leave the gates judging a PR against the
 # state before the deploy until the snapshot's 24-hour age limit ran out.
 #
@@ -45,27 +45,14 @@ description: >
 # 7.8 at the 90th percentile and 23 at the 99th. After production's own four
 # deploys in that time the wait was 0.7 to 4 minutes.
 #
-# Two things it deliberately does not wait for:
-#
-# * **A deploy still in progress.** With Deploy on merge switched on, production
-#   deploys much of the day, so a wait for "none in progress" never ends. That
-#   is what #2832 was: until 2026-12-23 this step waited while any `Deploy
-#   staging` run was in progress, and on an evening of merges minutes apart it
-#   spent the whole budget and failed PRs it had not tested. An answer from just
-#   before a deploy costs a late failure, not a bad migration: Deploy production
-#   rehearses the pending set against production's live state before it applies
-#   anything. A run that builds for the stores stays in progress for hours after
-#   it migrates, so `_mobile-build.yml` dispatches a publish as the store build
-#   starts (#3111).
-# * **Staging.** `migration-replay` rebuilds production's state and never reads
-#   staging's. `migration-order` reads both, but staging applies only what
-#   `main` carries, and in the merge queue that gate already requires every new
-#   migration to sort after everything on `main` and everything queued ahead. An
-#   older staging row can therefore hide only one thing: that staging has already
-#   applied a migration the PR removes or renames. `check:migration-safety`
-#   refuses that without a reviewed exception, and the last rename was on
-#   2026-11-24, before the queue closed the race that called for them (#4795). If
-#   one still gets through, staging's next deploy stops and names the version.
+# It deliberately does not wait for a deploy still in progress. With Deploy on
+# merge switched on, production deploys much of the day, so a wait for "none in
+# progress" never ends. That is what #2832 was: until 2026-12-23 this step waited
+# while any deploy to the old staging was in progress, and on an evening of merges minutes
+# apart it spent the whole budget and failed PRs it had not tested. An answer
+# from just before a deploy costs a late failure, not a bad migration: Deploy
+# production rehearses the pending set against production's live state before it
+# applies anything.
 #
 # Runs on `main` (a push, or a dispatch there) pass `on-stale: use` and take the
 # newest trusted snapshot as it is. On a push the migration has already merged,
@@ -139,17 +126,21 @@ runs:
           return 1
         }
 
-        # Did a Deploy production run on main finish after the snapshot's run
-        # started? Sets LATEST_DEPLOY to its finish time, or to "" when none has.
+        # Did the `deploy` job of a finished Deploy production run on main end
+        # after the snapshot's run started? Sets LATEST_DEPLOY to that time, or to
+        # "" when none has.
         # Returns 1, with the reason in LOOKUP_ERROR, when that cannot be read.
         #
         # Looks at the last 100 runs, not only the newest: the list is ordered
-        # by creation, and a re-run of an older run can finish last (Deploy staging
-        # run 31318329969 was re-run a day after it was created). A run's
+        # by creation, and a re-run of an older run can finish last (one
+        # deploy, run 31318329969, was re-run a day after it was created). A run's
         # `updated_at` is only a first filter: it can trail the run's last job
         # by minutes (run 35876748928: last job 14:48:06Z, updated_at
         # 14:53:24Z), which would reject the very publish that run triggered.
-        # So the finish is read from its jobs' `completed_at`.
+        # So the time is read from the `deploy` job's `completed_at`: it alone
+        # applies migrations, and the publish it causes starts while the phone
+        # jobs still run. The jobs API names it "<name> / deploy". A run that
+        # skipped it changed no database.
         # ISO-8601 UTC timestamps of one fixed width compare as strings.
         production_deployed_since() {
           LATEST_DEPLOY=""
@@ -170,7 +161,7 @@ runs:
             return 1
           fi
           for run in $newer; do
-            if ! finished="$(gh_api "repos/${REPO}/actions/runs/${run}/jobs?per_page=100" --jq '[.jobs[].completed_at | select(. != null)] | max // ""')"; then
+            if ! finished="$(gh_api "repos/${REPO}/actions/runs/${run}/jobs?per_page=100" --jq '[.jobs[] | select(.name | startswith("Migrate, then ship Render + Vercel")) | select(.conclusion != "skipped") | .completed_at | select(. != null)] | max // ""')"; then
               LOOKUP_ERROR="Could not read the jobs of Deploy production run ${run}."
               return 1
             fi
@@ -197,7 +188,7 @@ runs:
             .workflow_runs[]
               | select(.head_branch == "main")
               | select(.head_repository.full_name == $repo)
-              | select(.event == "workflow_run" or .event == "schedule" or .event == "workflow_dispatch")
+              | select(.event == "schedule" or .event == "workflow_dispatch")
               | "\(.id) \(.head_sha) \(.run_started_at // .created_at)"' "$RUNS" > "$CANDIDATES"
 
           RUN_ID=""
@@ -227,10 +218,10 @@ runs:
             exit 1
           fi
           if [ -z "$LATEST_DEPLOY" ]; then
-            SINCE_TEXT="no Deploy production run on main has finished since"
+            SINCE_TEXT="no finished Deploy production run on main has deployed since"
             break
           fi
-          WAIT_FOR="the newest Migration snapshot (run ${RUN_ID}, started ${RUN_STARTED}) predates a Deploy production run that finished at ${LATEST_DEPLOY}, and the publish that deploy triggers has not succeeded yet"
+          WAIT_FOR="the newest Migration snapshot (run ${RUN_ID}, started ${RUN_STARTED}) predates a production deploy that finished at ${LATEST_DEPLOY}, and the publish that deploy starts has not succeeded yet"
           if (( $(date +%s) >= DEADLINE )); then
             echo "::error::Waited $(( WAIT_SECONDS / 60 )) minutes: ${WAIT_FOR}. Re-run this check once Migration snapshot has published; if it is failing, its log names the cause: ${GITHUB_SERVER_URL}/${REPO}/actions/workflows/migration-snapshot.yml"
             exit 1
