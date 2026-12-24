@@ -251,7 +251,6 @@ jobs:
               - 'scripts/ci/disposable-stack-env.sh'
               - 'scripts/ci/lib/shipped-builds-registry.mjs'
               # And what stable runs, with the scripts `release-rings.mjs` loads.
-              - '.github/workflows/promote.yml'
               - 'scripts/ci/deploy-vercel.mjs'
               - 'scripts/ci/lib/env.mjs'
               - 'scripts/ci/lib/http.mjs'
