@@ -39,8 +39,7 @@ export const FIND_CHAPTER_WORDS = {
   inBrowser: "In your browser",
 
   // A chapter that is already on Frapp.
-  onFrappLine:
-    "Joining takes an invite. Any member can send you the chapter's link.",
+  onFrappLine: "Ask a member for the chapter's invite link.",
   close: "Close",
 
   // The account menu.
