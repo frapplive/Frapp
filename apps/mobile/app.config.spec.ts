@@ -101,12 +101,12 @@ const easProductionApiUrl = (
 ).build.production.env.EXPO_PUBLIC_API_URL;
 const environmentsJson = requireConfig("../../.github/environments.json") as {
   environments: {
-    staging: { supabaseProjectRef: string };
     production: { supabaseProjectRef: string };
   };
 };
 const easProductionSupabaseOrigin = `https://${environmentsJson.environments.production.supabaseProjectRef}.supabase.co`;
-const easStagingSupabaseOrigin = `https://${environmentsJson.environments.staging.supabaseProjectRef}.supabase.co`;
+// A Supabase project that isn't production's, made up: staging's own is deleted.
+const easStagingSupabaseOrigin = "https://aaaaaaaaaaaaaaaaaaaa.supabase.co";
 // Fixtures shaped like each kind of Supabase key, so the prefix fence sees
 // the real shapes. None is a key.
 const LEGACY_ANON_JWT_FIXTURE =
