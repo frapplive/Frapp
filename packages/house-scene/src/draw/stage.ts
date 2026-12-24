@@ -61,6 +61,11 @@ export class Stage {
     this.reduced = reduced;
   }
 
+  /** Words down the left, on a computer, and the picture beside them. */
+  get beside(): boolean {
+    return this.centre > this.half;
+  }
+
   /** One of the house's units in points, `z` away. */
   scaleAt(z: number): number {
     return (LENS * this.unit * this.eye.zoom) / (z - this.eye.z);

@@ -33,8 +33,12 @@ const state = vi.hoisted(() => ({
   kept: null as unknown,
   keepOpen: vi.fn(),
   forget: vi.fn(),
+  selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
 }));
 
+vi.mock("@/lib/select-chapter", () => ({
+  useSelectChapter: () => state.selectChapter,
+}));
 vi.mock("@repo/hooks", async () => {
   const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
     "@repo/hooks/app-gate",
@@ -42,8 +46,12 @@ vi.mock("@repo/hooks", async () => {
   const steps = await vi.importActual<typeof import("@repo/hooks/join-steps")>(
     "@repo/hooks/join-steps",
   );
+  const only = await vi.importActual<
+    typeof import("@repo/hooks/use-only-chapter")
+  >("@repo/hooks/use-only-chapter");
   return {
     ...gate,
+    ...only,
     NAME_ONLY_PARAM: steps.NAME_ONLY_PARAM,
     NAME_ONLY_VALUE: steps.NAME_ONLY_VALUE,
     useCurrentUser: () => state.me,
@@ -141,6 +149,22 @@ describe("the new Frapp's gate on the phone", () => {
     expect(router.replace).not.toHaveBeenCalled();
     expect(router.dismissTo).not.toHaveBeenCalled();
   };
+
+  it("opens a member's only chapter for them, and asks with it when it won't open", async () => {
+    state.chapterId = null;
+    draw();
+    expect(state.selectChapter).toHaveBeenCalledExactlyOnceWith("c1");
+    expect(showsApp()).toBe(false);
+    await act(async () => undefined);
+    expectNoLeaving();
+    act(() => tree!.unmount());
+
+    state.selectChapter.mockResolvedValueOnce(false);
+    draw();
+    await act(async () => undefined);
+    expect(state.selectChapter).toHaveBeenCalledTimes(2);
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/chapters");
+  });
 
   it("draws the app for a member who is through", () => {
     draw();

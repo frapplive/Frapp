@@ -196,7 +196,7 @@ export function InviteFlow({ token }: { token: string }) {
       <Stage
         step="reading"
         label={START_WORDS.brand}
-        view={returning ? flow.street : flow.whileReading}
+        view={flow.whileReading(returning)}
       >
         {null}
       </Stage>
@@ -340,7 +340,7 @@ function Landed({
 }) {
   const [late, setLate] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setLate(true), timing.chapterKnown);
+    const timer = setTimeout(() => setLate(true), timing.joinTold);
     return () => clearTimeout(timer);
   }, []);
   return <FinishStep view={view} ready={told || late} onIn={onIn} />;

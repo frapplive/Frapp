@@ -97,8 +97,8 @@ const soon = <T,>(answer: Promise<T>) =>
 /**
  * Where a code or a password leads: into the room for an account with no
  * chapter, and through the door for everyone else. The app starts loading as
- * the door opens, so nobody waits on a picture; it is a whole page load, which
- * is how the app starts with the session.
+ * the door opens, so nobody waits on a picture, and the house stays over it
+ * until it has something to show (`HouseProvider`).
  *
  * Whoever is signed in already is sent the same way, before the ways in show.
  * The proxy does it for a page load, and never sees the browser's Back, which
@@ -111,7 +111,7 @@ function useWayIn(redirectTo: string) {
   const [away, setAway] = useState<Away>("leaving");
 
   const arrive = useEffectEvent((signedIn: boolean) => {
-    if (signedIn) void leave((path) => window.location.replace(path));
+    if (signedIn) void leave();
     else setAway("no");
   });
   useEffect(() => {
@@ -132,7 +132,7 @@ function useWayIn(redirectTo: string) {
     };
   }, []);
 
-  async function leave(open = (path: string) => window.location.assign(path)) {
+  async function leave() {
     setAway("leaving");
     const { pathname } = new URL(redirectTo, window.location.origin);
     if (HOUSE_PATHS.some((path) => isUnderRoute(pathname, path))) {
@@ -149,7 +149,9 @@ function useWayIn(redirectTo: string) {
     }
     // Not known: the page itself, or the app's own gate, sends them on.
     setAway("through");
-    open(redirectTo);
+    router.replace(redirectTo);
+    // The app starts with the session, and with nothing kept from before it.
+    router.refresh();
   }
   return { away, leave };
 }

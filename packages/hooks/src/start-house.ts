@@ -15,7 +15,7 @@ import {
   type HouseView,
   type HouseYou,
 } from "@repo/house-scene/view";
-import { chapterInitials } from "@repo/validation";
+import { flagLetters } from "@repo/validation";
 import type { SignInStage } from "./use-sign-in-flow";
 
 /** How far up the room's lights are: they come up as the chapter comes together. */
@@ -138,7 +138,7 @@ export function chapterOnTheStreet(
   return {
     ...FRAPP_HOUSE,
     accent,
-    letters: letters || (name ? chapterInitials(name) : null),
+    letters: letters || (name ? flagLetters(name) : null),
   };
 }
 

@@ -146,7 +146,8 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
       <Button
         type="submit"
         variant="main"
-        className="fr:w-full"
+        // As far from its field as a button under a line for what was refused.
+        className="fr:mt-1.5 fr:w-full"
         unmet={here && !flow.enough ? START_WORDS.needed(label) : null}
       >
         {START_WORDS.next}

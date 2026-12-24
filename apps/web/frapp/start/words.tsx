@@ -181,7 +181,7 @@ export function Refused({
       id={id}
       className={cn(
         "fr:m-0 fr:min-h-lh fr:text-meta fr:text-bad",
-        beside ? "fr:-mt-3 fr:-mb-3" : "fr:-mt-2.5 fr:-mb-3 fr:text-center",
+        beside ? "fr:-mt-3.5 fr:-mb-4" : "fr:-mt-3 fr:-mb-3.5 fr:text-center",
       )}
     >
       {children}

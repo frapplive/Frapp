@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
 import { StandaloneGate } from "@/frapp/gate/standalone-gate";
-import { HouseProvider } from "@/frapp/house/house";
 
 /**
  * The pages an emailed link opens: the Frapp team's `/council-review` (#8756)
@@ -16,9 +15,5 @@ export default function NewFrappOpenLayout({
 }: {
   children: ReactNode;
 }) {
-  return (
-    <HouseProvider>
-      <StandaloneGate>{children}</StandaloneGate>
-    </HouseProvider>
-  );
+  return <StandaloneGate>{children}</StandaloneGate>;
 }

@@ -92,13 +92,14 @@ function shell(parts: Parts): void {
   }
   // Tall windows on the evening: both sides in a council's room, where nobody's pictures hang.
   for (const [z0, z1] of WINDOWS) {
-    if (!inSight(stage, onSideWall(z0 - TRIM, z1 + TRIM))) continue;
     for (const [x, inward] of isCouncil
       ? ([
           [left, 1],
           [right, -1],
         ] as const)
       : ([[left, 1]] as const)) {
+      const whole = onSideWall(z0 - TRIM, z1 + TRIM);
+      if (!inSight(stage, whole, inward > 0 ? -1 : 1)) continue;
       const middle = (z0 + z1) / 2;
       const { trim } = PAPER;
       stage.side(x + inward, 76, 168, z0 - TRIM, z1 + TRIM, trim);

@@ -103,6 +103,19 @@ describe("who you are", () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    ["a computer, where typing can start at once", 1280, 800, true],
+    ["a phone, whose keyboard would cover the room", 390, 844, false],
+  ])("is ready to type in on %s", (_, width, height, ready) => {
+    vi.stubGlobal("innerWidth", width);
+    vi.stubGlobal("innerHeight", height);
+    draw();
+    expect(document.activeElement === box(REAL_NAME_COPY.firstLabel)).toBe(
+      ready,
+    );
+    vi.unstubAllGlobals();
+  });
+
   it("goes to the last name on Enter in the first, and does nothing yet", async () => {
     draw();
     await userEvent.type(box(REAL_NAME_COPY.firstLabel), "{Enter}");

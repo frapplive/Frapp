@@ -97,7 +97,10 @@ describe("an emailed code, a box for each digit", () => {
     expect([first, after]).toEqual([color.clear, color.clear]);
     expect([color.clear, color.text]).not.toContain(next);
     draw({ value: "", invalid: true }, false);
-    expect(new Set(edges())).toEqual(new Set([color.badEdge]));
+    const [again, ...wrong] = edges();
+    // The first is still where the next one is typed.
+    expect(again).toBe(next);
+    expect(new Set(wrong)).toEqual(new Set([color.badEdge]));
   });
 
   it("hands over the code as its last digit goes in, and takes no more while it is checked", () => {

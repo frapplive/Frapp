@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { useEffect, type ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,8 +35,6 @@ const state = vi.hoisted(() => ({
   kept: null as unknown,
   keepOpen: vi.fn(),
   forget: vi.fn(),
-  /** How many times a house was put up. */
-  houses: 0,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -51,8 +48,12 @@ vi.mock("@repo/hooks", async () => {
   const steps = await vi.importActual<typeof import("@repo/hooks/join-steps")>(
     "@repo/hooks/join-steps",
   );
+  const only = await vi.importActual<
+    typeof import("@repo/hooks/use-only-chapter")
+  >("@repo/hooks/use-only-chapter");
   return {
     ...gate,
+    ...only,
     NAME_ONLY_PARAM: steps.NAME_ONLY_PARAM,
     NAME_ONLY_VALUE: steps.NAME_ONLY_VALUE,
     useCurrentUser: () => state.me,
@@ -88,14 +89,6 @@ vi.mock("@/lib/stores/role-preview-store", () => ({
     pick({ preview: state.previewing ? {} : null }),
 }));
 // Each page the gate draws has its own spec; here only which one shows.
-vi.mock("../house/house", () => ({
-  HouseProvider: ({ children }: { children: ReactNode }) => {
-    useEffect(() => {
-      state.houses += 1;
-    }, []);
-    return children;
-  },
-}));
 vi.mock("../start/gate/terms-page", () => ({
   TermsPage: () => <p>the Terms page</p>,
 }));
@@ -154,7 +147,6 @@ function settle() {
   state.current = read({ kind: "chapter" });
   state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
   state.kept = null;
-  state.houses = 0;
 }
 
 const PAGE = "a page of the new Frapp";
@@ -342,7 +334,7 @@ describe("AppGate", () => {
     expect(screen.queryByText("your chapters")).toBeNull();
   });
 
-  it("goes from the Terms to the chapters at one house", () => {
+  it("goes from the Terms to the chapters", () => {
     state.activeChapterId = null;
     state.permissions = read(undefined);
     state.legal = read({ required: true });
@@ -355,7 +347,6 @@ describe("AppGate", () => {
     state.legal = read({ required: false });
     rerender(gate());
     expect(screen.getByText("your chapters")).toBeTruthy();
-    expect(state.houses).toBe(1);
   });
 
   it("waits for the kept chapter to be read before asking", () => {

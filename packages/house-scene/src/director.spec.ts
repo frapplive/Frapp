@@ -89,8 +89,13 @@ describe("coming in", () => {
     director.show({ ...FRAPP_HOUSE, place: "through" });
     // The app goes on without it after 1.5 seconds: this is the way in, and no wait.
     run(960);
-    expect(state).toMatchObject({ walk: 0, dash: 1, flood: 1 });
+    expect(state).toMatchObject({ walk: 0, dash: 1 });
+    expect(state.flood).toBeGreaterThan(0.95);
     expect(settled.at(-1)?.place).toBe("through");
+    // The app isn't there yet: the light goes down on the room, and waits there.
+    run(1200);
+    expect(state.flood).toBeLessThan(0.2);
+    expect(settled).toHaveLength(2);
   });
 });
 

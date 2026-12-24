@@ -66,8 +66,8 @@ export function picture(parts: Parts): void {
 const DIMS = { line: [0.62, 0.8], words: 0.86 } as const;
 /** From the line they start at to their first letters, in points. */
 const LETTERS = 10;
-/** The same at the side of the words: where it starts to lift, before the picture, and how far into it it reaches, in points. */
-const BESIDE = { gap: 28, reach: 110 };
+/** The same at the side of the words: how far into the picture it reaches, in points. */
+const REACH = 150;
 /** How far the fade reaches up from that line at most: longer than this it is a dark room. */
 const LONGEST = 74;
 
@@ -88,18 +88,19 @@ function shade({ stage, state }: Parts, inside: boolean): void {
   ctx.globalAlpha = alpha;
   const { ground } = PAPER;
   if (frame.left > 0) {
-    // Words down the left, on a computer, with a gap between them and the
-    // picture for the dark to end in: what stands at that side is to be seen.
-    const words = frame.left - BESIDE.gap;
-    const across = frame.left + BESIDE.reach;
+    // Words down the left, on a computer. It lifts all the way across them, so
+    // the picture goes on behind them and has no edge at their side.
+    const words = frame.left;
+    const across = words + REACH;
     ctx.fillStyle = stage.linear(
       0,
       0,
       across,
       0,
-      [0, fade(ground, 0.86)],
-      [words / across, fade(ground, 0.86)],
-      [lerp(words, across, 0.45) / across, fade(ground, 0.46)],
+      [0, fade(ground, 0.9)],
+      [(words * 0.5) / across, fade(ground, 0.82)],
+      [words / across, fade(ground, 0.5)],
+      [lerp(words, across, 0.5) / across, fade(ground, 0.17)],
       [1, fade(ground, 0)],
     );
     ctx.fillRect(0, 0, across, height);

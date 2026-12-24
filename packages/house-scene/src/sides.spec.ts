@@ -14,7 +14,11 @@ import {
   YOU,
   onSideWall,
 } from "./room/place";
+import { CAPITAL, FELT, NAME, fitPennant } from "./room/wall";
 import { SceneState } from "./state";
+import { LIGHTS } from "./street/door-lights";
+import { COLUMNS } from "./street/front";
+import { STREET } from "./street/garden";
 import { moonOver } from "./street/sky";
 import type { HouseRoom } from "./view";
 
@@ -147,6 +151,18 @@ describe.each(ROOMS)("what is at the sides of the $room's room", (its) => {
     expect(cut).toEqual([]);
   });
 
+  it("has every window on the side the words are on, on a computer, and no other half of one", () => {
+    const windows = WINDOWS.map(([near, far]) =>
+      onSideWall(near - TRIM, far + TRIM),
+    );
+    for (const screen of SCREENS) {
+      const { stage } = at(screen, { room, walk: 1 });
+      expect(windows.map((one) => inSight(stage, one, -1))).toEqual(
+        windows.map((one) => screen.left > 0 || inSight(stage, one)),
+      );
+    }
+  });
+
   it("still has something on its walls on every phone", () => {
     for (const screen of SCREENS) {
       const { stage } = at(screen, { room, walk: 1 });
@@ -200,6 +216,39 @@ describe("the house from outside", () => {
     expect(hidden).toEqual([]);
   });
 
+  it("has a code's lights hanging clear of the columns", () => {
+    const behind: object[] = [];
+    for (const screen of SCREENS) {
+      const { stage } = at(screen, { porch: 1 });
+      const across = (x: number, z: number) => stage.project([x, 150, z])[0];
+      for (const x of LIGHTS.at) {
+        const [from, to] = [-1, 1].map((side) =>
+          across(x + side * LIGHTS.half, LIGHTS.z),
+        ) as [number, number];
+        for (const column of COLUMNS.at)
+          if (
+            to > across(column, COLUMNS.z) &&
+            from < across(column + COLUMNS.width, COLUMNS.z)
+          )
+            behind.push({ screen, x, column });
+      }
+    }
+    expect(LIGHTS.at).toHaveLength(6);
+    expect(behind).toEqual([]);
+  });
+
+  it("has all of the street in it on a computer, to the posts nearest you", () => {
+    for (const screen of COMPUTERS)
+      for (const letters of [null, "KTG"]) {
+        const { stage } = at(screen, { letters });
+        const reach =
+          stage.project([MIDDLE + STREET.half, 0, STREET.z])[0] -
+          stage.project([MIDDLE, 0, STREET.z])[0];
+        expect(reach).toBeLessThan(stage.half);
+        expect(reach).toBeGreaterThan(stage.half * 0.5);
+      }
+  });
+
   it("flies a chapter's flag under the clock and the camera, or not at all", () => {
     const over: object[] = [];
     let flown = 0;
@@ -236,4 +285,25 @@ describe("the house from outside", () => {
     expect(cut).toEqual([]);
     expect(out).toBeGreaterThan(SCREENS.length);
   });
+});
+
+it("sets a school's name inside its pennant, down to the last letter", () => {
+  const WIDE = 0.62;
+  let size = 0;
+  const stage = new Stage(
+    {
+      set font(font: string) {
+        size = Number(/([\d.]+)px/.exec(font)?.[1]);
+      },
+      measureText: (text: string) => ({ width: text.length * size * WIDE }),
+    } as unknown as CanvasRenderingContext2D,
+    "Figtree",
+  );
+  for (const name of ["CRU", "CYPRUS", "NORTHWEST", "MASSACHUSETTS"]) {
+    const type = fitPennant(stage, name);
+    const end = NAME.from + name.length * type * WIDE;
+    expect(end).toBeLessThan(FELT.long);
+    expect(type * CAPITAL).toBeLessThan(FELT.half * (1 - end / FELT.long));
+    expect(size).toBe(type);
+  }
 });

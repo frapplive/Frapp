@@ -258,6 +258,7 @@ export * from "./use-new-messages";
 export * from "./use-nickname";
 export * from "./use-notifications";
 export * from "./use-now";
+export * from "./use-only-chapter";
 export * from "./use-open-tasks";
 export * from "./use-org-config";
 export * from "./use-own-status-at";

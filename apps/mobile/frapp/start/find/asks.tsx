@@ -89,13 +89,15 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
           onSubmitEditing={here ? flow.next : undefined}
         />
       </Field>
-      <Button
-        wide
-        variant="main"
-        label={START_WORDS.next}
-        unmet={here && !flow.enough ? START_WORDS.needed(label) : null}
-        onPress={flow.next}
-      />
+      <View style={styles.next}>
+        <Button
+          wide
+          variant="main"
+          label={START_WORDS.next}
+          unmet={here && !flow.enough ? START_WORDS.needed(label) : null}
+          onPress={flow.next}
+        />
+      </View>
     </>
   );
 }
@@ -175,6 +177,8 @@ export function AnotherSignIn({
 }
 
 const styles = StyleSheet.create({
+  // As far from its field as a button under a line for what was refused.
+  next: { marginTop: space[1.5] },
   kinds: {
     flexDirection: "row",
     flexWrap: "wrap",

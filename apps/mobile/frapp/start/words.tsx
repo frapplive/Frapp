@@ -234,8 +234,8 @@ const styles = StyleSheet.create({
   second: { maxWidth: "100%" },
   refused: {
     ...text("meta"),
-    marginTop: -space[2.5],
-    marginBottom: -space[3],
+    marginTop: -space[3],
+    marginBottom: -space[3.5],
     color: color.bad,
     textAlign: "center",
   },

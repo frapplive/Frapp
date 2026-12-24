@@ -28,6 +28,8 @@ export const RISES = 14;
 const TO_THE_PORCH = 620;
 /** How long the way in takes for a member signing back in. */
 const THROUGH = 860;
+/** What is left of the light in the doorway once eyes are used to it, for as long as the app takes to open. */
+const USED_TO_IT = 0.12;
 /** A door rattled against its lock. */
 const RATTLE = 720;
 
@@ -160,7 +162,7 @@ export class Director {
       walk: view.place === "room" ? 1 : 0,
       door: isOutside(view.place) ? 0 : 1,
       dash: view.place === "through" ? 1 : 0,
-      flood: view.place === "through" ? 1 : 0,
+      flood: view.place === "through" ? USED_TO_IT : 0,
     });
     this.furnish(null, view, true);
     state.blank = state.name.length ? 0 : 1;
@@ -176,7 +178,10 @@ export class Director {
       this.go("dash", 1, THROUGH, {
         curve: ease.line,
         delay: 80,
-        done: () => this.settled(next),
+        done: () => {
+          this.settled(next);
+          this.go("flood", USED_TO_IT, 1100, { curve: ease.inOut });
+        },
       });
       return;
     }

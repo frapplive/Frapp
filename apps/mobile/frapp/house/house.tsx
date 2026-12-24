@@ -52,7 +52,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const canDraw = useMemo(() => loadWebView() !== null && !!housePage(), []);
   const [asked, setAsked] = useState(false);
   const [inFront, setInFront] = useState(0);
-  const [inside, setInside] = useState(false);
+  const [inside, setInside] = useState<boolean | null>(null);
   const [standing, setStanding] = useState<string | null>(null);
   const [page, setPage] = useState({ lost: 0, drawn: false });
   const web = useRef<WebViewHandle | null>(null);
@@ -76,7 +76,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     };
   }, [holding]);
 
-  const enter = useCallback((isInside: boolean) => {
+  const enter = useCallback((isInside: boolean | null) => {
     setAsked(true);
     setInside(isInside);
     setInFront((count) => count + 1);
@@ -130,7 +130,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             // A page that was lost is never opened again: a new one is.
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
-          {stage === "up" ? null : <Still inside={inside} />}
+          {stage === "up" || inside === null ? null : <Still inside={inside} />}
         </View>
       ) : null}
       {children}
@@ -189,7 +189,7 @@ function Still({ inside }: { inside: boolean }) {
 }
 
 /** The house behind this screen (`useScreenOnHouse`), while it is in front. */
-export function useHouse(view: HouseView, free: HouseFrame | null) {
+export function useHouse(view: HouseView | null, free: HouseFrame | null) {
   return useScreenOnHouse(useContext(HouseContext), useIsFocused(), view, free);
 }
 

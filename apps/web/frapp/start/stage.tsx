@@ -97,7 +97,8 @@ export function Stage({
   step: string;
   /** What this step is, for a screen reader: its title, where it has one. */
   label: string;
-  view: HouseView;
+  /** What the house shows. Null leaves it as it is, or away if it isn't up. */
+  view: HouseView | null;
   /** Frapp's mark and name, outside the house. */
   brand?: boolean;
   back?: (() => void) | null;
@@ -117,12 +118,12 @@ export function Stage({
   const { panel, height, free } = useFree(
     seen,
     // Its flag would fly behind Frapp's name.
-    brand && view.letters ? BAR : 0,
+    brand && view?.letters ? BAR : 0,
   );
-  const inside = view.place === "room";
+  const inside = view?.place === "room";
   const outside = useWalkIn(inside, useHouseStage());
   const { arrived, hurry } = useHouse(
-    {
+    view && {
       ...view,
       place: away === "through" ? "through" : outside ? "street" : view.place,
       // Only what is being typed is looked at up close, and only where the

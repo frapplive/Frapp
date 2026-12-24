@@ -14,6 +14,7 @@ import {
   type Aside,
 } from "./room/place";
 import type { Parts } from "./scene-parts";
+import { STREET } from "./street/garden";
 import { moonOver } from "./street/sky";
 import type { HouseFrame } from "./view";
 
@@ -130,7 +131,15 @@ const clearIn = (
 /** The whole house, over the words. */
 function onTheStreet(stage: Stage, frame: HouseFrame): Pose {
   const clear = clearIn(stage, frame);
-  const scale = 1.13 * houseScale(stage.unit, clear);
+  const scale = Math.min(
+    1.13 * houseScale(stage.unit, clear),
+    // A computer has the whole street in it, to the posts nearest you.
+    stage.beside
+      ? stage.distanceFor(
+          stage.distanceFor((stage.half - AIR) / STREET.half) - STREET.z,
+        )
+      : Infinity,
+  );
   const spare = Math.max(5, (clear - HOUSE.tall * scale) * 0.55);
   const top = frame.top + spare;
   return {
@@ -314,10 +323,19 @@ const wholeWall = (stage: Stage): number =>
     (stage.half - AIR) / (SIDES.whole + reach(stage) * 1.35),
   );
 
-/** Whether something at the side is all in the picture with the wall as big as it gets. If it isn't, it is left out. */
-export const inSight = (stage: Stage, { outer, near }: Aside): boolean =>
+/**
+ * Whether something at the side is all in the picture with the wall as big as
+ * it gets. If it isn't, it is left out, but for the side where the words are
+ * on a computer: there it goes on behind them, into the dark.
+ */
+export const inSight = (
+  stage: Stage,
+  { outer, near }: Aside,
+  side: -1 | 1 = 1,
+): boolean =>
+  (side < 0 && stage.beside) ||
   (outer + SWAY + reach(stage)) * looms(near) * wholeWall(stage) <=
-  stage.half - AIR + 0.01;
+    stage.half - AIR + 0.01;
 
 /** How big the whole house is drawn in the free part of the screen. */
 const houseScale = (unit: number, clear: number): number =>

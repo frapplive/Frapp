@@ -18,7 +18,7 @@ const FLAMES = [
 const shapes = once(() => ({
   opening: cut("M158 222V192a22 14 0 0 1 44 0V222Z"),
   cup: cut(
-    "M207 165h8v-1.6h-2.6v-2.4c3-.8 4-3 4-6.4h-10.8c0 3.4 1 5.6 4 6.4v2.4h-2.6Z",
+    "M209.5 165h8v-1.6h-2.6v-2.4c3-.8 4-3 4-6.4h-10.8c0 3.4 1 5.6 4 6.4v2.4h-2.6Z",
   ),
 }));
 
@@ -79,7 +79,7 @@ export function hearth(parts: Parts): void {
           ctx.fill();
         }),
       );
-      stand(211, up(0.3), () => sheet(stage, cup, PAPER.gold, 0.6, 0.2));
+      stand(213.5, up(0.3), () => sheet(stage, cup, PAPER.gold, 0.6, 0.2));
     }
     if (state.letter > 0.01) letter(parts);
 
@@ -140,17 +140,17 @@ function letter({ stage, state }: Parts): void {
   const { ctx } = stage;
   const size = stage.reduced ? 1 : ease.back(state.letter);
   ctx.save();
-  ctx.translate(196.5, MANTEL);
+  ctx.translate(197.4, MANTEL);
   ctx.scale(size, size);
   ctx.rotate(-0.04);
-  sheet(stage, box(-7, -9.6, 14, 9.6, 0.6), PAPER.card, 0.9, 0.3);
+  sheet(stage, box(-6.5, -9.2, 13, 9.2, 0.6), PAPER.card, 0.9, 0.3);
   ctx.strokeStyle = "#b79f78";
   ctx.lineWidth = 0.6;
   ctx.beginPath();
-  ctx.moveTo(-7, -9.4);
-  ctx.lineTo(0, -4);
-  ctx.lineTo(7, -9.4);
+  ctx.moveTo(-6.5, -9);
+  ctx.lineTo(0, -3.9);
+  ctx.lineTo(6.5, -9);
   ctx.stroke();
-  stage.dot(0, -4.2, 1.7, stage.tone(0));
+  stage.dot(0, -4.1, 1.7, stage.tone(0));
   ctx.restore();
 }

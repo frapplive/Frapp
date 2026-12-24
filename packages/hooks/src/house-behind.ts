@@ -26,8 +26,11 @@ export type HouseBehind = {
   stage: HouseStage;
   /** Where the drawing says you are standing (`houseSpot`), once it has said. */
   standing: string | null;
-  /** A screen with the house behind it is in front, until the returned call. */
-  enter: (inside: boolean) => () => void;
+  /**
+   * A screen with the house behind it is in front, until the returned call:
+   * inside it, outside it, or not yet known which house it is (null).
+   */
+  enter: (inside: boolean | null) => () => void;
   link: Pick<HouseLink, "show" | "leaveFree" | "finish">;
 };
 
@@ -39,6 +42,7 @@ export const houseSpot = ({
 /**
  * Shows `view` behind this screen while the screen is in front, in the part
  * of the window its words leave `free` (null until they have been measured).
+ * With no view the house stays as it is, or stays away if it wasn't up.
  *
  * `arrived` is whether you are standing where `view` says, so a screen keeps
  * its words and fields away during the walk in. It is never false for long,
@@ -47,11 +51,11 @@ export const houseSpot = ({
 export function useScreenOnHouse(
   behind: HouseBehind | null,
   inFront: boolean,
-  view: HouseView,
+  view: HouseView | null,
   free: HouseFrame | null,
 ): { arrived: boolean; hurry: () => void } {
   const { enter, link } = (inFront && behind) || {};
-  const inside = view.place === "room";
+  const inside = view && view.place === "room";
   useEffect(() => enter?.(inside), [enter, inside]);
 
   // By what they say, since a screen puts both together afresh on every render.
@@ -59,14 +63,14 @@ export function useScreenOnHouse(
   useEffect(() => {
     if (freeNow) link?.leaveFree(JSON.parse(freeNow) as HouseFrame);
   }, [link, freeNow]);
-  const viewNow = JSON.stringify(view);
-  useEffect(
-    () => link?.show(JSON.parse(viewNow) as HouseView),
-    [link, viewNow],
-  );
+  const viewNow = view && JSON.stringify(view);
+  useEffect(() => {
+    if (viewNow) link?.show(JSON.parse(viewNow) as HouseView);
+  }, [link, viewNow]);
 
-  const here = houseSpot(view);
-  const walking = behind?.stage === "up" && behind.standing !== here;
+  const here = view && houseSpot(view);
+  const walking =
+    here !== null && behind?.stage === "up" && behind.standing !== here;
   const [overdue, setOverdue] = useState<string | null>(null);
   useEffect(() => {
     if (!walking) return;

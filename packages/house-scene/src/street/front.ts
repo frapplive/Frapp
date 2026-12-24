@@ -33,7 +33,7 @@ const WINDOWS = [
 const COMPANY = new Set([5, 6, 12]);
 /** Dark ones: a house with everyone's lights on looks like a drawing of one. */
 const DARK = { frapp: new Set([4, 9]), theirs: new Set([4]) };
-const COLUMNS = [126.5, 157.5, 195.5, 226.5];
+export const COLUMNS = { at: [126.5, 157.5, 195.5, 226.5], width: 7.4, z: -18 };
 const BUSHES = [48, 72, 98, 262, 288, 312];
 const PORCH = 221.6;
 /** The chapter's colour on its door, and on the seal in its gable with its letters: their middle, how big they may be, and how far they reach. */
@@ -124,13 +124,21 @@ export function house(parts: Parts): void {
     sheet(stage, box(162.5, 220.2, 35, 2.6, 0.6), PAPER.trimLight, 0.8, 0.2),
   );
   stage.plane(
-    -18,
+    COLUMNS.z,
     () => {
-      for (const x of COLUMNS) {
+      for (const x of COLUMNS.at) {
         sheet(
           stage,
-          box(x, 108, 7.4, 112),
-          stage.linear(x, 0, x + 7.4, 0, "#d9ccdf", PAPER.trim, PAPER.trimDark),
+          box(x, 108, COLUMNS.width, 112),
+          stage.linear(
+            x,
+            0,
+            x + COLUMNS.width,
+            0,
+            "#d9ccdf",
+            PAPER.trim,
+            PAPER.trimDark,
+          ),
           1.8,
           0.2,
         );
