@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DUSK, aim, isInside } from "./camera";
+import { aim, isInside } from "./camera";
 import { Stage } from "./draw/stage";
 import { LETTERED, MIDDLE, SEAT } from "./room/place";
+import { DUSK } from "./stands";
 import { SceneState } from "./state";
 import type { HouseRoom } from "./view";
 

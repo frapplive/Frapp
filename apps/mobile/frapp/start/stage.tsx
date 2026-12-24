@@ -21,7 +21,11 @@ import {
 } from "react-native";
 import Animated, {
   type SharedValue,
+  useAnimatedReaction,
   useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,12 +35,13 @@ import { useBackToClose } from "@/lib/back-to-close";
 import { useKeyboardRoom } from "@/lib/keyboard";
 import { FrappLockup } from "./frapp-lockup";
 import { useHouse } from "../house/house";
-import { motion, opacity, size, space, timing } from "../theme";
+import { layer, motion, opacity, size, space, timing } from "../theme";
 import { IconButton } from "../ui/button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "../ui/on-house";
 import { useUi } from "../ui/provider";
 import { useAway } from "./away";
+import { Shade } from "./shade";
 
 /** Between the last thing in the panel and the keyboard. */
 const OVER_KEYBOARD = space[3.5];
@@ -66,7 +71,8 @@ const TypingContext = createContext<Typing | null>(null);
  * the keyboard needs beyond that, on every frame of its movement, so a field is
  * never under it and never floats over it. What isn't needed to type (`Aside`)
  * steps away as the keyboard comes, and the house is told once, as the keyboard
- * starts to move, where the space above will be when it has.
+ * starts to move, where the space above will be when it has. It gets there
+ * after the words, so they bring the dark they are read on with them (`Shade`).
  *
  * **Walking.** The words wait while you walk into a room, and a tap gets you
  * there now. Between the street and the door they are up at once.
@@ -102,7 +108,8 @@ export function Stage({
   const { through } = away;
   const { up, rest, height, open } = useKeyboardRoom();
   const foot = insets.bottom + space[4];
-  const panel = usePanel(up);
+  const { dark, darken } = useDark(height);
+  const panel = usePanel(up, darken);
 
   const lifted = Math.max(foot, rest > 0 ? rest + OVER_KEYBOARD : 0);
   const free: HouseFrame | null =
@@ -117,7 +124,7 @@ export function Stage({
           corners: CORNER,
           menu: !!menu,
         };
-  const { arrived, hurry } = useHouse(
+  const { arrived, hurry, drawn } = useHouse(
     view && {
       ...view,
       place: through ? "through" : view.place,
@@ -126,6 +133,8 @@ export function Stage({
     },
     free,
   );
+  // The drawing's own dark takes over from this one no more suddenly than that.
+  useLayoutEffect(() => (drawn ? undefined : darken), [drawn, darken]);
   const shown = !away.words && (view?.place !== "room" || arrived);
   useEffect(() => {
     if (arrived) through?.();
@@ -224,6 +233,7 @@ export function Stage({
             accessibilityElementsHidden={!shown}
             importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
           >
+            <Shade dark={dark} held={!drawn} />
             <ScrollView
               style={styles.words}
               contentContainerStyle={styles.wordsInside}
@@ -243,12 +253,38 @@ export function Stage({
   );
 }
 
+/** All of the dark at once, until what moved has been still for a while. */
+function darkForAWhile(): number {
+  "worklet";
+  return withSequence(
+    withTiming(opacity.shown, { duration: 0 }),
+    withDelay(
+      timing.startShadeHolds,
+      withTiming(opacity.hidden, { duration: motion.standard.duration }),
+    ),
+  );
+}
+
+/** How much of the words' own dark there is: all of it while the keyboard moves them, or a new step does (`darken`). */
+function useDark(keyboard: SharedValue<number>) {
+  const dark = useSharedValue<number>(opacity.hidden);
+  useAnimatedReaction(
+    () => keyboard.get(),
+    (now, before) => {
+      if (before !== null && now !== before) dark.set(darkForAWhile());
+    },
+  );
+  const darken = useCallback(() => dark.set(darkForAWhile()), [dark]);
+  return { dark, darken };
+}
+
 /**
  * How tall the panel is, or is about to be. It is measured at rest: while the
  * keyboard moves, it is what was measured less (or more) what steps aside, so
- * the house hears where to go once, at the start, and not on every frame.
+ * the house hears where to go once, at the start, and not on every frame. A
+ * step that is taller than the last one `grew`.
  */
-function usePanel(up: boolean) {
+function usePanel(up: boolean, grew: () => void) {
   const [asides, setAsides] = useState<Readonly<Record<string, number>>>({});
   const [rested, setRested] = useState<{ height: number; up: boolean } | null>(
     null,
@@ -268,15 +304,21 @@ function usePanel(up: boolean) {
     return () => clearTimeout(timer);
   }, [up]);
 
-  const onLayout = useCallback(({ nativeEvent }: LayoutChangeEvent) => {
-    const height = Math.round(nativeEvent.layout.height);
-    measured.current = height;
-    if (moving.current) return;
-    const next = { height, up: was.current };
-    setRested((last) =>
-      last && last.height === next.height && last.up === next.up ? last : next,
-    );
-  }, []);
+  const onLayout = useCallback(
+    ({ nativeEvent }: LayoutChangeEvent) => {
+      const height = Math.round(nativeEvent.layout.height);
+      if (measured.current > 0 && height > measured.current) grew();
+      measured.current = height;
+      if (moving.current) return;
+      const next = { height, up: was.current };
+      setRested((last) =>
+        last && last.height === next.height && last.up === next.up
+          ? last
+          : next,
+      );
+    },
+    [grew],
+  );
   const takes = useCallback((id: string, height: number) => {
     setAsides((last) => ({ ...last, [id]: height }));
   }, []);
@@ -322,8 +364,9 @@ function SteppingAside({
     return {
       height: left,
       marginTop: -GAP * away,
-      // Gone by the time what is under it has come halfway up.
-      opacity: Math.max(opacity.hidden, 1 - away * 2),
+      // Gone, and back, while there is still room for nearly all of it: any
+      // later and its last line is seen cut through.
+      opacity: Math.max(opacity.hidden, 1 - away * 5),
     };
   });
   return (
@@ -408,6 +451,8 @@ const styles = StyleSheet.create({
   brand: { ...StyleSheet.absoluteFill, top: space[2], alignItems: "center" },
   menu: { marginLeft: "auto" },
   above: {
+    // Over the dark that comes with the words under it.
+    zIndex: layer.sticky,
     flex: 1,
     alignSelf: "center",
     width: "100%",

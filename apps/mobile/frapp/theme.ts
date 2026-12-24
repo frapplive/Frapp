@@ -58,6 +58,7 @@ export {
   float,
   replyAnatomy,
   replyElbow,
+  startShade,
   scrollbar,
   space,
   timing,

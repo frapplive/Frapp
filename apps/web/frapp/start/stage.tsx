@@ -26,6 +26,7 @@ import { Window } from "../ui/window";
 import { useAway } from "./away";
 import { type BrowserBack, useBrowserBack } from "./browser-back";
 import { FrappLockup } from "./frapp-lockup";
+import { Shade } from "./shade";
 import { useSeen, type Seen } from "./use-seen";
 import { useWalkIn } from "./walk-in";
 
@@ -73,7 +74,8 @@ export const useAround = (): Around => useContext(AroundContext);
  *
  * **The keyboard.** A phone's browser covers the page with it, so the panel
  * stands on whatever can be seen (`useSeen`), and what isn't needed to type
- * (`Aside`) steps away.
+ * (`Aside`) steps away. The house comes after the words, so they bring the dark
+ * they are read on with them (`Shade`).
  *
  * **Walking.** The words wait while you walk into a room, and a press gets you
  * there now. Between the street and the door they are up at once.
@@ -115,7 +117,7 @@ export function Stage({
   const seen = useSeen();
   const { beside, narrow } = seen;
   const away = useAway();
-  const { panel, height, free } = useFree(
+  const { panel, height, grew, free } = useFree(
     seen,
     // Its flag would fly behind Frapp's name.
     brand && view?.letters ? BAR : 0,
@@ -173,7 +175,17 @@ export function Stage({
           }}
           onClickCapture={secondHalf}
         >
-          <div className="fr:size-full fr:overflow-y-auto">
+          {beside || height === null ? null : (
+            <div
+              className={cn(
+                fadeClass,
+                shown ? "fr:opacity-shown" : "fr:opacity-hidden",
+              )}
+            >
+              <Shade key={`${seen.height} ${grew}`} tall={height} />
+            </div>
+          )}
+          <div className="fr:relative fr:size-full fr:overflow-y-auto">
             <div
               className={cn(
                 "fr:flex fr:min-h-full fr:flex-col fr:pt-14",
@@ -274,10 +286,21 @@ function useFree(
   named: number,
   menu: boolean,
 ) {
-  const [height, setHeight] = useState<number | null>(null);
+  const [{ height, grew }, setPanel] = useState<{
+    height: number | null;
+    /** How many times a step has been taller than the one before it. */
+    grew: number;
+  }>({ height: null, grew: 0 });
   const panel = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
-    const watch = new ResizeObserver(() => setHeight(node.offsetHeight));
+    const watch = new ResizeObserver(() =>
+      setPanel((last) => {
+        const next = node.offsetHeight;
+        if (next === last.height) return last;
+        const taller = last.height !== null && next > last.height;
+        return { height: next, grew: last.grew + (taller ? 1 : 0) };
+      }),
+    );
     watch.observe(node);
     return () => watch.disconnect();
   }, []);
@@ -301,7 +324,7 @@ function useFree(
           corners: CORNER,
           menu,
         };
-  return { panel, height, free };
+  return { panel, height, grew, free };
 }
 
 /**

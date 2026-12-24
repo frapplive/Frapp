@@ -600,6 +600,18 @@ vi.mock("react-native-reanimated", () => {
     useDerivedValue: <T>(updater: () => T) => ({ get: updater }),
     useAnimatedStyle: live,
     useAnimatedProps: live,
+    // With one thread there are no frames: it looks again at each render.
+    useAnimatedReaction: <T>(
+      prepare: () => T,
+      react: (now: T, before: T | null) => void,
+    ) => {
+      const before = React.useRef<T | null>(null);
+      React.useLayoutEffect(() => {
+        const now = prepare();
+        react(now, before.current);
+        before.current = now;
+      });
+    },
     // A spec can read what an animation was asked for (the tab bar fold).
     withTiming: vi.fn(<T>(value: T) => value),
     withRepeat: vi.fn(<T>(value: T) => value),

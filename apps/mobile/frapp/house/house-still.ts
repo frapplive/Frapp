@@ -1,17 +1,42 @@
-/** The phone the pictures are drawn on, and what the words take of it at the foot (`scripts/house-stills.cjs`). */
-export const STILL = { wide: 402, high: 874, words: 320 } as const;
+import type { HouseFrame } from "@repo/house-scene/view";
+import { phoneUnit, streetStands } from "@repo/house-scene/stands";
+import drawn from "./house-stills.json";
+
+/** The phone the pictures are drawn on, and what is left free of it for the house (`scripts/house-stills.cjs`). */
+const STILL = drawn.still;
+
+type Window = { width: number; height: number };
+type Free = Pick<HouseFrame, "top" | "bottom">;
+
+const houseIn = ({ width, height }: Window, { top, bottom }: Free) =>
+  streetStands(phoneUnit(width), height, { top, bottom, left: 0 });
 
 /**
- * How far up a still goes in a window this big, filling it, so that the dark
- * its words are read on starts where this screen's words do.
+ * How big a still is drawn in this window, which it fills, and where it
+ * starts. From the street the house is at the place
+ * where the drawing will put it, so nothing moves as that takes over. Its sky
+ * goes on over the top of a phone, for the screens whose words leave the house
+ * more room. The room's dark starts where this screen's words do.
  */
-export function stillRise(
-  window: { width: number; height: number },
-  words: number,
-): number {
-  const scale = Math.max(window.width / STILL.wide, window.height / STILL.high);
-  const under = (window.height - STILL.high * scale) / 2;
-  return Math.max(0, Math.round(words - under - STILL.words * scale));
+export function stillPlace(
+  window: Window,
+  free: Free,
+  inside: boolean,
+): { width: number; height: number; top: number; left: number } {
+  const { high, ...drawnFor } = inside ? STILL.room : STILL.street;
+  const scale = Math.max(window.width / STILL.wide, window.height / high);
+  const [width, height] = [STILL.wide * scale, high * scale];
+  const at = inside
+    ? Math.min(
+        (window.height - height) / 2,
+        window.height - free.bottom - (high - drawnFor.bottom) * scale,
+      )
+    : houseIn(window, free).top -
+      houseIn({ width: STILL.wide, height: high }, drawnFor).top * scale;
+  // Never with a gap over it: that is where the sky is.
+  const top = Math.min(0, Math.round(at));
+  const left = (window.width - width) / 2;
+  return { width, height, top, left };
 }
 
 /**

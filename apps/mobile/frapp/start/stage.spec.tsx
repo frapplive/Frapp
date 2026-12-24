@@ -16,6 +16,8 @@ const house = vi.hoisted(() => ({
   /** Every place it was told to leave free. */
   told: [] as number[],
   arrived: true,
+  /** The drawing is up. */
+  drawn: true,
   hurry: vi.fn(),
 }));
 vi.mock("../house/house", () => ({
@@ -23,7 +25,8 @@ vi.mock("../house/house", () => ({
     house.view = view;
     house.free = free;
     if (free && house.told.at(-1) !== free.bottom) house.told.push(free.bottom);
-    return { arrived: house.arrived, hurry: house.hurry };
+    const { arrived, drawn, hurry } = house;
+    return { arrived, drawn, hurry };
   },
 }));
 /** The keyboard: where it comes to rest, and how far up it is. */
@@ -44,6 +47,7 @@ vi.mock("@/lib/keyboard", () => ({
 }));
 
 import { NavigationContext } from "expo-router/react-navigation";
+import { withDelay, withTiming } from "react-native-reanimated";
 import { BARE_ROOM } from "@repo/hooks/start-house";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
@@ -108,7 +112,13 @@ describe("one step over the house", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
-    Object.assign(house, { view: null, free: null, told: [], arrived: true });
+    Object.assign(house, {
+      view: null,
+      free: null,
+      told: [],
+      arrived: true,
+      drawn: true,
+    });
     keys.rest = 0;
     keys.height.set(0);
     keys.open.set(0);
@@ -152,6 +162,47 @@ describe("one step over the house", () => {
         (node) => flatStyle(node.props.style).paddingBottom,
       );
       expect(lifted).toContain(KEYBOARD + space[3.5]);
+    });
+
+    describe("the dark the words bring with them", () => {
+      const dark = () =>
+        flatStyle(
+          natives().find((node) => node.props.testID === "start-shade")!.props
+            .style,
+        ).opacity;
+      /** All of it at once, and then not until what moved has been still. */
+      const comes = vi.mocked(withDelay);
+
+      it("comes as the keyboard moves them, before the house has made room", () => {
+        draw();
+        tall(200);
+        expect(comes).not.toHaveBeenCalled();
+        keyboard(KEYBOARD);
+        draw();
+        expect(withTiming).toHaveBeenCalledWith(1, { duration: 0 });
+        expect(comes).toHaveBeenCalledOnce();
+        expect(comes).toHaveBeenCalledWith(timing.startShadeHolds, 0);
+        expect(dark()).toBe(0);
+      });
+
+      it("comes with a taller step, and not with a shorter one", () => {
+        draw();
+        tall(200);
+        tall(150);
+        expect(comes).not.toHaveBeenCalled();
+        tall(240);
+        expect(comes).toHaveBeenCalledOnce();
+      });
+
+      it("is there for as long as there is no drawing", () => {
+        house.drawn = false;
+        draw();
+        expect(dark()).toBe(1);
+        house.drawn = true;
+        draw();
+        expect(comes).toHaveBeenCalledOnce();
+        expect(dark()).toBe(0);
+      });
     });
 
     it("puts away what isn't needed to type, and tells the house without it", () => {

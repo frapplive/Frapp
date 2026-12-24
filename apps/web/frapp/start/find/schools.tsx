@@ -20,11 +20,7 @@ export function Schools({
 }) {
   return (
     <Card>
-      <div
-        data-testid="find-schools"
-        aria-busy={behind}
-        className={behind ? "fr:opacity-in-flight" : undefined}
-      >
+      <div data-testid="find-schools" aria-busy={behind}>
         {rows.map((school, index) => (
           <CardRow
             key={school.id}
