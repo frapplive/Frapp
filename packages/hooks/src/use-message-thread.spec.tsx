@@ -802,6 +802,14 @@ describe("useMessageThread's older replies", () => {
     expect(result.current.repliesError).toBeNull();
   });
 
+  it("offers them when only a live reply is held and the read of the rest failed", async () => {
+    hold(reply("r1", "05"));
+    mocks.backfillThreadReplies.mockRejectedValueOnce(new Error("Offline"));
+    const { result } = open();
+    await waitFor(() => expect(result.current.repliesError).not.toBeNull());
+    expect(result.current.hasOlder).toBe(true);
+  });
+
   it("checks for them again at the next read once a check has failed", async () => {
     hold(reply("r1", "05"));
     mocks.loadThreadReplies.mockRejectedValueOnce(new Error("Offline"));

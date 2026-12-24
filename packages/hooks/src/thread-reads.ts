@@ -112,23 +112,28 @@ export function threadRepliesRead(
         return held() ?? emptyCache();
       }
       const query = repliesQuery(queryClient, channelId, rootId);
+      const known = query && olderReplies.get(query);
+      const unsettled = !known || known === "unchecked";
+      const failed = () => {
+        if (query && unsettled) olderReplies.set(query, "unchecked");
+      };
       await backfillThreadReplies(
         queryClient,
         api,
         channelId,
         rootId,
         supabase,
-      );
+      ).catch((error: unknown) => {
+        failed();
+        throw error;
+      });
       // Replies nobody paged to: older ones may remain. One read of them
       // settles it now, rather than offering "Load earlier replies" that may
       // load nothing (#4034).
       const oldest = oldestConfirmed(held());
-      const known = query && olderReplies.get(query);
-      if (query && oldest && (!known || known === "unchecked")) {
+      if (unsettled && oldest) {
         // A failed one still shows the held replies.
-        await readPage(oldest.created_at).catch(() =>
-          olderReplies.set(query, "unchecked"),
-        );
+        await readPage(oldest.created_at).catch(failed);
       }
       return held() ?? emptyCache();
     },
