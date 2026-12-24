@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isLockedOutOfChapter,
   isOutsideSpace,
+  membershipsRead,
   onboardingMembership,
   owesWelcome,
   resolveAppGate,
@@ -23,6 +24,30 @@ function settled(over: Partial<AppGateInput> = {}): AppGateInput {
 
 const unanswered = { data: undefined, failed: false };
 const failedCold = { data: undefined, failed: true };
+
+describe("membershipsRead", () => {
+  const list = { data: [member], isError: false, fetchStatus: "idle" } as const;
+
+  it("takes a list as it is, and one with somebody's chapter while it is read again", () => {
+    expect(membershipsRead(list)).toEqual({ data: [member], failed: false });
+    expect(
+      membershipsRead({ ...list, isError: true, fetchStatus: "fetching" }),
+    ).toEqual({ data: [member], failed: true });
+    expect(membershipsRead({ ...list, data: [] }).data).toEqual([]);
+  });
+
+  it.each([
+    ["is read again", { fetchStatus: "fetching" }, "hold"],
+    ["waits for a connection to be", { fetchStatus: "paused" }, "hold"],
+    ["couldn't be", { isError: true }, "failed"],
+  ] as const)(
+    "sends no one away on a list of none that %s",
+    (_, now, verdict) => {
+      const memberships = membershipsRead({ ...list, data: [], ...now });
+      expect(resolveAppGate(settled({ memberships }))).toBe(verdict);
+    },
+  );
+});
 
 describe("resolveAppGate", () => {
   it("opens for a member who owes nothing", () => {

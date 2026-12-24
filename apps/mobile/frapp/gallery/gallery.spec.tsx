@@ -69,7 +69,6 @@ describe("the gallery", () => {
       ],
     ],
     ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "Tab bar"]],
-    ["House", ["Chapter house"]],
   ])("draws its %s view, every section of it", async (view, sections) => {
     await act(async () => {
       tree = create(

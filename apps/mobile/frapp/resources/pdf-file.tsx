@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RESOURCES_WORDS } from "@repo/hooks";
+import { ownPage } from "@/lib/own-page";
 import { sendBytes } from "@/lib/pdf-viewer/inject";
 import {
   VIEWER_LOADING,
@@ -14,11 +15,7 @@ import {
   themedViewerHtml,
   viewerHtml,
 } from "@/lib/pdf-viewer/viewer-html";
-import {
-  loadWebView,
-  type WebViewHandle,
-  type WebViewNavigation,
-} from "@/lib/webview";
+import { loadWebView, type WebViewHandle } from "@/lib/webview";
 import { color, radius, size, space, text } from "../theme";
 import { Glass } from "../ui/glass";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
@@ -36,25 +33,15 @@ export function canDrawPdf(): boolean {
 }
 
 /**
- * Only the page itself, given as a string under `VIEWER_BASE_URL`, may load
- * in the frame: every other navigation is refused, and the page has no links
- * to make one.
- */
-export function stayOnViewer(request: WebViewNavigation): boolean {
-  return request.url === VIEWER_BASE_URL || request.url === "about:blank";
-}
-
-/**
  * A PDF opened from Resources on the phone (3C8, #7300; R4Phones2): every
  * page in a column that scrolls, pinch to zoom, and a floating "Page 1 of
  * N" pill. pdf.js draws it in our own page inside the WebView
  * (`scripts/pdf-viewer/page.js`), from the bytes this downloads and hands
  * over; the file is never loaded as a page (`chapter-docs.md` § Two links).
  *
- * The WebView is held to that one page (#6430's rule, named in
- * `lib/webview.ts`): no file access, no new windows, no navigation, and the
- * page has no `<input>`, so the FileProvider clash it names is never
- * reached.
+ * The WebView is held to that one page (`lib/own-page.ts`), which has no
+ * `<input>`, so the FileProvider clash `lib/webview.ts` names (#6430) is
+ * never reached.
  */
 export function PdfFile({
   docId,
@@ -124,24 +111,9 @@ export function PdfFile({
     <View style={styles.fill}>
       <WebView
         ref={frame}
-        source={{ html, baseUrl: VIEWER_BASE_URL }}
+        {...ownPage(html, VIEWER_BASE_URL)}
         style={styles.frame}
         testID="pdf-viewer"
-        // Every request reaches `stayOnViewer`: the library hands one off
-        // the whitelist straight to the OS (`Linking.openURL`), any scheme,
-        // before asking the app, and it matches the whitelist against the
-        // origin, which `VIEWER_BASE_URL`'s slash would never match. So the
-        // whitelist is left open and `stayOnViewer` is the one gate, as
-        // the video player does (`link-preview-card.tsx`).
-        originWhitelist={["*"]}
-        onShouldStartLoadWithRequest={stayOnViewer}
-        javaScriptEnabled
-        javaScriptCanOpenWindowsAutomatically={false}
-        setSupportMultipleWindows={false}
-        allowFileAccess={false}
-        allowFileAccessFromFileURLs={false}
-        allowUniversalAccessFromFileURLs={false}
-        incognito
         setBuiltInZoomControls
         setDisplayZoomControls={false}
         onMessage={(event) => {

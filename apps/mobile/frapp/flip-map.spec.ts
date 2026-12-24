@@ -145,7 +145,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
 describe("the inventory of today's routes", () => {
   it("lists every route today's app answered, once", () => {
     expect(LEGACY_PHONE_ROUTES).toHaveLength(51);
-    expect(LEGACY_AUTH_ROUTES).toHaveLength(7);
+    expect(LEGACY_AUTH_ROUTES).toHaveLength(8);
     const all = [...LEGACY_PHONE_ROUTES, ...LEGACY_AUTH_ROUTES];
     expect(new Set(all).size).toBe(all.length);
   });

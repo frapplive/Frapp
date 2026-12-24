@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
+import { FOUNDED_YEAR_MIN } from "@repo/validation";
 import {
   DEFAULT_CHAPTER_ACCENT,
   EMPTY_CHAPTER_IDENTITY,
-  FOUNDED_YEAR_MIN,
   chapterIdentityBranding,
   accentOrgNameOf,
   directoryMatchMarkFields,

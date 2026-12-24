@@ -26,8 +26,7 @@ import {
  * A member's own profile draft, the one rule every Edit profile form runs
  * (#7437): the draft a member types into, and the `PATCH /v1/users/me` body
  * it becomes. Pure, so the rules are tested here and the forms only wire them
- * up. Used by the phone's Edit sheet (s15, #3387) and s03's About you, and by
- * the new Frapp's Profile on both apps.
+ * up. Used by Profile and by founding's name step, on both apps.
  *
  * Every field is a string while it is being typed, the graduation year
  * included: a half-typed "20" is a draft, not a number.
@@ -189,7 +188,7 @@ export function profilePatch(
       message: tooLongRefusal("your name", DISPLAY_NAME_MAX_LENGTH),
     };
   }
-  // The real-name rule Your room holds (#8209), which the API also checks.
+  // The real-name rule the name step holds (#8209), which the API also checks.
   if (nameChanged && realNamePartProblem(first) === "not-a-name") {
     return { ok: false, field: "firstName", message: REAL_NAME_COPY.notAName };
   }
@@ -340,8 +339,7 @@ export function rebaseEdits(
 
 /**
  * The phone as typed, formatted as it goes (#5798). `onChangeText` reports no
- * caret, so it is worked out from the text before. Shared by the Edit sheet
- * and s03's About you.
+ * caret, so it is worked out from the text before.
  */
 export function typedPhone(value: string, previous: string): string {
   return formatPhoneInput(value, undefined, previous).value;

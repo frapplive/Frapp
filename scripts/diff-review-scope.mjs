@@ -38,7 +38,7 @@ const TRUSTED = new Set(["reviewed", "full", "delta"]);
 // What a member sees or taps: the apps' screens and the shared packages that decide how a screen
 // behaves (its controls, its theme, the composer). A diff touching one gets the UI and UX finder
 // (.claude/skills/diff-review/angles.md); tests and prose alone don't.
-const UI_PATHS = /^(?:apps\/(?:mobile|web|landing)\/|apps\/console\/web\/|packages\/(?:theme|chapter-theme|hooks|chat-core)\/)/;
+const UI_PATHS = /^(?:apps\/(?:mobile|web|landing)\/|apps\/console\/web\/|packages\/(?:theme|chapter-theme|house-scene|hooks|chat-core)\/)/;
 const NOT_UI = /(?:\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?|e2e)\/|\.md$)/;
 export const touchesUi = (file) => UI_PATHS.test(file) && !NOT_UI.test(file);
 

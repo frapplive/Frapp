@@ -26,7 +26,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 ## What's new
 - Web and phone decide what to show through one shared function, `decideWhatsNew`, so the two surfaces cannot disagree on which entries are new.
 - "Seen" is kept per browser and on the account. A browser whose account already saw the entry marks the menu row instead of opening the dialog again.
-- A new member is anyone whose account is no older than the newest entry, because a browser cannot tell an old install from a fresh one. Accepted gap: someone older than the entry who reaches the dashboard for the first time without the welcome card is shown the newest entry once.
+- A new member is anyone whose account is no older than the newest entry, because a browser cannot tell an old install from a fresh one. Accepted gap: someone older than the entry who reaches the dashboard for the first time is shown the newest entry once.
 - It never opens over a flow in progress: not before the member has a chapter, not over an open dialog or menu, and not anywhere on Chapter settings, because Plan and billing there is a checkout landing and the shell reads only the pathname.
 
 ## Top bar

@@ -1,10 +1,6 @@
-import { SignInScreen } from "@/frapp/onboarding/sign-in/sign-in-screen";
+import { SignInScreen } from "@/frapp/start/sign-in-screen";
 
-/**
- * `/sign-in`: sign-in in the new Frapp (Cutover 4.6, #6564), the gold
- * house and the ways in. Today's `/sign-in` hands the new look here
- * (`app/(auth)/_layout.tsx`).
- */
+/** `/sign-in`: Frapp's house, and the ways in. */
 export default function NewFrappSignIn() {
   return <SignInScreen />;
 }

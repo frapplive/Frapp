@@ -1,7 +1,6 @@
 /**
- * The phone's answer on push, read the one way every surface reads it: s16
- * Settings' switch, the onboarding ask (s03 and chapter setup) and the chat
- * home's reminder. Moved out of `preferences.tsx` so all three agree on what
+ * The phone's answer on push, read the one way every surface reads it:
+ * Settings' switch, joining's notifications step and the chat home's reminder. Moved out of `preferences.tsx` so all three agree on what
  * "on" means and on when a prompt can still help, rather than one reading
  * `granted` and missing the Android 13+ case below.
  */

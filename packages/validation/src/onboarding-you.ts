@@ -1,12 +1,12 @@
 /**
  * What sign-in leaves as a member's name, and the funnel event of the
- * screen that asks for a real one: Your room (#5627, #8209;
+ * screen that asks for a real one: the name step (#5627, #8209;
  * `real-name.ts`), the same on web and the phone.
  *
  * "No real name" is the API's `Member` stand-in, or the part of the email
  * before the `@`, which is what an email sign-up is stored as
  * (`displayNameForSync` in the API's `auth.service.ts`): an email's local
- * part is not a name, so Your room's boxes start empty instead.
+ * part is not a name, so the name step's boxes start empty instead.
  */
 
 /**
@@ -33,7 +33,7 @@ export function needsName(
 }
 
 /**
- * Your room's one client event (`spec/behavior/observability.md`
+ * The name step's one client event (`spec/behavior/observability.md`
  * § Member Onboarding Funnel), sent once when the member moves on from it.
  * Shape only: whether a photo and a name came out of it, never the name.
  */

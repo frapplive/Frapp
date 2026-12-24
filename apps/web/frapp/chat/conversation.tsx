@@ -106,7 +106,7 @@ import { taskPagePath } from "../tasks/task-paths";
 import * as Sentry from "@sentry/nextjs";
 import { BlockListLine } from "./block-list-line";
 import { ImportantLine } from "./important-line";
-import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
+import { SignedInCard } from "./signed-in-card";
 import { OverBackgroundContext } from "./over-background";
 import { JumpLine } from "./jump-line";
 import { useMessageJump } from "./message-jump";
@@ -837,13 +837,6 @@ export function Conversation({
             goTo(messageId);
           }}
         />
-        {/* Once, after Welcome back in a new browser (#6564). */}
-        <SignedInCard
-          hidden={
-            jumping.notice !== null ||
-            (important.total > 0 && important.next !== null)
-          }
-        />
         {/* The channel's background behind its messages (#3973); the
             stage above it is positioned, so it paints over the background. */}
         <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
@@ -912,6 +905,7 @@ export function Conversation({
             </div>
           </OverBackgroundContext.Provider>
         </div>
+        {direct ? null : <SignedInCard />}
         {isAuditLog ? null : <ScheduledLine channelId={channelId} />}
         {canPost ? (
           <Composer

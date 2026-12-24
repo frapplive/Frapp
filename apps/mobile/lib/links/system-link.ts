@@ -6,7 +6,7 @@ import {
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { arrivalOf, isOldRoute } from "@/frapp/flip-map";
-import { JOIN_FLOW_PATH } from "@/frapp/onboarding/join/join-paths";
+import { JOIN_FLOW_PATH } from "@/frapp/start/paths";
 import { systemPathForWebLink } from "./web-address-link";
 
 /**

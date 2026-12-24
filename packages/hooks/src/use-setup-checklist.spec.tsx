@@ -171,7 +171,7 @@ describe("useSetupChecklist (#6563)", () => {
     await waitFor(() => expect(result.current.list).not.toBeNull());
     expect(result.current).toMatchObject({
       offered: true,
-      title: "Set up Beta Theta Omega",
+      title: SETUP_CHECKLIST_WORDS.title,
       list: { done: 1, total: 2 },
       finished: false,
     });

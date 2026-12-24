@@ -91,7 +91,7 @@ export function TypingRow({
  * The three dots, pulsing in turn (`typingDots`); held still at a steady
  * grey while the device asks for less motion.
  */
-function TypingDots() {
+export function TypingDots() {
   const reduce = useReducedMotion();
   const one = useSharedValue<number>(typingDots.still);
   const two = useSharedValue<number>(typingDots.still);

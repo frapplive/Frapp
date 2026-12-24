@@ -18,10 +18,13 @@ import {
   FIELD_FOCUS_CLASS,
   FIELD_FOCUS_WITHIN_CLASS,
   FIELD_INVALID_CLASS,
+  FIELD_INVALID_ON_HOUSE_CLASS,
   FIELD_LINE_CLASS,
+  FIELD_ON_HOUSE_CLASS,
   FIELD_REST_CLASS,
 } from "./filled-field";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { useOnHouse } from "./on-house";
 import { S } from "./symbol";
 
 /**
@@ -67,25 +70,39 @@ export function useFieldControl(): FieldControl | null {
 
 export function Field({
   label,
+  labelHidden = false,
   error,
+  wrong,
   className,
   children,
 }: {
   label: string;
+  /**
+   * The page's title already asks for this one field ("What's your
+   * email?"): the label isn't drawn, and a screen reader still hears it.
+   */
+  labelHidden?: boolean;
   /** What is wrong, in plain words. Pass it on blur or on submit. */
   error?: string | null;
+  /**
+   * What is wrong with it, said in the label's place: over the house, where a
+   * line under the field would crowd the button. Null while nothing is.
+   */
+  wrong?: string | null;
   className?: string;
   /** One control from the field set. */
   children: ReactNode;
 }) {
   const id = useId();
+  const onHouse = useOnHouse();
   const control: FieldControl = {
     id: `${id}-control`,
     labelId: `${id}-label`,
     label,
-    describedBy: error ? `${id}-error` : undefined,
-    invalid: Boolean(error),
+    describedBy: error ? `${id}-error` : wrong ? `${id}-wrong` : undefined,
+    invalid: Boolean(error ?? wrong),
   };
+  const labelAway = labelHidden || Boolean(wrong);
   return (
     <FieldContext value={control}>
       {/*
@@ -97,10 +114,30 @@ export function Field({
         <label
           id={control.labelId}
           htmlFor={control.id}
-          className="fr:mb-2 fr:text-meta fr:text-text-muted"
+          className={
+            labelAway
+              ? "fr:sr-only"
+              : cn(
+                  "fr:mb-2 fr:text-meta",
+                  // Over the picture, where muted words would be lost.
+                  onHouse ? "fr:text-text" : "fr:text-text-muted",
+                )
+          }
         >
           {label}
         </label>
+        {wrong === undefined ? null : (
+          <p
+            // On the page before what it says is, which is what gets it read out.
+            role="alert"
+            id={`${id}-wrong`}
+            className={cn(
+              wrong ? "fr:m-0 fr:mb-2 fr:text-meta fr:text-bad" : "fr:sr-only",
+            )}
+          >
+            {wrong}
+          </p>
+        )}
         {children}
         {/*
           A screen reader hears an error once, when it appears (#6682): the
@@ -112,7 +149,7 @@ export function Field({
         <div aria-live="polite" className="fr:min-w-0">
           {error ? (
             <p
-              id={control.describedBy}
+              id={`${id}-error`}
               className="fr:mx-0 fr:mt-2 fr:mb-0 fr:text-meta fr:text-bad"
             >
               {error}
@@ -124,13 +161,17 @@ export function Field({
   );
 }
 
-/** Every field's look but its corner and its size (`filled-field.ts`). */
+/** Every field's look but its floor, its corner and its size (`filled-field.ts`). */
 const FIELD_CLASS = cn(
   "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
-  FIELD_REST_CLASS,
   FIELD_FOCUS_CLASS,
-  FIELD_INVALID_CLASS,
 );
+
+/** Its floor and its edge, at rest and with something wrong in it. */
+const floorClass = (onHouse: boolean) =>
+  onHouse
+    ? cn(FIELD_ON_HOUSE_CLASS, FIELD_INVALID_ON_HOUSE_CLASS)
+    : cn(FIELD_REST_CLASS, FIELD_INVALID_CLASS);
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
@@ -145,6 +186,13 @@ const FIELD_SIZE_CLASSES = {
   small: "fr:h-control-small fr:px-control-inset fr:text-label",
 } as const satisfies Record<FieldSize | "small", string>;
 
+/**
+ * Over the house, in words big enough that Safari on an iPhone doesn't zoom
+ * the page in on the field as it is tapped.
+ */
+const FIELD_ON_HOUSE_SIZE_CLASS =
+  "fr:h-control-large fr:px-control-inset fr:text-body-large";
+
 /** A field is `large` (44) on a pane and `base` (36) in a dialog or a popover. */
 export type FieldSize = Extract<ControlSize, "base" | "large">;
 
@@ -153,7 +201,10 @@ export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
   size?: FieldSize | "small";
 };
 
-/** One line of text. */
+/**
+ * One line of text. React keeps `autoFocus` off the element, so it is marked
+ * for a step that comes up out of sight (`frapp/start/stage.tsx`).
+ */
 export function TextField({
   size = "large",
   type,
@@ -161,17 +212,20 @@ export function TextField({
   ...props
 }: TextFieldProps) {
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   return (
     <input
       type={type ?? "text"}
       id={field?.id}
       aria-describedby={field?.describedBy}
       aria-invalid={field?.invalid ? true : undefined}
+      data-autofocus={props.autoFocus ? "" : undefined}
       className={cn(
         FIELD_CLASS,
+        floorClass(onHouse),
         "fr:text-ellipsis",
         FIELD_LINE_CLASS,
-        FIELD_SIZE_CLASSES[size],
+        onHouse ? FIELD_ON_HOUSE_SIZE_CLASS : FIELD_SIZE_CLASSES[size],
         className,
       )}
       {...props}
@@ -181,13 +235,15 @@ export function TextField({
 
 /**
  * Several lines of text: a reason, a bio, an event's details. It opens at
- * four lines and scrolls past that; it is never resized by hand.
+ * four lines, or over the house at two, and scrolls past that; it is never
+ * resized by hand.
  */
 export function TextArea({
   className,
   ...props
 }: ComponentPropsWithRef<"textarea">) {
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   return (
     <textarea
       id={field?.id}
@@ -195,8 +251,12 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
+        floorClass(onHouse),
         FIELD_BOX_CLASS,
-        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5 fr:text-body",
+        "fr:block fr:resize-none fr:px-control-inset fr:py-2.5",
+        onHouse
+          ? "fr:min-h-field-message fr:text-body-large"
+          : "fr:min-h-field-area fr:text-body",
         className,
       )}
       {...props}
@@ -208,6 +268,8 @@ const SEARCH_SIZE_CLASSES = {
   large: "fr:h-control-large fr:pl-control-inset fr:text-body",
   base: "fr:h-control fr:pl-control-inset fr:text-label",
 } as const satisfies Record<FieldSize, string>;
+const SEARCH_ON_HOUSE_SIZE_CLASS =
+  "fr:h-control-large fr:pl-control-inset fr:text-body-large";
 
 /**
  * The search field: a pill with the search symbol, and an X once it holds
@@ -251,6 +313,7 @@ export function SearchField({
   className?: string;
 }) {
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   const input = useRef<HTMLInputElement>(null);
   const clear = () => {
     onChange("");
@@ -284,9 +347,9 @@ export function SearchField({
       className={cn(
         "fr:flex fr:min-w-0 fr:items-center fr:gap-2.5 fr:pr-1.5 fr:has-[:disabled]:opacity-disabled",
         FIELD_LINE_CLASS,
-        FIELD_REST_CLASS,
+        onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
         FIELD_FOCUS_WITHIN_CLASS,
-        SEARCH_SIZE_CLASSES[size],
+        onHouse ? SEARCH_ON_HOUSE_SIZE_CLASS : SEARCH_SIZE_CLASSES[size],
         className,
       )}
     >
@@ -309,6 +372,7 @@ export function SearchField({
         autoComplete="off"
         spellCheck={false}
         autoFocus={autoFocus}
+        data-autofocus={autoFocus ? "" : undefined}
         disabled={disabled}
         value={value}
         placeholder={placeholder ?? label}

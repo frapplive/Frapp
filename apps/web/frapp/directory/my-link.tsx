@@ -8,9 +8,9 @@ import { errorToast } from "../ui/toast";
 
 /**
  * A chapter link's address on this site (`mintJoinUrl`), or null when the
- * token can't make one. The founder's Bring them in shares it too (#6562).
+ * token can't make one.
  */
-export function joinUrlFor(token: string): string | null {
+function joinUrlFor(token: string): string | null {
   try {
     return mintJoinUrl(window.location.origin, token);
   } catch {

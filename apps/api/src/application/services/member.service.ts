@@ -1317,8 +1317,8 @@ export class MemberService {
         throw new NotFoundError('User not found');
       }
       // An officer's name settles it as the confirmed real name (#8209):
-      // the member isn't sent to Your room to type over it, and from here
-      // only an officer changes it.
+      // the member isn't sent to the name step to type over it, and from
+      // here only an officer changes it.
       if (patch.display_name !== undefined && !user.name_confirmed_at) {
         await this.userRepo.update(user.id, {
           name_confirmed_at: new Date().toISOString(),

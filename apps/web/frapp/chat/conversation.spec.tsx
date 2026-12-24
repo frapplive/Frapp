@@ -708,6 +708,10 @@ vi.mock("./composer-mentions", () => ({
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
 }));
+// What signing in left to settle reads the account's devices (its own spec).
+vi.mock("./signed-in-card", () => ({
+  SignedInCard: () => <div data-testid="signed-in-card" />,
+}));
 // Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
 const askRow = vi.hoisted(() => ({
   shown: false,
@@ -1183,6 +1187,14 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
       SIDE_PANE_WORDS.members,
       moreLabel("# general"),
     ]);
+  });
+
+  it("says what signing in left to settle in a channel, never in a direct conversation", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(screen.getByTestId("signed-in-card")).toBeInTheDocument();
+    cleanup();
+    render(<Conversation channel={DIRECT} />);
+    expect(screen.queryByTestId("signed-in-card")).toBeNull();
   });
 
   it("dims the other person's face in a direct conversation and says the word, never while presence loads (#6680)", () => {

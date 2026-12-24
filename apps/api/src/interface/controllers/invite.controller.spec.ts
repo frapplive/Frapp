@@ -243,7 +243,7 @@ describe('InviteController', () => {
       expect(result).toEqual(expectedResult);
     });
 
-    it('passes the Terms checkbox through to the service (#2302)', async () => {
+    it('passes the agreement to the Terms through to the service (#2302)', async () => {
       const dto: RedeemInviteDto = {
         token: 'invite-token-1',
         accept_terms_privacy: true,

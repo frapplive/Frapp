@@ -91,16 +91,18 @@ export function EmailCodeDialog({
         </form>
       ) : (
         <div className="fr:flex fr:flex-col fr:items-center fr:gap-3">
-          <CodeBoxes
-            value={form.code}
-            length={form.codeLength}
-            label={WORDS.code}
-            autoFocus
-            invalid={form.error !== null}
-            disabled={form.checking}
-            onChange={form.setCode}
-            onComplete={form.check}
-          />
+          <div className="fr:w-full">
+            <CodeBoxes
+              value={form.code}
+              length={form.codeLength}
+              label={WORDS.code}
+              autoFocus
+              invalid={form.error !== null}
+              checking={form.checking}
+              onChange={form.setCode}
+              onComplete={form.check}
+            />
+          </div>
           {form.error ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
               {form.error}

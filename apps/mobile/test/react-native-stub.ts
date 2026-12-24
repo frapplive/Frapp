@@ -133,6 +133,8 @@ export const reactNativeStub = {
   },
   Share: {
     share: vi.fn().mockResolvedValue({ action: "sharedAction" }),
+    sharedAction: "sharedAction",
+    dismissedAction: "dismissedAction",
   },
   // The update gate (#2526) holds Android's back button while it blocks and
   // dismisses any open keyboard when it appears.
@@ -210,9 +212,16 @@ export function RenderingFlatList<T>(props: {
  * inside a host `SectionList` node carrying the list's props: the
  * `RenderingFlatList` of a sectioned list. Opt-in per spec, as that one is.
  */
-export function RenderingSectionList<T, S extends { data: readonly T[] }>(props: {
+export function RenderingSectionList<
+  T,
+  S extends { data: readonly T[] },
+>(props: {
   sections: readonly S[];
-  renderItem?: (info: { item: T; index: number; section: S }) => React.ReactNode;
+  renderItem?: (info: {
+    item: T;
+    index: number;
+    section: S;
+  }) => React.ReactNode;
   renderSectionHeader?: (info: { section: S }) => React.ReactNode;
   keyExtractor?: (item: T, index: number) => string;
 }) {

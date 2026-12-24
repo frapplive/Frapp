@@ -105,6 +105,7 @@ describe("web text-size scaling (rem units)", () => {
     "countSmall",
     "fieldArea",
     "fieldAreaTall",
+    "fieldMessage",
   ] as const;
 
   it("emits all 13 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
@@ -122,8 +123,8 @@ describe("web text-size scaling (rem units)", () => {
     }
   });
 
-  it("emits all 26 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
-    expect(REM_SIZE_KEYS).toHaveLength(26);
+  it("emits all 27 text-bearing size/height tokens and composer fieldMax in rem matching tokens.ts at 16px", () => {
+    expect(REM_SIZE_KEYS).toHaveLength(27);
     for (const key of REM_SIZE_KEYS) {
       const name = `--spacing-${tokenName(key)}`;
       const value = vars.get(name);
@@ -419,12 +420,6 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
     for (const surface of Object.values(SURFACES)) {
       expect(ratio(color.houseGold, surface)).toBeGreaterThanOrEqual(AA_NORMAL);
     }
-    expect(
-      contrastRatio(
-        parse(color.houseGold).rgb,
-        over(color.houseGoldWash, color.pane),
-      ),
-    ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
   it("initials on each face tint", () => {

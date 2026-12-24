@@ -54,7 +54,7 @@ const list = { rows, done: 1, total: 4, progress: WORDS.progress(1, 4) };
 const setup = (changes: Partial<SetupChecklist> = {}): SetupChecklist => ({
   offered: true,
   state: "in",
-  title: "Set up Northfield",
+  title: WORDS.title,
   list,
   finished: false,
   failed: false,
@@ -65,7 +65,7 @@ const setup = (changes: Partial<SetupChecklist> = {}): SetupChecklist => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.row = { title: "Set up Northfield", list };
+  h.row = { title: WORDS.title, list };
   h.setup = setup();
   h.pathname = "/chat";
 });
@@ -74,7 +74,7 @@ describe("the setup row over the channels", () => {
   it("says how far along it is, and opens the page", async () => {
     render(<SetupRow />);
     await userEvent.click(
-      screen.getByRole("button", { name: /Set up Northfield.*1 of 4 done/ }),
+      screen.getByRole("button", { name: /First steps.*1 of 4 done/ }),
     );
     expect(h.push).toHaveBeenCalledWith("/setup");
     expect(h.asked).toHaveBeenLastCalledWith({ pageOpen: false });

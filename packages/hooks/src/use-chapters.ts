@@ -5,6 +5,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from "@tanstack/react-query";
 import {
   useActiveChapterId,
@@ -15,6 +16,7 @@ import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { putSignedUpload } from "./put-signed-upload";
 import { broughtBy, forgetBroughtBy } from "./brought-by";
 import { isAlreadyOnFrapp } from "./founding";
+import { CHAPTER_DIRECTORY_KEY } from "./use-chapter-directory";
 import {
   readSignedUpload,
   type CouncilType,
@@ -107,6 +109,21 @@ export function accessibleChaptersQuery(client: FrappClient) {
   });
 }
 
+/**
+ * After joining or founding a chapter: every read about chapters is out of
+ * date. The list of theirs stays while it is read again, or the screens before
+ * the app would cover the step they are on. It may say that they have none,
+ * which the app's gate doesn't take from a list being read
+ * (`membershipsRead`), so it is read again here even with nothing showing it.
+ */
+export function rereadMyChapters(
+  queryClient: QueryClient,
+  client: FrappClient,
+) {
+  void queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
+  void queryClient.prefetchQuery(accessibleChaptersQuery(client));
+}
+
 export function useListChapters(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   return useQuery({
@@ -195,14 +212,14 @@ export function useOnboardChapter() {
       forgetBroughtBy();
       // The wizard's checkbox is also the officer's own acceptance (#2302).
       markLegalAcceptanceRecorded(queryClient);
-      queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
+      rereadMyChapters(queryClient, client);
     },
     onError: (error) => {
       // Someone founded this row meanwhile (409, #6562): the cached search
       // still says it isn't on Frapp, so a retyped search would lead back
       // into founding it. Read the directory again.
       if (isAlreadyOnFrapp(error)) {
-        queryClient.invalidateQueries({ queryKey: ["chapter-directory"] });
+        queryClient.invalidateQueries({ queryKey: CHAPTER_DIRECTORY_KEY });
       }
     },
   });

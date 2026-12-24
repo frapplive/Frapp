@@ -115,8 +115,8 @@ function verify() {
   );
   sendCode();
   // A paste fills every box, and a full code checks itself.
-  fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
-    clipboardData: { getData: () => "123 456" },
+  fireEvent.change(screen.getByLabelText("Code"), {
+    target: { value: "123 456" },
   });
 }
 
@@ -175,10 +175,10 @@ describe("the public interest form in the new look", () => {
       data: FORM,
       refetch: state.refetch,
     };
-    fireEvent.change(screen.getByLabelText("Code, digit 1 of 6"), {
+    fireEvent.change(screen.getByLabelText("Code"), {
       target: { value: "1" },
     });
-    expect(screen.getByLabelText("Code, digit 1 of 6")).toBeTruthy();
+    expect(screen.getByLabelText("Code")).toBeTruthy();
   });
 
   it("offers Try again when the form fails to load, and keeps the 404 notice for a missing form", () => {
@@ -249,23 +249,6 @@ describe("the public interest form in the new look", () => {
     expect(state.down).toHaveBeenCalledOnce();
   });
 
-  it("fixes one digit without losing the rest", () => {
-    sendCode();
-    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
-      clipboardData: { getData: () => "12345" },
-    });
-    // The fourth box held 4: typing 9 over it, with a caret after the 4.
-    fireEvent.change(screen.getByLabelText("Code, digit 4 of 6"), {
-      target: { value: "49" },
-    });
-    const boxes = [1, 2, 3, 4, 5].map(
-      (at) =>
-        (screen.getByLabelText(`Code, digit ${at} of 6`) as HTMLInputElement)
-          .value,
-    );
-    expect(boxes.join("")).toBe("12395");
-  });
-
   it("checks the code once all six boxes are filled", () => {
     verify();
     expect(state.verifyMutate).toHaveBeenCalledWith(
@@ -275,16 +258,11 @@ describe("the public interest form in the new look", () => {
     expect(screen.getByLabelText("First name")).toBeTruthy();
   });
 
-  it("moves on as each digit is typed, and back on Backspace", () => {
+  it("checks nothing until the last digit is in", () => {
     sendCode();
-    const first = screen.getByLabelText("Code, digit 1 of 6");
-    fireEvent.change(first, { target: { value: "4" } });
-    const second = screen.getByLabelText("Code, digit 2 of 6");
-    expect(document.activeElement).toBe(second);
-    expect((first as HTMLInputElement).value).toBe("4");
-    fireEvent.keyDown(second, { key: "Backspace" });
-    expect(document.activeElement).toBe(first);
-    expect((first as HTMLInputElement).value).toBe("");
+    const code = screen.getByLabelText("Code") as HTMLInputElement;
+    fireEvent.change(code, { target: { value: "12345" } });
+    expect(code.value).toBe("12345");
     expect(state.verifyMutate).not.toHaveBeenCalled();
   });
 
@@ -298,11 +276,14 @@ describe("the public interest form in the new look", () => {
     );
     sendCode();
     const paste = () =>
-      fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
-        clipboardData: { getData: () => "123456" },
+      fireEvent.change(screen.getByLabelText("Code"), {
+        target: { value: "123456" },
       });
+    const typed = () =>
+      (screen.getByLabelText("Code") as HTMLInputElement).value;
     paste();
     expect(screen.getByText("That code didn't match.")).toBeTruthy();
+    expect(typed()).toBe("");
     expect(state.toast).not.toHaveBeenCalled();
 
     state.verifyMutate.mockImplementation((_body, options) =>
@@ -310,6 +291,7 @@ describe("the public interest form in the new look", () => {
     );
     paste();
     expect(screen.queryByText("That code didn't match.")).toBeNull();
+    expect(typed()).toBe("123456");
     const said = state.toast.mock.calls[0]![0];
     expect(said).toMatchObject({
       tone: "error",
@@ -434,8 +416,8 @@ describe("the public interest form in the new look", () => {
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
-      clipboardData: { getData: () => "654321" },
+    fireEvent.change(screen.getByLabelText("Code"), {
+      target: { value: "654321" },
     });
 
     expect(
@@ -514,8 +496,8 @@ describe("the public interest form in the new look", () => {
       target: { value: "alex@rpi.edu" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
-    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
-      clipboardData: { getData: () => "654321" },
+    fireEvent.change(screen.getByLabelText("Code"), {
+      target: { value: "654321" },
     });
 
     expect(
@@ -579,8 +561,8 @@ describe("a council's sign-up form", () => {
       }),
     );
     sendCode();
-    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
-      clipboardData: { getData: () => "123456" },
+    fireEvent.change(screen.getByLabelText("Code"), {
+      target: { value: "123456" },
     });
     fireEvent.change(screen.getByLabelText("First name"), {
       target: { value: "Pat" },

@@ -29,7 +29,7 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
 };
 
 /**
- * Set up your chapter (#6563, as drawn 12-21), opened from its row over the
+ * First steps (#6563, as drawn 12-21), opened from its row over the
  * channels: how far along the chapter is, and a line for each thing this
  * officer can do. Nothing is set up here: a line opens the page that does
  * it, and ticks from the chapter's own data. The phone's is

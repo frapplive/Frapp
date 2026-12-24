@@ -14,6 +14,7 @@ import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { pressAttributes, wordsOf } from "./press-name";
 import { usePaneHeaderFold } from "./narrow";
+import { useOnHouse } from "./on-house";
 import { useGreyedReason } from "./use-greyed-reason";
 
 /**
@@ -47,7 +48,7 @@ import { useGreyedReason } from "./use-greyed-reason";
  * tight header truncates its words rather than run past the pane's edge.
  */
 const BUTTON_BASE_CLASS =
-  "fr:inline-flex fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
+  "fr:inline-flex fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
 
 /**
  * A variant at rest and under the pointer. `cn` doesn't merge, so a button
@@ -92,10 +93,23 @@ const BUTTON_HELD_CLASSES = {
 } as const;
 
 const BUTTON_SIZE_CLASSES = {
-  base: "fr:h-control fr:px-4",
-  small: "fr:h-control-small fr:px-3.5",
+  base: "fr:h-control fr:px-4 fr:text-label",
+  small: "fr:h-control-small fr:px-3.5 fr:text-label",
 } as const satisfies Record<ButtonSize, string>;
-const BUTTON_SNUG_CLASS = "fr:h-control-small fr:px-2.5";
+const BUTTON_SNUG_CLASS = "fr:h-control-small fr:px-2.5 fr:text-label";
+
+/** Over the house (`on-house.ts`): as tall as the field above it. */
+const BUTTON_ON_HOUSE_SIZE_CLASS =
+  "fr:h-control-large fr:px-5 fr:text-body fr:[&>svg]:size-icon";
+const BUTTON_QUIET_ON_HOUSE_CLASS =
+  "fr:border-control-edge fr:bg-on-house-button";
+const BUTTON_QUIET_ON_HOUSE_CLASSES = {
+  open: cn(
+    BUTTON_QUIET_ON_HOUSE_CLASS,
+    "fr:cursor-pointer fr:text-text fr:enabled:hover:bg-fill-control-hover fr:enabled:active:bg-fill-control-pressed",
+  ),
+  held: cn(BUTTON_QUIET_ON_HOUSE_CLASS, "fr:cursor-default fr:text-text-faint"),
+} as const;
 
 type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
 /** A button is `base` (36), or `small` (32). */
@@ -141,8 +155,8 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
 
 /** In a tight header: the glyph alone, a square as tall as the button. */
 const BUTTON_GLYPH_SIZE_CLASSES = {
-  base: "fr:size-control fr:px-0 fr:[&>svg]:size-icon",
-  small: "fr:size-control-small fr:px-0 fr:[&>svg]:size-icon",
+  base: "fr:size-control fr:px-0 fr:text-label fr:[&>svg]:size-icon",
+  small: "fr:size-control-small fr:px-0 fr:text-label fr:[&>svg]:size-icon",
 } as const satisfies Record<ButtonSize, string>;
 
 export function Button({
@@ -164,6 +178,7 @@ export function Button({
   ...props
 }: ButtonProps) {
   const Element = asChild ? Slot : "button";
+  const onHouse = useOnHouse();
   const held = Boolean(unmet) || pending;
   const tight = usePaneHeaderFold() === "tight" && !asChild;
   const folded = tight && glyph !== undefined;
@@ -209,16 +224,22 @@ export function Button({
           aria-busy={pending ? true : undefined}
           className={cn(
             BUTTON_BASE_CLASS,
-            held
-              ? BUTTON_HELD_CLASSES[variant]
-              : BUTTON_VARIANT_CLASSES[variant],
+            onHouse && variant === "quiet"
+              ? held
+                ? BUTTON_QUIET_ON_HOUSE_CLASSES.held
+                : BUTTON_QUIET_ON_HOUSE_CLASSES.open
+              : held
+                ? BUTTON_HELD_CLASSES[variant]
+                : BUTTON_VARIANT_CLASSES[variant],
             // Folded tight, the glyph is the small square, as a tight
             // header's icon buttons are (#7817); a finger still gets 44.
             folded
               ? BUTTON_GLYPH_SIZE_CLASSES.small
               : snug
                 ? BUTTON_SNUG_CLASS
-                : BUTTON_SIZE_CLASSES[size],
+                : onHouse && size === "base"
+                  ? BUTTON_ON_HOUSE_SIZE_CLASS
+                  : BUTTON_SIZE_CLASSES[size],
             // `cn` doesn't merge, so the shrink is one or the other.
             tight && !folded ? "fr:min-w-0 fr:shrink" : "fr:shrink-0",
             FOCUS_CLASS,

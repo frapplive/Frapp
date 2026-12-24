@@ -22,7 +22,7 @@ import {
   COUNCIL_CHECK_IN_PARAM,
 } from "@repo/validation";
 import { signInPath } from "@/lib/auth/redirect";
-import { useJoinSession } from "../../onboarding/join/join-session";
+import { useStartSession } from "../../start/use-start-session";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { useFailureToast } from "../../ui/failure-toast";
@@ -48,7 +48,7 @@ export function CheckInPage({
   eventId: string;
   token: string;
 }) {
-  const session = useJoinSession();
+  const session = useStartSession();
   const [kept] = useState(() => keptScan(eventId));
   const scan = useCouncilScan({
     eventId,

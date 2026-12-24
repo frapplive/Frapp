@@ -26,39 +26,45 @@ function visit(path: string): void {
 }
 
 /**
- * The root's walk onto join and the Terms prompt spares the founder's path
- * (`/found`, Cutover 4.4, #6562): founding flips the membership count mid-flow, and Open <chapter> is the
- * Terms acceptance.
+ * The root's walk onto what an account owes, for whoever is in the app. Which
+ * screens before the app may stand is `auth-layout.spec.tsx`'s.
  */
-describe("useOnboardingRedirect and founding", () => {
+describe("useOnboardingRedirect", () => {
   const router = vi.mocked(useRouter)();
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it.each([
-    ["join", "/found"],
-    ["terms", "/found"],
-    ["join", "/chapters"],
-    // The new Terms prompt (#6564): `/terms` hands to it, so no loop.
+    ["join", "/join"],
     ["terms", "/terms"],
-    // Whoever scans a council's code checks in first (#8909).
-    ["join", "/council-check-in"],
-    ["terms", "/council-check-in"],
-    ["welcome", "/council-check-in"],
-  ])("leaves %s alone on %s", (destination, path) => {
+    ["welcome", "/welcome"],
+  ])("walks %s off the app to %s", (destination, to) => {
     gate.destination = destination;
-    visit(path);
+    visit("/channel");
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(to);
+  });
+
+  it.each(["hold", "sign-in", "tabs"])("leaves %s where it is", (answer) => {
+    gate.destination = answer;
+    visit("/channel");
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  // Two walks at once took whoever signed in from a council's scan off it.
   it.each([
-    ["join", "/channel", "/join"],
-    ["terms", "/chapters", "/terms"],
-    ["terms", "/channel", "/terms"],
-  ])("still walks %s off %s to %s", (destination, path, to) => {
-    gate.destination = destination;
-    visit(path);
-    expect(router.replace).toHaveBeenCalledWith(to);
+    "/sign-in",
+    "/council-check-in",
+    "/found",
+    "/chapters",
+    "/terms",
+    "/join",
+    "/welcome",
+  ])("leaves %s to the screens before the app", (path) => {
+    for (const answer of ["join", "terms", "welcome"]) {
+      gate.destination = answer;
+      visit(path);
+    }
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });
