@@ -10,7 +10,7 @@ import {
   MEETING_RECORDER_COPY,
 } from "@repo/validation";
 import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
-import type { RecorderBarView } from "@/lib/minutes/recorder/bar-view";
+import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { color, opacity, size, space, text } from "../theme";
 import { FloatingBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
@@ -26,8 +26,8 @@ import { Level, LiveDot, StillLevel } from "./recorder-parts";
  * capsule the page's other actions sit in (`FloatingBar`), so it is where
  * Start minutes was a moment before.
  *
- * What it holds is `recorderBarView`'s kind (`lib/minutes/recorder/
- * bar-view.ts`): the clock, the room's level, a note and Pause while it
+ * What it holds is `recorderBarView`'s kind
+ * (`@repo/hooks/recorder-bar-view`): the clock, the room's level, a note and Pause while it
  * records; Resume and End meeting once paused; the same shape greyed from
  * the press until the microphone opens. When nothing is being recorded and
  * the officer didn't ask for that (another app holds the microphone, it

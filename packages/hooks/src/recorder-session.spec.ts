@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RecorderDevice, RecorderStore } from "./controller";
-import { bindMeetingRecorder, isMeetingRecorderBusy } from "./session";
+import type { RecorderDevice, RecorderStore } from "./recorder-controller";
+import { bindMeetingRecorder, isMeetingRecorderBusy } from "./recorder-session";
 
 /**
  * One recorder per signed-in member and chapter. A change of either ends
@@ -59,11 +59,27 @@ describe("isMeetingRecorderBusy", () => {
     const recorder = bindMeetingRecorder(paul, device, store)!;
     const getState = vi.spyOn(recorder, "getState");
     const subject = { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 };
-    for (const phase of ["starting", "recording", "saving", "uploading"] as const) {
+    for (const phase of [
+      "starting",
+      "recording",
+      "saving",
+      "uploading",
+    ] as const) {
       getState.mockReturnValue({ phase, subject } as never);
       expect(isMeetingRecorderBusy(), phase).toBe(true);
     }
-    getState.mockReturnValue({ phase: "kept", subject } as never);
+    const kept = (reason: string, over = {}) =>
+      getState.mockReturnValue({
+        phase: "kept",
+        reason,
+        subject: { ...subject, ...over },
+      } as never);
+    // Stopped, and about to be sent by itself.
+    kept("stopped");
+    expect(isMeetingRecorderBusy()).toBe(true);
+    kept("stopped", { keepOnPhone: true });
+    expect(isMeetingRecorderBusy()).toBe(false);
+    kept("upload_failed");
     expect(isMeetingRecorderBusy()).toBe(false);
   });
 });

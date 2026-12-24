@@ -20,11 +20,11 @@ import { useMemberDisplayNames } from "./use-members";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
- * Taking a meeting down while it is on, on the phone (cutover 3B8, #7282;
- * R7Phones 5 and 6): the Minutes bar at the foot of a meeting's page, with
- * Write and Record, and the recorder's own words and its timed notes. The
- * recorder's rules are `lib/minutes/recorder` (the phone's own); what is
- * here is what any screen of it says. `RECORDING_SCREEN_WORDS` keeps its
+ * Taking a meeting down while it is on (cutover 3B8, #7282; R7Phones 5 and
+ * 6; the web's since #8011): the one Start minutes button and its ways, the
+ * recorder's own words and its timed notes. The recorder's rules are
+ * `recorder-page.ts` and what it reads; what is here is what any screen of
+ * it says. `RECORDING_SCREEN_WORDS` keeps its
  * name from the full Recording screen these words were first drawn on,
  * which the page's own bar replaced (#8045).
  */
@@ -166,7 +166,8 @@ export function useMinutesBar(page: Ready | null): {
   }
   return {
     line,
-    draftId: draft && viewerId && draft.created_by === viewerId ? draft.id : null,
+    draftId:
+      draft && viewerId && draft.created_by === viewerId ? draft.id : null,
     reading: meetings.isLoading,
   };
 }
@@ -313,9 +314,9 @@ function setDesk(deskId: string, change: Partial<NoteDesk>) {
 
 /**
  * Where a device keeps its note desks across a relaunch (#8045: an unsent
- * note was lost when the app closed): AsyncStorage on the phone, handed in
- * once by the app (`keepNoteDesksIn`). Web takes no notes this way, so it
- * keeps none.
+ * note was lost when the app closed): AsyncStorage on the phone,
+ * `localStorage` in a browser, handed in once by the app
+ * (`keepNoteDesksIn`).
  */
 export type NoteDeskStorage = {
   getItem: (key: string) => string | null | Promise<string | null>;
@@ -587,7 +588,9 @@ export function useRecordingScreen(meetingId: string) {
           ended === "landed"
             ? deskOf(at).waiting.filter((note) => !keys.includes(note.key))
             : deskOf(at).waiting.map((note) =>
-                keys.includes(note.key) ? { ...note, failed: ended, why } : note,
+                keys.includes(note.key)
+                  ? { ...note, failed: ended, why }
+                  : note,
               ),
       });
     try {
@@ -664,7 +667,11 @@ export function useRecordingScreen(meetingId: string) {
           }
           // Refused: these stay marked and are left out from here on, and
           // whatever was added meanwhile still goes.
-          settle(keys, "refused", errorCopy(error, RECORDING_SCREEN_WORDS.noteNotSaved));
+          settle(
+            keys,
+            "refused",
+            errorCopy(error, RECORDING_SCREEN_WORDS.noteNotSaved),
+          );
         }
       }
     } finally {
@@ -687,22 +694,23 @@ export function useRecordingScreen(meetingId: string) {
 
   const held = newestNotes(read, readAt, desk.saved);
   const rows: NoteRow[] = [
-    ...noteRowsOf(held).map(
-      (row): NoteRow => ({ ...row, state: "saved", why: null, key: null }),
-    ),
+    ...noteRowsOf(held).map((row): NoteRow => ({
+      ...row,
+      state: "saved",
+      why: null,
+      key: null,
+    })),
     ...desk.waiting
       // A note whose save landed (the notes are what it sent) is on the list
       // once, as saved, in the moment before its own row is settled.
       .filter((note) => !sameNotes(note.sent, held))
       .flatMap((note) =>
-        noteRowsOf(note.line).map(
-          (row): NoteRow => ({
-            ...row,
-            state: note.failed ?? "waiting",
-            why: note.why,
-            key: note.key,
-          }),
-        ),
+        noteRowsOf(note.line).map((row): NoteRow => ({
+          ...row,
+          state: note.failed ?? "waiting",
+          why: note.why,
+          key: note.key,
+        })),
       ),
   ];
 
@@ -764,4 +772,89 @@ export function useRecordingScreen(meetingId: string) {
         waiting: deskOf(deskId).waiting.filter((note) => note.key !== key),
       }),
   };
+}
+
+export type RecordingScreen = ReturnType<typeof useRecordingScreen>;
+
+/** The notes the server doesn't hold and won't without a word from someone. */
+export const troubledNotes = (notes: readonly NoteRow[]): NoteRow[] =>
+  notes.filter((note) => note.state === "failed" || note.state === "refused");
+
+/** Says each note that didn't save once, to a screen reader. */
+export function useNotesNotSaved(
+  notes: readonly NoteRow[],
+  say: (line: string) => void,
+): void {
+  const said = useRef(new Set<number>());
+  useEffect(() => {
+    for (const note of troubledNotes(notes)) {
+      if (note.key === null || said.current.has(note.key)) continue;
+      said.current.add(note.key);
+      say(RECORDING_SCREEN_WORDS.noteNotSavedSaid(note.text));
+    }
+  }, [notes, say]);
+}
+
+/** One row of a recording's notes, as both apps list it. */
+export interface NoteListRow {
+  key: string;
+  label: string;
+  title: string;
+  time: string | null;
+  /** Not on the server yet: drawn quieter. */
+  quiet: boolean;
+  /** Why it isn't saved, under it. */
+  meta: string | undefined;
+  /** Its way to try again, for a save that didn't land. */
+  retry: (() => void) | null;
+  /**
+   * A refused one's menu. Trying it again would only be refused again: its
+   * words can be taken elsewhere, and the row cleared.
+   */
+  menu:
+    | {
+        label: string;
+        icon: "copy" | "delete";
+        danger?: boolean;
+        onSelect: () => void;
+      }[]
+    | undefined;
+}
+
+/** A recording's notes as rows; `copy` is the app's own `copyText`. */
+export function noteListRows(
+  screen: Pick<RecordingScreen, "notes" | "retry" | "remove">,
+  copy: (text: string, said: string, track: string) => unknown,
+): NoteListRow[] {
+  return screen.notes.map(({ key, time, text, state, why }, index) => ({
+    key: key === null ? `saved-${index}` : `mine-${key}`,
+    label: time ? `${time} ${text}` : text,
+    title: text,
+    time,
+    quiet: state !== "saved",
+    meta:
+      state === "refused"
+        ? (why ?? RECORDING_SCREEN_WORDS.noteNotSaved)
+        : state === "failed"
+          ? RECORDING_SCREEN_WORDS.noteNotSaved
+          : undefined,
+    retry: state === "failed" ? screen.retry : null,
+    menu:
+      state === "refused" && key !== null
+        ? [
+            {
+              label: RECORDING_SCREEN_WORDS.copyNote,
+              icon: "copy",
+              onSelect: () =>
+                void copy(text, RECORDING_SCREEN_WORDS.noteCopied, "Copy note"),
+            },
+            {
+              label: RECORDING_SCREEN_WORDS.removeNote,
+              icon: "delete",
+              danger: true,
+              onSelect: () => screen.remove(key),
+            },
+          ]
+        : undefined,
+  }));
 }

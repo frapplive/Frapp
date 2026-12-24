@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   useEventMinutes,
   useEventMinutesComing,
@@ -24,7 +24,9 @@ import {
   MINUTES_BAR_WORDS,
   RECORDING_SCREEN_WORDS,
 } from "@repo/hooks/meeting-capture";
+import type { EventPageTab } from "@repo/hooks/event-page-tabs";
 import { useEventRecordingNow } from "@repo/hooks/use-meetings";
+import { size } from "@repo/theme/tokens";
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
@@ -45,6 +47,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
@@ -52,7 +55,8 @@ import { InPlaceLine, InPlaceText } from "../ui/in-place";
 import type { MenuEntry } from "../ui/menu";
 import { RecordBars } from "../ui/record-bars";
 import { PaneHeader } from "../ui/pane-header";
-import { Pane, PaneBody, usePaneWidth } from "../ui/pane";
+import { useElementWidth } from "../ui/element-width";
+import { Pane, PaneBody, paneEdgeClass, usePaneWidth } from "../ui/pane";
 import {
   EmptyLine,
   ErrorCard,
@@ -65,11 +69,12 @@ import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import {
   MinutesStaleBanner,
   useMinutesFailureToast,
-  useMinutesLeaveWarning,
 } from "../minutes/minutes-editor";
 import { ActionItemTaskPane } from "../tasks/task-form";
 import { toast } from "../ui/toast";
+import { useLeaveWarning } from "../ui/unsaved-guard";
 import { EventMinutes } from "./event-minutes";
+import { type EventRecorder, useEventRecorder } from "./event-recorder";
 import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
 import { MinutesBars } from "./minutes-bars";
@@ -102,9 +107,9 @@ const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
-/** Take attendance: People, where it is marked, scrolled into view. */
-function openPeople() {
-  replaceAddress({ [TAB_PARAM]: "people" });
+/** One of the page's tabs, scrolled into view. */
+function openTab(tab: EventPageTab) {
+  replaceAddress({ [TAB_PARAM]: tab });
   requestAnimationFrame(() =>
     scrollWithin(document.getElementById(EVENT_TABS_ID), {
       block: "start",
@@ -112,6 +117,11 @@ function openPeople() {
     }),
   );
 }
+
+/** Take attendance: People, where it is marked. */
+const openPeople = () => openTab("people");
+/** A note saved from another tab leads to the recording's notes. */
+const openNotes = () => openTab("notes");
 
 /**
  * An event's page in the new look (cutover 3A6, #7005; R3Event,
@@ -124,7 +134,8 @@ function openPeople() {
  * Take attendance (3A7, #7006) is the head's one white button while it is
  * on, for whoever takes it: it opens People, where they mark it in place
  * (`take-attendance.tsx`; Paul, 2026-12-14). Once the event is over the
- * page has no main button; People still marks it (#7976). Posted
+ * page has no main button; People still marks it (#7976). Recorded in this
+ * window, the recorder is in the top bar (`event-recorder.tsx`, #8011). Posted
  * minutes add their tabs under the head (`event-minutes.tsx`, #7280), whose
  * People tab then holds who came in place of the past card and the page's
  * own People (3B3, #7286), then the agenda
@@ -209,7 +220,47 @@ export function EventPage({
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
   // asks first, as the editor does.
-  useMinutesLeaveWarning(!!draft?.editor.dirty);
+  useLeaveWarning(!!draft?.editor.dirty);
+
+  // Recording lives on the page (Paul, 2026-12-15): the recorder is in its
+  // top bar, its notes are the Notes tab (#8011).
+  const shownTab = useRef<EventPageTab | null>(null);
+  const recorder = useEventRecorder({
+    eventId,
+    eventName: page.status === "ready" ? page.event.name : "",
+    draftId: draft ? draft.meeting.id : null,
+    draftingShown: minutes.status !== "draft" && minutes.status !== "posted",
+    notesShown: () => shownTab.current === "notes",
+    onViewNotes: openNotes,
+  });
+  // Whether anyone is recording it, read while it is on, so everyone here
+  // sees that it is (#8045). When it isn't this window, Record is not
+  // offered here, and writing by hand still is.
+  const live = page.status === "ready" && page.phase === "live";
+  const recordingNow = useEventRecordingNow(eventId, { enabled: live });
+  const record =
+    recordingNow && !recorder.recording && !recorder.holding
+      ? undefined
+      : recorder.record;
+  // While it is on, Start minutes sits beside Take attendance and the start
+  // card waits for the meeting to end (Paul, 2026-12-15: one way to start).
+  const start = useMinutesStartButton(page.status === "ready" ? page : null, {
+    onRecord: record,
+  });
+  // While it is on, once this reader's minutes are under way (this meeting's
+  // recording on its way to them, or their own draft with words in it) there
+  // is nothing left to start (Paul, 2026-12-16, #7990), as on the phone.
+  const minutesUnderWay =
+    live && (recorder.underWay || (!!start.draftId && !!draft));
+  // The header's Edit and Post step aside for the recorder, and for a
+  // recording on its way while the meeting is on, as the phone's bar does.
+  // Once it is over a draft can always be opened and posted.
+  const draftHeld = recorder.holding || (live && recorder.underWay);
+  // The recorder's row under the top bar, where the bar has no room for it.
+  const { ref: paneRef, width: paneWidth } =
+    useElementWidth<HTMLElement>("border");
+  const recorderRow =
+    docked || (paneWidth !== null && paneWidth < size.paneNarrow);
 
   // `?excuse=1` (a notification's or a chat card's Can't make it) opens the
   // ask once it can be asked, then leaves the address.
@@ -272,7 +323,7 @@ export function EventPage({
   const minutesParts = minutesMeeting
     ? minutesMenu.entriesFor(minutesMeeting, {
         posting: draft?.editor.posting,
-        without: draft ? ["edit"] : [],
+        without: draft && !draftHeld ? ["edit"] : [],
       })
     : { rows: [], last: [] };
   const minutesRows: MenuEntry[] = askRow
@@ -310,8 +361,10 @@ export function EventPage({
       <S.expandPane />
     </IconButton>
   ) : null;
+  const capsule = recorderRow ? null : recorder.capsule?.(false);
   return (
     <Pane
+      ref={paneRef}
       width={docked ? "side" : "fill"}
       aria-label={
         side
@@ -336,7 +389,7 @@ export function EventPage({
         }
         back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
-          page.status === "ready" && draft ? (
+          page.status === "ready" && draft && !draftHeld ? (
             <div className="fr:flex fr:items-center fr:gap-2">
               {expand}
               {loneButton}
@@ -369,14 +422,15 @@ export function EventPage({
                   : MINUTES_DRAFT_COPY.post}
               </Button>
             </div>
-          ) : heldEdit ? (
+          ) : heldEdit && !recorder.capsule ? (
             <div className="fr:flex fr:items-center fr:gap-2">
               {expand}
               {loneButton}
               <Button unmet={heldEdit}>{EVENT_PAGE_WORDS.edit}</Button>
             </div>
-          ) : expand || loneButton ? (
+          ) : capsule || expand || loneButton ? (
             <>
+              {capsule}
               {expand}
               {loneButton}
             </>
@@ -391,6 +445,19 @@ export function EventPage({
               : undefined
         }
       />
+      {recorderRow && recorder.capsule ? (
+        // The body's own scrollbar gutter, so the two line up at both edges.
+        // The gutter clips, so the top keeps room for a focused button's ring.
+        <div
+          data-scroll-gutter
+          className={cn(
+            "fr:-mt-1 fr:shrink-0 fr:overflow-hidden fr:pt-1 fr:pb-3",
+            paneEdgeClass(docked ? "side" : "fill"),
+          )}
+        >
+          {recorder.capsule(true)}
+        </div>
+      ) : null}
       <PaneBody>
         {side ? null : <ReadOnlyRow />}
         <EventPageBody
@@ -403,8 +470,21 @@ export function EventPage({
           onAttend={openPeople}
           onChangeSuggestion={setChanging}
           onMakeTask={setMaking}
+          recorder={{
+            status: recorder.status,
+            notes: recorder.notes,
+            // Recorded here, the top bar says it, and when it ends.
+            recording: recordingNow && !recorder.here,
+            record,
+            coming: recorder.coming,
+            onShownTab: (tab) => {
+              shownTab.current = tab;
+            },
+          }}
+          start={{ ...start, offered: start.shown && !minutesUnderWay }}
         />
       </PaneBody>
+      {recorder.dialogs}
       {menu.dialogs}
       {minutesMenu.dialogs}
       <SeriesQuestion
@@ -427,6 +507,22 @@ export function EventPage({
   );
 }
 
+/** What the recorder puts in the body (`event-recorder.tsx`). */
+type RecorderParts = Pick<
+  EventRecorder,
+  "status" | "notes" | "coming" | "record"
+> & {
+  /** Said at the head's right: someone is recording it, from anywhere. */
+  recording: boolean;
+  /** Told which tab is on screen. */
+  onShownTab: (tab: EventPageTab) => void;
+};
+
+/** Start minutes (`minutes-start.tsx`), and whether there is any to start. */
+type StartMinutes = ReturnType<typeof useMinutesStartButton> & {
+  offered: boolean;
+};
+
 function EventPageBody({
   page,
   minutes,
@@ -437,6 +533,8 @@ function EventPageBody({
   onAttend,
   onChangeSuggestion,
   onMakeTask,
+  recorder,
+  start,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
@@ -449,20 +547,38 @@ function EventPageBody({
   onAttend: () => void;
   onChangeSuggestion: (opening: SuggestionOpening) => void;
   onMakeTask: (row: MinutesTaskRow) => void;
+  recorder: RecorderParts;
+  start: StartMinutes;
 }) {
   switch (page.status) {
+    // A recording this browser holds for the meeting is here, so its line and
+    // its ways on (Try again, Delete) show whatever the page's own read does:
+    // the sidebar's row leads here, and steps aside here.
     case "loading":
-      return <RecordBars label={EVENT_PAGE_WORDS.loading} />;
+      return (
+        <>
+          {recorder.status}
+          <RecordBars label={EVENT_PAGE_WORDS.loading} />
+        </>
+      );
     case "gone":
-      return <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>;
+      return (
+        <>
+          {recorder.status}
+          <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
+        </>
+      );
     case "error":
       return (
-        <ErrorCard
-          title={EVENT_PAGE_WORDS.cantLoad}
-          error={page.error}
-          retrying={page.retrying}
-          onRetry={page.retry}
-        />
+        <>
+          {recorder.status}
+          <ErrorCard
+            title={EVENT_PAGE_WORDS.cantLoad}
+            error={page.error}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
+        </>
       );
     default:
       return (
@@ -479,6 +595,8 @@ function EventPageBody({
           onAttend={onAttend}
           onChangeSuggestion={onChangeSuggestion}
           onMakeTask={onMakeTask}
+          recorder={recorder}
+          start={start}
         />
       );
   }
@@ -494,6 +612,8 @@ function ReadyBody({
   onAttend,
   onChangeSuggestion,
   onMakeTask,
+  recorder,
+  start,
 }: {
   page: Ready;
   minutes: EventMinutesData;
@@ -505,6 +625,8 @@ function ReadyBody({
   onAttend: () => void;
   onChangeSuggestion: (opening: SuggestionOpening) => void;
   onMakeTask: (row: MinutesTaskRow) => void;
+  recorder: RecorderParts;
+  start: StartMinutes;
 }) {
   const agenda = useEventAgendaHere(page);
   const minutesComing = useEventMinutesComing(
@@ -519,14 +641,6 @@ function ReadyBody({
     (minutes.status === "posted" || minutes.status === "draft") &&
     minutesPeople !== null;
   const editInTab = peopleInTab && minutesPeople?.status === "ready";
-  // While it is on, Start minutes sits beside Take attendance and the start
-  // card waits for the meeting to end (Paul, 2026-12-15: one way to start).
-  const start = useMinutesStartButton(page);
-  // Whoever's phone is recording it, read while it is on, so everyone here
-  // sees that it is (#8045).
-  const recording = useEventRecordingNow(page.event.id, {
-    enabled: page.phase === "live",
-  });
   // Everyone invited has a mark: Take attendance steps aside, and People
   // still marks one that needs changing (Paul, 2026-12-15).
   const attendAction =
@@ -536,9 +650,9 @@ function ReadyBody({
   const liveSide =
     !!page.live ||
     page.liveReading ||
-    recording ||
+    recorder.recording ||
     (page.phase === "live" && !!attendAction) ||
-    start.shown;
+    start.offered;
   // How many came sits at the head's right once it is over, except in the
   // side pane, where the head stacks and it goes under where (#8138).
   const tight = usePaneWidth() === "side";
@@ -567,17 +681,17 @@ function ReadyBody({
               live={page.live}
               // The words and the buttons land together, so neither pushes
               // the other.
-              reading={page.liveReading || start.reading}
+              reading={page.liveReading || (start.offered && start.reading)}
               holds={[
-                ...(start.shown ? [MINUTES_BAR_WORDS.start] : []),
+                ...(start.offered ? [MINUTES_BAR_WORDS.start] : []),
                 ...(page.canUpdateEvents
                   ? [EVENT_PAGE_WORDS.takeAttendance]
                   : []),
               ]}
-              recording={recording}
+              recording={recorder.recording}
               action={attendAction}
               onAttend={onAttend}
-              start={start.node}
+              start={start.offered ? start.node : null}
             />
           ) : page.startNow ? (
             <StartNow page={page} />
@@ -599,6 +713,8 @@ function ReadyBody({
         <EventMinutes
           // A study session keeps no minutes, so there is no card to start them.
           startElsewhere={start.shown || page.studySession}
+          recordingComing={recorder.coming}
+          onRecord={recorder.record}
           minutes={minutes}
           event={{
             id: page.event.id,
@@ -612,6 +728,7 @@ function ReadyBody({
         <EventExcuses eventId={page.event.id} excuses={page.excuses} />
       ) : null}
       <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
+      {recorder.status}
       {minutesComing ? (
         <MinutesBars />
       ) : (
@@ -622,6 +739,8 @@ function ReadyBody({
           minutesPeople={minutesPeople}
           onMakeTask={onMakeTask}
           people={<EventPeople page={page} />}
+          recordingNotes={recorder.notes}
+          onShown={recorder.onShownTab}
           marking={
             page.attendanceAction ? (
               <AttendanceMarking eventId={page.event.id} />
@@ -872,7 +991,7 @@ function LiveSide({
   reading: boolean;
   /** The buttons this viewer likely gets here, whose room is held too. */
   holds: string[];
-  /** A phone is recording it now: said beside who is here, to everyone. */
+  /** Someone is recording it now: said beside who is here, to everyone. */
   recording: boolean;
   /** Take attendance, until everyone invited has a mark. */
   action: string | null;

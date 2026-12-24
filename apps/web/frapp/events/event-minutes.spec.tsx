@@ -93,6 +93,16 @@ vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
 }));
 // Attachments are `event-attachments.spec.tsx`'s.
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
+// Recording from the page is `event-recorder.spec.tsx`'s and `event-page.spec.tsx`'s.
+vi.mock("./event-recorder", () => ({
+  useEventRecorder: () => ({
+    capsule: null,
+    holding: false,
+    underWay: false,
+    recording: false,
+    dialogs: null,
+  }),
+}));
 vi.mock("./minutes-start", () => ({
   useMinutesStartButton: () => ({ shown: false, node: null }),
 }));

@@ -6,7 +6,7 @@ import {
   type RecorderEvent,
   type RecorderState,
   type RecordingSubject,
-} from "./machine";
+} from "./recorder-machine";
 
 /**
  * The recorder's transitions (`spec/behavior/meetings.md` § Recording in the
@@ -222,7 +222,15 @@ describe("recorderReducer", () => {
     const live = recording(5);
     expect(
       run(
-        [{ type: "recovered", subject, seconds: 1, bytes: 1, reason: "stopped" }],
+        [
+          {
+            type: "recovered",
+            subject,
+            seconds: 1,
+            bytes: 1,
+            reason: "stopped",
+          },
+        ],
         live,
       ),
     ).toBe(live);
@@ -257,20 +265,26 @@ describe("End meeting (#8045)", () => {
       };
       const ending = run([{ type: "ending" }], from);
       expect(ending).toMatchObject({ phase: "recording", paused: "ending" });
-      expect(run([{ type: "end_undone", paused: before }], ending)).toEqual(from);
+      expect(run([{ type: "end_undone", paused: before }], ending)).toEqual(
+        from,
+      );
     }
   });
 
   it("isn't read as a call, a Resume or a second End", () => {
     const ending = run([{ type: "ending" }], recording(300));
-    expect(run([{ type: "tick", seconds: 300, isRecording: false }], ending)).toBe(ending);
+    expect(
+      run([{ type: "tick", seconds: 300, isRecording: false }], ending),
+    ).toBe(ending);
     expect(run([{ type: "resumed" }], ending)).toBe(ending);
     expect(run([{ type: "ending" }], ending)).toBe(ending);
   });
 
   it("stops like any recording once its Undo lapses", () => {
     const ending = run([{ type: "ending" }], recording(300));
-    expect(run([{ type: "stop_requested" }], ending)).toMatchObject({ phase: "saving" });
+    expect(run([{ type: "stop_requested" }], ending)).toMatchObject({
+      phase: "saving",
+    });
   });
 
   it("an Undo with nothing ending changes nothing", () => {

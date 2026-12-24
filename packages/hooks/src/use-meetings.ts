@@ -567,6 +567,11 @@ const DRAFTING_POLL_MS = 1500;
  * answers 404 `ai.not_available`, or the meetings module is off), and the
  * caller shows the hand-written flow alone. While a draft is being written
  * the query asks again every second and a half, and stops when it ends.
+ *
+ * A draft that has gone into the minutes since the last answer brings the
+ * minutes with it: they are read again before this answers, so a page goes
+ * from Drafting minutes to the draft, never through the empty minutes it
+ * read before.
  */
 export function useMeetingDraft(
   id: string | null | undefined,
@@ -574,6 +579,7 @@ export function useMeetingDraft(
 ) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: meetingDraftKey(chapterId, id ?? ""),
     queryFn: async ({ signal }): Promise<MeetingDraftState | null> => {
@@ -585,6 +591,20 @@ export function useMeetingDraft(
       // minutes they can't edit, a module that is off.
       if (response.status === 404 || response.status === 403) return null;
       if (error) throw error;
+      const before = queryClient.getQueryData<MeetingDraftState | null>(
+        meetingDraftKey(chapterId, id!),
+      );
+      if (
+        data.status === "applied" &&
+        before &&
+        (before.status !== "applied" ||
+          before.requested_at !== data.requested_at)
+      ) {
+        await queryClient.invalidateQueries({
+          queryKey: meetingKey(chapterId, id!),
+          exact: true,
+        });
+      }
       return data;
     },
     enabled: (options?.enabled ?? true) && !!chapterId && !!id,
@@ -888,6 +908,9 @@ const meetingRecordingKey = (
 
 /** How often the page asks while a recording is being transcribed. */
 const TRANSCRIBING_POLL_MS = 4000;
+/** How often, and how many times, a transcribed recording's draft is looked for. */
+const DRAFT_LOOK_MS = 1000;
+const DRAFT_LOOKS = 5;
 
 /**
  * Where one meeting's recording stands, for someone who may edit its
@@ -896,6 +919,10 @@ const TRANSCRIBING_POLL_MS = 4000;
  * the caller shows the notes box alone. While a recording is being
  * transcribed the query asks again every four seconds, and stops when it
  * ends, so the state survives a reload or a closed tab.
+ *
+ * The server asks for the draft itself once the transcript is in, so the
+ * draft is read again before this answers that it is: a page stays on
+ * Drafting minutes from one to the other.
  */
 export function useMeetingRecording(
   id: string | null | undefined,
@@ -903,6 +930,7 @@ export function useMeetingRecording(
 ) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: meetingRecordingKey(chapterId, id ?? ""),
     queryFn: async ({ signal }): Promise<MeetingRecordingState | null> => {
@@ -912,6 +940,26 @@ export function useMeetingRecording(
       );
       if (response.status === 404 || response.status === 403) return null;
       if (error) throw error;
+      const before = queryClient.getQueryData<MeetingRecordingState | null>(
+        meetingRecordingKey(chapterId, id!),
+      );
+      if (before?.status === "transcribing" && data.status === "ready") {
+        const queryKey = meetingDraftKey(chapterId, id!);
+        const asked = () =>
+          queryClient.getQueryData<MeetingDraftState | null>(queryKey)
+            ?.requested_at;
+        const last = asked();
+        // Given up on after a few: the server may have refused to draft (a No
+        // to Frapp Intelligence since the recording), and nothing will show.
+        for (
+          let looks = 0;
+          looks < DRAFT_LOOKS && asked() === last && !signal.aborted;
+          looks += 1
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, DRAFT_LOOK_MS));
+          await queryClient.invalidateQueries({ queryKey, exact: true });
+        }
+      }
       return data;
     },
     enabled: (options?.enabled ?? true) && !!chapterId && !!id,

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -181,6 +181,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     eventId: null,
     eventName: editor.meeting.event_name,
     draftId: here ? editor.meeting.id : null,
+    draftingShown: false,
     // Its notes are on this page, under the head: nothing leads to them.
     notesShown: () => true,
     onViewNotes: () => undefined,
