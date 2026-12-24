@@ -331,12 +331,15 @@ describe("channel open batching (#7465)", () => {
     ]);
   });
 
-  it("keeps an open through the read stamp, and drops it on any other write", async () => {
+  it("keeps an open through bookkeeping, and drops it on any other write", async () => {
     const fetchMock = stubFetch();
     const api = client();
     await page(api);
     await api.POST("/v1/channels/{id}/read", {
       params: { path: { id: "c-1" } },
+    });
+    await api.POST("/v1/rows", {
+      body: { account: "a", sent_at: "2026-12-24T00:00:00.000Z", rows: [] },
     });
     await api.GET("/v1/channels/{id}/messages/attachments", {
       params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
@@ -351,6 +354,7 @@ describe("channel open batching (#7465)", () => {
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/channels/c-1/open",
       "/v1/channels/c-1/read",
+      "/v1/rows",
       "/v1/channels/messages/m-1/actions",
       "/v1/channels/c-1/messages/attachments?message_ids=m-2",
     ]);

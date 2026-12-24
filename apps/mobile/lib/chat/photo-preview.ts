@@ -1,11 +1,8 @@
-import {
-  ImageManipulator,
-  SaveFormat,
-  type ImageRef,
-} from "expo-image-manipulator";
+import { SaveFormat, type ImageRef } from "expo-image-manipulator";
 import { decode as decodeJpeg } from "jpeg-js";
 import { rgbaToThumbHash } from "thumbhash";
 import { base64ToBytes, bytesToBase64 } from "@/lib/photo-capture-date";
+import { withImage } from "@/lib/render-image";
 
 /**
  * What a reader needs to draw a chat photo before the photo itself arrives
@@ -69,53 +66,23 @@ export async function describeChatPhoto(
 ): Promise<PhotoDescription> {
   if (!contentType.startsWith("image/")) return NOTHING;
 
-  let source: ImageRef;
   try {
     // Rendered once and reused: the decoded image is upright (EXIF applied),
     // so its size is the one a reader draws, which the picker's own numbers
     // are not always on Android.
-    source = await ImageManipulator.manipulate(uri).renderAsync();
+    return await withImage(uri, null, async (source) => {
+      const width = source.width > 0 ? Math.round(source.width) : null;
+      const height = source.height > 0 ? Math.round(source.height) : null;
+
+      const [thumbhash, previewUri] = await Promise.all([
+        thumbhashOf(source, width, height),
+        contentType === "image/jpeg" ? previewOf(source, width, height) : null,
+      ]);
+      return { width, height, thumbhash, previewUri };
+    });
   } catch {
     return NOTHING;
   }
-  try {
-    const width = source.width > 0 ? Math.round(source.width) : null;
-    const height = source.height > 0 ? Math.round(source.height) : null;
-
-    const [thumbhash, previewUri] = await Promise.all([
-      thumbhashOf(source, width, height),
-      contentType === "image/jpeg" ? previewOf(source, width, height) : null,
-    ]);
-    return { width, height, thumbhash, previewUri };
-  } finally {
-    // The decoded photo is a native bitmap of a full camera frame (tens of
-    // MB); a send of ten would hold them all until the collector got round
-    // to it. Released as soon as both copies are written.
-    release(source);
-  }
-}
-
-/**
- * Free a native image now rather than at the next garbage collection. Best
- * effort: an older native module without `release` simply waits for the GC.
- */
-function release(ref: { release?: () => void } | null | undefined): void {
-  try {
-    ref?.release?.();
-  } catch {
-    // Already released, or the module cannot; either way nothing to do.
-  }
-}
-
-/** Scale `width` x `height` so the longest edge is at most `edge`. */
-function fit(
-  width: number,
-  height: number,
-  edge: number,
-): { width: number } | { height: number } {
-  return width >= height
-    ? { width: Math.min(edge, width) }
-    : { height: Math.min(edge, height) };
 }
 
 async function previewOf(
@@ -128,20 +95,19 @@ async function previewOf(
   if (!width || !height || Math.max(width, height) <= PREVIEW_MAX_EDGE) {
     return null;
   }
-  let rendered: ImageRef | null = null;
   try {
-    rendered = await ImageManipulator.manipulate(source)
-      .resize(fit(width, height, PREVIEW_MAX_EDGE))
-      .renderAsync();
-    const saved = await rendered.saveAsync({
-      format: SaveFormat.JPEG,
-      compress: PREVIEW_JPEG_QUALITY,
-    });
+    const saved = await withImage(
+      source,
+      { width, height, edge: PREVIEW_MAX_EDGE },
+      (image) =>
+        image.saveAsync({
+          format: SaveFormat.JPEG,
+          compress: PREVIEW_JPEG_QUALITY,
+        }),
+    );
     return saved.uri;
   } catch {
     return null;
-  } finally {
-    release(rendered);
   }
 }
 
@@ -151,18 +117,19 @@ async function thumbhashOf(
   height: number | null,
 ): Promise<string | null> {
   if (!width || !height) return null;
-  let rendered: ImageRef | null = null;
   try {
-    rendered = await ImageManipulator.manipulate(source)
-      .resize(fit(width, height, THUMBHASH_SOURCE_EDGE))
-      .renderAsync();
     // A tiny JPEG, decoded here in JS: the manipulator hands back files, not
     // pixels, and a JPEG decoder is the smallest pure-JS way to get them.
-    const saved = await rendered.saveAsync({
-      format: SaveFormat.JPEG,
-      compress: 0.9,
-      base64: true,
-    });
+    const saved = await withImage(
+      source,
+      { width, height, edge: THUMBHASH_SOURCE_EDGE },
+      (image) =>
+        image.saveAsync({
+          format: SaveFormat.JPEG,
+          compress: 0.9,
+          base64: true,
+        }),
+    );
     if (!saved.base64) return null;
     const pixels = decodeJpeg(base64ToBytes(saved.base64), {
       useTArray: true,
@@ -181,7 +148,5 @@ async function thumbhashOf(
     );
   } catch {
     return null;
-  } finally {
-    release(rendered);
   }
 }

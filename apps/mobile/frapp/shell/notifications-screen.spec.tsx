@@ -311,6 +311,20 @@ describe("the phone's notifications", () => {
     ]);
   });
 
+  it("opens Recruitment's settings at the card channel when its cards stopped (#8526)", async () => {
+    await draw([
+      row("a", {
+        title: "Recruitment cards stopped",
+        data: { target: { screen: "rush_settings" } },
+      }),
+    ]);
+    await open("Recruitment cards stopped");
+    expect(state.markRead.mock.calls).toEqual([["a"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      ["/settings-page?page=recruitment&setting=card-channel"],
+    ]);
+  });
+
   it("goes nowhere this member's shell doesn't have, and still reads it", async () => {
     // The chapter turned Calendar off: its tab isn't drawn, so nothing
     // may open it from here either.

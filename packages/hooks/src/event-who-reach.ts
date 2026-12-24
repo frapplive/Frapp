@@ -23,7 +23,7 @@ export interface EventWhoMember {
 }
 
 /** One line of Not invited: a role, a tier or No base role, and how many. */
-export interface EventWhoLine {
+interface EventWhoLine {
   id: string;
   /** How many members it is, or `null` when the roster can't be read. */
   count: number | null;

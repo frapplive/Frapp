@@ -1015,7 +1015,7 @@ describe("cards on Work (#7180, #7600: the Inbox folded into Work)", () => {
 
   it("moves the Inbox's addresses and the older Needs you's to Work (#7600), and signs a person in to Work", async () => {
     const { browser } = await app();
-    for (const path of ["/agents", "/issues/1", "/work", "/roadmap", "/metrics", "/health", "/health/access", "/settings"]) {
+    for (const path of ["/agents", "/issues/1", "/work", "/roadmap", "/shipping", "/health", "/health/access", "/settings"]) {
       const page = await browser.get(path);
       expect([path, page.status]).toEqual([path, 200]);
     }

@@ -40,7 +40,7 @@ import { PLUS_MENU_RECONNECT } from "./plus-menu";
  * Its face is what the shells draw, on web and the phone alike: the card's
  * real face, not a one-line strip, so what will be posted is what waits.
  */
-export type ComposerCardKind =
+type ComposerCardKind =
   "poll" | "task" | "event" | "gif" | "document" | "minutes";
 
 /** What a waiting card shows. */
@@ -64,7 +64,7 @@ export type ComposerCardFace = {
 };
 
 /** How a waiting card goes out when Send is pressed. */
-export type ComposerCardSend =
+type ComposerCardSend =
   | {
       via: "poll";
       message: { content: string; payload: PollPayload };

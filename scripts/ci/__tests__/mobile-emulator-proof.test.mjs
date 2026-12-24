@@ -338,9 +338,25 @@ describe("emulator-log-lines", () => {
     assert.deepEqual(print(died, "3", "16456"), [
       "12-24 06:49:01.000 W/PickerDataLayer: sync cancelled",
       "12-24 06:49:02.000 F/libc: Fatal signal 11 (SIGSEGV)",
+      "12-24 06:49:02.500 I/ActivityManager: Start proc 16456:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
     ]);
     // The end of the run asks for the console and crashes alone.
     assert.deepEqual(print(died), ["No warnings or errors."]);
+  });
+
+  it("says who closed the app, which Android tells as information", () => {
+    const killed = [
+      "12-24 14:30:14.500 I/ActivityManager(  544): Start proc 15061:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+      "12-24 14:30:40.000 I/ActivityManager(  544): Force stopping com.google.android.webview appid=10115 user=-1: replaced",
+      "12-24 14:30:40.100 I/ActivityManager(  544): Killing 15061:live.frapp.mobile/u0a190 (adj 0): stop com.google.android.webview due to replaced",
+      "12-24 14:30:40.200 I/ActivityManager(  544): Killing 15100:com.android.camera2/u0a80 (adj 900): empty",
+      "12-24 14:30:40.300 I/Launcher(  900): live.frapp.mobile removed",
+    ].join("\n");
+    assert.deepEqual(print(killed, "1"), [
+      "12-24 14:30:40.000 I/ActivityManager: Force stopping com.google.android.webview appid=10115 user=-1: replaced",
+      "12-24 14:30:40.100 I/ActivityManager: Killing 15061:live.frapp.mobile/u0a190 (adj 0): stop com.google.android.webview due to replaced",
+    ]);
+    assert.deepEqual(print(killed), ["No warnings or errors."]);
   });
 });
 

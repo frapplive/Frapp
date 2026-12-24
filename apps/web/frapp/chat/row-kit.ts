@@ -99,6 +99,12 @@ export type RowKit = {
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
   /**
+   * Sends a `/points` whose answer was lost again, as the same request, so
+   * the points are never given twice (#8592). Settles once it has an answer.
+   * `null` inside a thread, which no command posts to.
+   */
+  replay: ((message: ChatMessage) => Promise<void>) | null;
+  /**
    * Opens a message's thread beside the conversation (R6Thread), where the
    * conversation has threads; `null` inside a thread, which holds none.
    */

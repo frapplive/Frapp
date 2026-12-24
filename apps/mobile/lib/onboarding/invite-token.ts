@@ -2,14 +2,14 @@
  * Invite tokens arrive as a pasted secret, a `?token=` query on `/join`, or a
  * full web/app URL (`app.frapp.live/join?token=…`, `frapp://join?token=…`).
  *
- * Extraction lives in `@repo/validation` so web `/join` and this screen cannot
+ * Extraction lives in `@repo/validation` so web `/join` and the phone's cannot
  * drift. The remembered invite is mobile-only: it waits through the sign-in
- * on the invite card, and a relaunch, until it is joined or declined.
+ * at its door, and a relaunch, until it is joined or left.
  */
 
 import { useEffect, useSyncExternalStore } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { JOIN_MARK_MS, joinThenOf, type JoinThen } from "@repo/hooks/join-mark";
+import { JOIN_MARK_MS } from "@repo/hooks/join-mark";
 import {
   extractInviteToken,
   extractInviteTokenFromQuery,
@@ -28,9 +28,7 @@ export type InviteParams = {
 };
 
 /**
- * The invite a route's params carry, or null: s02's, the second-chapter
- * card's (`/join-another`, #4341), and the `(auth)` gate that sends a
- * member's invite link there.
+ * The invite `/join`'s params carry, or null.
  */
 export function inviteFromParams(params: InviteParams): string | null {
   const paramValue = (value: string | string[] | undefined): string | null => {
@@ -55,12 +53,11 @@ export function inviteFromParams(params: InviteParams): string | null {
 }
 
 /**
- * `then` is what a sign-in started from the invite card came back to do
- * (#5625). Web carries the same mark as `then=` on the `/join` URL
- * (`apps/web/lib/auth/join-visit.ts`); here it rides with the remembered
- * invite, since a sign-in leaves the screen.
+ * `wentIn` marks one gone in at its own door, by a way in or by Continue
+ * (#5625): a sign-in can leave the app, and whoever comes back to it is in its
+ * room. Web keeps the same mark (`apps/web/frapp/start/invite/door-mark.ts`).
  */
-type RememberedInvite = { token: string; then: JoinThen | null; at: number };
+type RememberedInvite = { token: string; wentIn: boolean; at: number };
 
 const STORAGE_KEY = "frapp.mobile.pending-invite";
 /** As long as a personal invite lives (#5625): past that it can't be joined. */
@@ -77,8 +74,7 @@ function changed(): void {
 /**
  * Kept on the phone as well as in memory (#5625): a sign-in can leave the app
  * (the email's link opens it again, Android may close it under the provider's
- * page), and the invite has to be waiting when the member comes back, or the
- * one tap that should join them lands on the empty question instead.
+ * page), and the invite has to be waiting when they come back.
  */
 function persist(): void {
   const value = remembered;
@@ -102,7 +98,7 @@ function parse(raw: string | null, now: number): RememberedInvite | null {
     if (typeof value.at !== "number" || now - value.at > REMEMBER_INVITE_MS) {
       return null;
     }
-    return { token: value.token, then: joinThenOf(value.then), at: value.at };
+    return { token: value.token, wentIn: value.wentIn === true, at: value.at };
   } catch {
     return null;
   }
@@ -133,14 +129,14 @@ export function hydrateRememberedInvite(now = Date.now()): Promise<void> {
 }
 
 /**
- * Set while an invite is kept across "Sign in another way" (#5775): the card
- * signs out and back in to the same invite, so a screen that forgets its
- * invite when it closes (`/join-another`) must leave this one. Cleared by the
- * next remember or consume.
+ * Set while an invite is kept across a sign-out (#5775): its screen signs out
+ * and back in to the same invite, so closing it, which forgets an invite
+ * nobody went into, must leave this one. Cleared by the next remember or
+ * consume.
  */
 let keptThroughSignOut = false;
 
-/** Remember `token`, unmarked, for the sign-in after this sign-out (#5775). */
+/** Remember `token`, at its door, for the sign-in after this sign-out (#5775). */
 export function keepInviteThroughSignOut(token: string): void {
   rememberInviteToken(token);
   keptThroughSignOut = true;
@@ -152,25 +148,16 @@ export function inviteKeptThroughSignOut(): boolean {
 }
 
 /**
- * Remembers an invite until it is joined or declined: across the sign-in on
- * the invite card, and across a relaunch. `then` marks a sign-in started from
- * the card, which carries on with what the member tapped.
+ * Remembers an invite until it is joined or left: across the sign-in at its
+ * door, and across a relaunch. `wentIn` marks one gone in at that door.
  */
 export function rememberInviteToken(
   token: string | null,
-  then: JoinThen | null = null,
+  { wentIn = false }: { wentIn?: boolean } = {},
 ): void {
   if (!token || token.length === 0) return;
   keptThroughSignOut = false;
-  remembered = { token, then, at: Date.now() };
-  persist();
-  changed();
-}
-
-/** Clears the mark once it has been acted on; the invite stays remembered. */
-export function clearRememberedInviteThen(): void {
-  if (!remembered || remembered.then === null) return;
-  remembered = { ...remembered, then: null };
+  remembered = { token, wentIn, at: Date.now() };
   persist();
   changed();
 }
@@ -180,13 +167,16 @@ export function peekRememberedInviteToken(): string | null {
   return remembered?.token ?? null;
 }
 
-/** What a sign-in from the card came back to do, if it was one just now. */
-export function peekRememberedInviteThen(now = Date.now()): JoinThen | null {
-  if (!remembered?.then || now - remembered.at > JOIN_MARK_MS) return null;
-  return remembered.then;
+/** Whether `token` is the remembered invite, and its door was gone in at just now. */
+export function wentInAtInvite(token: string, now = Date.now()): boolean {
+  return (
+    remembered?.token === token &&
+    remembered.wentIn &&
+    now - remembered.at <= JOIN_MARK_MS
+  );
 }
 
-/** Forgets the invite: it was joined, declined, or the member signed out. */
+/** Forgets the invite: it was joined or left, or the member signed out. */
 export function consumeRememberedInviteToken(): string | null {
   keptThroughSignOut = false;
   const token = remembered?.token ?? null;
@@ -234,8 +224,8 @@ let handledLinkUrl: string | null = null;
  *
  * `Linking.useURL()` answers with the URL that launched the app for as long as
  * the process lives, not only at the moment a link opens it. Read on every
- * visit to `/join`, an invite the member already redeemed would fill the field
- * again, and send them past s02's question (#3350), every time they came back.
+ * visit to `/join`, an invite already joined would open again every time they
+ * came back (#3350).
  * A link that carries no token isn't marked, so a later one still counts.
  */
 export function takeInviteTokenFromLink(url: string | null): string | null {

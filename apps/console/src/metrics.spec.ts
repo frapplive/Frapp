@@ -13,7 +13,7 @@ import { PROMPT_VERSION, type Account } from "./starts.js";
 import { OWNER, start, testDatabase, WEB, type Running } from "./testing/harness.js";
 
 /**
- * The Metrics page (#7601): merged pull requests and how long they took,
+ * The Shipping page (#7601): merged pull requests and how long they took,
  * plans that never merged and why, and each account's room. The fixture is
  * shaped like the issue's Dec 6-10 check; names are made up.
  */
@@ -149,7 +149,7 @@ const NOW_ACCOUNTS: AccountsNow = {
 
 const tile = (data: MetricsData, key: string) => data.tiles.find((one) => one.key === key);
 
-describe("the Metrics numbers", () => {
+describe("the Shipping numbers", () => {
   it("count merges by the account that ran the last build, and say the finding in words", () => {
     const data = metricsOf(december(), NOW_ACCOUNTS, 7, NOW, null);
     expect(tile(data, "merged")).toMatchObject({ figure: "131", sub: "18.7 a day" });
@@ -187,7 +187,7 @@ describe("the Metrics numbers", () => {
     expect(tile(data, "never")).toMatchObject({
       figure: "34%",
       sub: "42 replaced by a re-plan · 12 ended without a pull request · 11 refused · 3 still going",
-      href: "/metrics?days=7&never=all",
+      href: "/shipping?days=7&never=all",
     });
     expect(data.never.map((reason) => [reason.key, reason.plans.length])).toEqual([
       ["replaced", 42],
@@ -361,11 +361,11 @@ describe("the page's address", () => {
   });
 
   it("leaves out what is the default, and reads only the period and the account", () => {
-    expect(metricsHref({})).toBe("/metrics");
-    expect(metricsHref({ days: 7, account: "Account A", chart: "share", never: "all", stage: "yes" })).toBe("/metrics?days=7&account=Account+A&chart=share&never=all&stage=yes");
+    expect(metricsHref({})).toBe("/shipping");
+    expect(metricsHref({ days: 7, account: "Account A", chart: "share", never: "all", stage: "yes" })).toBe("/shipping?days=7&account=Account+A&chart=share&never=all&stage=yes");
     const read = metricsRead(new URLSearchParams("days=30&account=Account+A&never=all&chart=share"));
-    expect([read.key, read.url]).toEqual([["metrics", "30", "Account A"], "/metrics.json?days=30&account=Account+A"]);
-    expect(metricsRead(new URLSearchParams("days=9")).url).toBe("/metrics.json?days=14");
+    expect([read.key, read.url]).toEqual([["shipping", "30", "Account A"], "/shipping.json?days=30&account=Account+A"]);
+    expect(metricsRead(new URLSearchParams("days=9")).url).toBe("/shipping.json?days=14");
   });
 });
 
@@ -431,7 +431,7 @@ async function seeded(): Promise<Db> {
   return db;
 }
 
-describe("the Metrics read", () => {
+describe("the Shipping read", () => {
   it("reads plans by their post time and merges by their merge time, two periods back", async () => {
     const read = await readMetrics(await seeded(), 7, NOW);
     expect(read.posted.map((one) => [one.issue, one.postedBy, one.postedLogin])).toEqual([
@@ -461,40 +461,40 @@ describe("the Metrics read", () => {
   });
 });
 
-describe("the Metrics page's address", () => {
+describe("the Shipping page's address", () => {
   it("answers the shell page, and its read, filtered, with nothing to someone signed out", async () => {
     running = await start({ db: await seeded(), now: () => NOW });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const page = await browser.get("/metrics?days=7&account=Account+B");
+    const page = await browser.get("/shipping?days=7&account=Account+B");
     expect(page.status).toBe(200);
     expect(await page.text()).toContain(`<script type="module" src="${WEB.script.path}">`);
 
-    const all = (await (await browser.get("/metrics.json?days=7")).json()) as MetricsData;
+    const all = (await (await browser.get("/shipping.json?days=7")).json()) as MetricsData;
     expect(all.days).toBe(7);
     expect(all.periods.map((period) => period.words)).toEqual(["7 days", "14 days", "30 days"]);
     expect([all.account, all.accounts]).toEqual([null, ["Account A", "Account B"]]);
     expect(all.tiles.map((one) => one.figure).slice(0, 1)).toEqual(["2"]);
 
-    const one = (await (await browser.get("/metrics.json?days=7&account=Account+B")).json()) as MetricsData;
+    const one = (await (await browser.get("/shipping.json?days=7&account=Account+B")).json()) as MetricsData;
     expect([one.account, one.tiles[0]?.figure]).toEqual(["Account B", "1"]);
     // A period or an account the page does not offer is the default.
-    const odd = (await (await browser.get("/metrics.json?days=9&account=Nobody")).json()) as MetricsData;
+    const odd = (await (await browser.get("/shipping.json?days=9&account=Nobody")).json()) as MetricsData;
     expect([odd.days, odd.account]).toEqual([14, null]);
 
-    const stranger = await fetch(`${running.origin}/metrics.json`, { redirect: "manual" });
+    const stranger = await fetch(`${running.origin}/shipping.json`, { redirect: "manual" });
     expect(stranger.status).toBe(401);
   });
 });
 
-describe("the Metrics read kept by the server", () => {
+describe("the Shipping read kept by the server", () => {
   it("is kept a while, and read again once a journey is written", async () => {
     const db = await seeded();
     const live = createLive();
     running = await start({ db, now: () => NOW, live, keptMs: 60_000 });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const never = async () => ((await (await browser.get("/metrics.json?days=7")).json()) as MetricsData).never.reduce((sum, reason) => sum + reason.plans.length, 0);
+    const never = async () => ((await (await browser.get("/shipping.json?days=7")).json()) as MetricsData).never.reduce((sum, reason) => sum + reason.plans.length, 0);
     expect(await never()).toBe(2);
     await planRow(db, 1, hoursAgo(2));
     await refreshJourneys(db, { now: NOW });

@@ -121,7 +121,11 @@ function LogHoursDialog({
           </>
         }
       >
-        <div className="fr:flex fr:flex-col fr:gap-4">
+        {/* What is going out can't change on the way (#8900). */}
+        <fieldset
+          disabled={sending}
+          className="fr:m-0 fr:flex fr:min-w-0 fr:flex-col fr:gap-4 fr:border-0 fr:p-0"
+        >
           {form.restored ? <DraftRestored onDiscard={form.empty} /> : null}
           <Field label={WORDS.what}>
             <TextField
@@ -192,7 +196,7 @@ function LogHoursDialog({
               </dd>
             </div>
           </dl>
-        </div>
+        </fieldset>
         <input
           ref={input}
           type="file"

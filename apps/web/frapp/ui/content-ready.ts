@@ -163,13 +163,27 @@ export function useContentReady(screen: string, of: string): void {
   }, [screen, of]);
 }
 
+/** How many skeletons show now. */
+let skeletons = 0;
+
+/** Whether what is on screen is still a skeleton, in any part of it. */
+export const contentIsLoading = (): boolean => skeletons > 0;
+
 /**
  * Held by the shared skeleton while it shows (#7604): a screen's content is
  * not there while any skeleton is. A layout effect, so a skeleton drawn in
  * the same commit as its screen's marker holds before the marker arms.
  */
 export function useHoldContent(showing = true): void {
-  useLayoutEffect(() => (showing ? gate.hold() : undefined), [showing]);
+  useLayoutEffect(() => {
+    if (!showing) return;
+    const release = gate.hold();
+    skeletons += 1;
+    return () => {
+      skeletons -= 1;
+      release();
+    };
+  }, [showing]);
 }
 
 /**

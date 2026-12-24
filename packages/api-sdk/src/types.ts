@@ -280,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send what the app recorded about its own use */
+        post: operations["RowController_send_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/onboard": {
         parameters: {
             query?: never;
@@ -544,7 +561,7 @@ export interface paths {
         };
         /**
          * Chapters at your school
-         * @description Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
+         * @description Live chapters at the caller's school, most members first, at most 10, for Find your chapter (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
          */
         get: operations["SchoolController_listMyChapters_v1"];
         put?: never;
@@ -3600,7 +3617,7 @@ export interface paths {
         put?: never;
         /**
          * Tick a member off in the roll call
-         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Attendance Management): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
          */
         post: operations["AttendanceController_rollCallCheckIn_v1"];
         /**
@@ -9313,7 +9330,7 @@ export interface paths {
         };
         /** The caller’s own notes on these minutes and who else takes notes; the author and editors read everyone’s */
         get: operations["MeetingNotesController_get_v1"];
-        /** Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused` */
+        /** Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused` */
         put: operations["MeetingNotesController_save_v1"];
         post?: never;
         delete?: never;
@@ -10400,6 +10417,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who does each job in the council's chapters
+         * @description Member chapters only, by name. Empty until the council is approved.
+         */
+        get: operations["CouncilOfficersController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapter/council-officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which of the chapter's roles do each job */
+        get: operations["ChapterCouncilOfficersController_get_v1"];
+        /**
+         * Match a job to the chapter's roles, or say it has none
+         * @description 400 `council_officer.role` for a role it can’t be.
+         */
+        put: operations["ChapterCouncilOfficersController_match_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapter/council-officers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which councils see your email */
+        get: operations["ChapterCouncilOfficersController_myEmail_v1"];
+        /** Share your email with the chapter's council, or not */
+        put: operations["ChapterCouncilOfficersController_shareMyEmail_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -10490,7 +10566,7 @@ export interface components {
             required: boolean;
         };
         AcceptLegalTermsDto: {
-            /** @description The user ticked "I'm 17 or older and agree to the Terms of Service and Privacy Policy." Must be true. The timestamp and version are recorded server-side, never from this payload. */
+            /** @description The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload. */
             accept_terms_privacy: boolean;
         };
         WhatsNewSeenDto: {
@@ -10626,6 +10702,16 @@ export interface components {
         };
         TrackEventResponseDto: {
             success: boolean;
+        };
+        SendRowsDto: {
+            /** @description The signed-in account that recorded the rows, as Supabase Auth names it. Anyone else’s are refused, and the device keeps them. */
+            account: string;
+            /** @description The device’s clock as it sends them, so a wrong clock can’t misdate a row. */
+            sent_at: string;
+            /** @description What the app recorded (`ClientRow` in `@repo/observability`). A row the API can’t read is dropped, not refused. */
+            rows: {
+                [key: string]: unknown;
+            }[];
         };
         BrandingColorsDto: {
             /** @example #C9A56F */
@@ -13012,7 +13098,7 @@ export interface components {
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
             /**
-             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @description `false` brings the card back: the Undo beside "First steps hidden" (#6563).
              * @default true
              */
             dismissed: boolean;
@@ -13281,6 +13367,21 @@ export interface components {
              * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
              */
             sent_at: string;
+            /**
+             * @description The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.
+             * @example Epsilon Chi
+             */
+            designation?: string | null;
+            /**
+             * @description The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.
+             * @example 1919
+             */
+            founded_year?: number | null;
+            /**
+             * @description The school's short name, or null when the chapter has set none. Left out of a link that does not work.
+             * @example RPI
+             */
+            school_short?: string | null;
         };
         InviteFunnelStepDto: {
             /** @description The invite token, as the join link carries it */
@@ -13308,7 +13409,7 @@ export interface components {
              * @description Why the join failed, for `join-failed`.
              * @enum {string}
              */
-            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "wrong_link" | "other";
         };
         HouseMemberDto: {
             /**
@@ -19506,6 +19607,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        NeedsYouCouncilJobsDto: {
+            council_name: string;
+            /** @description How many jobs have no answer. */
+            left: number;
+        };
         NeedsYouCouncilRequestDto: {
             /**
              * Format: uuid
@@ -19547,6 +19653,8 @@ export interface components {
             asks: components["schemas"]["NeedsYouAskDto"][];
             /** @description Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval. */
             council_invites: components["schemas"]["NeedsYouCouncilInviteDto"][];
+            /** @description The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read. */
+            council_jobs: components["schemas"]["NeedsYouCouncilJobsDto"] | null;
             /** @description In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else. */
             council_requests: components["schemas"]["NeedsYouCouncilRequestDto"][];
             /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
@@ -20035,7 +20143,7 @@ export interface components {
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];
-            /** @description The chapter's public listing only: never its members or data (#4068 decision 11). */
+            /** @description The chapter's public listing only: never its members or data. */
             chapter: components["schemas"]["ChapterListingDto"];
         };
         InviteCandidateDto: {
@@ -21172,6 +21280,11 @@ export interface components {
         SaveMeetingNotesDto: {
             /** @description The caller’s own notes, as typed. Empty clears them. Kept only while the minutes are a draft, and 30 days at most. */
             notes: string;
+            /**
+             * Format: date-time
+             * @description The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there.
+             */
+            expected_updated_at?: string | null;
         };
         AddMeetingNoteTakerDto: {
             /**
@@ -22224,6 +22337,78 @@ export interface components {
             /** @description Null when the caller is in none of the event's chapters: show the form. */
             here: components["schemas"]["CouncilCheckInHereDto"] | null;
         };
+        CouncilOfficerDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            /** @description The chapter's own name for their role. */
+            title: string;
+            email: string | null;
+            /**
+             * @description Why `email` is null: `hidden` by Apple, `missing`, or `off` when they keep it back.
+             * @enum {string}
+             */
+            email_state: "shared" | "hidden" | "missing" | "off";
+        };
+        CouncilOfficerJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /**
+             * @description `matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered.
+             * @enum {string}
+             */
+            state: "matched" | "own" | "none" | "open";
+            people: components["schemas"]["CouncilOfficerDto"][];
+        };
+        CouncilChapterOfficersDto: {
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            jobs: components["schemas"]["CouncilOfficerJobDto"][];
+        };
+        JoinedCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ChapterCouncilJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /**
+             * @description `matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered.
+             * @enum {string}
+             */
+            state: "matched" | "own" | "none" | "open";
+            role_ids: string[];
+        };
+        ChapterCouncilJobRoleDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Who holds it. */
+            people: string[];
+        };
+        ChapterCouncilMatchesDto: {
+            /** @description The approved councils the chapter is in. */
+            councils: components["schemas"]["JoinedCouncilDto"][];
+            jobs: components["schemas"]["ChapterCouncilJobDto"][];
+            /** @description The roles a job can be matched to. */
+            roles: components["schemas"]["ChapterCouncilJobRoleDto"][];
+        };
+        MatchCouncilJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /** @description Empty, with `none` false, takes the answer back. */
+            role_ids: string[];
+            /** @description The chapter has nobody for it. */
+            none: boolean;
+        };
+        MyCouncilEmailDto: {
+            /** @description The councils that see the caller as one of the chapter’s officers. */
+            councils: components["schemas"]["JoinedCouncilDto"][];
+            shared: boolean;
+        };
+        ShareMyCouncilEmailDto: {
+            shared: boolean;
+        };
         /** @enum {string} */
         SetupLineKey: "members" | "roles" | "event" | "document";
         ChapterSetupLineDto: {
@@ -22806,6 +22991,51 @@ export interface operations {
             };
             /** @description Caller is not a member of the specified chapter */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    RowController_send_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRowsDto"];
+            };
+        };
+        responses: {
+            /** @description Written, or not for keeping. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another account recorded these. The device keeps them. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not written yet. The device sends them again. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44594,6 +44824,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilCheckInMineDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilOfficersController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterOfficersDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilMatchesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_match_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchCouncilJobDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilMatchesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_myEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCouncilEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_shareMyEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareMyCouncilEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCouncilEmailDto"];
                 };
             };
             /** @description Error */

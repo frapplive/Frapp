@@ -119,10 +119,10 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 
 | Variable | `dev` | `staging` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- | --- |
-| `ANALYTICS_HMAC_SALT` | optional | set | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the API's own logs and rows. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all of them |
+| `ANALYTICS_HMAC_SALT` | optional | set | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the API's own logs and rows. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all of them, and rows that carry an old code can no longer be found when their account is deleted |
 | `POSTHOG_API_KEY` | empty | set | same as staging | The project's write-only key. Both environments share one PostHog project (Paul, 2026-12-02) and every event carries its `environment`. Unset, or malformed, sends nothing |
 | `POSTHOG_HOST` | empty | optional | optional | Default is PostHog US |
-| `TEAM_ACCOUNT_EMAILS` | empty | optional | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people the API's rows name ([`observability.md` § Records](../../../spec/behavior/observability.md#records)). Empty, or an address with no account, names nobody and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
+| `TEAM_ACCOUNT_EMAILS` | empty | optional | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people whose own rows carry their code, and left out of what the API counts every night ([`observability.md` § Records](../../../spec/behavior/observability.md#records)). Empty, or an address with no account, names nobody, leaves nobody out and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
 
 ### Invite Email (Optional — API-only)
 

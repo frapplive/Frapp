@@ -7,13 +7,19 @@ import {
   queryOptions,
   type QueryClient,
 } from "@tanstack/react-query";
-import { throwUnlessOk, type components } from "@repo/api-sdk";
-import { can, isModuleEnabled, MEETING_LIST_LIMIT } from "@repo/validation";
+import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
+import {
+  can,
+  isModuleEnabled,
+  MEETING_LIST_LIMIT,
+  MEETING_NOTES_MAX_LENGTH,
+} from "@repo/validation";
 import {
   useActiveChapterId,
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { mergeNotes } from "./merge-notes";
 import { aiSuggestionKeys } from "./use-ai-suggestions";
 import { eventsQueryKey } from "./use-events";
 import { useCurrentChapter } from "./use-chapters";
@@ -552,8 +558,15 @@ export function useDeleteMeeting() {
 
 /** Where a meeting's draft from notes stands. */
 export type MeetingDraftState = components["schemas"]["MeetingDraftDto"];
-export type RequestMeetingDraftBody =
-  components["schemas"]["RequestMeetingDraftDto"];
+/**
+ * An ask for a draft. The caller's notes are saved first
+ * (`useSaveMeetingNotes`), never sent with it: the text on this screen could
+ * replace what that save had just put together (#8747).
+ */
+export type RequestMeetingDraftBody = Omit<
+  components["schemas"]["RequestMeetingDraftDto"],
+  "notes"
+>;
 
 const meetingDraftKey = (chapterId: string | null | undefined, id: string) =>
   ["meetings", chapterId, "draft", id] as const;
@@ -640,22 +653,8 @@ export function useRequestMeetingDraft() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (data, { id, body }) => {
+    onSuccess: (data, { id }) => {
       queryClient.setQueryData(meetingDraftKey(chapterId, id), data);
-      // Notes sent with the ask are saved as the caller's own, the store the
-      // notes read holds: bring it in step, or the next note added from the
-      // recorder is built on the text from before (#8045).
-      if (body.notes !== undefined) {
-        const notes = body.notes;
-        queryClient.setQueryData<MeetingNotesState | null>(
-          meetingNotesKey(chapterId, id),
-          (state) =>
-            state ? { ...state, mine: { ...state.mine, notes } } : state,
-        );
-        void queryClient.invalidateQueries({
-          queryKey: meetingNotesKey(chapterId, id),
-        });
-      }
     },
   });
 }
@@ -700,6 +699,20 @@ export function useMeetingNotes(
 }
 
 const notesSaveKey = ["meetings", "notes", "save"] as const;
+/** Saves met by another device's each time before one gives up. */
+const NOTES_SAVE_TRIES = 3;
+
+/** A save of the caller's whole notes text. */
+export interface MeetingNotesSave {
+  id: string;
+  notes: string;
+  /**
+   * The notes this text was written over, newest first: the ones it began
+   * from, and any of the caller's own that may have landed since. Notes that
+   * are none of these hold words this text doesn't, and are kept.
+   */
+  builtOn: readonly string[];
+}
 
 /**
  * Reads notes to build on, with no save of them from this device under way or
@@ -741,6 +754,13 @@ export async function readBetweenNoteSaves<T>(
  * Save the caller's own notes; empty clears them. Each save sends the whole
  * text, so they go one at a time, in order: two at once could land the older
  * one last.
+ *
+ * The notes can move on after a text was written: a save that waited its turn
+ * behind another, or one from the member's other device, which the server
+ * refuses to write over (`meeting.stale`) and which is then read. Either way
+ * both texts are put together (`mergeNotes`) and that is saved (#8747). The
+ * answer's `mine.notes` is what the server holds, which may be more than was
+ * sent.
  */
 export function useSaveMeetingNotes() {
   const client = useFrappClient();
@@ -749,15 +769,48 @@ export function useSaveMeetingNotes() {
   return useMutation({
     mutationKey: notesSaveKey,
     scope: { id: notesSaveKey.join("-") },
-    mutationFn: async ({ id, notes }: { id: string; notes: string }) => {
-      const { data, error } = await client.PUT("/v1/meetings/{id}/notes", {
-        params: { path: { id } },
-        body: { notes },
-      });
-      if (error) throw error;
-      return data;
+    mutationFn: async ({ id, notes, builtOn }: MeetingNotesSave) => {
+      const key = meetingNotesKey(chapterId, id);
+      const path = { id };
+      const read = async () => {
+        const { data, error } = await client.GET("/v1/meetings/{id}/notes", {
+          params: { path },
+        });
+        if (error) throw error;
+        return data;
+      };
+      // Never sent with no version to be checked against: that is a phone
+      // build from before #8747, and writes over whatever is there.
+      let stands =
+        queryClient.getQueryData<MeetingNotesState | null>(key) ??
+        (await read());
+      let text = notes;
+      let known = builtOn;
+      for (let tries = 1; ; tries += 1) {
+        const theirs = stands.mine.notes;
+        if (theirs && theirs !== text.trimEnd() && !known.includes(theirs)) {
+          text = mergeNotes(text, theirs, [text.trimEnd(), ...known]);
+          known = [theirs, ...known];
+          // Too long together to be saved, as the server is about to say:
+          // whoever holds `notes` reads theirs.
+          if (text.length > MEETING_NOTES_MAX_LENGTH) {
+            queryClient.setQueryData(key, stands);
+          }
+        }
+        const { data, error } = await client.PUT("/v1/meetings/{id}/notes", {
+          params: { path },
+          body: { notes: text, expected_updated_at: stands.mine.updated_at },
+        });
+        if (!error) return data;
+        if (codeOf(error) !== "meeting.stale" || tries === NOTES_SAVE_TRIES) {
+          throw error;
+        }
+        stands = await read();
+        // A save whose answer was lost landed after all.
+        if (stands.mine.notes === text.trimEnd()) return stands;
+      }
     },
-    onSuccess: async (data, { id, notes }) => {
+    onSuccess: async (data, { id }) => {
       // A read that began before this save would answer with the older text.
       await queryClient.cancelQueries({
         queryKey: meetingNotesKey(chapterId, id),
@@ -768,7 +821,7 @@ export function useSaveMeetingNotes() {
       // rather than on the notes from before (#5288).
       queryClient.setQueryData<MeetingDraftState>(
         meetingDraftKey(chapterId, id),
-        (draft) => (draft ? { ...draft, notes: notes.trimEnd() } : draft),
+        (draft) => (draft ? { ...draft, notes: data.mine.notes } : draft),
       );
       void queryClient.invalidateQueries({
         queryKey: noteTakingKey(chapterId),

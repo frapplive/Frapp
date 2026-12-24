@@ -68,7 +68,7 @@ export interface SentSchoolCode {
   resend_after_seconds: number;
 }
 
-/** The no-chapter page lists at most this many of a school's chapters. */
+/** Find your chapter lists at most this many of a school's chapters. */
 export const SCHOOL_CHAPTERS_LIMIT = 10;
 
 /** Search answers at most this many schools. */
@@ -172,7 +172,7 @@ export class SchoolService {
   }
 
   /**
-   * The live chapters at the caller's school, for the no-chapter page
+   * The live chapters at the caller's school, for Find your chapter
    * (#7767), so nobody starts a second chapter where one is already on
    * Frapp. The school is where the caller verified a school address; with
    * none, the school whose verified domain covers the caller's Auth-verified

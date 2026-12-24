@@ -11,8 +11,10 @@ import {
 } from '#domain/repositories/member.repository.interface';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
+  eventOfCard,
   ownMentionOrigins,
   type ChatPushForwardedCopy,
+  type EventCardRow,
   type EventMentionWords,
 } from './chat-push-preview';
 import {
@@ -20,11 +22,16 @@ import {
   isEventVisibleWith,
   type EventViewer,
 } from './event-role-targeting';
-import { eventLine } from './push-copy';
+import { NotificationService } from './notification.service';
+import {
+  DEFAULT_PUSH_TIME_ZONE,
+  eventLine,
+  formatEventWhen,
+} from './push-copy';
 import { RbacService } from './rbac.service';
 
-/** What of a message may mention an event: its text, and a forward's copy. */
-export interface EventMentioningText {
+/** What of a message may name an event: its text, a forward's copy, its card. */
+export interface EventMentioningText extends EventCardRow {
   content?: string | null;
   forwarded_from?: ChatPushForwardedCopy | null;
 }
@@ -34,10 +41,13 @@ const NO_WORDS: EventMentionWords = new Map();
 
 /** The events a set of messages mentions, loaded once for any number of readers. */
 export class ChatEventNames {
-  /** One map per set of visible events, so equal readers share theirs. */
+  /** One map per set of visible events and zone, so equal readers share theirs. */
   private readonly wordsBySet = new Map<string, EventMentionWords>();
 
-  constructor(private readonly events: readonly Event[]) {}
+  constructor(
+    private readonly events: readonly Event[],
+    private readonly zones: ReadonlyMap<string, string | null> = new Map(),
+  ) {}
 
   /** The words `viewer` reads for the events they may see, and no others. */
   forViewer(viewer: EventViewer): EventMentionWords {
@@ -45,10 +55,11 @@ export class ChatEventNames {
       isEventVisibleWith(event, viewer),
     );
     if (visible.length === 0) return NO_WORDS;
-    const key = visible.map((event) => event.id).join(' ');
+    const zone = (viewer.user_id && this.zones.get(viewer.user_id)) || null;
+    const key = [zone, ...visible.map((event) => event.id)].join(' ');
     let words = this.wordsBySet.get(key);
     if (!words) {
-      words = wordsFor(visible);
+      words = wordsFor(visible, zone);
       this.wordsBySet.set(key, words);
     }
     return words;
@@ -74,19 +85,28 @@ export class ChatEventNamesService {
     @Inject(EVENT_REPOSITORY) private readonly eventRepo: IEventRepository,
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
     private readonly rbac: RbacService,
+    private readonly notifications: NotificationService,
   ) {}
 
   /**
-   * The events `messages` mention, for a caller that already holds its
-   * readers' roles and permissions: one read however many messages and
-   * readers, and none when no event is mentioned. Never throws.
+   * The events `messages` name, for a caller that already holds its readers'
+   * roles and permissions: one read of the events and one of the readers'
+   * zones, however many there are, and none when no event is named. Never
+   * throws.
    */
   async load(
     messages: readonly EventMentioningText[],
     chapterId: string,
+    readerIds: readonly string[],
   ): Promise<ChatEventNames> {
     try {
-      return new ChatEventNames(await this.eventsIn(messages, chapterId));
+      const ids = eventIdsIn(messages);
+      if (ids.length === 0) return new ChatEventNames([]);
+      const [events, zones] = await Promise.all([
+        this.eventRepo.findByIds(ids, chapterId),
+        this.zonesOf(readerIds),
+      ]);
+      return new ChatEventNames(events, zones);
     } catch (error) {
       this.report(chapterId, error);
       return new ChatEventNames([]);
@@ -100,35 +120,37 @@ export class ChatEventNamesService {
     userId: string,
   ): Promise<EventMentionWords> {
     try {
-      const events = await this.eventsIn(messages, chapterId);
+      const ids = eventIdsIn(messages);
+      if (ids.length === 0) return NO_WORDS;
+      const events = await this.eventRepo.findByIds(ids, chapterId);
       if (events.length === 0) return NO_WORDS;
-      return wordsFor(
-        await filterVisibleEvents(events, chapterId, userId, {
+      const [visible, zone] = await Promise.all([
+        filterVisibleEvents(events, chapterId, userId, {
           rbac: this.rbac,
           memberRepo: this.memberRepo,
         }),
-      );
+        this.notifications.timeZoneFor(userId),
+      ]);
+      return wordsFor(visible, zone);
     } catch (error) {
       this.report(chapterId, error);
       return NO_WORDS;
     }
   }
 
-  private async eventsIn(
-    messages: readonly EventMentioningText[],
-    chapterId: string,
-  ): Promise<Event[]> {
-    const ids = new Set<string>();
-    const origins = ownMentionOrigins();
-    for (const { content, forwarded_from: copy } of messages) {
-      for (const text of [content, copy?.content]) {
-        if (typeof text !== 'string') continue;
-        for (const span of findRecordMentionSpans(text, origins)) {
-          if (span.kind === 'event') ids.add(span.id);
-        }
-      }
+  /** The readers' zones; a failed read leaves the default, which is labelled. */
+  private async zonesOf(readerIds: readonly string[]) {
+    try {
+      return await this.notifications.timeZonesFor(readerIds);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-event-names-zones',
+        message: `Could not read the time zones of ${readerIds.length} readers; their previews give an event's time in the default zone`,
+        error,
+      });
+      return undefined;
     }
-    return ids.size === 0 ? [] : this.eventRepo.findByIds([...ids], chapterId);
   }
 
   private report(chapterId: string, error: unknown): void {
@@ -141,11 +163,45 @@ export class ChatEventNamesService {
   }
 }
 
-function wordsFor(events: readonly Event[]): EventMentionWords {
+/** The events `messages` name, each once. */
+function eventIdsIn(messages: readonly EventMentioningText[]): string[] {
+  const ids = new Set<string>();
+  const origins = ownMentionOrigins();
+  for (const message of messages) {
+    const { content, forwarded_from: copy } = message;
+    const card = eventOfCard(message);
+    if (card) ids.add(card.id);
+    for (const text of [content, copy?.content]) {
+      if (typeof text !== 'string') continue;
+      for (const span of findRecordMentionSpans(text, origins)) {
+        if (span.kind === 'event') ids.add(span.id);
+      }
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * What each event reads as on a clock in `zone`, worded as its own
+ * notification words a time (`formatEventWhen`). A reader whose zone nobody
+ * knows gets the default one, named. A meeting of a series reads as its day,
+ * since the message is about that one.
+ */
+function wordsFor(
+  events: readonly Event[],
+  zone: string | null,
+): EventMentionWords {
   return new Map(
-    events.map((event) => [
-      event.id.toLowerCase(),
-      { name: event.name, line: eventLine(event) },
-    ]),
+    events.map((event) => {
+      const when = formatEventWhen(event.start_time, event.end_time, {
+        timeZone: zone ?? DEFAULT_PUSH_TIME_ZONE,
+        labelZone: zone === null,
+        dates: event,
+      });
+      return [
+        event.id.toLowerCase(),
+        { name: event.name, line: eventLine(event, when) },
+      ];
+    }),
   );
 }

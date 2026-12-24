@@ -18,8 +18,8 @@ export const PUSH_PROMPT_ANSWERED_EVENT = "push-prompt-answered";
 export type PushPromptAnswer = "allowed" | "denied" | "not_now";
 
 /**
- * Where the member answered: onboarding's notifications step (s03, or chapter
- * setup), s16 Settings' push row, or Chat's card.
+ * Where the member answered: joining's notifications step, Settings' push row,
+ * or Chat's card.
  */
 export type PushPromptSurface = "primer" | "settings" | "reminder";
 

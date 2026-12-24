@@ -709,7 +709,7 @@ const EMPTY: AgendaSuggestionList = {
  * audience, as the prompt's examples. The same audience shows to the same
  * members, so they are never drawn from a meeting this member can't see.
  */
-export function examplesOf(
+function examplesOf(
   decided: readonly EventAgendaSuggestion[],
   audience: string,
 ): AgendaSuggestFacts['examples'] {
@@ -778,7 +778,7 @@ function toView(
  * A day as the model reads it, in the member's zone: "Tuesday, November 11,
  * 2026", so an evening meeting west of Greenwich is still its own day.
  */
-export function dayOf(iso: string, timeZone: string): string {
+function dayOf(iso: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
     month: 'long',

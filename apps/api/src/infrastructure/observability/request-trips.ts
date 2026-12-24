@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { Facts } from '@repo/observability';
 
 /**
  * How many outbound calls one request made, by where they went (#7606).
@@ -66,13 +67,11 @@ export interface RequestTrips {
   row: RowInProgress;
 }
 
-export type Facts = Record<string, string | number | boolean>;
-
 /** Who a row is about, as raw ids; only their codes are ever written. */
 export interface RowWho {
   userId?: string;
   chapterId?: string;
-  /** Whether the request uses a quiet feature (`quiet-features.ts`); unset outside one. */
+  /** Whether the request uses a quiet feature (`isQuietRequest`); unset outside one. */
   quiet?: boolean;
 }
 

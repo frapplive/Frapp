@@ -1,28 +1,10 @@
-# Clears what can stand between launch and Chat home: Welcome back, which a
-# fresh install shows once for an account that already has a chapter (#6564),
-# a new member's welcome card (#5627, which replaced the first-run tour), the push step and its
-# later reminder, What's new opening by itself, and the launch jump into the
-# last channel opened (lib/chat/last-channel.ts).
+# Clears what can stand between launch and Chat home: a new member's welcome
+# card (#5627, which replaced the first-run tour), the push step and its later
+# reminder, the card over the composer that a fresh install shows an account
+# that already has a chapter, What's new opening by itself, and the launch jump
+# into the chapter's channel or the last one opened (lib/chat/last-channel.ts).
 appId: live.frapp.mobile
 ---
-- runFlow:
-    when:
-      visible: "Welcome back.*"
-    commands:
-      - tapOn: "Continue"
-      # Then the push step (a build that can push), and the chapter's channel
-      # with the one-time "Signed in" card, whose Dismiss the steps below tap.
-      - extendedWaitUntil:
-          visible: "Not now|Dismiss|Back to Channels"
-          timeout: 20000
-      - runFlow:
-          when:
-            visible: "Not now"
-          commands:
-            - tapOn: "Not now"
-            - extendedWaitUntil:
-                visible: "Dismiss|Back to Channels"
-                timeout: 20000
 - runFlow:
     when:
       visible: "Close the welcome card"

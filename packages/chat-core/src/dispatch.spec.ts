@@ -127,7 +127,7 @@ describe("dispatchPoints — card_posted (#544)", () => {
     expect(row._status).toBe("recorded");
     expect(row._replay).toBeUndefined();
     expect(result.warning).toMatch(/don't run the command again/i);
-    expect(row._error).toMatch(/don't run this command again/i);
+    expect(row._error).toMatch(/don't send it again/i);
     expect(readNotices(CHANNEL_ID, "user-1", kv)).toEqual([
       expect.objectContaining({
         clientMessageId: row.client_message_id,
@@ -259,10 +259,8 @@ describe("dispatchPoints — unconfirmed outcomes (#1733)", () => {
     // retry an officer performs after a red toast is re-typing the command.
     expect(result.ok).toBe(true);
     expect(result.error).toBeUndefined();
-    expect(result.warning).toMatch(/couldn't confirm/i);
-    // Not the `warning`-only channel: that titles the toast "partly
-    // succeeded", asserting a write that may never have happened.
-    expect(result.unconfirmed).toBe(true);
+    // The row says so beside its Retry; a warning would be a toast over it.
+    expect(result).toEqual({ ok: true, unconfirmed: true, onRow: true });
     expect(placeholderCount(ctx)).toBe(1);
   });
 
@@ -623,7 +621,7 @@ describe("dispatchPoints — second-pass review fixes (#1733)", () => {
     await retryPointsDispatch(ctx, replay);
     const again = await retryPointsDispatch(ctx, replay);
 
-    expect(again.warning).not.toMatch(/still running/i);
+    expect(again.warning).toBeUndefined();
   });
 });
 
@@ -760,25 +758,14 @@ describe("dispatchPoints — the unconfirmed row survives a rebuild (#1909)", ()
     settle(LOST_RESPONSE);
     const result = await pending;
 
-    expect(result.unconfirmed).toBe(true);
-    expect(result.warning).toMatch(/use retry on the message/i);
+    expect(result).toEqual({ ok: true, unconfirmed: true, onRow: true });
     const row = onlyRow(ctx);
     expect(row._status).toBe("unconfirmed");
     expect(row.content).toBe("Granting 5 points…");
     expect(row._replay?.body.client_message_id).toBe(row.client_message_id);
   });
 
-  // Nothing about the row can vanish on its own any more, so the copy stops
-  // hedging about it.
-  it("no longer tells the officer the message may be gone", async () => {
-    const post = vi.fn().mockResolvedValue(LOST_RESPONSE);
-    const result = await dispatchGrant(buildCtx(post));
-
-    expect(result.warning).toMatch(/use retry on the message/i);
-    expect(result.warning).not.toMatch(/message is gone/i);
-  });
-
-  // Unless it can: with storage blocked or full the row is only as durable as
+  // Unless it can vanish: with storage blocked or full the row is only as durable as
   // this session's cache, and the reconnect that follows takes it. The copy
   // keeps the fallback rather than promising a Retry that may be gone.
   it("keeps the ledger fallback when the row could not be persisted", async () => {

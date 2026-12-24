@@ -106,11 +106,11 @@ svg.dots{stroke-width:3}
   .sd .top{padding:0 8px 0 4px}
   .sd .top span:last-child{display:none}
   .sd .acts{padding:0;flex:1;order:1}
-  .rw{height:36px;padding:0 10px;font-size:14px;white-space:nowrap}
+  .rw{height:36px;padding:0 7px;font-size:14px;white-space:nowrap}
   .rw svg{display:none}
   .rw .ct,.rw .sbd{margin-left:6px}
   .nv{flex:1 1 100%;order:3;min-width:0}
-  .sbp{flex-direction:row;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .sbp{flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}
   .sbp::-webkit-scrollbar{display:none}
   .sba{display:none}
   .me{border-top:0;padding:0 0 0 4px;order:2}

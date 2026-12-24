@@ -88,7 +88,7 @@ Winston's words: a council "literally follows the same structure, just different
   - The kind check closes that: a route serves only the kinds it declares, chapters by default, and a wrong kind gets the same `403 chapter.context.invalid` ([§ Addresses and tenant context](#addresses-and-tenant-context)).
   - Kind comes from `chapters.kind`, never from `org_archetype`.
   - This doc relies on that check rather than adding its own (corrected 2026-11-11; an earlier draft claimed membership alone was enough).
-- **It matches decision 11.** A council is a peer tenant that a chapter affiliates with, not a parent that reads it.
+- **It matches decision 11.** A council is a peer tenant that a chapter affiliates with, not a parent that reads it. The one exception is the officers a chapter matches to the council's jobs ([`council-officers.md`](../behavior/council-officers.md)).
 
 **The separate-table option, and why not.** A separate `councils` table, with `council_members`, `council_roles` and council chat, events and documents, keeps the data further apart. But it rebuilds roles, tiers, overrides, rank rules, presidency transfer, the audit log, chat and billing a second time, and every later fix would land twice. The separation it buys already exists: a council and a chapter are different tenants, and the kind check holds the routes apart.
 
@@ -225,7 +225,7 @@ create unique index school_members_verified_email_key
 - **The onboarding step writes status `member`**: it is the table's "any other way" row. A row that exists with `pnm` or `alum` keeps that status when the person proves the address again, and `left_at` clears.
 - **Account deletion** is a trigger, `users_drop_school_rows` on `users.deleted_at`, rather than a statement in `anonymize_user`, as the other per-person tables added since November do. It deletes the person's `school_members` and code rows whichever path writes the tombstone, and no later redefinition of `anonymize_user` can drop it.
 - **Routes:** `GET /v1/schools?q=`, `GET /v1/schools/mine`, `POST /v1/schools/:id/verification` and `…/verification/confirm`, all auth only. `GET /v1/school` is the first `SchoolGuard` route.
-- _(Added 2026-12-16, #7767.)_ `GET /v1/schools/mine/chapters`, auth only, lists the live chapters at the caller's school for the no-chapter page: the school of a live `school_members` row, else the one the caller's Auth-verified email proves (`school_ids_for_email`), never a suspended one. A chapter counts with an active `school_chapters` link there, or by its directory row's `university` matching the school's `directory_university` unless an officer declined or ended that link (with none live since) or it is active at another school (§ 2.4). Id, name, directory letters and member count only, most members first, at most 10; never a synthetic chapter or a council.
+- _(Added 2026-12-16, #7767.)_ `GET /v1/schools/mine/chapters`, auth only, lists the live chapters at the caller's school for Find your chapter, the page of an account with no chapter ([`onboarding.md` § Find your chapter](../behavior/onboarding.md#find-your-chapter)): the school of a live `school_members` row, else the one the caller's Auth-verified email proves (`school_ids_for_email`), never a suspended one. A chapter counts with an active `school_chapters` link there, or by its directory row's `university` matching the school's `directory_university` unless an officer declined or ended that link (with none live since) or it is active at another school (§ 2.4). Id, name, directory letters and member count only, most members first, at most 10; never a synthetic chapter or a council.
 
 ### 2.3 Councils
 
@@ -271,7 +271,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 - **An `nphc`-archetype chapter never pushes anything up and never has a public form,** whatever its council's model. `record_pnm_interest` and every push-up function refuse such a chapter.
 
 **Keeping archetype and kind apart.** The code doesn't do this on its own, so the build must:
-- **Hide the council archetype from chapter founders.** Every client builds its archetype list from `Object.values(ARCHETYPES)`: the web wizard (`chapter-wizard.tsx`), web Settings (`settings-org-tab.tsx`) and mobile create-chapter (`create-chapter.tsx`). Those lists filter `council` out, and council creation picks it for you.
+- **Hide the council archetype from chapter founders.** Every client's archetype list holds the chapters' own (`ArchetypeKey`): Find your chapter (`FIND_KINDS`) and Settings (`CHAPTER_TYPE_OPTIONS`). `council` is in neither, and council creation picks it for you.
 - **Refuse archetype changes that cross kinds.** `ChapterOnboardingDto.org_archetype` is a bare `@IsString()` and refuses `council` on a chapter and any chapter archetype on a council. `PatchChapterConfigDto.org_archetype` takes only an `ARCHETYPES` key, so the config PATCH refuses `council` too (#4394, 2026-12-07).
 
 **Modules don't keep a council away from chapter features. Route kinds do.**

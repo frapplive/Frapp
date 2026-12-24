@@ -34,10 +34,10 @@ export function LoadingScreen({
     <Screen
       refreshable
       headerFloats={headerFloats}
+      // With no name yet its place is kept, so the rows start where the
+      // screen's own will, and not behind the clock.
       header={
-        title || back ? (
-          <Header title={title} lead={back ? "back" : "none"} views={views} />
-        ) : undefined
+        <Header title={title} lead={back ? "back" : "none"} views={views} />
       }
     >
       {children ?? <RowsBars title={title} />}

@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ACCESS_WORDS,
+  DRIVE_STATE_MARK,
   RESOURCES_WORDS,
   type ResourceDocumentRow,
   type ActivityMinutesToWrite,
@@ -1042,6 +1043,8 @@ describe("Upload (3C6)", () => {
     expect(
       screen.getByRole("heading", { name: "Upload to House" }),
     ).toBeInTheDocument();
+    // It counts no file before one is added (#9014).
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     const input = document.querySelector(
       "input[type=file]",
     ) as HTMLInputElement;
@@ -1460,6 +1463,37 @@ describe("Google Drive (3C11)", () => {
       screen.queryByRole("button", { name: "Check again now" }),
     ).toBeNull();
   });
+
+  it.each([
+    ["Drive up to date", {}, "current", "fr:text-ok"],
+    ["Copying from Drive", { syncing: true }, "copying", "fr:text-warn"],
+    [
+      "Drive folder unreachable",
+      { status: "no_access" },
+      "lost",
+      "fr:text-bad",
+    ],
+  ] as const)(
+    "marks the symbol's corner by its state: %s (#8631)",
+    (name, patch, mark, tone) => {
+      state.data = resources(officerLibrary());
+      state.drive = {
+        available: true,
+        service_account_email: null,
+        picker: null,
+        connection: { ...connection, ...patch },
+      };
+      render(<ResourcesPage />);
+      const button = screen.getByRole("button", { name });
+      const drawn = [...button.querySelectorAll("path")].map((path) =>
+        path.getAttribute("d"),
+      );
+      expect(drawn).toContain(DRIVE_STATE_MARK.paths[mark]);
+      // The mark holds its colour; on the button, the button's own colour won.
+      expect(button).not.toHaveClass(tone);
+      expect(button.firstElementChild).toHaveClass(tone);
+    },
+  );
 
   it("sends a Documents officer without Settings to Drive's settings over Resources", async () => {
     state.data = resources(officerLibrary());

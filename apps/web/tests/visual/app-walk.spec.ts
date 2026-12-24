@@ -223,8 +223,8 @@ test.describe("The app, walked on a real stack", () => {
     });
     try {
       await fresh.addCookies(await context.cookies());
-      // Fresh for the channel's rows, not for the account: a browser new to
-      // the account meets Welcome back (#6564) first.
+      // Fresh for the channel's rows, not for the account, which this browser
+      // would tell of a phone still signed in.
       await rememberDemoAccount(fresh);
       const reader = await fresh.newPage();
       const readerFaults = watchFaults(reader);

@@ -325,11 +325,15 @@ async function signIn(page) {
     waitUntil: "domcontentloaded",
     timeout: 120_000,
   });
-  // The new look keeps the password form behind "Have a password?"
-  // (`SIGN_IN_WORDS`, `frapp/onboarding/join/sign-in-ways.tsx`).
+  // Sign-in keeps the password form under the address, behind "Have a
+  // password?" (`START_WORDS`, `frapp/start/sign-in-steps.tsx`).
   await waitFor(page, "sign-in screen", () =>
-    document.body.innerText.includes("Have a password?"),
+    document.body.innerText.includes("Continue with email"),
   60_000);
+  await page.getByText("Continue with email", { exact: true }).first().click();
+  await waitFor(page, "the address step", () =>
+    document.body.innerText.includes("Have a password?"),
+  );
   await page.getByText("Have a password?", { exact: true }).first().click();
   await waitFor(page, "sign-in form", () =>
     Boolean(document.querySelector('input[type="password"]')),
@@ -343,53 +347,40 @@ async function signIn(page) {
   await page.getByText("Sign in", { exact: true }).last().click();
 
   // A seeded login has accepted no Terms (#2302), so the auth gate may ask
-  // first; a returning account is shown Welcome back once. Both are passed
-  // through to the chapter, which is what the shots are of.
+  // first, on the way to the chapter the shots are of.
   const atChapter = () =>
-    location.pathname === "/welcome-back" ||
     Boolean(document.querySelector('[aria-label="Channels"]'));
   await waitFor(
     page,
     "signed-in app or the Terms prompt (is EXPO_PUBLIC_WEB_SECURE_STORE=1 set?)",
-    (prompt) => {
-      const chapter =
-        location.pathname === "/welcome-back" ||
-        Boolean(document.querySelector('[aria-label="Channels"]'));
-      return chapter || document.body.innerText.includes(prompt);
-    },
+    (cta) =>
+      Boolean(document.querySelector('[aria-label="Channels"]')) ||
+      document.body.innerText.includes(cta),
     60_000,
-    TERMS_PROMPT_TITLE,
+    TERMS_PROMPT_CTA,
   );
   await agreeToTermsIfAsked(page);
-  await waitFor(page, "signed-in app", atChapter, 60_000);
-  if (new URL(page.url()).pathname === "/welcome-back") {
-    await page.getByText("Continue", { exact: true }).last().click();
-  }
-  await waitFor(page, "chapter's channels", () =>
-    Boolean(document.querySelector('[aria-label="Channels"]')),
-  60_000);
+  await waitFor(page, "chapter's channels", atChapter, 60_000);
 }
 
 /**
- * The Terms prompt's title and button, from `TERMS_PROMPT_COPY` in
- * `@repo/validation` (this script imports no workspace package, so a change
- * there must be made here too; the capture fails loudly if it isn't).
+ * The Terms prompt's button, from `START_WORDS` in `@repo/validation` (this
+ * script imports no workspace package, so a change there must be made here
+ * too; the capture fails loudly if it isn't).
  */
-const TERMS_PROMPT_TITLE = "Agree to the Terms to continue";
 const TERMS_PROMPT_CTA = "Agree and continue";
 
 /**
- * Tick the Terms prompt for the demo login when the gate shows it (#2302). The
+ * Agree to the Terms for the demo login when the gate shows it (#2302). The
  * login is the operator's own demo account, and a store screenshot of the
  * prompt is not what these captures are for.
  */
 async function agreeToTermsIfAsked(page) {
   const asked = await page.evaluate(
-    (title) => document.body.innerText.includes(title),
-    TERMS_PROMPT_TITLE,
+    (cta) => document.body.innerText.includes(cta),
+    TERMS_PROMPT_CTA,
   );
   if (!asked) return;
-  await page.getByRole("checkbox").first().click();
   await page.getByText(TERMS_PROMPT_CTA, { exact: true }).click();
 }
 

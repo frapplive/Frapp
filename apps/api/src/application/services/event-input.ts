@@ -319,8 +319,8 @@ export function audienceUpdate(
 }
 
 /**
- * A create's attendance columns (`spec/behavior/events.md` § Attendance by
- * role): a list may name a tier as `tier:<id>` beside role ids. Such an
+ * A create's attendance columns (`spec/behavior/events.md` § Event
+ * Creation): a list may name a tier as `tier:<id>` beside role ids. Such an
  * event keeps the lists as sent in `attendance_picks` and its role lists hold
  * only role ids, which the database tops up with every tier's roles
  * (`events_expand_attendance_picks`). An event naming no tier is written
@@ -445,11 +445,9 @@ export function attendanceUpdate(
 /**
  * Which occurrences of a recurring event a write applies to.
  *
- * `spec/behavior/events.md` § Recurring events fixes this at two values, not
- * the usual calendar-app three: *"Each instance can be individually edited or
- * canceled. Recurrence rules can be modified (changes apply to future instances
- * only)."* There is deliberately no "this and past" — see `EventSeriesService.partitionByTime` for
- * why the past boundary is enforced rather than merely documented.
+ * Two values, not the usual calendar-app three: `spec/behavior/events.md`
+ * § Event Creation has no "this and past", because a meeting that has started
+ * is never touched. `EventSeriesService.partitionByTime` enforces it.
  *
  * `'instance'` is the default on every route so existing callers, which send no
  * scope at all, keep their exact current single-row behavior.
@@ -460,7 +458,7 @@ export type EventMutationScope = 'instance' | 'series';
  * An attachment as a request sends it (#4934): a Frapp link's flat shape
  * (`FrappLinkInput`), normalized by `normalizeFrappLinks(…, 'event')`.
  */
-export type EventAttachmentInput = FrappLinkInput;
+type EventAttachmentInput = FrappLinkInput;
 
 /**
  * Normalize an inbound check-in zone to what the column stores.

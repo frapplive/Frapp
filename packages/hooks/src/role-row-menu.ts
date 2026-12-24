@@ -16,8 +16,7 @@ import { roleTierChoices } from "./use-role-view";
 import { useDeleteRole, useUpdateRole } from "./use-roles";
 
 /*
- * A role row's ⋯ on Settings › Roles and permissions (#7900, row 11; today's
- * `apps/web/components/roles/roles-overview.tsx` row menu): Move up, Move
+ * A role row's ⋯ on Settings › Roles and permissions (#7900, row 11): Move up, Move
  * down, Move to, then a line and Delete role, asked first. Web
  * (`apps/web/frapp/settings/roles-page.tsx`) opens it from the row's ⋯ and
  * a right click; the phone (`apps/mobile/frapp/settings/roles-screen.tsx`)

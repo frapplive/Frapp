@@ -9,6 +9,7 @@ import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { pressAttributes } from "../ui/press-name";
 import { ProgressRing } from "../ui/progress";
 import { S } from "../ui/symbol";
+import { VideoLength } from "../ui/video-length";
 import type { StagedFile } from "./staged-files";
 
 const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
@@ -153,14 +154,7 @@ function UploadTile({
             </button>
           ) : null}
         </span>
-        {length ? (
-          <span
-            aria-hidden="true"
-            className="fr:absolute fr:right-1.5 fr:bottom-1.5 fr:rounded-chip fr:bg-float fr:px-1.5 fr:text-small fr:text-text fr:tabular-nums"
-          >
-            {length}
-          </span>
-        ) : null}
+        <VideoLength length={length} />
       </span>
       <PictureRemove
         label={COMPOSER_WORDS.removeFile(file.filename)}

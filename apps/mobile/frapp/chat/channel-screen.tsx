@@ -30,6 +30,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useComposerCard } from "@repo/hooks/use-composer-card";
+import { useComposerTarget } from "@repo/hooks/use-composer-target";
 import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
 import { useConversationRows } from "@repo/hooks/use-conversation-rows";
 import { useMovedIn } from "@repo/hooks/use-moved-in";
@@ -71,6 +72,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   MESSAGE_MENU_WORDS,
+  NO_DRAFT_PICKS,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -115,7 +117,6 @@ import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
-import { useComposerTarget } from "./use-composer-target";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -140,7 +141,7 @@ import {
 import { BlockListLine } from "./block-list-line";
 import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
-import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
+import { SignedInCard } from "./signed-in-card";
 import { JumpLine, Timeline } from "./timeline";
 
 /**
@@ -533,10 +534,16 @@ function Conversation({
   // The one thing waiting in the box: a reply, an edit, a forward or an
   // answer to post.
   const waits = useComposerTarget({
-    chat,
+    messages: chat.messages,
+    send: chat.send,
+    clearDraft: () => {
+      chat.setDraft("");
+      chat.setDraftPicks(() => NO_DRAFT_PICKS);
+    },
     stage: askPostStage,
     nameFor,
     authorOf: people.authorOf,
+    errorToast,
   });
   const { target, isOut, takeReply, giveBack, isWaiting, whileOut } = waits;
   // Forward (#7028): the message waits in the box, where there is one.
@@ -760,8 +767,8 @@ function Conversation({
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
-  // A reply goes with it, out of the box; if the outbox refuses the send,
-  // the reply goes back with the words.
+  // A reply goes with it, out of the box; if the outbox refuses the send and
+  // the words go back, the reply does too.
   const { send, edit } = chat;
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {
@@ -772,8 +779,8 @@ function Conversation({
         mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
         rolePicks: rolePicks.length > 0 ? rolePicks : null,
         restoreText,
-      }).then((queued) => {
-        if (!queued && reply) giveBack(reply);
+      }).then((gone) => {
+        if (!gone && reply) giveBack(reply);
       });
     },
     [send, takeReply, giveBack],
@@ -895,6 +902,7 @@ function Conversation({
   // under its glass.
   const foot = (
     <>
+      {direct ? null : <SignedInCard />}
       {/* What the member scheduled here, over the box, even where they
           can't post now, so it can still be changed (R15Messages). */}
       {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
@@ -996,14 +1004,6 @@ function Conversation({
             important.markSeen([messageId]);
             jumping.jumpTo(messageId);
           }}
-        />
-        {/* Once, after Welcome back on a new phone (#6564). */}
-        <SignedInCard
-          hidden={
-            jumping.notice !== null ||
-            blockNotice !== null ||
-            (important.total > 0 && important.next !== null)
-          }
         />
       </ConversationStage>
       {messageActions.node}

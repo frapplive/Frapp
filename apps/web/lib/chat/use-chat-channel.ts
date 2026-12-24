@@ -62,6 +62,7 @@ import {
 } from "@repo/chat-core/cache";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
+import { record } from "@repo/observability/identified-posthog";
 import {
   createHistoryPageFetcher,
   createHistoryPager,
@@ -470,6 +471,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       userId,
       toast,
       track: track ?? undefined,
+      onHeld: () => record("message-held", {}),
       outbox,
       kv: browserKeyValueStore,
     }),

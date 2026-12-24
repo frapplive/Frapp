@@ -175,8 +175,6 @@ export function useSetupChecklist({
   const now = useNowDate();
   const { keys, waitingOn } = useOfferedLines(now);
   const offered = keys === null ? null : keys.length > 0;
-  const name = (useCurrentChapter().data as { name?: string } | undefined)
-    ?.name;
   const query = useQuery({
     queryKey: setupChecklistKeys.detail(chapterId ?? "", "mine"),
     queryFn: async ({ signal }) => {
@@ -210,7 +208,7 @@ export function useSetupChecklist({
   }, [offeredKeys, lines, now]);
   return {
     offered,
-    title: SETUP_CHECKLIST_WORDS.title(name),
+    title: SETUP_CHECKLIST_WORDS.title,
     list,
     // A line that was asked for and never answered isn't done.
     finished:
@@ -268,7 +266,7 @@ export function useSetupRowState(): ReadsState {
   return useSetupChecklist().state;
 }
 
-/** Hide setup, with one Undo. `notify` is the app's `tellNoticeAs`. */
+/** Hide first steps, with one Undo. `notify` is the app's `tellNoticeAs`. */
 export function useHideSetup(notify: (notice: Notice) => void) {
   const write = useDismissOpsNudge().mutateAsync;
   return useCallback(() => {

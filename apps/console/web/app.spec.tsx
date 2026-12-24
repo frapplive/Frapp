@@ -44,8 +44,9 @@ describe("the sidebar", () => {
     expect(places).toEqual([
       ["Work", "/work"],
       ["Roadmap", "/roadmap"],
-      ["Metrics", "/metrics"],
+      ["Members", "/members"],
       ["Health", "/health"],
+      ["Shipping", "/shipping"],
     ]);
     // Find is where this page is: its row says so.
     expect(screen.getByRole("link", { name: "Find" }).getAttribute("aria-current")).toBe("page");

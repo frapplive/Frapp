@@ -54,9 +54,9 @@ export const NICKNAME_COPY = {
   off: "Your chapter has nicknames turned off.",
   saved: "Nickname saved",
   saveFailed: "Couldn't save your nickname",
-  /** Your room's offer to keep an old name a member chose. */
+  /** The name step's offer to keep an old name a member chose. */
   keepOld: (name: string) => `Keep “${name}” as your nickname`,
-  /** Your room, when keeping it failed; the name itself is saved. */
+  /** When keeping it failed; the name itself is saved. */
   keepFailed: "Couldn't save your nickname. You can add it on Profile.",
 } as const;
 
@@ -95,32 +95,39 @@ export function sameName(a: string, b: string): boolean {
 }
 
 /**
- * The old display name a member chose, offered as their nickname when they
- * confirm a different real name (Paul's pick 2026-12-17): a member who went
- * by "Big Mike" or "jreyes2027" types "Michael Smith" and may keep the old
- * one. Only a name that isn't the sign-in stand-in (`needsName`), differs
- * from the real name typed (and isn't just a part of it), and passes the
- * nickname rule is offered.
+ * The old display name a member chose, where it could be their nickname
+ * (Paul's pick 2026-12-17): "Big Mike" or "jreyes2027". Not the sign-in
+ * stand-in (`needsName`), nor one the nickname rule refuses.
  */
-export function offeredNickname(
-  me: { display_name?: string | null; email?: string | null },
-  typed: { first: string; last: string },
-): string | null {
+export function oldNameToKeep(me: {
+  display_name?: string | null;
+  email?: string | null;
+}): string | null {
   const old = tidyNickname(me.display_name);
   if (!old || needsName(old, me.email ?? null)) return null;
+  return nicknameProblem(old) === null ? old : null;
+}
+
+/**
+ * Whether the old name (`oldNameToKeep`) is worth keeping beside the real name
+ * typed: a different one, and not just a part of it.
+ */
+export function isAnotherName(
+  old: string,
+  typed: { first: string; last: string },
+): boolean {
   const first = tidyNamePart(typed.first);
   const last = tidyNamePart(typed.last);
   const real = [first, last].join(" ").trim();
-  if (!real) return null;
+  if (!real) return false;
   // Their own name, or a part of it, is no nickname: "Jordan" beside Jordan
   // Reyes, or "Reyes, Jordan".
   if ([real, first, last, `${last} ${first}`].some((own) => sameName(own, old)))
-    return null;
+    return false;
   // Nor an older form of it: "Jordan Reyes" for someone who now types
   // Jordan O'Neil-Reyes starts with the first name they typed.
   const oldFirst = old.split(" ")[0] ?? "";
-  if (first && sameName(oldFirst, first)) return null;
-  return nicknameProblem(old) === null ? old : null;
+  return !(first && sameName(oldFirst, first));
 }
 
 /**

@@ -41,6 +41,7 @@ import {
   TypeScreen,
   VocabularyScreen,
 } from "./chapter-profile-about";
+import { CouncilMatches } from "./council-matches";
 import { ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
 import {
@@ -122,6 +123,12 @@ function ViewBody({
       return <TypeScreen settings={settings} />;
     case "vocabulary":
       return <VocabularyScreen settings={settings} />;
+    case "council-officers":
+      return (
+        <ConfigGate settings={settings}>
+          <CouncilMatches alone />
+        </ConfigGate>
+      );
   }
 }
 

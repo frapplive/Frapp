@@ -217,13 +217,14 @@ describe("pickAndSetChapterLogo", () => {
     const measured = {
       width: 200,
       height: 200,
-      saveAsync: vi.fn(),
+      release: vi.fn(),
     };
     vi.mocked(ImageManipulator.manipulate).mockImplementationOnce(
       () =>
         ({
           resize: vi.fn(),
           renderAsync: vi.fn().mockResolvedValue(measured),
+          release: vi.fn(),
         }) as never,
     );
 

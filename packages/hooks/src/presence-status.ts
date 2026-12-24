@@ -34,9 +34,7 @@
  * restores a member after a drop) and a genuine change in activity.
  *
  * Shared by web and the phone (#3917), so both read a peer's entry the same
- * way. How a status is painted stays with each surface: web's Tailwind
- * classes in `apps/web/lib/realtime/presence-status.ts`, the phone's styles in
- * `apps/mobile/components/account/status-dot.tsx`.
+ * way. How a status is painted stays with each surface.
  */
 
 import { CUSTOM_STATUS_MAX, MEMBER_STATUS_LABEL } from "./member-status";

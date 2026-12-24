@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { OnHouseProvider } from "./on-house";
 
 /**
  * Where every floating layer mounts (a menu, a popover, a picker, a dialog, a
@@ -54,9 +55,16 @@ export function LayerHost({ children }: { children: ReactNode }) {
  */
 const OverDialogContext = createContext(false);
 
-/** Wraps a dialog's content: the floats opened inside it draw above it. */
+/**
+ * Wraps a dialog's content: the floats opened inside it draw above it, and
+ * its controls stand on it, not on a house behind the page (`on-house.ts`).
+ */
 export function FloatsOverDialog({ children }: { children: ReactNode }) {
-  return <OverDialogContext value={true}>{children}</OverDialogContext>;
+  return (
+    <OverDialogContext value={true}>
+      <OnHouseProvider value={false}>{children}</OnHouseProvider>
+    </OverDialogContext>
+  );
 }
 
 /** A float's layer on a page. */

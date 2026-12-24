@@ -339,8 +339,7 @@ export function Composer({
   // and words written meanwhile aren't emptied with the note. The field waits
   // even if a reply or an edit takes its place meanwhile: the words in it are
   // the note.
-  const forwardOut =
-    sending === "forward" || Boolean(answer && askPost?.posting);
+  const forwardOut = sending === "forward" || askPost?.posting === true;
   const list = useMentionList({
     field,
     text,
@@ -349,8 +348,8 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
     edit: edit && {
-      // Read again once the names are in, so its picks start again.
-      key: edit.rostered ? `${edit.of}:names` : edit.of,
+      key: edit.of,
+      rostered: edit.rostered,
       links: edit.links,
       people: edit.people,
       roles: edit.roles,
@@ -423,7 +422,7 @@ export function Composer({
     needsSaid: composer.needsSaid,
     canSend: canSend && !composer.scheduleOut,
     busy,
-    sending: answer && askPost?.posting ? "post" : sending,
+    sending: askPost?.posting ? "post" : sending,
     asking:
       Boolean(ask?.send) &&
       ask?.access === "yes" &&

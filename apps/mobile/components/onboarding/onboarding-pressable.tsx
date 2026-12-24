@@ -9,15 +9,7 @@ import {
 import { tint, useFrappTheme } from "@/lib/theme";
 
 /**
- * How a house-gold control answers a press, in one place: the gold primary
- * (which the update-required gate's Update button renders too: it shows over
- * the whole app but, like `(auth)`, never takes a chapter's accent), the
- * outlined secondary, sign-in's light provider button and its Password and
- * Email code mode buttons, join's Account menu rows, the quiet text lines
- * beside them (`quiet`, the Terms checkbox row and its document links among
- * them), and the chapter picker's Tinted buttons. Each had grown its own copy
- * of the same machinery, which would have let one screen's press drift from
- * the next.
+ * How the update-required gate's gold button answers a press.
  *
  * Android draws a ripple in `rippleColor` (by default the neutral ripple
  * `ListRow` draws), kept inside the control's rounded corners by `overflow:
@@ -28,11 +20,6 @@ import { tint, useFrappTheme } from "@/lib/theme";
  * by default a 0.55 dim, so a member waiting on a slow request doesn't take it
  * for a frozen screen.
  *
- * `quiet` is a line of text with no fill (Sign out, Skip for now, Retry): held,
- * the text dims to 0.6, since there is no fill to dim, and disabled it takes no
- * dim of its own. A quiet line that waits sits beside a control that already
- * shows the wait, or greys its own text.
- *
  * Only the press is owned here. The caller keeps its own fill, ink, layout and
  * accessibility props, which pass through to the `Pressable`.
  */
@@ -40,7 +27,6 @@ export function OnboardingPressable({
   rippleColor,
   heldStyle,
   disabledStyle,
-  quiet = false,
   disabled = false,
   style,
   ...props
@@ -48,7 +34,6 @@ export function OnboardingPressable({
   rippleColor?: string;
   heldStyle?: StyleProp<ViewStyle>;
   disabledStyle?: StyleProp<ViewStyle>;
-  quiet?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -62,17 +47,16 @@ export function OnboardingPressable({
       style={({ pressed }) => [
         styles.clip,
         style,
-        disabled ? (disabledStyle ?? (quiet ? null : styles.disabled)) : null,
+        disabled ? (disabledStyle ?? styles.disabled) : null,
         pressed && !disabled && Platform.OS !== "android"
-          ? (heldStyle ?? (quiet ? styles.quietHeld : styles.held))
+          ? (heldStyle ?? styles.held)
           : null,
       ]}
     />
   );
 }
 
-// No token holds these: they are the values the onboarding buttons, the
-// sheet primary and the quiet text lines already shared.
+// No token holds these: the sheet primary uses the same values.
 const styles = StyleSheet.create({
   clip: {
     overflow: "hidden",
@@ -82,8 +66,5 @@ const styles = StyleSheet.create({
   },
   held: {
     opacity: 0.85,
-  },
-  quietHeld: {
-    opacity: 0.6,
   },
 });

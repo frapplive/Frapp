@@ -10,6 +10,7 @@ import { DEV_LOG_ENV } from '../../application/services/dev-log.service';
 import { configureApp } from '../../bootstrap';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { DevLogModule } from '../../modules/dev-log/dev-log.module';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -48,7 +49,7 @@ describe('POST /v1/integrations/dev-log', () => {
       .compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   beforeEach(() => {

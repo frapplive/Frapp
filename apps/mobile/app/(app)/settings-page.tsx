@@ -8,9 +8,10 @@ import { SettingsPageScreen } from "@/frapp/settings/settings-page-screen";
  * `&item=` for the tier, role or group that screen opens (3F5, #7447), with
  * `&semester=` for the past one a person's study hours are shown in (#8758),
  * and on a feature page `&tab=` and `&can=<permission>` for one Who can (3F7).
+ * `&setting=` is the row the page opens scrolled to (#8526).
  */
 export default function NewFrappSettingsPage() {
-  const { page, straight, view, item, semester, tab, can } =
+  const { page, straight, view, item, semester, tab, can, setting } =
     useLocalSearchParams<{
       page?: string;
       straight?: string;
@@ -19,6 +20,7 @@ export default function NewFrappSettingsPage() {
       semester?: string;
       tab?: string;
       can?: string;
+      setting?: string;
     }>();
   return (
     <SettingsPageScreen
@@ -29,6 +31,7 @@ export default function NewFrappSettingsPage() {
       semester={typeof semester === "string" ? semester : undefined}
       tab={typeof tab === "string" ? tab : undefined}
       can={typeof can === "string" ? can : undefined}
+      setting={typeof setting === "string" ? setting : undefined}
     />
   );
 }

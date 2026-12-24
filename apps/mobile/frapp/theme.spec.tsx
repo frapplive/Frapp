@@ -1,6 +1,4 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { useFonts } from "expo-font";
+import { describe, expect, it } from "vitest";
 import {
   fontWeight,
   lift,
@@ -9,7 +7,6 @@ import {
   type as typeRoles,
 } from "@repo/theme/tokens";
 
-import { FrappFonts } from "./fonts";
 import { elevation, font, fontFaces, lifted, text } from "./theme";
 
 /**
@@ -66,42 +63,5 @@ describe("the phone's shadows", () => {
     expect(lifted("onDim", "sheet").boxShadow).toContain(
       `0px ${shadow.sheet.y}px`,
     );
-  });
-});
-
-describe("the new tree's fonts", () => {
-  let tree: ReactTestRenderer | undefined;
-  afterEach(() => {
-    act(() => tree?.unmount());
-    vi.mocked(useFonts).mockReturnValue([true, null]);
-  });
-  const draw = () => {
-    act(() => {
-      tree = create(
-        <FrappFonts>
-          <mark />
-        </FrappFonts>,
-      );
-    });
-    return tree!;
-  };
-
-  it("registers exactly the new tree's faces", () => {
-    draw();
-    expect(vi.mocked(useFonts)).toHaveBeenLastCalledWith(fontFaces);
-  });
-
-  it("draws nothing until the faces are registered", () => {
-    vi.mocked(useFonts).mockReturnValue([false, null]);
-    expect(draw().toJSON()).toBeNull();
-  });
-
-  it("draws once they are", () => {
-    expect(draw().root.findAllByType("mark")).toHaveLength(1);
-  });
-
-  it("still draws when a face fails to load, in the system face", () => {
-    vi.mocked(useFonts).mockReturnValue([false, new Error("no font")]);
-    expect(draw().root.findAllByType("mark")).toHaveLength(1);
   });
 });

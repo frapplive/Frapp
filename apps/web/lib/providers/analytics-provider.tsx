@@ -15,6 +15,7 @@ import {
   useActiveChapterId,
   useCurrentChapter,
 } from "@repo/hooks";
+import { useRecorder } from "@repo/hooks/use-recorder";
 import {
   isChapterAnalyticsOptedOut,
   type AnalyticsProperties,
@@ -76,7 +77,10 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   // #analytics-events-pseudonymous). An officer's own Privacy-tab write lands
   // in this payload optimistically (`usePatchOrgConfig`); another member picks
   // it up on the next refetch.
-  const optedOut = isChapterAnalyticsOptedOut(useCurrentChapter().data);
+  const { data: chapter } = useCurrentChapter();
+  const optedOut = isChapterAnalyticsOptedOut(chapter);
+  // Our own records wait on the device, so they need no answer to begin.
+  useRecorder(chapter?.analytics_opt_out === true);
 
   // `track` reads the gate through a ref so it keeps one identity while the
   // chapter read settles. Its consumers key effects on it (`ChatProvider`'s

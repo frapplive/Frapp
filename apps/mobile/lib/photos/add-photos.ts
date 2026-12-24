@@ -153,11 +153,9 @@ async function sendAlbumPhotosUntracked(
       : [];
 
   const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) =>
-    upload(
-      image,
-      () => Promise.resolve(tickets[at]),
-      described[at]!.previewUri,
-    ),
+    upload(image, () => Promise.resolve(tickets[at]), {
+      previewUri: described[at]!.previewUri,
+    }),
   );
 
   const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];

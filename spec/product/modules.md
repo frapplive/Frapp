@@ -107,7 +107,7 @@ Behavior: [`study-hours.md`](../behavior/study-hours.md). An event's own check-i
 - **Excuses:** A member an event requires sends a one-line excuse before it or up to 48 hours after; the event's creator (or an officer who can edit events) approves or declines it, and approval marks them EXCUSED. Admins can also mark members EXCUSED with an optional reason. Excused members are not penalized ([`events.md` § Excuses](../behavior/events.md#excuses)).
 - Admins can view full attendance for any event and mark EXCUSED/ABSENT/LATE after the fact.
 - **Auto-absent:** For mandatory or role-targeted events, required members who did not check in, were not excused and have no pending or approved excuse are auto-marked ABSENT.
-- **Meeting minutes:** their own record, at most one per event, read by the members the event invites ([`meetings.md`](../behavior/meetings.md)); posted minutes are also filed in Documents ([`chapter-docs.md` § Minutes](../behavior/chapter-docs.md#minutes)). An event's notes field is the event's own. *(Corrected 2026-11-24, #5949: this line said minutes were the event's notes field, which stopped being true with #4312.)*
+- **Meeting minutes:** their own record, at most one per event, read by the members the event invites ([`meetings.md`](../behavior/meetings.md)); posted minutes are also filed in Documents ([`chapter-docs.md` § Minutes](../behavior/chapter-docs.md#minutes)). An event's notes field is the event's own. _(Corrected 2026-11-24, #5949: this line said minutes were the event's notes field, which stopped being true with #4312.)_
 - Unique constraint: one attendance record per (event, user).
 - **Calendar integration:** a private subscription link per member that Apple Calendar, Google Calendar and Outlook subscribe to (2026-11-12, #3322), replacing the per-event `.ics` download withdrawn on 2026-11-08 (#3708); [`events.md` § Calendar subscription](../behavior/events.md#calendar-subscription). Where the server is set up for it, Google Calendar connects instead: Frapp keeps a calendar of its own in the member's Google account, updated within minutes ([`events.md` § Google Calendar](../behavior/events.md#google-calendar)).
 
@@ -178,7 +178,7 @@ Behavior: [`study-hours.md`](../behavior/study-hours.md). An event's own check-i
 
 - Chapters upload a logo (displayed in app header, directory, PDF reports, onboarding).
 - Chapters set a custom accent color (hex) for buttons, links, and highlights.
-- Default accent: several distinct "defaults" are in play and they are **not** interchangeable — the value a chapter *holds* until an accent is chosen (the `chapters.accent_color` column default), the value a client *paints* when the stored one is absent or illegible, and the seed a no-accent chapter's palette is generated from. [`spec/behavior/branding.md`](../behavior/branding.md) owns the first two and [`spec/ui/design-system/accent-engine.md`](../ui/design-system/accent-engine.md) owns the seed; this file restates none of them.
+- Default accent: several distinct "defaults" are in play and they are **not** interchangeable — the value a chapter _holds_ until an accent is chosen (the `chapters.accent_color` column default), the value a client _paints_ when the stored one is absent or illegible, and the seed a no-accent chapter's palette is generated from. [`spec/behavior/branding.md`](../behavior/branding.md) owns the first two and [`spec/ui/design-system/accent-engine.md`](../ui/design-system/accent-engine.md) owns the seed; this file restates none of them.
 - Chapter branding applies only within the chapter context; Frapp branding is unaffected.
 
 ---
@@ -203,31 +203,31 @@ Not every paid module has a slash command: a module gets one only when it has a 
 
 ## Always-on (free tier — cannot be disabled)
 
-| Module | Key | Description |
-|--------|-----|-------------|
-| Chat | `chat` | Channels, DMs, reactions, pins, threads |
-| Members | `members` | Roster, profiles, custom fields, alumni status |
-| Announcements | `announcements` | Exec-write, member-read broadcast channel |
-| Logs | `audit-log` | Member-visible officer action history |
+| Module           | Key                | Description                                          |
+| ---------------- | ------------------ | ---------------------------------------------------- |
+| Chat             | `chat`             | Channels, DMs, reactions, pins, threads              |
+| Members          | `members`          | Roster, profiles, custom fields, alumni status       |
+| Announcements    | `announcements`    | Exec-write, member-read broadcast channel            |
+| Logs             | `audit-log`        | Member-visible officer action history                |
 | Chapter settings | `chapter-settings` | Archetype, branding, modules, roles, workflows, dues |
 
 ## Paid integrations (gated by subscription)
 
-| Module | Key | Description |
-|--------|-----|-------------|
-| Events | `events` | Calendar, RSVP, QR check-in, post-event points |
-| Tasks | `tasks` | Assignments, confirmations, points-on-completion |
-| Points | `points` | Earn/spend ledger, leaderboard |
-| Service and study hours | `hours` | Service hours with an approval queue, and study hours ([`spec/behavior/study-hours.md`](../behavior/study-hours.md)) |
-| Dues | `dues` | Invoices, payment plans, scholarships, Stripe |
-| Polls | `polls` | Chapter votes, anonymous or named — anonymity **not built**, and not a small addition ([`spec/behavior/polls.md` § Anonymous polls](../behavior/polls.md#anonymous-polls)) |
-| Recruitment | `rush` | Candidate funnel, votes on bids by the chapter's own rules, bids marked by hand |
-| Backwork | `backwork` | Document library + academic archive |
-| Documents | `documents` | Chapter-level docs (bylaws, policies, uploads), with posted minutes filed inside ([`chapter-docs.md` § Minutes](../behavior/chapter-docs.md#minutes)) |
-| Reports | `reports` | Health dashboard, nationals export, advisor digest |
-| Onboarding | `onboarding` | Structured new-member pathway |
-| Meetings | `meetings` | Minutes written by hand, or drafted from notes or a recording, with suggested tasks and one template per chapter ([`spec/behavior/meetings.md`](../behavior/meetings.md)) |
-| AI Q&A | `ai` | Ask-anything over meeting minutes, documents, structured data, announcements, and channel messages from members who agreed ([`spec/behavior/ai.md`](../behavior/ai.md)) |
+| Module                  | Key          | Description                                                                                                                                                                |
+| ----------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Events                  | `events`     | Calendar, RSVP, QR check-in, post-event points                                                                                                                             |
+| Tasks                   | `tasks`      | Assignments, confirmations, points-on-completion                                                                                                                           |
+| Points                  | `points`     | Earn/spend ledger, leaderboard                                                                                                                                             |
+| Service and study hours | `hours`      | Service hours with an approval queue, and study hours ([`spec/behavior/study-hours.md`](../behavior/study-hours.md))                                                       |
+| Dues                    | `dues`       | Invoices, payment plans, scholarships, Stripe                                                                                                                              |
+| Polls                   | `polls`      | Chapter votes, anonymous or named — anonymity **not built**, and not a small addition ([`spec/behavior/polls.md` § Anonymous polls](../behavior/polls.md#anonymous-polls)) |
+| Recruitment             | `rush`       | Candidate funnel, votes on bids by the chapter's own rules, bids marked by hand                                                                                            |
+| Backwork                | `backwork`   | Document library + academic archive                                                                                                                                        |
+| Documents               | `documents`  | Chapter-level docs (bylaws, policies, uploads), with posted minutes filed inside ([`chapter-docs.md` § Minutes](../behavior/chapter-docs.md#minutes))                      |
+| Reports                 | `reports`    | Health dashboard, nationals export, advisor digest                                                                                                                         |
+| Onboarding              | `onboarding` | Structured new-member pathway                                                                                                                                              |
+| Meetings                | `meetings`   | Minutes written by hand, or drafted from notes or a recording, with suggested tasks and one template per chapter ([`spec/behavior/meetings.md`](../behavior/meetings.md))  |
+| AI Q&A                  | `ai`         | Ask-anything over meeting minutes, documents, structured data, announcements, and channel messages from members who agreed ([`spec/behavior/ai.md`](../behavior/ai.md))    |
 
 ## Archetype-specific extras (prototype extras carried forward)
 
@@ -239,17 +239,17 @@ Enabling paid ops modules is never a gate — it is surfaced as a dismissible in
 
 ## Setup checklist
 
-A new chapter's officers get one **Set up your chapter** list instead of an officer half on every empty screen (#6563, `pdcarlson`, 2026-12-21). It is one row above the channels, on web and phone, with how far along it is; the row opens its own page, which lists the lines. Each line opens the screen where the thing gets made, and is done once the real thing exists:
+A new chapter's officers get one **First steps** list instead of an officer half on every empty screen (#6563, `pdcarlson`, 2026-12-21). It is one row above the channels, on web and phone, with how far along it is; the row opens its own page, which lists the lines. Each line opens the screen where the thing gets made, and is done once the real thing exists:
 
-| Line | Shown to holders of | Module | Done when |
-| --- | --- | --- | --- |
-| Bring them in | `members:invite` | always on | someone else is here, or an invite is out |
-| Give your exec their roles | `roles:manage` | always on | at least two people hold an office |
-| Schedule the first event | `events:create`, `events:update` and `members:view` (`events:update` keeps it with the officers who run the calendar, since every member can create an event) | `events` | the chapter has an event |
-| Upload the bylaws | `chapter_docs:upload` | `documents` | Resources has a document this officer can see |
+| Line                       | Shown to holders of                                                                                                                                           | Module      | Done when                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------- |
+| Bring them in              | `members:invite`                                                                                                                                              | always on   | someone else is here, or an invite is out     |
+| Give your exec their roles | `roles:manage`                                                                                                                                                | always on   | at least two people hold an office            |
+| Schedule the first event   | `events:create`, `events:update` and `members:view` (`events:update` keeps it with the officers who run the calendar, since every member can create an event) | `events`    | the chapter has an event                      |
+| Upload the bylaws          | `chapter_docs:upload`                                                                                                                                         | `documents` | Resources has a document this officer can see |
 
 - An officer sees only the lines they can do, in a chapter's first 60 days. A council has no list.
-- It goes for good once every line of theirs is done, or when they press Hide setup, which has one Undo. Deleting the only event later doesn't bring it back. Both are kept per officer per chapter, as `setup-checklist` in `members.dismissed_ops_nudges`.
+- It goes for good once every line of theirs is done, or when they press Hide first steps, which has one Undo. Deleting the only event later doesn't bring it back. Both are kept per officer per chapter, as `setup-checklist` in `members.dismissed_ops_nudges`.
 - The row draws nothing until its read has loaded, and nothing when it fails; the page says it failed and offers a retry.
 
 ## Not-set-up features

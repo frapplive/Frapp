@@ -120,6 +120,8 @@ const USER_ROUTES: Record<string, string> = {
   'AnalyticsController.getIdentity':
     'Analytics identity for the caller; a chapter is optional (OptionalChapterId).',
   'AnalyticsController.track': 'Events the caller sends about themselves.',
+  'RowController.send':
+    'What the app recorded about its own use; the service keeps a chapter only when the caller is in it.',
   'UserController.sendContactEmailCode':
     'Emails a code to an address the caller wants to add (#8944); it stores nothing on the account.',
   'UserController.confirmContactEmail':

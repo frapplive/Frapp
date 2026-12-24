@@ -130,6 +130,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
     { screen: "chat_reports" },
     { screen: "council_link" },
     { screen: "council_chapters" },
+    { screen: "rush_settings" },
   ],
   "/photo-album": [{ id: "a-1" }, { id: "a-1", add: "1" }],
   "/preferences": [{ page: "account" }, { page: "account", from: "link" }],
@@ -144,7 +145,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
 describe("the inventory of today's routes", () => {
   it("lists every route today's app answered, once", () => {
     expect(LEGACY_PHONE_ROUTES).toHaveLength(51);
-    expect(LEGACY_AUTH_ROUTES).toHaveLength(7);
+    expect(LEGACY_AUTH_ROUTES).toHaveLength(8);
     const all = [...LEGACY_PHONE_ROUTES, ...LEGACY_AUTH_ROUTES];
     expect(new Set(all).size).toBe(all.length);
   });
@@ -335,6 +336,7 @@ describe("every push lands on a screen", () => {
     ["a chat report", { target: { screen: "chat_reports" } }],
     ["a council's invite", { target: { screen: "council_link" } }],
     ["a chapter's request", { target: { screen: "council_chapters" } }],
+    ["stopped sign-up cards", { target: { screen: "rush_settings" } }],
     ["one this build doesn't know", { target: { screen: "nope" } }],
     ["no target", {}],
   ];
@@ -343,6 +345,15 @@ describe("every push lands on a screen", () => {
     const target = resolveNotificationTarget(data);
     const arrival = expectLands(target);
     expect(arrival.path).not.toMatch(/^\/x\//);
+  });
+
+  it("opens the stopped cards' push at the card channel's setting (#8526)", () => {
+    const arrival = landing(
+      resolveNotificationTarget({ target: { screen: "rush_settings" } }),
+    );
+    expect(arrival.path).toBe(
+      "/settings-page?page=recruitment&setting=card-channel",
+    );
   });
 
   it("opens a thread reply over its channel", () => {

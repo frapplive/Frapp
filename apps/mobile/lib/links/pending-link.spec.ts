@@ -46,15 +46,18 @@ describe("a link kept across the sign-in (#4767, #6050)", () => {
     expect(peekPendingLink(20)).toBe("/suggestion?id=s1");
   });
 
-  it("isn't replaced by opening the app from its icon", () => {
-    rememberPendingLink(EVENT, 0);
-    rememberPendingLink("/chat", 10);
-    expect(peekPendingLink(20)).toBe(EVENT);
+  it.each(["/", "/chat"])(
+    "isn't replaced by opening the app from its icon, at %s",
+    (address) => {
+      rememberPendingLink(EVENT, 0);
+      rememberPendingLink(address, 10);
+      expect(peekPendingLink(20)).toBe(EVENT);
 
-    clearPendingLink();
-    rememberPendingLink("/chat", 0);
-    expect(peekPendingLink(0)).toBeNull();
-  });
+      clearPendingLink();
+      rememberPendingLink(address, 0);
+      expect(peekPendingLink(0)).toBeNull();
+    },
+  );
 });
 
 describe("screenAddress", () => {

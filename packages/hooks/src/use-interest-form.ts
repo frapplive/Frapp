@@ -357,6 +357,11 @@ export function useVerifyInterestFormCode(slug: string) {
   });
 }
 
+/**
+ * Sends the form, spending the proof the code gave. Never sent twice: when an
+ * answer is lost after the form landed, a second try is refused for the spent
+ * proof and calls a form that went through a failure (#8445).
+ */
 export function useSubmitInterestForm(slug: string) {
   const client = useFrappClient();
   return useMutation({
@@ -369,6 +374,7 @@ export function useSubmitInterestForm(slug: string) {
       if (error) throw error;
       return data;
     },
+    retry: false,
   });
 }
 
@@ -427,7 +433,10 @@ export function useInterestFormWithdrawalPreview(token: string | null) {
   });
 }
 
-/** Withdraws from the chapter, or deletes everywhere. Spends the link. */
+/**
+ * Withdraws from the chapter, or deletes everywhere. Spends the link, so it
+ * is never sent twice, as the form above.
+ */
 export function useWithdrawInterestForm() {
   const client = useFrappClient();
   return useMutation({
@@ -441,5 +450,6 @@ export function useWithdrawInterestForm() {
       });
       if (error) throw error;
     },
+    retry: false,
   });
 }

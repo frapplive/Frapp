@@ -507,6 +507,60 @@ try {
          where chapter_id = $2 and email = 'lee2@gmail.com' and link_candidate_id is not null) as other_lee_offers`,
     [manualJordan, CH_LONE],
   );
+  // The member a prospect is never owns or follows up on their own record
+  // (#8602), whichever of the two said who they are or named them.
+  const mergedWork = async (name, manual, form) => {
+    const added = await one(
+      `insert into rush_candidates (chapter_id, display_name, created_by) values ($1, $2, $3) returning id`,
+      [CH_LONE, `Own ${name}`, USER],
+    );
+    const email = `own-${name.toLowerCase()}@gmail.com`;
+    const sent = await submit(
+      FORM_LONE,
+      await verified(FORM_LONE, email, `proof-own-${name}`),
+      `proof-own-${name}`,
+      "Own",
+      name,
+    );
+    for (const [id, has] of [
+      [added.id, manual],
+      [sent.candidate_id, form],
+    ]) {
+      await db.query(
+        `update rush_candidates set user_id = $2, owner_id = $3, follow_up_user_id = $4,
+                follow_up_on = case when $5::text is null then null else date '2026-12-24' end, follow_up_note = $5
+          where id = $1`,
+        [id, has.user, has.owner, has.follows, has.note],
+      );
+    }
+    await link(CH_LONE, sent.candidate_id);
+    const { owner_id, follow_up_on, follow_up_note, follow_up_user_id } =
+      await one(`select * from rush_candidates where id = $1`, [added.id]);
+    await db.query(
+      `delete from interest_form_submissions where chapter_id = $1 and email = $2`,
+      [CH_LONE, email],
+    );
+    await db.query(`delete from rush_candidates where id = $1`, [added.id]);
+    return [owner_id, follow_up_user_id, follow_up_note, follow_up_on !== null];
+  };
+  const nobody = { user: null, owner: null, follows: null, note: null };
+  const ownWork = [
+    await mergedWork(
+      "Signup",
+      { ...nobody, user: REFERRER },
+      { ...nobody, owner: REFERRER, follows: REFERRER, note: "Call" },
+    ),
+    await mergedWork(
+      "Added",
+      { ...nobody, owner: REFERRER, follows: REFERRER, note: "Call" },
+      { user: REFERRER, owner: USER, follows: USER, note: "Text" },
+    ),
+    await mergedWork(
+      "Other",
+      { ...nobody, user: REFERRER },
+      { ...nobody, owner: USER, follows: USER, note: "Text" },
+    ),
+  ];
   // Lee's rows go, so the no-school checks below count only their own.
   await db.query(
     `delete from interest_form_submissions where chapter_id = $1 and email in ('lee@gmail.com', 'lee2@gmail.com')`,
@@ -947,6 +1001,15 @@ try {
           votes: 1,
           tags: 1,
         },
+      ],
+    },
+    {
+      name: "a merge leaves out an owner or a follow-up who is the prospect, from either side (#8602)",
+      got: ownWork,
+      want: [
+        [null, null, null, false],
+        [USER, USER, "Text", true],
+        [USER, USER, "Text", true],
       ],
     },
     {

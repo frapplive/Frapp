@@ -349,7 +349,7 @@ describe('UserService', () => {
       );
     });
 
-    it('shows an unconfirmed name editable, so Your room can confirm it', async () => {
+    it('shows an unconfirmed name editable, so the name step can confirm it', async () => {
       nameLock.isLocked.mockResolvedValue(true);
       const profile = await service.findProfile('user-1');
       expect(profile.display_name_locked).toBe(false);

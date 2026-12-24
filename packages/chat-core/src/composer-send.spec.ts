@@ -179,6 +179,19 @@ describe("composerSendStep (#8837)", () => {
     }
   });
 
+  it("reads /title in every box, the phone's too (#8850)", () => {
+    expect(step({ text: "/title Rush week" })).toEqual({
+      kind: "send",
+      words: "# Rush week",
+      body: "# Rush week",
+    });
+    expect(step({ text: "/title" })).toEqual({
+      kind: "hold",
+      line: SLASH_WORDS.writeAs("title", "<text>"),
+    });
+    expect(step({ text: "/" }).kind).toBe("send");
+  });
+
   it("reads / only where the box has commands", () => {
     const text = "/poll Lunch?";
     expect(step({ text }).kind).toBe("send");
@@ -233,8 +246,8 @@ describe("composerSendStep (#8837)", () => {
 
 describe("composerWords", () => {
   it("writes /title as a heading only where the box has commands", () => {
-    expect(composerWords(" /title Rush week ", true)).toBe("# Rush week");
-    expect(composerWords(" /title Rush week ", false)).toBe("/title Rush week");
+    expect(composerWords(" /title Rush week ")).toBe("# Rush week");
+    expect(composerWords(" Rush week ")).toBe("Rush week");
   });
 });
 

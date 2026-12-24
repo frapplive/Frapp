@@ -19,10 +19,12 @@ import {
   RUSH_BID_VOTE_PASS_MIN,
   RUSH_BID_VOTE_QUORUM_MAX,
   RUSH_BID_VOTE_QUORUM_MIN,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { ReadNotices } from "../shell/read-notices";
 import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { MultiPicker, Picker } from "../ui/picker";
@@ -41,6 +43,7 @@ import { RowValue } from "./notifications-page";
 import { InterestFormView } from "./recruitment-form";
 import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
+import { ScrollToSetting } from "./scroll-to-setting";
 import { settingId } from "@repo/hooks/settings-search";
 import { S } from "../ui/symbol";
 
@@ -215,6 +218,8 @@ function Rules() {
               />
             </Group>
           </div>
+          <ReadNotices screen={RUSH_SETTINGS_NOTIFICATION_SCREEN} />
+          <ScrollToSetting />
         </>
       ) : null}
     </div>

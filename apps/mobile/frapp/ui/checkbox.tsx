@@ -44,7 +44,7 @@ export function Checkbox({
    * steps, #7914), as web's `line-through` span draws it.
    */
   struck?: boolean;
-  /** For an end-to-end flow that ticks it (the Terms box, `terms-checkbox`). */
+  /** For an end-to-end flow that ticks it. */
   testID?: string;
 }) {
   return (

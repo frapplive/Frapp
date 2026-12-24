@@ -38,7 +38,7 @@ export function recordedNotice(
     channelId: "chan-1",
     senderId: "user-1",
     content: "Granting 5 points…",
-    note: "Points recorded — the chat card didn't post. Don't run this command again.",
+    note: "Points recorded. Its card didn't post, so don't send it again.",
     createdAt: "2026-09-09T00:00:00.000Z",
     ...overrides,
   };
@@ -55,7 +55,7 @@ export function unconfirmedNotice(
     channelId,
     senderId: "user-1",
     content: "Granting 5 points…",
-    note: "Not confirmed — these points may or may not have been recorded.",
+    note: "Couldn't confirm these points were recorded.",
     // Fresh by default: an `unconfirmed` entry past a day is pruned, not
     // restored (`UNCONFIRMED_NOTICE_TTL_MS`).
     createdAt: new Date().toISOString(),

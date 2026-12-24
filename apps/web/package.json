@@ -31,6 +31,7 @@
     "@repo/color": "*",
     "@repo/formatting": "*",
     "@repo/hooks": "*",
+    "@repo/house-scene": "*",
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/theme": "*",

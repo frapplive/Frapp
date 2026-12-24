@@ -66,11 +66,13 @@ import {
   MESSAGE_MENU_WORDS,
   minutesWebHref,
   MUTE_FOR_A_WHILE_LABEL,
+  NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
   moreLabel,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import type { ComposerSent } from "@repo/hooks/use-composer";
 import {
   sharedDocumentCard,
   sharedEventCard,
@@ -144,6 +146,7 @@ const page = vi.hoisted(() => ({
   /** Who is signed in, as `useChatViewerId` answers. */
   viewer: "u1" as string | null,
   toast: vi.fn(),
+  retryUnconfirmed: vi.fn(),
   /** Close sign-ups, form and Find a time (#7590). */
   closeCard: vi.fn<(...args: unknown[]) => Promise<void>>(
     async () => undefined,
@@ -376,6 +379,11 @@ vi.mock("./category-access-dialog", () => ({
 }));
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
+  /** What the conversation does once the answer has posted. */
+  posted: null as {
+    clearDraft: () => void;
+    sendNote: (note: string, picks: unknown[]) => void;
+  } | null,
   askPost: null as object | null,
   failure: null as { line: string; retry: boolean } | null,
   cancel: vi.fn(),
@@ -470,6 +478,19 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => {
     useChapterRoster: () => ({ data: page.roster }),
   };
 });
+// What the post wiring is handed, and hands back (#7370).
+vi.mock("@repo/hooks/ask-channel-turns", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/ask-channel-turns")>()),
+  useAskPostInComposer: (
+    input: { setTarget: (target: unknown) => void } & NonNullable<
+      typeof askWire.posted
+    >,
+  ) => {
+    askWire.setTarget = input.setTarget;
+    askWire.posted = input;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
+}));
 vi.mock("@repo/hooks", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -491,11 +512,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       stage: () => undefined,
       cancel: () => undefined,
     }),
-    // What the post wiring is handed, and hands back (#7370).
-    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
-      askWire.setTarget = input.setTarget;
-      return { askPost: askWire.askPost, cancel: askWire.cancel };
-    },
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
     useCategories: () => ({ data: [] }),
@@ -619,6 +635,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     unreact: page.unreact,
     retry: vi.fn(),
     discard: vi.fn(),
+    retryUnconfirmed: page.retryUnconfirmed,
     setPinned: vi.fn(async () => undefined),
     act: page.act,
     closePoll: page.closePoll,
@@ -690,6 +707,10 @@ vi.mock("./composer-mentions", () => ({
 // covers them.
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
+}));
+// What signing in left to settle reads the account's devices (its own spec).
+vi.mock("./signed-in-card", () => ({
+  SignedInCard: () => <div data-testid="signed-in-card" />,
 }));
 // Who has Frapp Intelligence, and what the row does, is `ask-from.spec.tsx`'s.
 const askRow = vi.hoisted(() => ({
@@ -1166,6 +1187,14 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
       SIDE_PANE_WORDS.members,
       moreLabel("# general"),
     ]);
+  });
+
+  it("says what signing in left to settle in a channel, never in a direct conversation", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(screen.getByTestId("signed-in-card")).toBeInTheDocument();
+    cleanup();
+    render(<Conversation channel={DIRECT} />);
+    expect(screen.queryByTestId("signed-in-card")).toBeNull();
   });
 
   it("dims the other person's face in a direct conversation and says the word, never while presence loads (#6680)", () => {
@@ -2524,7 +2553,7 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     token: "signed",
   };
 
-  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", () => {
+  it("uploads to this channel, drops on the whole pane, and sends the photos with the words", async () => {
     render(<Conversation channel={CHANNEL} />);
     const composer = page.composer!;
     expect(composer.uploadTo).toBe(CHANNEL.id);
@@ -2537,14 +2566,14 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       id: "00000000-0000-4000-8000-000000000001",
       label: "Officers",
     };
-    act(() =>
+    await act(async () =>
       (
         composer.onSend as (
           text: string,
           files: unknown[],
           picks: unknown[],
           roles: unknown[],
-        ) => void
+        ) => Promise<boolean>
       )("work party pics @Maya Kim @Officers", [photo], [pick], [role]),
     );
     // A person picked from the `@` list goes with the send (#6450 step 3d),
@@ -2944,6 +2973,45 @@ describe("slash commands (#7873)", () => {
     expect(
       within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
     ).toHaveValue("Lunch?");
+  });
+});
+
+describe("Retry on a /points whose answer was lost (#8592)", () => {
+  const lost: ChatMessage = {
+    ...message("m3"),
+    _status: "unconfirmed",
+    _replay: {
+      command: "points",
+      channelId: "c1",
+      clientMessageId: "cmid-1",
+    } as ChatMessage["_replay"],
+  };
+  const retry = async (result: object) => {
+    page.retryUnconfirmed.mockResolvedValueOnce(result);
+    await act(() => (page.kit as RowKit).replay!(lost));
+  };
+
+  it("sends the same request, and says how it went", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await retry({ ok: true, resolved: "Points recorded." });
+    expect(page.retryUnconfirmed).toHaveBeenLastCalledWith(lost._replay);
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Points recorded." }),
+    );
+    // Still no answer: its row holds on to Retry.
+    await retry({ ok: true, unconfirmed: true, onRow: true });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: SLASH_WORDS.stillUnconfirmed }),
+    );
+    // One whose row may not last is said until it is closed.
+    await retry({ ok: true, unconfirmed: true, warning: "Still not sure." });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Still not sure.", lasting: true }),
+    );
+    await retry({ ok: false, error: "Nope" });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Nope", tone: "error" }),
+    );
   });
 });
 
@@ -3951,6 +4019,100 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
   });
 });
 
+describe("what a waiting reply survives (#9020)", () => {
+  const target = () => page.composer!.target as { messageId: string } | null;
+  /** Sends as the composer does, and answers what it was told. */
+  const send = async (words: string) => {
+    let sent!: false | ComposerSent;
+    await act(async () => {
+      sent = await (
+        page.composer!.onSend as (
+          ...args: unknown[]
+        ) => false | Promise<ComposerSent>
+      )(words, [], [], []);
+    });
+    return sent;
+  };
+  const sendGif = () =>
+    act(async () => (page.composer!.onSendGif as (gif: unknown) => void)({}));
+  const refuse = async () => {
+    throw new Error("storage is full");
+  };
+
+  it("gives up an answer still being checked, so it can't take the reply's place", () => {
+    askWire.cancel.mockReset();
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    expect(askWire.cancel).toHaveBeenCalledOnce();
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+  });
+
+  it("goes with its message when that is deleted, and an edit does too", () => {
+    const theirs = message("m1");
+    const own = { ...theirs, sender_id: page.viewer };
+    for (const [row, on] of [
+      ["Reply", theirs],
+      ["Edit", own],
+    ] as const) {
+      page.messages = [on];
+      const { rerender, unmount } = render(<Conversation channel={CHANNEL} />);
+      pickRow(row, on);
+      expect(target()).toMatchObject({ messageId: "m1" });
+      page.messages = [{ ...on, is_deleted: true }];
+      rerender(<Conversation channel={{ ...CHANNEL }} />);
+      expect(target()).toBeNull();
+      unmount();
+    }
+  });
+
+  it("goes with the send, and comes back when it couldn't be queued", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.send.mockImplementationOnce(refuse);
+    const refused = await send("on it");
+    expect(page.send).toHaveBeenLastCalledWith(
+      "on it",
+      expect.objectContaining({ replyToId: "m1" }),
+    );
+    expect(page.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error" }),
+    );
+    // The composer brings it back, with the words or not at all.
+    expect(target()).toBeNull();
+    act(() => refused && !refused.queued && refused.giveBack());
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    expect(await send("on it")).toEqual({ queued: true });
+    expect(page.send).toHaveBeenLastCalledWith(
+      "on it",
+      expect.objectContaining({ replyToId: "m1" }),
+    );
+    expect(target()).toBeNull();
+  });
+
+  it("stays, with the words, while it isn't known who is sending", async () => {
+    const viewer = page.viewer;
+    const { rerender } = render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.viewer = null;
+    rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(await send("on it")).toBe(false);
+    await sendGif();
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    page.viewer = viewer;
+  });
+
+  it("does the same for a GIF", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    pickRow("Reply");
+    page.sendGif.mockImplementationOnce(refuse);
+    await sendGif();
+    expect(page.sendGif).toHaveBeenLastCalledWith({}, { replyToId: "m1" });
+    expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
+    await sendGif();
+    expect(target()).toBeNull();
+  });
+});
+
 describe("an answer waiting to be posted here (#7370)", () => {
   afterEach(() => {
     askWire.askPost = null;
@@ -3968,6 +4130,23 @@ describe("an answer waiting to be posted here (#7370)", () => {
         retry: expect.any(Function),
       }),
     );
+  });
+
+  it("empties the box once the answer posted, and sends its note", async () => {
+    const setDraftPicks = vi.fn();
+    page.setDraftPicks = setDraftPicks;
+    render(<Conversation channel={CHANNEL} />);
+    await act(async () => {
+      askWire.posted!.clearDraft();
+      askWire.posted!.sendNote("See you there", []);
+    });
+    expect(page.setDraft).toHaveBeenCalledExactlyOnceWith("");
+    expect(setDraftPicks).toHaveBeenCalledExactlyOnceWith(NO_DRAFT_PICKS);
+    expect(page.send).toHaveBeenLastCalledWith("See you there", {
+      mentionPicks: [],
+      keepDraft: true,
+    });
+    page.setDraftPicks = () => undefined;
   });
 
   it("hands the composer the answer, its post, and a remove that gives the post up", () => {

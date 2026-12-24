@@ -102,7 +102,7 @@ export type TaskFormAudience = "invited" | TaskWhoSet | TaskFormAnyone | null;
  * Up for grabs' own chapter, once it adds someone the chapter leaves out
  * (#8816): nobody picked Everyone, so it goes when the switch does.
  */
-export interface TaskFormAnyone extends TaskWhoChapter {
+interface TaskFormAnyone extends TaskWhoChapter {
   implied: true;
 }
 
@@ -616,7 +616,7 @@ export function checkTaskForm(
 }
 
 /** A step list as sent: trimmed, blanks dropped. */
-export function taskFormSteps(steps: readonly string[]): string[] {
+function taskFormSteps(steps: readonly string[]): string[] {
   return steps.map((step) => step.trim()).filter(Boolean);
 }
 

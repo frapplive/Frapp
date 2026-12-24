@@ -89,7 +89,7 @@ export const OPS_NUDGE_MODULES = [
 export type OpsNudgeModuleKey = (typeof OPS_NUDGE_MODULES)[number]["key"];
 
 /**
- * The officer "Set up your chapter" checklist's dismissal, stored in the same
+ * The officer "First steps" checklist's dismissal, stored in the same
  * `members.dismissed_ops_nudges` array as the nudges (per user, per chapter),
  * so it needs no column of its own.
  */

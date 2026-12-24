@@ -94,7 +94,7 @@ const ROUTES: AskCardRoutes = {
  * Where a card's Edit opens its form: over the conversation, which stays
  * mounted under it so the card keeps what was typed (`ask-screen.tsx`).
  */
-export interface AskCardForms {
+interface AskCardForms {
   open: (form: ReactNode) => void;
   close: () => void;
 }

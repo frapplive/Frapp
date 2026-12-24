@@ -1172,6 +1172,19 @@ describe("picked mentions (#3835)", () => {
 });
 
 describe("outbox analytics", () => {
+  it("tells of a message held for a connection, which starts no call", async () => {
+    const [POST, onHeld] = [vi.fn(), vi.fn()];
+    const ctx = buildCtx({
+      apiClient: { POST } as unknown as ChatActionContext["apiClient"],
+      outbox: stubOutbox(),
+      net: { isOffline: () => true } as ChatActionContext["net"],
+      onHeld,
+    });
+    await sendMessage(ctx, { channelId: "chan-1", content: "hi" });
+    expect(onHeld).toHaveBeenCalledTimes(1);
+    expect(POST).not.toHaveBeenCalled();
+  });
+
   it("emits queued then confirmed on a successful send, with an elapsed_ms property", async () => {
     const track = vi.fn();
     const apiClient = {
@@ -1566,7 +1579,7 @@ describe("hydrateOutboxIntoCache — recorded notices (#1789)", () => {
     const row = cache?.byId["cm-1"];
     expect(row?._status).toBe("recorded");
     expect(row?._replay).toBeUndefined();
-    expect(row?._error).toMatch(/don't run this command again/i);
+    expect(row?._error).toMatch(/don't send it again/i);
   });
 
   it("marks a cache it made stale, so the channel's newest page is read over it (#7421)", async () => {
@@ -1774,7 +1787,7 @@ describe("markLocalRecorded (#1789)", () => {
     markLocalRecorded(ctx, {
       channelId: "chan-1",
       clientMessageId: "cm-1",
-      note: "Points recorded — the chat card didn't post. Don't run this command again.",
+      note: "Points recorded. Its card didn't post, so don't send it again.",
       content: "Granting 5 points…",
     });
     const cache = ctx.queryClient.getQueryData<ChannelCache>(
@@ -1802,7 +1815,7 @@ describe("markLocalRecorded (#1789)", () => {
     markLocalRecorded(ctx, {
       channelId: "chan-1",
       clientMessageId: "cm-1",
-      note: "Points recorded — the chat card didn't post. Don't run this command again.",
+      note: "Points recorded. Its card didn't post, so don't send it again.",
       content: "Granting 5 points…",
     });
     expect(
@@ -1836,7 +1849,7 @@ describe("markLocalRecorded (#1789)", () => {
     markLocalRecorded(ctx, {
       channelId: "chan-1",
       clientMessageId: "cm-1",
-      note: "Points recorded — the chat card didn't post. Don't run this command again.",
+      note: "Points recorded. Its card didn't post, so don't send it again.",
       content: "Granting 5 points…",
     });
 
@@ -1858,7 +1871,7 @@ describe("markLocalRecorded (#1789)", () => {
     markLocalRecorded(ctx, {
       channelId: "chan-1",
       clientMessageId: "cm-1",
-      note: "Points recorded — the chat card didn't post. Don't run this command again.",
+      note: "Points recorded. Its card didn't post, so don't send it again.",
     });
 
     expect(readNotices("chan-1", "user-1", kv)).toEqual([
@@ -1872,8 +1885,7 @@ describe("markLocalRecorded (#1789)", () => {
 });
 
 describe("markLocalUnconfirmed (#1909)", () => {
-  const NOTE =
-    "Not confirmed — these points may or may not have been recorded.";
+  const NOTE = "Couldn't confirm these points were recorded.";
 
   function placeholder(ctx: ChatActionContext): void {
     insertLocalPlaceholder(ctx, {

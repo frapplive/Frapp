@@ -33,11 +33,11 @@ const answers = (tree) =>
     .map((file) => path.basename(file, ".sql"))
     .sort((a, b) => (a === "pulse") - (b === "pulse") || (a < b ? -1 : 1));
 
-/** The hourly procedure: load, forget, then every answer. */
+/** The hourly procedure: load, forget, find the whole nights, then every answer. */
 export const hourly = (tree, version = "") =>
   [
     `CREATE OR REPLACE PROCEDURE lake_sql.hourly() OPTIONS (strict_mode = FALSE, description = '${version}') BEGIN`,
-    ...["tables.sql", "load.sql", "forget.sql"].map((file) => `BEGIN\n${read(tree, file)}END;`),
+    ...["tables.sql", "load.sql", "forget.sql", "nights.sql"].map((file) => `BEGIN\n${read(tree, file)}END;`),
     ...answers(tree).map((name) => `CREATE OR REPLACE TABLE answers.${name} AS\n${read(tree, `answers/${name}.sql`)};`),
     "END;",
   ].join("\n");
@@ -49,7 +49,7 @@ const onScratch = (sql) =>
     .replace(/\b(?:lake_(raw|sql)|(lake|answers))\.(?=\w)/g, (_, short, whole) => `lake_check.${short ?? whole}_`);
 
 /** What leads to a person: a column with such a name, however deep, or a value lake/check/ marks with one of these words. */
-const LEADS_TO_A_PERSON = String.raw`"(id|person|request_id|sentry_id)":|\b(line|row|person|request|sentry)-`;
+const LEADS_TO_A_PERSON = String.raw`"(id|person|visit|request_id|sentry_id)":|\b(line|row|person|visit|request|sentry)-`;
 const saysNobody = (name) =>
   `ASSERT (SELECT LOGICAL_AND(NOT REGEXP_CONTAINS(TO_JSON_STRING(t), r'${LEADS_TO_A_PERSON}')) FROM lake_check.answers_${name} AS t)\n` +
   `AS 'answers.${name} has a row, and nothing in it leads to a person';`;

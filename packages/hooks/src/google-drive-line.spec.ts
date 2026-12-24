@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DRIVE_STATE_MARK,
   driveFolderLine,
   driveFolderUrl,
   driveShortfallNote,
@@ -82,5 +83,18 @@ describe("driveShortfallNote", () => {
     expect(
       driveShortfallNote({ ...base, skipped_count: 3, status: "no_access" }),
     ).toBeNull();
+  });
+});
+
+describe("DRIVE_STATE_MARK", () => {
+  it("draws every state its own shape, so colour never tells them apart alone", () => {
+    const drawn = Object.values(DRIVE_STATE_MARK.paths);
+    expect(new Set(drawn).size).toBe(drawn.length);
+  });
+
+  it("fits its circle inside its box, past which a phone draws nothing", () => {
+    const { box, center, radius } = DRIVE_STATE_MARK;
+    expect(center.x + radius).toBeLessThanOrEqual(box);
+    expect(center.y + radius).toBeLessThanOrEqual(box);
   });
 });

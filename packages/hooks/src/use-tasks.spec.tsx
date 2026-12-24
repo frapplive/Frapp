@@ -27,10 +27,8 @@ import { activityKeys } from "./use-activity";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 /**
- * These cover #560 — promoting the optimistic task writes out of
- * `apps/web/components/chat/renderers/task-card.tsx` and into the shared hooks,
- * so the dashboard board, the chat card and the mobile board all get one
- * behaviour instead of three.
+ * The optimistic task writes live in the shared hooks (#560), so the task
+ * page, the chat card and the phone all get one behaviour.
  *
  * Two of the cases below guard defects that type-check and read fine:
  * the `OVERDUE` prediction (a raw status write silently flips back on the next

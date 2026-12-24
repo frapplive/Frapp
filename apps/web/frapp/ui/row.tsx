@@ -132,7 +132,7 @@ function RowFrame({
   wrap?: boolean;
   /** The trailing slot drops under the title (`Row`'s `trailingFolds`). */
   trailingFolds?: boolean;
-  /** Short of room, the trailing slot is cut, not the title (`RadioRow`'s `control`). */
+  /** Short of room, the trailing slot is cut, not the title (`Row`'s `trailingGives`, `RadioRow`'s `control`). */
   trailingGives?: boolean;
   /** A right click on the row opens this menu (`Row`'s `menu`). */
   menu?: { entries: MenuEntries; label: string };
@@ -252,6 +252,7 @@ export function Row({
   current = false,
   wrap = false,
   trailingFolds = false,
+  trailingGives = false,
   menu,
   menuLabel,
   setting,
@@ -292,11 +293,12 @@ export function Row({
   /** This row's thing is the one open beside the list. */
   current?: boolean;
   /**
-   * A plain row's title and meta line may each take two lines: a settings
-   * row whose title is a sentence beside a number box at its end, in a
-   * column of a two-up page (#7573), as the phone's `Row` has; or a row of
-   * the sign-ups card in chat, whose referrer has to read whole (#5985).
-   * Every other row keeps one line.
+   * The title and the meta line may each take two lines, pressable or not:
+   * a settings row whose title is a sentence beside a number box at its
+   * end, in a column of a two-up page (#7573), as the phone's `Row` has; a
+   * row of the sign-ups card in chat, whose referrer has to read whole
+   * (#5985); or a name whose end is what tells it from the next row (Find
+   * your chapter's results, #8311). Every other row keeps one line.
    */
   wrap?: boolean;
   /**
@@ -305,6 +307,12 @@ export function Row({
    * names (a council's Accept, #8570), which must never lose that name.
    */
   trailingFolds?: boolean;
+  /**
+   * Short of room, what trails is cut and the title reads whole: a row whose
+   * title is one of a few fixed names and whose end lists who or what it is
+   * set to (Who can).
+   */
+  trailingGives?: boolean;
   /**
    * The thing's menu, opened by a right click anywhere on the row: the same
    * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
@@ -359,6 +367,7 @@ export function Row({
       current={current}
       wrap={wrap}
       trailingFolds={trailingFolds}
+      trailingGives={trailingGives}
       setting={setting}
       member={member}
       className={className}

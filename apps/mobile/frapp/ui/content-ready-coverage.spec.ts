@@ -35,6 +35,9 @@ const NOT_A_SCREEN: Record<string, string> = {
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/album-offer.tsx":
     "the album offer's Keep in flight and its dialog's photos, after the conversation is there",
+  "chat/signed-in-card.tsx":
+    "another phone being signed out, over a conversation that is there",
+  "ui/code-boxes.tsx": "a whole code being checked",
 };
 
 describe("click to content covers the new phone (#7604)", () => {

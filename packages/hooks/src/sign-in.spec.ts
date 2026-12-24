@@ -1,23 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  SIGN_IN_WORDS,
-  countdownClock,
-  maskEmail,
-  useSendAgainCountdown,
-} from "./sign-in";
-
-describe("maskEmail", () => {
-  it("keeps the first letter and the domain, as N-PhoneStates draws it", () => {
-    expect(maskEmail("jordan@state.edu")).toBe("j•••@state.edu");
-    expect(maskEmail("  j@state.edu ")).toBe("j•••@state.edu");
-  });
-
-  it("shows anything that isn't an address as given", () => {
-    expect(maskEmail("jordan")).toBe("jordan");
-    expect(maskEmail("@state.edu")).toBe("@state.edu");
-  });
-});
+import { countdownClock, useSendAgainCountdown } from "./sign-in";
 
 describe("countdownClock", () => {
   it("writes the wait as the boards do", () => {
@@ -25,13 +8,6 @@ describe("countdownClock", () => {
     expect(countdownClock(60)).toBe("1:00");
     expect(countdownClock(5)).toBe("0:05");
     expect(countdownClock(-3)).toBe("0:00");
-    expect(SIGN_IN_WORDS.sendAgainIn(42)).toBe("Send again in 0:42");
-  });
-
-  it("names the code's length and the masked address", () => {
-    expect(SIGN_IN_WORDS.codeLine("j•••@state.edu")).toBe(
-      "We sent a 6-digit code to j•••@state.edu",
-    );
   });
 });
 

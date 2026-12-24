@@ -230,7 +230,7 @@ export class CouncilChapterDto {
   @ApiProperty({
     type: ChapterListingDto,
     description:
-      "The chapter's public listing only: never its members or data (#4068 decision 11).",
+      "The chapter's public listing only: never its members or data.",
   })
   chapter: ChapterListingDto;
 }

@@ -16,6 +16,7 @@ import { MEMBER_REPOSITORY } from '../src/domain/repositories/member.repository.
 import { SupabaseAuthGuard } from '../src/interface/guards/supabase-auth.guard';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
+import { listenForTests } from './helpers/listen-app';
 
 const SALT = 'e2e-identity-salt';
 const USER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -69,7 +70,7 @@ describe('Analytics identity (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

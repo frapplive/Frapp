@@ -10,7 +10,6 @@ import {
   decideWhatsNew,
   type ReleaseNote,
 } from "@repo/validation";
-import { isWelcomeDueForMember } from "@/lib/onboarding/welcome-due";
 import {
   clearWhatsNewQuiet,
   markWhatsNewQuiet,
@@ -52,9 +51,7 @@ export type WhatsNewShown = {
  *
  * It checks once per mount, after the account's own record has answered
  * (`useAccountWhatsNewSeen`, a few seconds at most; without one it goes by
- * the phone's marker). A launch the welcome card is due on
- * (`lib/onboarding/welcome-due.ts`) and a fresh install record the entry
- * without showing it. A phone whose account has already seen the entry it
+ * the phone's marker). A fresh install records the entry without showing it. A phone whose account has already seen the entry it
  * would open, because another device showed it, records it quietly and
  * marks Settings → What's new instead (#4043).
  *
@@ -97,10 +94,9 @@ export function useWhatsNewDecision({
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
-      const [existingInstall, seen, welcomeDue] = await Promise.all([
+      const [existingInstall, seen] = await Promise.all([
         startWhatsNewBootRead(),
         readWhatsNewSeen(),
-        isWelcomeDueForMember(userId),
       ]);
       if (!live) return;
       // A known account that hasn't seen the newest entry backs no quiet mark
@@ -114,7 +110,6 @@ export function useWhatsNewDecision({
       const decision = decideWhatsNew({
         notes: RELEASE_NOTES,
         seen,
-        welcomeDue,
         existingInstall,
       });
       if (decision.show.length === 0) {

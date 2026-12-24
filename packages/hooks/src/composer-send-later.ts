@@ -90,7 +90,7 @@ export type ComposerSchedule = {
  * in an error toast; written in, the message is gone and the toast says so.
  * After the composer has gone (the member left the conversation or the
  * thread) the toast carries the words, since nothing is there to put them
- * back into. Once scheduled the files leave and the reply strip goes,
+ * back into. Once scheduled the files leave and the reply goes,
  * unless another reply was staged meanwhile.
  *
  * Rejects with {@link SendLaterRefused}, carrying the line said, whenever

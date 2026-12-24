@@ -5,11 +5,11 @@
  *
  * While it is held, only the check's own reads go out. Every other request
  * waits, a write too, and an answer already on its way isn't handed over, so
- * the screen stays what this device last showed. One read may be sent
- * meanwhile (`SENT_AHEAD_ROUTES`), and its answer is held like any other. The
- * gate that starts the hold ends it (`useKeptGate`): `allow` lets everything
- * through at once, and `refuse` fails what waited, and the read sent
- * meanwhile, as cancelled, so nothing reads it as an outage.
+ * the screen stays what this device last showed. What a tapped notification
+ * opens may be sent for meanwhile (`isSentAhead`), and its answer is held like
+ * any other. The gate that starts the hold ends it (`useKeptGate`): `allow`
+ * lets everything through at once, and `refuse` fails what waited, and what
+ * was sent for meanwhile, as cancelled, so nothing reads it as an outage.
  *
  * One per running app, as the session is: both clients ask it per request.
  */
@@ -31,15 +31,38 @@ const CHECK_ROUTES: ReadonlySet<string> = new Set([
 
 /**
  * What may be sent while the check is out, its answer kept back until the
- * check passes: the chat a tapped notification opens (Paul, 2026-12-24,
- * #8982), so its message is on its way while the check runs. The phone's
- * `readTappedChat` is the only caller that asks for this route by name; a
- * channel opened any other way reads its parts on their own routes, which
- * wait. The pick covers that one read, so a second route here is a new ask.
+ * check passes: the chat or the thread a tapped notification opens (Paul,
+ * 2026-12-24, #8982 and #9003), so its message is on its way while the check
+ * runs. The picks cover those reads, so anything more here is a new ask.
+ *
+ * Only the phone's `readTappedChat` asks for a chat by its route. A thread on
+ * screen reads the tapped one's routes too, so those go ahead for the thread
+ * that was tapped alone, and only until its reads are in (`readAhead`).
  */
-const SENT_AHEAD_ROUTES: ReadonlySet<string> = new Set([
-  "/v1/channels/{id}/open",
+const TAPPED_CHAT_ROUTE = "/v1/channels/{id}/open";
+const THREAD_ROUTES: ReadonlySet<string> = new Set([
+  "/v1/channels/{id}/threads/{rootId}",
+  "/v1/channels/{id}/threads/{rootId}/messages",
 ]);
+/** The threads being read ahead, by their first message. */
+const threadsAhead = new Set<unknown>();
+
+/** Lets `reads` of the thread under `rootId` go while the check is out. */
+export function readAhead(rootId: string, reads: () => Promise<unknown>): void {
+  threadsAhead.add(rootId);
+  const done = () => threadsAhead.delete(rootId);
+  reads().then(done, done);
+}
+
+/** The path a call fills its route with: `{ id, rootId }`. */
+type RoutePath = Readonly<Record<string, unknown>>;
+
+function isSentAhead(route: string, path: RoutePath): boolean {
+  return (
+    route === TAPPED_CHAT_ROUTE ||
+    (THREAD_ROUTES.has(route) && threadsAhead.has(path.rootId))
+  );
+}
 
 type Hold = {
   /**
@@ -120,9 +143,12 @@ export interface CallHold {
 }
 
 /** What a call to `route` waits for, or null when nothing holds it. */
-export function accessHoldFor(route: string): CallHold | null {
+export function accessHoldFor(
+  route: string,
+  path: RoutePath = {},
+): CallHold | null {
   if (CHECK_ROUTES.has(route)) return null;
-  if (!SENT_AHEAD_ROUTES.has(route)) {
+  if (!isSentAhead(route, path)) {
     return { send: accessHold(), answer: accessHold };
   }
   const refusedBefore = refusals;

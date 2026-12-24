@@ -24,32 +24,23 @@ tags:
     clearState: true
 - extendedWaitUntil:
     visible:
-      text: "Continue with email|Have a password\\?|Chat"
+      text: "Continue with email|Chat"
     timeout: 90000
 - takeScreenshot: proof-00-launched
 # The sign-in form's own steps, as subflows/sign-in.yaml takes them. That
 # subflow can't be reused whole: it waits for the old tab bar's `tab-index`
 # id, which the new look's tab bar doesn't carry.
-# The new look's sign-in (Cutover 4.6, #6564), which a fresh install gets:
-# the password form is under "Have a password?", its email field takes the
-# focus, and Next moves on to Password.
-- runFlow:
-    when:
-      visible: "Have a password\\?"
-    commands:
-      - tapOn: "Have a password\\?"
-      - inputText: ${PROOF_EMAIL}
-      - pressKey: Enter
-      - inputText: ${PROOF_PASSWORD}
-      - hideKeyboard
-      - takeScreenshot: proof-01-sign-in-filled
-      - tapOn: "Sign in"
+# Sign-in's steps (#8311): Continue with email opens the address on a screen
+# of its own, and the password form is a "Have a password?" under it. The
+# address field has the focus on arrival and keeps it, and Next moves on to
+# Password.
 - runFlow:
     when:
       visible: "Continue with email"
     commands:
       - tapOn: "Continue with email"
-      - tapOn: "you@university.edu"
+      - takeScreenshot: proof-00b-email-step
+      - tapOn: "Have a password\\?"
       - inputText: ${PROOF_EMAIL}
       - pressKey: Enter
       - inputText: ${PROOF_PASSWORD}
@@ -61,27 +52,23 @@ tags:
 # in its sign-in too (apps/web/tests/visual/demo-sign-in.ts).
 - extendedWaitUntil:
     visible:
-      text: "Agree to the Terms to continue|Welcome back.*|general(,.*)?"
+      text: "Agree and continue|general(,.*)?"
     timeout: 60000
 - runFlow:
     when:
-      visible: "Agree to the Terms to continue"
+      visible: "Agree and continue"
     commands:
       - takeScreenshot: proof-01b-terms
-      - tapOn:
-          id: "terms-checkbox"
       - tapOn: "Agree and continue"
-# A fresh install is new to the account, so Welcome back (#6564) comes next,
-# once the gate has decided.
 - extendedWaitUntil:
-    visible: "Welcome back.*|general(,.*)?"
+    visible: "general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
-# Welcome back's Continue lands in the chapter's channel with the tabs under
-# it, and the subflow above took its "Back to Channels". If that label wasn't
-# there, take Android's Back as a member would: with the tabs under the
-# channel it reaches Chat home, known by its channel filter; without them it
-# leaves Frapp and the wait below fails, which is the bug it would be.
+# Signing in lands in the chapter's channel with the tabs under it, and the
+# subflow above took its "Back to Channels". If that label wasn't there, take
+# Android's Back as a member would: with the tabs under the channel it reaches
+# Chat home, known by its channel filter; without them it leaves Frapp and the
+# wait below fails, which is the bug it would be.
 - runFlow:
     when:
       notVisible: "Filter channels"

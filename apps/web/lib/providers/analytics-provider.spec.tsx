@@ -11,6 +11,7 @@ const {
   mockClient,
   mockUseCurrentChapter,
   applyAnalyticsOptOut,
+  useRecorder,
   pathname,
 } = vi.hoisted(() => {
   const post = vi.fn();
@@ -21,6 +22,7 @@ const {
     mockClient: { POST: post },
     mockUseCurrentChapter: vi.fn(),
     applyAnalyticsOptOut: vi.fn(),
+    useRecorder: vi.fn(),
     pathname: { current: null as string | null },
   };
 });
@@ -40,6 +42,8 @@ vi.mock("@repo/hooks", () => ({
   useOrgConfig: () => ({ data: undefined, isError: true }),
 }));
 
+vi.mock("@repo/hooks/use-recorder", () => ({ useRecorder }));
+
 vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
   const actual =
     await importOriginal<
@@ -55,9 +59,8 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
   };
 });
 
-const { AnalyticsProvider, AnalyticsContext } = await import(
-  "./analytics-provider"
-);
+const { AnalyticsProvider, AnalyticsContext } =
+  await import("./analytics-provider");
 
 function Emitter() {
   const track = useContext(AnalyticsContext) ?? (() => {});
@@ -90,6 +93,7 @@ describe("AnalyticsProvider client-side opt-out", () => {
     mockPost.mockResolvedValue({ data: {}, error: undefined });
     mockUseCurrentChapter.mockReset();
     applyAnalyticsOptOut.mockReset();
+    useRecorder.mockReset();
   });
 
   it("posts the event when the chapter has not opted out", () => {
@@ -118,12 +122,15 @@ describe("AnalyticsProvider client-side opt-out", () => {
     expect(mockPost).not.toHaveBeenCalled();
     expect(applyAnalyticsOptOut).toHaveBeenCalledWith(true);
     expect(applyAnalyticsOptOut).not.toHaveBeenCalledWith(false);
+    expect(useRecorder).toHaveBeenLastCalledWith(true);
   });
 
   it("stays opted out while the chapter read is pending, then opts in", () => {
     mockUseCurrentChapter.mockReturnValue({ data: undefined, isError: false });
     const view = render(tree());
     expect(applyAnalyticsOptOut).toHaveBeenLastCalledWith(true);
+    // Our own records wait on the device meanwhile, and begin at once.
+    expect(useRecorder).toHaveBeenLastCalledWith(false);
     fireEvent.click(screen.getByText("emit"));
     expect(mockPost).not.toHaveBeenCalled();
 

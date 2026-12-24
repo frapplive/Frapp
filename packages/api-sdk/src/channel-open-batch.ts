@@ -1,7 +1,7 @@
 import type { Middleware } from "openapi-fetch";
 import {
   FIRST_SCREEN_BATCH_WINDOW_MS,
-  isReadStamp,
+  isBookkeeping,
   jsonResponse,
   sessionOf,
 } from "./first-screen-batch";
@@ -9,7 +9,7 @@ import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 import type { components } from "./types";
 
 /** What `GET /v1/channels/{id}/open` answers (#7465). */
-export type ChannelOpen = components["schemas"]["ChannelOpenDto"];
+type ChannelOpen = components["schemas"]["ChannelOpenDto"];
 
 /** One reaction or card action row in a {@link ChannelOpen}. */
 export type ChannelOpenAction = components["schemas"]["ChannelOpenActionDto"];
@@ -300,15 +300,22 @@ function answerFrom(
 }
 
 /**
- * Writes that change nothing an open says, sent around the tap on a
- * notification while its chat's open is out (#8982): the receipt that marks
- * it read, this phone's push token, and what the member pressed.
+ * Sent around the tap on a notification while its chat's open is out (#8982):
+ * the receipt that marks it read, this phone's push token, and what the member
+ * pressed.
  */
 const UNRELATED_WRITES: ReadonlySet<string> = new Set([
   "/v1/notifications/{id}/read",
   "/v1/push-tokens",
   "/v1/analytics/events",
 ]);
+
+/**
+ * Whether a write changes nothing an open says. Any other may (a reaction, a
+ * rename, a member added), so it drops the session's held opens.
+ */
+const leavesOpensTrue = (method: string, schemaPath: string): boolean =>
+  isBookkeeping(method, schemaPath) || UNRELATED_WRITES.has(schemaPath);
 
 function isChannelOpen(body: unknown): body is ChannelOpen {
   return (
@@ -354,8 +361,8 @@ function withoutOpenHeader(request: Request): {
  * nothing), a failed, refused or stalled open (an API without the route, a
  * channel the member can't read, whose own routes then answer the 403 or 404
  * the screen knows how to show), a part it already handed out or had nothing
- * for (`answerFrom`), or anything after a write by the same session other
- * than the read stamp (`isReadStamp`) and `UNRELATED_WRITES`. An open asked for before such a write
+ * for (`answerFrom`), or anything after a write by the same session that may
+ * change it (`leavesOpensTrue`). An open asked for before such a write
  * still answers the reads that were waiting on it, as their own routes would
  * have had they raced the write, but is not held.
  *
@@ -370,8 +377,11 @@ function withoutOpenHeader(request: Request): {
  */
 export function createChannelOpenMiddleware(options: {
   windowMs?: number;
-  /** Sends the open: `client.ts`'s `fetchWithTimeout`. */
-  send: (request: Request) => Promise<Response>;
+  /**
+   * Sends the open: `client.ts`'s `fetchWithTimeout`. `byName` for one the
+   * caller asked for itself, not on its reads' behalf.
+   */
+  send: (request: Request, byName: boolean) => Promise<Response>;
 }): Middleware {
   const windowMs = options.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
 
@@ -384,6 +394,7 @@ export function createChannelOpenMiddleware(options: {
     key: string,
     request: Request,
     writesAtStart: number,
+    byName: boolean,
   ): Promise<{ response: Response; entry: Held | null }> => {
     let landed: () => void = () => undefined;
     const arrival = new Promise<void>((resolve) => {
@@ -391,7 +402,7 @@ export function createChannelOpenMiddleware(options: {
     });
     inFlight.set(key, arrival);
     try {
-      const response = await options.send(request);
+      const response = await options.send(request, byName);
       const open: unknown = response.ok ? await response.json() : null;
       if (!isChannelOpen(open)) return { response, entry: null };
       const entry: Held = {
@@ -431,6 +442,7 @@ export function createChannelOpenMiddleware(options: {
         key,
         new Request(url.toString(), { method: "GET", headers }),
         batch.writesAtStart,
+        false,
       ));
     } catch {
       entry = null;
@@ -450,14 +462,7 @@ export function createChannelOpenMiddleware(options: {
       const session = sessionOf(request);
       sweep(Date.now());
       if (request.method !== "GET" && request.method !== "HEAD") {
-        // The read stamp an open sends itself leaves every held open true, and
-        // so do the writes a launch and a tapped notification send. Any other
-        // may change what an open said (a reaction, a rename, a member added),
-        // so it drops them.
-        if (
-          !isReadStamp(request.method, schemaPath) &&
-          !UNRELATED_WRITES.has(schemaPath)
-        ) {
+        if (!leavesOpensTrue(request.method, schemaPath)) {
           forgetSession(session);
         }
         return passOn;
@@ -466,7 +471,8 @@ export function createChannelOpenMiddleware(options: {
       const keyOf = (channel: string) => `${session}|${chapter}|${channel}`;
       if (schemaPath === "/v1/channels/{id}/open") {
         const id = String(params?.path?.id ?? "");
-        return readOpen(keyOf(id), request, writes.get(session) ?? 0).then(
+        const writesAtStart = writes.get(session) ?? 0;
+        return readOpen(keyOf(id), request, writesAtStart, true).then(
           ({ response, entry }) => {
             // An answer that isn't an open has been read, so not `response`.
             if (!entry) return response.ok ? jsonResponse(null) : response;

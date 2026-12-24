@@ -61,11 +61,11 @@ function displayNameFromMetadata(
  * Sign in with Apple does: the phone stores Apple's `given_name` and
  * `family_name` beside the joined `full_name` (`apps/mobile/lib/apple-auth.ts`).
  * Supabase keeps only Google's full name, which the database splits on its
- * last word (`users_keep_name_parts`) for the member to check on Your room.
+ * last word (`users_keep_name_parts`) for the member to check on the name step.
  * Parts that join longer than a name may be are not kept: the cut
  * `display_name` stands alone, split by the database, so a part never
- * disagrees with it. Your room holds the parts to the rest of the rule when
- * the member confirms them.
+ * disagrees with it. The name step holds the parts to the rest of the rule
+ * when the member confirms them.
  */
 function namePartsFromMetadata(
   metadata: Record<string, unknown> | null | undefined,

@@ -21,10 +21,8 @@
  * Kept deliberately tiny and dependency-free so both the hook and the pin test
  * can import it without pulling in React or the Supabase client.
  *
- * Moved here from `apps/web/lib/realtime/change-topics.ts` (#3929) when mobile
- * began listening on `notif:<users.id>` too
- * (`apps/mobile/lib/notifications/use-notification-ping.ts`), so both clients
- * build the topic from one definition.
+ * Web and the phone both listen on `notif:<users.id>` (#3929), so both build
+ * the topic from this one definition.
  */
 
 /** The `event` name every change ping is sent under (`realtime.send(..., 'change', ...)`). */

@@ -165,20 +165,20 @@ describe("markRecorded (#1789)", () => {
       cache,
       "cm-rec",
       replay,
-      "Not confirmed — these points may or may not have been recorded.",
+      "Couldn't confirm these points were recorded.",
     );
     expect(cache.byId["cm-rec"]?._replay).toEqual(replay);
 
     cache = markRecorded(
       cache,
       "cm-rec",
-      "Points recorded — the chat card didn't post. Don't run this command again.",
+      "Points recorded. Its card didn't post, so don't send it again.",
     );
 
     const recorded = cache.byId["cm-rec"];
     expect(recorded?._status).toBe("recorded");
     expect(recorded?._replay).toBeUndefined();
-    expect(recorded?._error).toMatch(/don't run this command again/i);
+    expect(recorded?._error).toMatch(/don't send it again/i);
     expect(recorded?.kind).toBe("loading");
   });
 });

@@ -346,7 +346,7 @@ export class MemberController {
         member.id,
         dto.has_completed_onboarding,
       );
-    // The member has just given their name (web /welcome, phone s03), so the
+    // The member has just given their name (`/welcome`), so the
     // chapter hears who joined now rather than at redeem (#5627).
     if (firstFinish) await this.inviteService.announceJoin(updated);
     return updated;

@@ -488,6 +488,9 @@ describe("a message written while an earlier send is out (#3464)", () => {
       gate.reject(new Error("storage full"));
       await first;
     });
+    // Out of the composer, so the reply it carried isn't put back over the
+    // next message (#9020).
+    expect(await first).toBe(true);
 
     expect(result.current.draft).toBe("");
     expect(result.current.sendError).toBe(
@@ -2710,6 +2713,7 @@ describe("a channel a tapped notification opened (#8982)", () => {
     const client = createClient(GET);
     readTappedChat(queryClient, client as never, {
       channelId: CHANNEL,
+      threadRootId: null,
       messageId: "tapped",
     });
     const { result } = renderHook(() => useChatChannel(CHANNEL), {

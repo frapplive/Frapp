@@ -186,7 +186,7 @@ export class DismissOpsNudgeDto {
     required: false,
     default: true,
     description:
-      '`false` brings the card back: the Undo beside "Setup hidden" (#6563).',
+      '`false` brings the card back: the Undo beside "First steps hidden" (#6563).',
   })
   @IsOptional()
   @IsStrictBoolean()

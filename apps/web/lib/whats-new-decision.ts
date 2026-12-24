@@ -13,7 +13,6 @@ import {
   decideWhatsNew,
   type ReleaseNote,
 } from "@repo/validation";
-import { isWelcomeDue } from "@/lib/onboarding/welcome-due";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import {
   accountPredatesNote,
@@ -44,12 +43,12 @@ type Membership = { chapter_id: string };
  * markers (`lib/whats-new.ts`).
  *
  * It waits its turn. Nothing is decided until the member's account and
- * chapter are known, so a member with no chapter is never checked. A visit
- * a new member's welcome card owns (`lib/onboarding/welcome-due.ts`) records
- * the entry without showing it. When it is time to open, it stands down if
- * another dialog or menu is up or the address is one it must not cover
- * (`suppressedPrefixes`): the entry stays unread, the account menu's What's
- * new row carries a mark, and the next navigation tries again.
+ * chapter are known, so a member with no chapter is never checked. When it is
+ * time to open, it stands down if another dialog or menu is up or the address
+ * is one it must not cover (`suppressedPrefixes`): the entry stays unread, the
+ * account menu's What's new row carries a mark, and the next navigation tries
+ * again. While the member can't see the app yet (`hidden`), its wait hasn't
+ * begun.
  *
  * The entry is recorded as seen when it opens, so a reload doesn't bring it
  * back, and on the account too (#4043): a browser whose account has already
@@ -61,6 +60,7 @@ type Membership = { chapter_id: string };
 export function useWhatsNewDecision(
   pathname: string | null,
   suppressedPrefixes: readonly string[],
+  hidden = false,
 ): { shown: readonly ReleaseNote[] | null; close: () => void } {
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
   const chaptersQuery = useAccessibleChapters();
@@ -106,7 +106,6 @@ export function useWhatsNewDecision(
     const decision = decideWhatsNew({
       notes: RELEASE_NOTES,
       seen: readWhatsNewSeen(),
-      welcomeDue: isWelcomeDue(user.id ?? null, membership.chapter_id),
       existingInstall,
     });
     if (decision.show.length === 0) {
@@ -123,7 +122,7 @@ export function useWhatsNewDecision(
   // The list's identity, not its contents, is what a caller passes anew.
   const suppressedKey = suppressedPrefixes.join("\n");
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || hidden) return;
     const suppressed = suppressedKey.split("\n").filter(Boolean);
     if (
       suppressed.some(
@@ -139,7 +138,6 @@ export function useWhatsNewDecision(
       const decision = decideWhatsNew({
         notes: RELEASE_NOTES,
         seen: readWhatsNewSeen(),
-        welcomeDue: false,
         existingInstall: pending.existingInstall,
       });
       if (decision.show.length === 0) {
@@ -153,7 +151,7 @@ export function useWhatsNewDecision(
       if (version) recordOnAccount(version);
     }, WHATS_NEW_OPEN_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [pending, pathname, suppressedKey, recordOnAccount]);
+  }, [pending, hidden, pathname, suppressedKey, recordOnAccount]);
 
   return { shown, close: () => setShown(null) };
 }

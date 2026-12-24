@@ -12,6 +12,7 @@ import {
   useActiveChapterId,
   useCurrentChapter,
 } from "@repo/hooks";
+import { useRecorder } from "@repo/hooks/use-recorder";
 import {
   isChapterAnalyticsOptedOut,
   type AnalyticsProperties,
@@ -64,6 +65,8 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
   const chapterId = useActiveChapterId();
   const chapterQuery = useCurrentChapter();
   const optedOut = isChapterAnalyticsOptedOut(chapterQuery.data);
+  // Our own records wait on the phone, so they need no answer to begin.
+  useRecorder(chapterQuery.data?.analytics_opt_out === true);
 
   useEffect(() => {
     applyAnalyticsOptOut(optedOut);
@@ -108,9 +111,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         requireChapter: true,
       });
       if (!body) return;
-      void client
-        .POST("/v1/analytics/events", { body })
-        .catch(() => undefined);
+      void client.POST("/v1/analytics/events", { body }).catch(() => undefined);
     },
     [chapterId, client, optedOut],
   );

@@ -39,7 +39,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How long Undo stays possible, and the suggestion's words are kept for it. */
-export const NEXT_AGENDA_UNDO_MS = DAY_MS;
+const NEXT_AGENDA_UNDO_MS = DAY_MS;
 
 /** What a send did, and where the item went. */
 export interface NextAgendaOutcome {
@@ -470,7 +470,7 @@ function nullIfNotFound(error: unknown): null {
  * when its title had to be cut from it, else the title, as an agenda item
  * holds them.
  */
-export function agendaTextOf(row: AiSuggestion): string {
+function agendaTextOf(row: AiSuggestion): string {
   const title = typeof row.payload.title === 'string' ? row.payload.title : '';
   return normalizeAgendaText(row.quote ?? title).slice(
     0,

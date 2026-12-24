@@ -234,7 +234,7 @@ export function createHistoryPageFetcher(
 /**
  * Reads a channel's newest page and its actions in one request, by asking for
  * `GET /v1/channels/{id}/open` by name. For the chat a tapped notification
- * opens, the one read that may be sent while the access check is out
+ * opens: a call to this route may be sent while the access check is out
  * (`access-hold.ts` in `@repo/hooks`), so nothing else may use it.
  *
  * An open that fails falls back to the page's own route, as the SDK's batch

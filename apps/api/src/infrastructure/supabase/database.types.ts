@@ -39,7 +39,9 @@ import type {
   ChapterActivationMilestone,
   ChapterAiSettings,
   ChapterAuditLog,
+  ChapterCouncilEmailOffRow,
   ChapterCouncilEvent,
+  ChapterCouncilMatches,
   ChapterCouncilRoleRow,
   ChapterCustomField,
   ChapterDirectoryEntry,
@@ -101,6 +103,8 @@ import type {
   CouncilEventCount,
   CouncilEventGoing,
   CouncilEventPerson,
+  CouncilJobRole,
+  CouncilOfficerRow,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
   CouncilReview,
@@ -127,6 +131,8 @@ import type {
   InterestFormVerification,
   Invite,
   InviteShare,
+  LakeChapterWeek,
+  LakeState,
   Meeting,
   MeetingActionItemMessageLink,
   MeetingActionItemTaskLink,
@@ -334,6 +340,7 @@ export interface Database {
       chapter_activation_milestones: TableDefinition<ChapterActivationMilestone>;
       chapter_ai_settings: TableDefinition<ChapterAiSettings>;
       chapter_audit_log: TableDefinition<ChapterAuditLog>;
+      chapter_council_email_off: TableDefinition<ChapterCouncilEmailOffRow>;
       chapter_council_roles: TableDefinition<ChapterCouncilRoleRow>;
       chapter_custom_fields: TableDefinition<ChapterCustomField>;
       chapter_directory: TableDefinition<ChapterDirectoryEntry>;
@@ -520,8 +527,8 @@ export interface Database {
       };
       /**
        * `20261129193915` (#6061 step 2). Activity's event lists (invited,
-       * made, ended), the Alumni role and the caller's attendance on them, in
-       * one round trip; service role only.
+       * made, ended) and the caller's attendance on them, in one round trip;
+       * service role only.
        */
       activity_event_reads: {
         Args: {
@@ -791,6 +798,20 @@ export interface Database {
           p_since?: string | null;
         };
         Returns: ChapterCouncilEvent[];
+      };
+      /** `20261224093712` (#8921). A chapter's answers to each job, and its roles. */
+      chapter_council_matches: {
+        Args: { p_chapter_id: string; p_labels: string[] };
+        Returns: ChapterCouncilMatches;
+      };
+      /**
+       * `20261224075748` (#8969). What each chapter's people did, week by
+       * week from the Monday of `p_from`, without `p_team`'s accounts.
+       * Service role only.
+       */
+      chapter_weeks: {
+        Args: { p_from: string; p_team: string[] };
+        Returns: LakeChapterWeek[];
       };
       /**
        * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
@@ -1120,6 +1141,11 @@ export interface Database {
         Args: { p_council_id: string };
         Returns: Json;
       };
+      /** `20261224093712` (#8921). Which of these chapters' roles do each job. */
+      council_job_roles: {
+        Args: { p_chapter_ids: string[]; p_labels: string[] };
+        Returns: CouncilJobRole[];
+      };
       council_master_list: {
         Args: {
           p_council_id: string;
@@ -1127,6 +1153,16 @@ export interface Database {
           p_actor_user_id: string;
         };
         Returns: Json;
+      };
+      /** `20261224093712` (#8921). Whether someone does one of these jobs. */
+      council_officer_self: {
+        Args: { p_chapter_id: string; p_user_id: string; p_labels: string[] };
+        Returns: { officer: boolean; email_shared: boolean }[];
+      };
+      /** `20261224093712` (#8921). Who does each job in an approved council's chapters. */
+      council_officers: {
+        Args: { p_council_id: string; p_labels: string[] };
+        Returns: CouncilOfficerRow[];
       };
       council_review_facts: {
         Args: { p_council_id: string };
@@ -1577,6 +1613,14 @@ export interface Database {
         };
         Returns: ChannelReadReceipt[];
       };
+      /**
+       * `20261224075748` (#8969). How each chapter stands tonight, without
+       * `p_team`'s accounts, and every deleted account. Service role only.
+       */
+      lake_state: {
+        Args: { p_team: string[] };
+        Returns: LakeState;
+      };
       leave_group_dm: {
         Args: {
           p_channel_id: string;
@@ -1677,6 +1721,20 @@ export interface Database {
           p_study_minutes: number | null;
         };
         Returns: string[];
+      };
+      /**
+       * `20261224093712` (#8921). Matches a council's job to the chapter's roles, or
+       * says it has none; neither clears the answer.
+       */
+      match_chapter_council_role: {
+        Args: {
+          p_chapter_id: string;
+          p_label: string;
+          p_role_ids: string[];
+          p_none: boolean;
+          p_set_by: string;
+        };
+        Returns: undefined;
       };
       /**
        * `20261112165050` (#720) — retrieval candidates for one chapter, for a

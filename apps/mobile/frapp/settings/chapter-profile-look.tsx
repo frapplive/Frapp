@@ -206,7 +206,7 @@ export function AccentScreen({
   });
 
   const group = (title: string, swatches: readonly AccentSwatch[]) => (
-    <View>
+    <View key={title}>
       <SectionHeader title={title} />
       <View style={styles.swatches}>
         {swatches.map((swatch) => (

@@ -328,7 +328,7 @@ const ATTENDANCE_STRENGTH: Record<EventAttendanceStatus, number> = {
  * matches everyone, are left out, except an invitation to a role everyone
  * doesn't reach (`off`). Null when a tier is not in `tierRoles`.
  */
-export function attendanceByRole(
+function attendanceByRole(
   draft: EventAttendanceDraft,
   tierRoles: ReadonlyMap<string, readonly string[]>,
   knownRoles: ReadonlySet<string>,
@@ -847,7 +847,7 @@ export class CreateTaskActTool implements ActTool {
  * meets on the first meeting's weekday or day of the month. How long it runs
  * is the form's to change (the card's Edit).
  */
-export function proposedRepeatRule(
+function proposedRepeatRule(
   repeats: ActRepeat,
   date: string,
   timeZone: string,

@@ -33,7 +33,7 @@ The pages themselves are the record of what they say. Their wording is approved 
 - The time and version are stamped from the server's clock and constant, never from the client. A request can only claim that the person agreed, and only a JSON `true` counts, because the API's type conversion would turn the text `"false"` into `true`.
 - The server decides who has to accept again, and clients never compare versions. An installed app can't be updated, so one with an old constant would disagree with the server for as long as it stays installed.
 - Accepting the same version again keeps the first date.
-- A locked chapter is answered with its lock before the Terms, and a join refused for the Terms leaves the invite usable.
+- A join refused for the Terms leaves the invite usable.
 - Accepted risk: the server does not refuse writes from an older member who hasn't accepted. Only the Terms page stands in the way, because refusing would need a user read in `ChapterGuard` on every request.
 
 ### Changing a page

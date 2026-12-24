@@ -180,7 +180,7 @@ import {
 } from "./use-staged-photos";
 export type { StagedPhoto };
 
-export interface SendOptions {
+interface SendOptions {
   /**
    * The message this one replies to: the one the member answered, a reply
    * included (#8205).
@@ -291,10 +291,12 @@ export interface UseChatChannelResult {
    * are this hook's existing jobs. A photo staged in #general riding the next
    * message in #dues is the bug that shape prevents.
    *
-   * Resolves `true` once the message is in the outbox, `false` when nothing
-   * was queued (an empty body, an earlier send still in flight, no runtime, or an
-   * outbox that refused the row), so a caller holding state for this send (a
-   * staged reply) can keep it. Never rejects, except with `keepDraft`
+   * Resolves `false` when the composer still holds the message (an empty
+   * body, an earlier send still in flight, no runtime, or an outbox that
+   * refused the row), so a caller holding state for this send (a staged
+   * reply) can keep it. Resolves `true` once the message is out of the
+   * composer: in the outbox, or refused and discarded because the next one
+   * was already started (#9020). Never rejects, except with `keepDraft`
    * (words written elsewhere), which has no draft to restore into.
    *
    * Photos hold the send until every one is in (#8179): one still going up
@@ -1134,7 +1136,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         channelId,
         revision: composerRevisionRef.current,
       };
-      let queued = false;
+      let gone = true;
       const forChannelId = channelId;
       const generation = ++sendGenerationRef.current;
       newestSendRef.current.set(channelId, generation);
@@ -1168,7 +1170,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) void askChatHint(apiClient, result.sent);
-        queued = true;
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
         // debounced save writing it; clearing here would delete that save, so
@@ -1211,13 +1212,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
             putBackPhotos(staged);
+            gone = false;
             setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
       } finally {
         sendsOutRef.current -= 1;
       }
-      return queued;
+      return gone;
     },
     [
       alreadySent,

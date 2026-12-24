@@ -6,6 +6,7 @@ type Read<T> = {
   data: T | undefined;
   isError: boolean;
   isFetching: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
   error: unknown;
   refetch: () => Promise<unknown>;
 };
@@ -13,6 +14,7 @@ const read = <T,>(data: T | undefined, isError = false): Read<T> => ({
   data,
   isError,
   isFetching: false,
+  fetchStatus: "idle",
   // A request that got no answer: the failure a retry can fix.
   error: isError ? { statusCode: 503, message: "down" } : null,
   refetch: vi.fn(async () => undefined),
@@ -30,8 +32,6 @@ const state = vi.hoisted(() => ({
   me: undefined as unknown,
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   routerReplace: vi.fn(),
-  welcomeBack: "not-due" as "deciding" | "due" | "not-due",
-  createdAt: [] as unknown[],
   kept: null as unknown,
   keepOpen: vi.fn(),
   forget: vi.fn(),
@@ -48,8 +48,12 @@ vi.mock("@repo/hooks", async () => {
   const steps = await vi.importActual<typeof import("@repo/hooks/join-steps")>(
     "@repo/hooks/join-steps",
   );
+  const only = await vi.importActual<
+    typeof import("@repo/hooks/use-only-chapter")
+  >("@repo/hooks/use-only-chapter");
   return {
     ...gate,
+    ...only,
     NAME_ONLY_PARAM: steps.NAME_ONLY_PARAM,
     NAME_ONLY_VALUE: steps.NAME_ONLY_VALUE,
     useCurrentUser: () => state.me,
@@ -85,7 +89,7 @@ vi.mock("@/lib/stores/role-preview-store", () => ({
     pick({ preview: state.previewing ? {} : null }),
 }));
 // Each page the gate draws has its own spec; here only which one shows.
-vi.mock("./terms-page", () => ({
+vi.mock("../start/gate/terms-page", () => ({
   TermsPage: () => <p>the Terms page</p>,
 }));
 vi.mock("./no-access-page", () => ({
@@ -101,23 +105,12 @@ vi.mock("./no-access-page", () => ({
     </button>
   ),
 }));
-vi.mock("./choose-chapter-page", () => ({
-  ChooseChapterPage: ({ memberships }: { memberships: unknown[] }) => (
-    <p>{`choose among ${memberships.length}`}</p>
-  ),
+vi.mock("../start/gate/chapters-page", () => ({
+  ChaptersPage: () => <p>your chapters</p>,
 }));
 
 vi.mock("../shell/app-frame", () => ({
   AppFrame: () => <p>the empty frame</p>,
-}));
-vi.mock("../onboarding/welcome-back/use-welcome-back-gate", () => ({
-  useWelcomeBackGate: (createdAt: unknown) => {
-    state.createdAt.push(createdAt);
-    return state.welcomeBack;
-  },
-}));
-vi.mock("../onboarding/welcome-back/welcome-back-page", () => ({
-  WelcomeBackPage: () => <p>Welcome back</p>,
 }));
 
 import {
@@ -156,18 +149,16 @@ function settle() {
   state.permissions = read({ permissions: ["members:view"] });
   state.current = read({ kind: "chapter" });
   state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
-  state.welcomeBack = "not-due";
-  state.createdAt = [];
   state.kept = null;
 }
 
 const PAGE = "a page of the new Frapp";
-const drawGate = () =>
-  render(
-    <AppGate>
-      <p>{PAGE}</p>
-    </AppGate>,
-  );
+const gate = () => (
+  <AppGate>
+    <p>{PAGE}</p>
+  </AppGate>
+);
+const drawGate = () => render(gate());
 const pageShows = () => screen.queryByText(PAGE) !== null;
 const frameShows = () => screen.queryByText("the empty frame") !== null;
 
@@ -249,7 +240,7 @@ describe("AppGate", () => {
     expect(replace).toHaveBeenCalledWith("/welcome");
   });
 
-  it("sends a set-up member who never confirmed their real name to Your room alone (#8209)", () => {
+  it("sends a set-up member who never confirmed their real name to the name step alone (#8209)", () => {
     state.me = read({ id: "u1", name_confirmed_at: null });
     drawGate();
     expect(pageShows()).toBe(false);
@@ -284,12 +275,19 @@ describe("AppGate", () => {
     expect(replace).toHaveBeenCalledWith("/join");
   });
 
+  it("waits for a list of none that is being read again: they may have just got one", () => {
+    state.chapters = { ...read([]), fetchStatus: "fetching" };
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it("opens a member's only chapter for them, without asking", async () => {
     state.activeChapterId = null;
     state.permissions = read(undefined);
     drawGate();
     expect(pageShows()).toBe(false);
-    expect(screen.queryByText(/choose among/)).toBeNull();
+    expect(screen.queryByText("your chapters")).toBeNull();
     await waitFor(() => expect(state.selectChapter).toHaveBeenCalledWith("c1"));
   });
 
@@ -298,7 +296,7 @@ describe("AppGate", () => {
     state.permissions = read(undefined);
     state.selectChapter.mockResolvedValueOnce(false);
     drawGate();
-    expect(await screen.findByText("choose among 1")).toBeTruthy();
+    expect(await screen.findByText("your chapters")).toBeTruthy();
     expect(state.selectChapter).toHaveBeenCalledTimes(1);
     expect(pageShows()).toBe(false);
   });
@@ -311,9 +309,47 @@ describe("AppGate", () => {
       { chapter_id: "c2", has_completed_onboarding: true },
     ]);
     drawGate();
-    expect(screen.getByText("choose among 2")).toBeTruthy();
+    expect(screen.getByText("your chapters")).toBeTruthy();
     expect(state.selectChapter).not.toHaveBeenCalled();
     expect(pageShows()).toBe(false);
+  });
+
+  it("keeps the chosen chapter's door up until the app behind it can draw", () => {
+    state.activeChapterId = null;
+    state.permissions = read(undefined);
+    state.chapters = read([
+      member,
+      { chapter_id: "c2", has_completed_onboarding: true },
+    ]);
+    const { rerender } = drawGate();
+    // Chosen, and its own reads are out.
+    state.activeChapterId = "c2";
+    rerender(gate());
+    expect(screen.getByText("your chapters")).toBeTruthy();
+    expect(frameShows()).toBe(false);
+    state.permissions = read({ permissions: ["members:view"] });
+    rerender(gate());
+    expect(screen.queryByText("your chapters")).toBeNull();
+    expect(pageShows()).toBe(true);
+    // Any later wait is the app's own.
+    state.permissions = read(undefined);
+    rerender(gate());
+    expect(screen.queryByText("your chapters")).toBeNull();
+  });
+
+  it("goes from the Terms to the chapters", () => {
+    state.activeChapterId = null;
+    state.permissions = read(undefined);
+    state.legal = read({ required: true });
+    state.chapters = read([
+      member,
+      { chapter_id: "c2", has_completed_onboarding: true },
+    ]);
+    const { rerender } = drawGate();
+    expect(screen.getByText("the Terms page")).toBeTruthy();
+    state.legal = read({ required: false });
+    rerender(gate());
+    expect(screen.getByText("your chapters")).toBeTruthy();
   });
 
   it("waits for the kept chapter to be read before asking", () => {
@@ -325,7 +361,7 @@ describe("AppGate", () => {
       { chapter_id: "c2", has_completed_onboarding: true },
     ]);
     drawGate();
-    expect(screen.queryByText(/choose among/)).toBeNull();
+    expect(screen.queryByText("your chapters")).toBeNull();
     expect(frameShows()).toBe(true);
   });
 
@@ -364,47 +400,6 @@ describe("AppGate", () => {
     drawGate();
     expect(pageShows()).toBe(false);
     expect(state.routerReplace).toHaveBeenCalledWith("/messages");
-  });
-
-  it("draws Welcome back in place of the page in a browser that never held the account (#6564)", () => {
-    state.welcomeBack = "due";
-    drawGate();
-    expect(pageShows()).toBe(false);
-    expect(screen.getByText("Welcome back")).toBeTruthy();
-    expect(replace).not.toHaveBeenCalled();
-  });
-
-  it("holds while Welcome back is still being decided (#6564)", () => {
-    state.welcomeBack = "deciding";
-    drawGate();
-    expect(pageShows()).toBe(false);
-    expect(frameShows()).toBe(true);
-  });
-
-  it("asks Welcome back about the chapter being opened (#6564)", () => {
-    state.chapters = read([
-      { ...member, chapter: { created_at: "2024-01-01T00:00:00Z" } },
-    ]);
-    drawGate();
-    expect(state.createdAt.at(-1)).toBe("2024-01-01T00:00:00Z");
-  });
-
-  it("sends a member who hasn't finished joining to joining's welcome, not Welcome back (#6564)", () => {
-    state.chapters = read([
-      { chapter_id: "c1", has_completed_onboarding: false },
-    ]);
-    state.welcomeBack = "due";
-    drawGate();
-    expect(screen.queryByText("Welcome back")).toBeNull();
-    expect(replace).toHaveBeenCalledWith("/welcome");
-  });
-
-  it("asks which chapter before Welcome back (#6564)", () => {
-    state.chapters = read([member, { ...member, chapter_id: "c2" }]);
-    state.activeChapterId = null;
-    state.welcomeBack = "due";
-    drawGate();
-    expect(screen.getByText("choose among 2")).toBeTruthy();
   });
 });
 

@@ -876,7 +876,7 @@ export class UpdateTaskDto {
  * The most members one `POST /v1/tasks/:id/group/remove` takes out (#5492):
  * above any chapter's roster, so a whole chapter fits in one call.
  */
-export const TASK_GROUP_REMOVE_MAX = 1000;
+const TASK_GROUP_REMOVE_MAX = 1000;
 
 /** `POST /v1/tasks/:id/group/remove` (#5492). */
 export class RemoveFromTaskGroupDto {
@@ -911,7 +911,7 @@ export class RemoveFromTaskGroupResponseDto {
  * The most members one `POST /v1/tasks/:id/group/add` adds (#5905): the
  * bound on picking people for a new task.
  */
-export const TASK_GROUP_ADD_MAX = TASK_PEOPLE_MAX;
+const TASK_GROUP_ADD_MAX = TASK_PEOPLE_MAX;
 
 /** `POST /v1/tasks/:id/group/add` (#5905). */
 export class AddToTaskGroupDto {

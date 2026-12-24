@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,7 +16,11 @@ import {
 import type { BlockState, ThreadRow } from "@repo/chat-core/blocks";
 import { DELETED_MESSAGE_PLACEHOLDER } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
+import {
+  LIST_RESTS_AFTER_MS,
+  NEW_MESSAGES_DIVIDER_LABEL,
+  type NewMessagesMark,
+} from "@repo/hooks";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import {
   CHANNEL_VIEW_WORDS,
@@ -114,6 +119,7 @@ const KIT: RowKit = {
   openThread: null,
   retry: vi.fn(),
   discard: vi.fn(),
+  replay: null,
   jumpTo: vi.fn(),
   act: null,
   memberCount: null,
@@ -330,6 +336,53 @@ describe("Timeline's older history (#7421)", () => {
       expect(loadOlder).not.toHaveBeenCalled();
       cleanup();
     }
+  });
+});
+
+describe("the floating day (#9021)", () => {
+  const box = (top: number, height: number) =>
+    ({ top, height, bottom: top + height }) as DOMRect;
+  /** The list, with its first message's day line scrolled off the top. */
+  function scrolledPastItsDay() {
+    draw([message("a", "10:00"), message("b", "11:00")], { mark: null });
+    const list = screen.getByRole("list").parentElement as HTMLElement;
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(box(0, 400));
+    vi.spyOn(list, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(list, "scrollHeight", "get").mockReturnValue(2000);
+    list.querySelectorAll<HTMLElement>("[data-row-index]").forEach((row, n) => {
+      row.getBoundingClientRect = () => box(n * 60 - 10, 60);
+    });
+    const line = list.querySelector<HTMLElement>("[data-day-line]")!;
+    line.getBoundingClientRect = () => box(-40, 30);
+    return (top: number, how?: "wheel") => {
+      if (how) fireEvent.wheel(list);
+      list.scrollTop = top;
+      fireEvent.scroll(list);
+      act(() => vi.advanceTimersByTime(20));
+    };
+  }
+  const day = () => document.querySelector('[data-slot="floating-day"]');
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("shows while the list moves, and goes once it is at rest", () => {
+    const scrollTo = scrolledPastItsDay();
+    scrollTo(700, "wheel");
+    expect(day()?.textContent).toBe(
+      dayDividerLabel(message("a", "10:00").created_at),
+    );
+    expect(day()?.getAttribute("data-shown")).toBe("true");
+    act(() => vi.advanceTimersByTime(LIST_RESTS_AFTER_MS));
+    expect(day()?.getAttribute("data-shown")).toBe("false");
+  });
+
+  it("stays away while the list moves by itself, as it does on opening", () => {
+    const scrollTo = scrolledPastItsDay();
+    scrollTo(700);
+    expect(day()?.getAttribute("data-shown")).toBe("false");
   });
 });
 

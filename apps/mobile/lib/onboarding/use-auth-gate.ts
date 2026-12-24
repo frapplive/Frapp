@@ -37,3 +37,19 @@ export function useAuthGateDestination(): AuthGateDestination {
     }),
   );
 }
+
+/**
+ * Whether this account has to say which of its chapters to open first: in
+ * several, with none chosen. The app's gate asks the same (`resolveAppGate`),
+ * so someone signing in goes straight to the list and not by way of the app.
+ */
+export function useChoosesChapter(): boolean {
+  const { status, chapterId } = useAuthSession();
+  const { data } = useListChapters({ enabled: status === "authenticated" });
+  return (
+    status === "authenticated" &&
+    !chapterId &&
+    Array.isArray(data) &&
+    data.length > 1
+  );
+}
