@@ -291,11 +291,13 @@ describe("the house from outside", () => {
     for (const screen of SCREENS)
       for (const porch of [0, 1]) {
         const { stage, state } = at(screen, { porch });
-        const corners = screen.left ? 56 : 12;
+        // How far in the button comes, as both apps say it.
+        const corners = 56;
         const frame = { ...state.frame, corners, menu: true };
         const { x } = moonOver(stage, porch, false, frame);
-        const button = screen.width - corners - BUTTON;
-        if (x + 28 * stage.unit > button) under.push({ screen, porch, x });
+        const button = screen.width - corners;
+        if (x + 28 * stage.unit > button - BUTTON)
+          under.push({ screen, porch, x });
       }
     expect(under).toEqual([]);
   });
