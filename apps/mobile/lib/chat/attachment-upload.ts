@@ -1,5 +1,5 @@
 import * as FileSystem from "expo-file-system/legacy";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { codeOf } from "@repo/api-sdk";
@@ -12,6 +12,7 @@ import {
   writeCaptureDate,
   type DatedAsset,
 } from "@/lib/photo-capture-date";
+import { measureImage, withImage } from "@/lib/render-image";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   chatPickLinks,
@@ -274,20 +275,19 @@ async function encodeJpeg(asset: {
   height?: number;
   takenAt?: CaptureDate | null;
 }): Promise<string> {
-  const width = asset.width ?? 0;
-  const height = asset.height ?? 0;
-  const context = ImageManipulator.manipulate(asset.uri);
-  // One side is enough: the manipulator keeps the aspect ratio.
-  if (Math.max(width, height) > PHOTO_MAX_EDGE) {
-    context.resize(
-      width >= height ? { width: PHOTO_MAX_EDGE } : { height: PHOTO_MAX_EDGE },
-    );
-  }
-  const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync({
-    format: SaveFormat.JPEG,
-    compress: PHOTO_JPEG_QUALITY,
-  });
+  const saved = await withImage(
+    asset.uri,
+    {
+      width: asset.width ?? 0,
+      height: asset.height ?? 0,
+      edge: PHOTO_MAX_EDGE,
+    },
+    (image) =>
+      image.saveAsync({
+        format: SaveFormat.JPEG,
+        compress: PHOTO_JPEG_QUALITY,
+      }),
+  );
   // A photo whose date couldn't be written still sends, as before.
   if (asset.takenAt) await writeCaptureDate(saved.uri, asset.takenAt);
   return saved.uri;
@@ -362,12 +362,10 @@ async function encodeAvatar(
   // The picker can report 0 for either side; the rendered image knows its own.
   let width = asset.width ?? 0;
   let height = asset.height ?? 0;
-  let source: Parameters<typeof ImageManipulator.manipulate>[0] = asset.uri;
   if (!width || !height) {
-    const measured = await ImageManipulator.manipulate(asset.uri).renderAsync();
+    const measured = await measureImage(asset.uri);
     width = measured.width ?? 0;
     height = measured.height ?? 0;
-    source = measured;
   }
   const withinBound =
     width > 0 && height > 0 && Math.max(width, height) <= AVATAR_MAX_EDGE;
@@ -380,21 +378,17 @@ async function encodeAvatar(
     return original;
   }
 
-  const context = ImageManipulator.manipulate(source);
-  if (Math.max(width, height) > AVATAR_MAX_EDGE) {
-    context.resize(
-      width >= height
-        ? { width: AVATAR_MAX_EDGE }
-        : { height: AVATAR_MAX_EDGE },
-    );
-  }
   const png =
     avatar === "logo" && maybeSeeThrough(original?.contentType ?? null);
-  const rendered = await context.renderAsync();
-  const saved = await rendered.saveAsync(
-    png
-      ? { format: SaveFormat.PNG }
-      : { format: SaveFormat.JPEG, compress: AVATAR_JPEG_QUALITY },
+  const saved = await withImage(
+    asset.uri,
+    { width, height, edge: AVATAR_MAX_EDGE },
+    (image) =>
+      image.saveAsync(
+        png
+          ? { format: SaveFormat.PNG }
+          : { format: SaveFormat.JPEG, compress: AVATAR_JPEG_QUALITY },
+      ),
   );
 
   if (keepable && withinBound) {

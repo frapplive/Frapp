@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from "expo";
 import { trackUpload } from "@/lib/uploads-in-flight";
-import { ImageManipulator } from "expo-image-manipulator";
+import { measureImage } from "@/lib/render-image";
 import { Platform } from "react-native";
 import type { components } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
@@ -232,9 +232,7 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
         // The file picker reports no pixel size, which the photo path's
         // shrink reads, so the image is measured here: without it a 48 MP
         // photo from Files would go up at full size.
-        const measured = await ImageManipulator.manipulate(
-          asset.uri,
-        ).renderAsync();
+        const measured = await measureImage(asset.uri);
         uploadable = await resolveUploadable(
           {
             uri: asset.uri,
