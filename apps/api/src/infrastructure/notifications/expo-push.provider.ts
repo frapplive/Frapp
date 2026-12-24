@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { trustedWord } from '@repo/observability';
 import { movedToProduction } from '#domain/utils/deployment-environment';
 import Expo, {
   ExpoPushMessage,
@@ -15,7 +16,7 @@ import type {
   PushTarget,
   SendToUserResult,
 } from '#domain/adapters/notification.interface';
-import { record, trustedWord } from '../observability/rows';
+import { record } from '../observability/rows';
 import { reportCaughtFailure } from '../observability/report-caught-failure';
 import { toReportableError } from '../observability/reportable-error';
 

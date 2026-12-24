@@ -763,6 +763,52 @@
         ]
       }
     },
+    "/v1/rows": {
+      "post": {
+        "operationId": "RowController_send_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRowsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Written, or not for keeping."
+          },
+          "409": {
+            "description": "Another account recorded these. The device keeps them."
+          },
+          "503": {
+            "description": "Not written yet. The device sends them again."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send what the app recorded about its own use",
+        "tags": [
+          "Rows"
+        ]
+      }
+    },
     "/v1/chapters/onboard": {
       "post": {
         "operationId": "ChapterController_onboard_v1",
@@ -33992,6 +34038,33 @@
         },
         "required": [
           "success"
+        ]
+      },
+      "SendRowsDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "The signed-in account that recorded the rows, as Supabase Auth names it. Anyone else’s are refused, and the device keeps them."
+          },
+          "sent_at": {
+            "type": "string",
+            "description": "The device’s clock as it sends them, so a wrong clock can’t misdate a row."
+          },
+          "rows": {
+            "type": "array",
+            "description": "What the app recorded (`ClientRow` in `@repo/observability`). A row the API can’t read is dropped, not refused.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "account",
+          "sent_at",
+          "rows"
         ]
       },
       "BrandingColorsDto": {

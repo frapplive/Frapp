@@ -1,3 +1,4 @@
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { createContext, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { resetChatHintsForTest } from "@repo/hooks";
@@ -1367,4 +1368,18 @@ describe("useChatChannel — a record written from chat refreshes its page (#391
     expect(outcome).toMatchObject({ ok: false });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["tasks"] });
   });
+});
+
+it("records a message held for a connection, which starts no call", async () => {
+  mocks.GET.mockResolvedValue({ data: [], error: undefined });
+  mocks.POST.mockReset();
+  const fact = vi.fn();
+  setRecorder({ fact } as never);
+  const { result } = await mountChannel();
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  await act(() => result.current.send("hi"));
+  online.mockRestore();
+  setRecorder(null);
+  expect(fact).toHaveBeenCalledWith("message-held", {});
+  expect(mocks.POST).not.toHaveBeenCalled();
 });

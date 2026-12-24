@@ -13,7 +13,11 @@ import { DomainError } from '#domain/errors/domain-error';
 import { httpExceptionFor } from './domain-error-status';
 import * as Sentry from '@sentry/nestjs';
 import type { SeverityLevel } from '@sentry/nestjs';
-import { httpStatusClass, isPseudonymHex } from '@repo/observability';
+import {
+  httpStatusClass,
+  isPseudonymHex,
+  trustedWord,
+} from '@repo/observability';
 import type { ApiErrorResponseDto } from '../dtos/api-error.dto';
 import type { RequestContext } from '../types/request-context.types';
 import { forwardedCount } from '../middleware/proxy-chain-tripwire.middleware';
@@ -54,7 +58,6 @@ import {
   isRecordingOff,
   neverFails,
   record,
-  trustedWord,
 } from '../../infrastructure/observability/rows';
 import { thrownAt } from '../../infrastructure/observability/thrown-at';
 import { readDeployedCommit } from '../../infrastructure/observability/deployed-commit';

@@ -1,4 +1,5 @@
 import { throwIfAborted } from "@repo/api-sdk/abort";
+import { recordUpload } from "./upload-record";
 
 /**
  * A resumable upload straight to Supabase Storage, over the TUS protocol
@@ -136,7 +137,13 @@ function refusal(status: number): ResumableUploadError {
  * with a `ResumableUploadError`, or with the signal's `AbortError` when the
  * caller stopped it.
  */
-export async function uploadResumable(
+export const uploadResumable = (
+  file: ResumableSource,
+  target: ResumableUploadTarget,
+  options: ResumableUploadOptions,
+): Promise<void> => recordUpload(() => sendInPieces(file, target, options));
+
+async function sendInPieces(
   file: ResumableSource,
   target: ResumableUploadTarget,
   options: ResumableUploadOptions,

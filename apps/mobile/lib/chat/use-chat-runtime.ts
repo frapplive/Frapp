@@ -46,6 +46,7 @@ import {
   chatRealtime,
   createBackfillFetcher,
 } from "@repo/chat-core/realtime-manager";
+import { record } from "@repo/observability/identified-posthog";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -282,6 +283,7 @@ export function useChatActionContext(): ChatRuntime {
       outbox,
       net: chatNetworkState,
       track,
+      onHeld: () => record("message-held", {}),
     };
   }, [queryClient, apiClient, supabase, viewerId, outbox, track]);
 

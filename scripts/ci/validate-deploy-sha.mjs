@@ -141,11 +141,12 @@ export function isFullSha(value) {
  * A name can appear more than once (a re-run creates a second check run with
  * the same name), so the most recently started run wins. Taking "any run
  * succeeded" instead would let a green first attempt mask a red re-run.
- * The one exception: a `skipped` run never supersedes an older run of the same
+ * An exception: a `skipped` run never supersedes an older run of the same
  * name that ran. Since #5084 the push run on `main` skips every CI job for a
  * commit the merge queue already passed, and the queue run's check runs sit on
  * the same commit underneath those skips (a path-gated job the entry's own
- * files don't reach is `skipped` there too, #5195).
+ * files don't reach is `skipped` there too, #5195). Nor does a run that hasn't
+ * finished supersede the queue's pass (`deployEvidenceByName`).
  *
  * `defined` is the set of job ids the deployed commit's own workflows declare,
  * and `currentlyDefined` the set the TRUSTED ref declares. A required check is
@@ -163,9 +164,9 @@ export function isFullSha(value) {
  * @param {{checkRuns: Array<object>, required: string[], defined?: Set<string>|null}} input
  */
 export function classifyRequiredChecks({ checkRuns, required, defined = null, currentlyDefined = null }) {
-  // The newest run, unless it skipped and an older one ran: a queue-tested
-  // commit's push run skips its jobs, and the merge queue's real results on the
-  // same commit are the evidence (#5084, `deployEvidenceByName`).
+  // The newest run, unless it skipped or hasn't finished and an older one tells:
+  // the push run repeats a commit the merge queue tested, and the queue's results
+  // on that commit are the evidence (#5084, `deployEvidenceByName`).
   const latestByName = deployEvidenceByName(checkRuns);
 
   const missing = [];
@@ -358,7 +359,7 @@ export async function validateDeploySha({
 
   let checkRuns;
   try {
-    checkRuns = await fetchCheckRuns({ repo, sha, token, fetchImpl, retryOptions });
+    checkRuns = await fetchCheckRuns({ repo, sha, token, filter: "all", fetchImpl, retryOptions });
   } catch (error) {
     // Deliberately not a pass. An unreadable checks API means we do not know
     // whether CI was green, and "unknown" must not deploy.

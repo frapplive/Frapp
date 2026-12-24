@@ -328,6 +328,7 @@ export * from "./push-action-categories";
 // The rank rules (who reaches which role and tier), enforced by the API and
 // predicted by both apps from this one copy (#5881).
 export * from "./rank-reach";
+export * from "./read-methods";
 export * from "./real-name";
 // Mentioning a record in chat with `+`: every kind's token and picks (#6843).
 export * from "./record-mention";

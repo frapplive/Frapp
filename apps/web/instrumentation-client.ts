@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { buildWebSentryOptions, webSentryDsn } from "@/lib/sentry/options";
 import { sentryEnvelopeScrubIntegration } from "@repo/observability/next";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
+import { startRecorder } from "@/lib/observability/recorder";
 import { initWebPostHog } from "@/lib/posthog/client";
 import { noteOpening } from "@/frapp/shell/opening";
 import { servedReleaseRing } from "@/lib/ring-cookie";
@@ -56,6 +57,10 @@ if (dsn) {
     ],
   });
 }
+
+// Before the app draws, so the first call and the first screen have it, and
+// after Sentry, which hears if it can't start. It needs neither key.
+startRecorder();
 
 /**
  * Navigation breadcrumbs for App Router transitions. The SDK expects this hook

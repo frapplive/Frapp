@@ -1,3 +1,4 @@
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ResumableUploadError, type uploadResumable } from "./resumable-upload";
 import {
@@ -1178,8 +1179,14 @@ describe("the phone's own uploader (#7946)", () => {
 
   it("reads a server error as a dropped connection and a refusal as final for that upload", async () => {
     const h = await stoppedAt(3600);
+    const uiEvent = vi.fn();
+    setRecorder({ uiEvent } as never);
     h.sendFile.mockResolvedValueOnce({ status: 503, body: "" });
     await h.controller.stop();
+    setRecorder(null);
+    expect(uiEvent.mock.calls).toEqual([
+      ["upload-failed", { kind: "refused", status: 503 }],
+    ]);
     expect(h.controller.getState()).toMatchObject({ reason: "upload_failed" });
     expect(h.api.abandon).not.toHaveBeenCalled();
 

@@ -1172,6 +1172,19 @@ describe("picked mentions (#3835)", () => {
 });
 
 describe("outbox analytics", () => {
+  it("tells of a message held for a connection, which starts no call", async () => {
+    const [POST, onHeld] = [vi.fn(), vi.fn()];
+    const ctx = buildCtx({
+      apiClient: { POST } as unknown as ChatActionContext["apiClient"],
+      outbox: stubOutbox(),
+      net: { isOffline: () => true } as ChatActionContext["net"],
+      onHeld,
+    });
+    await sendMessage(ctx, { channelId: "chan-1", content: "hi" });
+    expect(onHeld).toHaveBeenCalledTimes(1);
+    expect(POST).not.toHaveBeenCalled();
+  });
+
   it("emits queued then confirmed on a successful send, with an elapsed_ms property", async () => {
     const track = vi.fn();
     const apiClient = {
@@ -1872,8 +1885,7 @@ describe("markLocalRecorded (#1789)", () => {
 });
 
 describe("markLocalUnconfirmed (#1909)", () => {
-  const NOTE =
-    "Couldn't confirm these points were recorded.";
+  const NOTE = "Couldn't confirm these points were recorded.";
 
   function placeholder(ctx: ChatActionContext): void {
     insertLocalPlaceholder(ctx, {

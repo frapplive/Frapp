@@ -25,6 +25,7 @@ import {
   type RecorderState,
   type RecordingSubject,
 } from "./recorder-machine";
+import { recordUploadFailure } from "./upload-record";
 
 /**
  * Runs the meeting recorder (`spec/behavior/meetings.md` § Recording in the
@@ -1602,10 +1603,14 @@ export class MeetingRecorderController {
             signal: abort.signal,
           },
         );
-      } catch {
-        return abort.signal.aborted ? "cancelled" : "failed";
+      } catch (error) {
+        if (abort.signal.aborted) return "cancelled";
+        recordUploadFailure(error);
+        return "failed";
       }
-      return storageAnswer(answer);
+      const ended = storageAnswer(answer);
+      if (ended !== "sent") recordUploadFailure(answer);
+      return ended;
     }
     try {
       await this.send(this.device.source(uri, size), held.upload, {
@@ -1620,6 +1625,7 @@ export class MeetingRecorderController {
       return "sent";
     } catch (error) {
       if (abort.signal.aborted) return "cancelled";
+      recordUploadFailure(error);
       if (
         isNetworkFailure(error) ||
         (error instanceof ResumableUploadError && error.failure === "network")

@@ -24,6 +24,7 @@ import { DoorLight, doorLight } from "@/frapp/house/door-light";
 import { fontFaces } from "@/frapp/theme";
 import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
+import { startRecorder } from "@/lib/observability/recorder";
 import { initMobilePostHog } from "@/lib/posthog/client";
 import { PressCapture } from "@/lib/posthog/press-capture";
 import { navigationThemeFor } from "@/lib/navigation-theme";
@@ -93,6 +94,10 @@ if (sentryDsn) {
     beforeSend: withPostHogSentryCorrelation(options.beforeSend),
   });
 }
+
+// Before the app draws, so the first call and the first screen have it, and
+// after Sentry, which hears if it can't start. It needs neither key.
+startRecorder();
 
 // Hold the native splash until the launch logo has drawn the same emblem over
 // it (`components/launch-cover.tsx`, #5449). The logo then stays until the
