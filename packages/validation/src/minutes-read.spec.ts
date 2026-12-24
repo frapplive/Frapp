@@ -7,10 +7,7 @@ import {
   minutesActionMeta,
   minutesActionOwner,
   minutesActionRows,
-  minutesActionSuggestions,
-  minutesActionStatePrefix,
   minutesPreviewCuts,
-  minutesJumps,
   minutesReadSections,
   minutesTopics,
 } from "./minutes-read";
@@ -57,36 +54,6 @@ describe("minutesReadSections", () => {
       }),
     );
     expect(sections).toEqual(["dates", "discussion_log"]);
-  });
-});
-
-describe("minutesJumps", () => {
-  it("lists each section with its count", () => {
-    const minutes = content({
-      dates: [{ date: "2026-11-28", text: "Installation" }],
-      decisions: [{ text: "Approve budget", vote: null }],
-      announcements: "Dues are due\n\nFormal on Friday",
-      discussion_log: "Budget\n- Approved\nFormal\n- Venue booked",
-    });
-    const jumps = minutesJumps(
-      ["dates", "decisions", "announcements", "discussion_log"],
-      minutes,
-    );
-    expect(jumps).toEqual([
-      { key: "dates", label: "Coming up", count: 1 },
-      { key: "decisions", label: "Decisions", count: 1 },
-      { key: "announcements", label: "Announcements", count: 2 },
-      { key: "discussion_log", label: "Notes", count: 2 },
-    ]);
-  });
-
-  it("is empty when there is only one place to go", () => {
-    expect(
-      minutesJumps(
-        ["decisions"],
-        content({ decisions: [{ text: "Approve budget", vote: null }] }),
-      ),
-    ).toEqual([]);
   });
 });
 
@@ -229,64 +196,14 @@ describe("the read helpers both apps share (#5562)", () => {
         overdue: true,
       }),
     ).toBe("Sam");
-    expect(minutesActionStatePrefix(true, true)).toBe("Done: ");
-    expect(minutesActionStatePrefix(false, true, true)).toBe("Overdue: ");
-    expect(minutesActionStatePrefix(true, true, true)).toBe("Done: ");
-    expect(minutesActionStatePrefix(false, true)).toBe("Open: ");
-    expect(minutesActionStatePrefix(false, false)).toBe("");
   });
 });
 
 describe("an action item's own Create task (#6051)", () => {
-  const item = (text: string) => ({
-    text,
-    owner_user_id: null,
-    due_date: null,
-  });
-  const suggestion = (
-    id: string,
-    quote: string | null,
-    title = quote ?? "",
-  ) => ({
-    id,
-    quote,
-    task: { title },
-  });
-
   it("matches an item to its suggestion whatever its case, spacing or punctuation", () => {
     expect(minutesActionItemMatchKey("  Book the BUS!  ")).toBe(
       minutesActionItemMatchKey("book the bus"),
     );
-    const map = minutesActionSuggestions(
-      [item("Order shirts"), item("Book the bus."), item("Call the DJ")],
-      [
-        suggestion("s-bus", "book the bus"),
-        suggestion("s-shirts", "Order shirts"),
-      ],
-    );
-    expect(map.get(0)?.id).toBe("s-shirts");
-    expect(map.get(1)?.id).toBe("s-bus");
-    // Nothing waiting for this one: already a task, dismissed, or none made.
-    expect(map.has(2)).toBe(false);
-  });
-
-  it("gives a suggestion only to the first of two items that read the same", () => {
-    const map = minutesActionSuggestions(
-      [item("Order shirts"), item("order shirts.")],
-      [suggestion("s-shirts", "Order shirts")],
-    );
-    expect([...map.keys()]).toEqual([0]);
-  });
-
-  it("falls back to the title for a suggestion with no quote, and skips one that isn't a task", () => {
-    const map = minutesActionSuggestions(
-      [item("Book the bus")],
-      [
-        { id: "event", quote: "Book the bus", task: null },
-        suggestion("s-bus", null, "Book the bus"),
-      ],
-    );
-    expect(map.get(0)?.id).toBe("s-bus");
   });
 
   const nameOf = (id: string) =>

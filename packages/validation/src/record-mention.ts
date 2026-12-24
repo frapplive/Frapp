@@ -480,8 +480,7 @@ function withProductionTokens(
  * (`labelFor`, normally `recordPickLabel` of the name the pill shows), with
  * the pick that writes the token back on save. So the member edits "+Book the
  * venue", as they edit an `@` name, and an unchanged mention saves as the
- * same token. `kinds` limits which tokens are read (the legacy phone chat
- * draws only tasks as chips, so only those become labels there).
+ * same token.
  *
  * A token stays as written where its label couldn't come back as that token
  * ({@link withRecordPicksApplied} would put it elsewhere or nowhere): in code

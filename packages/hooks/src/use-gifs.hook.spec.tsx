@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createHookWrapper } from "./test-utils";
 import {
   useGifFavorites,
-  useMessageGifFavorite,
   useToggleGifFavorite,
   useToggleMessageGifFavorite,
   type GifResult,
@@ -228,68 +227,5 @@ describe("GIF favorites from a chat message", () => {
         "wave",
       ]),
     );
-  });
-});
-
-describe("useMessageGifFavorite", () => {
-  const posted: MessageGifRef = {
-    provider: "klipy",
-    id: "dance",
-    title: "Happy dance",
-    url: "https://static.klipy.com/dance.gif",
-    width: 498,
-    height: 280,
-  };
-  const availability = ok({ available: true, provider: "KLIPY" });
-  function clientWith(favorites: GifResult[], post: unknown = ok()) {
-    return {
-      GET: vi.fn((path: string) =>
-        Promise.resolve(
-          path === "/v1/gifs/availability"
-            ? availability
-            : ok({ results: favorites }),
-        ),
-      ),
-      POST: vi.fn().mockResolvedValue(post),
-    };
-  }
-
-  it("shows Remove for a favorite, and hides for another provider's GIF", async () => {
-    const wrapper = createHookWrapper({
-      client: clientWith([gif("dance")]),
-      chapterId: "chapter-1",
-    });
-    const { result } = renderHook(
-      () => ({
-        own: useMessageGifFavorite("m1", posted, vi.fn()),
-        other: useMessageGifFavorite(
-          "m2",
-          { ...posted, provider: "tenor" },
-          vi.fn(),
-        ),
-      }),
-      { wrapper },
-    );
-    await waitFor(() => expect(result.current.own.starred).toBe(true));
-    expect(result.current.own.visible).toBe(true);
-    expect(result.current.other.visible).toBe(false);
-  });
-
-  it("reports a refusal even after the control that starred it unmounted", async () => {
-    const onError = vi.fn();
-    const wrapper = createHookWrapper({
-      client: clientWith([], refused),
-      chapterId: "chapter-1",
-    });
-    const { result, unmount } = renderHook(
-      () => useMessageGifFavorite("m1", posted, onError),
-      { wrapper },
-    );
-    await waitFor(() => expect(result.current.visible).toBe(true));
-    act(() => result.current.toggle());
-    unmount();
-    await waitFor(() => expect(onError).toHaveBeenCalled());
-    expect(onError.mock.calls[0]![0].message).toMatch(/up to 200/);
-    expect(onError.mock.calls[0]![1]).toBe(true);
   });
 });

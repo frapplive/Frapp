@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  fuzzyMatch,
   fuzzyMatchWords,
-  highlightRuns,
   matchesWordStarts,
   optionMatchesSearch,
   matchQueryWord,
@@ -16,8 +14,11 @@ const docs = [
   "Data Structures Exam 1 CSCI 1200 Thompson Spring 2026",
   "Data Structures Homework 5 CSCI 1200 Thompson Blank Copy",
 ];
+/** The matcher over plain strings, as a caller that normalises them once does. */
+const fuzzyMatch = (texts: string[], query: string, aliases = {}) =>
+  fuzzyMatchWords(texts, query, normalizeWords, aliases);
 const find = (query: string, aliases = {}) =>
-  fuzzyMatch(docs, query, (d) => d, aliases).map((r) => r.item);
+  fuzzyMatch(docs, query, aliases).map((r) => r.item);
 
 describe("normalizeWords", () => {
   it("lowercases, strips punctuation and accents", () => {
@@ -35,23 +36,12 @@ describe("normalizeWords, other scripts", () => {
   it("keeps Greek and CJK letters, so such a query narrows instead of matching all", () => {
     expect(normalizeWords("Ψυχολογία 101")).toEqual(["ψυχολογια", "101"]);
     const docs = ["Ψυχολογία notes", "Physics notes"];
-    expect(fuzzyMatch(docs, "ψυχολογια", (d) => d).map((r) => r.item)).toEqual([
-      docs[0],
-    ]);
-    expect(fuzzyMatch(docs, "王", (d) => d)).toEqual([]);
+    expect(fuzzyMatch(docs, "ψυχολογια").map((r) => r.item)).toEqual([docs[0]]);
+    expect(fuzzyMatch(docs, "王")).toEqual([]);
   });
 });
 
 describe("fuzzyMatchWords", () => {
-  it("scores pre-normalised words the same as fuzzyMatch scores text", () => {
-    const items = [{ words: ["homework", "2"] }, { words: ["exam", "1"] }];
-    expect(
-      fuzzyMatchWords(items, "homwork", (i) => i.words).map((r) => r.item),
-    ).toEqual([items[0]]);
-  });
-});
-
-describe("fuzzyMatch", () => {
   it("finds the doc from Paul's screenshot, typo included", () => {
     expect(find("cog sci homework 2")[0]).toBe(docs[0]);
     expect(find("cog sci homwork 2")[0]).toBe(docs[0]);
@@ -77,8 +67,7 @@ describe("fuzzyMatch", () => {
 
   it("never fuzzes a word with a digit in it", () => {
     const courses = ["CS 101 cs101", "CS 102 cs102", "COGS 2120 cogs2120"];
-    const match = (q: string) =>
-      fuzzyMatch(courses, q, (d) => d).map((r) => r.item);
+    const match = (q: string) => fuzzyMatch(courses, q).map((r) => r.item);
     expect(match("cs201")).toEqual([]);
     expect(match("cs101")).toEqual([courses[0]]);
     expect(match("cogs2210")).toEqual([]);
@@ -100,7 +89,7 @@ describe("fuzzyMatch", () => {
       "Unit VII notes",
     ];
     const findTitle = (query: string) =>
-      fuzzyMatch(titles, query, (t) => t).map((r) => r.item);
+      fuzzyMatch(titles, query).map((r) => r.item);
     // "i" neither prefixes "ii" nor "integral"; "calc i" behaves as "calc 1".
     expect(findTitle("calc i")).toEqual(["Calculus I Final"]);
     expect(findTitle("i")).toEqual(["Calculus I Final"]);
@@ -116,8 +105,7 @@ describe("fuzzyMatch", () => {
 
   it("allows one edit from 4 letters and two from 7, no more", () => {
     const words = ["lab", "quiz", "midterm", "homeworksheets"];
-    const match = (q: string) =>
-      fuzzyMatch(words, q, (d) => d).map((r) => r.item);
+    const match = (q: string) => fuzzyMatch(words, q).map((r) => r.item);
     expect(match("quix")).toEqual(["quiz"]); // 4 letters, 1 edit
     expect(match("qxix")).toEqual([]); // 4 letters, 2 edits
     expect(match("mdtrem")).toEqual([]); // 6 letters, 2 edits
@@ -136,11 +124,7 @@ describe("fuzzyMatch", () => {
   });
 
   it("ranks exact over near matches and keeps order on ties", () => {
-    const ranked = fuzzyMatch(
-      ["homwork notes", "homework notes"],
-      "homework",
-      (d) => d,
-    );
+    const ranked = fuzzyMatch(["homwork notes", "homework notes"], "homework");
     expect(ranked.map((r) => r.item)).toEqual([
       "homework notes",
       "homwork notes",
@@ -152,22 +136,8 @@ describe("fuzzyMatch", () => {
   });
 
   it("reports the item words that matched", () => {
-    const [first] = fuzzyMatch(docs, "homwork", (d) => d);
+    const [first] = fuzzyMatch(docs, "homwork");
     expect(first?.hits).toEqual(["homework"]);
-  });
-});
-
-describe("highlightRuns", () => {
-  it("marks matched words and keeps spacing", () => {
-    expect(highlightRuns("Cog Sci  Homework 2", ["homework"])).toEqual([
-      { text: "Cog", hit: false },
-      { text: " ", hit: false },
-      { text: "Sci", hit: false },
-      { text: "  ", hit: false },
-      { text: "Homework", hit: true },
-      { text: " ", hit: false },
-      { text: "2", hit: false },
-    ]);
   });
 });
 

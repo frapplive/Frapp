@@ -9,12 +9,10 @@ import {
   currentPollPicks,
   makePollOptionId,
   POLL_PICKS_PENDING_MS,
-  pollCardFooter,
   pollChoiceHint,
   pollOptionPercent,
   pollVotePayload,
   tallyPollVotes,
-  pollCardEyebrow,
   pollsGateOf,
   pollsGateReason,
   readPollPayload,
@@ -113,22 +111,9 @@ describe("buildPollMessage (#3701)", () => {
     expect(payload.closes_at).toBeNull();
     const message = { payload } as unknown as ChatMessage;
     expect(readPollPayload(message)).toEqual(payload);
-    // It never closes on its own, and says so; a timed card reads as before.
+    // It never closes on its own.
     const farFuture = Date.parse("2999-01-01T00:00:00.000Z");
     expect(isCardClosed(payload, farFuture)).toBe(false);
-    expect(pollCardEyebrow(payload, farFuture)).toBe("Poll · No end date");
-    const timed = { ...payload, closes_at: "2026-11-10T18:30:00.000Z" };
-    expect(pollCardEyebrow(timed, closesAt.getTime() - 1)).toBe("Poll");
-    expect(pollCardEyebrow(timed, closesAt.getTime() + 1)).toBe(
-      "Poll · Closed",
-    );
-    // Closed early by its creator, it reads closed like any other.
-    expect(
-      pollCardEyebrow(
-        { ...payload, closed_at: "2026-11-10T18:30:00.000Z" },
-        farFuture,
-      ),
-    ).toBe("Poll · Closed");
   });
 
   it("reads a card with a missing or empty deadline as having none", () => {
@@ -223,9 +208,6 @@ describe("a multi-choice poll card (#3793)", () => {
       myVotes: ["b"],
     });
     expect(pollOptionPercent(single, tally, "a")).toBe(67);
-    expect(pollCardFooter(single, tally, true)).toBe(
-      "3 votes · your vote is highlighted",
-    );
     expect(pollChoiceHint(single, false)).toBeNull();
   });
 
@@ -249,19 +231,10 @@ describe("a multi-choice poll card (#3793)", () => {
     // A share of the three voters, so the options needn't add up to 100.
     expect(pollOptionPercent(multi, tally, "a")).toBe(67);
     expect(pollOptionPercent(multi, tally, "c")).toBe(33);
-    expect(pollCardFooter(multi, tally, true)).toBe(
-      "3 people voted · your choices are highlighted",
-    );
   });
 
-  it("says who voted, and what an empty card says, in the footer", () => {
+  it("reads an empty card's options as 0%, never a division by no voters", () => {
     const none = tallyPollVotes(votes([["u3", []]]), options, "me");
-    expect(pollCardFooter(multi, none, true)).toBe(
-      "No votes yet · be the first to vote.",
-    );
-    expect(pollCardFooter(multi, none, false)).toBe("No votes yet.");
-    const one = tallyPollVotes(votes([["u1", ["a", "b"]]]), options, "me");
-    expect(pollCardFooter(multi, one, true)).toBe("1 person voted");
     expect(pollOptionPercent(multi, none, "a")).toBe(0);
   });
 
@@ -349,8 +322,6 @@ describe("a poll card closed early (#3794)", () => {
 
   it("is closed at its deadline itself, as the API's isPollClosed is (#4696)", () => {
     const due = { ...open, closes_at: "2026-06-01T12:00:00.000Z" };
-    expect(pollCardEyebrow(due, NOW)).toBe("Poll · Closed");
-    expect(pollCardEyebrow(due, NOW - 1)).toBe("Poll");
     expect(
       canClosePoll(asMessage(due), due, "creator", NOW, {
         pollsGate: "on",

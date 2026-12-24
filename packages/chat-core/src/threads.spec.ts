@@ -10,7 +10,6 @@ import {
   outgoingGifOf,
   sendThreadReply,
   sidebarThreadRowLabel,
-  threadPreviewParts,
   SIDEBAR_THREAD_QUIET_MS,
   SIDEBAR_THREADS_PER_CHANNEL,
   sidebarThreadsByChannel,
@@ -630,11 +629,7 @@ describe("thread reads carry their actions (#4034)", () => {
   });
 });
 
-describe("threadPreviewParts and threadCardLabel (#4297)", () => {
-  const names = {
-    nameOf: (id: string) => (id === "u1" ? "Devin Okafor" : null),
-    fallbackLabel: (id: string) => `Member ${id.slice(0, 6)}`,
-  };
+describe("a thread's last reply", () => {
   const reply = (
     sender_id: string | null,
     content = "grill is in my **garage**",
@@ -649,29 +644,6 @@ describe("threadPreviewParts and threadCardLabel (#4297)", () => {
     sender_blocked: false,
   });
 
-  test("names the replier by first name, the viewer as You, a stranger by the fallback", () => {
-    expect(threadPreviewParts(reply("u1"), "me", names)).toEqual({
-      name: "Devin",
-      fullName: "Devin Okafor",
-      text: "grill is in my garage",
-    });
-    expect(threadPreviewParts(reply("me"), "me", names).name).toBe("You");
-    expect(threadPreviewParts(reply("2f4a1c99"), "me", names).name).toBe(
-      "Member 2f4a1c",
-    );
-    expect(threadPreviewParts(reply(null), "me", names).name).toBeNull();
-  });
-
-  test("reads a file-only reply as its quote does", () => {
-    expect(
-      threadPreviewParts(
-        { ...reply("u1", ""), attachment_count: 2 },
-        null,
-        names,
-      ).text,
-    ).toBe("2 attachments");
-  });
-
   test("reads a GIF reply as GIF (#4657)", () => {
     // As the parent row carries it, through the defensive read.
     const parent = normalizeRow({
@@ -682,10 +654,6 @@ describe("threadPreviewParts and threadCardLabel (#4297)", () => {
       thread_last_reply: { ...reply("u1", ""), has_gif: true },
     } as unknown as RawChatMessage);
     expect(parent.thread?.last_reply?.has_gif).toBe(true);
-    expect(
-      threadPreviewParts({ ...reply("u1", ""), has_gif: true }, null, names)
-        .text,
-    ).toBe("GIF");
   });
 });
 

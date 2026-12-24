@@ -26,8 +26,6 @@ import {
   pointsTitle,
 } from "./point-words";
 import {
-  EVENT_TYPE_DELETE_CONSEQUENCE,
-  EVENT_TYPE_POINTS_INVALID,
   eventTypeDeleteConsequence,
   eventTypePointsInvalid,
 } from "./type-menu";
@@ -108,12 +106,6 @@ describe("the chapter's word for points (#7551)", () => {
     expect(actPointsAction(1)).toBe("Give 1 point");
     expect(ACT_COPY.field_amount).toBe("Points each");
     expect(ACT_COPY.points_label).toBe("Points for coming");
-    expect(EVENT_TYPE_DELETE_CONSEQUENCE).toBe(
-      "Its events keep their points and lose the type.",
-    );
-    expect(EVENT_TYPE_POINTS_INVALID).toBe(
-      "Points must be a whole number of 0 or more.",
-    );
   });
 
   it("names Ask's sources and what it read in it", () => {

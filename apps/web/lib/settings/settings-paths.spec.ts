@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   CHAT_REPORTS_SETTINGS_PATH,
-  channelDescriptionPath,
   channelSettingsPath,
   chatSettingsPagePath,
 } from "./settings-paths";
@@ -13,9 +12,6 @@ describe("the addresses", () => {
     );
     expect(channelSettingsPath("c1", "see")).toBe(
       "/settings?tab=chat&page=see&channel=c1",
-    );
-    expect(channelDescriptionPath("c1")).toBe(
-      "/settings?tab=chat&page=chat-admin&channel=c1&focus=description",
     );
     expect(chatSettingsPagePath("background")).toBe(
       "/settings?tab=chat&page=background",

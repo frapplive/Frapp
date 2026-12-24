@@ -43,14 +43,5 @@ export function askSourceBackworkId(source: AskSource): string | null {
   return target?.type === "backwork" ? target.backwork_id : null;
 }
 
-/**
- * Whether the source is a chat message. Following one moves the thread
- * under the Ask card instead of opening a page beside it, so the card has to
- * get out of the way.
- */
-export function askSourceIsMessage(source: AskSource): boolean {
-  return askSourceTarget(source)?.type === "message";
-}
-
 /** Said under an answer whose source didn't open. */
 export const ASK_SOURCE_OPEN_FAILED = "That source didn't open.";
