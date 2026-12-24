@@ -254,7 +254,9 @@ vi.mock("expo-image-manipulator", () => ({
         resize: vi.fn(() => context),
         renderAsync: vi.fn().mockResolvedValue({
           saveAsync: vi.fn().mockResolvedValue({ uri: "file:///out.jpg" }),
+          release: vi.fn(),
         }),
+        release: vi.fn(),
       };
       return context;
     }),

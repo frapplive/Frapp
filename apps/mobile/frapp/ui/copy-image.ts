@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import { SaveFormat } from "expo-image-manipulator";
 import { maybeSeeThrough } from "@repo/chat-core/attachments";
 import {
   CopyImageError,
@@ -10,6 +10,7 @@ import {
 } from "@repo/chat-core/copy-image";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { PHOTO_MAX_EDGE, PHOTOS_COPY } from "@repo/validation";
+import { withImage } from "@/lib/render-image";
 import { downloadRemoteFile, headerValue } from "@/lib/share-remote-file";
 import type { PhotoAction } from "./photo-pages";
 import { errorToast, toast } from "./toast";
@@ -36,22 +37,19 @@ const COPY_JPEG_QUALITY = 0.9;
  * size the phone sends its own photos in (`PHOTO_MAX_EDGE`).
  */
 async function toPicture(uri: string, type: string): Promise<string> {
-  let image = await ImageManipulator.manipulate(uri).renderAsync();
-  if (Math.max(image.width, image.height) > PHOTO_MAX_EDGE) {
-    image = await ImageManipulator.manipulate(image)
-      .resize(
-        image.width >= image.height
-          ? { width: PHOTO_MAX_EDGE }
-          : { height: PHOTO_MAX_EDGE },
-      )
-      .renderAsync();
-  }
-  const drawn = await image.saveAsync({
-    base64: true,
-    ...(maybeSeeThrough(type)
-      ? { format: SaveFormat.PNG }
-      : { format: SaveFormat.JPEG, compress: COPY_JPEG_QUALITY }),
-  });
+  const drawn = await withImage(uri, null, (whole) =>
+    withImage(
+      whole,
+      { width: whole.width, height: whole.height, edge: PHOTO_MAX_EDGE },
+      (image) =>
+        image.saveAsync({
+          base64: true,
+          ...(maybeSeeThrough(type)
+            ? { format: SaveFormat.PNG }
+            : { format: SaveFormat.JPEG, compress: COPY_JPEG_QUALITY }),
+        }),
+    ),
+  );
   drop(drawn.uri);
   if (!drawn.base64) throw new Error("the photo made no picture");
   return drawn.base64;
