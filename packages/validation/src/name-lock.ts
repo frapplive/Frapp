@@ -9,7 +9,7 @@
  */
 export const NAME_LOCK_COPY = {
   /** The API's 403 for a rename it refuses. */
-  refusal: "Your chapter's officers set names, so ask one to change yours.",
+  refusal: "Ask an officer to change your name.",
 } as const;
 
 /**

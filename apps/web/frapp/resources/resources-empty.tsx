@@ -55,9 +55,11 @@ export function ResourcesEmpty({
         <h2 className="fr:m-0 fr:text-display">
           {RESOURCES_WORDS.noDocuments}
         </h2>
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">
-          {officer ? RESOURCES_WORDS.dayOneOfficer : RESOURCES_WORDS.dayOneMember}
-        </p>
+        {officer ? null : (
+          <p className="fr:m-0 fr:text-label fr:text-text-muted">
+            {RESOURCES_WORDS.dayOneMember}
+          </p>
+        )}
       </div>
       {officer ? (
         <>

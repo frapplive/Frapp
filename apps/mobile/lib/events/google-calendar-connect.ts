@@ -5,7 +5,7 @@ import {
   errorCopy,
   GOOGLE_CALENDAR_CONNECT_COPY,
   GOOGLE_CALENDAR_RETURN_COPY,
-  googleCalendarDisconnectCopy,
+  GOOGLE_CALENDAR_DISCONNECT_COPY,
   readGoogleCalendarReturn,
   useConfirmGoogleCalendarConnect,
   useDisconnectGoogleCalendar,
@@ -111,7 +111,7 @@ export function useGoogleCalendarConnection({
   }
 
   function confirmDisconnect() {
-    const copy = googleCalendarDisconnectCopy(status.data?.google_email);
+    const copy = GOOGLE_CALENDAR_DISCONNECT_COPY;
     appAlert(copy.title, copy.description, [
       { text: "Cancel", style: "cancel" },
       {
