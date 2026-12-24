@@ -160,7 +160,12 @@ function read({ width, height, frame }: Window, view: HouseView): Written[] {
   });
   const state = Object.assign(new SceneState(), { frame });
   const parts = { stage, state, photos: new Photos(() => {}) };
-  new Director(stage, state, () => {}).show(view);
+  new Director(
+    stage,
+    state,
+    () => {},
+    () => false,
+  ).show(view);
   state.accent = view.accent;
   aim(parts);
   picture(parts);

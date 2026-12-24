@@ -20,7 +20,8 @@ const THINGS: Record<
 
 /** From the street to standing in the room. The app hides its words for as long. */
 const WALK = 2600;
-const CUT = 240;
+/** One picture into the next: how long the last one stays, for the words of the new one to find their place, and how long it takes to go. */
+const CUT = { hold: 80, fade: 320 };
 /** The eye going from one thing to another. */
 const GLANCE = 420;
 /** Up to the porch and back: as hard as the dark under the words follows them, so it never gets to the door before the house has moved. */
@@ -36,14 +37,12 @@ const isOutside = (place: HousePlace): boolean =>
 
 /**
  * Takes the scene from what it shows to what a view says. You walk in through
- * the door; every other change of place is a cut, because there is no way back
- * out that means anything.
+ * the door; every other change of place is one picture fading into the next,
+ * because there is no way back out that means anything.
  */
 export class Director {
   readonly tweens = new Tweens();
   private view: HouseView | null = null;
-  /** The last view to come while the scene was being changed behind the veil. */
-  private waiting: HouseView | null = null;
   private goingIn = false;
   private readonly dye = { from: "", to: "", t: 1 };
 
@@ -52,6 +51,8 @@ export class Director {
     private readonly state: SceneState,
     /** You are standing where the view says. */
     private readonly settled: (view: HouseView) => void,
+    /** Keeps the picture on the screen, to lie over the next one. False while there is none. */
+    private readonly keep: () => boolean,
   ) {}
 
   /** Whether there is a view to draw. */
@@ -69,11 +70,6 @@ export class Director {
     return this.goingIn;
   }
 
-  /** The veil is coming down over what is about to change. */
-  get cutting(): boolean {
-    return this.waiting !== null;
-  }
-
   /** Where you stand, or are on your way to. */
   get place(): HousePlace {
     return this.view?.place ?? "street";
@@ -81,16 +77,7 @@ export class Director {
 
   show(next: HouseView): void {
     const { view } = this;
-    if (this.waiting) {
-      this.waiting = next;
-      return;
-    }
-    if (!view) {
-      this.arrange(next);
-      this.settled(next);
-      return;
-    }
-    if (this.mustCut(view, next)) {
+    if (!view || this.mustCut(view, next)) {
       this.cutTo(next);
       return;
     }
@@ -112,13 +99,16 @@ export class Director {
 
   /** A tap: be there now. */
   finish(): void {
-    // Arriving can start the next move, such as the veil coming off after a cut.
+    // Arriving can start the next move.
     for (let i = 0; i < 3 && this.tweens.busy; i++) this.tweens.finish();
   }
 
   private mustCut(from: HouseView, to: HouseView): boolean {
     const moved = from.place !== to.place;
     if (this.stage.reduced && moved) return true;
+    // Nobody has stood at a door that is still coming up.
+    if (this.state.before > 0 && isOutside(from.place) !== isOutside(to.place))
+      return true;
     if (from.place === "through") return moved;
     if (isOutside(to.place))
       return !isOutside(from.place) || from.letters !== to.letters;
@@ -126,20 +116,18 @@ export class Director {
   }
 
   private cutTo(next: HouseView): void {
-    this.waiting = next;
-    this.go("veil", 1, CUT, {
+    const kept = this.view !== null && this.keep();
+    this.tweens.drop();
+    this.arrange(next);
+    if (!kept) {
+      this.settled(next);
+      return;
+    }
+    this.state.before = 1;
+    this.go("before", 0, CUT.fade, {
       always: true,
-      done: () => {
-        const view = this.waiting ?? next;
-        this.waiting = null;
-        this.tweens.drop();
-        this.arrange(view);
-        this.state.veil = 1;
-        this.go("veil", 0, CUT, {
-          always: true,
-          done: () => this.settled(view),
-        });
-      },
+      delay: CUT.hold,
+      done: () => this.settled(this.view ?? next),
     });
   }
 
@@ -356,7 +344,7 @@ export class Director {
       curve?: Ease;
       delay?: number;
       done?: () => void;
-      /** The veil fades even when motion is reduced: it is what motion is reduced to. */
+      /** One picture fades into the next even when motion is reduced: it is what motion is reduced to. */
       always?: boolean;
     } = {},
   ): void {

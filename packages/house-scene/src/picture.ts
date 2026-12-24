@@ -59,10 +59,12 @@ export function picture(parts: Parts): void {
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
   }
-  if (state.veil > 0) {
-    ctx.fillStyle = fade(PAPER.ground, clamp(state.veil));
-    ctx.fillRect(0, 0, width, height);
-  }
+  if (state.before > 0 && stage.before) {
+    ctx.save();
+    ctx.globalAlpha = clamp(state.before);
+    ctx.drawImage(stage.before, 0, 0, width, height);
+    ctx.restore();
+  } else stage.before = null;
 }
 
 /** How much of the picture the dark takes at the words' own line, after the shortest fade and the longest, and under their first letters. */

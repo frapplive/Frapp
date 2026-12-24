@@ -10,6 +10,8 @@ let stage: Stage;
 let state: SceneState;
 let director: Director;
 let settled: HouseView[];
+/** Whether there is a picture on the screen to fade out of. */
+let onScreen: boolean;
 let now: number;
 
 /** Runs the scene on for `ms`, a picture at a time. */
@@ -26,7 +28,13 @@ beforeEach(() => {
   state = new SceneState();
   settled = [];
   now = 1000;
-  director = new Director(stage, state, (view) => settled.push(view));
+  onScreen = true;
+  director = new Director(
+    stage,
+    state,
+    (view) => settled.push(view),
+    () => onScreen,
+  );
 });
 
 describe("coming in", () => {
@@ -100,16 +108,27 @@ describe("coming in", () => {
 });
 
 describe("a cut", () => {
-  it("goes behind the veil to leave the room", () => {
+  it("fades from the room to the street, and never through the dark", () => {
     director.show(ROOM);
+    run(500);
     director.show(FRAPP_HOUSE);
-    run(200);
-    expect(state.walk).toBe(1);
-    run(100);
-    expect(state.walk).toBe(0);
+    // The next picture is there from the start, under the last one.
+    expect(state).toMatchObject({ walk: 0, before: 1 });
+    run(240);
+    expect(state.before).toBeGreaterThan(0);
+    expect(state.before).toBeLessThan(1);
+    expect(settled).toHaveLength(1);
     run(300);
-    expect(state.veil).toBe(0);
+    expect(state.before).toBe(0);
     expect(settled.map(({ place }) => place)).toEqual(["room", "street"]);
+  });
+
+  it("has nothing to fade out of before its first picture is on the screen", () => {
+    onScreen = false;
+    director.show(FRAPP_HOUSE);
+    director.show({ ...FRAPP_HOUSE, letters: "KTG" });
+    expect(state).toMatchObject({ letters: "KTG", before: 0 });
+    expect(settled.at(-1)?.letters).toBe("KTG");
   });
 
   it("comes up on the newest view, not the one it was for", () => {
@@ -118,8 +137,8 @@ describe("a cut", () => {
     run(100);
     director.show({ ...ROOM, room: "council", name: "IFC" });
     run(700);
-    expect(state).toMatchObject({ walk: 1, room: "council", veil: 0 });
-    expect(settled).toHaveLength(2);
+    expect(state).toMatchObject({ walk: 1, room: "council", before: 0 });
+    expect(settled.map(({ place }) => place)).not.toContain("street");
     expect(settled.at(-1)?.room).toBe("council");
   });
 
@@ -127,12 +146,12 @@ describe("a cut", () => {
     director.show(FRAPP_HOUSE);
     director.show({ ...FRAPP_HOUSE, letters: "KTG" });
     run(100);
-    expect(state.veil).toBeGreaterThan(0);
+    expect(state.before).toBeGreaterThan(0);
     run(600);
-    expect(state).toMatchObject({ letters: "KTG", veil: 0 });
+    expect(state).toMatchObject({ letters: "KTG", before: 0 });
     director.show({ ...FRAPP_HOUSE, letters: "KTG", place: "porch" });
     run(100);
-    expect(state.veil).toBe(0);
+    expect(state.before).toBe(0);
   });
 
   it("is what every change of place becomes when motion is reduced", () => {
@@ -140,7 +159,7 @@ describe("a cut", () => {
     director.show(FRAPP_HOUSE);
     director.show(ROOM);
     run(700, () => expect([0, 1]).toContain(state.walk));
-    expect(state).toMatchObject({ walk: 1, veil: 0 });
+    expect(state).toMatchObject({ walk: 1, before: 0 });
   });
 });
 
