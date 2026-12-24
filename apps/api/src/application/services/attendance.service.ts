@@ -673,12 +673,12 @@ export class AttendanceService {
   /**
    * Marks members who were at an event by hand, after the fact (Paul,
    * 2026-11-16: minutes for a meeting nobody checked in to;
-   * `spec/behavior/events.md` § Marking attendance by hand). It only fills
+   * `spec/behavior/events.md` § Attendance Management). It only fills
    * in: a member who already has a row (checked in, marked absent, excused)
    * keeps it, so a hand mark never overwrites a check-in. Each member is held
    * to the rules a check-in is: in this chapter, invited by the event's
    * roles, and not an alumnus the event doesn't name. Like every officer
-   * mark but the roll call's tick, it moves no points (§ Attendance by role). A member's pending
+   * mark but the roll call's tick, it moves no points. A member's pending
    * excuse is withdrawn, as a check-in withdraws it, so it never strands on
    * the receiver's list beside a row that settles it.
    */
