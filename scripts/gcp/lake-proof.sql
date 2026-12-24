@@ -1,6 +1,6 @@
--- What lake-proof-writer.cjs says it wrote, against what arrived. Nothing may
--- be missing after a normal end or a deploy, and at most 1 line in 200 after a
--- crash or running out of memory (frapplive/Frapp#8969).
+-- What lake-proof-writer.cjs says it wrote in this run, against what arrived.
+-- Nothing may be missing after a normal end or a deploy, and at most 1 line in
+-- 200 after a crash or running out of memory (frapplive/Frapp#8969).
 WITH line AS (
   SELECT
     timestamp AS written_at,
@@ -10,7 +10,9 @@ WITH line AS (
     CAST(JSON_VALUE(r, '$.wrote') AS INT64) AS wrote,
     CAST(JSON_VALUE(r, '$.slowest_ms') AS INT64) AS slowest_ms
   FROM lake_raw.run_googleapis_com_stdout, UNNEST(JSON_QUERY_ARRAY(jsonPayload.rows)) AS r
-  WHERE timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR) AND JSON_VALUE(r, '$.kind') = 'proof'
+  WHERE timestamp > TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 1 HOUR)
+    AND JSON_VALUE(r, '$.kind') = 'proof'
+    AND JSON_VALUE(r, '$.run') = @run
 ),
 copy AS (
   SELECT ending, MIN(written_at) AS started, MAX(wrote) AS wrote, COUNT(DISTINCT n) AS arrived,

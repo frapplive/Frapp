@@ -26,10 +26,10 @@
 #   - the sink, allowed to write to `lake_raw` only;
 #   - `lake-job`, the one account that reads records and writes answers, and
 #     the scheduled query that calls `lake_sql.hourly()` as it, every hour;
-#   - for GitHub's deploy account, `lake_sql` and `lake_check`: a deploy can
-#     change a question, and can't read a record;
-#   - for the console's machine, `answers`: it can read the counts, and never
-#     a record;
+#   - for GitHub's deploy account, `lake_sql` and `lake_check`: it can't read a
+#     record itself. The questions it puts there run as `lake-job`, so what
+#     may leave `lake` for `answers` is held by review, as the API's own code is;
+#   - for the console's machine, `answers`: the counts, and no record;
 #   - one alert, for when the API has written no records for ten minutes;
 #   - a monthly budget that emails the billing account's owners at $10 and $50.
 
@@ -56,9 +56,9 @@ CONSOLE_PROJECT_ID="$(node --input-type=module -e '
   const { consoleIds } = await import(process.argv[1]);
   console.log(consoleIds().consoleProjectId);
 ' "$(cd "$(dirname "${BASH_SOURCE[0]}")/../ci/lib" && pwd)/environments.mjs")"
-CHANNEL="$(gc beta monitoring channels list --filter='displayName="Frapp alerts"' --format='value(name)' | head -n 1)"
+CHANNEL="$(gc beta monitoring channels list --filter="displayName=\"$API_ALERT_CHANNEL\"" --format='value(name)' | head -n 1)"
 if [[ -z "$CHANNEL" ]]; then
-  echo "There is no \"Frapp alerts\" email channel yet. Run scripts/gcp/observability.sh first." >&2
+  echo "There is no \"$API_ALERT_CHANNEL\" email channel yet. Run scripts/gcp/observability.sh first." >&2
   exit 1
 fi
 
@@ -74,8 +74,9 @@ step "Turning on BigQuery and its scheduler"
 gc services enable bigquery.googleapis.com bigquerydatatransfer.googleapis.com billingbudgets.googleapis.com
 
 step "Datasets"
-# 48 hours of undo, the shortest Google allows, so a deleted person's records
-# are gone soon after they are deleted.
+# 48 hours of undo, the shortest Google allows. When a person's records are
+# deleted, `lake` is where: the copies in lake_raw and in Google's own log can't
+# be edited, and age out after 14 and 30 days.
 retry sql "
 CREATE SCHEMA IF NOT EXISTS lake_raw;
 ALTER SCHEMA lake_raw SET OPTIONS (default_partition_expiration_days = 14, max_time_travel_hours = 48,
@@ -92,6 +93,27 @@ CREATE SCHEMA IF NOT EXISTS lake_check;
 ALTER SCHEMA lake_check SET OPTIONS (default_table_expiration_days = 1, max_time_travel_hours = 48,
   description = 'Made-up records a deploy tests the questions on.');
 CREATE PROCEDURE IF NOT EXISTS lake_sql.hourly() OPTIONS (strict_mode = FALSE) BEGIN SELECT 1; END;"
+
+step "No one reads a record for having a role on the project"
+# Google lets every Viewer of a project read a new dataset, and every Editor
+# change it. Taken off here; an owner keeps access.
+for dataset in lake_raw lake answers; do
+  lake_bq show --dataset --format=json "$dataset" >"$WORK/dataset.json"
+  taken_off="$(python3 - "$WORK/dataset.json" <<'PY'
+import json, sys
+
+with open(sys.argv[1]) as f:
+    access = json.load(f)["access"]
+kept = [entry for entry in access if entry.get("specialGroup") not in ("projectReaders", "projectWriters")]
+with open(sys.argv[1], "w") as f:
+    json.dump({"access": kept}, f)
+print(len(access) - len(kept))
+PY
+  )"
+  if [[ "$taken_off" != 0 ]]; then
+    lake_bq update --dataset --source="$WORK/dataset.json" "$dataset"
+  fi
+done
 
 step "The sink: marked lines go to lake_raw"
 SINK_TO="bigquery.googleapis.com/projects/$PROJECT_ID/datasets/lake_raw"
@@ -136,7 +158,10 @@ GRANT \`roles/bigquery.dataViewer\` ON SCHEMA answers TO 'serviceAccount:$CONSOL
 )
 
 step "The hourly job"
-if [[ -n "$(lake_schedule)" ]]; then
+# Read into a variable first, here and for the budget: a list that failed must
+# stop the script, not pass for "there is none".
+SCHEDULE="$(lake_schedule)"
+if [[ -n "$SCHEDULE" ]]; then
   echo "Already scheduled."
 else
   retry lake_bq mk --transfer_config --data_source=scheduled_query --display_name="$LAKE_SCHEDULE_NAME" \
@@ -144,64 +169,35 @@ else
 fi
 
 step "The alert for when recording stops"
-LINE_FILTER="resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$CLOUD_RUN_SERVICE\" AND $SINK_FILTER"
-if exists logging metrics describe "$LINE_METRIC"; then
-  gc logging metrics update "$LINE_METRIC" --log-filter="$LINE_FILTER" >/dev/null
-else
-  gc logging metrics create "$LINE_METRIC" --description="Lines of records the API wrote for the lake" --log-filter="$LINE_FILTER"
-fi
+ensure_log_metric "$LINE_METRIC" "Lines of records the API wrote for the lake" \
+  "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$CLOUD_RUN_SERVICE\" AND $SINK_FILTER"
 # The API's scheduled jobs write records every minute, day and night, so ten
 # minutes with no line means recording stopped, not that nobody is using Frapp.
 # A count that is missing is treated like a count of zero.
-CHANNEL="$CHANNEL" PROJECT_ID="$PROJECT_ID" LINE_METRIC="$LINE_METRIC" python3 - "$WORK/silent.json" <<'PY'
-import json, os, sys
+write_policy silent.json "Frapp API (production): recording stopped" \
+  "The API has written no records for ten minutes. Members are not affected by this on its own: recording never holds up a request. Look first for the API being down, or a release just before it stopped.
 
-e = os.environ
-with open(sys.argv[1], "w") as f:
-    json.dump(
-        {
-            "displayName": "Frapp API (production): recording stopped",
-            "combiner": "OR",
-            "enabled": True,
-            "notificationChannels": [e["CHANNEL"]],
-            "documentation": {
-                "mimeType": "text/markdown",
-                "content": "The API has written no records for ten minutes. Members are not affected by this "
-                "on its own: recording never holds up a request. Look first for the API being down, or a "
-                f"release just before it stopped.\n\nProject {e['PROJECT_ID']}. Logs Explorer: jsonPayload.lake=1",
-            },
-            "alertStrategy": {"autoClose": "86400s"},
-            "conditions": [
-                {
-                    "displayName": "No line of records in 10 minutes",
-                    "conditionThreshold": {
-                        "filter": f'metric.type="logging.googleapis.com/user/{e["LINE_METRIC"]}" AND resource.type="cloud_run_revision"',
-                        "aggregations": [
-                            {
-                                "alignmentPeriod": "600s",
-                                "perSeriesAligner": "ALIGN_SUM",
-                                "crossSeriesReducer": "REDUCE_SUM",
-                            }
-                        ],
-                        "comparison": "COMPARISON_LT",
-                        "thresholdValue": 1,
-                        "duration": "60s",
-                        "evaluationMissingData": "EVALUATION_MISSING_DATA_ACTIVE",
-                        "trigger": {"count": 1},
-                    },
-                }
-            ],
-        },
-        f,
-        indent=2,
-    )
-PY
+Project $PROJECT_ID. Logs Explorer: jsonPayload.lake=1" <<JSON
+{
+  "displayName": "No line of records in 10 minutes",
+  "conditionThreshold": {
+    "filter": "metric.type=\"logging.googleapis.com/user/$LINE_METRIC\" AND resource.type=\"cloud_run_revision\"",
+    "aggregations": [{"alignmentPeriod": "600s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+    "comparison": "COMPARISON_LT",
+    "thresholdValue": 1,
+    "duration": "60s",
+    "evaluationMissingData": "EVALUATION_MISSING_DATA_ACTIVE",
+    "trigger": {"count": 1}
+  }
+}
+JSON
 apply_policy silent.json
 
 step "A budget for BigQuery, both projects together"
 BILLING_ACCOUNT="$(gc billing projects describe "$PROJECT_ID" --format='value(billingAccountName)')"
 BILLING_ACCOUNT="${BILLING_ACCOUNT#billingAccounts/}"
-if [[ -n "$(gc billing budgets list --billing-account="$BILLING_ACCOUNT" --filter="displayName=\"$BUDGET_NAME\"" --format='value(name)')" ]]; then
+BUDGET="$(gc billing budgets list --billing-account="$BILLING_ACCOUNT" --filter="displayName=\"$BUDGET_NAME\"" --format='value(name)')"
+if [[ -n "$BUDGET" ]]; then
   echo "Already there."
 else
   gc billing budgets create --billing-account="$BILLING_ACCOUNT" --display-name="$BUDGET_NAME" \

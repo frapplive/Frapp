@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,7 +28,7 @@ case "$*" in
   *"policies list"*) [ -z "$STUB_EXISTS" ] || echo projects/x/alertPolicies/9 ;;
   *"policies create"*) for a in "$@"; do case "$a" in --policy-from-file=*) cp "\${a#*=}" "$CALLS.policy" ;; esac; done ;;
   *"billing projects describe"*) echo billingAccounts/AAA-BBB ;;
-  *"budgets list"*) [ -z "$STUB_EXISTS" ] || echo billingAccounts/AAA-BBB/budgets/1 ;;
+  *"budgets list"*) [ -z "$STUB_LIST_FAILS" ] || exit 1; [ -z "$STUB_EXISTS" ] || echo billingAccounts/AAA-BBB/budgets/1 ;;
   *"containers[0].image"*) echo us-docker.pkg.dev/x/frapp-api:abc ;;
   *"jobs execute"*"ENDING=exit"*) [ -z "$STUB_EXIT_FAILS" ] ;;
   *"jobs execute"*) exit 1 ;;
@@ -36,8 +37,12 @@ esac
 const BQ = `#!/usr/bin/env bash
 printf '%s\\n' "bq $*" >> "$CALLS"
 case "$*" in
-  *"ls --transfer_config"*) [ -z "$STUB_EXISTS" ] || echo '[{"displayName":"Frapp lake, hourly","name":"${SCHEDULE}"}]' ;;
-  *"ls --transfer_run"*) echo '[{"state":"SUCCEEDED"}]' ;;
+  *"ls --transfer_config"*) [ -z "$STUB_LIST_FAILS" ] || { echo "backendError"; exit 1; }; [ -z "$STUB_EXISTS" ] || echo '[{"displayName":"Frapp lake, hourly","name":"${SCHEDULE}"}]' ;;
+  *"ls --transfer_run"*) [ -n "$STUB_NO_RUNS" ] || echo '[{"runTime":"2026-01-01","state":"FAILED"},{"runTime":"2026-01-02","state":"SUCCEEDED"}]' ;;
+  *"show --dataset"*)
+    if [ -z "$STUB_EXISTS" ]; then echo '{"access":[{"role":"READER","specialGroup":"projectReaders"},{"role":"WRITER","specialGroup":"projectWriters"},{"role":"OWNER","specialGroup":"projectOwners"}]}'
+    else echo '{"access":[{"role":"OWNER","specialGroup":"projectOwners"}]}'; fi ;;
+  *"update --dataset"*) for a in "$@"; do case "$a" in --source=*) echo "access of \${*: -1}: $(cat "\${a#*=}")" >> "$CALLS" ;; esac; done ;;
   *"ON SCHEMA lake_raw TO 'serviceAccount:service-1"*)
     [ -z "$STUB_REFUSE" ] || { echo "Policy constraints/iam.allowedPolicyMemberDomains violated"; exit 1; } ;;
 esac
@@ -66,32 +71,39 @@ function run(script, { args = ["production", "prod-123"], ...stub } = {}) {
   }
 }
 
-/** Every dataset grant the script asked for, as `account role dataset`. */
+/** Every grant on a dataset the script asked for, to anyone, as `who role dataset`. */
 const grants = (calls) =>
-  [...calls.matchAll(/GRANT `roles\/bigquery\.(\w+)` ON SCHEMA (\w+) TO 'serviceAccount:([^@]+)@/g)]
-    .map(([, role, dataset, account]) => `${account} ${role} ${dataset}`)
-    .sort();
+  [...calls.matchAll(/GRANT (.+?) ON SCHEMA (\S+) TO (.+?);/g)].map(([, role, dataset, who]) => `${who} ${role} ${dataset}`).sort();
 
 test("lake.sh gives each account only what it needs, and no one but the hourly job a record", () => {
   const r = run("lake.sh");
   assert.equal(r.status, 0, r.stderr);
+  assert.equal(grants(r.calls).length, r.calls.match(/GRANT/g).length);
+  const console_ = "'serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com'";
+  const deployer = "'serviceAccount:frapp-deployer@prod-123.iam.gserviceaccount.com'";
+  const job = "'serviceAccount:lake-job@prod-123.iam.gserviceaccount.com'";
   assert.deepEqual(grants(r.calls), [
-    "console-runtime dataViewer answers",
-    "frapp-deployer dataEditor lake_check",
-    "frapp-deployer dataEditor lake_sql",
-    "lake-job dataEditor answers",
-    "lake-job dataEditor lake",
-    "lake-job dataViewer lake_raw",
-    "lake-job dataViewer lake_sql",
-    "service-1 dataEditor lake_raw",
+    `${console_} \`roles/bigquery.dataViewer\` answers`,
+    `${deployer} \`roles/bigquery.dataEditor\` lake_check`,
+    `${deployer} \`roles/bigquery.dataEditor\` lake_sql`,
+    `${job} \`roles/bigquery.dataEditor\` answers`,
+    `${job} \`roles/bigquery.dataEditor\` lake`,
+    `${job} \`roles/bigquery.dataViewer\` lake_raw`,
+    `${job} \`roles/bigquery.dataViewer\` lake_sql`,
+    "'serviceAccount:service-1@gcp-sa-logging.iam.gserviceaccount.com' `roles/bigquery.dataEditor` lake_raw",
   ]);
+  // Google's own default, every Viewer of the project, comes off each.
+  for (const dataset of ["lake_raw", "lake", "answers"]) {
+    assert.ok(r.calls.includes(`access of ${dataset}: {"access": [{"role": "OWNER", "specialGroup": "projectOwners"}]}`), dataset);
+  }
   // On the projects themselves, only the right to run a query.
-  const onProjects = [...r.calls.matchAll(/add-iam-policy-binding (\S+) --member=serviceAccount:([^@]+)@\S+ --role=(\S+)/g)];
-  assert.deepEqual(onProjects.map((m) => m.slice(1).join(" ")).sort(), [
-    "frapp-console console-runtime roles/bigquery.jobUser",
-    "prod-123 frapp-deployer roles/bigquery.jobUser",
-    "prod-123 lake-job roles/bigquery.jobUser",
+  const onProjects = [...r.calls.matchAll(/add-iam-policy-binding (.+) --condition=None/g)].map((m) => m[1]);
+  assert.deepEqual(onProjects.sort(), [
+    "frapp-console --member=serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com --role=roles/bigquery.jobUser",
+    "prod-123 --member=serviceAccount:frapp-deployer@prod-123.iam.gserviceaccount.com --role=roles/bigquery.jobUser",
+    "prod-123 --member=serviceAccount:lake-job@prod-123.iam.gserviceaccount.com --role=roles/bigquery.jobUser",
   ]);
+  assert.equal(r.calls.match(/add-iam-policy-binding/g).length, 3);
   for (const call of r.calls.split("\n").filter((c) => c.startsWith("bq "))) assert.match(call, /--location=US/);
   assert.match(r.calls, /sinks create lake .*jsonPayload\.lake=1 --use-partitioned-tables/);
   assert.match(r.calls, /mk --transfer_config .*--service_account_name=lake-job@prod-123\./);
@@ -109,8 +121,14 @@ test("lake.sh emails when the API's records stop, and a missing count is a stop"
 test("lake.sh run again updates, and makes no second schedule, sink, alert or budget", () => {
   const r = run("lake.sh", { STUB_EXISTS: "1" });
   assert.equal(r.status, 0, r.stderr);
-  assert.doesNotMatch(r.calls, /sinks create|metrics create|policies create|budgets create|mk --transfer_config|service-accounts create/);
+  assert.doesNotMatch(r.calls, /sinks create|metrics create|policies create|budgets create|mk --transfer_config|service-accounts create|update --dataset/);
   assert.match(r.calls, /sinks update lake /);
+});
+
+test("lake.sh stops when it can't read what is there, instead of making a second", () => {
+  const r = run("lake.sh", { STUB_EXISTS: "1", STUB_LIST_FAILS: "1" });
+  assert.notEqual(r.status, 0);
+  assert.doesNotMatch(r.calls, /budgets create|mk --transfer_config/);
 });
 
 test("lake.sh stops at a refused sink grant, before anything else is set up", () => {
@@ -130,10 +148,15 @@ test("both refuse staging, and lake.sh needs the alert channel first", () => {
 test("lake-proof.sh runs every ending without roles or secrets, and removes what it started", () => {
   const r = run("lake-proof.sh", { STUB_EXISTS: "1" });
   assert.equal(r.status, 0, r.stderr);
-  for (const ending of ["exit", "crash", "memory", "stop"]) assert.match(r.calls, new RegExp(`ENDING=${ending}`));
+  for (const ending of ["exit", "crash", "memory"]) assert.match(r.calls, new RegExp(`jobs execute .*ENDING=${ending},RUN=\\d+`));
+  for (const revision of ["one", "two"]) assert.match(r.calls, new RegExp(`--revision-suffix=${revision} --set-env-vars=ENDING=stop,RUN=\\d+`));
   assert.doesNotMatch(r.calls, /-secrets|add-iam-policy-binding|run deploy frapp-api/);
   assert.match(r.calls, /run deploy lake-proof [\s\S]*--no-allow-unauthenticated/);
   assert.match(r.stdout, /SUCCEEDED/);
+  assert.doesNotMatch(r.stdout, /FAILED/, "the last run is the one that counts");
+  const early = run("lake-proof.sh", { STUB_EXISTS: "1", STUB_NO_RUNS: "1" });
+  assert.equal(early.status, 0, early.stderr);
+  assert.match(early.stdout, /has not run yet/);
 
   const failed = run("lake-proof.sh", { STUB_EXISTS: "1", STUB_EXIT_FAILS: "1" });
   assert.equal(failed.status, 1);
@@ -144,23 +167,44 @@ test("lake-proof.sh runs every ending without roles or secrets, and removes what
   }
 });
 
+const WRITER = readFileSync(join(GCP, "lake-proof-writer.cjs"), "utf8");
+/** The numbered rows a writer left on its output, and the last one, which ends the count. */
+function written(stdout) {
+  const rows = stdout.trim().split("\n").flatMap((line) => {
+    const { lake, rows } = JSON.parse(line);
+    assert.equal(lake, 1);
+    return JSON.parse(rows);
+  });
+  assert.ok(rows.every((row) => row.kind === "proof" && row.run === "7"));
+  const last = rows.pop();
+  assert.deepEqual(rows.map((row) => row.n), Array.from({ length: last.wrote }, (_, i) => i + 1));
+  return { rows, last };
+}
+
 test("the proof's writer says how many lines it wrote, and a crash is a crash", () => {
-  const writer = (ENDING) =>
-    spawnSync(process.execPath, ["-e", readFileSync(join(GCP, "lake-proof-writer.cjs"), "utf8")], {
-      encoding: "utf8",
-      env: { ...process.env, ENDING, LINES: "50" },
-    });
   // lake-proof.sh hands it to gcloud as a list split on "@".
-  assert.doesNotMatch(readFileSync(join(GCP, "lake-proof-writer.cjs"), "utf8"), /@/);
-  const crash = writer("crash");
+  assert.doesNotMatch(WRITER, /@/);
+  const write = (ENDING) =>
+    spawnSync(process.execPath, ["-e", WRITER], { encoding: "utf8", env: { ...process.env, ENDING, LINES: "50", RUN: "7" } });
+  const crash = write("crash");
   assert.notEqual(crash.status, 0);
-  for (const { stdout } of [writer("exit"), crash]) {
-    const rows = stdout.trim().split("\n").flatMap((line) => {
-      const { lake, rows } = JSON.parse(line);
-      assert.equal(lake, 1);
-      return JSON.parse(rows);
-    });
-    assert.equal(rows.at(-1).wrote, 50);
-    assert.deepEqual(rows.slice(0, -1).map((row) => row.n), Array.from({ length: 50 }, (_, i) => i + 1));
+  for (const { stdout } of [write("exit"), crash]) {
+    const { rows, last } = written(stdout);
+    assert.equal(last.wrote, 50);
+    assert.ok(rows.every((row) => row.wrote === 50), "a lost last line is still counted");
   }
+});
+
+test("a copy Cloud Run stops says how many lines it wrote before it ends", async () => {
+  const child = spawn(process.execPath, ["-e", WRITER], { env: { ...process.env, ENDING: "stop", RUN: "7", PORT: "0" } });
+  let stdout = "";
+  child.stdout.on("data", (chunk) => {
+    if (!stdout) child.kill("SIGTERM");
+    stdout += chunk;
+  });
+  const [status] = await once(child, "close");
+  assert.equal(status, 0);
+  const { rows, last } = written(stdout);
+  assert.ok(last.wrote > 0);
+  assert.ok(rows.every((row) => row.wrote === undefined), "nobody knows how many until it ends");
 });

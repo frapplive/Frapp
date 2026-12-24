@@ -28,6 +28,7 @@ source "$HERE/lib.sh"
 PROJECT_ID="$2"
 REGION="$GCP_PRODUCTION_REGION"
 NAME="lake-proof"
+RUN="$(date +%s)"
 PROOF_SA="$NAME@$PROJECT_ID.iam.gserviceaccount.com"
 
 require_project_with_service production "$REGION" "$GCP_PRODUCTION_HOST"
@@ -55,14 +56,14 @@ step "Three copies: one ends normally, one crashes, one runs out of memory"
 retry gc run jobs create "$NAME" "${COPY[@]}" --max-retries=0 --task-timeout=5m >/dev/null
 for ending in exit crash memory; do
   echo "$ending"
-  gc run jobs execute "$NAME" --region="$REGION" --update-env-vars="ENDING=$ending" --wait >/dev/null 2>&1 ||
+  gc run jobs execute "$NAME" --region="$REGION" --update-env-vars="ENDING=$ending,RUN=$RUN" --wait >/dev/null 2>&1 ||
     [[ "$ending" != exit ]] || { echo "The copy that should end normally failed. Its log: Cloud Run, Jobs, $NAME." >&2; exit 1; }
 done
 
 step "One copy, replaced by a deploy while it writes"
 for revision in one two; do
   gc run deploy "$NAME" "${COPY[@]}" --no-allow-unauthenticated --min=1 --max=1 --no-cpu-throttling \
-    --revision-suffix="$revision" --set-env-vars="ENDING=stop" >/dev/null
+    --revision-suffix="$revision" --set-env-vars="ENDING=stop,RUN=$RUN" >/dev/null
   sleep 60
 done
 
@@ -71,13 +72,15 @@ trap - EXIT
 
 step "Waiting five minutes for the last lines, then counting"
 sleep 300
-lake_bq query --use_legacy_sql=false --maximum_bytes_billed=1000000000 <"$HERE/lake-proof.sql"
+lake_bq query --use_legacy_sql=false --maximum_bytes_billed=1000000000 --parameter="run:STRING:$RUN" <"$HERE/lake-proof.sql"
 
 step "The hourly job's last run, as its own account"
-lake_bq ls --transfer_run --max_results=1 --format=json "$SCHEDULE" | python3 -c '
+lake_bq ls --transfer_run --format=json "$SCHEDULE" | python3 -c '
 import json, sys
-runs = json.load(sys.stdin) or [{}]
-print(runs[0].get("state", "has not run yet"), (runs[0].get("errorStatus") or {}).get("message", ""))'
+
+runs = json.loads(sys.stdin.read().strip() or "[]")
+last = max(runs, key=lambda run: run.get("runTime", ""), default={})
+print(last.get("state", "It has not run yet. Look again in an hour."), (last.get("errorStatus") or {}).get("message", ""))'
 
 cat <<DONE
 
