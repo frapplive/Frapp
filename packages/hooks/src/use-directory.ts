@@ -42,7 +42,7 @@ import {
 } from "@repo/validation";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
-import { directoryEmails } from "./directory-emails";
+import { memberEmailsToCopy } from "./copy-emails";
 import { directoryFilterRows } from "./directory-filter-rows";
 import {
   DIRECTORY_ORDER_SORT,
@@ -635,7 +635,7 @@ export function useDirectory(input: {
     typed.length > 0 && (deferred !== typed || searchRead.isPending);
   // Copy emails copies exactly who the page shows: the filtered list, or
   // what the search found (#8922).
-  const emails = directoryEmails(
+  const emails = memberEmailsToCopy(
     typed.length > 0 ? [...found.actives, ...found.alumni] : flat,
   );
 

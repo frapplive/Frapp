@@ -3640,7 +3640,7 @@ export interface paths {
         put?: never;
         /**
          * Tick a member off in the roll call
-         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Attendance Management): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
          */
         post: operations["AttendanceController_rollCallCheckIn_v1"];
         /**
@@ -10494,6 +10494,65 @@ export interface paths {
          * @description `here` is null for someone in none of its chapters. The same refusals as `typed`.
          */
         post: operations["CouncilCheckInController_mine_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who does each job in the council's chapters
+         * @description Member chapters only, by name. Empty until the council is approved.
+         */
+        get: operations["CouncilOfficersController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapter/council-officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which of the chapter's roles do each job */
+        get: operations["ChapterCouncilOfficersController_get_v1"];
+        /**
+         * Match a job to the chapter's roles, or say it has none
+         * @description 400 `council_officer.role` for a role it can’t be.
+         */
+        put: operations["ChapterCouncilOfficersController_match_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapter/council-officers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which councils see your email */
+        get: operations["ChapterCouncilOfficersController_myEmail_v1"];
+        /** Share your email with the chapter's council, or not */
+        put: operations["ChapterCouncilOfficersController_shareMyEmail_v1"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19661,6 +19720,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        NeedsYouCouncilJobsDto: {
+            council_name: string;
+            /** @description How many jobs have no answer. */
+            left: number;
+        };
         NeedsYouCouncilRequestDto: {
             /**
              * Format: uuid
@@ -19702,6 +19766,8 @@ export interface components {
             asks: components["schemas"]["NeedsYouAskDto"][];
             /** @description Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval. */
             council_invites: components["schemas"]["NeedsYouCouncilInviteDto"][];
+            /** @description The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read. */
+            council_jobs: components["schemas"]["NeedsYouCouncilJobsDto"] | null;
             /** @description In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else. */
             council_requests: components["schemas"]["NeedsYouCouncilRequestDto"][];
             /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
@@ -20190,7 +20256,7 @@ export interface components {
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];
-            /** @description The chapter's public listing only: never its members or data (#4068 decision 11). */
+            /** @description The chapter's public listing only: never its members or data. */
             chapter: components["schemas"]["ChapterListingDto"];
         };
         InviteCandidateDto: {
@@ -22393,6 +22459,78 @@ export interface components {
         CouncilCheckInMineDto: {
             /** @description Null when the caller is in none of the event's chapters: show the form. */
             here: components["schemas"]["CouncilCheckInHereDto"] | null;
+        };
+        CouncilOfficerDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            /** @description The chapter's own name for their role. */
+            title: string;
+            email: string | null;
+            /**
+             * @description Why `email` is null: `hidden` by Apple, `missing`, or `off` when they keep it back.
+             * @enum {string}
+             */
+            email_state: "shared" | "hidden" | "missing" | "off";
+        };
+        CouncilOfficerJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /**
+             * @description `matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered.
+             * @enum {string}
+             */
+            state: "matched" | "own" | "none" | "open";
+            people: components["schemas"]["CouncilOfficerDto"][];
+        };
+        CouncilChapterOfficersDto: {
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            jobs: components["schemas"]["CouncilOfficerJobDto"][];
+        };
+        JoinedCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ChapterCouncilJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /**
+             * @description `matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered.
+             * @enum {string}
+             */
+            state: "matched" | "own" | "none" | "open";
+            role_ids: string[];
+        };
+        ChapterCouncilJobRoleDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Who holds it. */
+            people: string[];
+        };
+        ChapterCouncilMatchesDto: {
+            /** @description The approved councils the chapter is in. */
+            councils: components["schemas"]["JoinedCouncilDto"][];
+            jobs: components["schemas"]["ChapterCouncilJobDto"][];
+            /** @description The roles a job can be matched to. */
+            roles: components["schemas"]["ChapterCouncilJobRoleDto"][];
+        };
+        MatchCouncilJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /** @description Empty, with `none` false, takes the answer back. */
+            role_ids: string[];
+            /** @description The chapter has nobody for it. */
+            none: boolean;
+        };
+        MyCouncilEmailDto: {
+            /** @description The councils that see the caller as one of the chapter’s officers. */
+            councils: components["schemas"]["JoinedCouncilDto"][];
+            shared: boolean;
+        };
+        ShareMyCouncilEmailDto: {
+            shared: boolean;
         };
         SchoolCouncilDto: {
             /** Format: uuid */
@@ -44924,6 +45062,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilCheckInMineDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilOfficersController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterOfficersDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilMatchesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_match_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchCouncilJobDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilMatchesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_myEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCouncilEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_shareMyEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareMyCouncilEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCouncilEmailDto"];
                 };
             };
             /** @description Error */

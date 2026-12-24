@@ -5,6 +5,7 @@ import {
   IsArray,
   IsDateString,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -391,6 +392,8 @@ export class RequestDocumentUploadUrlsDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(DOCUMENT_BATCH_MAX)
+  // A list inside the list would pass `ValidateNested` and skip the count.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => RequestDocumentUploadUrlDto)
   files: RequestDocumentUploadUrlDto[];
@@ -413,6 +416,8 @@ export class ConfirmDocumentUploadsDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(DOCUMENT_BATCH_MAX)
+  // A list inside the list would pass `ValidateNested` and skip the count.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => ConfirmDocumentUploadDto)
   documents: ConfirmDocumentUploadDto[];

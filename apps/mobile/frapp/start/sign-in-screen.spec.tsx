@@ -39,6 +39,7 @@ import {
   resetRememberedInviteForTests,
 } from "@/lib/onboarding/invite-token";
 import { flatStyle } from "@/test/flat-style";
+import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { color, timing } from "../theme";
@@ -95,8 +96,10 @@ describe("the phone's sign-in", () => {
     return screenText(tree!);
   };
   /** Past the relay, once the last step's field has gone. */
-  const settled = () =>
+  const settled = () => {
+    nextFieldTakesKeyboard(tree!);
     act(() => void vi.advanceTimersByTime(timing.fieldRelay));
+  };
   const field = (label: string) =>
     tree!.root.find(
       (node) =>

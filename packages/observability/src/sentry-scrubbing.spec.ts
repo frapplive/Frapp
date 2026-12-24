@@ -301,6 +301,7 @@ describe("browser path — no salt available", () => {
       waitMs: 1450,
       heldBefore: false,
       launchedApp: true,
+      inThread: true,
     });
     const scrubbed = browser.scrubSentryTransaction({
       transaction: "open chat from notification",

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 import { signOut } from "../api.js";
@@ -19,8 +19,9 @@ import { SHELL_READ, WORK_PATH, type ShellData } from "../routes.js";
 const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number }[] = [
   { title: "Work", to: WORK_PATH, icon: "queue", count: (shell) => shell.work },
   { title: "Roadmap", to: "/roadmap", icon: "roadmap" },
-  { title: "Metrics", to: "/metrics", icon: "metrics" },
+  { title: "Members", to: "/members", icon: "members" },
   { title: "Health", to: "/health", icon: "health" },
+  { title: "Shipping", to: "/shipping", icon: "metrics" },
 ];
 
 /** The pages in the user's menu, in its order. */
@@ -55,6 +56,16 @@ export function Sidebar() {
     return () => clearTimeout(timer);
   }, [client]);
   const { pathname } = useLocation();
+  // On a phone the places are one row that scrolls sideways (shell.css), and the one being shown is brought into view. The
+  // shell's own read puts the counts in that row, which move it.
+  const places = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = places.current;
+    const here = row?.querySelector("[aria-current]");
+    if (!row || !here) return;
+    const [inside, place] = [row.getBoundingClientRect(), here.getBoundingClientRect()];
+    row.scrollLeft += Math.min(0, place.left - inside.left) + Math.max(0, place.right - inside.right);
+  }, [pathname, shell]);
   const agents = shell?.agents ?? [];
   const [stillIn, setStillIn] = useState(false);
   const findShortcut = isApple() ? "⌘K" : "Ctrl+K";
@@ -76,7 +87,7 @@ export function Sidebar() {
         </Link>
       </div>
       <div className="nv">
-        <div className="sbp">
+        <div className="sbp" ref={places}>
           {PLACES.map((place) => (
             <Link key={place.title} to={place.to} className="rw" current={pathname === place.to}>
               <Icon name={place.icon} />

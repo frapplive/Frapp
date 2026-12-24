@@ -9,6 +9,7 @@ import {
   STORE_LISTING_URLS,
 } from '@repo/validation';
 import { isFrappStaging, servedNativeApp } from './client-policy.controller';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -33,7 +34,7 @@ describe('GET /v1/client-policy', () => {
     }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(() => {

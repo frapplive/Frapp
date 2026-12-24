@@ -80,6 +80,7 @@ import type {
   NeedsYou,
   NeedsYouAsk,
   NeedsYouBilling,
+  NeedsYouCouncilJobs,
 } from '../../application/services/activity-needs-you.service';
 import type {
   CouncilInvite,
@@ -1755,6 +1756,14 @@ export class NeedsYouCouncilRequestDto implements CouncilRequest {
   created_at: string;
 }
 
+export class NeedsYouCouncilJobsDto implements NeedsYouCouncilJobs {
+  @ApiProperty()
+  council_name: string;
+
+  @ApiProperty({ description: 'How many jobs have no answer.' })
+  left: number;
+}
+
 export class NeedsYouBidVoteDto implements RushBidVoteWaiting {
   @ApiProperty({ format: 'uuid' })
   vote_id: string;
@@ -1791,6 +1800,14 @@ export class NeedsYouDto implements NeedsYou {
       'Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval.',
   })
   council_invites: NeedsYouCouncilInviteDto[];
+
+  @ApiProperty({
+    type: NeedsYouCouncilJobsDto,
+    nullable: true,
+    description:
+      "The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read.",
+  })
+  council_jobs: NeedsYouCouncilJobsDto | null;
 
   @ApiProperty({
     type: [NeedsYouCouncilRequestDto],

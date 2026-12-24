@@ -12,6 +12,7 @@ xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowCo
 xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences KeyboardDidShowProductivityTutorial -bool true
 open -a Simulator; sleep 20
 xcrun simctl install "$id" "$APP"
+xcrun simctl spawn "$id" defaults write com.apple.launchservices.schemeapproval "com.apple.CoreSimulator.CoreSimulatorBridge-->frapp" live.frapp.mobile
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 bad=0
 for walk in ${WALKS:-member new invite}; do
@@ -27,6 +28,11 @@ for walk in ${WALKS:-member new invite}; do
     echo "== $name $walk try $try: $code"; grep " 404 " "$out/replay.log" | cut -d' ' -f2- | sort | uniq -c | sort -rn | head -20
     rm -rf "$out/debug"
     [ "$code" = 0 ] && break
+    # The first try's film is kept, and the second starts on a phone with nothing left over it.
+    if [ "$try" = 1 ]; then
+      mv "$out" "$out-first"
+      xcrun simctl shutdown "$id"; xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; sleep 20
+    fi
   done
   [ "$code" = 0 ] || bad=1
 done

@@ -38,12 +38,14 @@ import { houseStill, stillPlace } from "./house-still";
 /** How many times the page may be lost before the still picture stays. */
 const TRIES = 3;
 
-/** What this screen's words leave free of the window, and whether the house is a chapter's own. */
-type Lot = Pick<HouseFrame, "top" | "bottom"> & { lettered: boolean };
+/** What this screen's words leave free of the window. */
+type Lot = Pick<HouseFrame, "top" | "bottom">;
 
 type House = HouseBehind & {
   /** Where a still picture of the house has to stand. */
   stand: (lot: Lot) => void;
+  /** Whether it has been told once, so there is a house to leave as it is. */
+  placed: boolean;
 };
 
 const HouseContext = createContext<House | null>(null);
@@ -88,7 +90,8 @@ export function HouseProvider({ children }: { children: ReactNode }) {
 
   const enter = useCallback((isWhere: HouseWhere | null) => {
     setAsked(true);
-    setWhere(isWhere);
+    // Not known yet leaves the picture that is up where it is.
+    setWhere((last) => isWhere ?? last);
     setInFront((count) => count + 1);
     return () => setInFront((count) => count - 1);
   }, []);
@@ -125,19 +128,17 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const stand = useCallback(
     (next: Lot) =>
       setLot((last) =>
-        last &&
-        last.top === next.top &&
-        last.bottom === next.bottom &&
-        last.lettered === next.lettered
+        last && last.top === next.top && last.bottom === next.bottom
           ? last
           : next,
       ),
     [],
   );
 
+  const placed = lot !== null;
   const house = useMemo(
-    () => ({ link, stage, standing, enter, stand }),
-    [link, stage, standing, enter, stand],
+    () => ({ link, stage, standing, enter, stand, placed }),
+    [link, stage, standing, enter, stand, placed],
   );
 
   return (
@@ -154,13 +155,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
           {stage === "up" || where === null || !lot ? null : (
-            <Still
-              where={where}
-              lot={lot}
-              // The pictures are of Frapp's own house. A chapter's is worth
-              // the short wait in the dark, and not another one first.
-              dark={lot.lettered && stage === "opening"}
-            />
+            <Still where={where} lot={lot} />
           )}
         </View>
       ) : null}
@@ -201,47 +196,53 @@ function HousePage({
   );
 }
 
-/** The house as a picture, for before the drawing is up and where it can't be. */
-function Still({
-  where,
-  lot,
-  dark,
-}: {
-  where: HouseWhere;
-  lot: Lot;
-  dark: boolean;
-}) {
+/**
+ * The house as a picture, for before the drawing is up and where it can't be.
+ * It is Frapp's own whoever's the drawing will be: the words are never on the
+ * bare dark, and a chapter's letters and color come over it as it is drawn.
+ */
+function Still({ where, lot }: { where: HouseWhere; lot: Lot }) {
   const window = useWindowDimensions();
   // Its own box, as the drawing goes by: Android's window can leave out its bars.
   const [box, setBox] = useState<{ width: number; height: number }>();
   return (
     <Animated.View
-      testID={dark ? "house-dark" : "house-still"}
+      testID="house-still"
       style={styles.behind}
       onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
       exiting={FadeOut.duration(motion.standard.duration)}
     >
-      {dark ? null : (
-        <Image
-          source={houseStill(where)}
-          style={stillPlace(box ?? window, lot, where !== "street")}
-          fadeDuration={0}
-        />
-      )}
+      <Image
+        source={houseStill(box ?? window, where)}
+        style={stillPlace(box ?? window, lot, where !== "street")}
+        fadeDuration={0}
+      />
     </Animated.View>
   );
 }
 
-/** The house behind this screen (`useScreenOnHouse`), while it is in front. */
-export function useHouse(view: HouseView | null, free: HouseFrame | null) {
+/**
+ * The house behind this screen (`useScreenOnHouse`), while it is in front.
+ *
+ * `held`: the keyboard is about to change what is left free. The house stays
+ * as it is until that is known, and then moves once, but for the walk into a
+ * room, which doesn't wait.
+ */
+export function useHouse(
+  wanted: HouseView | null,
+  leaves: HouseFrame | null,
+  held = false,
+) {
   const house = useContext(HouseContext);
   const inFront = useIsFocused();
+  const stays = held && !!house?.placed;
+  const view = stays && wanted?.place !== "room" ? null : wanted;
+  const free = stays ? null : leaves;
   const { top, bottom } = free ?? {};
-  const lettered = !!view?.letters;
   useEffect(() => {
     if (inFront && top !== undefined && bottom !== undefined)
-      house?.stand({ top, bottom, lettered });
-  }, [house, inFront, top, bottom, lettered]);
+      house?.stand({ top, bottom });
+  }, [house, inFront, top, bottom]);
   return {
     ...useScreenOnHouse(house, inFront, view, free),
     /** Whether it is the drawing that is up, and not a picture of the house or nothing yet. */

@@ -22,16 +22,18 @@ describe("the house's still pictures", () => {
     { width: 402, height: 874 },
     { width: 412, height: 915 },
     { width: 360, height: 800 },
+    { width: 360, height: 640 },
   ];
 
   it("have the house where the drawing will put it, with no gap over it", () => {
-    const { high, top, bottom } = STILL.street;
-    const own = streetStands(phoneUnit(STILL.wide), high, {
-      top,
-      bottom,
-      left: 0,
-    });
-    for (const window of WINDOWS)
+    for (const window of WINDOWS) {
+      const short = window.height < window.width * 2;
+      const { high, top, bottom } = short ? STILL.short : STILL.street;
+      const own = streetStands(phoneUnit(STILL.wide), high, {
+        top,
+        bottom,
+        left: 0,
+      });
       for (const words of [250, 320]) {
         const free = { top: 40, bottom: words };
         const at = stillPlace(window, free, false);
@@ -45,6 +47,7 @@ describe("the house's still pictures", () => {
         expect(at.top).toBeLessThanOrEqual(0);
         expect(at.top + at.height).toBeGreaterThan(window.height - words);
       }
+    }
   });
 
   it("have the room's dark where the words start, or over them", () => {

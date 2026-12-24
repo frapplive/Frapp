@@ -34,7 +34,7 @@ IF EXISTS (
   ),
   judged AS (
     SELECT *, id IS NOT NULL AND name IS NOT NULL AND (
-      kind IN ('request', 'job', 'fact')
+      kind IN ('request', 'job', 'fact', 'state')
       OR (kind = 'forget' AND person IS NOT NULL)
     ) AS good
     FROM line

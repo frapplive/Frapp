@@ -7,7 +7,7 @@ import {
 } from "./role-inclusion";
 
 /**
- * Who an event is for, per role: `spec/behavior/events.md` § Attendance by role.
+ * Who an event is for, per role: `spec/behavior/events.md` § Event Creation.
  *
  * An event sets one default for the whole chapter ("everyone else") and may
  * name roles that differ from it. Each role is Required, Optional or Not

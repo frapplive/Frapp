@@ -104,6 +104,7 @@ import {
 } from "@/lib/onboarding/invite-token";
 import { forgetKeptOnPhone } from "@/lib/query-client";
 import { flatStyle } from "@/test/flat-style";
+import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText, textHeadings } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
@@ -231,10 +232,12 @@ describe("finding your chapter on the phone", () => {
     });
   }
   /** The last field has let go of the keyboard. */
-  const relayed = () =>
-    act(async () => {
+  const relayed = async () => {
+    nextFieldTakesKeyboard(tree!);
+    await act(async () => {
       await vi.advanceTimersByTimeAsync(timing.fieldRelay);
     });
+  };
   const byTestId = (id: string): ReactTestInstance => {
     const [found] = tree!.root.findAll(
       (node) => typeof node.type === "string" && node.props.testID === id,

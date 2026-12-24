@@ -900,6 +900,8 @@ export function settingsPageRoute(
     tab?: string;
     /** One permission's Who can, opened from a feature page's row. */
     can?: string;
+    /** The row it opens scrolled to (#8526). */
+    setting?: string;
   } = {},
 ): string {
   let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
@@ -913,6 +915,8 @@ export function settingsPageRoute(
     route = `${route}&semester=${encodeURIComponent(options.semester)}`;
   if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
   if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
+  if (options.setting)
+    route = `${route}&setting=${encodeURIComponent(options.setting)}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
@@ -922,6 +926,12 @@ export function settingsPageRoute(
 export const SCHOOL_AND_COUNCIL_PATH = settingsPageRoute(
   { id: "chapter-profile" },
   { view: "type" },
+);
+
+/** Recruitment in Settings, at the card channel (#8526). */
+export const CARD_CHANNEL_PATH = settingsPageRoute(
+  { id: "recruitment" },
+  { setting: "card-channel" },
 );
 
 /**

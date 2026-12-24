@@ -12,6 +12,8 @@ import {
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 const house = vi.hoisted(() => ({
   view: null as unknown,
+  /** It is told to stay as it is, for the keyboard that is coming. */
+  held: false,
   free: null as { bottom: number } | null,
   /** Every place it was told to leave free. */
   told: [] as number[],
@@ -21,9 +23,8 @@ const house = vi.hoisted(() => ({
   hurry: vi.fn(),
 }));
 vi.mock("../house/house", () => ({
-  useHouse: (view: unknown, free: { bottom: number } | null) => {
-    house.view = view;
-    house.free = free;
+  useHouse: (view: unknown, free: { bottom: number } | null, held: boolean) => {
+    Object.assign(house, { view, free, held });
     if (free && house.told.at(-1) !== free.bottom) house.told.push(free.bottom);
     const { arrived, drawn, hurry } = house;
     return { arrived, drawn, hurry };
@@ -52,6 +53,7 @@ import { BARE_ROOM } from "@repo/hooks/start-house";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
+import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { size, space, timing } from "../theme";
@@ -162,6 +164,82 @@ describe("one step over the house", () => {
         (node) => flatStyle(node.props.style).paddingBottom,
       );
       expect(lifted).toContain(KEYBOARD + space[3.5]);
+    });
+
+    describe("on a phone that takes its time", () => {
+      const children = (
+        <>
+          <Aside>
+            <Text>By continuing</Text>
+          </Aside>
+          <TextInput />
+        </>
+      );
+      /** What the words take without what steps aside, over the keyboard. */
+      const WORKED_OUT = 200 - 40 - space[3.5] + KEYBOARD + space[3.5];
+      const rests = () =>
+        act(() => void vi.advanceTimersByTime(timing.keyboardRests));
+
+      it("holds what it worked out until the words have moved, and only then measures them", () => {
+        draw({ children });
+        const aside = tree!.root
+          .findAllByType(Aside)[0]!
+          .findAll((node) => typeof node.type === "string")
+          .find((node) => node.props.onLayout)!;
+        tall(40, aside);
+        tall(200);
+        house.told = [];
+        keys.rest = KEYBOARD;
+        draw({ children });
+        // Nothing has moved yet, so what was measured is how tall it was.
+        rests();
+        rests();
+        expect(house.told).toEqual([WORKED_OUT]);
+        // Each step of the way is no place to rest either.
+        for (const height of [190, 175, 160]) {
+          tall(height);
+          act(() => void vi.advanceTimersByTime(timing.keyboardRests - 1));
+        }
+        expect(house.told).toEqual([WORKED_OUT]);
+        tall(150);
+        rests();
+        expect(house.told).toEqual([WORKED_OUT, 150 + KEYBOARD + space[3.5]]);
+      });
+    });
+
+    describe("a step that opens the keyboard itself", () => {
+      it("has the house wait for it, and move once", () => {
+        draw({ typed: true });
+        tall(200);
+        expect(house.held).toBe(true);
+        keys.rest = KEYBOARD;
+        draw({ typed: true });
+        expect(house.held).toBe(false);
+        // Put away by hand: there is none on its way.
+        keys.rest = 0;
+        draw({ typed: true });
+        expect(house.held).toBe(false);
+        // The next one's is, unless it is up already.
+        draw({ typed: true, step: "two" });
+        expect(house.held).toBe(true);
+        keys.rest = KEYBOARD;
+        draw({ typed: true, step: "two" });
+        draw({ typed: true, step: "three" });
+        expect(house.held).toBe(false);
+      });
+
+      it("doesn't wait long on a phone that never opens one", () => {
+        draw({ typed: true });
+        act(() => void vi.advanceTimersByTime(timing.keyboardComes - 1));
+        expect(house.held).toBe(true);
+        act(() => void vi.advanceTimersByTime(1));
+        expect(house.held).toBe(false);
+      });
+
+      it("isn't waited for once you are on the way in", () => {
+        draw({ typed: true, away: { words: true, through: null } });
+        expect(house.held).toBe(false);
+      });
     });
 
     describe("the dark the words bring with them", () => {
@@ -405,8 +483,9 @@ describe("one step over the house", () => {
   it("keeps the last field until the next has taken the keyboard from it", () => {
     const relay = (at: string) =>
       draw({
+        typed: true,
         children: (
-          <FieldRelay at={at} typed>
+          <FieldRelay at={at}>
             {(step) => <TextInput accessibilityLabel={step} />}
           </FieldRelay>
         ),
@@ -418,7 +497,18 @@ describe("one step over the house", () => {
     relay("email");
     relay("code");
     expect(fields()).toEqual(["email", "code"]);
-    act(() => void vi.advanceTimersByTime(timing.fieldRelay));
+    // On iOS a field under `pointerEvents="none"` lets go of the keyboard at
+    // once: it went down between the email and its code on every iPhone.
+    const leaving = natives().find(
+      (node) => node.props.accessibilityLabel === "email",
+    )!;
+    for (let over = leaving.parent; over; over = over.parent)
+      expect(over.props.pointerEvents).not.toBe("none");
+    // However long that takes: on a phone that stalled, the last one went by
+    // the clock, and the keyboard with it.
+    act(() => void vi.advanceTimersByTime(60_000));
+    expect(fields()).toEqual(["email", "code"]);
+    nextFieldTakesKeyboard(tree!);
     expect(fields()).toEqual(["code"]);
     expect(Keyboard.dismiss).not.toHaveBeenCalled();
   });
@@ -453,8 +543,9 @@ describe("one step over the house", () => {
     const here = { field: false };
     const relay = (at: "email" | "ways") =>
       draw({
+        typed: at === "email",
         children: (
-          <FieldRelay at={at} typed={at === "email"}>
+          <FieldRelay at={at}>
             {(step) => (step === "email" ? <Typed here={here} /> : null)}
           </FieldRelay>
         ),
@@ -463,6 +554,8 @@ describe("one step over the house", () => {
     const there = letGo(here);
     relay("ways");
     expect(there).toEqual([true]);
+    act(() => void vi.advanceTimersByTime(timing.fieldRelay));
+    expect(here.field).toBe(false);
     // Android keeps a view that can collapse out of the way, and moves the
     // field into it as it leaves, which takes the keyboard's field from it.
     const kept = tree!.root.findAll((node) => node.props.collapsable === false);

@@ -9,6 +9,10 @@ appId: live.frapp.mobile
     visible: "Continue with email"
     timeout: 120000
 - openLink: "frapp://join?token=filminvite0000000000000000000000"
+# iOS asks "Open in Frapp?" first, and a slow Mac shows it late.
+- extendedWaitUntil:
+    visible: "Open|.*invited.*Kappa.*"
+    timeout: 120000
 - runFlow:
     when:
       visible: "Open"
@@ -55,7 +59,7 @@ appId: live.frapp.mobile
 - runFlow: next-key.yaml
 - waitForAnimationToEnd:
     timeout: 4000
-- takeScreenshot: 36-wrong-keyboard-down
+- takeScreenshot: 36-first-name-again
 - tapOn: "Rusty3"
 - eraseText: 10
 - inputText: "Rusty"
@@ -66,3 +70,10 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 38-joined
+- tapOn: "Not now"
+- extendedWaitUntil:
+    notVisible: "Turn on notifications.*"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 39-in-the-app

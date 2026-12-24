@@ -105,12 +105,13 @@ export function SignInSteps({
       step={stage}
       label={says?.title ?? label}
       view={houseAtSignIn(house, flow)}
+      typed={stage !== "ways"}
       brand={stage === "ways"}
       // A send or a check on its way finishes first.
       back={stage === "ways" ? back : () => flow.back?.()}
     >
       {says ? <Says stays title={says.title} line={says.line} /> : first}
-      <FieldRelay at={stage} typed={stage !== "ways"}>
+      <FieldRelay at={stage}>
         {(at) =>
           at === "ways" ? (
             <WaysIn flow={flow} />

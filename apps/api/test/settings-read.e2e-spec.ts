@@ -21,6 +21,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import { AllowAllGuard, createGuardStubs } from './helpers/guard-stubs.factory';
 import { authSyncProviders } from './helpers/auth-sync-providers';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -84,7 +85,7 @@ describe('GET /v1/settings — a member with no settings row (#2885)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

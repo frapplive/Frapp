@@ -99,10 +99,8 @@ vi.mock("@repo/chat-core/threads", async (importOriginal) => {
 });
 
 import { memberThreadKeys } from "./member-threads";
-import {
-  useMessageThread,
-  type ThreadActionsClient,
-} from "./use-message-thread";
+import { readThreadAhead, type ThreadActionsClient } from "./thread-reads";
+import { useMessageThread } from "./use-message-thread";
 
 const ROOT: RawChatMessage = {
   id: "root",
@@ -139,6 +137,13 @@ const reply = (id: string, minute: string): RawChatMessage => ({
 /** Replies the thread already holds, oldest first. */
 function hold(...rows: RawChatMessage[]) {
   writeConversationCache(queryClient, REPLIES, () => cacheFromPage(rows, []));
+}
+/** The next page of replies read, as chat-core lands it. */
+function nextPage(hasMore: boolean, ...rows: RawChatMessage[]) {
+  mocks.loadThreadReplies.mockImplementationOnce(async () => {
+    hold(...rows);
+    return { hasMore };
+  });
 }
 
 beforeEach(() => {
@@ -191,6 +196,7 @@ describe("useMessageThread", () => {
   });
 
   it("reads the gap once the connection comes back", async () => {
+    nextPage(false, reply("r1", "05"));
     open();
     await waitFor(() =>
       expect(mocks.loadThreadReplies).toHaveBeenCalledTimes(1),
@@ -216,6 +222,7 @@ describe("useMessageThread", () => {
   });
 
   it("re-reads the gap on the polling beat, and stops when live again", async () => {
+    nextPage(false, reply("r1", "05"));
     open();
     await waitFor(() =>
       expect(mocks.loadThreadReplies).toHaveBeenCalledTimes(1),
@@ -763,6 +770,29 @@ describe("useMessageThread's older replies", () => {
     expect(result.current.isLoadingOlder).toBe(false);
   });
 
+  it("remembers whether older replies remain when the thread is opened again", async () => {
+    nextPage(true, reply("r1", "05"));
+    const first = open();
+    await waitFor(() => expect(first.result.current.hasOlder).toBe(true));
+    first.unmount();
+    mocks.loadThreadReplies.mockClear();
+
+    const { result } = open();
+    expect(result.current.hasOlder).toBe(true);
+    await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
+    expect(mocks.backfillThreadReplies).toHaveBeenCalledTimes(1);
+    expect(mocks.loadThreadReplies).not.toHaveBeenCalled();
+  });
+
+  it("offers them once a thread opened empty has more than a page", async () => {
+    const { result } = open();
+    await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
+    expect(result.current.hasOlder).toBe(false);
+    nextPage(true, reply("r1", "05"));
+    act(() => result.current.retryLoad());
+    await waitFor(() => expect(result.current.hasOlder).toBe(true));
+  });
+
   it("still offers older replies when a reopened thread couldn't check for them", async () => {
     hold(reply("r1", "05"));
     mocks.loadThreadReplies.mockRejectedValue(new Error("Offline"));
@@ -770,6 +800,85 @@ describe("useMessageThread's older replies", () => {
     await waitFor(() => expect(result.current.hasOlder).toBe(true));
     await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
     expect(result.current.repliesError).toBeNull();
+  });
+
+  it("offers them when only a live reply is held and the read of the rest failed", async () => {
+    hold(reply("r1", "05"));
+    mocks.backfillThreadReplies.mockRejectedValueOnce(new Error("Offline"));
+    const { result } = open();
+    await waitFor(() => expect(result.current.repliesError).not.toBeNull());
+    expect(result.current.hasOlder).toBe(true);
+  });
+
+  it("checks for them again at the next read once a check has failed", async () => {
+    hold(reply("r1", "05"));
+    mocks.loadThreadReplies.mockRejectedValueOnce(new Error("Offline"));
+    const first = open();
+    await waitFor(() => expect(first.result.current.hasOlder).toBe(true));
+    first.unmount();
+
+    const { result } = open();
+    await waitFor(() => expect(result.current.hasOlder).toBe(false));
+    expect(mocks.loadThreadReplies).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** What a tapped notification starts before the thread is up (#9003). */
+describe("useMessageThread after readThreadAhead", () => {
+  const ahead = () =>
+    readThreadAhead(queryClient, API as never, "c1", "root", SUPABASE);
+
+  it("joins both reads, sends no other, and offers the older replies they found", async () => {
+    let land: () => void = () => undefined;
+    mocks.loadThreadReplies.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          land = () => {
+            hold(reply("r1", "05"));
+            resolve({ hasMore: true });
+          };
+        }),
+    );
+    ahead();
+    const { result } = open();
+    expect(result.current.isReadingReplies).toBe(true);
+    await act(async () => land());
+    await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
+    expect(result.current.messages.map((m) => m.id)).toEqual(["r1"]);
+    expect(result.current.hasOlder).toBe(true);
+    expect(mocks.loadThreadReplies).toHaveBeenCalledTimes(1);
+    expect(mocks.backfillThreadReplies).not.toHaveBeenCalled();
+    expect(mocks.fetchThread).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws what they brought when they are in first, and reads only what came since", async () => {
+    nextPage(true, reply("r1", "05"));
+    ahead();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const { result } = open();
+    expect(result.current.messages.map((m) => m.id)).toEqual(["r1"]);
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.hasOlder).toBe(true);
+    await waitFor(() => expect(result.current.isReadingReplies).toBe(false));
+    expect(mocks.backfillThreadReplies).toHaveBeenCalledTimes(1);
+    expect(mocks.loadThreadReplies).toHaveBeenCalledTimes(1);
+    expect(result.current.hasOlder).toBe(true);
+  });
+
+  it("shows its own error when they failed, and reads both on Retry", async () => {
+    mocks.loadThreadReplies.mockRejectedValue(new Error("offline"));
+    mocks.fetchThread.mockRejectedValue(new Error("offline"));
+    ahead();
+    const { result } = open();
+    await waitFor(() => expect(result.current.repliesError).toBeTruthy());
+    await waitFor(() => expect(result.current.metaError).toBeTruthy());
+
+    mocks.fetchThread.mockResolvedValue({ root: ROOT, follow_state: null });
+    mocks.loadThreadReplies.mockResolvedValue({ hasMore: false });
+    nextPage(false, reply("r1", "05"));
+    act(() => result.current.retryLoad());
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    expect(result.current.root?.id).toBe("root");
   });
 });
 
@@ -789,6 +898,7 @@ describe("useMessageThread's loading and retry", () => {
   });
 
   it("reads both again on Retry, and only the parent after a write to it", async () => {
+    nextPage(false, reply("r1", "05"));
     const { result } = open();
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     mocks.fetchThread.mockClear();

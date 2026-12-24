@@ -11,7 +11,6 @@ import { db, miss } from "../harness.mjs";
 // - the made list is the caller's own, from its cut, capped at
 //   `p_made_limit`;
 // - the ended list is empty when its window is null;
-// - the Alumni role is the chapter's, and null when it has none;
 // - the attendance is the caller's own rows on the listed events, never
 //   another member's and never on an event left out;
 // - only the service role may run it, and it runs as its caller
@@ -21,7 +20,6 @@ try {
   const CH_OTHER = "c6c6c6c6-0000-4000-8000-000000016061";
   const ME = "c7c7c7c7-0000-4000-8000-00000000000a";
   const OTHER = "c7c7c7c7-0000-4000-8000-00000000000b";
-  const ALUMNI = "c5c5c5c5-0000-4000-8000-000000000001";
   const id = (n) => `c9c9c9c9-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const E = {
     lastMonth: id(1),
@@ -48,8 +46,6 @@ try {
       ('${OTHER}', gen_random_uuid(), 'event-reads-other@example.com', 'Other');
     insert into members (user_id, chapter_id) values
       ('${ME}', '${CH}'), ('${OTHER}', '${CH}'), ('${ME}', '${CH_OTHER}');
-    insert into roles (id, chapter_id, name, is_system, system_key) values
-      ('${ALUMNI}', '${CH}', 'Alumni', true, 'ALUMNI');
     insert into events (id, chapter_id, name, start_time, end_time, created_by) values
       ${event("lastMonth", CH, -24 * 20)},
       ${event("yesterday", CH, -24)},
@@ -96,7 +92,6 @@ try {
 
   const all = await read(ME, CH);
   const one = await read(ME, CH, { limit: 1, ended: false });
-  const other = await read(OTHER, CH_OTHER);
   const eventsOff = await read(ME, CH, { events: false });
   const roles = (
     await db.query(
@@ -157,11 +152,6 @@ try {
         .sort()
         .join(",")}`,
       want: "||lastMonth,mineOver,yesterday|lastMonth",
-    },
-    {
-      name: "the Alumni role is the chapter's, and null when it has none",
-      got: `${all.alumni_role_id} | ${other.alumni_role_id}`,
-      want: `${ALUMNI} | null`,
     },
     {
       name: "attendance: the caller's rows on the listed events only",

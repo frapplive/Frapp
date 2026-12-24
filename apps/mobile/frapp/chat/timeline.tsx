@@ -16,6 +16,7 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import {
@@ -27,6 +28,7 @@ import {
   newMessagesPillLabel,
   placeMovedIn,
   uncountedMessage,
+  useListMoving,
   useNewMessages,
   type MovedIn,
   type NewMessagesMark,
@@ -37,7 +39,6 @@ import {
   CONTROL_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
-import { useFloatingDay } from "@/lib/chat/floating-day";
 import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
 import { useKeyboardDrag } from "@/lib/keyboard";
@@ -48,6 +49,7 @@ import {
 import {
   color,
   elevation,
+  motion,
   radius,
   scrollbar,
   size,
@@ -57,6 +59,7 @@ import {
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
+import { useFloatingDay } from "./floating-day";
 import { placedOffset, placeInSeen, useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
 import { ShowFromTopProvider } from "./show-from-top";
@@ -200,28 +203,13 @@ export function Timeline({
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
   // The day of the messages at the top of the screen, floating over them
-  // once that day's own line has scrolled away (#6325, #7870), as today's
-  // phone chat does: the rule is today's (`useFloatingDay`).
-  const dayLayout = useMemo(
-    () =>
-      new Map(
-        rows.map((item) => [
-          item.row.message.client_message_id,
-          {
-            startsRun: item.startsRun,
-            endsRun: false,
-            startsDay: item.startsDay,
-          },
-        ]),
-      ),
-    [rows],
-  );
-  const floatingDay = useFloatingDay({
-    layout: dayLayout,
-    resetKey: channelId,
-  });
-  // The day floats at the top; a New pill pointing up stacks under it.
-  const dayShown = Boolean(floatingDay.label) && !dayHidden;
+  // once that day's own line has scrolled away (#6325, #7870).
+  const floatingDay = useFloatingDay(rows, channelId);
+  // It shows only while the reader scrolls: at rest it lay over the message
+  // under it (#9021). A New pill pointing up keeps its place under the day
+  // either way, so it never moves from under a press.
+  const dayNamed = Boolean(floatingDay.label) && !dayHidden;
+  const { moving, take, letGo: letGoOfList, moved } = useListMoving(channelId);
   // Drawn, never stored: no message row is written for a move-in. Placed by
   // the oldest-first index, as web's timeline places them.
   const tiles = useMemo(
@@ -563,11 +551,17 @@ export function Timeline({
   const keyboardDrag = useKeyboardDrag();
   const { onScrollBeginDrag: keyboardDragBegins } = keyboardDrag;
   const onScrollBeginDrag = useCallback(() => {
+    take();
     keyboardDragBegins();
     letGo();
     userScrolled();
     placeScrollBeginDrag();
-  }, [keyboardDragBegins, letGo, userScrolled, placeScrollBeginDrag]);
+  }, [take, keyboardDragBegins, letGo, userScrolled, placeScrollBeginDrag]);
+  const { onScrollEndDrag: keyboardDragEnds } = keyboardDrag;
+  const onScrollEndDrag = useCallback(() => {
+    letGoOfList();
+    keyboardDragEnds();
+  }, [letGoOfList, keyboardDragEnds]);
 
   const onEndReached = useCallback(() => {
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
@@ -641,8 +635,9 @@ export function Timeline({
             }}
             onEndReached={onEndReached}
             onEndReachedThreshold={0.5}
+            onScroll={moved}
             onScrollBeginDrag={onScrollBeginDrag}
-            onScrollEndDrag={keyboardDrag.onScrollEndDrag}
+            onScrollEndDrag={onScrollEndDrag}
             onScrollToIndexFailed={onScrollToIndexFailed}
             maintainVisibleContentPosition={MAINTAIN_POSITION}
             viewabilityConfigCallbackPairs={viewabilityPairs}
@@ -665,7 +660,7 @@ export function Timeline({
           />
         </AskPlacement>
       </ShowFromTopProvider>
-      {dayShown ? (
+      {dayNamed && moving ? (
         <FloatingDay label={floatingDay.label!} top={chrome.top + space[2]} />
       ) : null}
       {unread.direction ? (
@@ -673,7 +668,7 @@ export function Timeline({
           chrome={chrome}
           count={unread.count}
           direction={unread.direction}
-          underDay={dayShown}
+          underDay={dayNamed}
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
@@ -720,17 +715,20 @@ export function JumpLine({
   );
 }
 
-/**
- * The floating day (#6325, #7870): the day line's own words in a small
- * float, centred at the top of the messages. A label, not a control: a
- * press passes through it, and a screen reader reads the day line instead.
- */
 /** The floating day's height: one small line and its padding. */
 const FLOATING_DAY_HEIGHT = (text("small").lineHeight ?? 0) + space[1] * 2;
 
+/**
+ * The floating day (#6325, #7870): the day line's own words in a small
+ * float, centred at the top of the messages while they move. A label, not a
+ * control: a press passes through it, and a screen reader reads the day line
+ * instead.
+ */
 function FloatingDay({ label, top }: { label: string; top: number }) {
   return (
-    <View
+    <Animated.View
+      entering={FadeIn.duration(motion.micro.duration)}
+      exiting={FadeOut.duration(motion.micro.duration)}
       pointerEvents="none"
       style={[styles.jump, { top }]}
       accessibilityElementsHidden
@@ -741,7 +739,7 @@ function FloatingDay({ label, top }: { label: string; top: number }) {
           {label}
         </Text>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -786,7 +784,7 @@ function NewPill({
   chrome: { top: number; bottom: number };
   count: number;
   direction: "up" | "down";
-  /** The floating day is showing, so a pill pointing up sits under it. */
+  /** A day can float at the top, so a pill pointing up sits under it. */
   underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;

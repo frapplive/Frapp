@@ -1649,9 +1649,45 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     const running = uploads[0]!(undefined, removed.signal);
     await vi.waitFor(() => expect(requestUploadUrls).toHaveBeenCalled());
     removed.abort(new Error("removed"));
-    expect((await running).status).toBe("refused");
+    expect(await running).toEqual({ status: "cancelled" });
     answer(ticketsFor([{ filename: "a.jpg" }]));
 
     expect(fs.uploadAsync).not.toHaveBeenCalled();
+  });
+
+  it("stops a removed photo's PUT, and its preview's (#8543)", async () => {
+    describePhoto.mockResolvedValue({
+      ...NOT_DESCRIBED,
+      previewUri: "file:///preview.jpg",
+    });
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    // PUTs that never end on their own.
+    fs.uploadAsync
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    fs.createUploadTask.mockClear();
+    const uploads = uploadChatPick(
+      "ch1",
+      result.photos,
+      vi.fn(async () => ({
+        tickets: [
+          {
+            ...TICKET,
+            preview_upload_url: "https://storage.example/put-preview",
+            preview_storage_path: "chapters/c/chat/m/preview/preview.jpg",
+          },
+        ],
+      })),
+    );
+    const removed = new AbortController();
+
+    const running = uploads[0]!(undefined, removed.signal);
+    await vi.waitFor(() => expect(fs.uploadAsync).toHaveBeenCalledTimes(2));
+    const tasks = fs.createUploadTask.mock.results.map(({ value }) => value);
+    for (const task of tasks) expect(task.cancelAsync).not.toHaveBeenCalled();
+    removed.abort();
+    expect(await running).toEqual({ status: "cancelled" });
+    for (const task of tasks) expect(task.cancelAsync).toHaveBeenCalledOnce();
   });
 });

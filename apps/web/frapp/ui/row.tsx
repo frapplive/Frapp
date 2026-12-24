@@ -132,7 +132,7 @@ function RowFrame({
   wrap?: boolean;
   /** The trailing slot drops under the title (`Row`'s `trailingFolds`). */
   trailingFolds?: boolean;
-  /** Short of room, the trailing slot is cut, not the title (`RadioRow`'s `control`). */
+  /** Short of room, the trailing slot is cut, not the title (`Row`'s `trailingGives`, `RadioRow`'s `control`). */
   trailingGives?: boolean;
   /** A right click on the row opens this menu (`Row`'s `menu`). */
   menu?: { entries: MenuEntries; label: string };
@@ -252,6 +252,7 @@ export function Row({
   current = false,
   wrap = false,
   trailingFolds = false,
+  trailingGives = false,
   menu,
   menuLabel,
   setting,
@@ -307,6 +308,12 @@ export function Row({
    */
   trailingFolds?: boolean;
   /**
+   * Short of room, what trails is cut and the title reads whole: a row whose
+   * title is one of a few fixed names and whose end lists who or what it is
+   * set to (Who can).
+   */
+  trailingGives?: boolean;
+  /**
    * The thing's menu, opened by a right click anywhere on the row: the same
    * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
    * stays the visible way in. Empty, the row has none.
@@ -360,6 +367,7 @@ export function Row({
       current={current}
       wrap={wrap}
       trailingFolds={trailingFolds}
+      trailingGives={trailingGives}
       setting={setting}
       member={member}
       className={className}

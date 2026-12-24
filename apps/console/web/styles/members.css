@@ -1,0 +1,30 @@
+/* The Members page (web/pages/members.tsx): a chapter's words on the left and its weeks on the right, one under the other on a phone. */
+.mb .r .el,.mb .r .tt,.mb .r .mt{white-space:normal}
+.mb{overflow-wrap:anywhere}
+.mbc{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:8px 24px;align-items:start;padding:14px 16px;border-top:1px solid var(--line)}
+.mbc:first-child{border-top:0}
+.mbc:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offset:-3px}
+.mbc h3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:16px;font-weight:700;line-height:22px}
+.mbc .big{font-weight:600}
+.mbc h3~.big{margin-top:8px}
+.mbc ul{list-style:none;display:grid;gap:2px;margin:4px 0 0;padding:0;font-size:13.5px;color:var(--mut)}
+
+/* Its bars' height is members.tsx `BARS.height`. */
+.mbw svg{display:block;width:100%;height:64px;overflow:visible}
+.mbw rect{fill:var(--k);stroke:none}
+.mbw .off rect{fill:var(--line2)}
+.mbw .so rect{opacity:.5}
+.mbw text{stroke:none;fill:var(--mut);font-size:11px;font-weight:600}
+.mbx{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;color:var(--mut2)}
+
+.mbf{border-top:1px solid var(--line)}
+.mbf:first-child{border-top:0}
+.mbf>summary{border-top:0}
+.mbf>summary:hover,.mbf[open]>summary{background:var(--held)}
+.mbf b{font-weight:700;font-variant-numeric:tabular-nums}
+.mbf svg{color:var(--mut2)}
+.mbf[open]>summary>svg{transform:rotate(90deg)}
+
+@media (max-width:640px){
+  .mbc{grid-template-columns:minmax(0,1fr)}
+}

@@ -30,6 +30,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { ContactEmailsGroup } from "./contact-email";
+import { CouncilEmailSwitch } from "./council-email";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
@@ -70,7 +71,10 @@ export function AccountScreen() {
     >
       <View style={styles.groups}>
         <SignInGroup />
-        <ContactEmailsGroup />
+        <View style={styles.emails}>
+          <ContactEmailsGroup />
+          <CouncilEmailSwitch />
+        </View>
         <View>
           <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
           <Group>
@@ -212,5 +216,6 @@ function SignInGroup() {
 }
 
 const styles = StyleSheet.create({
+  emails: { gap: space[1] },
   groups: { gap: space[4] },
 });

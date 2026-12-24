@@ -3,6 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("../ui/ask-host", () => ({ AskHost: () => null }));
+const app = vi.hoisted(() => ({ onIn: null as (() => void) | null }));
+vi.mock("./app-ahead", () => ({
+  AppAhead: ({ onIn }: { onIn: () => void }) => {
+    app.onIn = onIn;
+    return null;
+  },
+}));
 vi.mock("../house/house", () => ({
   HouseProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -71,6 +78,7 @@ describe("the frame of the screens before the app", () => {
     vi.useFakeTimers();
     route.mounts = 0;
     route.throws = false;
+    app.onIn = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -129,20 +137,38 @@ describe("the frame of the screens before the app", () => {
     expect(route.mounts).toBe(1);
   });
 
-  it("goes into the app once you are through its door", async () => {
+  it("goes into the app once you are through its door and it has something to show", async () => {
     await draw({ screen: "away", to: "/chat", opens: true });
     expect(redirects()).toEqual([]);
     expect(route.away.words).toBe(true);
     act(() => route.away.through!());
+    expect(redirects()).toEqual([]);
+    act(() => app.onIn!());
     expect(redirects()).toEqual(["/chat"]);
   });
 
   it("goes in anyway when the door is too long about it", async () => {
     await draw({ screen: "away", to: "/chat", opens: true });
+    act(() => app.onIn!());
     act(() => void vi.advanceTimersByTime(timing.doorOpens - 1));
     expect(redirects()).toEqual([]);
     act(() => void vi.advanceTimersByTime(1));
     expect(redirects()).toEqual(["/chat"]);
+  });
+
+  it("goes in anyway when the app is too long about it, which says so itself", async () => {
+    await draw({ screen: "away", to: "/chat", opens: true });
+    act(() => route.away.through!());
+    act(() => void vi.advanceTimersByTime(timing.houseStays - 1));
+    expect(redirects()).toEqual([]);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(redirects()).toEqual(["/chat"]);
+  });
+
+  it("reads nothing of the app until someone is on the way in", async () => {
+    await draw();
+    await draw({ screen: "away" });
+    expect(app.onIn).toBeNull();
   });
 
   // These screens sit outside the shell, which has its own.

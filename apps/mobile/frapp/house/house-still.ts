@@ -3,19 +3,17 @@ import type { HouseFrame } from "@repo/house-scene/view";
 import { phoneUnit, streetStands } from "@repo/house-scene/stands";
 import drawn from "./house-stills.json";
 
-/* eslint-disable @typescript-eslint/no-require-imports -- a bundled image is a `require` in React Native. */
-const STILLS: Record<HouseWhere, () => number> = {
-  street: () => require("../../assets/images/house-street.webp") as number,
-  chapter: () => require("../../assets/images/house-room.webp") as number,
-  council: () => require("../../assets/images/house-council.webp") as number,
-};
-/* eslint-enable @typescript-eslint/no-require-imports */
-
 /** The phone the pictures are drawn on, and what is left free of it for the house (`scripts/house-stills.cjs`). */
 const STILL = drawn.still;
 
 type Window = { width: number; height: number };
 type Free = Pick<HouseFrame, "top" | "bottom">;
+
+type Picture = "street" | "short" | "room";
+
+/** Which picture stands in: a short phone has one of its own, or the tall one's moon is cut off by its top. */
+const pictureFor = ({ width, height }: Window, inside: boolean): Picture =>
+  inside ? "room" : height < width * 2 ? "short" : "street";
 
 const houseIn = ({ width, height }: Window, { top, bottom }: Free) =>
   streetStands(phoneUnit(width), height, { top, bottom, left: 0 });
@@ -32,7 +30,7 @@ export function stillPlace(
   free: Free,
   inside: boolean,
 ): { width: number; height: number; top: number; left: number } {
-  const { high, ...drawnFor } = inside ? STILL.room : STILL.street;
+  const { high, ...drawnFor } = STILL[pictureFor(window, inside)];
   const scale = Math.max(window.width / STILL.wide, window.height / high);
   const [width, height] = [STILL.wide * scale, high * scale];
   const at = inside
@@ -52,4 +50,17 @@ export function stillPlace(
  * The house as a picture, drawn by `scripts/house-stills.cjs`: from the
  * street, or the room inside, a chapter's or a council's.
  */
-export const houseStill = (where: HouseWhere): number => STILLS[where]();
+export function houseStill(window: Window, where: HouseWhere): number {
+  /* eslint-disable @typescript-eslint/no-require-imports -- a bundled image is a `require` in React Native. */
+  if (where === "council")
+    return require("../../assets/images/house-council.webp") as number;
+  switch (pictureFor(window, where !== "street")) {
+    case "room":
+      return require("../../assets/images/house-room.webp") as number;
+    case "short":
+      return require("../../assets/images/house-short.webp") as number;
+    case "street":
+      return require("../../assets/images/house-street.webp") as number;
+  }
+  /* eslint-enable @typescript-eslint/no-require-imports */
+}

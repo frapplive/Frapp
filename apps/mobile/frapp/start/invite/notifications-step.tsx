@@ -7,6 +7,7 @@ import type { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import { timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
+import { AppAhead } from "../app-ahead";
 import { useLeaving } from "../leaving";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
@@ -91,6 +92,8 @@ export function NotificationsStep({
   );
   return (
     <>
+      {/* The app is what comes next. */}
+      <AppAhead />
       <Stage
         step="notifications"
         label={START_WORDS.notifyTitle}

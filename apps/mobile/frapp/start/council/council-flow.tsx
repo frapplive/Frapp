@@ -129,6 +129,7 @@ export function CouncilFlow() {
       step={step}
       label={title.label}
       view={flow.house}
+      typed={flow.known && !failure && TYPED.includes(step)}
       back={step === "waiting" ? null : back}
       above={
         flow.schools ? (
@@ -147,7 +148,7 @@ export function CouncilFlow() {
               stays={step === "code"}
             />
           ) : null}
-          <FieldRelay at={step} typed={TYPED.includes(step)}>
+          <FieldRelay at={step}>
             {(at) => <Asked at={at as CouncilStep} flow={flow} />}
           </FieldRelay>
         </>

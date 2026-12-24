@@ -65,6 +65,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/address/address", () => ({
   closeAddress: (names: unknown) => state.closeAddress(names),
+  // jsdom has no Navigation API, so a page here is replaced, never gone back to.
+  backToPage: () => false,
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,

@@ -99,6 +99,13 @@ if (sentryDsn) {
 // screen paints in the system font or behind its skeleton first.
 void SplashScreen.preventAutoHideAsync();
 
+/**
+ * The screens before the app and the app take each other's place in a fade. An
+ * iPhone would slide each in from the side: sign-in over nothing, and the app
+ * over the room it opens from.
+ */
+const ROOT_SCREEN = { headerShown: false, animation: "fade" } as const;
+
 function RootLayoutContent() {
   const { tokens } = useFrappTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(tokens), [tokens]);
@@ -121,11 +128,11 @@ function RootLayoutContent() {
         default (#3699, `lib/navigation-theme.ts`).
       */}
       <ThemeProvider value={navigationTheme}>
-        <Stack>
+        <Stack screenOptions={ROOT_SCREEN}>
           {/* `/`, which sends a cold start on to Chat (`app/index.tsx`). */}
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(app)" options={{ headerShown: false }} />
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(app)" />
         </Stack>
       </ThemeProvider>
     </View>

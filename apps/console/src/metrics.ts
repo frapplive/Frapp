@@ -1,5 +1,5 @@
 /**
- * The Metrics page's numbers (#7601, rebuilding #7185): what shipped, how long
+ * The Shipping page's numbers (#7601, rebuilding #7185): what shipped, how long
  * it waited where, what never shipped and why, and which accounts have room.
  * Paul, 2026-12-10: "metrics is currently the most useless page ever on the
  * console"; he picked the page as drawn.
@@ -37,13 +37,13 @@ import { hrefOf } from "./work.js";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
-/** An account as Metrics keys it: its person's login and its connection's name. */
+/** An account as Shipping keys it: its person's login and its connection's name. */
 const accountKey = (login: string, label: string) => `${login}\n${label}`;
 
 /** A day as the tracker writes it (2026-12-04), as a chart says it: "December 4". */
 export const dayLabel = (day: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
-/** What Metrics reads for a period, before an account is picked: the server keeps it a while for every account. */
+/** What Shipping reads for a period, before an account is picked: the server keeps it a while for every account. */
 export interface MetricsFacts {
   /** Plans posted from the start of the period before to now. */
   posted: PostedJourney[];
@@ -67,7 +67,7 @@ export interface AccountsNow {
   stops?: MeterStops;
 }
 
-/** Reads what Metrics needs for the `days` up to `now`, and the same length before them. */
+/** Reads what Shipping needs for the `days` up to `now`, and the same length before them. */
 export async function readMetrics(db: Db, days: MetricPeriod, now: Date): Promise<MetricsFacts> {
   const since = dayStartsFor(now, days * 2)[0] as Date;
   const [posted, merged, earliest, builds, readings, limits] = await Promise.all([
@@ -269,7 +269,7 @@ function headingOf(totals: ReadonlyMap<string, { name: string; dates: readonly D
   return `${all} merged in ${days} days, most by ${top.name} (${top.dates.length})`;
 }
 
-/** Metrics for one account (by its shown name), or for all with none named. */
+/** Shipping for one account (by its shown name), or for all with none named. */
 export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPeriod, at: Date, asked: string | null): MetricsData {
   const known = accountsOf(facts, now);
   // The name the page shows, or a person's name and login written out ("Account A (octo)"), which keeps a pick when another

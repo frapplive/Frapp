@@ -73,8 +73,7 @@ export async function uploadPickedImageGated(
         throw error;
       }
     },
-    null,
-    failedCopy,
+    { failedCopy },
   );
   if (put.status === "uploaded") return put;
   return gated !== null

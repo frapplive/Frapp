@@ -18,6 +18,7 @@ import {
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
 import { optionMatchesSearch } from "./fuzzy-match";
+import { refreshCouncilOfficers } from "./use-council-officers";
 import { needsYouKeys } from "./needs-you";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -147,6 +148,7 @@ export function useDecideCouncilChapter() {
     mutationFn: (input: { linkId: string; status: CouncilLinkDecision }) =>
       decideCouncilChapter(client, input),
     onSettled: () => {
+      refreshCouncilOfficers(queryClient, "council", councilId);
       // Needs you lists the chapters asking to join.
       if (councilId) {
         void queryClient.invalidateQueries({
@@ -185,6 +187,7 @@ function useInvalidateChapterAffiliations() {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return () => {
+    refreshCouncilOfficers(queryClient, "chapter", chapterId);
     if (chapterId) {
       void queryClient.invalidateQueries({
         queryKey: needsYouKeys.chapter(chapterId),
@@ -444,11 +447,14 @@ export function councilChaptersView(input: {
   council: boolean;
   read: boolean;
   canManage: boolean;
+  /** Whether Frapp has approved it: no chapter's officers show until then. */
+  approved: boolean;
 }): {
   read: boolean;
   requests: boolean;
   invited: boolean;
   invite: boolean;
+  officers: boolean;
 } {
   const officer = input.council && input.canManage;
   return {
@@ -456,6 +462,7 @@ export function councilChaptersView(input: {
     requests: officer,
     invited: officer,
     invite: officer,
+    officers: officer && input.approved,
   };
 }
 

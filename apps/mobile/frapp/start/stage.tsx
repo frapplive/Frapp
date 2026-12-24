@@ -57,6 +57,8 @@ type Typing = {
   /** How far up the keyboard is, 0 to 1. */
   open: SharedValue<number>;
   up: boolean;
+  /** Whether this step has a field that opens the keyboard. */
+  typed: boolean;
   /** Says how much room this takes, which the keyboard takes back. */
   takes: (id: string, height: number) => void;
 };
@@ -73,6 +75,8 @@ const TypingContext = createContext<Typing | null>(null);
  * steps away as the keyboard comes, and the house is told once, as the keyboard
  * starts to move, where the space above will be when it has. It gets there
  * after the words, so they bring the dark they are read on with them (`Shade`).
+ * A step that opens the keyboard itself (`typed`) says so, and the house waits
+ * for it: one move, and not one for the words and another for the keyboard.
  *
  * **Walking.** The words wait while you walk into a room, and a tap gets you
  * there now. Between the street and the door they are up at once.
@@ -81,6 +85,7 @@ export function Stage({
   step,
   label,
   view,
+  typed = false,
   brand = false,
   back = null,
   menu,
@@ -93,6 +98,8 @@ export function Stage({
   label: string;
   /** What the house shows. Null leaves it as it is, or away if it isn't up. */
   view: HouseView | null;
+  /** This step has a field that opens the keyboard as it comes up. */
+  typed?: boolean;
   /** Frapp's mark and name at the top, outside the house. */
   brand?: boolean;
   back?: (() => void) | null;
@@ -110,6 +117,7 @@ export function Stage({
   const foot = insets.bottom + space[4];
   const { dark, darken } = useDark(height);
   const panel = usePanel(up, darken);
+  const keyboardComes = useKeyboardComes(step, typed, up) && !away.words;
 
   const lifted = Math.max(foot, rest > 0 ? rest + OVER_KEYBOARD : 0);
   const free: HouseFrame | null =
@@ -132,6 +140,7 @@ export function Stage({
       look: up ? view.look : null,
     },
     free,
+    keyboardComes,
   );
   // The drawing's own dark takes over from this one no more suddenly than that.
   useLayoutEffect(() => (drawn ? undefined : darken), [drawn, darken]);
@@ -173,8 +182,8 @@ export function Stage({
     }),
   }));
   const typing = useMemo(
-    () => ({ open, up, takes: panel.takes }),
-    [open, up, panel.takes],
+    () => ({ open, up, typed, takes: panel.takes }),
+    [open, up, typed, panel.takes],
   );
 
   return (
@@ -279,37 +288,71 @@ function useDark(keyboard: SharedValue<number>) {
 }
 
 /**
+ * Whether a step's own keyboard is still on its way. Once it has been up, a
+ * step that is left without it has none to wait for, and a phone with a
+ * keyboard of its own never says one is coming.
+ */
+function useKeyboardComes(step: string, typed: boolean, up: boolean): boolean {
+  const [met, setMet] = useState<string | null>(null);
+  const meets = typed ? (up ? step : met) : null;
+  if (meets !== met) setMet(meets);
+  const comes = typed && meets !== step;
+  useEffect(() => {
+    if (!comes) return;
+    const timer = setTimeout(() => setMet(step), timing.keyboardComes);
+    return () => clearTimeout(timer);
+  }, [comes, step]);
+  return comes;
+}
+
+/**
  * How tall the panel is, or is about to be. It is measured at rest: while the
  * keyboard moves, it is what was measured less (or more) what steps aside, so
- * the house hears where to go once, at the start, and not on every frame. A
- * step that is taller than the last one `grew`.
+ * the house hears where to go once, at the start, and not on every frame. That
+ * stands until what steps aside has moved and come to rest, however long a
+ * busy phone takes to begin. A step that is taller than the last one `grew`.
  */
 function usePanel(up: boolean, grew: () => void) {
   const [asides, setAsides] = useState<Readonly<Record<string, number>>>({});
   const [rested, setRested] = useState<{ height: number; up: boolean } | null>(
     null,
   );
+  const aside = Object.values(asides).reduce((sum, one) => sum + one, 0);
   const measured = useRef(0);
-  const moving = useRef(false);
+  /** While the keyboard moves the panel: whether it has moved yet. */
+  const moving = useRef<{ moved: boolean } | null>(null);
   const was = useRef(up);
+  const stepsAside = useRef(0);
+  const rests = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const restSoon = useCallback(() => {
+    clearTimeout(rests.current);
+    rests.current = setTimeout(() => {
+      if (!moving.current?.moved && stepsAside.current > 0) return;
+      moving.current = null;
+      setRested({ height: measured.current, up: was.current });
+    }, timing.keyboardRests);
+  }, []);
+  useEffect(() => () => clearTimeout(rests.current), []);
+  useLayoutEffect(() => {
+    stepsAside.current = aside;
+  }, [aside]);
   useLayoutEffect(() => {
     if (was.current === up) return;
     was.current = up;
-    moving.current = true;
-    const timer = setTimeout(() => {
-      moving.current = false;
-      setRested({ height: measured.current, up });
-    }, timing.keyboardRests);
-    return () => clearTimeout(timer);
-  }, [up]);
+    moving.current = { moved: false };
+    restSoon();
+  }, [up, restSoon]);
 
   const onLayout = useCallback(
     ({ nativeEvent }: LayoutChangeEvent) => {
       const height = Math.round(nativeEvent.layout.height);
       if (measured.current > 0 && height > measured.current) grew();
       measured.current = height;
-      if (moving.current) return;
+      if (moving.current) {
+        moving.current.moved = true;
+        return restSoon();
+      }
       const next = { height, up: was.current };
       setRested((last) =>
         last && last.height === next.height && last.up === next.up
@@ -317,13 +360,12 @@ function usePanel(up: boolean, grew: () => void) {
           : next,
       );
     },
-    [grew],
+    [grew, restSoon],
   );
   const takes = useCallback((id: string, height: number) => {
     setAsides((last) => ({ ...last, [id]: height }));
   }, []);
 
-  const aside = Object.values(asides).reduce((sum, one) => sum + one, 0);
   const height =
     rested === null
       ? null
@@ -349,7 +391,7 @@ function SteppingAside({
   up,
   takes,
   children,
-}: Typing & { children: ReactNode }) {
+}: Pick<Typing, "open" | "up" | "takes"> & { children: ReactNode }) {
   const id = useId();
   const [height, setHeight] = useState<number | null>(null);
   useEffect(() => {
@@ -391,33 +433,33 @@ function SteppingAside({
 /**
  * Fields that follow each other with the keyboard up: the last one stays, out
  * of sight, until the next has taken the keyboard from it, so the keyboard
- * never goes down between two steps. The next one takes it with `autoFocus`.
+ * never goes down between two steps. The next one takes it with `autoFocus`,
+ * and says when it has: on a phone that has stalled, no wait is long enough.
  * A step with nothing to type in puts it away, while the field is still there
  * to let go of it.
  */
 export function FieldRelay({
   at,
-  typed,
   children,
 }: {
   at: string;
-  /** Whether this step has a field, which takes the keyboard. */
-  typed: boolean;
   children: (at: string) => ReactNode;
 }) {
+  const typed = useContext(TypingContext)?.typed ?? false;
   const [{ now, last }, setRunning] = useState({
     now: at,
     last: null as string | null,
   });
   if (at !== now) setRunning({ now: at, last: now });
+  const letGo = useCallback(
+    () => setRunning((running) => ({ ...running, last: null })),
+    [],
+  );
   useEffect(() => {
-    if (last === null) return;
-    const timer = setTimeout(
-      () => setRunning((running) => ({ ...running, last: null })),
-      timing.fieldRelay,
-    );
+    if (last === null || typed) return;
+    const timer = setTimeout(letGo, timing.fieldRelay);
     return () => clearTimeout(timer);
-  }, [last]);
+  }, [last, typed, letGo]);
   useEffect(() => {
     if (!typed) Keyboard.dismiss();
   }, [at, typed]);
@@ -430,7 +472,11 @@ export function FieldRelay({
         // it leaves, and a field that is moved loses the keyboard.
         collapsable={false}
         style={step === at ? styles.aside : styles.leaving}
-        pointerEvents={step === at ? "box-none" : "none"}
+        // Never "none" for the one on its way out: iOS takes the keyboard from
+        // a field the moment nothing can touch it, before the next one has it.
+        // It has no height and can't be seen, so no touch lands in it anyway.
+        pointerEvents="box-none"
+        onFocus={step === at && last !== null ? letGo : undefined}
         accessibilityElementsHidden={step !== at}
         importantForAccessibility={step === at ? "auto" : "no-hide-descendants"}
       >

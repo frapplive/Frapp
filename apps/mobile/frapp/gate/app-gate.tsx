@@ -2,17 +2,8 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import {
-  isUnderRoute,
-  membershipsRead,
   NAME_ONLY_PARAM,
   NAME_ONLY_VALUE,
-  resolveAppGate,
-  useCurrentChapter,
-  useCurrentUser,
-  useLegalAcceptance,
-  useListChapters,
-  useMyPermissions,
-  useOpensOnlyChapter,
   type AppGateVerdict,
 } from "@repo/hooks";
 import {
@@ -21,21 +12,10 @@ import {
   useKeptGate,
 } from "@repo/hooks/kept-gate";
 import { useKeptShell } from "@repo/hooks/kept-shell";
-import {
-  APP_GATE_WORDS,
-  NO_ACCESS_WORDS,
-  SHELL_WORDS,
-  isTenantKind,
-  owesRealName,
-} from "@repo/validation";
+import { APP_GATE_WORDS, NO_ACCESS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useKeptCopy } from "@/lib/launch/kept-shell-provider";
-import { useSelectChapter } from "@/lib/select-chapter";
-import {
-  CHAPTER_ONLY_PATHS,
-  COUNCIL_ONLY_PATHS,
-  HOME_PATH,
-} from "../shell/places";
+import { HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
 import {
   CHOOSE_CHAPTER_PATH,
@@ -48,7 +28,7 @@ import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";
-import { useRolePreview } from "@/lib/role-preview-store";
+import { isOutsideSpace, useAppVerdict } from "./use-app-verdict";
 
 /**
  * Where an account the app will not show a page to is taken: the screens
@@ -91,55 +71,17 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
 export function AppGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { chapterId, isChapterResolving, signOut } = useAuthSession();
-  const chapters = useListChapters();
-  const legal = useLegalAcceptance();
-  const permissions = useMyPermissions();
-  const current = useCurrentChapter();
-  const me = useCurrentUser();
-  // An officer viewing as a role that holds nothing is looking, not locked
-  // out (web's gate passes the same).
-  const previewingRole = useRolePreview() !== null;
-
-  const kind = current.data
-    ? isTenantKind((current.data as { kind?: unknown }).kind)
-      ? (current.data as { kind: "chapter" | "council" }).kind
-      : "chapter"
-    : undefined;
-
-  // A council's space has no Calendar, Resources or Recruitment: each
-  // reads a chapter route that refuses a council. A chapter's has no
-  // council Chapters.
-  const outsideFor = (space: unknown) =>
-    (space === "council" &&
-      CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))) ||
-    (space === "chapter" &&
-      COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)));
-
-  const memberships = membershipsRead(chapters);
-  const openingOnlyChapter = useOpensOnlyChapter({
-    memberships: memberships.data,
-    chosen: !!chapterId || isChapterResolving,
-    select: useSelectChapter(),
-  });
-  const verdict = resolveAppGate({
+  const {
+    verdict,
+    chapters,
+    legal,
+    permissions,
+    chapterId,
     memberships,
-    activeChapterId: chapterId,
-    chapterSettling: isChapterResolving || openingOnlyChapter,
-    legal: { data: legal.data, failed: legal.isError },
-    permissions: {
-      data: Array.isArray(permissions.data?.permissions)
-        ? (permissions.data.permissions as string[])
-        : undefined,
-      failed: permissions.isError,
-    },
-    outsideSpace: outsideFor(kind),
     previewingRole,
-    realNameOwed: {
-      data: me.data === undefined ? undefined : owesRealName(me.data),
-      failed: me.isError,
-    },
-  });
+    kind,
+  } = useAppVerdict(pathname);
+  const { signOut } = useAuthSession();
 
   const kept = useKeptShell();
   const copy = useKeptCopy();
@@ -151,11 +93,13 @@ export function AppGate({ children }: { children: ReactNode }) {
   };
   const drawKept = useKeptGate({
     verdict,
-    mayDraw: kept?.open === true && !outsideFor(kind ?? kept.chapter?.kind),
+    mayDraw:
+      kept?.open === true &&
+      !isOutsideSpace(pathname, kind ?? kept.chapter?.kind),
     previewingRole,
     lost: lostTheChapter({
       verdict,
-      memberships: memberships.data,
+      memberships,
       activeChapterId: chapterId,
       permissionsError: permissions.error,
     }),

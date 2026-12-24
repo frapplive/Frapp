@@ -7,7 +7,7 @@ A line marked *(untested)* is built but no test pins it.
 **Invariant:**
 
 - Every read and write is scoped to a chapter the caller belongs to. A leak across chapters is a critical security bug.
-- Reads cross chapters only through routes built for it: the council and PNM ones, each scoped by a join and never by an id alone, the chapter directory, and the chapters at your own school (name, letters and member count, never a member's name). A council never reads a chapter's own data live (#4068 decision 11).
+- Reads cross chapters only through routes built for it: the council and PNM ones, each scoped by a join and never by an id alone, the chapter directory, and the chapters at your own school (name, letters and member count, never a member's name). A council reads one thing of a chapter's as it stands today: the names and emails of whoever does the jobs the chapter matched ([`council-officers.md`](council-officers.md)). Everything else reaches a council only by being sent up to it.
 
 **Enforcement layers:**
 

@@ -13,6 +13,7 @@ import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { configureApp } from '../src/bootstrap';
 import { AllowAllGuard, createGuardStubs } from './helpers/guard-stubs.factory';
 import { authSyncProviders } from './helpers/auth-sync-providers';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -89,7 +90,7 @@ describe('/v1/ai/consent resolves the caller without a chapter (#4308)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

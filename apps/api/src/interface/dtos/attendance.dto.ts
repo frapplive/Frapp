@@ -190,8 +190,8 @@ export class UpdateAttendanceDto {
 }
 
 /**
- * Members marked by hand after an event (`events.md` § Marking attendance
- * by hand). Absent isn't offered: nobody is marked absent by picking them.
+ * Members marked by hand after an event (`events.md` § Attendance
+ * Management). Absent isn't offered: nobody is marked absent by picking them.
  */
 export class MarkAttendanceByHandDto {
   @ApiProperty({ type: [String], format: 'uuid', maxItems: 1000 })

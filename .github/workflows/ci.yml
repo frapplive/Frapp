@@ -201,6 +201,8 @@ jobs:
             # app-filter-coverage.test.mjs).
             console:
               - 'apps/console/**'
+              # members.spec.ts holds the columns it reads against these.
+              - 'lake/answers/**'
               - 'packages/typescript-config/**'
               - 'packages/theme/fonts/**'
               - 'scripts/gcp/console/**'

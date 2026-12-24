@@ -17,16 +17,19 @@ import {
   LOCKED_WORDS,
   RUSH_BID_VOTE_PASS_MAX,
   RUSH_BID_VOTE_QUORUM_MAX,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   RUSH_STALE_DAYS_MAX,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
+import { ReadNotices } from "../shell/read-notices";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
 import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { MultiPicker, Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
+import { ScrolledTo } from "../ui/scrolled-to";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonControl } from "../ui/states";
 import { Switch } from "../ui/switch";
@@ -48,9 +51,12 @@ import { settingId } from "@repo/hooks/settings-search";
  */
 export function RecruitmentScreen({
   can,
+  setting,
   straight,
 }: {
   can?: string;
+  /** `&setting=`: the row it opens scrolled to. */
+  setting?: string;
   straight?: boolean;
 }) {
   const access = useRecruitmentAccess();
@@ -59,7 +65,11 @@ export function RecruitmentScreen({
       id="recruitment"
       can={can}
       straight={straight}
-      parts={() => (access.view ? { rules: <Rules />, tools: <Tools /> } : {})}
+      parts={() =>
+        access.view
+          ? { rules: <Rules opensAt={setting} />, tools: <Tools /> }
+          : {}
+      }
     />
   );
 }
@@ -79,7 +89,7 @@ export function RecruitmentViewScreen({
 
 const tell = tellAs("recruitment-screen: line");
 
-function Rules() {
+function Rules({ opensAt }: { opensAt?: string }) {
   const { isOffline } = useConnection();
   const page = useRecruitmentSettings({ tell });
   const { access, settings, pipeline, picks } = page;
@@ -146,7 +156,8 @@ function Rules() {
               />
             </Group>
           </View>
-          <View>
+          {/* The whole section, so its heading shows over the row. */}
+          <ScrolledTo when={opensAt === "card-channel"}>
             <SectionHeader
               title={WORDS.signUps.heading}
               action={<AboutMark word={WORDS.signUps.footnote} />}
@@ -180,7 +191,8 @@ function Rules() {
                 onPick={(next) => void page.pick("card", next)}
               />
             </Group>
-          </View>
+          </ScrolledTo>
+          <ReadNotices screen={RUSH_SETTINGS_NOTIFICATION_SCREEN} />
         </>
       ) : null}
     </View>

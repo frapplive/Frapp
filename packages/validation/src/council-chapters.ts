@@ -299,16 +299,16 @@ export const COUNCIL_ASK_WORDS = {
   /** What the officer agrees to: the ask carries the address they confirmed. */
   sees: (recruits: boolean) =>
     recruits
-      ? "The council will see your school email, and everyone on your interest form once you join."
-      : "The council will see your school email.",
+      ? "The council will see your school email. Once you join, it sees your officers' names and emails, and everyone on your interest form."
+      : "The council will see your school email. Once you join, it sees your officers' names and emails.",
   ask: "Ask to join",
   asked: "Request sent",
 } as const;
 
 /**
  * A council's invite in the chapter's Needs you, and the question it opens
- * (#8875). `sees` is what the officer agrees to; a council that doesn't
- * recruit reads no more than the membership, so there is nothing to say.
+ * (#8875). `sees` is what the officer agrees to; one that doesn't recruit
+ * sees only the officers (#8921).
  */
 export const COUNCIL_INVITE_WORDS = {
   row: "Council invite",
@@ -319,8 +319,8 @@ export const COUNCIL_INVITE_WORDS = {
     by ? `Invited ${day} by ${by}` : `Invited ${day}`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council sees everyone on your interest form, how many bids you give and who joins, and can share it with your school."
-      : undefined,
+      ? "The council sees your officers' names and emails. It also sees everyone on your interest form, how many bids you give and who joins, and can share those with your school."
+      : "The council sees your officers' names and emails.",
   later: "Not now",
   join: "Join",
   decline: "Decline",

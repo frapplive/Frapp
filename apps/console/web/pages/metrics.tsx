@@ -40,7 +40,7 @@ function WeekLine({ points, said }: { points: readonly number[]; said: string })
 }
 
 /**
- * Metrics (#7601): four tiles (merged, plan to merged, plans that never
+ * Shipping (#7601): four tiles (merged, plan to merged, plans that never
  * merged, room now), merged pull requests per day stacked by the account that
  * ran the last build with its out-of-usage spans shaded, where a merged plan's
  * time goes, and one row per account. The period, the account, the chart's
@@ -54,7 +54,7 @@ export function MetricsPage() {
   const now = useMinute();
 
   useEffect(() => {
-    document.title = "Metrics · Frapp Console";
+    document.title = "Shipping · Frapp Console";
   }, []);
 
   // The filters are the address's, so a link drawn while the next answer is on its way already keeps them.
@@ -79,7 +79,7 @@ export function MetricsPage() {
 
   return (
     <>
-      <PageHeader title="Metrics">
+      <PageHeader title="Shipping">
         {data ? (
           <>
             <label className="fld pick">

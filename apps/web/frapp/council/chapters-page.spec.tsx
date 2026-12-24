@@ -7,6 +7,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
+import type { CouncilJob } from "@repo/validation";
 
 /** A council's Chapters in the new Frapp (3H step 3, #7695). */
 const state = vi.hoisted(() => ({
@@ -60,6 +62,33 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         university: "Rensselaer Polytechnic Institute",
       },
     }),
+  };
+});
+
+/** Who the council can write to (#8921): the read is a stand-in. */
+const officers = vi.hoisted(() => ({
+  chapters: [] as CouncilChapterOfficers[],
+  enabled: [] as boolean[],
+}));
+vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
+  const { officersOfJob } = await import("@repo/hooks/council-officers");
+  const { useState } = await import("react");
+  return {
+    ...(await importOriginal<object>()),
+    useCouncilOfficerList: ({ enabled }: { enabled: boolean }) => {
+      officers.enabled.push(enabled);
+      const [job, setJob] = useState<CouncilJob>("Exec board");
+      const { people, gaps, emails } = officersOfJob(officers.chapters, job);
+      return {
+        query: { data: officers.chapters, isPending: false, isError: false },
+        job,
+        setJob,
+        people,
+        gaps,
+        emails: { ...emails, coming: false },
+        empty: officers.chapters.length === 0,
+      };
+    },
   };
 });
 
@@ -130,8 +159,41 @@ const ROWS = [
   row("4", "Omega Pi", "proposed", "council"),
 ];
 
+const president = (
+  id: string,
+  name: string,
+  state: CouncilChapterOfficers["jobs"][number]["state"],
+  people: CouncilChapterOfficers["jobs"][number]["people"] = [],
+): CouncilChapterOfficers => ({
+  chapter: { id, name, mark_text: null },
+  jobs: [{ job: "President", state, people }],
+});
+const OFFICERS = [
+  president("c1", "Northfield", "matched", [
+    {
+      user_id: "u1",
+      name: "Jordan Ellis",
+      title: "Archon",
+      email: "jordan@example.com",
+      email_state: "shared",
+    },
+  ]),
+  president("c2", "Omega Pi", "own", [
+    {
+      user_id: "u2",
+      name: "Maya Kim",
+      title: "President",
+      email: null,
+      email_state: "off",
+    },
+  ]),
+  president("c3", "Theta Xi", "open"),
+];
+
 beforeEach(() => {
   vi.clearAllMocks();
+  officers.chapters = OFFICERS;
+  officers.enabled = [];
   state.permissions = ["*"];
   state.kind = "council";
   state.chapters = {
@@ -463,5 +525,48 @@ describe("a council's Chapters", () => {
     expect(
       screen.queryByRole("button", { name: "Invite a chapter" }),
     ).toBeNull();
+  });
+});
+
+describe("a council's Officers (#8921)", () => {
+  const approved = {
+    review: { status: "approved" },
+    council_type: "ifc",
+    name: "RPI IFC",
+  };
+
+  it("shows who does a job in each chapter, and who has no one", async () => {
+    state.council = approved;
+    render(<ChaptersPage />);
+    expect(officers.enabled).not.toContain(true);
+    await userEvent.click(screen.getByRole("tab", { name: "Officers" }));
+    await userEvent.click(screen.getByRole("button", { name: "President" }));
+
+    const people = screen
+      .getByRole("heading", { name: /^President/ })
+      .closest("section") as HTMLElement;
+    expect(within(people).getByText("Northfield · Archon")).toBeVisible();
+    expect(within(people).getByText("jordan@example.com")).toBeVisible();
+    expect(within(people).getByText("Email not shared")).toBeVisible();
+    const gaps = section(/^No one to email$/);
+    expect(within(gaps).getByText("Theta Xi")).toBeVisible();
+    expect(within(gaps).getByText("Not matched yet")).toBeVisible();
+    // Copy emails takes Invite's place while they show.
+    expect(screen.getByRole("button", { name: "Copy emails" })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Invite a chapter" }),
+    ).toBeNull();
+  });
+
+  it("is not there for a delegate, or before Frapp approves the council", () => {
+    state.council = { ...approved, review: { status: "waiting" } };
+    const { unmount } = render(<ChaptersPage />);
+    expect(screen.queryByRole("tab", { name: "Officers" })).toBeNull();
+    unmount();
+    state.council = approved;
+    state.permissions = ["members:view"];
+    render(<ChaptersPage />);
+    expect(screen.queryByRole("tab", { name: "Officers" })).toBeNull();
+    expect(officers.enabled).not.toContain(true);
   });
 });
