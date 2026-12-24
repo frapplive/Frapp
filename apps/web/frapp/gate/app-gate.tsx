@@ -34,13 +34,14 @@ import {
   WELCOME_PATH,
   WELCOME_QUIET_ROUTES,
 } from "../routes";
+import { HouseProvider } from "../house/house";
 import { AppFrame } from "../shell/app-frame";
+import { ChaptersPage } from "../start/gate/chapters-page";
+import { TermsPage } from "../start/gate/terms-page";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
-import { ChooseChapterPage } from "./choose-chapter-page";
 import { GateFrame } from "./gate-frame";
 import { NoAccessPage } from "./no-access-page";
-import { TermsPage } from "./terms-page";
 
 /**
  * Where the gate takes an account the shell will not show a page to:
@@ -187,12 +188,27 @@ export function AppGate({ children }: { children: ReactNode }) {
     if (verdict === "elsewhere") router.replace(HOME_PATH);
   }, [verdict, router]);
 
+  // The chapter pressed keeps the page up while its own reads are out: its
+  // door opens onto the app (`ChaptersPage`), not onto the app's empty frame.
+  const [atTheDoor, setAtTheDoor] = useState(false);
+  const choosing = verdict === "choose-chapter";
+  if (choosing ? !atTheDoor : atTheDoor && verdict !== "hold") {
+    setAtTheDoor(choosing);
+  }
+
   if (verdict === "open" || drawKept) {
     return (
       <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
   }
-  if (verdict === "terms") return <TermsPage />;
+  // Both stand at the house, which stays up from one to the other.
+  if (verdict === "terms" || choosing || atTheDoor) {
+    return (
+      <HouseProvider>
+        {verdict === "terms" ? <TermsPage /> : <ChaptersPage />}
+      </HouseProvider>
+    );
+  }
   if (verdict === "no-access") {
     return (
       <NoAccessPage
@@ -200,9 +216,6 @@ export function AppGate({ children }: { children: ReactNode }) {
         onCheckAgain={() => void permissions.refetch()}
       />
     );
-  }
-  if (verdict === "choose-chapter") {
-    return <ChooseChapterPage memberships={memberships ?? []} />;
   }
   if (verdict === "failed") {
     return (

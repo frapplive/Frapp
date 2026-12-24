@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useId, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import type {
   FindFlow,
   FindResults,
@@ -22,6 +22,7 @@ import { Card, CardRow, LinkWords, Opens, RowWords } from "./cards";
 export function Search({ flow }: { flow: FindFlow }) {
   const { beside } = useAround();
   const list = useId();
+  const field = useRef<HTMLDivElement>(null);
   const [moved, setMoved] = useState<number | null>(null);
   const { results } = flow;
   const lit = results && lineEnterTakes(results, moved, beside);
@@ -53,12 +54,24 @@ export function Search({ flow }: { flow: FindFlow }) {
     scrollWithin(document.getElementById(lineId(next)));
   };
 
+  const askAgain = () => {
+    flow.askAgain();
+    // Its own button goes with the failure. A phone's keyboard stays as it is.
+    if (beside) field.current?.querySelector("input")?.focus();
+  };
+
   return (
-    <>
+    <div ref={field} className="fr:contents">
       <WithResults
         results={
           results ? (
-            <Results flow={flow} results={results} lit={lit} lineId={lineId} />
+            <Results
+              flow={flow}
+              results={results}
+              lit={lit}
+              lineId={lineId}
+              onAskAgain={askAgain}
+            />
           ) : null
         }
       >
@@ -80,7 +93,7 @@ export function Search({ flow }: { flow: FindFlow }) {
       <div role="status" className="fr:sr-only">
         {results && saidAloud(results)}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -116,11 +129,13 @@ function Results({
   results: { state, rows, behind, add },
   lit,
   lineId,
+  onAskAgain,
 }: {
   flow: FindFlow;
   results: FindResults;
   lit: number | null;
   lineId: (index: number) => string;
+  onAskAgain: () => void;
 }) {
   const none = state === "answered" && rows.length === 0;
   return (
@@ -152,7 +167,7 @@ function Results({
           <span className="fr:min-w-0 fr:flex-1 fr:text-label fr:text-text-muted">
             {START_WORDS.searchFailed}
           </span>
-          <LinkWords track="find-chapter: search again" onClick={flow.askAgain}>
+          <LinkWords track="find-chapter: search again" onClick={onAskAgain}>
             {START_WORDS.tryAgain}
           </LinkWords>
         </div>

@@ -6,14 +6,19 @@ import { useEffect, useRef } from "react";
 const STEP = "frappStep";
 
 /**
- * The browser's own Back goes back a step, as the arrow does: `back` is where
- * that leads, or null at the first step, where Back leaves the page.
+ * Where the browser's Back leads: a step back, nowhere while there is no going
+ * back, or null at the first step, where it leaves the page.
+ */
+export type BrowserBack = (() => void) | "stay" | null;
+
+/**
+ * The browser's own Back goes back a step, as the arrow does.
  *
  * One entry stands in for all the steps. It is put back after each Back that
  * finds another step before this one, and one left over from steps gone back
  * by the arrow is passed over.
  */
-export function useBrowserBack(back: (() => void) | null) {
+export function useBrowserBack(back: BrowserBack) {
   const latest = useRef(back);
   const ahead = useRef(false);
 
@@ -24,7 +29,9 @@ export function useBrowserBack(back: (() => void) | null) {
       ahead.current = event.state?.[STEP] === true;
       // Forward onto the entry again, or off this page altogether.
       if (ahead.current || !wasAhead) return;
-      if (latest.current) latest.current();
+      const { current } = latest;
+      if (current === "stay") ahead.current = stepAhead();
+      else if (current) current();
       else window.history.back();
     };
     window.addEventListener("popstate", moved);
@@ -33,9 +40,12 @@ export function useBrowserBack(back: (() => void) | null) {
 
   useEffect(() => {
     latest.current = back;
-    if (back && !ahead.current) {
-      ahead.current = true;
-      window.history.pushState({ [STEP]: true }, "");
-    }
+    if (back && !ahead.current) ahead.current = stepAhead();
   });
+}
+
+/** Puts up the entry a Back goes back from. */
+function stepAhead() {
+  window.history.pushState({ [STEP]: true }, "");
+  return true;
 }

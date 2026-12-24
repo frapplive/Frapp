@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useEffect, type ReactNode } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -33,6 +34,8 @@ const state = vi.hoisted(() => ({
   kept: null as unknown,
   keepOpen: vi.fn(),
   forget: vi.fn(),
+  /** How many times a house was put up. */
+  houses: 0,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -83,7 +86,15 @@ vi.mock("@/lib/stores/role-preview-store", () => ({
     pick({ preview: state.previewing ? {} : null }),
 }));
 // Each page the gate draws has its own spec; here only which one shows.
-vi.mock("./terms-page", () => ({
+vi.mock("../house/house", () => ({
+  HouseProvider: ({ children }: { children: ReactNode }) => {
+    useEffect(() => {
+      state.houses += 1;
+    }, []);
+    return children;
+  },
+}));
+vi.mock("../start/gate/terms-page", () => ({
   TermsPage: () => <p>the Terms page</p>,
 }));
 vi.mock("./no-access-page", () => ({
@@ -99,10 +110,8 @@ vi.mock("./no-access-page", () => ({
     </button>
   ),
 }));
-vi.mock("./choose-chapter-page", () => ({
-  ChooseChapterPage: ({ memberships }: { memberships: unknown[] }) => (
-    <p>{`choose among ${memberships.length}`}</p>
-  ),
+vi.mock("../start/gate/chapters-page", () => ({
+  ChaptersPage: () => <p>your chapters</p>,
 }));
 
 vi.mock("../shell/app-frame", () => ({
@@ -143,15 +152,16 @@ function settle() {
   state.current = read({ kind: "chapter" });
   state.me = read({ id: "u1", name_confirmed_at: "2026-12-17T12:00:00Z" });
   state.kept = null;
+  state.houses = 0;
 }
 
 const PAGE = "a page of the new Frapp";
-const drawGate = () =>
-  render(
-    <AppGate>
-      <p>{PAGE}</p>
-    </AppGate>,
-  );
+const gate = () => (
+  <AppGate>
+    <p>{PAGE}</p>
+  </AppGate>
+);
+const drawGate = () => render(gate());
 const pageShows = () => screen.queryByText(PAGE) !== null;
 const frameShows = () => screen.queryByText("the empty frame") !== null;
 
@@ -273,7 +283,7 @@ describe("AppGate", () => {
     state.permissions = read(undefined);
     drawGate();
     expect(pageShows()).toBe(false);
-    expect(screen.queryByText(/choose among/)).toBeNull();
+    expect(screen.queryByText("your chapters")).toBeNull();
     await waitFor(() => expect(state.selectChapter).toHaveBeenCalledWith("c1"));
   });
 
@@ -282,7 +292,7 @@ describe("AppGate", () => {
     state.permissions = read(undefined);
     state.selectChapter.mockResolvedValueOnce(false);
     drawGate();
-    expect(await screen.findByText("choose among 1")).toBeTruthy();
+    expect(await screen.findByText("your chapters")).toBeTruthy();
     expect(state.selectChapter).toHaveBeenCalledTimes(1);
     expect(pageShows()).toBe(false);
   });
@@ -295,9 +305,48 @@ describe("AppGate", () => {
       { chapter_id: "c2", has_completed_onboarding: true },
     ]);
     drawGate();
-    expect(screen.getByText("choose among 2")).toBeTruthy();
+    expect(screen.getByText("your chapters")).toBeTruthy();
     expect(state.selectChapter).not.toHaveBeenCalled();
     expect(pageShows()).toBe(false);
+  });
+
+  it("keeps the chosen chapter's door up until the app behind it can draw", () => {
+    state.activeChapterId = null;
+    state.permissions = read(undefined);
+    state.chapters = read([
+      member,
+      { chapter_id: "c2", has_completed_onboarding: true },
+    ]);
+    const { rerender } = drawGate();
+    // Chosen, and its own reads are out.
+    state.activeChapterId = "c2";
+    rerender(gate());
+    expect(screen.getByText("your chapters")).toBeTruthy();
+    expect(frameShows()).toBe(false);
+    state.permissions = read({ permissions: ["members:view"] });
+    rerender(gate());
+    expect(screen.queryByText("your chapters")).toBeNull();
+    expect(pageShows()).toBe(true);
+    // Any later wait is the app's own.
+    state.permissions = read(undefined);
+    rerender(gate());
+    expect(screen.queryByText("your chapters")).toBeNull();
+  });
+
+  it("goes from the Terms to the chapters at one house", () => {
+    state.activeChapterId = null;
+    state.permissions = read(undefined);
+    state.legal = read({ required: true });
+    state.chapters = read([
+      member,
+      { chapter_id: "c2", has_completed_onboarding: true },
+    ]);
+    const { rerender } = drawGate();
+    expect(screen.getByText("the Terms page")).toBeTruthy();
+    state.legal = read({ required: false });
+    rerender(gate());
+    expect(screen.getByText("your chapters")).toBeTruthy();
+    expect(state.houses).toBe(1);
   });
 
   it("waits for the kept chapter to be read before asking", () => {
@@ -309,7 +358,7 @@ describe("AppGate", () => {
       { chapter_id: "c2", has_completed_onboarding: true },
     ]);
     drawGate();
-    expect(screen.queryByText(/choose among/)).toBeNull();
+    expect(screen.queryByText("your chapters")).toBeNull();
     expect(frameShows()).toBe(true);
   });
 

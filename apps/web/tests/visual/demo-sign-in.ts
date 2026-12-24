@@ -81,7 +81,6 @@ export async function signInAsDemoPresident(page: Page) {
 export async function dismissNewAppDialogs(page: Page) {
   const agree = page.getByRole("button", { name: "Agree and continue" });
   if (await agree.isVisible().catch(() => false)) {
-    await page.getByRole("checkbox").first().check();
     await agree.click();
     await agree.waitFor({ state: "detached" });
   }

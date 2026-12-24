@@ -7,7 +7,7 @@ const KEPT = "frapp:find-your-chapter";
 /**
  * This tab's place in finding a chapter: a reload in the middle, and coming
  * back from starting one, find it as it was left. It is one account's
- * (`FindPlace.userId`), and forgotten at sign-in.
+ * (`FindPlace.userId`), so whoever signs in next starts afresh.
  */
 export const placeInThisTab: FindMemory = {
   read: () => {

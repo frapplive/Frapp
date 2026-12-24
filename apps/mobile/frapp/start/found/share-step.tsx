@@ -1,27 +1,19 @@
 import { StyleSheet, Text, View } from "react-native";
-import { Image } from "expo-image";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { houseStill } from "../../house/house-still";
-import { ChapterMark } from "../../shell/chapter-mark";
 import { color, radius, size, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { Field, TextArea } from "../../ui/field";
 import { Aside, Stage } from "../stage";
 import { Later, Says } from "../words";
+import { LinkPicture } from "./link-picture";
 
 /**
  * Inviting the members: what the founder says, already written, the link as it
  * will look where it is sent, and the phone's own share sheet to send it with.
  */
-export function ShareStep({
-  flow,
-  logoUri,
-}: {
-  flow: FoundFlow;
-  logoUri: string | null;
-}) {
+export function ShareStep({ flow }: { flow: FoundFlow }) {
   const { copied } = flow;
   return (
     <Stage
@@ -37,13 +29,7 @@ export function ShareStep({
       <Aside>
         <View style={styles.card}>
           <View style={styles.picture}>
-            <Image
-              source={houseStill(false)}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              contentPosition={{ top: "28%", left: "50%" }}
-            />
-            <ChapterMark {...flow.mark} logoUrl={logoUri} />
+            <LinkPicture house={flow.outside} />
           </View>
           <View style={styles.words}>
             <Text style={styles.invited}>
@@ -90,12 +76,7 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     backgroundColor: color.raised,
   },
-  picture: {
-    width: size.linkPicture,
-    minHeight: size.linkPicture,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  picture: { width: size.linkPicture, minHeight: size.linkPicture },
   words: {
     flex: 1,
     justifyContent: "center",

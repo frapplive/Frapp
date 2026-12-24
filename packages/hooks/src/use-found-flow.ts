@@ -395,6 +395,11 @@ export function useFoundFlow({
         return;
       }
       record({ step: "open-chapter", outcome: "finished" });
+      // The app sends someone with no chapter to find one, and what was read
+      // before now says that they have none.
+      const theirs = accessibleChaptersQuery(client);
+      void queryClient.resetQueries({ queryKey: theirs.queryKey });
+      void queryClient.prefetchQuery(theirs);
       // The next visit to Find starts clean.
       holdFoundingChoice(null);
       setMadeId(id);

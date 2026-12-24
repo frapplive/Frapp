@@ -56,7 +56,9 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useListChapters: () => state.chapters,
-  useCurrentChapter: () => ({ data: undefined }),
+  useCurrentChapter: () => ({
+    data: state.activeChapter ? { id: state.activeChapter } : undefined,
+  }),
 }));
 vi.mock(
   "../../../../../packages/hooks/src/use-frapp-client",
@@ -199,6 +201,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
   window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/join");
   state.params = new URLSearchParams(`token=${TOKEN}`);
   state.session = { state: "signed-out", userId: null, asking: false };
   state.phone = null;
@@ -210,7 +213,11 @@ beforeEach(() => {
   state.redeem.mockReset().mockResolvedValue({ chapterId: "ktg" });
   for (const call of [state.updateUser, state.finish, state.signOut])
     call.mockReset().mockResolvedValue(undefined);
-  state.select.mockReset().mockResolvedValue(true);
+  // Going into a chapter is what makes it the one the app reads.
+  state.select.mockReset().mockImplementation(async (chapterId: string) => {
+    state.activeChapter = chapterId;
+    return true;
+  });
   state.confirmDrop.mockReset().mockResolvedValue(true);
   state.oauth.mockReset().mockResolvedValue({ error: null, handedOff: false });
 });
@@ -280,6 +287,23 @@ describe("an invite on the web", () => {
     });
     // The server reads the new chapter's cookie.
     expect(state.refresh).toHaveBeenCalled();
+  });
+
+  it("stays through the browser's Back while a join is being made", async () => {
+    state.redeem.mockReturnValueOnce(new Promise(() => {}));
+    await inTheRoom();
+    await press(START_WORDS.join);
+    await waitFor(() => expect(state.redeem).toHaveBeenCalled());
+    const pressed = new Promise((done) =>
+      window.addEventListener("popstate", done, { once: true }),
+    );
+    await act(async () => {
+      window.history.back();
+      await pressed;
+    });
+    expect(title()).toBe(WAITING);
+    // Still here: another Back is held the same.
+    expect(window.history.state).toMatchObject({ frappStep: true });
   });
 
   it("holds Join until both names are there", async () => {

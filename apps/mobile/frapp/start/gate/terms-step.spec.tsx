@@ -44,6 +44,7 @@ vi.mock("@/lib/auth-session", () => ({
   }),
 }));
 
+import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { START_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
 import {
@@ -99,8 +100,8 @@ describe("the Terms, asked again", () => {
       act(() => linked!.props.onPress());
       expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(link.url);
     }
-    // Nothing of a chapter is behind them.
-    expect(state.house).toMatchObject({ place: "room", name: "", people: [] });
+    // Frapp's own house is behind them, and nothing of a chapter.
+    expect(state.house).toEqual(FRAPP_HOUSE);
   });
 
   it("agrees with the one main button", async () => {
@@ -120,10 +121,10 @@ describe("the Terms, asked again", () => {
     expect(state.accept).toHaveBeenCalledTimes(2);
   });
 
-  it("signs out, and leaves no invite for the next account", async () => {
+  it("signs out from its corner, and leaves no invite for the next account", async () => {
     rememberInviteToken("tok");
     open();
-    await press(START_WORDS.signOut);
+    await act(async () => menu()[0].onSelect());
     expect(state.signOut).toHaveBeenCalledTimes(1);
     expect(peekRememberedInviteToken()).toBeNull();
   });
@@ -131,7 +132,7 @@ describe("the Terms, asked again", () => {
   it("says that signing out failed, and tries it again", async () => {
     state.signOut.mockRejectedValueOnce(new Error("offline"));
     open();
-    await press(START_WORDS.signOut);
+    await act(async () => menu()[0].onSelect());
     const [message] = said.toast.mock.calls[0]!;
     expect(message.line).toBe(TERMS_PROMPT_COPY.signOutFailed);
     await act(async () => message.retry());

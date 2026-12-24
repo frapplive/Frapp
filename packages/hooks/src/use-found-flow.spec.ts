@@ -402,9 +402,10 @@ describe("starting a chapter", () => {
       act(() => flow().setUp());
       await wait();
       expect(sent).toHaveBeenCalledOnce();
-      expect(flow().mark).toMatchObject({
-        name: "Kappa Tau Gamma",
-        branding: { colors: { accent: other.hex } },
+      expect(flow().outside).toMatchObject({
+        place: "street",
+        accent: other.hex,
+        letters: "ΚΤΓ",
       });
     });
 
@@ -433,10 +434,24 @@ describe("starting a chapter", () => {
         "select",
         "POST /v1/invites/chapter-link",
       ]);
+      // The app's own gate reads this one, and sends whoever has none to Find.
+      expect(asked.lastIndexOf("GET /v1/chapters")).toBeGreaterThan(
+        asked.indexOf("POST /v1/chapters/onboard"),
+      );
       const list = asked.lastIndexOf("GET /v1/channels");
       expect(list).toBeGreaterThan(asked.indexOf("select"));
       expect(logo.send).toHaveBeenCalledOnce();
       expect(photo.send).toHaveBeenCalledOnce();
+    });
+
+    it("never leaves the app a list from before there was a chapter", async () => {
+      const run = await named();
+      answers["GET /v1/chapters"] = () =>
+        asked.includes("POST /v1/chapters/onboard") ? never() : [];
+      act(() => run.flow().setUp());
+      await run.settle();
+      const { queryKey } = accessibleChaptersQuery(client as never);
+      expect(queryClient.current.getQueryData(queryKey)).toBeUndefined();
     });
 
     it("ticks each thing off when it is there, the room gaining something for each", async () => {

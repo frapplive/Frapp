@@ -24,7 +24,7 @@ import { OnHouseProvider } from "../ui/on-house";
 import { S } from "../ui/symbol";
 import { Window } from "../ui/window";
 import { useAway } from "./away";
-import { useBrowserBack } from "./browser-back";
+import { type BrowserBack, useBrowserBack } from "./browser-back";
 import { FrappLockup } from "./frapp-lockup";
 import { useSeen, type Seen } from "./use-seen";
 import { useWalkIn } from "./walk-in";
@@ -68,7 +68,8 @@ export const useAround = (): Around => useContext(AroundContext);
  * **Walking.** The words wait while you walk into a room, and a press gets you
  * there now. Between the street and the door they are up at once.
  *
- * **Back.** The browser's own Back is the arrow's (`useBrowserBack`).
+ * **Back.** The browser's own Back is the arrow's (`useBrowserBack`), unless
+ * the step says otherwise: some draw no arrow, and Back is still pressed.
  */
 export function Stage({
   step,
@@ -76,6 +77,7 @@ export function Stage({
   view,
   brand = false,
   back = null,
+  browserBack = back,
   menu,
   above,
   layers,
@@ -89,6 +91,8 @@ export function Stage({
   /** Frapp's mark and name, outside the house. */
   brand?: boolean;
   back?: (() => void) | null;
+  /** Where the browser's own Back leads, where that isn't the arrow's. */
+  browserBack?: BrowserBack;
   /** The account's menu, in the corner. */
   menu?: readonly MenuEntry[];
   /** Over the words: what is waiting for this account already. */
@@ -100,7 +104,11 @@ export function Stage({
   const seen = useSeen();
   const { beside, narrow } = seen;
   const away = useAway();
-  const { panel, height, free } = useFree(seen);
+  const { panel, height, free } = useFree(
+    seen,
+    // Its flag would fly behind Frapp's name.
+    brand && view.letters ? BAR : 0,
+  );
   const inside = view.place === "room";
   const outside = useWalkIn(inside, useHouseStage());
   const { arrived, hurry } = useHouse(
@@ -115,7 +123,7 @@ export function Stage({
   );
   const shown = away === "no" && !outside && (!inside || arrived);
   const main = useStepFocus(step, shown);
-  useBrowserBack(back);
+  useBrowserBack(browserBack);
 
   // The second half of a double press was meant for the step before this one.
   const takesPressesAt = useRef(0);
@@ -232,8 +240,11 @@ const FADE_CLASS =
 const SHOWN_CLASS = "fr:opacity-shown";
 const HIDDEN_CLASS = "fr:pointer-events-none fr:opacity-hidden";
 
-/** What the words leave free for the house, once they have been measured. */
-function useFree({ beside, top, under }: Seen) {
+/**
+ * What the words leave free for the house, once they have been measured, under
+ * Frapp's name where that is over a chapter's own house (`named`).
+ */
+function useFree({ beside, top, under }: Seen, named: number) {
   const [height, setHeight] = useState<number | null>(null);
   const panel = useCallback((node: HTMLDivElement | null) => {
     if (!node) return;
@@ -251,7 +262,7 @@ function useFree({ beside, top, under }: Seen) {
       }
     : height === null
       ? null
-      : { top, right: 0, bottom: under + height, left: 0 };
+      : { top: top + named, right: 0, bottom: under + height, left: 0 };
   return { panel, height, free };
 }
 

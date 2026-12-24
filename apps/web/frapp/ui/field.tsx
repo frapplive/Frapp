@@ -206,7 +206,8 @@ export function TextField({
 
 /**
  * Several lines of text: a reason, a bio, an event's details. It opens at
- * four lines and scrolls past that; it is never resized by hand.
+ * four lines, or over the house at two, and scrolls past that; it is never
+ * resized by hand.
  */
 export function TextArea({
   className,
@@ -223,8 +224,10 @@ export function TextArea({
         FIELD_CLASS,
         onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
         FIELD_BOX_CLASS,
-        "fr:block fr:min-h-field-area fr:resize-none fr:px-control-inset fr:py-2.5",
-        onHouse ? "fr:text-body-large" : "fr:text-body",
+        "fr:block fr:resize-none fr:px-control-inset fr:py-2.5",
+        onHouse
+          ? "fr:min-h-field-message fr:text-body-large"
+          : "fr:min-h-field-area fr:text-body",
         className,
       )}
       {...props}

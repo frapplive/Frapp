@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   active: null as string | null,
   link: null as { token: string } | null,
   house: null as unknown,
+  chapters: { data: [] } as Record<string, unknown>,
   funnel: vi.fn(),
   updateUser: vi.fn(),
   onboard: vi.fn<(body: unknown) => Promise<unknown>>(),
@@ -37,6 +38,11 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useCurrentChapter: () => ({ data: undefined }),
   useOnboardChapter: () => ({ mutateAsync: state.onboard }),
+  useListChapters: () => state.chapters,
+  accessibleChaptersQuery: () => ({
+    queryKey: ["chapters"],
+    queryFn: async () => [],
+  }),
   useRequestChapterLogoUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useConfirmChapterLogo: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -45,6 +51,7 @@ vi.mock(
   async (importOriginal) => ({
     ...(await importOriginal<object>()),
     useActiveChapterId: () => state.active,
+    useFrappClient: () => ({}),
   }),
 );
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -90,7 +97,6 @@ vi.mock("../../house/house", () => ({
     return { arrived: true, hurry: () => undefined };
   },
 }));
-vi.mock("../../house/house-still", () => ({ houseStill: () => 1 }));
 vi.mock("../held-photo", () => ({
   useHeldPhoto: () => ({
     picking: false,
@@ -130,7 +136,7 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { channelPath } from "../../shell/places";
+import { channelPath, HOME_PATH } from "../../shell/places";
 import { landingThenPath } from "../../shell/land-in-app";
 import { timing } from "../../theme";
 import { FrappUi } from "../../ui/provider";
@@ -237,6 +243,7 @@ describe("starting a chapter on the phone", () => {
     state.status = "authenticated";
     state.testLab = false;
     state.active = null;
+    state.chapters = { data: [], isPending: false, isFetching: false };
     state.link = { token: "tok-1" };
     state.me = {
       id: "u-casey",
@@ -275,6 +282,25 @@ describe("starting a chapter on the phone", () => {
       state.status = "unauthenticated";
       await draw(null);
       expect(sentTo()).toBe("/join?chapter=Kappa%20Tau%20%26%20Gamma");
+    });
+
+    it("is the app's for someone who has a chapter, as after starting one", async () => {
+      const opening = async () => {
+        await draw(null);
+        expect(sentTo()).toBeUndefined();
+        expect(house()).toMatchObject({ place: "room", name: "" });
+        expect(find(/./, "onPress")).toEqual([]);
+        act(() => tree!.unmount());
+      };
+      // Opened cold, before it is known who is here.
+      state.status = "hydrating";
+      await opening();
+      state.status = "authenticated";
+      state.chapters = { data: undefined, isPending: true, isFetching: true };
+      await opening();
+      state.chapters = { data: [{ id: "ch-ktg" }], isPending: false };
+      await draw(null);
+      expect(sentTo()).toBe(HOME_PATH);
     });
 
     it("asks who is there first", async () => {

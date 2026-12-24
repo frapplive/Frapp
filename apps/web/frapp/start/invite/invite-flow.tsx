@@ -275,6 +275,8 @@ function LetIn({
     track: "invite-flow: join failed",
     retry: () => join({ asNew: flow.failure?.asNew }),
   });
+  // Leaving would not stop a join that is being made.
+  const browserBack = flow.doing ? "stay" : flow.back;
   const mine = (waiting: boolean) =>
     flow.room(
       yourFrame({ ...named.name, photo: photo.print ?? named.photo }, waiting),
@@ -283,7 +285,12 @@ function LetIn({
   switch (flow.step) {
     case "joined":
       return (
-        <Stage step="joined" label={START_WORDS.brand} view={mine(false)}>
+        <Stage
+          step="joined"
+          label={START_WORDS.brand}
+          view={mine(false)}
+          browserBack="stay"
+        >
           <Landed told={flow.told} onIn={onIn} />
         </Stage>
       );
@@ -294,6 +301,7 @@ function LetIn({
           label={START_WORDS.maybeMember}
           view={mine(true)}
           back={flow.back}
+          browserBack={browserBack}
           layers={layers}
         >
           <Says
@@ -329,6 +337,7 @@ function LetIn({
           doing={flow.doing}
           onAction={() => join()}
           back={flow.back}
+          browserBack={browserBack}
           layers={layers}
         />
       );

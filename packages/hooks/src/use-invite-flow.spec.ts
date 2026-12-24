@@ -457,10 +457,16 @@ describe("the join", () => {
     expect(result.current).toMatchObject({ step: "name", back: null });
     await act(async () => land({ chapterId: "ktg" }));
     expect(result.current.step).toBe("joined");
+    // Read again, the invite has them on the wall, where their own frame is up.
+    const { house } = card();
+    const you = { id: "m-rusty", initials: "RC", avatar_url: null };
+    reads(card({ house: { ...house, members: [you, ...house.members] } }));
+    now();
     expect(
-      result.current.room({ initials: "RC", photo: null, waiting: false })
-        .people,
-    ).toHaveLength(3);
+      result.current
+        .room({ initials: "RC", photo: null, waiting: false })
+        .people.map(({ id }) => id),
+    ).toEqual(["m2", "m1", "m3"]);
   });
 
   it("asks before it switches chapter, and a no leaves Join as it was", async () => {
