@@ -110,7 +110,8 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Our own rows
 
-- The API's rows ([`observability.md` § Records](observability.md#records)) are lines in Google's log, which keeps them for 30 days. Deleting an account doesn't reach them; they age out.
+- The API's rows ([`observability.md` § Records](observability.md#records)) are lines in Google's log, which keeps them for 30 days. Every hour they are copied to BigQuery ([the lake](../../lake/README.md)), which keeps the lines for 14 days and the records for 720.
+- Deleting an account doesn't reach the lines; they age out. The records go as soon as the API sends the person's code (`lake/forget.sql`), which it doesn't do yet (#8969). Until it does, only the team's own accounts have a code on their records.
 - A chapter's opt-out covers them, by the same rule as events: a row that names no chapter is dropped only when every chapter the person is in has opted out. The API holds the list in memory, and reads it again every minute and before it answers a chapter's save, so the choice holds from then on.
 - While the API can't tell who opted out (it has just started, or the list couldn't be read after a save), a row names no chapter and nobody.
 - While a deploy swaps one copy of the API for the next, the other copy can take up to a minute to hear of a save.
