@@ -23,10 +23,9 @@ const DEFAULT_FROM_ADDRESS = 'Frapp <invites@mail.frapp.live>';
 /**
  * The invite sender for this environment, built from `APP_URL`: the mail
  * domain is the app's host with `app.` swapped for `mail.`, so
- * `app.frapp.live` sends from `mail.frapp.live` and `app.staging.frapp.live`
- * from `mail.staging.frapp.live` (both verified with Resend). One rule for
- * every environment (Paul, 2026-11-15), because a fixed default made staging
- * send from production's domain, which its domain-scoped Resend key is
+ * `app.frapp.live` sends from `mail.frapp.live` (verified with Resend). One
+ * rule for every environment (Paul, 2026-11-15): a deployment on another host
+ * never sends from production's domain, which its domain-scoped Resend key is
  * refused for (403, #2655).
  *
  * Only an `app.` host under `frapp.live` is derived from. Anything else

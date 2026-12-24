@@ -14,11 +14,10 @@ import {
 import { routeSpeed } from './route-speed';
 
 /**
- * Where this API's minutes go: `staging` or `production` on Cloud Run, or
- * `null` anywhere else. `RouteSpeedModule` provides it.
+ * Where this API's minutes go: `production` on Cloud Run, or `null` anywhere else. `RouteSpeedModule` provides it.
  */
 export const ROUTE_SPEED_ENV = Symbol('ROUTE_SPEED_ENV');
-export type RouteSpeedEnv = 'staging' | 'production' | null;
+export type RouteSpeedEnv = 'production' | null;
 
 /** Posts land a few seconds past each minute, once its last requests have finished. */
 const SEND_OFFSET_MS = 3_000;

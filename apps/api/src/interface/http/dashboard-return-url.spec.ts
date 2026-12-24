@@ -12,8 +12,8 @@ describe('assertDashboardReturnUrl', () => {
   it.each([
     ['another site', 'https://example.com/settings', 'production'],
     [
-      'the staging dashboard from production',
-      'https://app.staging.frapp.live/settings',
+      'another frapp.live host',
+      'https://other.frapp.live/settings',
       'production',
     ],
     [
@@ -29,8 +29,7 @@ describe('assertDashboardReturnUrl', () => {
       'https://www.frapp.live/?checkout=success',
       'production',
     ],
-    ['the staging marketing site', 'https://staging.frapp.live/', 'staging'],
-    ['not a URL', 'settings', 'staging'],
+    ['not a URL', 'settings', 'production'],
   ] as const)('refuses %s', (_label, url, env) => {
     expect(() => assertDashboardReturnUrl(url, 'return_url', env)).toThrow(
       BadRequestException,

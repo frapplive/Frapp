@@ -1,31 +1,30 @@
 import {
-  devAppsAllowed,
+  expoGoAllowed,
   isAppReturnUrl,
   withQueryParams,
 } from './app-return-url';
 
-describe('devAppsAllowed', () => {
+describe('expoGoAllowed', () => {
   it('is every server but production', () => {
-    expect(devAppsAllowed('https://unttyvyfezddlyafcydh.supabase.co')).toBe(
+    expect(expoGoAllowed('https://unttyvyfezddlyafcydh.supabase.co')).toBe(
       false,
     );
-    expect(devAppsAllowed('http://localhost:54321')).toBe(true);
-    expect(devAppsAllowed(undefined)).toBe(true);
+    expect(expoGoAllowed('http://localhost:54321')).toBe(true);
+    expect(expoGoAllowed(undefined)).toBe(true);
   });
 });
 
 describe('isAppReturnUrl', () => {
-  const dev = { allowDevApps: true };
-  const prod = { allowDevApps: false };
+  const dev = { allowExpoGo: true };
+  const prod = { allowExpoGo: false };
 
   it("takes the app's own scheme everywhere", () => {
     expect(isAppReturnUrl('frapp://google-calendar', prod)).toBe(true);
     expect(isAppReturnUrl('frapp://google-calendar', dev)).toBe(true);
   });
 
-  it('takes the staging app and local Expo Go outside production only', () => {
+  it('takes local Expo Go only where it is allowed', () => {
     for (const url of [
-      'frapp-staging://preferences',
       'exp://localhost:8081/--/preferences',
       'exp://10.0.0.5:8081/--/preferences',
       'exp://172.20.1.1:8081/--/preferences',
@@ -54,12 +53,9 @@ describe('isAppReturnUrl', () => {
     expect(isAppReturnUrl('frapp://google-calendar?a=1#x', dev)).toBe(false);
   });
 
-  it('can refuse Expo Go while taking the staging app', () => {
-    const noExpo = { allowDevApps: true, allowExpoGo: false };
-    expect(isAppReturnUrl('frapp-staging://preferences', noExpo)).toBe(true);
-    expect(
-      isAppReturnUrl('exp://192.168.1.5:8081/--/preferences', noExpo),
-    ).toBe(false);
+  it("refuses any other app's scheme, a look-alike of its own included", () => {
+    expect(isAppReturnUrl('frapp-other://preferences', dev)).toBe(false);
+    expect(isAppReturnUrl('other://preferences', dev)).toBe(false);
   });
 
   describe('with a closed list of screens', () => {

@@ -7,11 +7,10 @@ import { isProductionSupabaseUrl } from '@repo/validation';
  * releases bucket this API serves (`DesktopUpdateModule`): a change to what
  * counts as production here changes whose installers a deployment hands out.
  *
- * Keyed on `NODE_ENV`, which each deployed API's environment sets (Infisical,
- * synced to the service): `production` in production and `staging` in
- * staging. Those two values were read back from the deployed processes: the
- * `frapp-api` spans in Sentry carry exactly those two `environment` values, and
- * that field is `NODE_ENV` (`sentry-options.ts`), checked 2026-09-30 (#2507).
+ * Keyed on `NODE_ENV`, which the deployed API's environment sets (Infisical,
+ * synced to the service): `production`. Read back from the deployed process:
+ * the `environment` its `frapp-api` spans carry in Sentry is `NODE_ENV`
+ * (`sentry-options.ts`), checked 2026-09-30 (#2507).
  *
  * A process whose `SUPABASE_URL` is the production project is production
  * whatever `NODE_ENV` says. That is the fence the API already uses for
@@ -23,7 +22,7 @@ import { isProductionSupabaseUrl } from '@repo/validation';
  * e2e suite. That default is the safe direction for CORS, which then admits
  * only the local dev ports.
  */
-export type DeploymentEnvironment = 'production' | 'staging' | 'local';
+export type DeploymentEnvironment = 'production' | 'local';
 
 export function deploymentEnvironment(
   env: { NODE_ENV?: string; SUPABASE_URL?: string } = process.env,
@@ -33,6 +32,5 @@ export function deploymentEnvironment(
   if (env.SUPABASE_URL && isProductionSupabaseUrl(env.SUPABASE_URL)) {
     return 'production';
   }
-  if (nodeEnv === 'staging') return 'staging';
   return 'local';
 }

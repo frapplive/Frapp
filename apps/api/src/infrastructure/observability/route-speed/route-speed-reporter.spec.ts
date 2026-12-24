@@ -26,7 +26,7 @@ describe('RouteSpeedReporter (#7512)', () => {
       }
       return new Response(null, { status: 204 });
     });
-    const reporter = new RouteSpeedReporter('staging');
+    const reporter = new RouteSpeedReporter('production');
     reporter.onApplicationBootstrap();
     expect(routeSpeed.recording).toBe(true);
     routeSpeed.record({

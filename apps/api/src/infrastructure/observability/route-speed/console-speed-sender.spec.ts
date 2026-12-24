@@ -48,7 +48,7 @@ function setup(answers: (number | Error)[]) {
     return new Response(null, { status: answer });
   }) as unknown as typeof fetch;
   const sender = new ConsoleSpeedSender(recorder, {
-    env: 'staging',
+    env: 'production',
     revision: 'frapp-api-00042-abc',
     tokens: { get: async () => 'id-token' },
     fetchImpl,
@@ -81,7 +81,7 @@ describe('ConsoleSpeedSender (#7512)', () => {
     const report = t.body(0);
     expect(report).toMatchObject({
       v: 1,
-      env: 'staging',
+      env: 'production',
       revision: 'frapp-api-00042-abc',
       instance: t.sender.instance,
     });

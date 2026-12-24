@@ -790,12 +790,11 @@ export class BillingService {
    * retry is useless *on this path*, because both ways it is reachable are
    * terminal:
    *
-   *  - **Cross-environment delivery, the reachable one.** Local dev and staging
-   *    share one Stripe test-mode account (`ENV_REFERENCE.md` § `STRIPE_SECRET_KEY`:
-   *    *"Same as staging"*), and Stripe fans every test-mode event out to every
-   *    registered endpoint in that account. So a staging checkout reaches a
-   *    developer's `stripe listen`, and a local checkout reaches the staging
-   *    endpoint. The `chapter_id` is a real UUID from the *other* environment's
+   *  - **Cross-environment delivery, the reachable one.** Every laptop shares
+   *    one Stripe test-mode account (`ENV_REFERENCE.md` § `STRIPE_SECRET_KEY`),
+   *    and Stripe fans every test-mode event out to every listener in that
+   *    account. So one developer's checkout reaches another's `stripe listen`.
+   *    The `chapter_id` is a real UUID from the *other* environment's
    *    database, so the non-UUID guard above cannot catch it, and the row will
    *    never appear here however many times Stripe redelivers.
    *  - **A row removed out of band.** There is no delete path to reach it with —
@@ -852,9 +851,8 @@ export class BillingService {
    * is expected traffic. The seam stays because a second caller is cheap to add
    * if a genuinely alertable case appears there.
    *
-   * **The cooldown is load-bearing, not tidiness.** Local dev and staging share
-   * a Stripe test-mode account *and* a Sentry DSN (`ENV_REFERENCE.md`: both are
-   * "Same as staging"), so routine local billing work reports into the same
+   * **The cooldown is load-bearing, not tidiness.** Local dev reports to
+   * the same Sentry DSN as production (`ENV_REFERENCE.md`), so routine local billing work reports into the same
    * `frapp-api` project as the real thing. Without a cooldown a developer's
    * afternoon of test checkouts buries the one occurrence that means money
    * moved, and an operator who mutes the issue mutes the signal this exists to

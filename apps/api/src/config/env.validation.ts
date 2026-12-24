@@ -21,7 +21,7 @@ const REQUIRED_ENV_VARS = [
 
 // Optional (not validated at boot): the pseudonymous-analytics pipeline (#464)
 // degrades to a no-op provider when these are unset, so local dev / tests / CI
-// boot without them. In staging/production they are provisioned via Infisical
+// boot without them. In production they are provisioned via Infisical
 // (see docs/internal/environment/ENV_REFERENCE.md):
 //   - ANALYTICS_HMAC_SALT  per-environment salt for hmac_sha256(salt, user_id)
 //   - POSTHOG_API_KEY      enables the PostHog Node lifecycle adapter
@@ -187,9 +187,8 @@ export function validateEnv(config: Record<string, unknown>) {
   }
 
   // Production invite emails are built from APP_URL. https: alone still
-  // allows https://app.staging.frapp.live, which would send the first cohort
-  // to staging. Unset APP_URL keeps the production-origin fallback in
-  // invite-link.util.ts. The Docker image does not copy .github/, so the
+  // allows any other host, which would send every invite there. Unset APP_URL
+  // keeps the production-origin fallback in invite-link.util.ts. The Docker image does not copy .github/, so the
   // production Supabase host is identified by @repo/validation (pinned to
   // environments.json in that package's tests).
   const supabaseUrl = config.SUPABASE_URL;

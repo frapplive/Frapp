@@ -16,7 +16,7 @@ import { configureApp } from '../../bootstrap';
 import { countedTrip } from '../../infrastructure/observability/request-trips';
 import { routeSpeed } from '../../infrastructure/observability/route-speed/route-speed';
 import type { RouteMinute } from '../../infrastructure/observability/route-speed/route-speed-recorder';
-import { STAGING_APP_ORIGIN } from '../http/cors.options';
+import { DASHBOARD_DEV_ORIGIN } from '../http/cors.options';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   enqueueSanitizedLog: jest.fn(),
@@ -71,7 +71,7 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
       providers: [ReadingGuard],
     }).compile();
     app = moduleRef.createNestApplication();
-    configureApp(app, 'staging');
+    configureApp(app, 'local');
     await app.init();
     routeSpeed.start();
   });
@@ -94,7 +94,7 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     routes();
     await request(app.getHttpServer())
       .get('/v1/things/123e4567')
-      .set('Origin', STAGING_APP_ORIGIN)
+      .set('Origin', DASHBOARD_DEV_ORIGIN)
       .set('x-client-build', 'a0c8435')
       .set('x-client-hidden', '1')
       .expect(200);
@@ -123,7 +123,7 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     routeSpeed.recorder.take(Date.now(), true);
     await request(app.getHttpServer())
       .get('/v1/things/1')
-      .set('Origin', STAGING_APP_ORIGIN)
+      .set('Origin', DASHBOARD_DEV_ORIGIN)
       .set('x-client-build', 'a0c8435')
       .set('x-client-hidden', '1');
     await request(app.getHttpServer())
@@ -158,7 +158,7 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     routes();
     await request(app.getHttpServer())
       .options('/v1/things/1')
-      .set('Origin', STAGING_APP_ORIGIN)
+      .set('Origin', DASHBOARD_DEV_ORIGIN)
       .set('Access-Control-Request-Method', 'GET')
       .set('Access-Control-Request-Headers', 'x-client-build,x-client-hidden');
     await request(app.getHttpServer()).get('/v1/no-such-thing/42').expect(404);

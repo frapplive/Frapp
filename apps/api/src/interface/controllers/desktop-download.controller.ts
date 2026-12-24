@@ -51,8 +51,8 @@ export class DesktopDownloadController {
     } catch (error) {
       if (!(error instanceof DesktopReleaseStoreError)) throw error;
       // The bar is a suggestion: where the bucket can't be reached (a laptop,
-      // CI) it offers nothing. The reason is logged, since on staging or
-      // production it is a fault.
+      // CI) it offers nothing. The reason is logged, since on production
+      // it is a fault.
       this.logger.warn(`Desktop downloads unavailable: ${error.reason}`);
       return { windows: null, mac: null, linux: null };
     }

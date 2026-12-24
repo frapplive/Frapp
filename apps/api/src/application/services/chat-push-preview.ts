@@ -62,7 +62,7 @@ export interface ChatPushForwardedCopy {
 /**
  * The dashboard origins a record mention is read on besides production's
  * (#7609): `APP_URL`, read from the environment as the check-in link reads it
- * (`attendance.service.ts`), so on staging a staging dashboard's address
+ * (`attendance.service.ts`), so a dashboard on another host's address
  * reads "a document" in a push and reminds about a task as a production
  * token does. Unset: production's alone.
  */

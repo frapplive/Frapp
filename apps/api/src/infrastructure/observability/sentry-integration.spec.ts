@@ -212,8 +212,8 @@ describe('Sentry SDK integration', () => {
       // otherwise unreachable and untested.
       const previous = process.env.NODE_ENV;
       try {
-        process.env.NODE_ENV = 'staging';
-        expect(options().environment).toBe('staging');
+        process.env.NODE_ENV = 'production';
+        expect(options().environment).toBe('production');
         delete process.env.NODE_ENV;
         expect(options().environment).toBe('development');
       } finally {

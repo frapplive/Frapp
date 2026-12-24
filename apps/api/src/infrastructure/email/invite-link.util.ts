@@ -8,7 +8,7 @@ import { mintJoinUrl, PRODUCTION_APP_ORIGIN } from '@repo/validation';
  * resolution. Prefer `APP_URL` when configured; otherwise the production
  * dashboard origin, so an invite email sent from an environment with no
  * `APP_URL` set still links somewhere real rather than to `undefined` or a
- * made-up staging host.
+ * made-up host.
  */
 export function resolveAppOrigin(config: ConfigService): string {
   const configured = config.get<string>('APP_URL');

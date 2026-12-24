@@ -39,7 +39,7 @@ const METADATA_IDENTITY =
 
 export interface SpeedReport {
   v: 1;
-  env: 'staging' | 'production';
+  env: 'production';
   /** This process, for the life of it. */
   instance: string;
   /** Cloud Run's revision, `K_REVISION`. */
@@ -108,7 +108,7 @@ export class ConsoleSpeedSender {
   constructor(
     private readonly recorder: RouteSpeedRecorder,
     private readonly options: {
-      env: 'staging' | 'production';
+      env: 'production';
       revision: string;
       origin?: string;
       tokens: { get(): Promise<string> };

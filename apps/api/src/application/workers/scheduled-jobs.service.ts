@@ -108,7 +108,7 @@ const POLL_EXPIRY_LOOKBACK_HOURS = 24;
  *
  * The database's wake check (`api_work_due`,
  * `20261127210946_wake_api_when_reminders_due.sql`) copies this window plus
- * 5 minutes, so a sleeping staging API is up when the window opens. Change
+ * 5 minutes, so a sleeping API is up when the window opens. Change
  * both together.
  */
 const EVENT_REMINDER_LEAD_MINUTES = 30;
@@ -117,7 +117,7 @@ const EVENT_REMINDER_LEAD_MINUTES = 30;
  * Reminder lead time. `spec/behavior/tasks.md` fixes this at 1 day for tasks.
  *
  * `morning_work_pending` (`20261202204747_wake_api_for_morning_reminders.sql`) copies it, and
- * {@link OVERDUE_LOOKBACK_DAYS}, to wake a sleeping staging API before the
+ * {@link OVERDUE_LOOKBACK_DAYS}, to wake a sleeping API before the
  * morning reminders; change both together.
  */
 const DUE_SOON_LEAD_DAYS = 1;
@@ -135,7 +135,7 @@ const DUE_SOON_LEAD_DAYS = 1;
  * is closer still, so the body says the time actually left (`dueInPhrase`).
  *
  * `api_work_due` (`20261127210946_wake_api_when_reminders_due.sql`) copies it
- * plus 5 minutes to wake a sleeping staging API; change both together.
+ * plus 5 minutes to wake a sleeping API; change both together.
  */
 const TIMED_TASK_DUE_SOON_LEAD_MINUTES = 60;
 
@@ -162,7 +162,7 @@ const OVERDUE_LOOKBACK_DAYS = 7;
  * fixed morning hour in the reader's own zone, not the server's.
  *
  * `api_morning_work_due` (`20261202204747_wake_api_for_morning_reminders.sql`) wakes a
- * sleeping staging API before each of these hours; change both together.
+ * sleeping API before each of these hours; change both together.
  */
 const DAILY_REMINDER_FROM_HOUR = 9;
 const DAILY_REMINDER_UNTIL_HOUR = 12;

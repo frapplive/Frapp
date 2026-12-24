@@ -44,7 +44,7 @@ function startRuntime(
   extras: {
     flushAt?: number;
     logsSampleRate?: number;
-    environment?: 'production' | 'staging' | 'development';
+    environment?: 'production' | 'development';
   } = {},
 ): PosthogRuntime {
   return startPosthogRuntime({
@@ -256,7 +256,7 @@ describe('PosthogRuntime', () => {
   // event's own properties can't claim another one.
   it('stamps the environment on every event and log batch', async () => {
     const transport = new RecordingPosthogTransport(FIXTURES);
-    const runtime = startRuntime(transport, { environment: 'staging' });
+    const runtime = startRuntime(transport, { environment: 'production' });
 
     runtime.captureEvent({
       name: 'search-completed',
@@ -281,13 +281,13 @@ describe('PosthogRuntime', () => {
     ).batch;
     expect(events).toHaveLength(2);
     for (const event of events) {
-      expect(event.properties.environment).toBe('staging');
+      expect(event.properties.environment).toBe('production');
     }
     const logs = transport.calls.find((call) =>
       call.url.includes('/i/v1/logs'),
     );
     expect(logs?.decodedBody).toContain('"deployment.environment"');
-    expect(logs?.decodedBody).toContain('"stringValue":"staging"');
+    expect(logs?.decodedBody).toContain('"stringValue":"production"');
   });
 
   it('exports sanitized logs independently of capture and without raw ids', async () => {

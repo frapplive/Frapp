@@ -84,7 +84,7 @@ How to use them: `frapp-internal/releases/frapp-staging-app.mdx` and `frapp-inte
 | `GOOGLE_VERTEX_PROJECT` | empty | set | set, the prod project | The Google Cloud project for Google's models and embeddings. On Cloud Run the API signs in as itself. Anywhere else it needs the key file below or boot fails |
 | `GOOGLE_VERTEX_CREDENTIALS_JSON` | optional | empty | empty | A service account key file, for a laptop only. Fails boot without `GOOGLE_VERTEX_PROJECT`. AI Studio keys are never used, because their terms allow training on what is sent |
 | `ASSEMBLYAI_API_KEY` | empty | set | set, its own | Meeting recordings. Unset, uploading one isn't offered. It doesn't turn AI on by itself |
-| `AI_CHAPTER_MONTHLY_CAP_USD`, `AI_MEMBER_DAILY_CAP_USD`, `AI_ANTHROPIC_MONTHLY_CAP_USD`, `AI_GOOGLE_MONTHLY_CAP_USD`, `AI_ASSEMBLYAI_MONTHLY_CAP_USD` | optional | optional | optional | Spending caps in US dollars, written as `25` or `2.50`. Empty means the defaults in `apps/api/src/config/ai-spend-config.ts`, where staging's are wider. Anything else fails boot |
+| `AI_CHAPTER_MONTHLY_CAP_USD`, `AI_MEMBER_DAILY_CAP_USD`, `AI_ANTHROPIC_MONTHLY_CAP_USD`, `AI_GOOGLE_MONTHLY_CAP_USD`, `AI_ASSEMBLYAI_MONTHLY_CAP_USD` | optional | optional | optional | Spending caps in US dollars, written as `25` or `2.50`. Empty means the defaults in `apps/api/src/config/ai-spend-config.ts`. Anything else fails boot |
 | `AI_STORED_TEXT_KEY` | empty | set | set, its own | Seals stored AI text. Unset, none is stored. [Key format](#key-format); setup: `frapp-internal/ai-records/stored-text.mdx` § Setting the key |
 
 With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all missing, the server has no AI and every AI route answers 404.
