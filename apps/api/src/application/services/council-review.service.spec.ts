@@ -3,6 +3,7 @@ import {
   assertContentFreeProperties,
   COUNCIL_REVIEW_DECIDED_CODE,
   COUNCIL_REVIEW_LINK_GONE_CODE,
+  COUNCIL_REVIEW_NO_EMAIL_CODE,
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
 } from '@repo/validation';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
@@ -30,6 +31,7 @@ const mail = (
   started_at: '2026-12-22T18:40:00Z',
   started_by_name: 'Jordan Reyes',
   started_by_email: 'jreyes@northfield.edu',
+  adds_domain: null,
   started_title: 'President',
   reference: '@northfieldifc',
   proof: null,
@@ -249,6 +251,7 @@ describe('CouncilReviewService', () => {
       ['own_council', COUNCIL_REVIEW_OWN_COUNCIL_CODE],
       ['already_approved', COUNCIL_REVIEW_DECIDED_CODE],
       ['already_asked', COUNCIL_REVIEW_DECIDED_CODE],
+      ['no_school_email', COUNCIL_REVIEW_NO_EMAIL_CODE],
     ])('refuses %s as %s, and sends nothing', async (reason, code) => {
       const { service, reviews } = setup();
       reviews.decide.mockResolvedValue({ ok: false, reason });

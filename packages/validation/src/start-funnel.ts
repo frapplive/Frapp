@@ -1,7 +1,6 @@
 import { CHAPTER_ALREADY_ON_FRAPP_CODE } from "./api-error-codes";
 import { COUNCIL_TYPE_TAKEN_CODE } from "./council";
 import { inviteJoinFailureReason } from "./invite-funnel";
-import { SCHOOL_REFUSAL } from "./school-verification";
 
 /**
  * The start funnel (#8874): where people stop between signing in and having
@@ -64,15 +63,13 @@ export type StartFindWay = (typeof START_FIND_WAYS)[number];
 /**
  * Why a step failed, a closed set so no error text reaches analytics:
  * `already_on_frapp` (the chapter, or a council of that type at the school),
- * `not_set_up` (Frapp can't check emails at that school yet), `wrong_link`
- * (what was pasted isn't an invite, so nothing was asked of the API),
- * `rate_limited` (429), `refused` (any other 4xx, a wrong code included),
- * `offline` (no answer while the device reads offline), `server` (5xx) and
- * `other`.
+ * `wrong_link` (what was pasted isn't an invite, so nothing was asked of the
+ * API), `rate_limited` (429), `refused` (any other 4xx, a wrong code
+ * included), `offline` (no answer while the device reads offline), `server`
+ * (5xx) and `other`.
  */
 export const START_FAILURE_REASONS = [
   "already_on_frapp",
-  "not_set_up",
   "wrong_link",
   "rate_limited",
   "refused",
@@ -98,7 +95,6 @@ export function startFailureReason({
   ) {
     return "already_on_frapp";
   }
-  if (code === SCHOOL_REFUSAL.unavailable) return "not_set_up";
   // The statuses mean here what they mean for a join. The two it tells
   // apart that a start doesn't (`gone`, `forbidden`) are refusals.
   const reason = inviteJoinFailureReason(status, offline);

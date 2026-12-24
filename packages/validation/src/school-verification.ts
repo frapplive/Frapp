@@ -57,10 +57,27 @@ export function isPlainSchoolEmail(email: string): boolean {
   return PLAIN_EMAIL.test(email.trim());
 }
 
+/**
+ * Whether an address is on one of the school's domains or a host under one:
+ * an early answer for a form. The database has the rule
+ * (`schools_for_email_domain`), which also refuses a graduate's host and
+ * another campus's own subdomain.
+ */
+export function isOnSchoolDomain(
+  email: string,
+  domains: readonly string[],
+): boolean {
+  const address = email.trim().toLowerCase();
+  if (!isPlainSchoolEmail(address)) return false;
+  const host = address.slice(address.lastIndexOf("@") + 1);
+  return domains.some(
+    (domain) => host === domain || host.endsWith(`.${domain}`),
+  );
+}
+
 /** The refusal codes the school routes answer with. */
 export const SCHOOL_REFUSAL = {
   notFound: "school.not_found",
-  unavailable: "school.verification_unavailable",
   wrongDomain: "school.email.wrong_domain",
   invalidEmail: "school.email.invalid",
   emailTaken: "school.email.taken",
@@ -84,7 +101,6 @@ export const SCHOOL_STEP_COPY = {
   /** Where there is no skip: Start a council's own school step (#8150). */
   noMatchNoSkip: "No school matches that. Check the spelling.",
   searchFailed: "Couldn't search schools. Check your connection and try again.",
-  notSetUp: "Your school isn't set up for verification yet.",
   change: "Change",
   emailLabel: "School email",
   sendCode: "Send code",
@@ -116,9 +132,12 @@ export function schoolVerifiedLine(schoolName: string): string {
   return `You're verified at ${schoolName}`;
 }
 
-/** The address field's placeholder: `you@rpi.edu`, else a generic one. */
+/**
+ * The address field's placeholder: `you@rpi.edu`. A generic one for a school
+ * with none or several, where the first may be one it no longer gives out.
+ */
 export function schoolEmailPlaceholder(domains: readonly string[]): string {
-  return domains[0] ? `you@${domains[0]}` : "you@school.edu";
+  return `you@${domains.length === 1 ? domains[0] : "school.edu"}`;
 }
 
 /** The `@rpi.edu` list a wrong address is told to use. */
@@ -128,12 +147,22 @@ export function schoolDomainList(domains: readonly string[]): string {
   return `${shown.slice(0, -1).join(", ")} or ${shown[shown.length - 1]}`;
 }
 
-/** The refusal for an address on another domain. */
+/**
+ * The refusal for an address that doesn't prove the school. A school with no
+ * domain on record takes any `.edu` that is no other school's, so there the
+ * address itself says which it was.
+ */
 export function schoolWrongDomainLine(
   schoolName: string,
   domains: readonly string[],
+  email: string,
 ): string {
-  return `Use your ${schoolName} email, ending in ${schoolDomainList(domains)}.`;
+  if (domains.length) {
+    return `Use your ${schoolName} email, ending in ${schoolDomainList(domains)}.`;
+  }
+  return /\.edu$/i.test(email.trim())
+    ? `That address isn't one ${schoolName} gives its students.`
+    : `Use your ${schoolName} email, ending in .edu.`;
 }
 
 /** The refusal for a ceiling, with how long to wait. */

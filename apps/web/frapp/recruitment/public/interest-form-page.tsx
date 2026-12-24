@@ -28,6 +28,7 @@ import {
   INTEREST_FORM_REFUSAL,
   isPlainSchoolEmail,
   schoolCodeSentLine,
+  schoolEmailPlaceholder,
   schoolResendWaitLine,
   toastLine,
 } from "@repo/validation";
@@ -317,7 +318,7 @@ function VerifyStep({
   const [resendAt, setResendAt] = useState<number | null>(null);
   const wait = useResendWait(resendAt);
   const school = form.verify.school_name;
-  const domain = form.verify.domains[0];
+  const domains = form.verify.domains;
 
   function send(event?: FormEvent) {
     event?.preventDefault();
@@ -391,7 +392,11 @@ function VerifyStep({
             autoCapitalize="none"
             spellCheck={false}
             value={email}
-            placeholder={domain ? `you@${domain}` : "you@example.com"}
+            placeholder={
+              domains.length
+                ? schoolEmailPlaceholder(domains)
+                : "you@example.com"
+            }
             onChange={(event) => {
               setEmail(event.target.value);
               // Try again would send to the address before this one.
