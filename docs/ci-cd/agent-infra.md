@@ -10,7 +10,7 @@ Where to look for the rest:
 | What a workflow does and when it runs | The comment at the top of its file in `.github/workflows/` |
 | Required checks | [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) |
 | Applying branch protection (a person's job) | `frapp-internal/releases/branch-protection.mdx` |
-| The order a deploy runs in | `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated |
+| The order a deploy runs in | `frapp-internal/releases/deploy-job.mdx` § How Deployments Are Gated |
 | What an open `incident` alert means and when it clears | `frapp-internal/alerts/watchdogs.mdx` |
 | Infisical syncs | [`SECRETS_MANAGEMENT.md` § 5](../internal/environment/SECRETS_MANAGEMENT.md#5-configure-secret-syncs) |
 | Provider credentials a session may carry | [`AGENT_CREDENTIALS.md`](../internal/environment/AGENT_CREDENTIALS.md) |

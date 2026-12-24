@@ -141,8 +141,7 @@ still attached.
 Health checks. The `commit` field is the commit the API serves:
 
 ```bash
-curl -s https://api-staging.frapp.live/health   # Staging; also from a session with live-staging egress
-curl -s https://api.frapp.live/health           # Production; laptop only, never allowlisted in sandboxes
+curl -s https://api.frapp.live/health   # laptop only, never allowlisted in sandboxes
 ```
 
 ## Vercel: Build and deployment status
@@ -271,14 +270,12 @@ config to find) is under ["GitHub Actions is not a sync"](../../../docs/internal
   3. Decide whether it's flaky, environmental, or a real code problem.
   4. If the contract check failed, regenerate with
      `npm run openapi:export -w apps/api && npm run generate -w packages/api-sdk`.
-- **Is staging healthy?**
-  Nothing deploys to it any more, so an old `commit` is expected. It is being deleted (#7643).
 - **Did a migration land in production?**
   1. List applied migrations with `npm run supabase -- migration list --project-ref <prod_ref>`, or with
      MCP `list_migrations` on the project `list_projects` names as production.
   2. Compare against `supabase/migrations/` on `main`. There's no `production` branch: production
      deploys a named commit on `main` via `.github/workflows/deploy-production.yml`. Gates:
-     `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated.
+     `frapp-internal/releases/deploy-job.mdx` § How Deployments Are Gated.
   3. Steps 1-2 are the answer.
      A migration's opening comment (or, before 2026-12-18, its record under
      `frapp-internal/database-changes/index.mdx`) is not

@@ -7,7 +7,7 @@ Set up your machine with [`docs/guides/getting-started.md`](docs/guides/getting-
 
 ## Branch Model
 
-`main` is the only long-lived branch. Production deploys one green commit on `main`: by itself after a merge while `PRODUCTION_AUTO_DEPLOY` is `on`, or when the owner starts and approves it (`frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated).
+`main` is the only long-lived branch. Production deploys one green commit on `main`: by itself after a merge while `PRODUCTION_AUTO_DEPLOY` is `on`, or when the owner starts and approves it (`frapp-internal/releases/deploy-job.mdx` § How Deployments Are Gated).
 
 - Nobody pushes to `main`. Every change, hotfixes included, is a branch and a pull request.
 - A pull request's base is `main`, or the branch of the open pull request it builds on. One that isn't based on `main` runs no CI until GitHub moves it there ([`AGENTS.md` § Stacked pull requests](AGENTS.md#stacked-pull-requests)).
