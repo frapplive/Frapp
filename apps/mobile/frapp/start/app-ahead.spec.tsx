@@ -8,8 +8,10 @@ const read = vi.hoisted(() => ({
 vi.mock("../gate/use-app-verdict", () => ({
   useAppVerdict: () => ({ verdict: read.verdict }),
 }));
+const background = vi.hoisted(() => vi.fn());
 vi.mock("@repo/hooks", () => ({
   useChannels: () => read.channels,
+  useChapterChatBackgroundWhile: background,
   useCategories: vi.fn(),
   useChannelUnreadCounts: vi.fn(),
   useChannelNotificationPreferences: vi.fn(),
@@ -51,6 +53,12 @@ it("waits for the channels of an open app", () => {
   read.verdict = "open";
   draw();
   expect(onIn).not.toHaveBeenCalled();
+});
+
+// #general opened plain on an iPhone and then took the chapter's background.
+it("reads the chapter's chat background while the house is still in front", () => {
+  draw();
+  expect(background).toHaveBeenCalledWith(true);
 });
 
 it.each(["failed", "no-access", "terms"])(
