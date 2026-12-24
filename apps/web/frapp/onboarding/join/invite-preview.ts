@@ -124,6 +124,16 @@ export const JOIN_CARD_PATH = "/join-card";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /**
+ * Whether a request is a link previewer's (GroupMe, iMessage, Slack, the
+ * Facebook and X fetchers), by its user agent, as Next itself decides which
+ * requests get their metadata before the page streams.
+ */
+export function isLinkPreviewer(requestHeaders: Headers): boolean {
+  return userAgentFromString(requestHeaders.get("user-agent") ?? undefined)
+    .isBot;
+}
+
+/**
  * The join page's metadata, for both `/join` pages (today's and the new
  * Frapp's): with an invite in the URL, the share sheet's title, line and
  * picture; without one, `base` alone.
@@ -135,16 +145,6 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * fallback on a preview deployment is the deployment's own URL, which
  * Vercel's protection keeps a crawler out of.
  */
-/**
- * Whether a request is a link previewer's (GroupMe, iMessage, Slack, the
- * Facebook and X fetchers), by its user agent, as Next itself decides which
- * requests get their metadata before the page streams.
- */
-export function isLinkPreviewer(requestHeaders: Headers): boolean {
-  return userAgentFromString(requestHeaders.get("user-agent") ?? undefined)
-    .isBot;
-}
-
 export async function joinPreviewMetadata(
   searchParams: SearchParams,
   origin: () => Promise<string | null>,
