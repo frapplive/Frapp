@@ -256,7 +256,7 @@ describe("the phone's sign-in", () => {
       expect(
         flatStyle(tree!.root.findByProps({ testID: "code-box-1" }).props.style)
           .borderColor,
-      ).toBe(color.badEdge);
+      ).toBe(color.bad);
       // Heard again by a screen reader that lands back in the boxes.
       expect(
         field(`${START_WORDS.codeLabel}, ${EMAIL_CODE_COPY.wrongCode}`),

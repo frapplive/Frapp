@@ -16,7 +16,7 @@ import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import type { HeldPhoto } from "./held-photo";
 import { Aside, Stage } from "./stage";
-import { Later, Refused, Says, TermsLine } from "./words";
+import { Later, Says, TermsLine } from "./words";
 
 /**
  * Who you are, with your own frame over the fire filling in as you type
@@ -114,9 +114,6 @@ export function NameStep({
             />
           </Box>
         </View>
-      ) : null}
-      {asks ? (
-        <Refused>{named.lineFor("first") ?? named.lineFor("last")}</Refused>
       ) : null}
       {keepOld ? (
         <Aside>

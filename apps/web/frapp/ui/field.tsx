@@ -18,6 +18,7 @@ import {
   FIELD_FOCUS_CLASS,
   FIELD_FOCUS_WITHIN_CLASS,
   FIELD_INVALID_CLASS,
+  FIELD_INVALID_ON_HOUSE_CLASS,
   FIELD_LINE_CLASS,
   FIELD_ON_HOUSE_CLASS,
   FIELD_REST_CLASS,
@@ -84,8 +85,8 @@ export function Field({
   /** What is wrong, in plain words. Pass it on blur or on submit. */
   error?: string | null;
   /**
-   * The id of the line that says what is wrong with it, where that is the
-   * page's own (`Refused`, under several fields).
+   * What is wrong with it, said in the label's place: over the house, where a
+   * line under the field would crowd the button. Null while nothing is.
    */
   wrong?: string | null;
   className?: string;
@@ -98,9 +99,10 @@ export function Field({
     id: `${id}-control`,
     labelId: `${id}-label`,
     label,
-    describedBy: error ? `${id}-error` : (wrong ?? undefined),
+    describedBy: error ? `${id}-error` : wrong ? `${id}-wrong` : undefined,
     invalid: Boolean(error ?? wrong),
   };
+  const labelAway = labelHidden || Boolean(wrong);
   return (
     <FieldContext value={control}>
       {/*
@@ -113,7 +115,7 @@ export function Field({
           id={control.labelId}
           htmlFor={control.id}
           className={
-            labelHidden
+            labelAway
               ? "fr:sr-only"
               : cn(
                   "fr:mb-2 fr:text-meta",
@@ -124,6 +126,18 @@ export function Field({
         >
           {label}
         </label>
+        {wrong === undefined ? null : (
+          <p
+            // On the page before what it says is, which is what gets it read out.
+            role="alert"
+            id={`${id}-wrong`}
+            className={cn(
+              wrong ? "fr:m-0 fr:mb-2 fr:text-meta fr:text-bad" : "fr:sr-only",
+            )}
+          >
+            {wrong}
+          </p>
+        )}
         {children}
         {/*
           A screen reader hears an error once, when it appears (#6682): the
@@ -151,8 +165,13 @@ export function Field({
 const FIELD_CLASS = cn(
   "fr:w-full fr:min-w-0 fr:font-sans fr:text-text fr:outline-none fr:placeholder:text-text-faint fr:disabled:cursor-default fr:disabled:opacity-disabled",
   FIELD_FOCUS_CLASS,
-  FIELD_INVALID_CLASS,
 );
+
+/** Its floor and its edge, at rest and with something wrong in it. */
+const floorClass = (onHouse: boolean) =>
+  onHouse
+    ? cn(FIELD_ON_HOUSE_CLASS, FIELD_INVALID_ON_HOUSE_CLASS)
+    : cn(FIELD_REST_CLASS, FIELD_INVALID_CLASS);
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
@@ -203,7 +222,7 @@ export function TextField({
       data-autofocus={props.autoFocus ? "" : undefined}
       className={cn(
         FIELD_CLASS,
-        onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
+        floorClass(onHouse),
         "fr:text-ellipsis",
         FIELD_LINE_CLASS,
         onHouse ? FIELD_ON_HOUSE_SIZE_CLASS : FIELD_SIZE_CLASSES[size],
@@ -232,7 +251,7 @@ export function TextArea({
       aria-invalid={field?.invalid ? true : undefined}
       className={cn(
         FIELD_CLASS,
-        onHouse ? FIELD_ON_HOUSE_CLASS : FIELD_REST_CLASS,
+        floorClass(onHouse),
         FIELD_BOX_CLASS,
         "fr:block fr:resize-none fr:px-control-inset fr:py-2.5",
         onHouse

@@ -597,7 +597,7 @@ Signing in, joining, finding and starting a chapter, agreeing to new Terms and p
 
 `Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
 
-- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong, under the field, on a line that is there before it says anything.
+- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
 - With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
 - A field and its results never move while someone types: the results lie over the house (`WithResults`).
 
