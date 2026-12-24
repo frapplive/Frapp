@@ -129,7 +129,7 @@ export type EventInviteAs = 'optional' | 'required';
  * An update that sends one list takes whoever it names off the other two
  * (`peopleUpdate`), as any PATCH does.
  */
-export function invitePatch(
+function invitePatch(
   event: Pick<Event, 'required_user_ids' | 'optional_user_ids'>,
   userIds: readonly string[],
   as: EventInviteAs,

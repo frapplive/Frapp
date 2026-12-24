@@ -111,7 +111,7 @@ export function RolesPageScreen({
 const roleRoute = (id: string) =>
   settingsPageRoute({ id: "roles" }, { view: "role", item: id });
 
-export function RolesScreen({ straight = false }: { straight?: boolean }) {
+function RolesScreen({ straight = false }: { straight?: boolean }) {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (
@@ -330,7 +330,7 @@ function Overview({ data }: { data: RolesPageData }) {
 }
 
 /** Groups, as web's `GroupsView`: each with its count and its @mention switch. */
-export function GroupsScreen() {
+function GroupsScreen() {
   const { canManage } = useRolesPageData();
   const isOffline = useOffline();
   const { groups, lists, disabled, setMentionable } = useGroupMentions({
@@ -408,7 +408,7 @@ function PresidencyStatus() {
 }
 
 /** Transfer presidency, as web's `TransferView`: the President's alone. */
-export function TransferScreen() {
+function TransferScreen() {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (

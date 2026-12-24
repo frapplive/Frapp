@@ -151,7 +151,7 @@ export const CHAT_PUSH_CATCH_UP_MAX_PAGES = 10;
  * fans out. A cold start has none open, and an unsynced roster reads empty,
  * which would push every member already looking at the conversation.
  */
-export const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
+const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
 
 /**
  * A stored message in the shape Realtime delivers it, for the catch-up

@@ -193,7 +193,7 @@ export interface AskCardEdits {
 }
 
 /** A field on a card whose value Confirm can't send, with why. */
-export type AskCardField =
+type AskCardField =
   "amount" | "reason" | "taskName" | "taskPoints" | "eventPoints";
 
 /**
@@ -433,11 +433,7 @@ export function askCardShownAfter(
 type CardDoneMade = { id?: string | null; shown?: AiSuggestion | null };
 
 /** What a card says and links to once it was carried out. */
-export type AskCardDone = (
-  line: string,
-  page: string,
-  made: CardDoneMade,
-) => void;
+type AskCardDone = (line: string, page: string, made: CardDoneMade) => void;
 
 /** How a card's ending is told to the screen that holds it. */
 export interface AskCardEnds {

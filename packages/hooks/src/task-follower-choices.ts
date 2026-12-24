@@ -46,7 +46,7 @@ export interface FollowerChoice {
  * manual groups are gone (#6290, #6317). "Classes" is for a caller with no
  * chapter to read its word from.
  */
-export const FOLLOWER_HEADINGS: Readonly<Record<TaskFollowerKind, string>> = {
+const FOLLOWER_HEADINGS: Readonly<Record<TaskFollowerKind, string>> = {
   tier: "Tiers",
   role: "Roles",
   group: "Classes",
@@ -121,7 +121,7 @@ export function followerChoices(
  * group deleted since): picking something else is a change, never a loss on
  * opening. A value that isn't an entry adds nothing.
  */
-export function listedFollowers(
+function listedFollowers(
   choices: readonly FollowerChoice[],
   value: string | null,
   currentName: string | null = null,

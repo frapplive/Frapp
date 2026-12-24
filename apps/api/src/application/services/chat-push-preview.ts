@@ -5,7 +5,7 @@ import {
 } from '@repo/validation';
 
 /** What a reader who may see an event reads where a message mentions it. */
-export interface EventMentionWord {
+interface EventMentionWord {
   /** Its name, inside other words. */
   name: string;
   /** Its whole line (`eventLine`), when the mention is all the text there is. */
