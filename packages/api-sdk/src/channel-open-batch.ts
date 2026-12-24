@@ -299,6 +299,25 @@ function answerFrom(
   }
 }
 
+/**
+ * Writes that change nothing an open says, sent around the tap on a
+ * notification while its chat's open is out (#8982): the receipt that marks
+ * it read, this phone's push token, and what the member pressed.
+ */
+const UNRELATED_WRITES: ReadonlySet<string> = new Set([
+  "/v1/notifications/{id}/read",
+  "/v1/push-tokens",
+  "/v1/analytics/events",
+]);
+
+function isChannelOpen(body: unknown): body is ChannelOpen {
+  return (
+    !!body &&
+    typeof body === "object" &&
+    Array.isArray((body as ChannelOpen).messages)
+  );
+}
+
 /** `request` without {@link CHANNEL_OPEN_HEADER}, and whether it had it. */
 function withoutOpenHeader(request: Request): {
   request: Request;
@@ -336,9 +355,14 @@ function withoutOpenHeader(request: Request): {
  * channel the member can't read, whose own routes then answer the 403 or 404
  * the screen knows how to show), a part it already handed out or had nothing
  * for (`answerFrom`), or anything after a write by the same session other
- * than the read stamp (`isReadStamp`). An open asked for before such a write
+ * than the read stamp (`isReadStamp`) and `UNRELATED_WRITES`. An open asked for before such a write
  * still answers the reads that were waiting on it, as their own routes would
  * have had they raced the write, but is not held.
+ *
+ * An open a client asks for by name (chat-core's `createOpenPageFetcher`, for
+ * the chat a tapped notification opens before its screen is up, #8982) goes
+ * out at once with the caller's own answer or failure, and the screen's other
+ * reads are answered from it the same way.
  *
  * Reads are batched only with reads carrying the same credentials and
  * chapter, so an open never answers one session's or chapter's read with
@@ -351,23 +375,49 @@ export function createChannelOpenMiddleware(options: {
 }): Middleware {
   const windowMs = options.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
 
-  const sendOpen = async (
+  /**
+   * Sends one open and holds its answer for the channel's other reads, which
+   * wait for it while it is out. `entry` is null when it failed or answered
+   * with something else.
+   */
+  const readOpen = async (
     key: string,
-    session: string,
-    channelId: string,
-    batch: Batch,
-  ) => {
-    const anchor = batch.anchor;
-    if (!anchor) {
-      for (const waiter of batch.waiters) waiter.resolve(undefined);
-      return;
-    }
+    request: Request,
+    writesAtStart: number,
+  ): Promise<{ response: Response; entry: Held | null }> => {
     let landed: () => void = () => undefined;
     const arrival = new Promise<void>((resolve) => {
       landed = resolve;
     });
     inFlight.set(key, arrival);
-    let open: ChannelOpen | null = null;
+    try {
+      const response = await options.send(request);
+      const open: unknown = response.ok ? await response.json() : null;
+      if (!isChannelOpen(open)) return { response, entry: null };
+      const entry: Held = {
+        open,
+        taken: new Set(),
+        givenFiles: new Set(),
+        givenImages: new Set(),
+        expires: Date.now() + CHANNEL_OPEN_HOLD_MS,
+      };
+      if ((writes.get(sessionOf(request)) ?? 0) === writesAtStart) {
+        held.set(key, entry);
+      }
+      return { response, entry };
+    } finally {
+      if (inFlight.get(key) === arrival) inFlight.delete(key);
+      landed();
+    }
+  };
+
+  const sendOpen = async (key: string, channelId: string, batch: Batch) => {
+    const anchor = batch.anchor;
+    if (!anchor) {
+      for (const waiter of batch.waiters) waiter.resolve(undefined);
+      return;
+    }
+    let entry: Held | null = null;
     try {
       const url = new URL(anchor.url);
       url.pathname = url.pathname.replace(
@@ -377,36 +427,14 @@ export function createChannelOpenMiddleware(options: {
       url.search = "";
       const headers = new Headers(anchor.headers);
       headers.set(REQUEST_ID_HEADER, mintRequestId());
-      const response = await options.send(
+      ({ entry } = await readOpen(
+        key,
         new Request(url.toString(), { method: "GET", headers }),
-      );
-      if (response.ok) {
-        const parsed: unknown = await response.json();
-        if (
-          parsed &&
-          typeof parsed === "object" &&
-          Array.isArray((parsed as ChannelOpen).messages)
-        ) {
-          open = parsed as ChannelOpen;
-        }
-      }
+        batch.writesAtStart,
+      ));
     } catch {
-      open = null;
+      entry = null;
     }
-    const entry: Held | null = open
-      ? {
-          open,
-          taken: new Set(),
-          givenFiles: new Set(),
-          givenImages: new Set(),
-          expires: Date.now() + CHANNEL_OPEN_HOLD_MS,
-        }
-      : null;
-    if (entry && (writes.get(session) ?? 0) === batch.writesAtStart) {
-      held.set(key, entry);
-    }
-    if (inFlight.get(key) === arrival) inFlight.delete(key);
-    landed();
     for (const waiter of batch.waiters) {
       waiter.resolve(
         entry ? answerFrom(entry, channelId, waiter.part) : undefined,
@@ -422,11 +450,30 @@ export function createChannelOpenMiddleware(options: {
       const session = sessionOf(request);
       sweep(Date.now());
       if (request.method !== "GET" && request.method !== "HEAD") {
-        // The read stamp an open sends itself leaves every held open true. Any
-        // other write may change what an open said (a reaction, a rename, a
-        // member added), so it drops them.
-        if (!isReadStamp(request.method, schemaPath)) forgetSession(session);
+        // The read stamp an open sends itself leaves every held open true, and
+        // so do the writes a launch and a tapped notification send. Any other
+        // may change what an open said (a reaction, a rename, a member added),
+        // so it drops them.
+        if (
+          !isReadStamp(request.method, schemaPath) &&
+          !UNRELATED_WRITES.has(schemaPath)
+        ) {
+          forgetSession(session);
+        }
         return passOn;
+      }
+      const chapter = request.headers.get("x-chapter-id") ?? "";
+      const keyOf = (channel: string) => `${session}|${chapter}|${channel}`;
+      if (schemaPath === "/v1/channels/{id}/open") {
+        const id = String(params?.path?.id ?? "");
+        return readOpen(keyOf(id), request, writes.get(session) ?? 0).then(
+          ({ response, entry }) => {
+            // An answer that isn't an open has been read, so not `response`.
+            if (!entry) return response.ok ? jsonResponse(null) : response;
+            entry.taken.add("messages");
+            return jsonResponse(entry.open);
+          },
+        );
       }
       const read = channelOpenPartFor(
         request.method,
@@ -436,8 +483,7 @@ export function createChannelOpenMiddleware(options: {
       );
       if (!read) return passOn;
       const { channelId, part } = read;
-      const chapter = request.headers.get("x-chapter-id") ?? "";
-      const key = `${session}|${chapter}|${channelId}`;
+      const key = keyOf(channelId);
       // A read no open answers goes on to its route, without the header.
       const own = (answer: Response | undefined) => answer ?? passOn;
 
@@ -488,7 +534,7 @@ export function createChannelOpenMiddleware(options: {
         openBatches.set(key, created);
         setTimeout(() => {
           if (openBatches.get(key) === created) openBatches.delete(key);
-          void sendOpen(key, session, channelId, created);
+          void sendOpen(key, channelId, created);
         }, windowMs);
       });
     },

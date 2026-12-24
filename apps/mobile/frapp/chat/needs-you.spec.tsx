@@ -1,8 +1,17 @@
 import type { ReactElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { NeedsYouList, NeedsYouRow } from "@repo/hooks";
-import { CHANNELS_HOME_WORDS, COUNCIL_INVITE_WORDS } from "@repo/validation";
+import {
+  councilQuestion,
+  type CouncilQuestion,
+  type NeedsYouList,
+  type NeedsYouRow,
+} from "@repo/hooks";
+import {
+  CHANNELS_HOME_WORDS,
+  COUNCIL_INVITE_WORDS,
+  COUNCIL_REQUEST_WORDS,
+} from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
@@ -20,8 +29,8 @@ const data = vi.hoisted(() => ({
   hide: vi.fn(),
   clear: vi.fn(),
   remind: vi.fn(),
-  invite: {
-    asking: null as { title: string; line: string } | null,
+  council: {
+    asking: null as CouncilQuestion | null,
     open: vi.fn(),
     close: vi.fn(),
     answer: vi.fn(),
@@ -52,7 +61,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     remind: data.remind,
   }),
   useChapterAccent: () => null,
-  useCouncilInvite: () => data.invite,
+  useCouncilAnswer: () => data.council,
   useSidebarPreferences: () => ({ collapsed: data.collapsed }),
   useSetSidebarSectionCollapsed: () => ({ mutate: data.fold }),
 }));
@@ -111,10 +120,23 @@ const rows = {
     kind: "council",
     key: "council:link-1",
     linkId: "link-1",
+    askedAt: "2026-12-23T12:00:00",
+    askedBy: null,
     councilName: "Interfraternity Council",
     recruits: true,
     title: "Interfraternity Council",
     detail: "Council invite",
+    day: null,
+  },
+  request: {
+    kind: "council-request",
+    key: "council-request:link-2",
+    linkId: "link-2",
+    askedAt: "2026-12-23T12:00:00",
+    askedBy: null,
+    chapterName: "Phi Gamma Delta",
+    title: "Phi Gamma Delta",
+    detail: "Asks to join",
     day: null,
   },
 } satisfies Record<string, NeedsYouRow>;
@@ -140,9 +162,9 @@ beforeEach(() => {
   data.collapsed = new Set();
   data.servesChapter = true;
   opened.length = 0;
-  data.invite.asking = null;
-  data.invite.open.mockClear();
-  data.invite.answer.mockClear();
+  data.council.asking = null;
+  data.council.open.mockClear();
+  data.council.answer.mockClear();
   for (const spy of [data.asked, data.fold, data.hide, data.clear, data.remind])
     spy.mockClear();
 });
@@ -234,7 +256,7 @@ describe("Needs you (#8301)", () => {
     data.list = { rows: [rows.council], reminders: [] };
     await draw();
     await press(/^Interfraternity Council/);
-    expect(data.invite.open).toHaveBeenCalledWith(rows.council);
+    expect(data.council.open).toHaveBeenCalledWith(rows.council);
     expect(opened).toEqual([]);
   });
 
@@ -243,24 +265,41 @@ describe("Needs you (#8301)", () => {
     [COUNCIL_INVITE_WORDS.decline, "declined"],
   ])("answers the invite with %s", async (word, answer) => {
     data.list = { rows: [rows.council], reminders: [] };
-    data.invite.asking = {
-      title: "Join Interfraternity Council?",
-      line: COUNCIL_INVITE_WORDS.sees(true)!,
-    };
+    data.council.asking = councilQuestion(rows.council);
     await draw();
     expect(said()).toContain("Join Interfraternity Council?");
     expect(said()).toContain(COUNCIL_INVITE_WORDS.sees(true)!);
     await press(word);
-    expect(data.invite.answer).toHaveBeenCalledWith(answer);
+    expect(data.council.answer).toHaveBeenCalledWith(answer);
   });
 
   it("leaves the invite waiting on Not now", async () => {
     data.list = { rows: [rows.council], reminders: [] };
-    data.invite.asking = { title: "Join?", line: "" };
+    data.council.asking = councilQuestion(rows.council);
     await draw();
     await press(COUNCIL_INVITE_WORDS.later);
-    expect(data.invite.close).toHaveBeenCalled();
-    expect(data.invite.answer).not.toHaveBeenCalled();
+    expect(data.council.close).toHaveBeenCalled();
+    expect(data.council.answer).not.toHaveBeenCalled();
+  });
+
+  it("opens a chapter's request with who is asking", async () => {
+    data.list = { rows: [rows.request], reminders: [] };
+    await draw();
+    await press(/^Phi Gamma Delta/);
+    expect(data.council.open).toHaveBeenCalledWith(rows.request);
+    data.council.asking = councilQuestion({
+      ...rows.request,
+      askedBy: {
+        name: "Morgan Ellis",
+        title: "President",
+        school_email: "morgan@northfield.edu",
+      },
+    });
+    await draw();
+    expect(said()).toContain("Let Phi Gamma Delta join?");
+    expect(said()).toContain("President · morgan@northfield.edu");
+    await press(COUNCIL_REQUEST_WORDS.accept);
+    expect(data.council.answer).toHaveBeenCalledWith("accepted");
   });
 
   it("folds with the member's other sections", async () => {

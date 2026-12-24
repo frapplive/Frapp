@@ -5,7 +5,7 @@ import { awayFrom, type AwayLine } from "./away-updates";
 export const AWAY_HEARTBEAT_MS = 5 * 60 * 1000;
 
 /** What the summary of one time away has come to. */
-export type AwaySummaryState =
+type AwaySummaryState =
   /** Whether to ask for one isn't decided yet. */
   | { state: "undecided" }
   | { state: "asking" }

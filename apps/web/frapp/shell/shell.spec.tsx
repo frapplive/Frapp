@@ -280,6 +280,8 @@ describe("the notifications panel's pages, by kind", () => {
     // A vote on bids, and Recruitment's own (#7674).
     "bid-vote": "/rush?vote=vote-1",
     recruitment: "/rush",
+    // An invite; a request opens the council's Chapters (#8916).
+    council: "/settings/chapter/profile?view=type",
     // Went nowhere until the reminders needed it (#8877).
     billing: settingsPagePath(settingsPageById("billing")),
     // A new report opens Settings' report queue since 3F10 (#7452).
@@ -307,6 +309,7 @@ describe("the notifications panel's pages, by kind", () => {
     recap: screen("activity"),
     "bid-vote": { target: { screen: "bid_vote", voteId: "vote-1" } },
     recruitment: screen("rush"),
+    council: screen("council_link"),
     billing: screen("billing"),
     reports: screen("chat_reports"),
     suggestions: screen("suggestions"),
@@ -324,5 +327,16 @@ describe("the notifications panel's pages, by kind", () => {
       const [page] = (entryAddress(row) ?? "").split("?open=");
       expect([kind, page || null]).toEqual([kind, before[kind]]);
     }
+  });
+
+  it("opens a chapter's request on the council's Chapters (#8916)", () => {
+    const row = {
+      id: "n",
+      title: "",
+      created_at: "",
+      data: { target: { screen: "council_chapters" } },
+    };
+    expect(notificationLook(row).kind).toBe("council");
+    expect(entryAddress(row)).toBe(PAGE_PATHS.chapters);
   });
 });

@@ -88,16 +88,16 @@ export function noAnswer(rule: Rule, status: number | null | undefined): boolean
 }
 
 /** A `serving` answer from this status up is Google's control plane failing, not the service: no answer (`noAnswer`). */
-export const GOOGLE_FAILED = 500;
+const GOOGLE_FAILED = 500;
 
 /** A check that has not answered in this long is down. */
-export const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 10_000;
 /** An answer slower than this makes the chip amber. */
-export const SLOW_MS = 1_000;
+const SLOW_MS = 1_000;
 /** Rows are kept this many days. */
-export const KEPT_DAYS = 31;
+const KEPT_DAYS = 31;
 /** The strip's length, in days. */
-export const STRIP_DAYS = 30;
+const STRIP_DAYS = 30;
 
 export interface Check {
   target: string;
@@ -137,7 +137,7 @@ const shortName = (resource: unknown) => (typeof resource === "string" ? (resour
  * The revisions taking traffic, by short name, or none when one can't be named. A typed copy of `servingTargets()` in
  * scripts/ci/deploy-cloud-run.mjs, which the console can't import: a "latest" entry is the latest ready revision.
  */
-export function servingRevisions(service: unknown): string[] {
+function servingRevisions(service: unknown): string[] {
   const read = (service ?? {}) as ServiceRead;
   const names: string[] = [];
   for (const status of read.trafficStatuses ?? []) {
@@ -324,7 +324,7 @@ export function chipState(newest: readonly (Pick<Check, "at" | "up" | "ms"> & { 
 }
 
 /** One day of one target: its checks and how many were up. `day` is the UTC day, 2026-12-05. */
-export interface UptimeDay {
+interface UptimeDay {
   day: string;
   checks: number;
   ups: number;

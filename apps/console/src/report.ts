@@ -16,7 +16,7 @@ import { HUB_ENABLED } from "./hub-switch.js";
 import { channelForEpic, postMessage } from "./hub.js";
 
 export const REPORT_KINDS = ["plan", "question", "pr", "done", "stopped"] as const;
-export type ReportKind = (typeof REPORT_KINDS)[number];
+type ReportKind = (typeof REPORT_KINDS)[number];
 /** The heading word of each kind, as the guide writes it. */
 const KIND_WORD: Record<ReportKind, string> = { plan: "plan", question: "question", pr: "PR", done: "done", stopped: "stopped" };
 
@@ -104,7 +104,7 @@ export function reportComment(issue: number, report: Report): string {
 }
 
 /** The one line the connection that briefed the agent is sent. */
-export const inboxLine = (issue: number, report: Report): string =>
+const inboxLine = (issue: number, report: Report): string =>
   `Report: ${KIND_WORD[report.kind]} on #${issue}. ${report.status}${report.needsAPerson ? ` Needs a person: ${report.needsAPerson}` : ""}`;
 
 /**
@@ -131,7 +131,7 @@ export function hubLine(issue: number, report: Report, url: string): string | nu
  * other sessions of its connection are not) or by a connection with no session named. Null when no connection made the
  * start this session took: a person's press, or a session the console did not start.
  */
-export async function briefedBy(db: Db, session: string | null): Promise<{ id: number; label: string; session: string | null } | null> {
+async function briefedBy(db: Db, session: string | null): Promise<{ id: number; label: string; session: string | null } | null> {
   if (!session) return null;
   const { rows } = await db.query<{ id: string | number; label: string; by_session: string | null }>(
     "select c.id, c.label, s.by_session from console.agent_starts s join console.agent_connections c on c.id = s.by_connection_id " +
@@ -143,7 +143,7 @@ export async function briefedBy(db: Db, session: string | null): Promise<{ id: n
 }
 
 /** What the answer says when nobody can be told through the console: the agent tells whoever briefed it itself. */
-export const NOBODY_TOLD =
+const NOBODY_TOLD =
   "No connection made the start this session took (a person started it, or the console did not), so nobody was told. If an agent or person briefed you, send_message them one line pointing to the issue.";
 
 /** What became of the parts past the comment, as the tool answers them. */

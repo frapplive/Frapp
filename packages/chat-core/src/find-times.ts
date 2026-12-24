@@ -6,8 +6,6 @@ import {
 } from "@repo/formatting";
 import {
   FIND_TIME_ANSWERS,
-  FIND_TIME_DURATION_MAX_MINUTES,
-  FIND_TIME_DURATION_MIN_MINUTES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
@@ -50,8 +48,6 @@ export const FIND_TIME_ACTION_TYPE = "availability";
 
 export {
   FIND_TIME_ANSWERS,
-  FIND_TIME_DURATION_MAX_MINUTES,
-  FIND_TIME_DURATION_MIN_MINUTES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
@@ -217,18 +213,6 @@ export function findTimeClosesAt(
   return closesAtFor(choice, new Date(now))?.toISOString() ?? null;
 }
 
-/** A close choice folded into a line: "Answers close in 3 days". */
-export function findTimeCloseSummary(choice: FindTimeCloseChoice): string {
-  const found =
-    FIND_TIME_CLOSE_CHOICES.find((each) => each.id === choice) ??
-    FIND_TIME_CLOSE_CHOICES.find(
-      (each) => each.id === DEFAULT_FIND_TIME_CLOSE,
-    )!;
-  return found.minutes === null
-    ? "Answers don't close"
-    : `Answers close in ${found.label}`;
-}
-
 /**
  * Where a new time starts in a form: the evening after the last time the
  * draft holds, so adding a few walks through the week; or tomorrow at 7 PM
@@ -308,7 +292,7 @@ export function findTimeDraftErrors(
 // ── Reading one ─────────────────────────────────────────────────────────
 
 /** When an option ends, from its start and the card's length. */
-export function findTimeOptionEnd(
+function findTimeOptionEnd(
   option: FindTimeOption,
   payload: Pick<FindTimePayload, "duration_minutes">,
 ): string {
@@ -339,7 +323,7 @@ export function findTimeOptionLabel(
  * An option in a few words, for the leading line, in full words as every
  * date is: "Thursday, December 4 · 7 PM".
  */
-export function findTimeOptionShort(
+function findTimeOptionShort(
   option: FindTimeOption,
   now: number = Date.now(),
 ): string {

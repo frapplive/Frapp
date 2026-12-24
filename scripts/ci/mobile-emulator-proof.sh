@@ -96,14 +96,8 @@ for i in $(seq 1 "$REPEATS"); do
     # What the screen said when it failed, as text, so the job log alone
     # shows where the flow was (the screenshots need the artifact).
     timeout 120 "${maestro[@]}" hierarchy --compact >"$run/hierarchy.csv" 2>/dev/null || true
-    echo "::group::${run##*/}: text on screen at the failure"
-    grep -oE '(text|accessibilityText|resource-id)=[^;,]+' "$run/hierarchy.csv" | grep -vE '=$' | head -n 80 || true
-    echo "::endgroup::"
-    # A long timeline pushes the header past those 80 lines; its controls
-    # (the back, its label naming where it goes) are what say which screen
-    # is under this one.
-    echo "::group::${run##*/}: controls on screen at the failure"
-    grep -oE 'accessibilityText=[^;,]+' "$run/hierarchy.csv" | grep -E '=(Back|Close|Filter|More|Open|Search)' | sort -u || true
+    echo "::group::${run##*/}: on screen at the failure"
+    node scripts/ci/emulator-screen-text.mjs "$run/hierarchy.csv" || true
     echo "::endgroup::"
   fi
   # The hang of 2026-12-15 was Chat home and its channel list drawing each
@@ -146,10 +140,10 @@ for i in $(seq 1 "$REPEATS"); do
   fi
   echo "FRAPP_IDLE_ON $on" | tee "$run/idle-on.log"
   # What the app asked the API during this run, by method, path and status
-  # (the API's request log, http-request-log.ts), so the job log shows
-  # whether the list's reads (unread counts, notification preferences) ran.
+  # (its LOG_REQUEST_TRIPS lines, request-trips.middleware.ts), so the job
+  # log shows whether the list's reads (unread counts, notification preferences) ran.
   tail -n "+$(( api_from + 1 ))" /tmp/web-walk-api.log 2>/dev/null \
-    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"statusCode":([0-9]+).*/\1 \2 \3/p' \
+    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"status":([0-9]+).*/\1 \2 \3/p' \
     | sort | uniq -c | sort -rn >"$run/api.txt" || true
   echo "::group::${run##*/}: API requests (count, method, path, status)"
   cat "$run/api.txt"

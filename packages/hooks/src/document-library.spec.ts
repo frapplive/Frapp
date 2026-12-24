@@ -1,17 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_COLOR_HEXES, roleColor } from "@repo/validation";
 import {
-  documentFolderHues,
   NO_DOCUMENT_FILTERS,
   isActiveDateFilter,
   semesterSince,
-  dateFilterLabel,
   inDateFilter,
   queryDocuments,
   toLibraryDocuments,
   classifyFile,
   fileKind,
-  isFiltering,
   isMarkFiltering,
   isDriveFolderCopy,
   mayMoveDocument,
@@ -264,7 +260,6 @@ describe("date filters", () => {
         DATES,
       ),
     ).toBe(true);
-    expect(dateFilterLabel(sept)).toBe("Sep 1, 2026 to Sep 25, 2026");
   });
 
   it("applies no semester filter while the archives are unknown", () => {
@@ -460,12 +455,6 @@ describe("file type (#3938)", () => {
     expect(ids("work")).toEqual(["d"]); // "Workshop", by its title
     expect(ids("sheep")).toEqual([]);
   });
-
-  it("counts a group as a filter", () => {
-    expect(isFiltering("", { ...NO_DOCUMENT_FILTERS, kind: "pdf" }, true)).toBe(
-      true,
-    );
-  });
 });
 
 describe("the Pinned and Starred filters (#4290)", () => {
@@ -562,57 +551,6 @@ describe("the Pinned and Starred filters (#4290)", () => {
 
   it("counts as a filter only when one is on", () => {
     expect(isMarkFiltering({ pinned: false, starred: false })).toBe(false);
-    expect(isFiltering("", NO_DOCUMENT_FILTERS, true)).toBe(false);
-    expect(
-      isFiltering(
-        "",
-        { ...NO_DOCUMENT_FILTERS, marks: { pinned: true, starred: false } },
-        true,
-      ),
-    ).toBe(true);
-  });
-});
-
-describe("documentFolderHues (#5576)", () => {
-  const folders = [
-    "Meeting Minutes",
-    "Bylaws & Governance",
-    "Finance",
-    "Rush",
-    "Rush / 2024",
-  ];
-  const hue = documentFolderHues(folders);
-
-  it("gives a file in no folder Slate, and a folder a palette hue other than Slate", () => {
-    const slate = roleColor("slate");
-    expect(hue(null)).toBe(slate);
-    expect(hue("")).toBe(slate);
-    expect(hue("Finance")).not.toBe(slate);
-    expect(ROLE_COLOR_HEXES).toContain(hue("Finance"));
-  });
-
-  it("gives the top folders the palette in turn, so none share a hue", () => {
-    const hues = [
-      "Meeting Minutes",
-      "Bylaws & Governance",
-      "Finance",
-      "Rush",
-    ].map(hue);
-    expect(new Set(hues).size).toBe(4);
-  });
-
-  it("colours a subfolder as the folder the rail draws it under", () => {
-    expect(hue("Rush / 2024")).toBe(hue("Rush"));
-  });
-
-  it("keeps two path-named folders with no parent folder apart, as the rail does", () => {
-    const paths = documentFolderHues(["Rush / Socials", "Rush / Budget"]);
-    expect(paths("Rush / Socials")).not.toBe(paths("Rush / Budget"));
-  });
-
-  it("still colours a folder the list doesn't hold", () => {
-    expect(ROLE_COLOR_HEXES).toContain(hue("Archive"));
-    expect(hue("Archive")).not.toBe(roleColor("slate"));
   });
 });
 

@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { CHANNEL_VIEW_WORDS, CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
 import { FormScreen } from "@/frapp/chat/form-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { FORM_MESSAGE_PARAM, FORM_VIEW_PARAM } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -19,7 +19,7 @@ export default function NewFrappForm() {
   const channelId = firstParam(params[CHAT_LINK_CHANNEL_PARAM]);
   const messageId = firstParam(params[FORM_MESSAGE_PARAM]);
   if (!channelId || !messageId) {
-    return <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />;
+    return <GoneScreen line={CHANNEL_VIEW_WORDS.gone} />;
   }
   return (
     <FormScreen

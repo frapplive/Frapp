@@ -26,7 +26,7 @@ export type StallSettings = FlagTimes;
  */
 export const STARTS_AN_HOUR = 25;
 
-export const DEFAULT_RELEASE_HOURS = 12;
+const DEFAULT_RELEASE_HOURS = 12;
 /** The shortest and longest a person may set either time to. */
 export const HOURS_LEAST = 1;
 export const HOURS_MOST = 24 * 14;

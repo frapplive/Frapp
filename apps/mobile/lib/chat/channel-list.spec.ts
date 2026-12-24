@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   isDirectChannel,
-  listedChannels,
   selectCategories,
   selectChannels,
   postRefusalHint,
@@ -424,21 +423,6 @@ describe("postRefusalHint", () => {
     expect(postRefusalHint(capability({}))).toBe(
       "This channel is read-only for your role.",
     );
-  });
-});
-
-describe("listedChannels", () => {
-  it("leaves out only the DMs the member hid, keeping order", () => {
-    const rows = selectChannels([
-      { id: "general", name: "general", type: "PUBLIC" },
-      { id: "dm-hidden", name: DM_NAME, type: "DM", hidden: true },
-      { id: "dm-shown", name: DM_NAME, type: "DM", hidden: false },
-    ]);
-
-    expect(listedChannels(rows).map((channel) => channel.id)).toEqual([
-      "general",
-      "dm-shown",
-    ]);
   });
 });
 

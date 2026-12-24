@@ -28,9 +28,10 @@ import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { WhoFinder } from "../calendar/who-finder";
 import { Beside, type Box, openBeside } from "../ui/beside";
+import { EdgeTaken } from "../ui/edge";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast, toast } from "../ui/toast";
 import { StatusRow } from "../minutes/recorder-parts";
 import { pickTranscriptText } from "../minutes/pick-transcript";
@@ -319,16 +320,27 @@ function StartCard({
           ? MINUTES_NOT_YET_COPY.heading
           : MINUTES_NOT_YET_COPY.takingNotesFor(authorName)}
       </Text>
-      <TextArea
-        value={card.notes}
-        onChangeText={(typed) => {
-          card.clearProblem();
-          card.change(typed);
-        }}
-        placeholder={MINUTES_NOT_YET_COPY.notesPlaceholder}
-        accessibilityLabel={MINUTES_NOT_YET_COPY.notesLabel}
-        disabled={card.loadingNotes}
-      />
+      {card.notesError ? (
+        // The start card has its own inset.
+        <EdgeTaken.Provider value>
+          <ErrorCard
+            title={MINUTES_NOT_YET_COPY.notesLoadFailed}
+            error={card.notesError}
+            onRetry={card.retryNotes}
+          />
+        </EdgeTaken.Provider>
+      ) : (
+        <TextArea
+          value={card.notes}
+          onChangeText={(typed) => {
+            card.clearProblem();
+            card.change(typed);
+          }}
+          placeholder={MINUTES_NOT_YET_COPY.notesPlaceholder}
+          accessibilityLabel={MINUTES_NOT_YET_COPY.notesLabel}
+          disabled={card.loadingNotes}
+        />
+      )}
       {saveLine ? <Text style={styles.meta}>{saveLine}</Text> : null}
       {card.problem ? (
         <Text accessibilityRole="alert" style={styles.problem}>
@@ -358,14 +370,7 @@ function StartCard({
             pending={
               card.addingTranscript || card.drafting || card.loadingNotes
             }
-            unmet={
-              card.canAddTranscript ||
-              card.addingTranscript ||
-              card.drafting ||
-              card.loadingNotes
-                ? null
-                : MEETING_DRAFT_OFF_WORD
-            }
+            unmet={card.transcriptUnmet}
             onPress={() => void uploadTranscript()}
           />
           <View style={styles.fill} />
@@ -376,7 +381,7 @@ function StartCard({
           />
         </View>
       ) : null}
-      {author ? (
+      {author && card.noteTakersLine !== null ? (
         <View style={styles.takers}>
           <Text style={styles.meta} numberOfLines={1}>
             {`${MINUTES_NOT_YET_COPY.noteTakers} · ${card.noteTakersLine}`}

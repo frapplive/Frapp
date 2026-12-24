@@ -155,9 +155,3 @@ function useFocusedOrAlone(): boolean {
     () => true,
   );
 }
-
-/** `useHoldContent` for a loading shape that is not the shared `Skeleton`. */
-export function HoldContent(): null {
-  useHoldContent();
-  return null;
-}

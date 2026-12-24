@@ -74,7 +74,7 @@ export function AudienceMark({
  * window the name needs that room, so it leads a file's meta line instead
  * (`ResourceRow`, #9000).
  */
-export function RowWhen({ children }: { children: ReactNode }) {
+function RowWhen({ children }: { children: ReactNode }) {
   return (
     <span className="fr:text-meta fr:text-text-muted fr:tabular-nums fr:whitespace-nowrap fr:max-rail:hidden">
       {children}
@@ -83,7 +83,7 @@ export function RowWhen({ children }: { children: ReactNode }) {
 }
 
 /** A folder's way in: the arrow at its row's edge. */
-export function RowArrow() {
+function RowArrow() {
   return (
     <S.open
       aria-hidden="true"

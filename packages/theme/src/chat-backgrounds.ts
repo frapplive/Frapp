@@ -18,13 +18,8 @@ import {
 } from "@repo/chat-core/chat-backgrounds";
 import { signetDarkTokens } from "./signet";
 
-export {
-  CHAT_BACKGROUND_PHOTO_BLUR_PX,
-  CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
-} from "@repo/chat-core/chat-backgrounds";
 export type {
   ChatBackgroundBuiltInKey,
-  ChatBackgroundLayer,
   ChatBackgroundPaint,
 } from "@repo/chat-core/chat-backgrounds";
 

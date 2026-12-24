@@ -58,7 +58,7 @@ import {
  */
 
 /** A role as the list offers it: a subset of `MentionRoleDto`. */
-export interface MentionRoleRow {
+interface MentionRoleRow {
   role_id: string;
   name: string;
   mentionable: boolean;
@@ -75,7 +75,7 @@ export interface MentionRoleRow {
 }
 
 /** A person as the list offers them: a subset of the roster's row. */
-export interface MentionMember extends MentionCandidate {
+interface MentionMember extends MentionCandidate {
   avatar_url?: string | null;
 }
 
@@ -99,7 +99,7 @@ export const isRecordRow = (row: MentionRow): row is RecordMentionOption =>
   row.kind === "task" || row.kind === "event" || row.kind === "document";
 
 /** What a `+` row picks: the record, and the name its label is written from. */
-export function recordOf(row: RecordMentionOption): {
+function recordOf(row: RecordMentionOption): {
   id: string;
   name: string;
 } {

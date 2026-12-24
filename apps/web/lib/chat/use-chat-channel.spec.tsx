@@ -528,6 +528,25 @@ describe("useChatChannel — a channel kept from an earlier visit (#7607)", () =
     expect(mocks.GET).toHaveBeenCalledTimes(1);
   });
 
+  // What a jump forward waits for (`useMessageJump`), but not through retries.
+  it("says its newest page is being read until that read answers or fails once", async () => {
+    await leaveFor(60 * 60_000);
+    let fail!: (error: unknown) => void;
+    mocks.GET.mockReturnValue(
+      new Promise((_resolve, reject) => (fail = reject)),
+    );
+    const { result } = comeBack();
+    await waitFor(() => expect(result.current.isReadingNewest).toBe(true));
+    fail(new TypeError("Failed to fetch"));
+    await waitFor(() => expect(result.current.isReadingNewest).toBe(false));
+    // Its retry is still to come.
+    expect(client!.isFetching()).toBe(1);
+
+    mocks.GET.mockResolvedValue(historyPage(1, 4));
+    await waitFor(() => expect(result.current.messages).toHaveLength(4));
+    expect(result.current.isReadingNewest).toBe(false);
+  });
+
   it("reads nothing again when it was left a moment ago", async () => {
     await leaveFor(60_000);
     const { result } = comeBack();

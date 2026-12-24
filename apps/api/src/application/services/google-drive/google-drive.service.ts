@@ -337,7 +337,7 @@ export class GoogleDriveService {
           error.kind === 'not_found' ||
           error.status === 400)
       ) {
-        // A 403 never reaches Sentry or the request log with its cause, and
+        // A 403 never reaches Sentry or the request's row with its cause, and
         // this one is Google's setting, not ours: record Google's reason so
         // the next refusal names it (2026-11-24, a staging connect refused
         // with no record of why).

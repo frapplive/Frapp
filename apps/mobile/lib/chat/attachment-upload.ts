@@ -487,7 +487,7 @@ export interface UploadedImage {
   previewStoragePath?: string;
 }
 
-export type ImageUploadResult =
+type ImageUploadResult =
   | { status: "cancelled" }
   | { status: "uploaded"; image: UploadedImage }
   /** `retryable` when another try may go through (`canRetryUpload`). */
@@ -576,7 +576,7 @@ export const CAMERA_COPY = {
 } as const;
 
 /** Why a shot didn't come back, beyond a cancel. */
-export type CameraRefusal =
+type CameraRefusal =
   | { status: "refused"; reason: string }
   /** The camera is off for Frapp in Settings; the OS won't ask again. */
   | { status: "blocked"; reason: string };
@@ -786,7 +786,7 @@ export async function pickImages(
 }
 
 /** What a link for `image` is asked with, and its preview copy's. */
-export function signedUploadBody(
+function signedUploadBody(
   image: PickedImage,
   previewUri: string | null = null,
 ): Parameters<RequestSignedUpload>[0] {
@@ -1174,7 +1174,7 @@ export async function recoverChatPhotos(
 }
 
 /** A chat photo ready to go up: the bytes, and what readers draw first. */
-export type PreparedChatPhoto = {
+type PreparedChatPhoto = {
   status: "ready";
   image: PickedImage;
   described: Awaited<ReturnType<typeof describeChatPhoto>>;
@@ -1184,7 +1184,7 @@ export type PreparedChatPhoto = {
  * Prepare one picked photo (transcode or shrink, then gate) and describe the
  * bytes it will send. Never throws: a failure is a sentence for its tile.
  */
-export async function prepareChatPhoto(
+async function prepareChatPhoto(
   photo: PickedChatPhoto,
 ): Promise<
   PreparedChatPhoto | { status: "refused"; reason: string; retryable: boolean }
@@ -1209,7 +1209,7 @@ export async function prepareChatPhoto(
 }
 
 /** What a prepared photo's link is asked with. */
-export function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
+function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
   return signedUploadBody(prepared.image, prepared.described.previewUri);
 }
 
@@ -1217,7 +1217,7 @@ export function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
  * PUT a prepared photo with the link `ticket` brings, returning the claim a
  * send carries. Never throws: every failure is a sentence for its tile.
  */
-export async function sendChatPhoto(
+async function sendChatPhoto(
   prepared: PreparedChatPhoto,
   ticket: () => Promise<unknown>,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */

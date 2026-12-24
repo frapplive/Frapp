@@ -148,28 +148,8 @@ export interface PlusMenuForm {
 }
 
 /**
- * The forms a surface offers, each with its role check from
- * `PLUS_MENU_PERMISSIONS`. `granted` is the member's permission list, or
- * `undefined` while it hasn't been read; `failed` says that read failed.
- */
-export function plusMenuForms(
-  commands: readonly PlusMenuCommand[],
-  granted: readonly string[] | undefined,
-  failed: boolean,
-): PlusMenuForm[] {
-  return commands.map((command) => ({
-    command,
-    roleAllows: granted
-      ? canAll(PLUS_MENU_PERMISSIONS[command], granted)
-      : failed
-        ? "unknown"
-        : "loading",
-  }));
-}
-
-/**
  * The forms the new look's plus offers ({@link PLUS_MENU_CREATE_ROWS}), each
- * with its role check: Poll and Event as {@link plusMenuForms} checks them,
+ * with its role check: Poll and Event by {@link PLUS_MENU_PERMISSIONS},
  * and Task by {@link TASK_CREATE_PERMISSIONS}, since its row makes a task
  * rather than linking one. A chat only chapter keeps Poll, which is chat's
  * own; an event and a task aren't (#8877).
@@ -241,7 +221,7 @@ export interface PlusMenuModel {
 }
 
 /** What a form's held commit says when its kind is switched off. */
-export const PLUS_SWITCHED_OFF_WORD = "Off in Settings";
+const PLUS_SWITCHED_OFF_WORD = "Off in Settings";
 
 function listLabels(labels: string[]): string {
   if (labels.length <= 1) return labels.join("");

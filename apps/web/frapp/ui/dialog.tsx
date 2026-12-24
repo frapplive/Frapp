@@ -142,6 +142,7 @@ type DialogFrameProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
+  lead?: ReactNode;
   mark?: ReactNode;
   line?: ReactNode;
   size?: keyof typeof DIALOG_SIZE_CLASSES;
@@ -159,6 +160,7 @@ function DialogFrame({
   open,
   onOpenChange,
   title,
+  lead,
   mark,
   line,
   size = "base",
@@ -207,6 +209,7 @@ function DialogFrame({
         >
           <SheetRecord name={track ?? title} closeHowRef={closeHowRef} />
           <FloatsOverDialog>
+            {lead ? <div className="fr:mb-3 fr:flex">{lead}</div> : null}
             <div className="fr:flex fr:items-center fr:gap-1">
               <RadixDialog.Title className="fr:m-0 fr:text-heading">
                 {title}
@@ -277,6 +280,7 @@ export function Dialog({
   open,
   onOpenChange,
   title,
+  lead,
   mark,
   line,
   size = "base",
@@ -293,6 +297,8 @@ export function Dialog({
   onOpenChange: (open: boolean) => void;
   /** The question, or the thing being done: "Discard your changes?". */
   title: string;
+  /** The picture of who it is about, over the title: a council's invite. */
+  lead?: ReactNode;
   /** A fact about it as a small symbol after the title (`AboutMark`). */
   mark?: ReactNode;
   /** One muted line under it that says something new. */
@@ -375,6 +381,7 @@ export function Dialog({
         open={open}
         onOpenChange={onOpenChange}
         title={title}
+        lead={lead}
         mark={mark}
         line={line}
         size={size}

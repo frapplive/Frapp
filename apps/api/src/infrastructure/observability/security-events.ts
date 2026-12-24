@@ -3,9 +3,8 @@
  *
  * Three HTTP outcomes are security-relevant on their own, independent of any
  * exception: a rejected credential, a denied authorization, and a tripped rate
- * limit. `LoggingInterceptor` already logs *every* request at `log` level, which
- * is exactly why it cannot serve here — a denial is invisible in that stream.
- * These records are emitted at `warn` so a level filter alone isolates them.
+ * limit. These records are emitted at `warn` so a level filter alone isolates
+ * them.
  */
 
 const SECURITY_EVENT = 'security_event' as const;
@@ -78,8 +77,8 @@ export interface AuthFailureContext {
 
 /**
  * That context as record fields, camelCase, each omitted when unknown. The one
- * builder every sink starts from: the JSON log records use it as is, and
- * {@link authFailureAttributes} renames it for PostHog and Sentry, so a new
+ * builder both sinks start from: the JSON log records use it as is, and
+ * {@link authFailureAttributes} renames it for Sentry's spike report, so a new
  * field or a redaction lands once.
  */
 export function authFailureFields(context: AuthFailureContext): {
@@ -111,7 +110,7 @@ const ATTRIBUTE_NAMES = {
   clientVersion: 'client_version',
 } as const;
 
-/** {@link authFailureFields} with the snake_case keys PostHog and Sentry use. */
+/** {@link authFailureFields} with the snake_case keys of the spike's Sentry tags. */
 export function authFailureAttributes(
   context: AuthFailureContext,
 ): Record<string, string | boolean> {
@@ -134,14 +133,16 @@ export interface SecurityEventInput extends AuthFailureContext {
   method?: string;
   path?: string;
   requestId?: string;
-  /** Raw user id, if the request got far enough to resolve one. */
-  userId?: string;
-  /** Raw chapter id, if one was in context. */
-  chapterId?: string;
+  /** The member's code, if the request got far enough to resolve one. */
+  person?: string;
+  /** The chapter's code, if one was in context. */
+  chapter?: string;
   /**
    * **Pseudonymized** origin — never a raw address. See `originHash` below.
    */
   originHash?: string;
+  /** How many addresses `X-Forwarded-For` held, never which. */
+  xffCount?: number;
   timestamp?: string;
 }
 
@@ -152,9 +153,10 @@ export interface SecurityEventRecord {
   method: string;
   path: string;
   requestId: string;
-  userId?: string;
-  chapterId?: string;
+  person?: string;
+  chapter?: string;
   originHash?: string;
+  xffCount?: number;
   reason?: AuthFailureReason;
   authErrorCode?: string;
   tokenExpired?: boolean;
@@ -164,8 +166,8 @@ export interface SecurityEventRecord {
 }
 
 /**
- * Build the flat JSON record. One object per line, same convention as
- * `LoggingInterceptor` and the `push_delivery` record.
+ * Build the flat JSON record. One object per line, same convention as the
+ * `push_delivery` record.
  *
  * **Why `originHash` and not `ip`.** The work plan asked for the IP.
  * `spec/behavior/observability.md` § Structured Logging says IPs are never
@@ -175,10 +177,10 @@ export interface SecurityEventRecord {
  * address itself is nowhere on disk. The field is named for what it holds so
  * nobody later "fixes" it by substituting the raw value.
  *
- * `userId`/`chapterId` **are** raw here, and that is not an inconsistency: the
- * same spec section explicitly retains them in internal logs and pseudonymizes
- * them only at external boundaries. Sentry is such a boundary, and
- * `sentry-scrubbing.ts` hashes them on the way out.
+ * `person` and `chapter` are the codes PostHog and Sentry get, never a raw id.
+ *
+ * `xffCount` is what the `trust proxy` hop count is measured against
+ * (`TRUST_PROXY_HOPS`): any refused request says how long the real chain is.
  */
 export function buildSecurityEvent(
   input: SecurityEventInput,
@@ -190,9 +192,10 @@ export function buildSecurityEvent(
     method: input.method ?? 'UNKNOWN',
     path: input.path ?? 'unknown',
     requestId: input.requestId ?? 'unknown',
-    ...(input.userId ? { userId: input.userId } : {}),
-    ...(input.chapterId ? { chapterId: input.chapterId } : {}),
+    ...(input.person ? { person: input.person } : {}),
+    ...(input.chapter ? { chapter: input.chapter } : {}),
     ...(input.originHash ? { originHash: input.originHash } : {}),
+    ...(input.xffCount !== undefined ? { xffCount: input.xffCount } : {}),
     ...authFailureFields(input),
     timestamp: input.timestamp ?? new Date().toISOString(),
   };

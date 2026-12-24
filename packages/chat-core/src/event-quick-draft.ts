@@ -71,7 +71,7 @@ function normalizeTime(time: string | undefined): string | undefined {
 const FIRST_LENGTH_MINUTES = 60;
 
 /** Minutes from `HH:MM` to midnight: the quick event ends the day it starts. */
-export function minutesLeftInDay(time: string): number {
+function minutesLeftInDay(time: string): number {
   return 24 * 60 - timeSpanMinutes("00:00", time);
 }
 

@@ -1,3 +1,4 @@
+import { RecordingRulesService } from '../workers/recording-rules.service';
 import { isBirthdayPostChannel } from '../workers/birthday-post-sweep.service';
 import {
   CHAT_CHANNEL_REPOSITORY,
@@ -292,6 +293,7 @@ export class ChapterConfigService {
     private readonly activation: ActivationService,
     private readonly pointsConfig: ChapterPointsConfigService,
     private readonly auditLog: ChapterAuditLogService,
+    private readonly recordingRules: RecordingRulesService,
   ) {}
 
   async getConfig(chapterId: string) {
@@ -823,6 +825,9 @@ export class ChapterConfigService {
       await this.callOrThrow('Failed to update chapter config', () =>
         this.chapterRepo.update(chapterId, update),
       );
+      if (update.analytics_opt_out !== undefined) {
+        await this.recordingRules.reload();
+      }
     }
 
     if (workflowUpserts.length > 0) {

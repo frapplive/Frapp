@@ -85,7 +85,7 @@ import { holdBlockFloor } from "./kept-block-floor";
  */
 
 /** Every key this cache and the shell rows write starts with this. */
-export const FIRST_PAINT_PREFIX = "frapp.firstpaint.";
+const FIRST_PAINT_PREFIX = "frapp.firstpaint.";
 const PREFIX = FIRST_PAINT_PREFIX;
 
 /** The keychain key for the profile: one per phone, tagged with its auth uid. */
@@ -110,7 +110,7 @@ type ScopedPart =
   | KeptShellPartName
   | KeptOwnPart;
 
-export interface KeptAnswer<T> {
+interface KeptAnswer<T> {
   cachedAt: number;
   data: T;
 }

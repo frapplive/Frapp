@@ -79,7 +79,7 @@ type Asked = {
   params?: { path?: Record<string, string>; query?: Record<string, unknown> };
   body?: Record<string, unknown>;
 };
-export type SuggestionCall = { method: Method; path: string } & Asked;
+type SuggestionCall = { method: Method; path: string } & Asked;
 
 /** A refusal in the API's own shape, for `refuse`. */
 export function suggestionRefusal(

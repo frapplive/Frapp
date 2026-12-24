@@ -47,6 +47,7 @@ const NOTICE_SYMBOLS: Record<
   announcement: "announcement",
   notifications: "notifications",
   recruitment: "recruitment",
+  council: "council",
   vote: "vote",
 };
 
@@ -149,6 +150,7 @@ export function NotificationsScreen() {
                     )}
                   </View>
                 }
+                wrap
                 title={item.title}
                 meta={item.body ?? undefined}
                 trailing={

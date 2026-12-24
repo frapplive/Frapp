@@ -110,7 +110,7 @@ const FILTER_ICON: Record<ChannelListFilterKind, ReactNode> = {
 };
 
 /** A channel, as far as the list reads it. */
-export type ListedChannel = {
+type ListedChannel = {
   id: string;
   name: string;
   type: string;

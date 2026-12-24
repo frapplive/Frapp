@@ -8,7 +8,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
  * Read through `readSession`, which bounds a session read stuck behind a
  * sign-in refresh the network never answers.
  */
-export async function liveUserId(): Promise<string | null> {
+async function liveUserId(): Promise<string | null> {
   const { data } = await readSession(createSupabaseBrowserClient());
   return data.session?.user?.id ?? null;
 }

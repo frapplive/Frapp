@@ -30,7 +30,7 @@ export function holdReason(text: string | null | undefined): string | null {
 const stamp = (at: Date) => `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 /** "held by Paul at 2026-12-06 05:07 UTC, "spacing only"", or "held on GitHub". */
-export function heldWords(hold: Hold | null | undefined): string {
+function heldWords(hold: Hold | null | undefined): string {
   if (!hold?.by) return `held ${ON_GITHUB}`;
   return `held by ${hold.by}${hold.at ? ` at ${stamp(hold.at)}` : ""}${hold.reason && hold.reason !== NO_REASON ? `, "${hold.reason}"` : ""}`;
 }

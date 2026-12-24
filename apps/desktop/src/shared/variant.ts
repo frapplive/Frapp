@@ -43,7 +43,7 @@ export const VARIANTS: Readonly<Record<VariantName, Variant>> = {
   },
 };
 
-export const VARIANT_ENV = "FRAPP_DESKTOP_VARIANT";
+const VARIANT_ENV = "FRAPP_DESKTOP_VARIANT";
 
 /**
  * The variant a build-time value names. Unset is production, so a plain

@@ -14,7 +14,7 @@ import { NotValid } from "./github-act.js";
 import type { Tool, ToolMaker } from "./tool-kit.js";
 
 /** Where one call is shown in the console. */
-export const callHref = (id: number) => `/settings/gateway/calls/${id}`;
+const callHref = (id: number) => `/settings/gateway/calls/${id}`;
 
 const LIST_MOST = 100;
 const LIST_USUAL = 30;

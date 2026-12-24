@@ -94,9 +94,15 @@ vi.mock("@/frapp/ui/toast", async () => ({
   errorToast: (message: { line: string }) => state.toasts.push(message.line),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
-vi.mock("@/frapp/ui/copy", () => ({
-  copyText: (words: string) => state.copied.push(words),
-}));
+vi.mock("@/frapp/ui/copy", async () => {
+  const { useCopyState } = await import("@repo/hooks/use-copy-state");
+  return {
+    useCopying: () =>
+      useCopyState(async (value) => {
+        state.copied.push(await value());
+      }, 2000),
+  };
+});
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: state.access }),
 }));

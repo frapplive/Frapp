@@ -751,6 +751,7 @@ function People({
                 {person.extensionId ? (
                   <Button
                     size="small"
+                    unmet={hold.hold}
                     pending={acting === `approve:${person.taskId}`}
                     disabled={acting !== null}
                     onClick={() => answers.approve(person)}

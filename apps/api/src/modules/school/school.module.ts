@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { SchoolService } from '../../application/services/school.service';
+import { SchoolService } from '../../application/services/affiliation/school.service';
 import {
   SchoolController,
   SchoolPageController,

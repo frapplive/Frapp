@@ -5,6 +5,7 @@
  * no reordering, down to the channel's first row.
  */
 
+import { RequestTimeoutError } from "@repo/api-sdk";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -15,10 +16,12 @@ import {
   selectMessages,
   upsertOptimistic,
 } from "./cache";
+import type { FrappApiClient } from "./chat-client";
 import {
   ACTION_READ_LIMIT,
   createHistoryPageFetcher,
   createHistoryPager,
+  createOpenPageFetcher,
   FIRST_PAGE_LIMIT,
   IncompleteActionsError,
   hasOlderHistory,
@@ -521,6 +524,57 @@ describe("createHistoryPageFetcher", () => {
   });
 });
 
+describe("createOpenPageFetcher (#8982)", () => {
+  const query = { limit: FIRST_PAGE_LIMIT };
+  const PAGE = "/v1/channels/{id}/messages";
+  /** Answers the open with `open`, and the page's own route with two rows. */
+  const reading = (open: () => Promise<unknown>) => {
+    const GET = vi.fn((route: string) =>
+      route === PAGE ? Promise.resolve({ data: rows(1, 2) }) : open(),
+    );
+    const fetchPage = createOpenPageFetcher(
+      { GET } as unknown as FrappApiClient,
+      null,
+    );
+    return { read: fetchPage(CHANNEL, query), GET };
+  };
+  const routes = (GET: { mock: { calls: [string][] } }) =>
+    GET.mock.calls.map(([route]) => route);
+
+  test("brings the page and its reactions in one request", async () => {
+    const actions = [reaction("a1", "m2")];
+    const { read, GET } = reading(async () => ({
+      data: { messages: rows(1, 2), actions },
+    }));
+    await expect(read).resolves.toEqual({ rows: rows(1, 2), actions });
+    expect(GET.mock.calls).toEqual([
+      ["/v1/channels/{id}/open", { params: { path: { id: CHANNEL } } }],
+    ]);
+  });
+
+  test.each([
+    ["is refused", async () => ({ error: { statusCode: 500 } })],
+    ["never answers", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ])("reads the page's own route when the open %s", async (_how, open) => {
+    const { read, GET } = reading(open);
+    await expect(read).resolves.toEqual({ rows: rows(1, 2), actions: [] });
+    expect(routes(GET as never)).toEqual(["/v1/channels/{id}/open", PAGE]);
+  });
+
+  // What the access check refused, or still holds, must not go out another way.
+  test.each([
+    [
+      "the app called the open off",
+      Object.assign(new Error("no"), { name: "AbortError" }),
+    ],
+    ["the open timed out", new RequestTimeoutError()],
+  ])("sends nothing more once %s", async (_when, error) => {
+    const { read, GET } = reading(() => Promise.reject(error));
+    await expect(read).rejects.toBe(error);
+    expect(GET).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("createHistoryPager", () => {
   function deferred<T>() {
     let resolve!: (value: T) => void;
@@ -634,7 +688,10 @@ describe("createHistoryPager", () => {
     queryClient.setQueryData(KEY, shortCache);
     recordHistoryStart(queryClient, CHANNEL, "m1");
 
-    const pager = createHistoryPager(queryClient, fakeServer(rows(1, 3)).fetchPage);
+    const pager = createHistoryPager(
+      queryClient,
+      fakeServer(rows(1, 3)).fetchPage,
+    );
     expect(
       olderHistoryView(pager.getSnapshot(), CHANNEL, shortCache).hasOlder,
     ).toBe(false);

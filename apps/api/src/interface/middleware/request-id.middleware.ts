@@ -5,6 +5,9 @@ import { REQUEST_ID_HEADER } from '../http/correlation-headers';
 import { getHeaderValue, RequestContext } from '../types/request-context.types';
 import { runWithRequestLogStore } from '../../infrastructure/observability/request-als';
 
+/** One short word: anything longer could be a sentence, bound for the logs and Sentry. */
+const INBOUND_ID = /^[\w.:-]{1,40}$/;
+
 /**
  * Assign the request-tracing id, as **middleware** rather than an interceptor.
  *
@@ -20,15 +23,14 @@ import { runWithRequestLogStore } from '../../infrastructure/observability/reque
  * denials and every one of them came out unattributable.
  *
  * As middleware it runs before guards, so the id exists for the whole lifecycle
- * — denials included. An inbound `x-request-id` is still honoured so a caller
- * can thread its own request id through, and it is always echoed on the
- * response. `sentry-trace` / `baggage` are a different identifier space
- * and never become this value.
+ * — denials included. An inbound `x-request-id` is still honoured when it is
+ * one short word, so a caller can thread its own request id through, and the id
+ * is always echoed on the response. `sentry-trace` / `baggage` are a different
+ * identifier space and never become this value.
  *
  * The same run binds AsyncLocalStorage so Nest `Logger` calls from services
- * (not only the HTTP interceptor) carry the id, and tags the Sentry isolation
- * scope so a trace can be joined to the request-correlation id without
- * *being* that id.
+ * carry the id, and tags the Sentry isolation scope so a trace can be joined to
+ * the request-correlation id without *being* that id.
  */
 export function requestIdMiddleware(
   request: RequestContext,
@@ -36,7 +38,8 @@ export function requestIdMiddleware(
   next: NextFunction,
 ): void {
   const inbound = getHeaderValue(request.headers, REQUEST_ID_HEADER);
-  const requestId = inbound ?? `req_${randomUUID()}`;
+  const requestId =
+    inbound && INBOUND_ID.test(inbound) ? inbound : `req_${randomUUID()}`;
   request.requestId = requestId;
   response.setHeader(REQUEST_ID_HEADER, requestId);
   Sentry.getIsolationScope().setTag('request_id', requestId);

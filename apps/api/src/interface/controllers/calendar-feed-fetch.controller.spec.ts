@@ -18,7 +18,6 @@ import {
 import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

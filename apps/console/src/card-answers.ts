@@ -162,10 +162,10 @@ export async function resumeTarget(db: Db, card: number, now: Date): Promise<Res
 /** How long a refused resume waits before the sweep tries its card again. */
 const RETRY_MINUTES = 60;
 /** How old an answer the sweep still resumes: older ones were given up on, and a deploy should not start agents for them. */
-export const RESUME_HOURS = 24;
+const RESUME_HOURS = 24;
 
 /** The answer agrees with the recommended option an agent that carried on already went with: nothing to hand over. */
-export const CARRIED_ON = "(c.carry_on and c.answer_option is not null and (c.options -> c.answer_option ->> 'recommended')::boolean is true)";
+const CARRIED_ON = "(c.carry_on and c.answer_option is not null and (c.options -> c.answer_option ->> 'recommended')::boolean is true)";
 
 /**
  * The answered `ask` cards nobody was handed, answered more than LIVE_MINUTES ago and within RESUME_HOURS, that no

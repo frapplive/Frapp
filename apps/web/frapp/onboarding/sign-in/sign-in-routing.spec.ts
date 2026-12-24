@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../../proxy";
+import { AUTH_ROUTES, needsAuth } from "../../../proxy";
 import { AUTH_FLIP_MAP } from "../../flip-map.js";
 
 /**
@@ -9,12 +9,7 @@ import { AUTH_FLIP_MAP } from "../../flip-map.js";
 describe("sign-in's routing", () => {
   it("keeps sign-in out of the gated routes: the proxy never signs it in first", () => {
     for (const route of ["/sign-in", "/desktop-sign-in"]) {
-      expect(
-        PROTECTED_ROUTE_PREFIXES.some(
-          (prefix) => route === prefix || route.startsWith(`${prefix}/`),
-        ),
-        route,
-      ).toBe(false);
+      expect(needsAuth(route), route).toBe(false);
     }
     // Signed in, the proxy sends a visit to sign-in on to where it was going.
     expect(AUTH_ROUTES).toEqual(["/sign-in"]);

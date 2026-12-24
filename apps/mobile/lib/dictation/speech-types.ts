@@ -21,7 +21,7 @@ export interface SpeechResultEvent {
   results: { transcript: string }[];
 }
 
-export interface SpeechErrorEvent {
+interface SpeechErrorEvent {
   error: string;
   message: string;
 }

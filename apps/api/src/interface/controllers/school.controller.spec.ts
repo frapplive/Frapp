@@ -13,7 +13,7 @@ import { SchoolController } from './school.controller';
 import {
   SchoolService,
   hashSchoolCodeIp,
-} from '../../application/services/school.service';
+} from '../../application/services/affiliation/school.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import type { RequestContext } from '../types/request-context.types';
@@ -23,7 +23,6 @@ import type { IAffiliationRepository } from '#domain/repositories/affiliation.re
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

@@ -158,7 +158,7 @@ export const RESOURCE_MENU_GROUP: Record<ResourceMenuAction, number> = {
 };
 
 /** A folder's lists set more than who sees it (R4Menus, R4Access). */
-export const FOLDER_ACCESS_LABEL = "Who can see and edit";
+const FOLDER_ACCESS_LABEL = "Who can see and edit";
 
 function row(
   action: ResourceMenuAction,

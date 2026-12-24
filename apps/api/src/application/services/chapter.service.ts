@@ -547,9 +547,15 @@ export class ChapterService {
       }
       return normalizeChannelAccessList(entries);
     };
+    // One insert gives every row the same `created_at`, and the channel list
+    // reads oldest first, so a tie fell to the random id and each new chapter
+    // listed these in its own order (#8752). A millisecond apart, they read
+    // in the seed's order.
+    const seededAt = Date.now();
     const defaultChannels: Partial<ChatChannel>[] = seed.channels.map(
-      (channelDef) => ({
+      (channelDef, index) => ({
         chapter_id: chapter.id,
+        created_at: new Date(seededAt + index).toISOString(),
         name: channelDef.name,
         description: channelDef.description,
         ...channelAccessColumns(

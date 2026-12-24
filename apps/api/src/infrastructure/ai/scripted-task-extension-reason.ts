@@ -10,7 +10,7 @@ import type { ScriptedHandler } from './scripted-language-model';
  */
 const FENCED = /<reason>\n([\s\S]*)\n<\/reason>/;
 
-export function scriptedExtensionVerdict(reason: string): {
+function scriptedExtensionVerdict(reason: string): {
   verdict: 'valid' | 'invalid';
   note: string;
 } {

@@ -11,7 +11,6 @@ import {
   useRequestDocumentVersionUploadUrl,
   useReplaceDocumentFile,
   useDocuments,
-  useHasDocuments,
   useDocumentChannelReach,
   useUpdateDocument,
   useUpdateDocumentFolder,
@@ -26,41 +25,6 @@ import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const createWrapper = (queryClient: QueryClient, mockClient: unknown) =>
   createHookWrapper({ queryClient, client: mockClient });
-
-describe("useHasDocuments (#7112)", () => {
-  it("asks the any route, not the whole list", async () => {
-    const queryClient = createTestQueryClient();
-    const mockGet = vi.fn().mockResolvedValue({
-      data: { any: true },
-      error: null,
-    });
-    const { result } = renderHook(() => useHasDocuments(), {
-      wrapper: createWrapper(queryClient, { GET: mockGet }),
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(mockGet).toHaveBeenCalledWith("/v1/documents/any", {
-      signal: expect.any(AbortSignal),
-    });
-    expect(result.current.data).toEqual({ any: true });
-  });
-
-  it("is re-read by a bare documents invalidation, as every document write sends", async () => {
-    const queryClient = createTestQueryClient();
-    const mockGet = vi
-      .fn()
-      .mockResolvedValueOnce({ data: { any: false }, error: null })
-      .mockResolvedValueOnce({ data: { any: true }, error: null });
-    const { result } = renderHook(() => useHasDocuments(), {
-      wrapper: createWrapper(queryClient, { GET: mockGet }),
-    });
-    await waitFor(() => expect(result.current.data).toEqual({ any: false }));
-
-    await queryClient.invalidateQueries({ queryKey: ["documents"] });
-
-    await waitFor(() => expect(result.current.data).toEqual({ any: true }));
-  });
-});
 
 describe("useDocuments", () => {
   let queryClient: QueryClient;

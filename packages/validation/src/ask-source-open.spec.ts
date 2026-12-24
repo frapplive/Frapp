@@ -9,7 +9,6 @@ vi.mock("./beta-off-modules", async (importOriginal) => ({
 
 import {
   askSourceBackworkId,
-  askSourceIsMessage,
   askSourceOpenTarget,
   canOpenAskSource,
 } from "./ask-source-open";
@@ -75,8 +74,8 @@ describe("askSourceOpenTarget", () => {
   });
 });
 
-describe("askSourceBackworkId and askSourceIsMessage", () => {
-  it("name a backwork file and a chat message, and nothing else", () => {
+describe("askSourceBackworkId", () => {
+  it("names a backwork file, and nothing else", () => {
     const backwork = source({ type: "backwork", backwork_id: "b1" });
     const message = source({
       type: "message",
@@ -85,7 +84,5 @@ describe("askSourceBackworkId and askSourceIsMessage", () => {
     });
     expect(askSourceBackworkId(backwork)).toBe("b1");
     expect(askSourceBackworkId(message)).toBeNull();
-    expect(askSourceIsMessage(message)).toBe(true);
-    expect(askSourceIsMessage(backwork)).toBe(false);
   });
 });

@@ -30,7 +30,7 @@ import { tellAs } from "../ui/toast";
 export type { EventMenuEvent } from "@repo/hooks/event-menu-model";
 
 /** `/events?event=<id>&edit=1`: the event's Edit (3A9, #7008). */
-export function eventEditorPath(eventId: string): string {
+function eventEditorPath(eventId: string): string {
   return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`;
 }
 

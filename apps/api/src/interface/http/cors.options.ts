@@ -45,8 +45,8 @@ export const STAGING_APP_ORIGIN = 'https://app.staging.frapp.live';
  * redirects to `www` (`frapp-internal/services/vercel.mdx`), so no page is ever
  * served from it and it isn't listed.
  */
-export const PRODUCTION_LANDING_ORIGIN = 'https://www.frapp.live';
-export const STAGING_LANDING_ORIGIN = 'https://staging.frapp.live';
+const PRODUCTION_LANDING_ORIGIN = 'https://www.frapp.live';
+const STAGING_LANDING_ORIGIN = 'https://staging.frapp.live';
 
 /** The dashboard's dev server (`npm run dev:web`). */
 export const DASHBOARD_DEV_ORIGIN = 'http://localhost:3000';
@@ -120,7 +120,7 @@ export const CORS_ALLOWED_ORIGINS: Readonly<
  * nothing the token couldn't, but a removed origin is cut off from writing
  * only once its cached preflights expire, not at once.
  */
-export const CORS_PREFLIGHT_MAX_AGE_SECONDS = 7200;
+const CORS_PREFLIGHT_MAX_AGE_SECONDS = 7200;
 
 /** The options `configureApp` hands `enableCors` for one deployment. */
 export function corsOptionsFor(environment: DeploymentEnvironment) {

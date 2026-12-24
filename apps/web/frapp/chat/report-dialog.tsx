@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   REPORT_ALREADY_BODY,
   REPORT_ALREADY_TITLE,
+  REPORT_DETAILS_LABEL,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
   REPORT_REASON_BLANK,
@@ -135,11 +136,13 @@ export function ReportForm({
             placeholder={REPORT_REASON_BLANK}
           />
         </Field>
-        <TextArea
-          value={details}
-          maxLength={REPORT_DETAILS_MAX_LENGTH}
-          onChange={(event) => setDetails(event.target.value)}
-        />
+        <Field label={REPORT_DETAILS_LABEL}>
+          <TextArea
+            value={details}
+            maxLength={REPORT_DETAILS_MAX_LENGTH}
+            onChange={(event) => setDetails(event.target.value)}
+          />
+        </Field>
       </div>
     </Dialog>
   );

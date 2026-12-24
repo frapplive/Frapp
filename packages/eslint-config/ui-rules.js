@@ -739,23 +739,33 @@ export const systemAlert = [
  * The phone's sized controls (`apps/mobile/frapp/ui/control-size.ts`): each
  * is `large` (44) unless its `size` says `small` (32).
  */
-/** The phone's sized controls, each `large` (44) unless a screen asks for `small`. */
-const PHONE_SIZED_CONTROLS = Object.fromEntries(
-  [
-    "Button",
-    "NewButton",
-    "IconButton",
-    "MoreMenu",
-    "FilterButton",
-    "Picker",
-    "PickerPill",
-    "DateField",
-    "TimeField",
-    "SearchField",
-    "TextField",
-    "Choice",
-  ].map((name) => [name, "large"]),
-);
+const PHONE_SIZED_CONTROLS = {
+  ...Object.fromEntries(
+    [
+      "Button",
+      "NewButton",
+      "IconButton",
+      "MoreMenu",
+      "FilterButton",
+      "Picker",
+      "PickerPill",
+      "DateField",
+      "TimeField",
+      "SearchField",
+      "TextField",
+      "Choice",
+      "CopyEmailsButton",
+    ].map((name) => [name, "large"]),
+  ),
+  // The kit's own wrappers of a control. A `LinkButton` is words in a line
+  // of text, with no control's height, so it is not one.
+  CopyButton: "small",
+  CopyWordsButton: "small",
+  // Always 32: the box typed in at a row's end, and a chip that is pressed
+  // or taken away. A chip that only states a fact (26) is not a control.
+  NumberField: "small",
+  Chip: { size: "small", onlyWith: ["onPress", "onRemove"] },
+};
 
 /**
  * Web's sized controls and the size each draws with none written, on the
@@ -773,18 +783,75 @@ const WEB_SIZED_CONTROLS = {
   Choice: "small",
   TextField: "large",
   SearchField: "large",
+  NewButton: "base",
+  // The kit's own wrappers of a control.
+  CopyButton: "small",
+  CopyWordsButton: "small",
+  CopyImageButton: "base",
+  DialogCancel: "base",
 };
 
 export const CONTROLS_SHARE_A_SIZE_MESSAGE =
   'Controls side by side share one height (Paul, 2026-12-19, #8315: four shapes of button and dropdown on one screen, "none of which match"). Give each control in the row the same `size`.';
 
-/** A control's size: its written `size`, its default when it has none, `null` when it is an expression. */
-function controlSize(element, fallback) {
-  const attribute = element.openingElement.attributes.find(
-    (entry) => entry.type === "JSXAttribute" && entry.name.name === "size",
+/** An element's attribute of this name, as written on it. */
+function attributeOf(element, name) {
+  return element.openingElement.attributes.find(
+    (entry) => entry.type === "JSXAttribute" && entry.name.name === name,
   );
-  if (!attribute) return fallback;
-  return attribute.value?.type === "Literal" ? attribute.value.value : null;
+}
+
+/** The name an element is written with, or `null` for `<a.b>`. */
+function elementName(element) {
+  const { name } = element.openingElement;
+  return name.type === "JSXIdentifier" ? name.name : null;
+}
+
+/** What a component declared in this file returns, for each `return` of its own. */
+function returnedElements(declaration) {
+  const found = [];
+  const visit = (node) => {
+    if (!node || typeof node.type !== "string") return;
+    if (/Function/.test(node.type)) return;
+    if (node.type === "ReturnStatement") {
+      found.push(node.argument);
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "parent") continue;
+      for (const child of Array.isArray(value) ? value : [value]) visit(child);
+    }
+  };
+  visit(declaration.body);
+  return found;
+}
+
+/**
+ * A control's size: its written `size`, or the one it draws with none.
+ * `null` when it can't be told (an expression) or it isn't a control here.
+ *
+ * A component declared in the same file that returns one sized control is
+ * that control (#8731), one level down; a shared one is listed by name.
+ */
+function controlSize(element, controls, declared) {
+  const name = elementName(element);
+  if (name === null) return null;
+  if (!Object.hasOwn(controls, name)) {
+    const returned = declared?.get(name);
+    if (!returned || returned.length !== 1) return null;
+    const [root] = returned;
+    return root?.type === "JSXElement" ? controlSize(root, controls) : null;
+  }
+  const { size: fallback, onlyWith = null } =
+    typeof controls[name] === "string"
+      ? { size: controls[name] }
+      : controls[name];
+  if (onlyWith && !onlyWith.some((prop) => attributeOf(element, prop))) {
+    return null;
+  }
+  const written = attributeOf(element, "size");
+  if (!written) return fallback;
+  return written.value?.type === "Literal" ? written.value.value : null;
 }
 
 /** The words of a web element's `className`: a literal, or the literals handed to `cn(...)`. */
@@ -822,8 +889,8 @@ function laysARow(node) {
 /**
  * `frapp/controls-share-a-size`: two sized controls under one parent at two
  * sizes. Its option maps each control's name to the size it draws with none
- * written. A `size` written as an expression is left to the review
- * checklist.
+ * written, or to that size and the props that make it a control (`onlyWith`).
+ * A `size` written as an expression is left to the review checklist.
  */
 const controlsShareASizeRule = {
   meta: {
@@ -833,7 +900,23 @@ const controlsShareASizeRule = {
       {
         type: "object",
         properties: {
-          controls: { type: "object", additionalProperties: { type: "string" } },
+          controls: {
+            type: "object",
+            additionalProperties: {
+              anyOf: [
+                { type: "string" },
+                {
+                  type: "object",
+                  properties: {
+                    size: { type: "string" },
+                    onlyWith: { type: "array", items: { type: "string" } },
+                  },
+                  required: ["size"],
+                  additionalProperties: false,
+                },
+              ],
+            },
+          },
           rowsOnly: { type: "boolean" },
         },
         additionalProperties: false,
@@ -841,20 +924,26 @@ const controlsShareASizeRule = {
     ],
   },
   create(context) {
-    const { controls: defaults = PHONE_SIZED_CONTROLS, rowsOnly = false } =
+    const { controls = PHONE_SIZED_CONTROLS, rowsOnly = false } =
       context.options[0] ?? {};
+    /** What each function component at the top of the file returns. */
+    const declared = new Map();
+    for (const statement of context.sourceCode.ast.body) {
+      const declaration =
+        statement.type === "ExportNamedDeclaration"
+          ? statement.declaration
+          : statement;
+      if (declaration?.type === "FunctionDeclaration") {
+        declared.set(declaration.id.name, returnedElements(declaration));
+      }
+    }
     const check = (node) => {
       if (rowsOnly && !laysARow(node)) return;
-      const controls = node.children.filter(
-        (child) =>
-          child.type === "JSXElement" &&
-          child.openingElement.name.type === "JSXIdentifier" &&
-          Object.hasOwn(defaults, child.openingElement.name.name),
-      );
-      const sized = controls
+      const sized = node.children
+        .filter((child) => child.type === "JSXElement")
         .map((element) => ({
           element,
-          size: controlSize(element, defaults[element.openingElement.name.name]),
+          size: controlSize(element, controls, declared),
         }))
         .filter((entry) => entry.size !== null);
       if (new Set(sized.map((entry) => entry.size)).size < 2) return;

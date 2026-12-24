@@ -8,9 +8,9 @@ import { buildAuthCallbackUrl } from "@/lib/auth/redirect";
  * (`LINK_ERROR_PARAM` in `lib/auth/redirect.ts`).
  */
 export const LINKING_PARAM = "linking";
-export const ACCOUNT_SETTINGS_PATH = "/preferences?section=account";
+const ACCOUNT_SETTINGS_PATH = "/preferences?section=account";
 
-export function linkReturnPath(provider: LinkableSignInMethodKey): string {
+function linkReturnPath(provider: LinkableSignInMethodKey): string {
   return `${ACCOUNT_SETTINGS_PATH}&${LINKING_PARAM}=${provider}`;
 }
 

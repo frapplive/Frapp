@@ -1,0 +1,122 @@
+name: Reopen older Ask chats
+
+# One-time (#8957), deleted once `reseal` has run on production. Seals the AI
+# text that came over from staging on 2026-12-20 again, under production's key,
+# so members' Ask chats from before the move open. What it does, and why it is
+# safe to run twice: apps/api/src/backfill-moved-ai-text.ts.
+#
+# Dispatch only, from `main`, and every run waits for the owner's approval (the
+# `promote` environment). `count` writes nothing. This log is public: the job
+# prints counts, never a row.
+#
+# Staging's Infisical environment has to exist until `reseal` has left no row
+# under staging's key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "count says how many rows are still under staging's key and changes nothing. reseal seals them again"
+        required: true
+        type: choice
+        options: [count, reseal]
+        default: count
+
+permissions:
+  contents: read
+
+jobs:
+  approve:
+    name: Wait for the owner
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: promote
+      deployment: false
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      attempt: ${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node-setup
+        with:
+          install: none
+      - name: Check that somebody was asked
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/owner-click.mjs check
+
+  backfill:
+    name: Reopen older Ask chats (${{ inputs.action }})
+    needs: approve
+    # A dispatch can name any branch, and the branch's copy of this file is
+    # what would run with production's secrets.
+    if: github.ref == 'refs/heads/main'
+    concurrency:
+      group: backfill-moved-ai-text
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      deployment: false
+    timeout-minutes: 20
+
+    steps:
+      # Re-running one job keeps the approval of the first attempt, so nobody would be asked.
+      - name: Refuse a re-run the owner didn't approve
+        if: needs.approve.outputs.attempt != github.run_attempt
+        run: |
+          echo "::error::This job can't be re-run on its own: nobody would be asked. Use Re-run all jobs, which asks the owner again."
+          exit 1
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: no-scripts
+
+      # Before any secret is in the job.
+      - name: Build the shared packages the script loads
+        run: npx turbo run build --filter="api^..."
+
+      - name: Inject staging secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      # An injection exports only the keys its environment has, so the three
+      # names the script reads as production's are emptied: one missing from
+      # `prod` then stops the script instead of standing in for production's.
+      - name: Keep staging's key, and nothing else of staging's the script reads
+        run: |
+          {
+            echo "STAGING_AI_STORED_TEXT_KEY=$AI_STORED_TEXT_KEY"
+            echo "AI_STORED_TEXT_KEY="
+            echo "SUPABASE_URL="
+            echo "SUPABASE_SERVICE_ROLE_KEY="
+          } >> "$GITHUB_ENV"
+
+      # NOTE: the Infisical slug for production is `prod`, not `production`.
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Count the rows, and seal them again when asked
+        working-directory: apps/api
+        env:
+          ACTION: ${{ inputs.action }}
+        run: node --conditions=source -r ts-node/register src/backfill-moved-ai-text.ts "$ACTION"

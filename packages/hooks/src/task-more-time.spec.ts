@@ -10,7 +10,6 @@ import {
   extensionDecidedLine,
   extensionDraftOf,
   extensionLines,
-  rowDueUrgentForViewer,
 } from "./task-more-time";
 
 const NOW = new Date(2026, 10, 18, 12, 0);
@@ -47,14 +46,6 @@ const summary = (
     created_at: "2026-11-18T09:00:00.000Z",
     ...overrides,
   }) as TaskExtensionSummary;
-
-describe("rowDueUrgentForViewer", () => {
-  it("draws a fixed deadline red to its assignee only", () => {
-    const fixed = row({ fixed_deadline: true });
-    expect(rowDueUrgentForViewer(fixed, "me")).toBe(true);
-    expect(rowDueUrgentForViewer(fixed, "officer")).toBe(false);
-  });
-});
 
 describe("extensionLines", () => {
   it("says the fixed deadline where Ask would be, in the red", () => {

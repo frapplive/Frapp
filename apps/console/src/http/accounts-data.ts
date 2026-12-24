@@ -36,13 +36,13 @@ import { depthLead, START_KIND_WORD, startState } from "./start-pages.js";
 import { count, plural } from "./text.js";
 
 /** The deep task's model and effort (#7010; Paul's 11-24 rule), picked in the task's own selector: the console cannot set or read it. */
-export const DEEP_MODEL = { value: "Fable 5.2 medium, or Opus 5.5 high", more: "in the prompt box's model selector, with its Effort" };
+const DEEP_MODEL = { value: "Fable 5.2 medium, or Opus 5.5 high", more: "in the prompt box's model selector, with its Effort" };
 
 /** What a person can mark their account at its limit for: an hour up to the week a weekly limit lasts. */
 export const LIMIT_HOURS = [1, 2, 3, 5, 12, 24, 48, 72, 168] as const;
 
 /** Said wherever a token would be stored, while the console holds no key to seal one with. */
-export const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
+const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
 
 /**
  * Where a gap that waits on the reader is drawn (#7600): its missing thing's row on Work's Needs you when any account's
@@ -54,7 +54,7 @@ function gapHref(gap: Gap, stopped: ReadonlySet<string>): string {
 }
 
 /** One start, as a row: its number (the one a person says, and `list_starts` answers), what it was for, who asked, and how far it got. */
-export function startLine(start: StartRow, now: Date, reader: { login: string }, { withIssue = true }: { withIssue?: boolean } = {}): StartLine {
+function startLine(start: StartRow, now: Date, reader: { login: string }, { withIssue = true }: { withIssue?: boolean } = {}): StartLine {
   const state = startState(start, now);
   const issued = withIssue && start.issue !== null;
   const by = start.byAgent ? `${start.by} (${start.byAgent})` : start.by;

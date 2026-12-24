@@ -39,6 +39,7 @@ import {
   moreLabel,
   taskWhoOf,
 } from "@repo/validation";
+import { ReportAnswerSheet } from "./report-answer-sheet";
 import { NewEventScreen } from "../events/event-form-screen";
 import { CALENDAR_TASKS_PATH, PLACE_PATHS, eventPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -55,7 +56,6 @@ import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { ReportSuggestionSheet } from "../events/report-suggestion-sheet";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
@@ -355,11 +355,15 @@ function CardFrame({
         )}
       </View>
       {children}
-      <ReportSuggestionSheet
-        suggestionId={report.open ? suggestionId : null}
-        onClose={() => report.setOpen(false)}
-        onReported={report.onReported}
-      />
+      {report.open ? (
+        <ReportAnswerSheet
+          askId={suggestionId}
+          subject="ai_suggestion"
+          receipt={null}
+          onClose={() => report.setOpen(false)}
+          onReported={report.onReported}
+        />
+      ) : null}
     </View>
   );
   return inChannel ? <CardShell stripe={stripe}>{body}</CardShell> : body;

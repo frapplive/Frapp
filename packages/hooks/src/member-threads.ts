@@ -25,7 +25,7 @@ export const memberThreadKeys = createChapterQueryKeys("member-threads");
 /** How often the list re-reads while nothing else does. */
 const MEMBER_THREADS_SETTLE_MS = 60_000;
 
-export function useMemberThreads() {
+function useMemberThreads() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({

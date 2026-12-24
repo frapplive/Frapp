@@ -1,4 +1,3 @@
-import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 /**
  * Where the officer tools live on web: inside Chapter settings, on the page
  * of the module each belongs to (#3837).
@@ -15,16 +14,13 @@ import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
  * (`?page=`, #6030): a tool, a goal, a rule's own page or one permission's
  * Who can.
  */
-export function moduleSettingsHref(
+function moduleSettingsHref(
   moduleKey: string,
   page: string | null = null,
 ): string {
   const base = `/settings?tab=${encodeURIComponent(moduleKey)}`;
   return page ? `${base}&page=${encodeURIComponent(page)}` : base;
 }
-
-/** The Chat module page: its switch, its tools and who can. */
-export const CHAT_MODULE_SETTINGS_PATH = moduleSettingsHref("chat");
 
 /**
  * Chat admin, opened from the Chat page's row: channels and categories, the
@@ -36,13 +32,7 @@ export const CHAT_SETTINGS_PATH = moduleSettingsHref("chat", "chat-admin");
  * The pages a channel's rows open (#6031), each with a way back to the
  * channel: one question of its access, its pins, the reports filed in it.
  */
-export const CHANNEL_SETTINGS_PAGES = [
-  "see",
-  "post",
-  "pins",
-  "reports",
-] as const;
-export type ChannelSettingsPage = (typeof CHANNEL_SETTINGS_PAGES)[number];
+export type ChannelSettingsPage = "see" | "post" | "pins" | "reports";
 
 /**
  * One channel's own settings, opened from Chat admin, or one of its pages:
@@ -57,21 +47,10 @@ export function channelSettingsPath(
 }
 
 /**
- * A channel's settings with its Description field focused: a channel start's
- * "Add a description" opens it (#6031), so the officer lands where it sent
- * them. Any other way in focuses nothing.
- */
-export const FOCUS_DESCRIPTION_PARAM = ONE_SHOT_ADDRESS_PARAMS.focus;
-export function channelDescriptionPath(channelId: string): string {
-  return `${channelSettingsPath(channelId)}&${FOCUS_DESCRIPTION_PARAM}=description`;
-}
-
-/**
  * The pages Chat admin's own rows open (#6031): the chapter's chat
  * background and the whole report queue.
  */
-export const CHAT_SETTINGS_PAGES = ["background", "reports"] as const;
-export type ChatSettingsPage = (typeof CHAT_SETTINGS_PAGES)[number];
+export type ChatSettingsPage = "background" | "reports";
 
 /** One of Chat admin's own pages. */
 export function chatSettingsPagePath(page: ChatSettingsPage): string {

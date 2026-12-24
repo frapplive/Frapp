@@ -83,6 +83,7 @@ import {
 } from './chapter-config.service';
 import { SERVICE_CONFIG_DEFAULTS } from './chapter-service-config.service';
 import { POINTS_CONFIG_DEFAULTS } from './chapter-points-config.service';
+import { RecordingRulesService } from '../workers/recording-rules.service';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { CHAPTER_CONFIG_REPOSITORY } from '#domain/repositories/chapter-config.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -383,10 +384,12 @@ const mockActivation: jest.Mocked<Pick<ActivationService, 'record'>> = {
  * assert what this service asks for.
  */
 const mockAuditLog = createAuditLogServiceMock();
+const recordingRules = { reload: jest.fn() };
 
 beforeEach(() => {
   mockActivation.record.mockClear();
   mockAuditLog.record.mockClear();
+  recordingRules.reload.mockReset();
 });
 
 async function buildService(repos: Repos) {
@@ -407,6 +410,7 @@ async function buildService(repos: Repos) {
       { provide: CHAT_CHANNEL_REPOSITORY, useValue: repos.channelRepo },
       { provide: ActivationService, useValue: mockActivation },
       { provide: ChapterAuditLogService, useValue: mockAuditLog },
+      { provide: RecordingRulesService, useValue: recordingRules },
     ],
   }).compile();
   return module.get(ChapterConfigService);
@@ -1085,6 +1089,26 @@ describe('ChapterConfigService — analytics opt-out', () => {
       });
     });
 
+    it('answers only once the rows hold the choice it wrote', async () => {
+      const repos = makeRepos([]);
+      const service = await buildService(repos);
+      let reloaded: () => void = () => {};
+      recordingRules.reload.mockReturnValue(
+        new Promise<void>((resolve) => (reloaded = resolve)),
+      );
+      let answered = false;
+      const saving = service
+        .patchConfig(CHAPTER_ID, 'user-1', { analytics_opt_out: true })
+        .then(() => (answered = true));
+
+      await new Promise(setImmediate);
+      expect(repos.chapterUpdate).toHaveBeenCalledTimes(1);
+      expect(recordingRules.reload).toHaveBeenCalledTimes(1);
+      expect(answered).toBe(false);
+      reloaded();
+      await saving;
+    });
+
     it('is a no-op when the flag already matches', async () => {
       const repos = makeRepos([]);
       const service = await buildService(repos);
@@ -1093,6 +1117,7 @@ describe('ChapterConfigService — analytics opt-out', () => {
         analytics_opt_out: false,
       });
 
+      expect(recordingRules.reload).not.toHaveBeenCalled();
       expect(repos.chapterUpdate).not.toHaveBeenCalled();
       expect(mockAuditLog.record).not.toHaveBeenCalled();
       expect(result.id).toBe(CHAPTER_ID);

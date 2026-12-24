@@ -38,7 +38,7 @@ export function deploymentEnvironment(
 }
 
 /** The switch {@link movedToProduction} reads. */
-export const MOVED_TO_PRODUCTION_ENV = 'MOVED_TO_PRODUCTION';
+const MOVED_TO_PRODUCTION_ENV = 'MOVED_TO_PRODUCTION';
 
 /**
  * Whether this deployment is staging after its chapter moved to production

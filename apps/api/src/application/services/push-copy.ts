@@ -138,6 +138,16 @@ function monthDay(parts: ZonedParts, withYear: boolean): string {
   return withYear ? `${base}, ${parts.year}` : base;
 }
 
+/** "December 23": the day something was sent, the year only when it isn't this one. */
+export function formatSentDay(
+  at: string,
+  timeZone: string,
+  now: Date = new Date(),
+): string {
+  const day = zonedParts(new Date(at), timeZone);
+  return monthDay(day, day.year !== zonedParts(now, timeZone).year);
+}
+
 /** A zone-free `YYYY-MM-DD` as parts, read at noon UTC so the day never shifts. */
 function calendarDayParts(date: string): ZonedParts | null {
   const n = eventDayNumber(date);

@@ -63,7 +63,7 @@ function isWaitingEvent(item: AiSuggestion): item is WaitingEvent {
 }
 
 /** A task drawn from last year's board, not from a meeting's minutes. */
-export function isLastYearTask(item: AiSuggestion): boolean {
+function isLastYearTask(item: AiSuggestion): boolean {
   return isWaitingTask(item) && !!item.task.last_year_on;
 }
 

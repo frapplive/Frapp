@@ -28,7 +28,7 @@ const LINK_SCAN_LIMIT = 200;
  * Rows a channel's own Links list carries (#5809): its newest links, whatever
  * their age or the chapter-wide count.
  */
-export const CHANNEL_LINK_LIMIT = 100;
+const CHANNEL_LINK_LIMIT = 100;
 
 /**
  * What the Activity read already knows about the caller in chat, read once

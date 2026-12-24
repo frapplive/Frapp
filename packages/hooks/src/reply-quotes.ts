@@ -20,7 +20,7 @@ import {
  */
 
 /** Who wrote the message a reply answers, as its quote draws them. */
-export type ReplyQuoteAuthor<Src = string> = ReplyAuthorLook<Src> & {
+type ReplyQuoteAuthor<Src = string> = ReplyAuthorLook<Src> & {
   name: string;
 };
 

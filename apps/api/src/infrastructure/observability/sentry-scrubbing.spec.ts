@@ -504,8 +504,8 @@ describe('scrubSentryTransaction', () => {
     expect(scrubbed?.spans).toHaveLength(1);
   });
 
-  it('reduces an outbound PostHog Logs ingest span to method + path (#2080)', () => {
-    const ingest = 'https://us.i.posthog.com/i/v1/logs';
+  it('reduces an outbound PostHog span to method + path (#2080)', () => {
+    const ingest = 'https://us.i.posthog.com/i/v1/analytics/events';
     const scrubbed = scrubSentryTransaction(
       transaction({
         transaction: `POST ${ingest}`,
@@ -526,10 +526,10 @@ describe('scrubSentryTransaction', () => {
     const out = JSON.stringify(scrubbed);
     expect(out).not.toContain('us.i.posthog.com');
     expect(out).not.toContain(ingest);
-    expect(out).toContain('POST /i/v1/logs');
+    expect(out).toContain('POST /i/v1/analytics/events');
     expect(scrubbed?.spans).toHaveLength(1);
     expect(scrubbed?.spans?.[0]).toMatchObject({
-      description: 'POST /i/v1/logs',
+      description: 'POST /i/v1/analytics/events',
     });
   });
 
