@@ -13,7 +13,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: onboarding-keys-10
+  group: onboarding-keys-11
   cancel-in-progress: true
 
 env:
@@ -47,8 +47,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: large, walk: member, device: "iPhone 17 Pro" }
-          - { name: small, walk: member, device: "iPhone SE (3rd generation)" }
+          - { name: large, walk: invite, device: "iPhone 17 Pro" }
+          - { name: small, walk: invite, device: "iPhone SE (3rd generation)" }
     runs-on: macos-26-intel
     timeout-minutes: 75
     steps:
