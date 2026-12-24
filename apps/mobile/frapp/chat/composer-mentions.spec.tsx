@@ -99,6 +99,7 @@ import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
 import { accent } from "@/frapp/theme";
 import { drawnText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The phone composer's `@` and `+` lists, step 4h of #6851 (#6996), the
@@ -266,7 +267,7 @@ const chips = () =>
     .map((node) => ({
       words: drawnText(node),
       color: (
-        Object.assign({}, ...[node.props.style].flat(3)) as {
+        flatStyle(node.props.style) as {
           color?: string;
         }
       ).color,
@@ -354,9 +355,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     )[0]!;
     // In flow, not drawn outside the foot's bounds, where Android's own
     // touch handling never reaches a scroll view.
-    expect(
-      Object.assign({}, ...[over.props.style].flat(3).filter(Boolean)),
-    ).not.toHaveProperty("position");
+    expect(flatStyle(over.props.style)).not.toHaveProperty("position");
     expect(
       over.findAll((node) => node.props.testID === "mention-list"),
     ).not.toHaveLength(0);

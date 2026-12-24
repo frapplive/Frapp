@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { flatStyle } from "./flat-style";
 
-// Every phone spec reads a drawn style through this (#3441), so a check is
+// Phone specs read a drawn style through this (#3441), so a check is
 // only as strong as the merge it does.
 describe("flatStyle", () => {
   it("hands back one style as it is", () => {

@@ -1917,15 +1917,11 @@ describe("the phone's composer against the shared composer states", () => {
         typeof node.type === "string" && node.props.testID === "send-button",
     );
   const barStyle = () =>
-    Object.assign(
-      {},
-      ...[
-        tree!.root.find(
-          (node) =>
-            typeof node.type === "string" &&
-            node.props.testID === "composer-bar",
-        ).props.style,
-      ].flat(3),
+    flatStyle(
+      tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "composer-bar",
+      ).props.style,
     ) as Record<string, unknown>;
 
   it.each(statesFor("phone").map((s) => [s.name, s] as const))(
@@ -2396,8 +2392,7 @@ describe("the phone composer's mic, camera and two rows", () => {
     const { Platform } = await import("react-native");
     const os = Platform.OS;
     const height = () =>
-      Object.assign({}, ...[byId("composer-field")[0]!.props.style].flat(3))
-        .height;
+      flatStyle(byId("composer-field")[0]!.props.style).height;
     const redraw = (draft: string) =>
       act(async () => {
         tree!.update(ui({ draft }));
@@ -2499,10 +2494,7 @@ describe("the phone composer's mic, camera and two rows", () => {
 
   it("sets the words a point over a message's and grows to six lines", async () => {
     await draw();
-    const style = Object.assign(
-      {},
-      ...[byId("composer-field")[0]!.props.style].flat(3),
-    );
+    const style = flatStyle(byId("composer-field")[0]!.props.style);
     expect(style.fontSize).toBe(16);
     expect(style.maxHeight).toBe(composerAnatomy.fieldMax);
     expect(composerAnatomy.maxLines).toBe(6);

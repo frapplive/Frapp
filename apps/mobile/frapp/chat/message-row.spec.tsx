@@ -299,18 +299,12 @@ describe("a message on the phone, in the new look", () => {
         ),
     );
     expect(buttons).toHaveLength(2);
-    const gap = Object.assign(
-      {},
-      ...[drawnParent(buttons[0]!).props.style].flat().filter(Boolean),
-    ).gap as number;
+    const gap = flatStyle(drawnParent(buttons[0]!).props.style).gap as number;
     for (const button of buttons) {
       const words = button.findAll(
         (node) => (node.type as unknown) === "Text",
       )[0]!;
-      const line = Object.assign(
-        {},
-        ...[words.props.style].flat().filter(Boolean),
-      ).lineHeight as number;
+      const line = flatStyle(words.props.style).lineHeight as number;
       const reach = button.props.hitSlop as {
         top: number;
         bottom: number;
@@ -391,7 +385,7 @@ describe("a message on the phone, in the new look", () => {
       ["🏆", "🎉", "👍🏽"].map(emojiImageUrl),
     );
     const widths = drawnImages.map(
-      (image) => Object.assign({}, ...[image.props.style].flat()).width,
+      (image) => flatStyle(image.props.style).width as number,
     );
     expect(widths[0]).toBeGreaterThan(widths[1]);
     expect(styleOf(drawn, "🙂").fontFamily).toBe(monoFont);
@@ -1400,11 +1394,8 @@ describe("a message on the phone, in the new look", () => {
 
     it("lines a wrapped row of chips up on the speaker's side under the viewer's own bubble", () => {
       const style = (drawn: ReactTestRenderer) =>
-        Object.assign(
-          {},
-          ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
-            .flat()
-            .filter(Boolean),
+        flatStyle(
+          drawn.root.findByProps({ testID: "reaction-chips" }).props.style,
         ) as Record<string, unknown>;
       const mine = draw(
         message("Dues", { reactions: reacted, sender_id: "u2" }),
@@ -1419,10 +1410,7 @@ describe("a message on the phone, in the new look", () => {
 
     it("overlaps the bubble's lower corner by 8 on the speaker's side in Bubbles (#8029)", () => {
       const flat = (node: { props: { style?: unknown } }) =>
-        Object.assign(
-          {},
-          ...[node.props.style].flat(3).filter(Boolean),
-        ) as Record<string, unknown>;
+        flatStyle(node.props.style) as Record<string, unknown>;
       for (const sender of ["u1", "u2"]) {
         const own = sender === "u2";
         const drawn = draw(
@@ -1449,11 +1437,8 @@ describe("a message on the phone, in the new look", () => {
 
     it("sits under the words, not over them, in Cozy", () => {
       const drawn = draw(message("Dues", { reactions: reacted }));
-      const style = Object.assign(
-        {},
-        ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
-          .flat()
-          .filter(Boolean),
+      const style = flatStyle(
+        drawn.root.findByProps({ testID: "reaction-chips" }).props.style,
       ) as Record<string, unknown>;
       expect(style.marginTop).toBe(space[1.5]);
     });

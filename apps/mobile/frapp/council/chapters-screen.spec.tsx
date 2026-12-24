@@ -308,9 +308,7 @@ describe("a council's Chapters on the phone", () => {
         typeof node.type === "string" && node.props.children === "Suspended",
     );
     expect(more).toHaveLength(0);
-    expect(Object.assign({}, ...word!.props.style.flat()).color).toBe(
-      color.warn,
-    );
+    expect(flatStyle(word!.props.style).color).toBe(color.warn);
     expect(find("Theta Xi, Suspended", "onLongPress")).not.toHaveLength(0);
     expect(find("Northfield", "onLongPress")).not.toHaveLength(0);
   });

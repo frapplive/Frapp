@@ -24,6 +24,7 @@ import { Header } from "@/frapp/ui/header";
 import { Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 const images = (tree: ReactTestRenderer) =>
   tree.root.findAllByType("ExpoImage" as never);
@@ -68,7 +69,7 @@ describe("Emoji on the phone", () => {
     expect(image!.props.source).toBe(emojiImageUrl("🎉"));
     expect(image!.props.cachePolicy).toBe("memory-disk");
     expect(image!.props.accessible).toBe(false);
-    const style = Object.assign({}, ...[image!.props.style].flat());
+    const style = flatStyle(image!.props.style);
     const side = typeRoles.title.size * emojiSize.inText;
     expect(style).toMatchObject({ width: side, height: side });
   });
@@ -82,7 +83,7 @@ describe("Emoji on the phone", () => {
         </Text>,
       ),
     );
-    const style = Object.assign({}, ...[image!.props.style].flat());
+    const style = flatStyle(image!.props.style);
     expect(style.width).toBe(typeRoles.body.size * 1.5 * emojiSize.inText);
   });
 
@@ -154,13 +155,11 @@ describe("Emoji on the phone", () => {
     for (const [lead, role] of sizes) {
       const drawn = draw(<Header lead={lead} title="🏈 game day" />);
       const [image] = images(drawn);
-      const style = Object.assign({}, ...[image!.props.style].flat());
+      const style = flatStyle(image!.props.style);
       expect(style.width).toBe(typeRoles[role].size * emojiSize.inText);
       const title = drawn.root.findByProps({ accessibilityRole: "header" });
       expect(title.props.accessibilityLabel).toBe("🏈 game day");
-      expect(Object.assign({}, ...[title.props.style].flat())).toMatchObject(
-        text(role),
-      );
+      expect(flatStyle(title.props.style)).toMatchObject(text(role));
       act(() => drawn.unmount());
     }
     tree = undefined;
