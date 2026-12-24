@@ -59,6 +59,7 @@ import {
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
 import {
+  SETTING_PARAM,
   serviceReviewWebPath,
   settingsPageById,
   settingsPagePath,
@@ -76,6 +77,8 @@ const SCHOOL_AND_COUNCIL_PATH = oldSettingsWebPath({
   to: "page",
   home: { page: "chapter-profile", view: "type" },
 });
+/** Recruitment in Settings, at the card channel (#8526). */
+const CARD_CHANNEL_PATH = `${settingsPagePath(settingsPageById("recruitment"))}?${SETTING_PARAM}=card-channel`;
 const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
 
 /** The page each of a notification's places opens on web. */
@@ -122,6 +125,8 @@ function destinationAddress(opens: NotificationDestination): string {
       return serviceReviewWebPath();
     case "billing":
       return BILLING_PATH;
+    case "card-channel":
+      return CARD_CHANNEL_PATH;
     case "bid-vote":
       return bidVoteAddress(opens.voteId);
     case "prospect":

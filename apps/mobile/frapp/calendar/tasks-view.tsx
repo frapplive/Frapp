@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -38,7 +37,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
-import { useScrollToView } from "../ui/screen";
+import { ScrolledTo } from "../ui/scrolled-to";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
@@ -233,7 +232,9 @@ function TaskViewRowView({
   );
   if (row.kind === "open") {
     return held ? (
-      <HeldOpenRow row={row} claims={claims} />
+      <ScrolledTo>
+        <OpenRow row={row} claims={claims} held />
+      </ScrolledTo>
     ) : (
       <OpenRow row={row} claims={claims} />
     );
@@ -349,30 +350,6 @@ function Tick({
 }
 
 type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
-
-/**
- * The posting a link named (#7713): its row held, and the screen scrolled
- * to it once it is laid out.
- */
-function HeldOpenRow({ row, claims }: { row: OpenTaskRow; claims: Claims }) {
-  const node = useRef<View | null>(null);
-  const scrollTo = useScrollToView();
-  const scrolled = useRef(false);
-  return (
-    <View
-      ref={node}
-      collapsable={false}
-      // Once, on its first layout, so it is measured where it sits.
-      onLayout={() => {
-        if (scrolled.current) return;
-        scrolled.current = true;
-        scrollTo(node.current);
-      }}
-    >
-      <OpenRow row={row} claims={claims} held />
-    </View>
-  );
-}
 
 function OpenRow({
   row,

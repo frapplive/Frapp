@@ -16,6 +16,10 @@ const state = vi.hoisted(() => ({
   removeLabel: vi.fn(),
   form: null as unknown,
   voting: {} as Record<string, unknown>,
+  search: "",
+  replace: vi.fn(),
+  seen: vi.fn(),
+  scrollWithin: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -29,8 +33,12 @@ vi.mock("@/lib/providers/network-provider", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   usePathname: () => "/settings/chapter/recruitment",
-  useSearchParams: () => new URLSearchParams(""),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
+vi.mock("../shell/use-replace-address", () => ({
+  useReplaceAddress: () => state.replace,
+}));
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
 vi.mock("./who-can", () => ({
   WhoCanGroup: () => <p>Who can</p>,
   PermissionView: () => null,
@@ -52,6 +60,7 @@ vi.mock("@repo/hooks", async () => {
       set: vi.fn(),
     }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useMarkNotificationScreensSeen: state.seen,
   };
 });
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
@@ -220,6 +229,34 @@ describe("Settings › Chapter › Recruitment", () => {
     }
     state.stagesSave.mockResolvedValue(STAGES);
     toast.mockReset();
+    state.search = "";
+    state.replace.mockReset();
+    state.scrollWithin.mockReset();
+  });
+
+  it("opens at the card channel a notice named, and reads that notice (#8526)", () => {
+    state.search = "setting=card-channel";
+    const { container } = render(<RecruitmentPage />);
+    expect(state.scrollWithin.mock.calls).toEqual([
+      [
+        container.querySelector('[data-setting="card-channel"]'),
+        { block: "center" },
+      ],
+    ]);
+    expect(state.scrollWithin.mock.calls[0]![0]).not.toBeNull();
+    // The row leaves the address, so Back from a tool doesn't scroll again.
+    expect(state.replace.mock.calls).toEqual([
+      ["/settings/chapter/recruitment"],
+    ]);
+    expect(state.seen).toHaveBeenCalledWith(["rush_settings"], {
+      enabled: true,
+    });
+  });
+
+  it("stays at its top when the address names no row", () => {
+    render(<RecruitmentPage />);
+    expect(state.scrollWithin).not.toHaveBeenCalled();
+    expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("draws Rules, Tools and Who can", () => {

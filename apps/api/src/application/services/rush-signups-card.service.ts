@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   rushSignupsCardFallback,
   type RushSignupsCardPayload,
 } from '@repo/validation';
@@ -16,13 +17,6 @@ import { NotificationService } from './notification.service';
 import { DEFAULT_PUSH_TIME_ZONE } from './push-copy';
 import { RbacService } from './rbac.service';
 import { RushSettingsService } from './rush-settings.service';
-
-/**
- * Where a tap on "Recruitment cards stopped" goes. No app opens it yet
- * (#8526). Not `rush`, which would open the pipeline and mark this read
- * there.
- */
-const RUSH_SETTINGS_NOTIFICATION_SCREEN = 'rush_settings';
 
 /** The card's idempotency key: one a day in a channel, whoever signs up first. */
 function rushSignupsCardKey(day: string): string {
