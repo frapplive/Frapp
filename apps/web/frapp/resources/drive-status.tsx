@@ -64,7 +64,7 @@ const ofSymbol = (units: number) =>
 const MARK_GAP = (() => {
   const { center, radius, gap } = DRIVE_STATE_MARK;
   const reach = ofSymbol(radius + gap);
-  return `radial-gradient(${reach} ${reach} at ${ofSymbol(center.x)} ${ofSymbol(center.y)}, transparent 97%, #000)`;
+  return `radial-gradient(${reach} ${reach} at ${ofSymbol(center.x)} ${ofSymbol(center.y)}, transparent 97%, currentColor)`;
 })();
 
 /**
