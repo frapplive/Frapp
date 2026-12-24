@@ -24,6 +24,7 @@ import {
   newMessagesPillLabel,
   placeMovedIn,
   uncountedMessage,
+  useListMoving,
   useNewMessages,
   type MovedIn,
   type NewMessagesMark,
@@ -143,10 +144,13 @@ export function Timeline({
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   // The day of the messages at the top, floating over them once that day's
-  // own line has scrolled away (#6325, #7870), as today's chat does.
+  // own line has scrolled away (#6325, #7870).
   const floatingDay = useFloatingDay(rows);
-  // The day floats at the top; a New pill pointing up stacks under it.
-  const dayShown = Boolean(floatingDay.label) && !dayHidden;
+  // It shows only while the list moves: at rest it lay over the time of the
+  // message under it (#9021). A New pill pointing up keeps its place under
+  // the day either way, so it never moves from under a press.
+  const dayNamed = Boolean(floatingDay.label) && !dayHidden;
+  const { moving, moved } = useListMoving(channelId ?? null);
   const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
   const scrollerRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -363,6 +367,8 @@ export function Timeline({
     before.current.height = node.scrollHeight;
     before.current.top = node.scrollTop;
     setAwayFromBottom(!newest.isThere());
+    // The list following its newest message is not the reader moving it.
+    if (!newest.isThere()) moved();
     if (
       node.scrollTop < LOAD_OLDER_WITHIN &&
       hasOlder &&
@@ -545,12 +551,14 @@ export function Timeline({
           {footer}
         </div>
       </div>
-      {dayShown ? <FloatingDay label={floatingDay.label!} /> : null}
+      {dayNamed ? (
+        <FloatingDay label={floatingDay.label!} shown={moving} />
+      ) : null}
       {unread.direction ? (
         <NewPill
           count={unread.count}
           direction={unread.direction}
-          underDay={dayShown}
+          underDay={dayNamed}
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
@@ -579,15 +587,19 @@ const RULE_CLASS = "fr:h-px fr:flex-1";
 
 /**
  * The floating day (#6325, #7870): the day line's own words in a small
- * float, centred at the top of the messages. A label, not a control: the
+ * float, centred at the top of the messages while they move. A label, not a control: the
  * pointer passes through it, and a screen reader reads the day line.
  */
-function FloatingDay({ label }: { label: string }) {
+function FloatingDay({ label, shown }: { label: string; shown: boolean }) {
   return (
     <div
       aria-hidden="true"
       data-slot="floating-day"
-      className="fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:z-sticky fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar"
+      data-shown={shown}
+      className={cn(
+        "fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:z-sticky fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar fr:transition-opacity fr:duration-micro fr:motion-reduce:transition-none",
+        !shown && "fr:opacity-hidden",
+      )}
     >
       {label}
     </div>
@@ -638,7 +650,7 @@ function NewPill({
 }: {
   count: number;
   direction: "up" | "down";
-  /** The floating day is showing, so a pill pointing up sits under it. */
+  /** A day can float at the top, so a pill pointing up sits under it. */
   underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;
