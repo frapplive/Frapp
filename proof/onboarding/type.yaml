@@ -1,0 +1,14 @@
+# On a slow simulator the first letters can be lost before the field takes them: what is missing is typed again.
+appId: live.frapp.mobile
+---
+- inputText: ${WORDS}
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      notVisible: ${WORDS}
+    commands:
+      - eraseText: 40
+      - inputText: ${WORDS}
+      - waitForAnimationToEnd:
+          timeout: 3000
