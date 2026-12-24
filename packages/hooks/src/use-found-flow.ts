@@ -353,15 +353,16 @@ export function useFoundFlow({
       // The next visit to Find starts clean.
       holdFoundingChoice(null);
       setMadeId(id);
+      // The channel list is keyed without the chapter: one read before it
+      // existed would stand in for its own. Dropped before the chapter opens,
+      // because the phone is in it, and reading, before this hears that it is.
+      queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
       const mine =
         id !== null && (await calls.selectChapter(id).catch(() => false));
       if (!mine) {
         go.intoApp(null);
         return;
       }
-      // The channel list is keyed without the chapter: one read before it
-      // existed would stand in for its own.
-      queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
       // Each says so itself when it fails; neither keeps anyone waiting.
       void logo.send();
       void photo.send();

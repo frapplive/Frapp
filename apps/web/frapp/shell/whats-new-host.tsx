@@ -12,6 +12,7 @@ import {
 } from "@repo/validation";
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
+import { useHouseOverApp } from "../house/house";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -35,7 +36,8 @@ const SEE_ALL_CLASS =
  * It waits its turn as today's does: nothing is decided until the account
  * and chapter are known, and it stands down while another dialog or menu is
  * up or on `/whats-new` itself; the account menu's What's new row then
- * carries the dot until the notes are read.
+ * carries the dot until the notes are read. Someone signing in sees their
+ * chapter first: it doesn't begin to wait until the house is off the app.
  *
  * Drawn as the system's dialog: the first few changes under their dates,
  * each with the part of the app it changed, and the one way to the rest.
@@ -46,7 +48,11 @@ export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
 export function WhatsNewHost() {
   const pathname = usePathname();
   const fresh = useFreshReleaseLines();
-  const { shown, close } = useWhatsNewDecision(pathname, SUPPRESSED_PREFIXES);
+  const { shown, close } = useWhatsNewDecision(
+    pathname,
+    SUPPRESSED_PREFIXES,
+    useHouseOverApp(),
+  );
 
   if (!shown) return null;
   const preview = whatsNewPreview(shown, "web", fresh);

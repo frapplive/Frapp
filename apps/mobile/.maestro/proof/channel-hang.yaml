@@ -81,14 +81,6 @@ tags:
     visible: "general(,.*)?"
     timeout: 60000
 - takeScreenshot: proof-02-chat-home
-# The opens below are timed, and this soon after signing in the app is still
-# loading what it keeps. A fixed pause, as nothing on the screen says when
-# that is over: Maestro waits out a line that never comes.
-- extendedWaitUntil:
-    visible: "nothing reads this"
-    timeout: 10000
-    optional: true
-    label: "Give the app ten seconds to finish starting"
 - runFlow:
     file: open-channel.yaml
     env:

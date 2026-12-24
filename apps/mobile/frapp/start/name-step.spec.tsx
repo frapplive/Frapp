@@ -248,6 +248,34 @@ describe("who you are", () => {
     );
   });
 
+  it("fills their frame as they press, which is what moves while it is done", () => {
+    draw({ waiting: true, doing: true });
+    expect(house.view.you).toMatchObject({ initials: "CR", waiting: false });
+  });
+
+  it("no longer says the chapter waits on them once they have pressed Join", () => {
+    const over = () =>
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.importantForAccessibility !== undefined &&
+          node.children.some(
+            (child) =>
+              typeof child !== "string" &&
+              child.props.accessibilityRole === "header",
+          ),
+      );
+    draw({ waiting: true });
+    expect(flatStyle(over().props.style).opacity).toBeUndefined();
+    expect(over().props.accessibilityElementsHidden).toBe(false);
+    draw({ waiting: true, doing: true });
+    expect(flatStyle(over().props.style).opacity).toBe(0);
+    expect(over().props.accessibilityElementsHidden).toBe(true);
+    // Setting up a chapter, nothing said it was waiting: its title stays.
+    draw({ doing: true });
+    expect(over().props.accessibilityElementsHidden).toBe(false);
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(house.view.you).toEqual({

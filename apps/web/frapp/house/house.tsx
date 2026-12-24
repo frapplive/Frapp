@@ -26,6 +26,8 @@ import { Wash } from "../ui/wash";
 import { reportHouseFailure, reportHousePace } from "./house-report";
 
 const HouseContext = createContext<HouseBehind | null>(null);
+/** Whether the house is still over the app somebody has just come into. */
+const OverAppContext = createContext(false);
 /** Whether a step's words are over the house now, and how it says so. */
 const WordsContext = createContext<{ up: boolean; say(up: boolean): void }>({
   up: false,
@@ -173,7 +175,9 @@ export function HouseProvider({ children }: { children: ReactNode }) {
           )}
         />
       ) : null}
-      <WordsContext value={words}>{children}</WordsContext>
+      <OverAppContext value={left}>
+        <WordsContext value={words}>{children}</WordsContext>
+      </OverAppContext>
     </HouseContext.Provider>
   );
 }
@@ -195,6 +199,11 @@ export function useWordsBefore(shown: boolean): boolean {
     return () => say(false);
   }, [say, shown]);
   return before;
+}
+
+/** Whether the house is still over the app, which opens nothing of its own yet. */
+export function useHouseOverApp(): boolean {
+  return useContext(OverAppContext);
 }
 
 /** Whether the drawing is up yet, or can't be here. */

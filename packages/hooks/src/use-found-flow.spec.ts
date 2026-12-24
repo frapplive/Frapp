@@ -447,6 +447,36 @@ describe("starting a chapter", () => {
       expect(photo.send).toHaveBeenCalledOnce();
     });
 
+    it("reads its channels where the app is in the chapter before it hears so", async () => {
+      const run = await named();
+      let heard: (mine: boolean) => void = () => undefined;
+      selected.mockImplementation((id) => {
+        asked.push("select");
+        active = id;
+        return new Promise<boolean>((resolve) => {
+          heard = resolve;
+        });
+      });
+      let listed: (channels: typeof CHANNELS) => void = () => undefined;
+      answers["GET /v1/channels"] = () =>
+        new Promise<typeof CHANNELS>((resolve) => {
+          listed = resolve;
+        });
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(asked).toContain("GET /v1/channels");
+      await act(async () => heard(true));
+      await act(async () => listed(CHANNELS));
+      await run.settle(WAITS.beat);
+      expect(run.flow().rows[1]).toMatchObject({
+        words: "3 channels",
+        state: "done",
+      });
+      expect(asked.filter((what) => what === "GET /v1/channels")).toHaveLength(
+        1,
+      );
+    });
+
     it("never leaves the app to take a list from before there was a chapter", async () => {
       const run = await named();
       answers["GET /v1/chapters"] = () =>
@@ -509,7 +539,15 @@ describe("starting a chapter", () => {
       await run.settle(WAITS.longest - 100);
       expect(run.flow().step).toBe("setting-up");
       expect(run.flow().rows[2]!.state).toBe("doing");
+      // It says so before it goes on.
       await run.settle(100);
+      await run.settle(WAITS.beat);
+      expect(run.flow().rows[2]).toMatchObject({
+        state: "missed",
+        spoken: "Invite link, Not ready yet",
+      });
+      expect(run.flow().step).toBe("setting-up");
+      await run.settle(WAITS.beat);
       expect(run.flow().step).toBe("ready");
     });
 

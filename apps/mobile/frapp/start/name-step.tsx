@@ -74,7 +74,11 @@ export function NameStep({
     if (ready && !unmet && !doing) onAction();
   };
   const view = room(
-    yourFrame({ ...name, photo: photo?.print ?? named.photo }, waiting),
+    // It fills as they press, and that is what there is to see of the wait.
+    yourFrame(
+      { ...name, photo: photo?.print ?? named.photo },
+      waiting && !doing,
+    ),
   );
   const title = waiting
     ? START_WORDS.waitingOn
@@ -91,7 +95,11 @@ export function NameStep({
       back={doing ? null : back}
       menu={menu}
     >
-      <Says title={title} you={waiting ? pingOf(view.accent) : null} />
+      <Says
+        title={title}
+        you={waiting ? pingOf(view.accent) : null}
+        said={waiting && doing}
+      />
       {asks ? (
         <View style={styles.boxes}>
           <Box label={REAL_NAME_COPY.firstLabel} wrong={named.lineFor("first")}>

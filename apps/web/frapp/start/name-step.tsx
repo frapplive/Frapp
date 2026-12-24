@@ -91,7 +91,11 @@ export function NameStep({
     retry: named.readAgain ?? onAction,
   });
   const view = room(
-    yourFrame({ ...name, photo: photo?.print ?? named.photo }, waiting),
+    // It fills as they press, and that is what there is to see of the wait.
+    yourFrame(
+      { ...name, photo: photo?.print ?? named.photo },
+      waiting && !doing,
+    ),
   );
   const title = asks || !named.shown ? START_WORDS.nameTitle : named.shown;
   const hasPhoto = photo?.picked || named.photo !== null;
@@ -107,7 +111,10 @@ export function NameStep({
       menu={menu}
       layers={layers}
     >
-      <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
+      <Says
+        title={waiting ? <WaitingOnYou accent={view.accent} /> : title}
+        said={waiting && doing}
+      />
       <StepForm
         onSubmit={() => {
           if (ready && !doing) onAction();

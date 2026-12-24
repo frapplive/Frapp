@@ -15,16 +15,19 @@ const TITLE_CLASS = "fr:m-0 fr:font-semibold fr:text-balance fr:text-text";
  * phone's `frapp/start/words.tsx`. They step aside for a phone's keyboard,
  * which leaves the house and the field, unless they are what the field is
  * about (`stays`: where a code went), and there a narrow phone drops the title
- * too.
+ * too. `said` takes them away and keeps their place: they were true until the
+ * reader did their part.
  */
 export function Says({
   title,
   line,
   stays = false,
+  said = false,
 }: {
   title: ReactNode;
   line?: string | null;
   stays?: boolean;
+  said?: boolean;
 }) {
   const { beside, narrow } = useAround();
   const small = stays || narrow;
@@ -55,7 +58,9 @@ export function Says({
   if (!stays) {
     return (
       <Aside>
-        <div className="fr:flex fr:flex-col fr:gap-1">
+        <div
+          className={cn("fr:flex fr:flex-col fr:gap-1", said && "fr:invisible")}
+        >
           {heading}
           {under}
         </div>

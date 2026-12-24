@@ -74,12 +74,14 @@ export function useMadeRows<Key extends string>({
   up: boolean;
   /** It exists, so nothing here may keep its founder for long. */
   made: boolean;
-  /** In ms: between two ticks, and the most it waits in all. */
+  /** In ms: between two ticks, and the most it waits for what isn't known. */
   waits: { beat: number; longest: number };
-  /** Everything was said, or the longest wait is over. */
+  /** Everything was said. */
   done: () => void;
 }) {
   const [ticked, setTicked] = useState(0);
+  // Nothing is waited for any longer: what isn't known by now isn't there yet.
+  const [waited, setWaited] = useState(false);
   const doneRef = useRef(done);
   useEffect(() => {
     doneRef.current = done;
@@ -87,7 +89,7 @@ export function useMadeRows<Key extends string>({
 
   const all = things.length;
   const next = things[ticked];
-  const due = up && (next ? next.known : true);
+  const due = up && (!next || next.known || waited);
   useEffect(() => {
     if (!due) return;
     const timer = setTimeout(
@@ -103,7 +105,7 @@ export function useMadeRows<Key extends string>({
   // A read that never answers doesn't keep anyone.
   useEffect(() => {
     if (!made) return;
-    const timer = setTimeout(() => doneRef.current(), waits.longest);
+    const timer = setTimeout(() => setWaited(true), waits.longest);
     return () => clearTimeout(timer);
   }, [made, waits.longest]);
 
