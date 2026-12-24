@@ -15,7 +15,7 @@ import {
   isModuleEnabled,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
-  START_COUNCIL_ENTRY,
+  START_WORDS,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
@@ -92,7 +92,7 @@ export function chapterMenuEntries({
   if (onStartCouncil) {
     if (entries.length > 0) entries.push("separator");
     entries.push({
-      label: START_COUNCIL_ENTRY.action,
+      label: START_WORDS.startCouncil,
       icon: <S.council aria-hidden="true" />,
       onSelect: onStartCouncil,
     });

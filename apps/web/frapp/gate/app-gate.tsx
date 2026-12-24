@@ -43,6 +43,7 @@ import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";
 import { NoAccessPage } from "./no-access-page";
+import { useSpaceFromLink } from "./use-space-from-link";
 
 /**
  * Where the gate takes an account the shell will not show a page to:
@@ -93,9 +94,15 @@ export function AppGate({ children }: { children: ReactNode }) {
 
   const read = membershipsRead(chapters);
   const memberships = read.data;
+  const followingLink = useSpaceFromLink({
+    memberships,
+    activeChapterId,
+    storeRead,
+    select: selectChapter,
+  });
   const openingOnlyChapter = useOpensOnlyChapter({
     memberships,
-    chosen: !!activeChapterId || !storeRead,
+    chosen: !!activeChapterId || !storeRead || followingLink,
     select: selectChapter,
   });
 
@@ -113,7 +120,7 @@ export function AppGate({ children }: { children: ReactNode }) {
       councilOnlyRoutes: COUNCIL_ONLY_ROUTES,
     });
 
-  const verdict = resolveAppGate({
+  const answer = resolveAppGate({
     memberships: read,
     activeChapterId,
     chapterSettling: !storeRead || openingOnlyChapter,
@@ -134,6 +141,8 @@ export function AppGate({ children }: { children: ReactNode }) {
       failed: me.isError,
     },
   });
+  // Nothing of the space being left shows on the way to the one a link names.
+  const verdict = followingLink && answer !== "failed" ? "hold" : answer;
 
   const kept = useKeptShell();
   const keptKind = isTenantKind(kept?.chapter?.kind)
@@ -148,7 +157,8 @@ export function AppGate({ children }: { children: ReactNode }) {
   };
   const drawKept = useKeptGate({
     verdict,
-    mayDraw: kept?.open === true && !outsideFor(kind ?? keptKind),
+    mayDraw:
+      kept?.open === true && !followingLink && !outsideFor(kind ?? keptKind),
     previewingRole,
     lost: lostTheChapter({
       verdict,

@@ -200,6 +200,7 @@ export * from "./invite-funnel";
 // allowed. See ./invite-token.
 export * from "./invite-token";
 // The join flow's words, web and the phone (Cutover 4.2, #6560).
+export * from "./join-request";
 export * from "./join-words";
 // Which chapter to open, web and the phone (Cutover 4.4, #6562).
 export * from "./last-year";
@@ -409,6 +410,7 @@ export * from "./signed-in-card-words";
 export * from "./signed-upload";
 export * from "./similar-task";
 // The start funnel (#8874): steps, closed property sets, why a step failed.
+export * from "./space-link";
 export * from "./start-funnel";
 // Every word on the screens before the app, web and the phone (#8311).
 export * from "./start-words";

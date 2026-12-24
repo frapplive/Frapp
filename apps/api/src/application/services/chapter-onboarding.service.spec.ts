@@ -389,6 +389,13 @@ describe('ChapterOnboardingService', () => {
       expect(updateChapter).not.toHaveBeenCalled();
     });
 
+    it('never clears one that was opened, though nobody is in it now (#8895)', async () => {
+      await expect(
+        service.meetStanding('user-1', standing({ minutesOld: 25 * 60 }), true),
+      ).resolves.toBe('taken');
+      expect(deleteUnopened).not.toHaveBeenCalled();
+    });
+
     it('is refused as anyone is once the day is over', async () => {
       findByDirectoryId.mockResolvedValue(standing({ minutesOld: 25 * 60 }));
       findMembership.mockResolvedValue({ id: 'm-1' });

@@ -144,6 +144,13 @@ export interface StartSchoolVerificationResult {
   retry_after_seconds?: number;
 }
 
+/** What `hold_school_address` answers. */
+export interface HoldSchoolAddressResult {
+  ok: boolean;
+  reason?: 'address_taken' | 'school_not_verifiable';
+  member_id?: string;
+}
+
 /** What `confirm_school_email_verification` answers. */
 export interface ConfirmSchoolVerificationResult {
   ok: boolean;

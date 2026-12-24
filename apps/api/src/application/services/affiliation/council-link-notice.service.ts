@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   COUNCIL_NOTICE_SCREENS,
   councilNoticeWords,
+  spaceLink,
   writableEmail,
   type CouncilAsker,
 } from '@repo/validation';
@@ -199,7 +200,7 @@ export class CouncilLinkNoticeService {
             day: formatSentDay(link.sent_at, DEFAULT_PUSH_TIME_ZONE),
             recruits: seesSignUps(council, chapter),
             reminder: link.notice_sent > 0,
-            answerUrl: this.appOrigin,
+            answerUrl: spaceLink(this.appOrigin, '/', tenantId),
           }),
       );
       return to.filter((_, index) => !results[index]);

@@ -4,6 +4,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
   UseInterceptors,
@@ -18,12 +20,16 @@ import {
 } from '@nestjs/swagger';
 import { CouncilService } from '../../application/services/council.service';
 import { CouncilReviewService } from '../../application/services/council-review.service';
+import { JoinRequestService } from '../../application/services/join-request.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
-import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
+import {
+  ThrottleExpensiveWrite,
+  ThrottleFanOutWrite,
+} from '../decorators/throttle-profiles.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import {
@@ -37,7 +43,9 @@ import {
   CreateCouncilDto,
   CreatedCouncilDto,
   DecideCouncilReviewDto,
+  JoinRequestDto,
   OpenCouncilReviewDto,
+  SchoolCouncilDto,
 } from '../dtos/council.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
 
@@ -86,6 +94,7 @@ export class CouncilController {
   constructor(
     private readonly councils: CouncilService,
     private readonly reviews: CouncilReviewService,
+    private readonly joinRequests: JoinRequestService,
   ) {}
 
   @Get()
@@ -118,6 +127,100 @@ export class CouncilController {
     @Body() dto: AnswerCouncilReviewDto,
   ): Promise<void> {
     return this.reviews.answer(councilId, dto.proof.trim());
+  }
+
+  @Get('join-requests')
+  @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
+  @ApiOperation({
+    summary: 'Who is asking to join the council',
+    description:
+      'People at the school who asked, the longest wait first, with the school address they proved. Someone who joined another way or left the school is not listed.',
+  })
+  @ApiOkResponse({ type: [JoinRequestDto] })
+  listJoinRequests(
+    @CurrentChapterId() councilId: string,
+  ): Promise<JoinRequestDto[]> {
+    return this.joinRequests.list(councilId);
+  }
+
+  @Post('join-requests/:requestId/accept')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: 'Invite someone who asked to join',
+    description:
+      'Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.',
+  })
+  @ApiNoContentResponse()
+  acceptJoinRequest(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ): Promise<void> {
+    return this.joinRequests.accept(councilId, requestId, userId);
+  }
+
+  @Post('join-requests/:requestId/dismiss')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(SystemPermissions.MEMBERS_INVITE)
+  @ApiOperation({
+    summary: 'Put an ask to join away',
+    description:
+      'The person who asked is not told. 404 `join_request.gone` when another officer answered first.',
+  })
+  @ApiNoContentResponse()
+  dismissJoinRequest(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ): Promise<void> {
+    return this.joinRequests.dismiss(councilId, requestId, userId);
+  }
+}
+
+/**
+ * A school's councils, before the caller is in one (#8757): what Start a
+ * council offers, and asking to join one that's already there. The service
+ * checks the caller is verified at the school.
+ */
+@ApiTags('Councils')
+@ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard)
+@UseInterceptors(AuthSyncInterceptor)
+@Controller('schools/:schoolId/councils')
+export class SchoolCouncilsController {
+  constructor(private readonly joinRequests: JoinRequestService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: "A school's councils",
+    description:
+      'Oldest first, with who started each and where the caller stands. Empty for a school the caller isn’t verified at.',
+  })
+  @ApiOkResponse({ type: [SchoolCouncilDto] })
+  list(
+    @CurrentUser('id') userId: string,
+    @Param('schoolId', ParseUUIDPipe) schoolId: string,
+  ): Promise<SchoolCouncilDto[]> {
+    return this.joinRequests.councilsAt(schoolId, userId);
+  }
+
+  @Post(':councilId/join-requests')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ThrottleExpensiveWrite()
+  @ApiOperation({
+    summary: 'Ask to join a council',
+    description:
+      'Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.',
+  })
+  @ApiNoContentResponse()
+  ask(
+    @CurrentUser('id') userId: string,
+    @Param('schoolId', ParseUUIDPipe) schoolId: string,
+    @Param('councilId', ParseUUIDPipe) councilId: string,
+  ): Promise<void> {
+    return this.joinRequests.ask(schoolId, councilId, userId);
   }
 }
 

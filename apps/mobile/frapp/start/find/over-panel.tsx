@@ -10,10 +10,9 @@ import {
 import type {
   FindFlow,
   FindResults,
-  FindSchools,
   FoundChapter,
-  FoundSchool,
 } from "@repo/hooks/use-find-flow";
+import type { FindSchools, FoundSchool } from "@repo/hooks/use-typed-school";
 import { START_WORDS } from "@repo/validation";
 import {
   color,
@@ -57,16 +56,24 @@ export function Card({
   );
 }
 
+/** At the end of a line that opens something. */
+export function Opens() {
+  return <Symbol name="open" tint={color.textMuted} />;
+}
+
 /** A line of a card that opens something. */
 export function CardRow({
   track,
   label,
+  ruled = false,
   onPress,
   children,
 }: {
   track: string;
   /** All of it, for a screen reader. */
   label: string;
+  /** Under another. */
+  ruled?: boolean;
   onPress: () => void;
   children: ReactNode;
 }) {
@@ -76,14 +83,18 @@ export function CardRow({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [
+        styles.row,
+        ruled && styles.ruled,
+        pressed && styles.rowPressed,
+      ]}
     >
       {children}
     </Pressable>
   );
 }
 
-function Words({
+export function RowWords({
   title,
   detail,
   status,
@@ -127,7 +138,7 @@ export function Schools({
               label={[school.name, school.short].filter(Boolean).join(", ")}
               onPress={() => onPick(school)}
             >
-              <Words title={school.name} detail={school.short} />
+              <RowWords title={school.name} detail={school.short} />
             </CardRow>
           </View>
         ))}
@@ -231,9 +242,9 @@ function Found({
       label={[name, detail, status].filter(Boolean).join(", ")}
       onPress={onPress}
     >
-      <Words title={name} detail={detail} status={status} />
+      <RowWords title={name} detail={detail} status={status} />
       {onFrapp ? (
-        <Symbol name="open" tint={color.textMuted} />
+        <Opens />
       ) : (
         <View style={styles.pill}>
           <Text style={styles.pillWords}>{START_WORDS.setUp}</Text>
@@ -272,8 +283,8 @@ export function Invites({ flow }: { flow: FindFlow }) {
               label={`${name}, ${from}`}
               onPress={() => flow.openInvite(token)}
             >
-              <Words title={name} detail={from} />
-              <Symbol name="open" tint={color.textMuted} />
+              <RowWords title={name} detail={from} />
+              <Opens />
             </CardRow>
           </View>
         );

@@ -18,6 +18,7 @@ import {
   COUNCIL_CHAPTERS_COPY,
   hasCouncilChapters,
   hasShellPlace,
+  setupLinesFor,
   SUGGESTION_WORDS,
 } from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
@@ -225,6 +226,14 @@ describe("a council's space", () => {
         path,
       ).toBe(true);
     }
+  });
+
+  it("opens a council's setup list, which its founder is offered (#8757)", () => {
+    expect(
+      setupLinesFor(["*"], {}, { kind: "council" }).length,
+    ).toBeGreaterThan(0);
+    expect(COUNCIL_ROUTES).toContain(PAGE_PATHS.setup);
+    expect(COUNCIL_ONLY_ROUTES).not.toContain(PAGE_PATHS.setup);
   });
 
   it("opens a council's Chapters, which the gate serves a council only (#7695)", () => {

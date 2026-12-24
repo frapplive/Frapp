@@ -532,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schools/by-domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The schools an email domain is
+         * @description The schools whose verified domain covers this one: one, several campuses that share it, or none. An alumni host is nobody's.
+         */
+        get: operations["SchoolController_listForDomain_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schools/mine": {
         parameters: {
             query?: never;
@@ -586,6 +606,26 @@ export interface paths {
          * @description Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.
          */
         post: operations["SchoolController_startVerification_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/verification/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm your school with the email you sign in with
+         * @description Makes the caller a member of the school by the address their sign-in already verified, with no code. 404 `school.not_found`; 400 `school.email.wrong_domain` when the school doesn't take that address, or the sign-in has no verified one; 409 `school.email.taken` when another account verified it.
+         */
+        post: operations["SchoolController_confirmSignInAddress_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9964,6 +10004,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is asking to join the council
+         * @description People at the school who asked, the longest wait first, with the school address they proved. Someone who joined another way or left the school is not listed.
+         */
+        get: operations["CouncilController_listJoinRequests_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/join-requests/{requestId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone who asked to join
+         * @description Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.
+         */
+        post: operations["CouncilController_acceptJoinRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/join-requests/{requestId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an ask to join away
+         * @description The person who asked is not told. 404 `join_request.gone` when another officer answered first.
+         */
+        post: operations["CouncilController_dismissJoinRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council-reviews/open": {
         parameters: {
             query?: never;
@@ -10470,6 +10570,46 @@ export interface paths {
         /** Share your email with the chapter's council, or not */
         put: operations["ChapterCouncilOfficersController_shareMyEmail_v1"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/councils": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A school's councils
+         * @description Oldest first, with who started each and where the caller stands. Empty for a school the caller isn’t verified at.
+         */
+        get: operations["SchoolCouncilsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to join a council
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         */
+        post: operations["SchoolCouncilsController_ask_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21857,6 +21997,16 @@ export interface components {
             /** @description The council's page on the school's site, or its advisor's email. */
             proof: string;
         };
+        JoinRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Jordan Reyes */
+            name: string | null;
+            /** @description The school address they proved. */
+            school_email: string | null;
+            /** Format: date-time */
+            asked_at: string;
+        };
         OpenCouncilReviewDto: {
             /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
             token: string;
@@ -22409,18 +22559,33 @@ export interface components {
         ShareMyCouncilEmailDto: {
             shared: boolean;
         };
+        SchoolCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example RPI IFC */
+            name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @description Who started it; null once their account is gone. */
+            started_by_name: string | null;
+            /**
+             * @description Where the caller stands: in it, asked to join within the last week, or neither.
+             * @enum {string}
+             */
+            standing: "member" | "asked" | "none";
+        };
         /** @enum {string} */
-        SetupLineKey: "members" | "roles" | "event" | "document";
+        SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
             done: boolean;
-            /** @description `members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines. */
+            /** @description `members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. `council-school`: how many addresses it shares with. Null on the other lines. */
             count: number | null;
-            /** @description `members`: personal invites still waiting. Null on the other lines. */
+            /** @description `members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines. */
             waiting: number | null;
             /** @description `roles`: the caller is the only one who holds an office. */
             only_you: boolean;
-            /** @description The name of the event or document that finished the line. */
+            /** @description What finished the line: the event, the document, the season, or the one school address. */
             name: string | null;
             /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
             starts_at: string | null;
@@ -23622,6 +23787,37 @@ export interface operations {
             };
         };
     };
+    SchoolController_listForDomain_v1: {
+        parameters: {
+            query: {
+                /** @description What follows the @ in an email address. */
+                domain: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolSummaryDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     SchoolController_listMine_v1: {
         parameters: {
             query?: never;
@@ -23699,6 +23895,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SentSchoolCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolController_confirmSignInAddress_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySchoolDto"];
                 };
             };
             /** @description Error */
@@ -43964,6 +44190,90 @@ export interface operations {
             };
         };
     };
+    CouncilController_listJoinRequests_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequestDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_acceptJoinRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_dismissJoinRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilReviewsController_open_v1: {
         parameters: {
             query?: never;
@@ -44973,6 +45283,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MyCouncilEmailDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolCouncilsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolCouncilDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolCouncilsController_ask_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+                councilId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

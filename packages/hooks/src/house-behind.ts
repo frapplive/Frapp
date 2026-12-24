@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { HouseLink } from "@repo/house-scene/link";
-import type { HouseFrame, HouseView } from "@repo/house-scene/view";
+import type { HouseFrame, HouseRoom, HouseView } from "@repo/house-scene/view";
 
 /** The longest the words stay away while the drawing gets somewhere. */
 export const WORDS_WAIT_MS = 4_000;
@@ -22,15 +22,18 @@ export const WORDS_WAIT_MS = 4_000;
  */
 export type HouseStage = "opening" | "up" | "gone";
 
+/** Where a screen stands: out on the street, or in one of the rooms. */
+export type HouseWhere = "street" | HouseRoom;
+
 export type HouseBehind = {
   stage: HouseStage;
   /** Where the drawing says you are standing (`houseSpot`), once it has said. */
   standing: string | null;
   /**
    * A screen with the house behind it is in front, until the returned call:
-   * inside it, outside it, or not yet known which house it is (null).
+   * where it stands, or null when it isn't known yet which house it is.
    */
-  enter: (inside: boolean | null) => () => void;
+  enter: (where: HouseWhere | null) => () => void;
   link: Pick<HouseLink, "show" | "leaveFree" | "finish">;
 };
 
@@ -55,8 +58,9 @@ export function useScreenOnHouse(
   free: HouseFrame | null,
 ): { arrived: boolean; hurry: () => void } {
   const { enter, link } = (inFront && behind) || {};
-  const inside = view && view.place === "room";
-  useEffect(() => enter?.(inside), [enter, inside]);
+  const where: HouseWhere | null =
+    view && (view.place === "room" ? view.room : "street");
+  useEffect(() => enter?.(where), [enter, where]);
 
   // By what they say, since a screen puts both together afresh on every render.
   const freeNow = free && JSON.stringify(free);

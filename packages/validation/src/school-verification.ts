@@ -92,27 +92,11 @@ export const SCHOOL_REFUSAL = {
   contextInvalid: "school.context.invalid",
 } as const;
 
-/** The onboarding step's words, the same on web and the phone. */
+/** The words around proving a school email, the same on web and the phone. */
 export const SCHOOL_STEP_COPY = {
-  title: "Where do you go to school?",
-  searchLabel: "School",
-  searchPlaceholder: "Search for your school",
-  noMatch: "No school matches that. Check the spelling, or skip for now.",
-  /** Where there is no skip: Start a council's own school step (#8150). */
-  noMatchNoSkip: "No school matches that. Check the spelling.",
-  searchFailed: "Couldn't search schools. Check your connection and try again.",
-  change: "Change",
   emailLabel: "School email",
   sendCode: "Send code",
-  codeLabel: "Code",
-  verify: "Verify",
-  resend: "Send a new code",
-  useAnotherEmail: "Use another email",
-  skip: "Not a student? Skip for now",
-  continue: "Continue",
-  goToChat: "Go to chat",
   notAnEmail: "Enter your school email address.",
-  codeIncomplete: `Enter the ${SCHOOL_CODE_LENGTH}-digit code from the email.`,
   sendFailed: "Couldn't send the code.",
   verifyFailed: "Couldn't check the code.",
 } as const;
@@ -125,11 +109,6 @@ export function schoolCodeSentLine(email: string): string {
 /** "Send a new code in 42s", while the resend waits. */
 export function schoolResendWaitLine(seconds: number): string {
   return `Send a new code in ${Math.max(1, Math.ceil(seconds))}s`;
-}
-
-/** "You're verified at Rensselaer Polytechnic Institute". */
-export function schoolVerifiedLine(schoolName: string): string {
-  return `You're verified at ${schoolName}`;
 }
 
 /**

@@ -14,6 +14,11 @@ const h = vi.hoisted(() => ({
   hide: vi.fn(),
 }));
 
+// Its rule and words are `chapters-screen.spec.tsx`'s; a chapter's is empty.
+vi.mock("@/frapp/council/council-notice", async () => {
+  const { Text } = await import("react-native");
+  return { CouncilNotice: () => <Text>{"the council's notice"}</Text> };
+});
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -117,6 +122,11 @@ describe("the setup row atop Chat", () => {
 });
 
 describe("the setup page", () => {
+  it("carries the council's notice while Frapp checks it (#8757)", async () => {
+    await draw(<SetupScreen />);
+    expect(text()).toContain("the council's notice");
+  });
+
   it("draws a part of the bar for each line, and each line's state in words", async () => {
     await draw(<SetupScreen />);
     expect(text()).toContain(WORDS.title);

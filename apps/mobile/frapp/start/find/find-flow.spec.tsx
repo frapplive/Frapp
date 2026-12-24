@@ -6,7 +6,6 @@ import {
 } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BackHandler, Keyboard } from "react-native";
 import type { HouseView } from "@repo/house-scene/view";
@@ -112,8 +111,13 @@ import { HOME_PATH } from "../../shell/places";
 import { opacity, timing } from "../../theme";
 import { MoreMenu } from "../../ui/menu";
 import { FrappUi } from "../../ui/provider";
-import { FOUND_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";
-import { FindFlow, startCouncilUrl } from "./find-flow";
+import {
+  FOUND_FLOW_PATH,
+  joinFlowPath,
+  SIGN_IN_FLOW_PATH,
+  START_COUNCIL_FLOW_PATH,
+} from "../paths";
+import { FindFlow } from "./find-flow";
 
 const FIRST_ASK = {
   data: undefined as unknown,
@@ -326,11 +330,10 @@ describe("finding your chapter on the phone", () => {
     expect(house().place).toBe("room");
   });
 
-  it("starts a council in the browser, on this build's own web app (#5933)", async () => {
+  it("starts a council on its own path", async () => {
     await draw();
     await press(START_WORDS.startCouncil);
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(startCouncilUrl());
-    expect(startCouncilUrl()).toBe(`${PRODUCTION_APP_ORIGIN}/start-council`);
+    expect(router.push).toHaveBeenCalledWith(START_COUNCIL_FLOW_PATH);
   });
 
   it("records nothing from Google Play's own robot", async () => {

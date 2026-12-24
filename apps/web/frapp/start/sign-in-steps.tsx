@@ -189,7 +189,17 @@ export function SignInSteps({
           at === "ways" ? (
             <WaysIn flow={flow} />
           ) : at === "code" ? (
-            <Code flow={flow} />
+            <CodeAsked
+              code={flow.code}
+              onChange={flow.typeCode}
+              length={EMAIL_CODE_LENGTH}
+              checking={flow.doing === "check"}
+              wrong={flow.wrongCodes}
+              error={flow.error}
+              seconds={flow.seconds}
+              held={flow.doing !== null}
+              onAgain={flow.sendAgain}
+            />
           ) : (
             <Address flow={flow} withPassword={at === "password"} />
           )
@@ -339,8 +349,33 @@ export function StepForm({
 }
 
 /** The six digits, checked as the last one goes in, and another email. */
-function Code({ flow }: { flow: SignInFlow }) {
-  const { seconds, doing } = flow;
+export function CodeAsked({
+  code,
+  onChange,
+  onComplete,
+  length,
+  checking,
+  wrong,
+  error,
+  seconds,
+  held,
+  onAgain,
+}: {
+  code: string;
+  onChange: (code: string) => void;
+  /** Where `onChange` doesn't check the whole of it by itself. */
+  onComplete?: (code: string) => void;
+  length: number;
+  checking: boolean;
+  /** How many were wrong. */
+  wrong: number;
+  error: string | null;
+  /** Until another may be sent. */
+  seconds: number;
+  /** One is on its way, or being checked. */
+  held: boolean;
+  onAgain: () => void;
+}) {
   const field = useRef<HTMLInputElement>(null);
   const why = useId();
   return (
@@ -348,16 +383,17 @@ function Code({ flow }: { flow: SignInFlow }) {
       <CodeBoxes
         ref={field}
         autoFocus
-        value={flow.code}
-        onChange={flow.typeCode}
-        length={EMAIL_CODE_LENGTH}
+        value={code}
+        onChange={onChange}
+        onComplete={onComplete}
+        length={length}
         label={START_WORDS.codeLabel}
-        checking={doing === "check"}
-        wrong={flow.wrongCodes}
-        invalid={flow.error !== null}
-        describedBy={flow.error === null ? undefined : why}
+        checking={checking}
+        wrong={wrong}
+        invalid={error !== null}
+        describedBy={error === null ? undefined : why}
       />
-      <Refused id={why}>{flow.error}</Refused>
+      <Refused id={why}>{error}</Refused>
       <Later
         label={
           seconds > 0
@@ -365,11 +401,11 @@ function Code({ flow }: { flow: SignInFlow }) {
             : START_WORDS.sendAgain
         }
         track={START_WORDS.sendAgain}
-        held={seconds > 0 || doing !== null}
+        held={seconds > 0 || held}
         onClick={() => {
           // The press holds this button, which would drop the keyboard's place.
           field.current?.focus();
-          flow.sendAgain();
+          onAgain();
         }}
       />
     </>

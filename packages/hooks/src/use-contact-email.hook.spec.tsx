@@ -129,6 +129,7 @@ describe("your contact emails (#8944)", () => {
     expect(result.current.form.code).toBe("123456");
     expect(sayFailed).toHaveBeenCalledWith(
       expect.stringMatching(/^Couldn't check the code/),
+      expect.any(Function),
     );
   });
 

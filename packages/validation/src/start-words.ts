@@ -10,12 +10,15 @@
  */
 
 import type { ArchetypeKey } from "@repo/org-archetypes";
+import { FRAPP_TEAM_EMAIL } from "./council-review";
 import { MINIMUM_AGE } from "./legal";
 import { SWITCH_CHAPTER_FAILED } from "./shell-places";
 
 /** A name kept on one line, unless it is too long to be. */
 const together = (name: string): string =>
   name.length < 21 ? name.replace(/ /g, "\u00a0") : name;
+
+const SCHOOL_MISSING = "My school isn't on Frapp";
 
 /** The longest name a button has room for on the narrowest phone. */
 const FITS_A_BUTTON = 23;
@@ -168,6 +171,43 @@ export const START_WORDS = {
   linkNotReady: "Link not ready",
   linkFailed: "Your link couldn't be made.",
   shareFailed: "The link couldn't be shared.",
+
+  /* A council: the school first, by the email its founder has there. */
+  schoolEmail: "Your school email",
+  schoolEmailHint: "you@school.edu",
+  notASchoolEmail: "Enter your school email address.",
+  codeFailed: "Couldn't send the code.",
+  codeCheckFailed: "Couldn't check the code.",
+  schoolMissing: SCHOOL_MISSING,
+  /** Told to the Frapp team, from their own mail. */
+  schoolMissingMail: `mailto:${FRAPP_TEAM_EMAIL}?subject=${encodeURIComponent(SCHOOL_MISSING)}`,
+  /** One address several campuses share, or a school of theirs to pick. */
+  whichSchool: "Which school?",
+  schoolsFailed: "Couldn't load your school.",
+  whichCouncil: "Which council?",
+  /** The councils the school has already, over the ones it doesn't. */
+  councilsThere: "Already on Frapp",
+  councilsNew: "Start a new one",
+  startedBy: (name: string) => `Started by ${name}`,
+  ask: "Ask to join",
+  asked: "Asked",
+  openCouncil: "Open",
+  askFailed: "Couldn't ask to join.",
+  councilsFailed: "Couldn't load your school's councils.",
+  councilName: "Council name",
+  title: "Your title",
+  otherTitle: "Something else",
+  ownTitle: "Your title, as you'd write it",
+  ownTitleHint: "Recruitment Chair",
+  setUpCouncil: "Start council",
+  startingCouncil: (name: string) => `Starting ${together(name)}`,
+  councilFailed: "Couldn't start the council.",
+  contacted: "The Frapp team has been contacted",
+  meanwhile: "You can set up your council while you wait.",
+  willEmail: "We'll email you here when your council is approved.",
+  setUpYourCouncil: "Set up your council",
+  /** The council is there, and this session couldn't go into it. */
+  openFailed: (name: string) => `Couldn't open ${name}.`,
 
   /* An invite. */
   invited: (who: string, name: string) =>

@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BILLING_SETTINGS_PATH } from '@repo/validation';
+import { BILLING_SETTINGS_PATH, spaceLink } from '@repo/validation';
 import {
   EMAIL_PROVIDER,
   type IEmailProvider,
@@ -61,7 +61,7 @@ const managesBilling = (role: { permissions: string[] }) =>
 @Injectable()
 export class BillingReminderService {
   private readonly logger = new Logger(BillingReminderService.name);
-  private readonly billingUrl: string;
+  private readonly appOrigin: string;
 
   constructor(
     @Inject(CHAPTER_REPOSITORY)
@@ -76,7 +76,7 @@ export class BillingReminderService {
     private readonly analytics: AnalyticsService,
     config: ConfigService,
   ) {
-    this.billingUrl = `${resolveAppOrigin(config)}${BILLING_SETTINGS_PATH}`;
+    this.appOrigin = resolveAppOrigin(config);
   }
 
   /** The sweep: every chapter with a reminder due and not sent yet. */
@@ -220,7 +220,11 @@ export class BillingReminderService {
           to: contact.email,
           chapterName: chapter.name,
           reminder,
-          billingUrl: this.billingUrl,
+          billingUrl: spaceLink(
+            this.appOrigin,
+            BILLING_SETTINGS_PATH,
+            chapter.id,
+          ),
         }),
     );
     return went.filter(Boolean).length;

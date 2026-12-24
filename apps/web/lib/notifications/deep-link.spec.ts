@@ -42,6 +42,20 @@ describe("deepLinkFor: task notifications", () => {
   });
 });
 
+describe("deepLinkFor: members", () => {
+  const members = (target: Record<string, string>) => ({
+    ...notification("n-members", "members", "2026-12-22T15:00:00Z"),
+    data: { target: { screen: "members", ...target } },
+  });
+
+  it("opens Invited for an ask to join a council, else the Directory (#8757)", () => {
+    expect(deepLinkFor(members({ view: "invited" }))).toBe(
+      "/members?tab=invited",
+    );
+    expect(deepLinkFor(members({}))).toBe("/members");
+  });
+});
+
 describe("deepLinkFor: recruitment (#5934)", () => {
   const rush = (target: Record<string, string>) => ({
     ...notification("n-rush", "rush", "2026-11-24T15:00:00Z"),

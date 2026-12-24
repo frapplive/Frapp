@@ -197,6 +197,52 @@ describe("AppGate", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  describe("an address that names its space (#8757)", () => {
+    const council = { chapter_id: "c2", has_completed_onboarding: true };
+    const at = (search: string) => {
+      const href = `http://localhost/members${search}`;
+      vi.stubGlobal("location", { href, search, replace });
+    };
+    const stripped = vi.fn();
+    beforeEach(() => {
+      stripped.mockReset();
+      vi.stubGlobal("history", { replaceState: stripped });
+    });
+
+    it("opens that space on the same page, drawing none of the one left", async () => {
+      state.chapters = read([member, council]);
+      at("?tab=invited&space=c2");
+      drawGate();
+      expect(pageShows()).toBe(false);
+      expect(state.selectChapter).toHaveBeenCalledWith("c2");
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith("/members?tab=invited"),
+      );
+      expect(pageShows()).toBe(false);
+    });
+
+    it.each([
+      ["is open already", "c1"],
+      ["the account isn't in", "c9"],
+    ])("only comes off the address when it %s", (_name, space) => {
+      state.chapters = read([member, council]);
+      at(`?tab=invited&space=${space}`);
+      drawGate();
+      expect(state.selectChapter).not.toHaveBeenCalled();
+      expect(stripped).toHaveBeenCalledWith(null, "", "/members?tab=invited");
+      expect(pageShows()).toBe(true);
+    });
+
+    it("stays in the open space when the other won't open", async () => {
+      state.chapters = read([member, council]);
+      state.selectChapter.mockResolvedValueOnce(false);
+      at("?space=c2");
+      drawGate();
+      await waitFor(() => expect(pageShows()).toBe(true));
+      expect(replace).not.toHaveBeenCalled();
+    });
+  });
+
   it("puts the Terms in front of an account that has not agreed, and no page", () => {
     state.legal = read({ required: true });
     drawGate();

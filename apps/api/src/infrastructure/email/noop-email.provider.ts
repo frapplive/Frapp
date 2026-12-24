@@ -3,6 +3,7 @@ import type {
   IEmailProvider,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
+  SendJoinRequestEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendBillingReminderEmailParams,
@@ -151,6 +152,13 @@ export class NoopEmailProvider implements IEmailProvider {
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) ${params.mail.kind} on the suggestions board`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendJoinRequestEmail(params: SendJoinRequestEmailParams): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) join request: ${params.councilUrl}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

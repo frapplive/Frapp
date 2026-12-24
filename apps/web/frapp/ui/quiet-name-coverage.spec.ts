@@ -20,9 +20,9 @@ const NOT_QUIET: Record<string, string> = {
   "Couldn't close the form": "The same words as on a chat's form.",
   "Couldn't open the form": "The same words as on a chat's form.",
   "Pick your school": "The chapter's own school, on its profile.",
+  "council-flow: school search failed":
+    "The council's school, not a candidate search.",
   "reports-page: line": "An officer's exports, not a member's report.",
-  "school-verify: code step failed": "A founder's own school email.",
-  "school-verify: send code failed": "A founder's own school email.",
 };
 
 describe("quiet names", () => {

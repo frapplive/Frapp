@@ -25,7 +25,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The search lists three at most, because the next letter finds the rest and a longer list would cover the room.
 - A chapter added by hand is typed one thing at a time, each going up on the wall. Its school is offered from Frapp's own list, so a council there can find it, and what was typed is kept when it isn't on that list.
 - The examples in empty fields are made up, from the TV show Greek (Kappa Tau Gamma, Cyprus-Rhodes University), never a real chapter or school (Paul, 2026-12-19).
-- Start a council is a page of the web app, so on the phone it opens the browser.
+- Start a council is on Find a chapter and behind a chapter's name, on web and the phone ([§ Starting a council](#starting-a-council)).
 - Sign out and Delete account are in the corner menu, here, on Your chapters and on `/welcome`, because an account that isn't in the app yet can't reach Settings ([`data-retention.md` § Where it is offered](data-retention.md#where-it-is-offered)).
 - The chapter picked to start and the search are kept only while the page is, and every sign-out lets them go, because the next account on the device would found that chapter under its own name.
 - `?chapter=` starts the search with that name, through the sign-in too. The website's "Start your chapter" uses it.
@@ -40,6 +40,18 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The logo is sent after the chapter is made, because there is nowhere to keep it before. One that didn't upload is said there, and is added from Settings.
 - A chapter that couldn't be made goes back to the name step with everything kept, and one press tries again.
 - Then the founder can send the invite link, or leave it for later, and lands in #general.
+
+## Starting a council
+- It is the less common way in, so it splits off as a quiet line and shares nothing with founding but the house (Paul, 2026-12-23: "we should fold council sign up into the new onboarding design"). It has a room of its own.
+- The school email comes first, because everything after it depends on the school. Only someone starting a council confirms one; nobody starting or joining a chapter is asked (Paul, 2026-12-23).
+- The address finds the school, so nobody picks one from a list. Only an address several campuses share asks which, and an address no school is known by asks for the school after it.
+- Someone who signed in with their school's address, or is verified there already, is asked for nothing again.
+- The councils the school already has are shown before the types, so nobody starts a second IFC. Theirs opens, and someone else's is asked to join.
+- It is named for its type. Only a council of no listed type is given a name.
+- It ends waiting on the Frapp team, and still opens: setting it up doesn't wait for the approval (Paul, 2026-12-22: "In the meantime they can continue to set up their council"). The approval email goes to the school address, because that is the one we checked.
+- It asks for no website or Instagram. When the team needs one to check a council by, it asks, and the council's own page takes the answer.
+- What was put in is kept for someone who goes back and comes in again, and is let go at sign-out.
+- What a council's start does on the server, asking to join one, and who approves it: [`school-layer.md` § 5.3](../architecture/school-layer.md#53-creating-a-council-picking-a-role-renaming-titles).
 
 ## First-Officer Onboarding Wizard
 - "This account has no chapter" is the only safe reason to offer founding by itself. No client can tell a chapter that was never set up from one that kept the defaults.

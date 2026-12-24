@@ -128,6 +128,11 @@ describe('CouncilLinkNoticeService', () => {
         ([params]: [{ to: string }]) => params.to,
       ),
     ).toEqual(['morgan@example.com', 'casey@example.com']);
+    expect(email.sendCouncilAskEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        answerUrl: 'https://app.example.com/?space=beta',
+      }),
+    );
     expect(repo.settleNotice).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'link' }),
       new Date(NOW.getTime() + 3 * DAY),
@@ -135,7 +140,7 @@ describe('CouncilLinkNoticeService', () => {
   });
 
   it("tells the council's officers about a request, with who asked", async () => {
-    const { service, rbac, notifications } = setup(
+    const { service, rbac, email, notifications } = setup(
       claimed({ proposed_by_side: 'chapter', proposed_by: 'morgan' }),
     );
     await service.tell('link');
@@ -149,6 +154,11 @@ describe('CouncilLinkNoticeService', () => {
         title: 'Beta Theta Omega asks to join Interfraternity Council',
         body: 'Morgan Ellis, President',
         data: { target: { screen: 'council_chapters' } },
+      }),
+    );
+    expect(email.sendCouncilAskEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        answerUrl: 'https://app.example.com/?space=ifc',
       }),
     );
   });

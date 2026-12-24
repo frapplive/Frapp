@@ -31,7 +31,6 @@ import { DEFAULT_CHAPTER_ACCENT, type AccentSwatch } from "./chapter-identity";
 import { failureLine } from "./error-copy";
 import {
   foundChapterBody,
-  foundingChannelNames,
   foundingChoiceIsComplete,
   foundingMarkChapter,
   foundingShareText,
@@ -53,6 +52,7 @@ import {
   type RoomSoFar,
 } from "./start-house";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { channelsMade, useMadeRows, youMade } from "./use-made-rows";
 import {
   accessibleChaptersQuery,
   useListChapters,
@@ -79,22 +79,7 @@ export type FoundStep =
 
 /** How many colors are offered. */
 const DOTS = 8;
-/** How many things a new chapter gets: a row each, and a tick each. */
-const GOTTEN = 3;
 const SET_UP_FAILED = "found-flow: set up failed";
-
-/** One thing the new chapter gets, said while it is being made. */
-export type FoundRow = {
-  key: "you" | "channels" | "link";
-  words: string;
-  /**
-   * The truth about it, never a script: `missed` is a read that failed, and
-   * what comes next stands without it.
-   */
-  state: "doing" | "done" | "missed";
-  /** The whole of it for a screen reader, which can't see the mark. */
-  spoken: string;
-};
 
 /** What only an app can do. */
 export type FoundCalls = {
@@ -220,9 +205,6 @@ export function useFoundFlow({
   const [accent, setAccent] = useState(start.identity.colorAccent);
   // From here on it is on Frapp, whether or not this session is in it yet.
   const [madeId, setMadeId] = useState<string | null>(null);
-  const [ticked, setTicked] = useState(0);
-  // Nothing is waited for any longer: what isn't known by now isn't there yet.
-  const [waited, setWaited] = useState(false);
   const [failed, setFailed] = useState<ActionFailure | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -260,67 +242,23 @@ export function useFoundFlow({
     return () => clearTimeout(timer);
   }, [step, goOn, waits.hang]);
 
-  // What it has, in the order it is said. Each is ticked off when it is true,
-  // a beat after the one before it.
-  const count = channels.isSuccess
-    ? foundingChannelNames(channels.data).length
-    : null;
-  const things: (Pick<FoundRow, "key" | "words"> & {
-    known: boolean;
-    has: boolean;
-  })[] = [
-    {
-      key: "you",
-      words: named.shown
-        ? START_WORDS.asTitle(named.shown, START_WORDS.president)
-        : START_WORDS.president,
-      known: madeId !== null,
-      has: true,
-    },
-    {
-      key: "channels",
-      words: count ? START_WORDS.channels(count) : START_WORDS.channelsNamed,
-      known: open && !channels.isPending,
-      has: !!count,
-    },
-    {
-      key: "link",
-      words: START_WORDS.inviteLink,
-      known: link.state !== "waiting",
-      has: link.state === "ready",
-    },
-  ];
-  const rows = things.map(({ key, words, has }, at): FoundRow => {
-    const state = at >= ticked ? "doing" : has ? "done" : "missed";
-    return {
-      key,
-      words,
-      state,
-      spoken: `${words}, ${START_WORDS.rowState[state]}`,
-    };
-  });
-
-  const settingUp = step === "setting-up";
-  const next = things[ticked];
-  const due = settingUp && (!next || next.known || waited);
-  useEffect(() => {
-    if (!due) return;
-    const timer = setTimeout(
-      () => {
-        if (ticked < GOTTEN) setTicked(ticked + 1);
-        else setStep("ready");
+  // What it has, in the order it is said.
+  const { rows, ticked } = useMadeRows({
+    things: [
+      youMade(named.shown, START_WORDS.president, madeId !== null),
+      channelsMade(open, channels),
+      {
+        key: "link" as const,
+        words: START_WORDS.inviteLink,
+        known: link.state !== "waiting",
+        has: link.state === "ready",
       },
-      ticked === 0 ? 0 : waits.beat,
-    );
-    return () => clearTimeout(timer);
-  }, [due, ticked, waits.beat]);
-  // A read that never answers doesn't keep the founder.
-  const made = madeId !== null;
-  useEffect(() => {
-    if (!made) return;
-    const timer = setTimeout(() => setWaited(true), waits.longest);
-    return () => clearTimeout(timer);
-  }, [made, waits.longest]);
+    ],
+    up: step === "setting-up",
+    made: madeId !== null,
+    waits,
+    done: () => setStep((now) => (now === "setting-up" ? "ready" : now)),
+  });
 
   const enter = () =>
     go.intoApp(

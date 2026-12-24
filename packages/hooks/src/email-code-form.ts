@@ -47,6 +47,7 @@ export function useEmailCodeForm({
   confirm,
   onConfirmed,
   sayFailed,
+  starts = "",
 }: {
   words: EmailCodeFormWords;
   codeLength: number;
@@ -56,19 +57,24 @@ export function useEmailCodeForm({
   send: Step<string, { email: string; resend_after_seconds: number }>;
   confirm: Step<string, unknown>;
   onConfirmed: () => void;
-  sayFailed: (line: string) => void;
+  /** `again` where nothing on the step would do it again. */
+  sayFailed: (line: string, again?: () => void) => void;
+  /** An address to start from, there to be changed. */
+  starts?: string;
 }) {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(starts);
   const [code, setCode] = useState("");
   /** Where the newest code went; `null` while the address is being typed. */
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Codes that were wrong, which a drawing of the boxes answers. */
+  const [wrongCodes, setWrongCodes] = useState(0);
   const wait = useSendAgainCountdown(0);
 
-  const failed = (cause: unknown, what: string) => {
+  const failed = (cause: unknown, what: string, again?: () => void) => {
     const refusal = sentRefusalOf(cause, refusals);
     if (refusal) setError(refusal);
-    else sayFailed(toastLine(what, errorCopy(cause, what)));
+    else sayFailed(toastLine(what, errorCopy(cause, what)), again);
   };
 
   async function sendTo(address: string) {
@@ -98,9 +104,17 @@ export function useEmailCodeForm({
       wait.restart(0);
       onConfirmed();
     } catch (cause) {
-      failed(cause, words.confirmFailed);
-      // A dropped connection keeps the digits, so Confirm sends them again.
-      if (!canTryAgain(cause)) setCode("");
+      // A dropped connection keeps the digits, to be sent again.
+      const kept = canTryAgain(cause);
+      failed(
+        cause,
+        words.confirmFailed,
+        kept ? () => void check(value) : undefined,
+      );
+      if (!kept) {
+        setCode("");
+        setWrongCodes((count) => count + 1);
+      }
     }
   }
 
@@ -119,6 +133,9 @@ export function useEmailCodeForm({
       setError(null);
     },
     error,
+    /** Says what is wrong with the address, where the screen found it out. */
+    refuse: setError,
+    wrongCodes,
     /** Something typed that closing would lose. */
     changed: typed.length > 0,
     pending: send.isPending || confirm.isPending,

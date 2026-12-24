@@ -9,9 +9,11 @@ import {
 } from "@repo/formatting";
 import {
   isNewChapter,
+  isOptionalSetupLine,
   SETUP_CHECKLIST_DISMISS_KEY,
   SETUP_CHECKLIST_WORDS,
   setupLinesFor,
+  type RecruitmentModel,
   TOAST_UNDO_WORD,
   type SetupLineKey,
 } from "@repo/validation";
@@ -66,6 +68,17 @@ function eventMeta(line: SetupLine, now: Date): string {
 export function setupLineMeta(line: SetupLine, now: Date): string {
   const words = SETUP_CHECKLIST_WORDS;
   switch (line.key) {
+    case "council-chapters": {
+      const waiting = line.waiting ?? 0;
+      if (!line.done) return words.noChapters;
+      return [
+        line.count && words.inCouncil(line.count),
+        waiting && words.waiting(waiting),
+      ]
+        .filter(Boolean)
+        .join(", ");
+    }
+    case "council-officers":
     case "members": {
       const waiting = line.waiting ?? 0;
       if (!line.done) return words.justYou;
@@ -80,10 +93,17 @@ export function setupLineMeta(line: SetupLine, now: Date): string {
       return line.done ? eventMeta(line, now) : words.noEvent;
     case "document":
       return line.name ?? words.noDocument;
+    case "council-season":
+      return line.name ?? words.noSeason;
+    case "council-form":
+      return line.done ? words.formOpen : words.formNotOpen;
+    case "council-school":
+      if (!line.done) return words.optional;
+      return line.name ?? words.addresses(line.count ?? 0);
   }
 }
 
-/** The list from what was read. */
+/** The list from what was read. An optional line is in it, and not counted. */
 export function setupList(lines: readonly SetupLine[], now: Date): SetupList {
   const rows = lines.map((line) => ({
     key: line.key,
@@ -91,12 +111,13 @@ export function setupList(lines: readonly SetupLine[], now: Date): SetupList {
     meta: setupLineMeta(line, now),
     done: line.done,
   }));
-  const done = rows.filter((row) => row.done).length;
+  const counted = rows.filter((row) => !isOptionalSetupLine(row.key));
+  const done = counted.filter((row) => row.done).length;
   return {
     rows,
     done,
-    total: rows.length,
-    progress: SETUP_CHECKLIST_WORDS.progress(done, rows.length),
+    total: counted.length,
+    progress: SETUP_CHECKLIST_WORDS.progress(done, counted.length),
   };
 }
 
@@ -125,7 +146,10 @@ function useOfferedLines(now: Date) {
   };
 }
 
-type OfferedChapter = { enabled_modules?: Record<string, boolean> | null };
+type OfferedChapter = {
+  enabled_modules?: Record<string, boolean> | null;
+  recruitment_model?: RecruitmentModel | null;
+};
 
 function offeredLines(
   chapterId: string | null | undefined,
@@ -138,13 +162,15 @@ function offeredLines(
   const membership = memberships.find((row) => row.chapter_id === chapterId);
   if (
     !membership ||
-    (membership.kind ?? membership.chapter.kind) === "council" ||
     !isNewChapter(membership.chapter.created_at, now) ||
     membership.dismissed_ops_nudges?.includes(SETUP_CHECKLIST_DISMISS_KEY)
   ) {
     return NO_LINES;
   }
-  return setupLinesFor(permissions, chapter.enabled_modules);
+  return setupLinesFor(permissions, chapter.enabled_modules, {
+    kind: membership.kind ?? membership.chapter.kind ?? "chapter",
+    recruitmentModel: chapter.recruitment_model,
+  });
 }
 
 export interface SetupChecklist {
@@ -153,7 +179,7 @@ export interface SetupChecklist {
   title: string;
   /** `null` until it has loaded. */
   list: SetupList | null;
-  /** Every line of theirs is done, a previewed role's or not. */
+  /** Every line of theirs but an optional one is done, a previewed role's or not. */
   finished: boolean;
   failed: boolean;
   retrying: boolean;
@@ -214,7 +240,7 @@ export function useSetupChecklist({
     finished:
       !!keys?.length &&
       keys.every((key) => lines?.some((line) => line.key === key)) &&
-      !!lines?.every((line) => line.done),
+      !!lines?.every((line) => line.done || isOptionalSetupLine(line.key)),
     failed:
       keys === null
         ? waitingOn.some((read) => read.isError)

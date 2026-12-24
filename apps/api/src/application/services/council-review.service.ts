@@ -8,6 +8,7 @@ import {
   COUNCIL_REVIEW_OWN_COUNCIL_CODE,
   COUNCIL_REVIEW_PATH,
   COUNCIL_REVIEW_WORDS,
+  spaceLink,
   type AnalyticsProperties,
   type CouncilReviewDecision,
   type CouncilReviewState,
@@ -109,6 +110,21 @@ export class CouncilReviewService {
         error,
       });
     }
+  }
+
+  /**
+   * Whether the council was ever made whole: {@link started} ran for it, or
+   * it was approved or asked a chapter to join, which one from before
+   * `started_title` was kept can say.
+   */
+  async wasStarted(councilId: string): Promise<boolean> {
+    const review = await this.reviews.find(councilId);
+    if (review?.started_title != null || review?.status === 'approved') {
+      return true;
+    }
+    return (
+      (await this.affiliations.findLiveLinksForCouncil(councilId)).length > 0
+    );
   }
 
   /** Where the check stands, for the council's own members. */
@@ -274,7 +290,7 @@ export class CouncilReviewService {
         councilName: mail.council_name,
         schoolName: mail.school_name,
         invitesSent: approved ? mail.invites_waiting : 0,
-        councilUrl: this.appOrigin,
+        councilUrl: spaceLink(this.appOrigin, '/', mail.council_id),
       }));
     if (sent) {
       await this.reviews.settleMail(mail.council_id, mail.status, null);

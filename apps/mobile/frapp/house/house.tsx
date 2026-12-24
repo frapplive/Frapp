@@ -17,6 +17,7 @@ import {
   useScreenOnHouse,
   type HouseBehind,
   type HouseStage,
+  type HouseWhere,
 } from "@repo/hooks/house-behind";
 import { HouseLink } from "@repo/house-scene/link";
 import type { HouseEvent, HouseFrame, HouseView } from "@repo/house-scene/view";
@@ -64,7 +65,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const canDraw = useMemo(() => loadWebView() !== null && !!housePage(), []);
   const [asked, setAsked] = useState(false);
   const [inFront, setInFront] = useState(0);
-  const [inside, setInside] = useState<boolean | null>(null);
+  const [where, setWhere] = useState<HouseWhere | null>(null);
   const [standing, setStanding] = useState<string | null>(null);
   const [letters, setLetters] = useState<string | null>();
   const [lot, setLot] = useState<Lot | null>(null);
@@ -90,10 +91,10 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     };
   }, [holding]);
 
-  const enter = useCallback((isInside: boolean | null) => {
+  const enter = useCallback((isWhere: HouseWhere | null) => {
     setAsked(true);
     // Not known yet leaves the picture that is up where it is.
-    setInside((last) => isInside ?? last);
+    setWhere((last) => isWhere ?? last);
     setInFront((count) => count + 1);
     return () => setInFront((count) => count - 1);
   }, []);
@@ -157,8 +158,8 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             // A page that was lost is never opened again: a new one is.
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
-          {stage === "up" || inside === null || !lot ? null : (
-            <Still inside={inside} lot={lot} />
+          {stage === "up" || where === null || !lot ? null : (
+            <Still where={where} lot={lot} />
           )}
         </View>
       ) : null}
@@ -204,9 +205,9 @@ function HousePage({
  * It is Frapp's own whoever's the drawing will be: the words are never on the
  * bare dark, and a chapter's letters and color come over it as it is drawn.
  */
-function Still({ inside, lot }: { inside: boolean; lot: Lot }) {
+function Still({ where, lot }: { where: HouseWhere; lot: Lot }) {
   const window = useWindowDimensions();
-  const of = inside ? "room" : "street";
+  const of = where === "chapter" ? "room" : where;
   // Its own box, as the drawing goes by: Android's window can leave out its bars.
   const [box, setBox] = useState<{ width: number; height: number }>();
   return (

@@ -250,6 +250,7 @@ export * from "./use-interest-form";
 export * from "./use-invite-funnel";
 export * from "./use-invite-link";
 export * from "./use-invites";
+export * from "./use-join-requests";
 export * from "./use-list-moving";
 export * from "./use-meetings";
 export * from "./use-members";

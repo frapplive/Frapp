@@ -192,7 +192,7 @@ import {
   stagedPhotosEra,
   stagePhotos,
 } from "@/lib/chat/staged-photos";
-import { ChapterPage, chapterPageHasRows } from "@/frapp/shell/chapter-page";
+import { ChapterPage } from "@/frapp/shell/chapter-page";
 import { ChatTab } from "@/frapp/shell/chat-tab";
 import {
   CHAPTER_ONLY_PATHS,
@@ -211,7 +211,6 @@ import { ShellTabBar } from "@/frapp/shell/tab-bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressNames } from "@/test/press-names";
-import { screenText } from "@/test/screen-text";
 
 /** The plus's line that starts a thread, spoken: the name, then its words. */
 const ASK_LINE = `${ASK_COPY.name}. ${ASK_COPY.placeholder}`;
@@ -288,8 +287,6 @@ describe("the phone shell's table of where things open", () => {
         // A council has no albums (#7694).
         PLACE_PATHS.photos,
         SHELL_PATHS.photoAlbum,
-        // The setup checklist is a chapter's (#6563).
-        SHELL_PATHS.setup,
         // The suggestions board reads names by chapter (#8869).
         SHELL_PATHS.suggestions,
         SHELL_PATHS.suggestion,
@@ -711,14 +708,6 @@ describe("the phone's shell", () => {
       expect(vi.mocked(router.push).mock.calls).toEqual([["/chapter"]]);
     });
 
-    it("draws the name as a plain title when the page would be empty", async () => {
-      state.permissions = [];
-      state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
-      await draw(<ChatTab />);
-      expect(labels("button")).not.toContain("Northfield, the chapter's page");
-      expect(screenText(tree!)).toContain("Northfield");
-    });
-
     it("opens search and notifications from its header, and says how many are unread", async () => {
       state.notifications = [{ read_at: null }, { read_at: "2026-12-01" }];
       await draw(<ChatTab />);
@@ -742,22 +731,6 @@ describe("the phone's shell", () => {
   });
 
   describe("the chapter's page", () => {
-    it("says whether it would hold a row", () => {
-      expect(chapterPageHasRows([], 1, false)).toBe(false);
-      expect(chapterPageHasRows(["messages", "calendar"], 1, false)).toBe(
-        false,
-      );
-      expect(chapterPageHasRows(["directory"], 1, false)).toBe(true);
-      expect(chapterPageHasRows(["photos"], 1, false)).toBe(true);
-      expect(chapterPageHasRows([], 2, false)).toBe(true);
-      // Chapter settings by the Settings lists' rule (#6456), not the
-      // shell's first guess: a place alone opens nothing.
-      expect(chapterPageHasRows([], 1, true)).toBe(true);
-      expect(chapterPageHasRows(["chapterSettings"], 1, false)).toBe(false);
-      // A council's Chapters (#8307).
-      expect(chapterPageHasRows([], 1, false, true)).toBe(true);
-    });
-
     it("leads a council's page with its Chapters (#8307)", async () => {
       state.chapter = { ...state.chapter, kind: "council" };
       await draw(<ChapterPage />);
@@ -781,6 +754,7 @@ describe("the phone's shell", () => {
         "Recruitment",
         "Photos",
         "Chapter settings",
+        "Start a council",
       ]);
       await press("Recruitment");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/recruitment"]]);
@@ -797,7 +771,14 @@ describe("the phone's shell", () => {
       state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
       await draw(<ChapterPage />);
       // Photos has no module: every member has the chapter's albums.
-      expect(labels("button")).toEqual(["Back to Chat", "Directory", "Photos"]);
+      expect(labels("button")).toEqual([
+        "Back to Chat",
+        "Directory",
+        "Photos",
+        "Start a council",
+      ]);
+      await press("Start a council");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/start-council"]]);
     });
 
     it("switches chapter from a sheet, and lands on the first tab", async () => {
