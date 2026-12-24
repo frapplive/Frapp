@@ -284,7 +284,7 @@ export function SearchScreen() {
             onRetry={find.filesFailure.retry}
           />
         ) : null}
-        {find.lookedIn ? (
+        {find.lookedIn !== null ? (
           <View style={styles.missed}>
             <Text style={styles.missedTitle}>
               {nothingForLine(find.letters)}

@@ -115,14 +115,19 @@ export class SupabaseMeetingNotesRepository implements IMeetingNotesRepository {
     chapterId: string,
     meetingId: string,
     userId: string,
-  ): Promise<void> {
-    const { error } = await this.supabase
+    expected?: string,
+  ): Promise<boolean> {
+    const row = this.supabase
       .from('meeting_notes')
       .delete()
       .eq('chapter_id', chapterId)
       .eq('meeting_id', meetingId)
       .eq('user_id', userId);
+    const { data, error } = await (
+      expected === undefined ? row : row.eq('updated_at', expected)
+    ).select('meeting_id');
     if (error) throw new SupabaseQueryError(error);
+    return expected === undefined || (data?.length ?? 0) > 0;
   }
 
   async deleteCreatedBefore(cutoff: string): Promise<number> {

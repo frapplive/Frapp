@@ -706,10 +706,12 @@ const NOTES_SAVE_TRIES = 3;
 export interface MeetingNotesSave {
   id: string;
   notes: string;
-  /** The notes this text was written on; the notes last read when left out. */
-  on?: { notes: string; updated_at: string | null };
-  /** Other texts of the caller's own that may have landed, newest first. */
-  builtOn?: readonly string[];
+  /**
+   * The notes this text was written over, newest first: the ones it began
+   * from, and any of the caller's own that may have landed since. Notes that
+   * are none of these hold words this text doesn't, and are kept.
+   */
+  builtOn: readonly string[];
 }
 
 /**
@@ -753,10 +755,12 @@ export async function readBetweenNoteSaves<T>(
  * text, so they go one at a time, in order: two at once could land the older
  * one last.
  *
- * A save made over notes the member has since saved on another device is
- * refused (`meeting.stale`): the notes are read again, both texts are put
- * together (`mergeNotes`), and that is saved (#8747). The answer's
- * `mine.notes` is what the server holds, which may be more than was sent.
+ * The notes can move on after a text was written: a save that waited its turn
+ * behind another, or one from the member's other device, which the server
+ * refuses to write over (`meeting.stale`) and which is then read. Either way
+ * both texts are put together (`mergeNotes`) and that is saved (#8747). The
+ * answer's `mine.notes` is what the server holds, which may be more than was
+ * sent.
  */
 export function useSaveMeetingNotes() {
   const client = useFrappClient();
@@ -765,39 +769,45 @@ export function useSaveMeetingNotes() {
   return useMutation({
     mutationKey: notesSaveKey,
     scope: { id: notesSaveKey.join("-") },
-    mutationFn: async ({ id, notes, on, builtOn = [] }: MeetingNotesSave) => {
+    mutationFn: async ({ id, notes, builtOn }: MeetingNotesSave) => {
       const key = meetingNotesKey(chapterId, id);
       const path = { id };
-      let from =
-        on ?? queryClient.getQueryData<MeetingNotesState | null>(key)?.mine;
+      const read = async () => {
+        const { data, error } = await client.GET("/v1/meetings/{id}/notes", {
+          params: { path },
+        });
+        if (error) throw error;
+        return data;
+      };
+      // Never sent with no version to be checked against: that is a phone
+      // build from before #8747, and writes over whatever is there.
+      let stands =
+        queryClient.getQueryData<MeetingNotesState | null>(key) ??
+        (await read());
       let text = notes;
+      let known = builtOn;
       for (let tries = 1; ; tries += 1) {
+        const theirs = stands.mine.notes;
+        if (theirs && theirs !== text.trimEnd() && !known.includes(theirs)) {
+          text = mergeNotes(text, theirs, [text.trimEnd(), ...known]);
+          known = [theirs, ...known];
+          // Too long together to be saved, as the server is about to say:
+          // whoever holds `notes` reads theirs.
+          if (text.length > MEETING_NOTES_MAX_LENGTH) {
+            queryClient.setQueryData(key, stands);
+          }
+        }
         const { data, error } = await client.PUT("/v1/meetings/{id}/notes", {
           params: { path },
-          body: { notes: text, expected_updated_at: from?.updated_at },
+          body: { notes: text, expected_updated_at: stands.mine.updated_at },
         });
         if (!error) return data;
         if (codeOf(error) !== "meeting.stale" || tries === NOTES_SAVE_TRIES) {
           throw error;
         }
-        const now = await client.GET("/v1/meetings/{id}/notes", {
-          params: { path },
-        });
-        if (now.error) throw now.error;
-        const theirs = now.data.mine.notes;
+        stands = await read();
         // A save whose answer was lost landed after all.
-        if (theirs === text.trimEnd()) return now.data;
-        const known = [...builtOn, from?.notes ?? ""];
-        if (theirs && !known.includes(theirs)) {
-          const both = mergeNotes(text, theirs, known);
-          if (both.length > MEETING_NOTES_MAX_LENGTH) {
-            // Too long together to be saved: whoever holds `text` reads theirs.
-            queryClient.setQueryData(key, now.data);
-            throw error;
-          }
-          text = both;
-        }
-        from = now.data.mine;
+        if (stands.mine.notes === text.trimEnd()) return stands;
       }
     },
     onSuccess: async (data, { id }) => {

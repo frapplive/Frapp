@@ -343,7 +343,7 @@ export function FindDialog({
                   className="fr:m-2"
                 />
               ) : null}
-              {find.lookedIn ? (
+              {find.lookedIn !== null ? (
                 <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
                   <p className="fr:m-0 fr:text-body fr:font-semibold">
                     {nothingForLine(find.letters)}

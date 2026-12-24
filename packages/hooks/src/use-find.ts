@@ -197,7 +197,10 @@ export function useFind({
     filesFailure: filesFailed
       ? { error: files.error, retrying: files.retrying, retry: files.retry }
       : null,
-    /** Nothing found: the line saying where it looked, or null. */
+    /**
+     * Nothing found: the line saying where it looked, empty when the chosen
+     * kind isn't looked through yet. Null when there is something to show.
+     */
     lookedIn:
       mode !== "lists" &&
       none &&

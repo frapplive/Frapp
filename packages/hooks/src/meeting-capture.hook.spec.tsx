@@ -455,6 +455,17 @@ describe("notes taken while recording", () => {
     expect(result.current.unsaved).toBe(false);
   });
 
+  it("doesn't write it twice either when it landed with notes from another device", async () => {
+    const { result, rerender } = screen();
+    await note(result, "Kitchen crews vote: 31 to 5");
+    state.notes = `Typed on the laptop\n${timedNoteLine("Kitchen crews vote: 31 to 5", at)}`;
+    await act(async () => state.saves[0]!.reject());
+    await act(async () => result.current.retry());
+    rerender();
+    expect(state.saves).toHaveLength(1);
+    expect(result.current.unsaved).toBe(false);
+  });
+
   it("shows a note as waiting again while Try again is asked", async () => {
     const { result } = screen();
     await note(result, "Kitchen crews vote: 31 to 5");

@@ -70,11 +70,8 @@ export function useNotesAutosave(
    * The texts another writer may have built on, newest first: what was sent
    * and may have landed, then what was last known to be saved.
    */
-  const texts = (but?: string) =>
-    sent.current
-      .filter((text) => text !== but)
-      .reverse()
-      .concat(savedText.current.trimEnd());
+  const texts = () =>
+    [...sent.current].reverse().concat(savedText.current.trimEnd());
 
   async function persist(
     value: string,
@@ -91,13 +88,10 @@ export function useNotesAutosave(
     if (value === savedText.current) return true;
     setStatus("saving");
     const kept = value.trimEnd();
+    const builtOn = texts();
     sent.current = [...sent.current, kept];
     try {
-      const answer = await mutate.current({
-        id,
-        notes: value,
-        builtOn: texts(kept),
-      });
+      const answer = await mutate.current({ id, notes: value, builtOn });
       const held = answer?.mine.notes ?? kept;
       // Notes from another device went in with this save: the box takes them.
       if (held !== kept) follow(held);

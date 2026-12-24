@@ -435,15 +435,12 @@ function DeleteClassDialog({
   onClose: () => void;
 }) {
   const del = useDeletePledgeClass();
-  const { isOffline } = useConnection();
+  const refuseOffline = useRefuseOffline();
   const words = deletePledgeClassConfirm(entry?.name ?? "", count);
   const confirm = () => {
     if (!entry) return;
     onClose();
-    if (isOffline) {
-      errorToast({ line: MEMBERS_PAGE_WORDS.offline });
-      return;
-    }
+    if (refuseOffline()) return;
     del.mutateAsync(entry.id).catch((error: unknown) =>
       errorToast({
         line: failureLine(error, MEMBERS_PAGE_WORDS.deleteFailed(entry.name)),
@@ -493,7 +490,7 @@ export function AddClassDialog({
   onAdded: () => void;
 }) {
   const create = useCreatePledgeClass();
-  const { isOffline } = useConnection();
+  const refuseOffline = useRefuseOffline();
   const [typed, setTyped] = useState("");
   const close = () => {
     setTyped("");
@@ -503,10 +500,7 @@ export function AddClassDialog({
     const name = typed.trim();
     if (!name) return;
     close();
-    if (isOffline) {
-      errorToast({ line: MEMBERS_PAGE_WORDS.offline });
-      return;
-    }
+    if (refuseOffline()) return;
     create
       .mutateAsync(name)
       .then(onAdded)

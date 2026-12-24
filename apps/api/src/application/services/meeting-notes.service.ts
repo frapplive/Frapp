@@ -509,16 +509,25 @@ export class MeetingNotesService {
     if (notes.trim().length === 0) {
       // A member someone added stays on as a note-taker with empty notes;
       // anyone else's row goes.
-      if (own?.added_by) {
-        await this.notes.upsert({
-          meeting_id: meeting.id,
-          chapter_id: chapterId,
-          user_id: userId,
-          notes: '',
-          added_by: own.added_by,
-        });
-      } else if (own) {
-        await this.notes.delete(chapterId, meeting.id, userId);
+      if (own) {
+        const cleared = own.added_by
+          ? await this.notes.upsert(
+              {
+                meeting_id: meeting.id,
+                chapter_id: chapterId,
+                user_id: userId,
+                notes: '',
+                added_by: own.added_by,
+              },
+              expected,
+            )
+          : await this.notes.delete(
+              chapterId,
+              meeting.id,
+              userId,
+              expected ?? undefined,
+            );
+        if (!cleared) throw notesStale();
       }
       await this.dropDraftsFrom(chapterId, meeting.id, userId);
       return;

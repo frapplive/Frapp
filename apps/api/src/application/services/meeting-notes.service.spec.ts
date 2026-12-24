@@ -98,9 +98,16 @@ class FakeNotes implements IMeetingNotesRepository {
     }
     return Promise.resolve();
   }
-  delete(_c: string, _m: string, userId: string) {
-    this.rows = this.rows.filter((r) => r.user_id !== userId);
-    return Promise.resolve();
+  delete(_c: string, _m: string, userId: string, expected?: string) {
+    this.beforeWrite();
+    const left = this.rows.filter(
+      (r) =>
+        r.user_id !== userId ||
+        (expected !== undefined && r.updated_at !== expected),
+    );
+    const deleted = left.length < this.rows.length;
+    this.rows = left;
+    return Promise.resolve(expected === undefined || deleted);
   }
   deleteCreatedBefore = jest.fn().mockResolvedValue(4);
 }
@@ -364,14 +371,24 @@ describe('MeetingNotesService', () => {
       expect(notes.rows[0].notes).toBe('one, and two from the phone');
     });
 
-    it('refuses one the other save beat by a moment', async () => {
-      const { service, notes, at } = await first();
-      notes.beforeWrite = () => elsewhere(notes);
-      await expect(
-        service.save(CHAPTER, MEETING, OFFICER, 'one, two', at),
-      ).rejects.toMatchObject(stale);
-      expect(notes.rows[0].notes).toBe('one, and two from the phone');
-    });
+    it.each([
+      ['a text', 'one, two', null],
+      ['a clear', '', null],
+      ['a clear by a member someone added', '', AUTHOR],
+    ])(
+      'refuses %s the other save beat by a moment',
+      async (_what, text, addedBy) => {
+        const { service, notes, drafts, at } = await first();
+        notes.rows[0].added_by = addedBy;
+        notes.beforeWrite = () => elsewhere(notes);
+        drafts.deleteWrittenFrom.mockClear();
+        await expect(
+          service.save(CHAPTER, MEETING, OFFICER, text, at),
+        ).rejects.toMatchObject(stale);
+        expect(notes.rows[0].notes).toBe('one, and two from the phone');
+        expect(drafts.deleteWrittenFrom).not.toHaveBeenCalled();
+      },
+    );
 
     it('still stores one from a phone build that names no version', async () => {
       const { service, notes } = await first();

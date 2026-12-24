@@ -1,4 +1,4 @@
-import { EMPTY_MEETING_CONTENT } from "@repo/validation";
+import { EMPTY_MEETING_CONTENT, MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 
 /**
  * One officer's notes on one meeting's minutes (`m1`, on event `e1`), as the
@@ -30,18 +30,24 @@ export const notesServer = {
   },
   /** The notes and draft reads fail: the member's connection dropped. */
   readsFail: false,
+  /** Only the notes read fails. */
+  notesFail: false,
 
   reset(notes: string, started = true) {
     notesServer.started = started;
     notesServer.notes = notes;
     notesServer.puts = [];
     notesServer.readsFail = false;
+    notesServer.notesFail = false;
     notesServer.version = notes ? 1 : 0;
     notesServer.loseAnswer = false;
   },
 
   GET: async (path: string) => {
-    if (notesServer.readsFail && /\/(notes|draft)$/.test(path)) {
+    if (
+      (notesServer.readsFail && /\/(notes|draft)$/.test(path)) ||
+      (notesServer.notesFail && path.endsWith("/notes"))
+    ) {
       return {
         data: undefined,
         error: { message: "no" },
@@ -73,6 +79,13 @@ export const notesServer = {
         data: undefined,
         error: { code: "meeting.stale", message: "no" },
         response: { status: 409 },
+      };
+    }
+    if (init.body.notes.length > MEETING_NOTES_MAX_LENGTH) {
+      return {
+        data: undefined,
+        error: { statusCode: 400, message: "too long" },
+        response: { status: 400 },
       };
     }
     // As the API keeps them: no blank space at the end.

@@ -122,6 +122,12 @@ describe("useFind", () => {
     expect(found()).toEqual(["Channels", "Events"]);
   });
 
+  it("is still a miss on a kind that isn't looked through yet", () => {
+    const result = typing("zq");
+    act(() => result.current.toggle("Events"));
+    expect(result.current.lookedIn).toBe("");
+  });
+
   it("is still looking, never a miss, while the words are on their way", () => {
     state.settled = false;
     const find = typing("zzzz").current;

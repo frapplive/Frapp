@@ -44,6 +44,15 @@ export interface IMeetingNotesRepository {
     user_id: string;
     added_by: string;
   }): Promise<void>;
-  delete(chapterId: string, meetingId: string, userId: string): Promise<void>;
+  /**
+   * With `expected`, only the row as it stood then (`updated_at`): answers
+   * false, deleting nothing, when it has moved on.
+   */
+  delete(
+    chapterId: string,
+    meetingId: string,
+    userId: string,
+    expected?: string,
+  ): Promise<boolean>;
   deleteCreatedBefore(cutoff: string): Promise<number>;
 }
