@@ -4,6 +4,7 @@ import {
   readMeetingTranscriptFile,
   type MeetingTranscriptFile,
 } from "@repo/validation";
+import { openFiles } from "@/lib/system-screens";
 
 /**
  * Pick a meeting transcript on the phone (#8045 step 5) and read its words:
@@ -12,18 +13,7 @@ import {
  * shared `readMeetingTranscriptFile`, the same web runs.
  */
 export async function pickMeetingTranscript(): Promise<MeetingTranscriptFile | null> {
-  // Loaded at the press, as the documents upload does: a binary without the
-  // module throws at import.
-  const DocumentPicker = await import("expo-document-picker");
-  const result = await DocumentPicker.getDocumentAsync({
-    type: [...MEETING_TRANSCRIPT_MIME_TYPES],
-    // A plain `file://` copy the file system can read, whatever app the
-    // file came from.
-    copyToCacheDirectory: true,
-    multiple: false,
-  });
-  if (result.canceled) return null;
-  const asset = result.assets?.[0];
+  const asset = await openFiles([...MEETING_TRANSCRIPT_MIME_TYPES]);
   if (!asset) return null;
   try {
     return await readMeetingTranscriptFile({

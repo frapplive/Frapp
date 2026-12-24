@@ -163,6 +163,7 @@ describe("shareDocumentFile", () => {
 
   it("shares through the Android chooser, typed and titled as the document", async () => {
     platform.OS = "android";
+    vi.stubGlobal("requestAnimationFrame", (next: () => void) => next());
 
     await expect(shareDocumentFile("doc-1", PDF, () => true)).resolves.toBe(
       true,

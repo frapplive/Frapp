@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Platform, Share } from "react-native";
+import { openShareSheet } from "@/lib/system-screens";
 
 /**
  * Downloads a member's file into the cache and hands it to the system share
@@ -149,7 +150,7 @@ export async function shareRemoteFile(
         { excludedActivityTypes: EXCLUDED_IOS_ACTIVITIES },
       );
     } else {
-      await Sharing.shareAsync(download.uri, {
+      await openShareSheet(download.uri, {
         dialogTitle,
         ...(file.mimeType ? { mimeType: file.mimeType } : {}),
       });

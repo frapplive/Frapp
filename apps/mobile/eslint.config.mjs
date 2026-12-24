@@ -22,6 +22,22 @@ const nativeModuleImport = {
     "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library).",
 };
 
+/** The manipulator's own ways to render a picture; specs may mock them. */
+const pictureRender = {
+  selector:
+    "ImportDeclaration[source.value='expo-image-manipulator'] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier, ImportSpecifier[imported.name=/anipulat/][importKind!='type'])",
+  message:
+    "Render a picture with withImage from @/lib/render-image. On Android a render is lost when its context is garbage-collected before it is done (#9010).",
+};
+
+/** Android's own screens, opened from one place; specs may mock them. */
+const systemScreen = {
+  selector:
+    ":matches(MemberExpression > Identifier.property, ImportSpecifier > Identifier.imported)[name=/^(launchImageLibraryAsync|launchCameraAsync|getDocumentAsync|shareAsync)$/]",
+  message:
+    "Open the library, the camera, files or the share sheet through @/lib/system-screens. Opened while a menu is still closing, Android loses what the member picks (#9010).",
+};
+
 /** @type {import("eslint").Linter.Config[]} */
 export default [
   // Written by scripts/build-pdf-viewer.cjs on every Metro start; gitignored.
@@ -65,6 +81,8 @@ export default [
         // because a second config object setting the rule would replace it.
         ...mobileUiSyntaxExcept([]),
         nativeModuleImport,
+        pictureRender,
+        systemScreen,
       ],
       "no-restricted-imports": [
         "error",
@@ -165,6 +183,8 @@ export default [
         ...mobileUiSyntaxExcept([]),
         ...newTreeMobileSyntax,
         nativeModuleImport,
+        pictureRender,
+        systemScreen,
       ],
     },
   },
@@ -190,6 +210,8 @@ export default [
         ...mobileUiSyntaxExcept([]),
         ...newTreeMobileSyntaxExcept(except),
         nativeModuleImport,
+        pictureRender,
+        systemScreen,
       ],
     },
   })),
@@ -200,6 +222,8 @@ export default [
     ...mobileUiSyntaxExcept([]),
     ...newTreeMobileSyntax,
     nativeModuleImport,
+    pictureRender,
+    systemScreen,
   ]),
   {
     // Specs use emoji as members' own content (a reaction, a message body);
@@ -226,6 +250,8 @@ export default [
         ...mobileUiSyntaxExcept([]),
         ...systemAlert,
         nativeModuleImport,
+        pictureRender,
+        systemScreen,
       ],
     },
   },
