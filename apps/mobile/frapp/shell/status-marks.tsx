@@ -269,6 +269,7 @@ function StatusMarkSlot() {
                   <Button
                     variant="main"
                     label={RESTART_TO_UPDATE_WORDS.restartButton}
+                    track={RESTART_TO_UPDATE_WORDS.restart}
                     accessibilityLabel={`${RESTART_TO_UPDATE_WORDS.restart}. ${RESTART_TO_UPDATE_WORDS.restartHint}`}
                     onPress={update.restart}
                   />

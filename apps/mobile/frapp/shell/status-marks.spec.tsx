@@ -327,7 +327,7 @@ describe("the new Frapp's status marks", () => {
     const buttons = tree!.root.findAllByType(Button);
     expect(buttons.map((button) => button.props.label)).toEqual([
       CONTROL_WORDS.dismiss,
-      RESTART_TO_UPDATE_WORDS.restartButton,
+      "Restart",
     ]);
     const row = buttons[0]!.parent!;
     expect(StyleSheet.flatten(row.props.style)).toMatchObject({
