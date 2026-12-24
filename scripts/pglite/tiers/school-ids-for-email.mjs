@@ -4,10 +4,11 @@ import { db, miss } from "../harness.mjs";
 //
 // `school_ids_for_email` is called from the API only through a faked
 // repository, so this is where its rule runs. It must answer exactly what
-// `school_accepts_email_domain` accepts. What each check pins, and the edit
+// `school_accepts_email_domain` accepts (both ask `schools_for_email_domain`). What each check pins, and the edit
 // it catches:
 // - a verified domain matches itself, case and spaces aside;
-// - a parent domain matches a subdomain only when it includes subdomains;
+// - a parent domain matches a subdomain only when it includes subdomains, and
+//   a school's own subdomain beats the parent it sits under (#8915);
 // - a domain that isn't verified matches nobody, and neither does a lookalike
 //   (`otheruni.edu` is not under `uni.edu`) or an address with no domain;
 // - only the service role may run it.
@@ -39,8 +40,9 @@ try {
 
   const checks = [
     [
-      same(await schoolsFor(" Alice@CS.Lookup-Uni.edu "), [WIDE, EXACT]),
-      "an address matches its own verified domain and a parent that includes subdomains",
+      same(await schoolsFor(" Alice@CS.Lookup-Uni.edu "), [EXACT]) &&
+        same(await schoolsFor("bob@mail.lookup-uni.edu"), [WIDE]),
+      "an address matches the closest verified domain, or a parent that includes subdomains",
     ],
     [
       same(await schoolsFor("bob@lookup-uni.edu"), [WIDE]),

@@ -7,7 +7,7 @@
  * sees while ticking is what the school gets.
  */
 
-import { isPlainSchoolEmail, schoolDomainList } from "./school-verification";
+import { isOnSchoolDomain, schoolDomainList } from "./school-verification";
 
 export const SCHOOL_PIECES = [
   "numbers",
@@ -64,16 +64,17 @@ export function isCouncilSchoolAddress(
   email: string,
   domains: readonly string[],
 ): boolean {
-  const address = email.trim().toLowerCase();
-  return (
-    isPlainSchoolEmail(address) &&
-    domains.includes(address.slice(address.lastIndexOf("@") + 1))
-  );
+  return isOnSchoolDomain(email, domains);
 }
 
-/** The refusal for an address that isn't at the school. */
+/**
+ * The refusal for an address that isn't at the school. A school with no
+ * domain gets one when its council is approved.
+ */
 export function schoolWrongAddressLine(domains: readonly string[]): string {
-  return `Use an address ending in ${schoolDomainList(domains)}.`;
+  return domains.length
+    ? `Use an address ending in ${schoolDomainList(domains)}.`
+    : "You can add your school once your council is approved.";
 }
 
 /** The pieces in their own order, once each, with none missing its list. */

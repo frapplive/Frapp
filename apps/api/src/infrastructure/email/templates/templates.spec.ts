@@ -36,6 +36,7 @@ const councilReview: CouncilReviewFacts = {
   started_at: '2026-12-22T18:40:00Z',
   started_by_name: 'Jordan Reyes',
   started_by_email: 'jreyes@northfield.edu',
+  adds_domain: null,
   started_title: 'President',
   reference: '@northfieldifc',
   proof: null,
@@ -295,6 +296,16 @@ describe('the onboarding emails in the new look (#6566)', () => {
       ].join('\n'),
     );
     expect(text).toContain(`Review: ${reviewUrl}`);
+  });
+
+  it('says which address approving adds, for a school with none (#8915)', () => {
+    const { text } = renderEmail(
+      councilWaitingEmail({
+        review: { ...councilReview, adds_domain: 'northfield.edu' },
+        reviewUrl,
+      }),
+    );
+    expect(text).toContain('Approving adds: northfield.edu');
   });
 
   it('leads with what a council sent after Ask for more', () => {

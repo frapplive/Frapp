@@ -132,7 +132,6 @@ describe("start funnel (#8874)", () => {
 
     expect(reason(409, CHAPTER_ALREADY_ON_FRAPP_CODE)).toBe("already_on_frapp");
     expect(reason(409, COUNCIL_TYPE_TAKEN_CODE)).toBe("already_on_frapp");
-    expect(reason(409, SCHOOL_REFUSAL.unavailable)).toBe("not_set_up");
     expect(reason(409, COUNCIL_TITLE_TAKEN_CODE)).toBe("refused");
     expect(reason(400, SCHOOL_REFUSAL.wrongCode)).toBe("refused");
     expect(reason(403)).toBe("refused");
