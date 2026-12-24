@@ -3,8 +3,8 @@
 -- A council was `on_us`, so it was never charged. It starts as `council` now,
 -- with no date while the Frapp team is still checking it, so the wait uses
 -- none of its free days up. Approving it gives it 30 days, like a chapter.
--- The first council, at rpi.edu, is free through 2027-08-31, the founding
--- chapters' own last day (Paul, 2026-12-23).
+-- The first council, the IFC at rpi.edu, is free through 2027-08-31, the
+-- founding chapters' own last day (Paul, 2026-12-23).
 --
 -- What it pays follows `recruitment_model` and is the API's to know. Its
 -- treasurer, seeded with no permissions, can now read and pay for its plan.
@@ -21,7 +21,7 @@
 -- Rollback: a forward migration that sets councils back to `on_us` with no
 -- date, puts back `chapters_start_billing()` and the check from
 -- 20261223213644, and drops trigger `trg_chapters_start_council_billing` and
--- function `council_active_until(uuid)`.
+-- function `council_active_until(uuid, text)`.
 
 alter table public.chapters drop constraint if exists chapters_billing_start_terms;
 alter table public.chapters
@@ -39,7 +39,7 @@ alter table public.chapters
 comment on column public.chapters.billing_start is
   'The terms the chapter started on: founding (one of the first 25), new, council (dated once it is approved), or on_us (never charged). Set by chapters_start_billing on insert.';
 
-create or replace function public.council_active_until(p_school uuid)
+create or replace function public.council_active_until(p_school uuid, p_type text)
 returns timestamptz
 language sql
 stable
@@ -49,7 +49,7 @@ as $$
   -- Midnight in New York, after the last day.
   select (greatest(
             t.today + 30,
-            case when exists (
+            case when p_type = 'ifc' and exists (
               select 1 from public.school_email_domains d
                where d.school_id = p_school
                  and d.status = 'verified'
@@ -59,8 +59,8 @@ as $$
     from (select (now() at time zone 'America/New_York')::date as today) t;
 $$;
 
-comment on function public.council_active_until(uuid) is
-  'The date a council approved now is active until, by its school: 30 days, or through 2027-08-31 for the first council (#8877).';
+comment on function public.council_active_until(uuid, text) is
+  'The date a council approved now is active until, by its school and type: 30 days, or through 2027-08-31 for the first council (#8877).';
 
 create or replace function public.chapters_start_billing()
 returns trigger
@@ -88,7 +88,8 @@ begin
   if new.kind = 'council' then
     new.billing_start := 'council';
     if new.council_verified_at is not null then
-      new.current_period_end := public.council_active_until(new.council_school_id);
+      new.current_period_end := public.council_active_until(
+        new.council_school_id, new.council_type);
     end if;
     return new;
   end if;
@@ -127,7 +128,8 @@ security invoker
 set search_path = public, pg_temp
 as $$
 begin
-  new.current_period_end := public.council_active_until(new.council_school_id);
+  new.current_period_end := public.council_active_until(
+    new.council_school_id, new.council_type);
   return new;
 end;
 $$;
@@ -153,7 +155,7 @@ update public.chapters
    set billing_start = 'council',
        current_period_end = case
          when council_verified_at is not null
-           then public.council_active_until(council_school_id)
+           then public.council_active_until(council_school_id, council_type)
        end
  where kind = 'council'
    and billing_start = 'on_us'
@@ -171,18 +173,18 @@ update public.roles r
    and r.name in ('Treasurer', 'VP Finance')
    and not r.permissions @> array['billing:view', 'billing:manage'];
 
-revoke execute on function public.council_active_until(uuid) from public;
+revoke execute on function public.council_active_until(uuid, text) from public;
 revoke execute on function public.chapters_start_council_billing() from public;
-grant execute on function public.council_active_until(uuid) to service_role;
+grant execute on function public.council_active_until(uuid, text) to service_role;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke execute on function public.council_active_until(uuid) from anon;
+    revoke execute on function public.council_active_until(uuid, text) from anon;
     revoke execute on function public.chapters_start_council_billing() from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke execute on function public.council_active_until(uuid) from authenticated;
+    revoke execute on function public.council_active_until(uuid, text) from authenticated;
     revoke execute on function public.chapters_start_council_billing() from authenticated;
   end if;
 end

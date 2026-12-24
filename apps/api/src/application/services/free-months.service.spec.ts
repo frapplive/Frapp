@@ -55,6 +55,7 @@ describe('FreeMonthsService', () => {
   const provider = {
     getSubscription: jest.fn(),
     addFreeMonths: jest.fn(),
+    findRestarted: jest.fn(),
     restartSubscription: jest.fn(),
     retireSubscription: jest.fn(),
   };
@@ -192,6 +193,30 @@ describe('FreeMonthsService', () => {
       );
     },
   );
+
+  it('ends the new one a stopped try opened, once the old one is paid again', async () => {
+    provider.findRestarted.mockResolvedValue('sub_2');
+    await expect(service.sweep(NOW)).resolves.toEqual({ given: 1, failed: 0 });
+    expect(provider.findRestarted).toHaveBeenCalledWith('cus_1', 'credit-1');
+    expect(provider.retireSubscription.mock.calls).toEqual([['sub_2']]);
+    expect(provider.addFreeMonths).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'sub_1' }),
+      expect.anything(),
+    );
+  });
+
+  it('keeps a cancel that was waiting behind a declined card', async () => {
+    provider.getSubscription.mockResolvedValue(
+      subscription({ status: 'past_due', cancel_at_period_end: true }),
+    );
+    provider.restartSubscription.mockResolvedValue(
+      subscription({ id: 'sub_2', status: 'trialing' }),
+    );
+    await service.sweep(NOW);
+    expect(provider.restartSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ endsThen: true }),
+    );
+  });
 
   it('finishes a try that stopped halfway without adding the months again', async () => {
     provider.getSubscription.mockResolvedValue(

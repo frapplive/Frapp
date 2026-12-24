@@ -6,8 +6,8 @@ import { db, miss } from "../harness.mjs";
 // catches:
 // - a link that names a council, a chapter that never pays, or the chapter
 //   itself records nothing, and a second link never replaces the first;
-// - someone in both chapters counts toward neither the members nor the weeks;
-// - messages in one week, however many, are one week;
+// - someone who is also in the chapter that brought it in doesn't count, and
+//   the same people don't earn twice with it;
 // - both sides get their months at once, and only once;
 // - past the yearly limit the new chapter still gets its own.
 //
@@ -58,16 +58,15 @@ const channelOf = async (chapter) =>
       [chapter],
     )
   ).id;
-const say = (channel, user, at) =>
+const say = (channel, user, at, discordId = null) =>
   rows(
-    "insert into chat_messages (channel_id, sender_id, content, created_at) values ($1, $2, 'hi', $3)",
-    [channel, user, at],
+    "insert into chat_messages (channel_id, sender_id, content, created_at, external_message_id) values ($1, $2, 'hi', $3, $4)",
+    [channel, user, at, discordId],
   );
 const record = async (id, slug) =>
   (await one("select record_chapter_referral($1, $2) as r", [id, slug])).r;
-// 2 members, 2 weeks, 2 months each, at most 2 a year.
 const settle = async () =>
-  (await one("select settle_chapter_referrals(2, 2, 2, 2) as n")).n;
+  (await one("select settle_chapter_referrals(2, 3, 2, 2) as n")).n;
 const credits = (chapter) =>
   rows(
     "select reason, months from plan_credits where chapter_id = $1 order by created_at, reason",
@@ -82,6 +81,23 @@ try {
   const fresh = await start("Referral Fresh", { billing_start: "new" });
   const ours = await start("Referral On Us", { billing_start: "on_us" });
 
+  const [school] = await rows(
+    "insert into schools (name, short_name) values ('Referral U', 'RU') returning id",
+  );
+  const council = await start("Referral Council", {
+    kind: "council",
+    council_type: "other",
+    council_school_id: school.id,
+    recruitment_model: "none",
+    org_archetype: "council",
+  });
+
+  check(
+    "a council can't bring one in",
+    await record(fresh.id, await slugOf(council.id)),
+    false,
+  );
+  check("or be brought in", await record(council.id, fromSlug), false);
   check("a link can't name the chapter itself", await record(from.id, fromSlug), false);
   check(
     "a chapter that never pays can't bring one in",
@@ -108,6 +124,7 @@ try {
   await join(both, fresh.id);
   const ada = await person();
   await join(ada, fresh.id);
+  await say(channel, ada, "2026-10-28T17:00:00Z");
   await say(channel, ada, "2026-11-02T17:00:00Z");
   await say(channel, both, "2026-11-10T17:00:00Z");
   check("someone in both chapters doesn't count as a member", await settle(), 0);
@@ -118,6 +135,9 @@ try {
   // Sunday night in New York is already Monday in UTC.
   await say(channel, ben, "2026-11-09T03:00:00Z");
   check("a week ends on Sunday night in New York", await settle(), 0);
+
+  await say(channel, ben, "2026-11-10T17:00:00Z", "discord-1");
+  check("a message brought over from Discord isn't one", await settle(), 0);
 
   await say(channel, ben, "2026-11-10T17:00:00Z");
   check("a chapter that is up and running settles", await settle(), 1);
@@ -134,8 +154,17 @@ try {
   const nextChannel = await channelOf(next.id);
   await join(ada, next.id);
   await join(ben, next.id);
-  await say(nextChannel, ada, "2026-11-02T17:00:00Z");
-  await say(nextChannel, ben, "2026-11-10T17:00:00Z");
+  const weeks = [
+    "2026-10-28T17:00:00Z",
+    "2026-11-02T17:00:00Z",
+    "2026-11-10T17:00:00Z",
+  ];
+  for (const at of weeks) await say(nextChannel, ada, at);
+  check("the same people don't count for a second chapter", await settle(), 0);
+  const cal = await person();
+  await join(cal, next.id);
+  await join(await person(), next.id);
+  for (const at of weeks) await say(nextChannel, cal, at);
   await settle();
   check("past the yearly limit the new one still gets its own", await credits(next.id), [
     { reason: "was_brought", months: 2 },

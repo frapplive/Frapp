@@ -62,7 +62,7 @@ export const PLAN_BILLING_WORDS = {
   loadFailed: "The plan didn't load",
   pro: BILLING_PLANS.pro.name,
   /** The phone names no plan: Apple was told so in review. */
-  proOnPhone: "Frapp",
+  nameOnPhone: "Frapp",
   noSubscription: "No subscription",
   subscription: "Subscription",
   founding: (number: number) =>
@@ -170,13 +170,17 @@ export const PLAN_MATRIX_WORDS = {
   notIncluded: (column: string) => `Not included in ${column}`,
 } as const;
 
-/** The plan the chapter is on: Frapp Pro only while it holds the subscription. */
+/** The plan's own name, which the phone (`priced` false) never says. */
+const nameOf = (plan: BillingPlan, priced: boolean): string =>
+  priced ? BILLING_PLANS[plan].name : PLAN_BILLING_WORDS.nameOnPhone;
+
+/** The plan the chapter is on, named only while it holds the subscription. */
 export function planName(
   status: SubscriptionStatus | null,
   plan: BillingPlan = "pro",
+  priced = true,
 ): string {
-  if (status === "active" || status === "past_due")
-    return BILLING_PLANS[plan].name;
+  if (status === "active" || status === "past_due") return nameOf(plan, priced);
   if (status === "incomplete" || status === "canceled")
     return PLAN_BILLING_WORDS.noSubscription;
   return PLAN_BILLING_WORDS.subscription;
@@ -320,7 +324,7 @@ export function planLines(
       name:
         terms.billing_start === "founding" && terms.founding_number
           ? PLAN_BILLING_WORDS.founding(terms.founding_number)
-          : BILLING_PLANS[plan].name,
+          : nameOf(plan, priced),
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
@@ -332,7 +336,7 @@ export function planLines(
 
   if (!terms.subscription_id) {
     return {
-      name: BILLING_PLANS[plan].name,
+      name: nameOf(plan, priced),
       meta: PLAN_BILLING_WORDS.nothingToPay,
     };
   }
@@ -345,7 +349,7 @@ export function planLines(
   }
   const from = summer?.state === "taken" ? formatDay(summer.from, now) : null;
   return {
-    name: PLAN_BILLING_WORDS.proOnPhone,
+    name: PLAN_BILLING_WORDS.nameOnPhone,
     meta: from
       ? PLAN_BILLING_WORDS.summerOffFrom(from)
       : summer?.state === "open" && back
@@ -708,7 +712,7 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     chapterName: data?.name ?? null,
     /** Its plan has no table of modules: those are a chapter's. */
     council: data?.kind === "council",
-    name: lines?.name ?? planName(status, planOf(terms)),
+    name: lines?.name ?? planName(status, planOf(terms), priced),
     meta: lines ? lines.meta : subscriptionStatusLabel(shownStatus),
     contact: contact
       ? PLAN_BILLING_WORDS.contactValue(contact.name, contact.role)

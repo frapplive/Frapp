@@ -351,11 +351,11 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
+      /** `20261224043326` (#8877): which chapter brought which in. */
+      chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
-      /** `20261224043326` (#8877): which chapter brought which in. */
-      chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapters: TableDefinition<Chapter>;
       chat_channel_categories: TableDefinition<ChatChannelCategory>;
       chat_channels: TableDefinition<ChatChannel>;
@@ -655,20 +655,6 @@ export interface Database {
        * than `last_stripe_webhook_at` (lost CAS / stale). Replaced
        * `20260909050000`'s `setof chapters`.
        */
-      /** `20261224043326` (#8877). */
-      record_chapter_referral: {
-        Args: { p_new_chapter: string; p_slug: string };
-        Returns: boolean;
-      };
-      settle_chapter_referrals: {
-        Args: {
-          p_members: number;
-          p_weeks: number;
-          p_months: number;
-          p_yearly: number;
-        };
-        Returns: number;
-      };
       apply_subscription_webhook: {
         Args: {
           p_chapter_id: string;
@@ -1985,6 +1971,11 @@ export interface Database {
           events: Event[];
         } | null;
       };
+      /** `20261224043326` (#8877). */
+      record_chapter_referral: {
+        Args: { p_new_chapter: string; p_slug: string };
+        Returns: boolean;
+      };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
        * answers false when the row already says so; service role only.
@@ -2619,6 +2610,15 @@ export interface Database {
           p_audio_seconds?: number;
         };
         Returns: string;
+      };
+      settle_chapter_referrals: {
+        Args: {
+          p_members: number;
+          p_weeks: number;
+          p_months: number;
+          p_yearly: number;
+        };
+        Returns: number;
       };
       /** `20261223155246`: see `cast_rush_bid_vote`. Null settles every chapter's. */
       settle_due_rush_bid_votes: {

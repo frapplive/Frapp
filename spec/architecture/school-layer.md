@@ -78,7 +78,7 @@ Winston's words: a council "literally follows the same structure, just different
 
 - **The tenant table already carries everything a council needs.**
   - About 52 tables take a `chapter_id` foreign key to `chapters`, from `roles` and `role_tiers` to `chat_channels`, `events`, `chapter_documents`, `chapter_audit_log`, `invites` and `notifications`.
-  - Stripe sits on the tenant row too: `stripe_customer_id` and `subscription_status` (`00000000000000_initial_schema.sql`). So Winston's "someone on the IFC pays" fits the existing billing model. Paul decided a free pilot for our IFC, priced later ([§ 8](#8-open-questions-for-paul)).
+  - Stripe sits on the tenant row too: `stripe_customer_id` and `subscription_status` (`00000000000000_initial_schema.sql`). So Winston's "someone on the IFC pays" fits the existing billing model. What a council pays is answered in [§ 8](#8-open-questions-for-paul).
 - **#4071's tiers apply unchanged.**
   - `role_tiers`, `roles.tier_id` and `roles.permission_overrides` key on `chapter_id` (`20261111140000_role_tiers.sql`), and the database keeps `roles.permissions` true.
   - `PermissionsGuard` reads that one column, filtered to the active tenant (`apps/api/src/interface/guards/permissions.guard.ts`).

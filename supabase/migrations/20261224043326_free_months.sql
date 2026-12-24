@@ -104,9 +104,10 @@ comment on function public.record_chapter_referral(uuid, text) is
   'Records which chapter brought a new one in, by its slug (#8877).';
 
 -- Gives both chapters their months for every new chapter that is up and
--- running by the numbers the API passes. Nobody who is also in the chapter
--- that brought it in counts. Past the yearly limit the one that brought it in
--- gets none and the new one still gets its own. Returns how many it settled.
+-- running by the numbers the API passes. Nobody counts who is also in the
+-- chapter that brought it in, or in another one it already earned with. Past
+-- the yearly limit the one that brought it in gets none and the new one still
+-- gets its own. Returns how many it settled.
 create or replace function public.settle_chapter_referrals(
   p_members integer,
   p_weeks integer,
@@ -120,6 +121,7 @@ set search_path = public, pg_temp
 as $$
 declare
   v_row record;
+  v_people uuid[];
   v_settled integer := 0;
 begin
   -- One caller at a time, so two chapters settled together can't both read
@@ -134,31 +136,32 @@ begin
      where r.earned_at is null
      order by r.created_at, r.new_chapter_id
   loop
-    if (
-      select count(*) from public.members m
-       where m.chapter_id = v_row.new_chapter_id
-         and not exists (
-           select 1 from public.members o
-            where o.chapter_id = v_row.from_chapter_id
-              and o.user_id = m.user_id
-         )
-    ) < p_members then
+    select coalesce(array_agg(m.user_id), '{}') into v_people
+      from public.members m
+     where m.chapter_id = v_row.new_chapter_id
+       and not exists (
+         select 1 from public.members o
+          where o.user_id = m.user_id
+            and (
+              o.chapter_id = v_row.from_chapter_id
+              or o.chapter_id in (
+                select e.new_chapter_id from public.chapter_referrals e
+                 where e.from_chapter_id = v_row.from_chapter_id
+                   and e.earned_at is not null
+              )
+            )
+       );
+    if cardinality(v_people) < p_members then
       continue;
     end if;
     if (
       select count(distinct date_trunc('week', msg.created_at at time zone 'America/New_York'))
         from public.chat_channels ch
         join public.chat_messages msg on msg.channel_id = ch.id
-        join public.members m
-          on m.chapter_id = ch.chapter_id and m.user_id = msg.sender_id
        where ch.chapter_id = v_row.new_chapter_id
          -- One brought over from Discord was never posted here.
          and msg.external_message_id is null
-         and not exists (
-           select 1 from public.members o
-            where o.chapter_id = v_row.from_chapter_id
-              and o.user_id = m.user_id
-         )
+         and msg.sender_id = any (v_people)
     ) < p_weeks then
       continue;
     end if;

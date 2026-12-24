@@ -70,6 +70,7 @@ const emails = [
         plan: 'pro',
         interval: 'month',
         half_off: false,
+        charge_on: null,
       },
       billingUrl: 'https://app.frapp.live/settings?tab=billing',
     }),

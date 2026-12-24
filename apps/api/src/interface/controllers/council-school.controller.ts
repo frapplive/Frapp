@@ -22,6 +22,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import {
   ThrottleExpensiveRead,
@@ -111,7 +112,9 @@ export class CouncilSchoolSharesController {
     return this.school.change(councilId, id, dto.pieces);
   }
 
+  /** `@FreeTier`: whoever sees people's names is taken off at any time. */
   @Delete(':id')
+  @FreeTier()
   @RequirePermissions(SystemPermissions.COUNCIL_RECRUITMENT_MANAGE)
   @ApiOperation({
     summary: 'Stop sharing with an address',

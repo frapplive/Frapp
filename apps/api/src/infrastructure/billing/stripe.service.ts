@@ -255,6 +255,21 @@ export class StripeBillingService implements IBillingProvider {
     });
   }
 
+  async findRestarted(
+    customerId: string,
+    creditId: string,
+  ): Promise<string | null> {
+    const { data } = await this.stripe.subscriptions.list({
+      customer: customerId,
+      limit: 100,
+    });
+    const opened = data.find(
+      ({ status, metadata }) =>
+        isLive(status) && metadata[SUBSCRIPTION_NOTES.lastCredit] === creditId,
+    );
+    return opened?.id ?? null;
+  }
+
   async restartSubscription({
     chapterId,
     customerId,
@@ -265,34 +280,26 @@ export class StripeBillingService implements IBillingProvider {
     endsThen,
     replaces,
   }: RestartSubscriptionParams): Promise<SubscriptionWebhookObject> {
-    const { data } = await this.stripe.subscriptions.list({
-      customer: customerId,
-      limit: 100,
-    });
-    const opened = data.find(
-      ({ status, metadata }) =>
-        isLive(status) && metadata[SUBSCRIPTION_NOTES.lastCredit] === creditId,
-    );
-    if (opened) return this.withCustomer(opened.id);
+    // Found by its note and not by an idempotency key: the date moves with
+    // each try, and Stripe refuses a key that comes back with another date.
+    const opened = await this.findRestarted(customerId, creditId);
+    if (opened) return this.withCustomer(opened);
     // One an officer left open would start a second plan beside this one.
     await this.closeOpenCheckouts(customerId);
     const price = await this.price(plan, interval);
-    return this.stripe.subscriptions.create(
-      {
-        customer: customerId,
-        items: [{ price: price.id }],
-        trial_end: seconds(until),
-        trial_settings: { end_behavior: { missing_payment_method: 'pause' } },
-        cancel_at_period_end: endsThen,
-        metadata: {
-          chapter_id: chapterId,
-          [SUBSCRIPTION_NOTES.lastCredit]: creditId,
-          [SUBSCRIPTION_NOTES.replaces]: replaces,
-        },
-        expand: ['customer'],
+    return this.stripe.subscriptions.create({
+      customer: customerId,
+      items: [{ price: price.id }],
+      trial_end: seconds(until),
+      trial_settings: { end_behavior: { missing_payment_method: 'pause' } },
+      cancel_at_period_end: endsThen,
+      metadata: {
+        chapter_id: chapterId,
+        [SUBSCRIPTION_NOTES.lastCredit]: creditId,
+        [SUBSCRIPTION_NOTES.replaces]: replaces,
       },
-      { idempotencyKey: `credit-${creditId}` },
-    );
+      expand: ['customer'],
+    });
   }
 
   async retireSubscription(subscriptionId: string): Promise<void> {

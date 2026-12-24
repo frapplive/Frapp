@@ -786,11 +786,11 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     entries: [MEMBER_TEXT],
   },
   'application/services/billing-reminder.service.ts': {
-    calls: 1,
+    calls: 2,
     entries: [
       {
         status: 'no-foreign-content',
-        why: "What is coming on the chapter's plan, to its officers. No member-written text.",
+        why: "What is coming on the chapter's plan, and free months it was given, to its officers. No member-written text.",
       },
     ],
   },

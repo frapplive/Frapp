@@ -41,6 +41,8 @@ export interface BillingReminder {
   interval: BillingInterval;
   /** The charge it is about is the half price one. */
   half_off: boolean;
+  /** The day of the next charge, `YYYY-MM-DD`, where that isn't `on`. */
+  charge_on: string | null;
 }
 
 /** Before finals, while the officers who add the card are still around. */
@@ -73,6 +75,7 @@ export function billingReminder(
   if (plan.kind === 'come_back' && !postalAddress) return null;
   const due = plan.steps.filter((step) => step.day <= today).at(-1);
   if (!due) return null;
+  const chargeOn = billingDay(chapter.current_period_end);
   return {
     kind: plan.kind,
     on: plan.on,
@@ -82,6 +85,8 @@ export function billingReminder(
     plan: billingPlanOf(chapter),
     interval: chapter.billing_interval ?? 'month',
     half_off: chapter.half_off_next ?? false,
+    charge_on:
+      plan.kind === 'summer_ending' && chargeOn !== plan.on ? chargeOn : null,
   };
 }
 

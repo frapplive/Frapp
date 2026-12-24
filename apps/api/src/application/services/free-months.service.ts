@@ -225,6 +225,17 @@ export class FreeMonthsService {
       if (!done && until.getTime() - now.getTime() > STRIPE_LIMIT_MS) {
         return null;
       }
+      // A try that stopped after opening a new subscription, before the
+      // chapter's own came back to life: that one is spare, and would charge
+      // the card a second time on its date.
+      const spare =
+        !done && chapter.stripe_customer_id
+          ? await this.provider.findRestarted(
+              chapter.stripe_customer_id,
+              credit.id,
+            )
+          : null;
+      if (spare) await this.provider.retireSubscription(spare);
       const readAt = stripeNow();
       const after = done
         ? live
@@ -246,7 +257,8 @@ export class FreeMonthsService {
       interval: terms.billing_interval ?? 'month',
       creditId: credit.id,
       until: addMonths(now, credit.months),
-      endsThen: isEndedSubscription(live.status),
+      endsThen:
+        isEndedSubscription(live.status) || terms.subscription_ends_at !== null,
       replaces: live.id,
     });
     const readAt = stripeNow();

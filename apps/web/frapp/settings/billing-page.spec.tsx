@@ -710,10 +710,16 @@ describe("Plan and billing", () => {
       past_due_since: null,
       kind: "council",
     };
+    state.billing.data = { ...FOUNDING, plan: "council" };
     render(<BillingPage />);
     expect(
       screen.queryByRole("button", { name: "What your plan includes" }),
     ).toBeNull();
+    // Nor an empty box where its rows would be.
+    const more = screen.getByRole("heading", { name: "More" });
+    expect(
+      within(more.closest("section")!).queryByRole("list"),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(/To close the council for good/),
     ).toBeInTheDocument();

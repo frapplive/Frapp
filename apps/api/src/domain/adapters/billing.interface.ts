@@ -431,6 +431,8 @@ export interface IBillingProvider {
   restartSubscription(
     params: RestartSubscriptionParams,
   ): Promise<SubscriptionWebhookObject>;
+  /** The live subscription a restart for this credit opened, by its id. */
+  findRestarted(customerId: string, creditId: string): Promise<string | null>;
   /** Ends one that was replaced, and voids what it owes. */
   retireSubscription(subscriptionId: string): Promise<void>;
   /**

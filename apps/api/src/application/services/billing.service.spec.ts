@@ -294,6 +294,7 @@ describe('BillingService', () => {
       keepSubscription: jest.fn(),
       voidOpenBills: jest.fn(),
       addFreeMonths: jest.fn(),
+      findRestarted: jest.fn(),
       restartSubscription: jest.fn(),
       retireSubscription: jest.fn(),
       moveCardToCustomer: jest.fn((subscription) =>

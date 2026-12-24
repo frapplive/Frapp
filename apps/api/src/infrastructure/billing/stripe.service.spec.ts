@@ -984,7 +984,6 @@ describe('StripeBillingService', () => {
             replaces: 'sub_1',
           },
         }),
-        { idempotencyKey: 'credit-credit-1' },
       );
 
       // A second try finds it.

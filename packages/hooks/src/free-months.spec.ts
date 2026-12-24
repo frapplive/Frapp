@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { FREE_MONTHS_WORDS, freeMonthsRows } from "./free-months";
+import {
+  FREE_MONTHS_WORDS,
+  freeMonthsRows,
+  hasFreeMonths,
+} from "./free-months";
 
 describe("freeMonthsRows", () => {
   it("gives each chapter one row, and the one that brought us in the last", () => {
@@ -43,6 +47,15 @@ describe("freeMonthsRows", () => {
       ["A chapter", "+2 months"],
       ["Alpha brought you in", "+2 months"],
     ]);
+  });
+
+  it("draws nothing with nothing to share, or while offline unread", () => {
+    const empty = { link: null, brought: [], credits: [] };
+    const drawn = (data: typeof empty | undefined, paused = false) =>
+      hasFreeMonths({ data, fetchStatus: paused ? "paused" : "fetching" });
+    expect(drawn(undefined)).toBe(true);
+    expect(drawn(undefined, true)).toBe(false);
+    expect(drawn(empty)).toBe(false);
   });
 
   it("never says what makes a chapter up and running", () => {

@@ -35,11 +35,12 @@ const TO_CANCEL =
 export function billingReminderWords(
   reminder: Pick<
     BillingReminder,
-    'kind' | 'on' | 'plan' | 'interval' | 'half_off'
+    'kind' | 'on' | 'plan' | 'interval' | 'half_off' | 'charge_on'
   >,
   chapter: string,
 ): BillingReminderWords {
   const day = formatDay(reminder.on) ?? reminder.on;
+  const charged = formatDay(reminder.charge_on) ?? day;
   const { plan } = reminder;
   const { name } = BILLING_PLANS[plan];
   const cost = planPrice(plan, reminder.interval);
@@ -47,8 +48,8 @@ export function billingReminderWords(
   const august = summerOffEnds(reminder.on).toISOString().slice(0, 10);
   const back = formatDay(august) ?? august;
   const pays = reminder.half_off
-    ? `${chapter} pays ${dollars(halfOffMonthCents(plan))} for ${name} on ${day}, then ${cost} every month.`
-    : `${chapter} pays ${cost} for ${name} on ${day}, then every ${reminder.interval}.`;
+    ? `${chapter} pays ${dollars(halfOffMonthCents(plan))} for ${name} on ${charged}, then ${cost} every month.`
+    : `${chapter} pays ${cost} for ${name} on ${charged}, then every ${reminder.interval}.`;
   const words: Record<BillingReminderKind, BillingReminderWords> = {
     free_ending: {
       title: `${BILLING_NOTICE_TITLES.free_ending} ${day}`,
@@ -105,7 +106,9 @@ export function billingReminderWords(
     },
     summer_ending: {
       title: `Frapp is back ${day}`,
-      line: "On the chapter's card.",
+      line: reminder.charge_on
+        ? `The next charge is ${charged}.`
+        : "On the chapter's card.",
       email: [pays, TO_CANCEL],
       button: 'Open Plan and billing',
     },

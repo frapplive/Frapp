@@ -23,6 +23,7 @@ import {
 import {
   FREE_MONTHS_WORDS as FREE_WORDS,
   freeMonthsRows,
+  hasFreeMonths,
   useFreeMonths,
 } from "@repo/hooks/free-months";
 import type { PlanChange } from "@repo/hooks/use-billing";
@@ -72,6 +73,10 @@ export function BillingPage() {
   const [view, setView] = useState<"page" | "plan">("page");
   const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
+  // Said once the plan is read, so a council never sees a chapter's parts.
+  const ofChapter = !plan.loading && !plan.council;
+  const receipts = plan.canManage && plan.hasReceipts;
+  const cancels = plan.canManage && plan.canCancel;
   const back = (
     <div>
       <LinkButton
@@ -100,44 +105,48 @@ export function BillingPage() {
         <SectionHeader title={WORDS.title} />
         <PlanRow plan={plan} stripeReturn={stripeReturn} handoff={handoff} />
       </section>
-      {plan.council ? null : <FreeMonthsSection />}
+      {ofChapter ? <FreeMonthsSection /> : null}
       <section
         id="plan-cancel-or-close"
         {...settingMark("cancel-chapter")}
         className="fr:flex fr:flex-col fr:gap-1"
       >
         <SectionHeader title={WORDS.more} />
-        <Group>
-          {plan.council ? null : (
-            <Row
-              size="compact"
-              title={planMatrixTitle(plan.onPaidPlan)}
-              onOpen={() => setView("plan")}
-              trailing={
-                <>
-                  <RowValue>{WORDS.modules(planMatrixModuleCount())}</RowValue>
-                  {opens}
-                </>
-              }
-            />
-          )}
-          {plan.canManage && plan.hasReceipts ? (
-            <Row
-              size="compact"
-              title={WORDS.receipts}
-              onOpen={() => handoff.go({ to: "portal" })}
-              trailing={opens}
-            />
-          ) : null}
-          {plan.canManage && plan.canCancel ? (
-            <Row
-              size="compact"
-              title={WORDS.cancelPlan}
-              onOpen={() => setCanceling(true)}
-              trailing={opens}
-            />
-          ) : null}
-        </Group>
+        {ofChapter || receipts || cancels ? (
+          <Group>
+            {ofChapter ? (
+              <Row
+                size="compact"
+                title={planMatrixTitle(plan.onPaidPlan)}
+                onOpen={() => setView("plan")}
+                trailing={
+                  <>
+                    <RowValue>
+                      {WORDS.modules(planMatrixModuleCount())}
+                    </RowValue>
+                    {opens}
+                  </>
+                }
+              />
+            ) : null}
+            {receipts ? (
+              <Row
+                size="compact"
+                title={WORDS.receipts}
+                onOpen={() => handoff.go({ to: "portal" })}
+                trailing={opens}
+              />
+            ) : null}
+            {cancels ? (
+              <Row
+                size="compact"
+                title={WORDS.cancelPlan}
+                onOpen={() => setCanceling(true)}
+                trailing={opens}
+              />
+            ) : null}
+          </Group>
+        ) : null}
         <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
           {WORDS.closeBefore(plan.council)} {email}.
         </p>
@@ -155,9 +164,12 @@ function FreeMonthsSection() {
   const copying = useCopying();
   const link = read.data?.link;
   const rows = read.data ? freeMonthsRows(read.data) : [];
-  if (read.data && !link && rows.length === 0) return null;
+  if (!hasFreeMonths(read)) return null;
   return (
-    <section className="fr:flex fr:flex-col fr:gap-1">
+    <section
+      {...settingMark("bring-in-chapter")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
       <SectionHeader title={FREE_WORDS.title} />
       {read.data ? (
         <Group>

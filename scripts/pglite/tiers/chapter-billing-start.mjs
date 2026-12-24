@@ -80,10 +80,10 @@ try {
   const [school] = await rows(
     `insert into schools (name, short_name) values ('Billing U', 'BU') returning id`,
   );
-  const startCouncil = (name, schoolId) =>
+  const startCouncil = (name, schoolId, type = "ifc") =>
     start(name, {
       kind: "council",
-      council_type: "ifc",
+      council_type: type,
       council_school_id: schoolId,
       recruitment_model: "none",
       org_archetype: "council",
@@ -131,6 +131,12 @@ try {
     (await approve(await startCouncil("The first council", ownSchool.id)))
       .last_second,
     `${founding_end} 23:59:59`,
+  );
+  check(
+    "and only it: another council at that school gets 30 days",
+    (await approve(await startCouncil("A later council", ownSchool.id, "other")))
+      .last_second,
+    `${month_end} 23:59:59`,
   );
   const walk = await start("A synthetic one", {
     synthetic: true,

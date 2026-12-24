@@ -16,6 +16,7 @@ export function ReadOnlyRow() {
         lead={<Symbol name="lock" tint={color.textMuted} />}
         title={notice.title}
         meta={notice.meta}
+        wrap
       />
     </Group>
   );

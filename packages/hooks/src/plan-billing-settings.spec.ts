@@ -30,6 +30,8 @@ describe("Plan and billing's rules", () => {
     expect(planName("incomplete")).toBe("No subscription");
     expect(planName("canceled")).toBe("No subscription");
     expect(planName(null)).toBe("Subscription");
+    // The phone's, for any plan.
+    expect(planName("active", "council", false)).toBe("Frapp");
   });
 
   it("reads Stripe's states in plain words, and Unknown quietly", () => {
@@ -106,7 +108,7 @@ describe("Plan and billing's rules", () => {
         },
         "Frapp Pro",
         "Free until January 22, 2027",
-        "Frapp Pro",
+        "Frapp",
         "Free until January 22, 2027 · no card added",
       ],
       [
@@ -119,7 +121,7 @@ describe("Plan and billing's rules", () => {
         },
         "Frapp Council",
         "Free until August 31, 2027",
-        "Frapp Council",
+        "Frapp",
         "Free until August 31, 2027 · no card added",
       ],
       [
@@ -175,7 +177,7 @@ describe("Plan and billing's rules", () => {
         { billing_start: "on_us" },
         "Frapp Pro",
         "Nothing to pay",
-        "Frapp Pro",
+        "Frapp",
         "Nothing to pay",
       ],
     ])(

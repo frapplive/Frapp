@@ -53,6 +53,18 @@ export function useFreeMonths(enabled: boolean) {
   return useQuery({ ...freeMonthsQuery(client, chapterId), enabled });
 }
 
+/**
+ * Whether the section is drawn: not where there is nothing to share or show,
+ * nor while the first read waits for a connection.
+ */
+export function hasFreeMonths({
+  data,
+  fetchStatus,
+}: Pick<ReturnType<typeof useFreeMonths>, "data" | "fetchStatus">): boolean {
+  if (!data) return fetchStatus !== "paused";
+  return data.link !== null || data.brought.length + data.credits.length > 0;
+}
+
 export type FreeMonthsRow = {
   key: string;
   title: string;
