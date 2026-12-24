@@ -24,8 +24,8 @@ import { readInstant } from "./instant";
  * chat timeline formats a time for every row on every render. Created on first
  * use rather than at import, so a test that sets a locale or time zone before
  * its first call is honoured. {@link formatTimeOfDay} and
- * {@link formatTimeOfDayShort} both read it, so a run's author line and its
- * gutter times always agree.
+ * {@link formatTimeOfDayShort} both read it, so a range's two ends always
+ * agree.
  *
  * A formatter keeps the zone it was built in, but the day dividers beside
  * these times read `Date`'s getters, which follow the device's current zone.
@@ -77,20 +77,20 @@ function dayPeriodOf(at: Date): string | undefined {
 }
 
 /**
- * {@link formatTimeOfDay} without the day period when `since` is in the same
- * one: `"5:09"`, or `""` when missing. A grouped chat row's hover time, which
- * sits in the 32px avatar gutter under a run whose author line (`since`, the
- * run's first message) already says AM or PM.
+ * {@link formatTimeOfDay} without the day period when `beside`, the time it is
+ * written next to, is in the same one: `"5:09"`, or `""` when missing. The
+ * start of a range, whose end says AM or PM for both ("5:00 – 7:00 PM").
  *
- * A run is measured row to row, so it can cross noon: a follow-on at 12:20 PM
- * under an author line reading 11:50 AM keeps its "PM" rather than reading as
- * 12:20 AM. Without `since`, or in a 24-hour locale with no day period, it is
- * the short form.
+ * Across noon it keeps its own ("11:50 AM – 12:20 PM"). Without `beside`, or
+ * in a 24-hour locale with no day period, it is the short form.
  */
-export function formatTimeOfDayShort(value: unknown, since?: unknown): string {
+export function formatTimeOfDayShort(
+  value: unknown,
+  beside?: unknown,
+): string {
   const parsed = readInstant(value);
   if (!parsed) return "";
-  const anchor = readInstant(since);
+  const anchor = readInstant(beside);
   if (anchor && dayPeriodOf(anchor) !== dayPeriodOf(parsed)) {
     return formatTimeOfDay(value);
   }
