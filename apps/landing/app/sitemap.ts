@@ -21,11 +21,12 @@ const page = (
   priority,
 });
 
-/** Every page a visitor can land on. `/joined` is left out: it is noindex. */
+/** Every page a visitor can land on. */
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     page(ROUTES.home, 1, "weekly"),
     ...FEATURES.map((f) => page(f.href, 0.8)),
+    page(ROUTES.pricing, 0.8),
     page(ROUTES.chapters, 0.8, "weekly"),
     page(ROUTES.apps, 0.7),
     page(ROUTES.compareGroupMe, 0.7),

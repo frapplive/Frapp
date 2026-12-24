@@ -68,7 +68,7 @@ export const INTEREST_FORM_AGREE_BOX = "agree_18";
  * change to {@link interestFormConsentText}'s words: the stored version
  * must name the words the person saw.
  */
-export const INTEREST_FORM_CONSENT_VERSION = "2026-12-22";
+export const INTEREST_FORM_CONSENT_VERSION = "2026-12-23";
 
 /**
  * Every version a person can have read, oldest first. A submission sends back
@@ -78,6 +78,7 @@ export const INTEREST_FORM_CONSENT_VERSION = "2026-12-22";
  */
 export const INTEREST_FORM_CONSENT_VERSIONS = [
   "2026-11-24",
+  "2026-12-22",
   INTEREST_FORM_CONSENT_VERSION,
 ] as const;
 
@@ -103,15 +104,16 @@ export interface ConsentNames {
  * The consent and privacy text above the submit button
  * (`ifc-recruitment.md` § Consent and privacy text), approved by Paul on
  * #5932 (2026-11-24), with what the council sees and shares reworded on
- * 2026-12-22 (#8788). Legal copy: don't reword it here, change the spec
- * first and bump {@link INTEREST_FORM_CONSENT_VERSION}.
+ * 2026-12-22 (#8788) and cut down to who gets what on 2026-12-23 (#8925: "Just
+ * say delete"). Legal copy: don't reword it here, change the spec first and
+ * bump {@link INTEREST_FORM_CONSENT_VERSION}.
  *
  * How the draft's placeholders fill:
  * - `{ at {School}}` and the `{At a school:}` sentence appear only at a
  *   school. A chapter with no school has no council, no master list and no
  *   eligibility check, so the sentences about those are left out too.
- * - `{Council}` is the council's name; with none yet, the draft's own
- *   alternative, "the council it joins", stands in its place.
+ * - `{Council}` is the council's name; with none yet, "the council {Chapter}
+ *   joins" stands in its place.
  * - `{Under option B or C, …}` adds nothing under option A, the MVP
  *   (Paul, 2026-11-11).
  */
@@ -126,26 +128,18 @@ export function interestFormConsentText(names: ConsentNames): ConsentRun[] {
   runs.push({ text: " so they can contact you about joining." });
   if (names.school) {
     runs.push({ text: " Your name, email, class year and phone also go to " });
-    if (names.council) {
-      runs.push(
-        { text: names.council, strong: true },
-        { text: `, the council ${names.chapter} belongs to on Frapp` },
-      );
-    } else {
-      runs.push({ text: "the council it joins" });
-    }
+    runs.push(
+      names.council
+        ? { text: names.council, strong: true }
+        : { text: `the council ${names.chapter} joins` },
+    );
     runs.push({
-      text: `, which keeps one recruitment list for ${names.school}. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Other chapters don't see that you signed up here.`,
+      text: `. The council sees which chapters you picked and which one you join, and can share these details with staff at ${names.school}.`,
     });
   }
   runs.push({
-    text: " Frapp stores this for them. You can withdraw from this chapter, or delete your recruitment information entirely, at any time from the link we email you. We don't ask for your grades here.",
+    text: " You can withdraw or delete your answers from the link we email you.",
   });
-  if (names.school) {
-    runs.push({
-      text: ` If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with ${names.school}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.`,
-    });
-  }
   return runs;
 }
 
@@ -163,7 +157,7 @@ export function councilFormConsentText(names: {
     { text: "By signing up, you share this information with " },
     { text: names.council, strong: true },
     {
-      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked, and which one you join. It can share these details with staff at ${names.school}. Frapp stores this for them. You can change your chapters, withdraw, or delete your recruitment information entirely, at any time from the links we email you. We don't ask for your grades here. If the council checks eligibility, you'll be asked to sign a separate release in Frapp, unless you've already signed one with ${names.school}. Either way, we'll tell you when your eligibility is checked, and you can revoke at any time.`,
+      text: ` at ${names.school} and the chapters you pick, so they can contact you about joining. Chapters don't see who else you picked. The council sees which chapters you picked and which one you join, and can share these details with staff at ${names.school}. You can change your chapters, withdraw, or delete your answers from the links we email you.`,
     },
   ];
 }
@@ -350,15 +344,13 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   chapterLine: (chapter: string) =>
     `${chapter} stops recruiting you and loses the details you gave them.`,
   councilLine: (council: string) =>
-    `Takes you off ${council}'s list and out of every chapter on it, except one you've joined.`,
+    `Takes you off ${council}'s list and its chapters' lists.`,
   everywhere: "Delete my information everywhere",
-  everywhereLine:
-    "Deletes your recruitment record, your interest in every chapter and every form answer. Chapters keep only a name a member typed.",
-  everywhereLineNoSchool: (chapter: string) =>
-    `Deletes every form answer you gave on Frapp, starting with ${chapter}'s.`,
+  everywhereLine: "Chapters keep their own record of you.",
+  everywhereLineNoSchool: "Deletes every answer you gave.",
   continue: "Continue",
   confirmChapter: (chapter: string) =>
-    `Withdraw from ${chapter}? This can't be undone. You can fill in the form again later.`,
+    `Withdraw from ${chapter}? This can't be undone.`,
   confirmEverywhere:
     "Delete your recruitment information everywhere? This can't be undone.",
   confirm: "Confirm",
@@ -367,8 +359,7 @@ export const INTEREST_FORM_WITHDRAW_COPY = {
   doneChapter: (chapter: string) => `You've withdrawn from ${chapter}.`,
   doneEverywhere: "Your recruitment information is deleted.",
   invalidTitle: "This link doesn't work",
-  invalidBody:
-    "It may have expired or been used already. Write to team@frapp.live and we'll remove your information.",
+  invalidBody: "Write to team@frapp.live and we'll remove your information.",
   loadFailedTitle: "Couldn't open this link",
   failed: "Couldn't do that.",
 } as const;

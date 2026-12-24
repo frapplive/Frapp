@@ -1,0 +1,249 @@
+.lobby {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding-top: clamp(132px, 11.5vw, 172px);
+}
+.inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+  align-items: center;
+  gap: clamp(40px, 5.5vw, 92px);
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+}
+.inside h1 {
+  font-size: clamp(38px, 4.1vw, 60px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+.terms {
+  margin-top: 18px;
+  font-size: 16px;
+}
+
+/* The board in its wooden frame, with a light over it. */
+.board {
+  position: relative;
+  padding: 15px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #d39a68, #a96f42 46%, #c1865a);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 0 14px rgba(70, 34, 12, 0.12),
+    0 34px 60px rgba(0, 0, 0, 0.42);
+}
+.board::before {
+  content: "";
+  position: absolute;
+  inset: -260px -24% -160px;
+  z-index: -1;
+  background: radial-gradient(50% 50%, rgba(255, 214, 140, 0.32), transparent);
+}
+/* The felt's grooves are 11px apart, and every line of letters is a whole number of them. */
+.felt {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  column-gap: 20px;
+  padding: 44px clamp(24px, 3.2vw, 48px) 33px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(#19161e 0 9px, #0c0a0f 9px 11px);
+  box-shadow: inset 0 3px 14px rgba(0, 0, 0, 0.8);
+  color: #fbf6ea;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.85);
+}
+.felt h2 {
+  color: #e0b56a;
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+.felt ul {
+  margin: 11px 0 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 500;
+  font-size: clamp(28px, 2.3vw, 33px);
+  line-height: 44px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.felt > div {
+  grid-area: 1 / 1;
+}
+.felt > div + div {
+  grid-area: 1 / 2;
+}
+/* Under the second list, and no wider than it. */
+.felt p {
+  grid-area: 1 / 2;
+  width: 0;
+  min-width: 100%;
+  margin-top: 231px;
+  color: #d9d1c0;
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.floor {
+  position: relative;
+  z-index: 1;
+  height: 188px;
+  margin-top: 38px;
+}
+.floor::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 64px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.2) 0 5px, transparent 5px), #2a1d2c;
+}
+.bench {
+  position: absolute;
+  right: max(var(--site-gutter), calc((100% - 1440px) / 2 + 80px));
+  bottom: 24px;
+  width: 310px;
+  height: auto;
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .buttons {
+    display: grid;
+    justify-content: start;
+  }
+  .felt {
+    padding-top: 33px;
+  }
+  .felt ul {
+    font-size: 23px;
+    line-height: 33px;
+  }
+  .felt p {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 11px;
+    font-size: 16px;
+  }
+}
+@media (min-width: 900px) and (max-width: 979px) {
+  .felt {
+    column-gap: 16px;
+    padding-right: 20px;
+    padding-left: 20px;
+  }
+  .felt ul {
+    font-size: 21px;
+  }
+}
+@media (max-width: 899px) {
+  .lobby {
+    padding-top: 104px;
+  }
+  .inside {
+    display: block;
+  }
+  .board {
+    margin-top: 42px;
+    padding: 11px;
+  }
+  .felt {
+    padding: 44px 40px 33px;
+  }
+  .felt ul {
+    font-size: 27px;
+  }
+  .floor {
+    height: 216px;
+    margin-top: 30px;
+  }
+  .floor::before {
+    height: 52px;
+  }
+  .bench {
+    right: auto;
+    bottom: 20px;
+    left: 50%;
+    width: 330px;
+    margin-left: -165px;
+  }
+}
+@media (max-width: 599px) {
+  .felt {
+    padding: 33px 24px 22px;
+  }
+  .felt h2 {
+    font-size: 15.5px;
+  }
+  .felt ul {
+    font-size: 21px;
+    line-height: 33px;
+  }
+  .felt p {
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: 11px;
+    font-size: 16px;
+  }
+  .floor {
+    height: 158px;
+  }
+  .bench {
+    width: 226px;
+    margin-left: -113px;
+  }
+}
+@media (max-width: 480px) {
+  .buttons {
+    display: grid;
+  }
+  .felt {
+    column-gap: 14px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+  .felt ul {
+    font-size: 19.5px;
+  }
+}
+@media (max-width: 379px) {
+  .inside h1 {
+    font-size: 34px;
+  }
+  .felt {
+    column-gap: 10px;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+  .felt ul {
+    font-size: 17.5px;
+  }
+}
+@media (max-width: 343px) {
+  .inside h1 {
+    font-size: 32px;
+  }
+  .felt {
+    column-gap: 8px;
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+  .felt h2 {
+    font-size: 14px;
+  }
+  .felt ul {
+    font-size: 15.5px;
+  }
+  .felt p {
+    font-size: 14.5px;
+  }
+}

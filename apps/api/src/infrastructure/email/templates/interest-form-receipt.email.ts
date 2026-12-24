@@ -24,7 +24,7 @@ export function interestFormReceiptEmail(
         ? [
             {
               kind: 'line' as const,
-              text: `Your name, email, class year and phone also went to ${council}, which keeps one recruitment list for your school.`,
+              text: `Your name, email, class year and phone also went to ${council}.`,
             },
           ]
         : []),

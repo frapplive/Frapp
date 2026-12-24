@@ -11,8 +11,8 @@ const isCi = Boolean(process.env.CI);
  * build drifted with every bump, and `.claude/skills/testing/SKILL.md` says in
  * as many words never to re-add an `--update-snapshots` step. So this suite
  * photographs nothing. It reads geometry off the rendered page: no sideways
- * scroll at any width, the fold's offer and action, one composition on each
- * side of 1024 (#6138). `tests/visual/fold.spec.ts` lists the checks.
+ * scroll at any width, the fold's offer and action, what works from the
+ * keyboard. `tests/visual/fold.spec.ts` lists the checks.
  *
  * `testDir` selection is by DIRECTORY, not by tag, for the reason
  * docs/ci-cd/quality-gates.md gives for apps/web: a new spec dropped in here

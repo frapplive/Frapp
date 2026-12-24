@@ -105,7 +105,7 @@ function Withdraw({ token }: { token: string }) {
       label: COPY.everywhere,
       line: preview.data.at_school
         ? COPY.everywhereLine
-        : COPY.everywhereLineNoSchool(chapter),
+        : COPY.everywhereLineNoSchool,
     },
   ];
 

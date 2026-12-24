@@ -75,7 +75,7 @@ export const AI_CONSENT_SHEET = {
       // (#4787): Ask's `find_member`, `roster`, `my_hours`, `service_hours`
       // and `my_standing` tools send them. The key is unchanged.
       label:
-        'Roster details: name, role, groups, class year, points, service hours and what they were for, study time, dues status and attendance. Never your phone number, email or address.',
+        'Roster details: name, role, groups, class year, points, service hours and what they were for, study time and attendance. Never your phone number, email or address.',
     },
     {
       key: 'channel_messages',

@@ -15,7 +15,7 @@ One repo, npm workspaces with Turborepo.
 | Web app, `apps/web` | Vercel | Next.js. The whole product for members and officers |
 | Phone app, `apps/mobile` | EAS, the app stores | Expo and React Native |
 | Desktop app, `apps/desktop` | The member's computer | Electron window around the hosted web app |
-| Public site, `apps/landing` | Vercel | Next.js. Marketing pages, legal pages and the waitlist |
+| Public site, `apps/landing` | Vercel | Next.js. Marketing pages and legal pages |
 | Developer console, `apps/console` | Its own Google Cloud machine | The team's own tool. It has its own Supabase project and is no part of the member app: `frapp-internal/console/index.mdx` |
 | Supabase | Supabase, one project per environment | Postgres, Auth, Storage and Realtime |
 

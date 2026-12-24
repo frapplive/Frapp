@@ -265,8 +265,7 @@ fi
 # two the API file already validated, so re-deriving them independently buys nothing.
 #
 # apps/landing gets no file: NEXT_PUBLIC_APP_URL defaults to the production origin
-# (apps/landing/lib/auth-urls.ts) and NEXT_PUBLIC_API_URL to http://localhost:3001, this
-# sandbox's API (apps/landing/lib/waitlist.ts), so it builds and posts unconfigured.
+# (apps/landing/lib/auth-urls.ts), so it builds unconfigured.
 write_env_files() {
   local envfile="$ROOT/apps/api/.env.local"
   local webenvfile="$ROOT/apps/web/.env.local"

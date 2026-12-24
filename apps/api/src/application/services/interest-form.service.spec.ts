@@ -1156,7 +1156,7 @@ describe("InterestFormService — a council's form", () => {
     ]);
     const words = page.consent.runs.map((run) => run.text).join('');
     expect(words).toContain(
-      'The council sees which chapters you picked, and which one you join. It can share these details with staff at Rensselaer Polytechnic Institute.',
+      'The council sees which chapters you picked and which one you join, and can share these details with staff at Rensselaer Polytechnic Institute.',
     );
   });
 

@@ -1,0 +1,93 @@
+.lounge {
+  --paint: #234f4c;
+  --floor: #122c2c;
+  --lamp: radial-gradient(
+    56% 74% at 50% 70%,
+    rgba(104, 184, 166, 0.46),
+    transparent
+  );
+  --floor-height: 66px;
+}
+.channels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(28px, 4vw, 60px);
+  margin-top: clamp(48px, 5vw, 72px);
+}
+.channel h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-weight: 600;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.channel h3 svg {
+  opacity: 0.8;
+}
+.message {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 17px;
+  padding: 7px 0;
+}
+.message b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.message p {
+  font-size: 17px;
+  line-height: 1.36;
+}
+.face {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 13px;
+}
+.sofa {
+  width: min(100%, 400px);
+  height: auto;
+  margin: 34px 0 24px;
+  overflow: visible;
+}
+
+/* A tablet shows two of the three side by side, and a phone one above the other. */
+@media (max-width: 899px) {
+  .channels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .channel:nth-child(3) {
+    display: none;
+  }
+  .message p {
+    font-size: 16.5px;
+  }
+}
+@media (max-width: 599px) {
+  .lounge {
+    --floor-height: 54px;
+  }
+  .channels {
+    display: block;
+    margin-top: 38px;
+  }
+  .channel + .channel {
+    margin-top: 44px;
+  }
+  .sofa {
+    width: min(74%, 270px);
+    margin: 22px 0 0;
+  }
+  .channel:nth-child(2) .sofa {
+    margin-bottom: 20px;
+  }
+}

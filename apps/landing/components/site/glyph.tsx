@@ -14,7 +14,8 @@ export function Glyph({
   name: NavGlyphName | null;
   size?: number;
 }) {
-  if (!name) return <Crest width={Math.round(size * 0.75)} height={Math.round(size * 0.9)} />;
+  // As wide as the glyphs, so the words beside a column of them line up.
+  if (!name) return <Crest width={size} height={Math.round(size * 0.9)} />;
   const paths = NAV_GLYPHS[name];
   return (
     <svg

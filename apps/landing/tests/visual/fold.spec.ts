@@ -1,31 +1,31 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * The site's geometry, asserted rather than eyeballed (#6138).
+ * The site's geometry, asserted rather than eyeballed (#6138, #8871).
  *
- * The site is drawn twice: the 1440 composition (`Home` and the other wide
- * canvas boards), zoomed down in steps to 1024, and the phone composition
- * (`HomePhone`) below 1024. These checks read numbers off a production build,
- * so they never go stale the way a pixel baseline does, and store nothing
+ * These checks read numbers off a production build, so they never go stale
+ * the way a pixel baseline does, and store nothing
  * (`.claude/skills/testing/SKILL.md`: no snapshot baselines in this repo).
  *
- *  1. No route opens a horizontal scrollbar at any width the site is drawn
- *     for, from a small phone to the full board. Every scene is positioned
- *     in board pixels, so one that escapes its panel shows up here first.
- *  2. The fold carries the offer and the action: Home's H1 and its email
- *     field sit wholly inside the first screen at 1440x900 and 390x844.
- *  3. Below 1024 the wide composition is gone and the phone one is shown,
- *     and the reverse above it. Both render in the markup, so a broken media
- *     query would show both, or neither.
- *  4. "Join the waitlist" stays grey (aria-disabled) until something is typed
- *     (Paul's rule: a main action is greyed out until its requirement is met).
- *  5. Under reduced motion every scene is already shown, with nothing
- *     waiting on a scroll to appear.
- *  6. At the end of a page the floating nav steps aside, so it never sits
- *     over the closing form or the footer, and it returns on the way up.
- *  7. `/joined`, which draws its steps only in the browser: the details form
- *     sends only what was typed, and a sign-up the API no longer knows offers
- *     a fresh join outside the details form.
+ *  1. No route opens a horizontal scrollbar at any width from a small phone to
+ *     a desktop monitor. The rooms on Home and Pricing and the scenes on the
+ *     other pages hold pieces placed by hand, so one that escapes shows up here first.
+ *  2. The fold carries the offer and the action: the headline and the main
+ *     button of Home and Pricing sit wholly inside the first screen at
+ *     1440x900 and 390x844.
+ *  3. A page drawn as two compositions shows one of them on each side of 1024.
+ *     Both render in the markup, so a broken media query would show both, or
+ *     neither.
+ *  4. Under reduced motion every room is already lit and everything in it
+ *     shown, with nothing waiting on a scroll.
+ *  5. The menu, the questions and the way to start a chapter work from the
+ *     keyboard and carry what was typed to the web app.
+ *  6. At the end of a page the nav steps aside, so it never sits over the
+ *     sign, the form or the footer, and it returns on the way up. The menu
+ *     closes when something beside it is pressed.
+ *  7. The logo works every time it is pressed, not only the first, and arrives
+ *     at once.
+ *  8. The number of people on Pricing moves from the keyboard and by touch.
  */
 
 const ROUTES = [
@@ -36,12 +36,12 @@ const ROUTES = [
   "/minutes",
   "/documents",
   "/ask",
+  "/pricing",
   "/chapters",
   "/apps",
   "/about",
   "/compare/groupme",
   "/compare/discord",
-  "/joined",
   "/changelog",
   "/terms",
   "/privacy",
@@ -50,39 +50,54 @@ const ROUTES = [
   "/no-such-page",
 ];
 
-const WIDTHS = [320, 390, 768, 1023, 1024, 1280, 1440];
+const WIDTHS = [320, 390, 768, 899, 900, 1023, 1024, 1280, 1440, 1920];
 
 async function overflowX(page: Page): Promise<number> {
   // `clientWidth`, not `innerWidth`: the latter counts a classic scrollbar,
   // which would hide an overflow up to the scrollbar's width.
   return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    () =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth,
   );
+}
+
+async function open(page: Page, route: string, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await page.goto(route, { waitUntil: "load" });
 }
 
 test.describe("no horizontal scroll", () => {
   for (const route of ROUTES) {
     test(`${route} fits every width`, async ({ page }) => {
       for (const width of WIDTHS) {
-        await page.setViewportSize({ width, height: 900 });
-        await page.goto(route, { waitUntil: "load" });
-        expect(await overflowX(page), `${route} at ${width}px scrolls sideways`).toBeLessThanOrEqual(0);
+        await open(page, route, width, 900);
+        expect(
+          await overflowX(page),
+          `${route} at ${width}px scrolls sideways`,
+        ).toBeLessThanOrEqual(0);
       }
     });
   }
 });
 
 test.describe("the fold", () => {
-  for (const [width, height] of [
-    [1440, 900],
-    [390, 844],
+  for (const [route, width, height] of [
+    ["/", 1440, 900],
+    ["/", 390, 844],
+    ["/pricing", 1440, 900],
+    ["/pricing", 390, 844],
   ] as const) {
-    test(`Home's headline and email field are inside the first screen at ${width}`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await page.goto("/", { waitUntil: "load" });
+    test(`${route}'s headline and main button are inside the first screen at ${width}`, async ({
+      page,
+    }) => {
+      await open(page, route, width, height);
       for (const locator of [
-        page.locator("h1:visible").first(),
-        page.locator('input[name="email"]:visible').first(),
+        page.getByRole("heading", { level: 1 }),
+        page
+          .locator("main")
+          .getByRole("link", { name: "Set up your chapter" })
+          .first(),
       ]) {
         const box = await locator.boundingBox();
         expect(box, "not rendered").not.toBeNull();
@@ -98,95 +113,218 @@ test("one composition at a time on each side of 1024", async ({ page }) => {
     [1023, false],
     [1024, true],
   ] as const) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto("/", { waitUntil: "load" });
-    // Inside `main`: the phone nav bar is `.only-narrow` too, and has no
-    // height of its own, so it never counts as visible.
-    await expect(page.locator("main .only-wide").first()).toBeVisible({ visible: wide });
-    await expect(page.locator("main .only-narrow").first()).toBeVisible({ visible: !wide });
+    await open(page, "/chat", width, 900);
+    await expect(page.locator("main .only-wide").first()).toBeVisible({
+      visible: wide,
+    });
+    await expect(page.locator("main .only-narrow").first()).toBeVisible({
+      visible: !wide,
+    });
   }
 });
 
-test("Join the waitlist is grey until an email is typed", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/", { waitUntil: "load" });
-  const form = page.locator("form.wl:visible").first();
-  const button = form.getByRole("button", { name: "Join the waitlist" });
-  await expect(button).toHaveAttribute("aria-disabled", "true");
-  await form.locator('input[name="email"]').fill("a@b.co");
-  await expect(button).not.toHaveAttribute("aria-disabled", "true");
-});
-
-test("reduced motion shows every scene without a scroll", async ({ page }) => {
+test("reduced motion lights every room without a scroll", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/", { waitUntil: "load" });
-  const hidden = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(".only-wide .vz")]
-      .filter((el) => getComputedStyle(el).opacity !== "1")
-      .map((el) => el.closest("section")?.getAttribute("aria-labelledby") ?? "?"),
+  await open(page, "/pricing", 1440, 900);
+  await expect(page.locator("main [data-lit]")).toHaveCount(3);
+  await open(page, "/", 1440, 900);
+  const rooms = page.locator("main [data-room]");
+  await expect(rooms).toHaveCount(6);
+  await expect(page.locator("main [data-room]:not([data-lit])")).toHaveCount(0);
+  // Read once each room is lit: nothing is still on its way in.
+  const moving = await page.evaluate(
+    () =>
+      document.getAnimations().filter((a) => a.playState === "running").length,
   );
-  expect(hidden).toEqual([]);
+  expect(moving).toBe(0);
 });
 
-for (const size of [
-  { width: 1440, height: 900, nav: ".navrow" },
-  { width: 390, height: 844, nav: ".bar.only-narrow" },
-]) {
-  test(`the nav steps aside at the page end at ${size.width}`, async ({ page }) => {
-    await page.setViewportSize({ width: size.width, height: size.height });
-    await page.goto("/about", { waitUntil: "load" });
-    const nav = page.locator(size.nav).first();
-    await page.evaluate(() => window.scrollTo(0, 1200));
-    await expect(nav).not.toHaveClass(/\baway\b/);
+for (const [route, width, height] of [
+  ["/", 1440, 700],
+  ["/", 390, 664],
+  ["/pricing", 390, 664],
+  ["/about", 1440, 700],
+  // A page that ends on the footer alone.
+  ["/support", 390, 664],
+] as const) {
+  test(`the nav steps aside at the end of ${route} at ${width}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, route, width, height);
+    const nav = page.getByRole("navigation", { name: "Site" });
+    await expect(nav).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(nav).toHaveClass(/\baway\b/);
-    await page.evaluate(() => window.scrollTo(0, 1200));
-    await expect(nav).not.toHaveClass(/\baway\b/);
+    await expect(nav).toBeHidden();
+    await page.evaluate(() => window.scrollTo(0, 300));
+    await expect(nav).toBeVisible();
   });
 }
 
-test.describe("/joined", () => {
-  // The token the waitlist form keeps (`lib/waitlist.ts`).
-  const seed = (page: Page) =>
-    page.addInitScript(() => window.localStorage.setItem("frapp.waitlist.token", "t-test"));
+test("the sign is clear of the nav while its name is typed", async ({
+  page,
+}) => {
+  // About what an iPhone shows above its keyboard.
+  await open(page, "/", 390, 411);
+  const sign = page.locator("[data-nav-end]").first();
+  await expect(sign).toContainText("Your chapter");
+  await sign.evaluate((el) =>
+    window.scrollBy(0, el.getBoundingClientRect().top - 40),
+  );
+  await expect(page.getByRole("navigation", { name: "Site" })).toBeHidden();
+});
 
-  test("saves only the fields that were typed", async ({ page }) => {
-    await seed(page);
-    let body: unknown = null;
-    await page.route("**/v1/waitlist/details", async (route) => {
-      body = route.request().postDataJSON();
-      await route.fulfill({ status: 204 });
+test("a press beside the open menu closes it", async ({ page }) => {
+  await open(page, "/", 390, 844);
+  const menu = page
+    .getByRole("navigation", { name: "Site" })
+    .locator("details")
+    .filter({ hasText: "Menu" });
+  await menu.locator("summary").click();
+  await expect(menu).toHaveAttribute("open", "");
+  // The press alone, because iPhone Safari may never send the click.
+  await page.locator("h1").dispatchEvent("pointerdown");
+  await expect(menu).not.toHaveAttribute("open", "");
+});
+
+test("a press on the page you're on goes to the top", async ({ page }) => {
+  await open(page, "/pricing", 1440, 900);
+  await page.getByRole("contentinfo").scrollIntoViewIfNeeded();
+  await page
+    .getByRole("contentinfo")
+    .getByRole("link", { name: "Pricing" })
+    .click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("the logo works every time, and arrives at once", async ({ page }) => {
+  await open(page, "/", 1440, 900);
+  const logo = page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: "Frapp", exact: true });
+  for (const from of [3000, 900]) {
+    await page.evaluate((y) => window.scrollTo(0, y), from);
+    await logo.click();
+    // One frame: a scroll back through every room is hard to look at.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  }
+});
+
+test("Pricing in the nav opens the Pricing page", async ({ page }) => {
+  await open(page, "/", 1440, 900);
+  await page
+    .getByRole("navigation", { name: "Site" })
+    .getByRole("link", { name: "Pricing" })
+    .click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "The first 25 chapters are free until",
+  );
+});
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true });
+
+  test("a tap picks the number of people, and scrolling past it doesn't", async ({
+    page,
+  }) => {
+    await open(page, "/pricing", 390, 844);
+    const people = page.getByRole("slider", { name: "People in your chapter" });
+    await people.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const box = (await people.boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.touchscreen.tap(box.x + box.width - 14, y);
+    await expect(people).toHaveValue("200");
+    await expect(people).toHaveAttribute(
+      "aria-valuetext",
+      "200 people, 20¢ a person a month",
+    );
+
+    // Touches one at a time: Chromium's own scroll gesture moves no page here.
+    const scrolled = () => page.evaluate(() => window.scrollY);
+    const before = await scrolled();
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", up = 0) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x: box.x + 14, y: y - up }],
+      });
+    await touch("touchStart");
+    for (let up = 20; up <= 200; up += 20) await touch("touchMove", up);
+    await touch("touchEnd");
+    await expect.poll(scrolled).toBeGreaterThan(before + 100);
+    await expect(people).toHaveValue("200");
+  });
+});
+
+test.describe("from the keyboard", () => {
+  for (const [width, menu] of [
+    [1440, "Features"],
+    [390, "Menu"],
+  ] as const) {
+    test(`${menu} opens with Enter and closes with Escape at ${width}`, async ({
+      page,
+    }) => {
+      await open(page, "/", width, 900);
+      const nav = page.getByRole("navigation", { name: "Site" });
+      const summary = nav.locator("summary").filter({ hasText: menu });
+      const meetings = nav
+        .locator("details[open]")
+        .getByRole("link", { name: "Meetings" });
+      await summary.focus();
+      await page.keyboard.press("Enter");
+      await expect(meetings).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(meetings).toBeHidden();
+      await expect(summary).toBeFocused();
     });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/joined", { waitUntil: "load" });
-    await expect(page.getByRole("heading", { name: "You are on the list." })).toBeVisible();
-    const save = page.getByRole("button", { name: "Save" });
-    await expect(save).toHaveAttribute("aria-disabled", "true");
-    await page.locator('input[name="school"]').fill("Example State");
-    await save.click();
-    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
-    expect(body).toEqual({ token: "t-test", school: "Example State" });
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    const copy = await page.locator("main").innerText();
-    expect(copy).not.toContain("\u2014");
+  }
+
+  test("the number of people changes what it is each", async ({ page }) => {
+    await open(page, "/pricing", 1440, 900);
+    const people = page.getByRole("slider", { name: "People in your chapter" });
+    await people.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(people).toHaveAttribute(
+      "aria-valuetext",
+      "49 people, 80¢ a person a month",
+    );
   });
 
-  test("offers a fresh join, outside the details form, when the sign-up is gone", async ({ page }) => {
-    await seed(page);
-    await page.route("**/v1/waitlist/details", (route) =>
-      route.fulfill({
-        status: 400,
-        contentType: "application/json",
-        body: JSON.stringify({ code: "waitlist.details.invalid" }),
-      }),
-    );
-    await page.goto("/joined", { waitUntil: "load" });
-    await page.locator('input[name="organization"]').fill("Example chapter");
-    await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.locator("main").getByRole("alert")).toContainText("Join again");
-    const email = page.locator('main input[name="email"]');
-    await expect(email).toBeVisible();
-    expect(await page.locator("form form").count()).toBe(0);
+  test("a question changes the answer", async ({ page }) => {
+    await open(page, "/", 1440, 900);
+    const question = page.getByRole("button", {
+      name: "who's booking the buses",
+    });
+    await question.focus();
+    await page.keyboard.press("Enter");
+    await expect(question).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByText("they need to be booked by February 12"),
+    ).toBeVisible();
+  });
+
+  test("a typed name goes to the web app, and starting without one works too", async ({
+    page,
+  }) => {
+    for (const typed of ["Example chapter", ""]) {
+      let asked: URL | null = null;
+      await page.route("**/found**", async (route) => {
+        asked = new URL(route.request().url());
+        await route.fulfill({
+          status: 200,
+          contentType: "text/html",
+          body: "<h1>Start</h1>",
+        });
+      });
+      await open(page, "/", 390, 844);
+      const name = page.getByRole("textbox", { name: "Your chapter's name" });
+      await name.fill(typed);
+      await name.press("Enter");
+      await expect(page.getByRole("heading", { name: "Start" })).toBeVisible();
+      expect(asked!.pathname).toBe("/found");
+      expect(asked!.searchParams.get("chapter")).toBe(typed);
+    }
   });
 });
