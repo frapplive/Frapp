@@ -1,13 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
-import { NavigationContext } from "expo-router/react-navigation";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   MOVE_SPAN_OP,
   createContentGate,
@@ -17,6 +10,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
+import { useInFront } from "./in-front";
 
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`
@@ -130,28 +124,6 @@ export function useContentReady(screen: string, of: string): void {
  * commit as the route's marker holds before the marker arms.
  */
 export function useHoldContent(): void {
-  const focused = useFocusedOrAlone();
-  useLayoutEffect(() => (focused ? gate.hold() : undefined), [focused]);
-}
-
-/** Focused, or drawn outside any navigator (the launch's still screen). */
-function useFocusedOrAlone(): boolean {
-  const navigation = useContext(NavigationContext);
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      if (!navigation) return () => undefined;
-      const offFocus = navigation.addListener("focus", onChange);
-      const offBlur = navigation.addListener("blur", onChange);
-      return () => {
-        offFocus();
-        offBlur();
-      };
-    },
-    [navigation],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => navigation?.isFocused() ?? true,
-    () => true,
-  );
+  const inFront = useInFront();
+  useLayoutEffect(() => (inFront ? gate.hold() : undefined), [inFront]);
 }

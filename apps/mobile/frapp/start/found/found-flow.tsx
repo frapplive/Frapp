@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { Share } from "react-native";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { FoundingChoice } from "@repo/hooks/founding";
@@ -12,7 +12,6 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/back-to-close";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useSelectChapter } from "@/lib/select-chapter";
@@ -20,6 +19,7 @@ import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { channelPath, HOME_PATH } from "../../shell/places";
 import { timing } from "../../theme";
+import { useAndroidBack } from "../../ui/android-back";
 import { useCopying } from "../../ui/copy";
 import { useFailureToast } from "../../ui/failure-toast";
 import { useUi } from "../../ui/provider";
@@ -143,10 +143,10 @@ function Founding({
   // No Back is drawn on these two, so Android's own is answered here: held
   // while the chapter is being made, and into it once it is ready.
   const { back } = flow;
-  const answerBack = useCallback(() => back?.(), [back]);
-  useBackToClose(
-    flow.step === "setting-up" || flow.step === "ready",
-    answerBack,
+  useAndroidBack(
+    flow.step === "setting-up" || flow.step === "ready"
+      ? () => back?.()
+      : undefined,
   );
   // An iPhone's swipe would leave the whole flow, and not go back a step.
   useHoldSwipeBack(true);

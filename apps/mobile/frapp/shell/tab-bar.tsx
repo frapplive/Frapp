@@ -41,7 +41,8 @@ export function ShellTabBar({
   const warmPlace = useWarmPlace();
   // As this phone last saw them until the live answers land (#8691).
   const { places } = useShellLook();
-  const [plus, setPlus] = useState(false);
+  // The tab New was opened on: it belongs to that one, and opens on another.
+  const [plusOn, setPlusOn] = useState<string | null>(null);
   const user = useCurrentUser().data as
     | { id?: string; display_name?: string | null; avatar_url?: string | null }
     | undefined;
@@ -92,9 +93,13 @@ export function ShellTabBar({
           const place = TABS[key].place;
           if (place && key !== current) warmPlace(place);
         }}
-        onPlus={() => setPlus(true)}
+        onPlus={() => setPlusOn(current)}
       />
-      <PlusSheet open={plus} onClose={() => setPlus(false)} onOpen={open} />
+      <PlusSheet
+        open={plusOn === current}
+        onClose={() => setPlusOn(null)}
+        onOpen={open}
+      />
     </>
   );
 }

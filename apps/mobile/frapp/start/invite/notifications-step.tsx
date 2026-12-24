@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFinishJoining } from "@repo/hooks/use-welcome-flow";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
-import { useBackToClose } from "@/lib/back-to-close";
 import type { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import { timing } from "../../theme";
+import { useAndroidBack } from "../../ui/android-back";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AppAhead } from "../app-ahead";
@@ -82,14 +82,7 @@ export function NotificationsStep({
   };
   // Back is Not now, and holds while there is nothing to answer: going back
   // would leave joining half done.
-  const onBack = useRef(notNow);
-  useEffect(() => {
-    onBack.current = notNow;
-  });
-  useBackToClose(
-    true,
-    useCallback(() => onBack.current(), []),
-  );
+  useAndroidBack(notNow);
   return (
     <>
       {/* The app is what comes next. */}
