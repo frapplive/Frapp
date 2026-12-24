@@ -250,7 +250,13 @@ export function parsePointsArgs(args: string): ParseResult<PointsArgs> {
     return { ok: false, error: `Name a member with @. ${POINTS_USAGE}` };
   }
   let at = 2;
-  while (at < tokens.length && parseNumericArg(tokens[at]) === null) at++;
+  while (
+    at < tokens.length &&
+    tokens[at]!.toLowerCase() !== "for" &&
+    parseNumericArg(tokens[at]) === null
+  ) {
+    at++;
+  }
   const memberToken = tokens.slice(1, at).join(" ").slice(1);
 
   const amount = parseNumericArg(tokens[at]);
@@ -353,19 +359,27 @@ export type IsMember = (name: string) => boolean;
 
 /**
  * Where the `@member` starting at `tokens[from]` ends: after the longest run
- * of words that names one member, so the whole name the `@` list writes reads
- * as one (#8942). Only the roster can say where a name stops and a due date
- * starts ("Sam May 5"). A run that names nobody is the first word alone.
+ * of words that names one member and leaves nothing or a due date behind it,
+ * so the whole name the `@` list writes reads as one (#8942). Only the roster
+ * can say where a name stops and a due date starts: "April May 5" is April,
+ * due 5 May, whether or not an April May is in the chapter too. A run that
+ * names nobody is the first word alone.
  */
 function memberEnd(
   tokens: readonly string[],
   from: number,
   isMember: IsMember,
+  now: Date,
 ): number {
+  const whole: number[] = [];
   for (let end = tokens.length; end > from + 1; end--) {
-    if (isMember(tokens.slice(from, end).join(" ").slice(1))) return end;
+    if (isMember(tokens.slice(from, end).join(" ").slice(1))) whole.push(end);
   }
-  return from + 1;
+  const reads = [...whole, from + 1].find((end) => {
+    const rest = tokens.slice(end).filter((token) => token.trim() !== "");
+    return rest.length === 0 || readTaskDue(rest, now) !== null;
+  });
+  return reads ?? whole[0] ?? from + 1;
 }
 
 /**
@@ -407,7 +421,7 @@ export function parseTaskArgs(
   if (!assigneeRaw || !assigneeRaw.startsWith("@") || assigneeRaw.length < 2) {
     return { ok: false, error: `Name an assignee with @. ${TASK_USAGE}` };
   }
-  const end = memberEnd(tokens, 1, isMember);
+  const end = memberEnd(tokens, 1, isMember, now);
   const assigneeToken = tokens.slice(1, end).join(" ").slice(1);
 
   const rest = tokens.slice(end).filter((token) => token.trim() !== "");
@@ -700,7 +714,7 @@ export function taskFormPrefill(
   for (; i < tokens.length; i++) {
     const token = tokens[i]!.trim();
     if (token.startsWith("@") && token.length > 1) {
-      const end = memberEnd(tokens, i, isMember);
+      const end = memberEnd(tokens, i, isMember, now);
       prefill.assigneeToken ??= tokens.slice(i, end).join(" ").slice(1);
       i = end - 1;
       continue;

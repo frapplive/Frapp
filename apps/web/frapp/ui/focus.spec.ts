@@ -79,9 +79,8 @@ describe("what shows on hover, for someone on a keyboard", () => {
       const rules = await compiled(classes);
       expect(rules).toHaveLength(classes.split(" ").length);
       const css = rules.map(String).join("\n");
-      expect(css).toContain(":has(:focus-visible)");
+      expect(css).toContain(":not(:has(:focus:not(:focus-visible)))");
       expect(css).toContain('[data-last-input="pointer"]');
-      expect(css).not.toContain(":focus-within");
     },
     30_000,
   );

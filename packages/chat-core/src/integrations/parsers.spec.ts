@@ -192,6 +192,14 @@ describe("parsePointsArgs", () => {
     ]);
   });
 
+  it("looks for the amount before the reason only", () => {
+    const r = parsePointsArgs("grant @sam 5pts for 2 late nights");
+    expect(r).toEqual({
+      ok: false,
+      error: "Amount must be a positive whole number of points",
+    });
+  });
+
   it("rejects an unknown action", () => {
     const r = parsePointsArgs("award @alice 5 for x");
     expect(r.ok).toBe(false);
@@ -288,7 +296,13 @@ describe("parseTaskArgs", () => {
       5,
     ]);
     expect(read('"Sweep" @Sam Rivera')).toEqual(["Sam Rivera", null, null]);
-    expect(read('"Sweep" @April May 14')).toMatch(/due date can't be read/);
+    // April, due 5 May, though an April May is in the chapter too.
+    expect(read('"Sweep" @April May 5 10')).toEqual([
+      "April",
+      "2027-05-05",
+      10,
+    ]);
+    expect(read('"Sweep" @April May')).toEqual(["April May", null, null]);
     expect(read('"Sweep" @April Nov 14')).toEqual([
       "April",
       "2026-11-14",

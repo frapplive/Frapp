@@ -405,9 +405,11 @@ const FOCUS_VARIANT = `@custom-variant focus-visible (&:focus-visible:where(:not
  * `focus-visible-within`, and so `group-focus-visible-within`: the keyboard's
  * focus is on something inside. For what shows on hover and must show to
  * someone tabbing in: `focus-within` also held it open after a click, with
- * the pointer long gone (#8632).
+ * the pointer long gone (#8632). It rules out a pressed control rather than
+ * asking for `:has(:focus-visible)`, which nothing matches while the focus
+ * moves from one control to the next: what it showed went, focus and all.
  */
-const FOCUS_WITHIN_VARIANT = `@custom-variant focus-visible-within (&:has(:focus-visible):where(:not(${POINTER_ROOT} *)));`;
+const FOCUS_WITHIN_VARIANT = `@custom-variant focus-visible-within (&:focus-within:not(:has(:focus:not(:focus-visible))):where(:not(${POINTER_ROOT} *)));`;
 
 /**
  * What the browser and the operating system would otherwise draw themselves,

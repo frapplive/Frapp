@@ -85,6 +85,54 @@ describe("opening and closing in Calendar", () => {
     expect(await landing(() => window.history.back())).toBe("/home");
   });
 
+  it.each([
+    ["a day", "/events?day=2026-12-08", "/events?day=2026-12-08&event=e1"],
+    ["Tasks", "/events?view=tasks", "/events?view=tasks&event=e1"],
+  ])(
+    "closes from the full page to the list as it was opened over, on %s",
+    async (_how, list, panel) => {
+      window.history.replaceState({}, "", list);
+      moves().open(panel);
+      moves().open("/events?event=e1&full=1");
+      expect(await landing(() => moves().close("/events"))).toBe(list);
+      expect(await landing(() => window.history.back())).toBe("/home");
+    },
+  );
+
+  it("closes to the list past another record opened from it", async () => {
+    moves().open("/events?event=e1");
+    moves().open("/events?event=e2");
+    expect(await landing(() => moves().close("/events"))).toBe("/events");
+  });
+
+  it("closes an event to its day, then the day to the list", async () => {
+    const day = "/events?day=2026-12-08";
+    moves().open(day);
+    moves().open(`${day}&event=e1`);
+    expect(await landing(() => moves().close(day))).toBe(day);
+    expect(await landing(() => moves().close("/events"))).toBe("/events");
+  });
+
+  it("closes a form to the day it was opened over, and what it made to the day too", async () => {
+    const day = "/events?day=2026-12-08";
+    moves().open(day);
+    moves().open("/events?new=1&day=2026-12-08");
+    expect(await landing(() => moves().close(day))).toBe(day);
+    moves().open("/events?new=1&day=2026-12-08");
+    moves().step(`${day}&event=made`);
+    expect(await landing(() => moves().close(day))).toBe(day);
+    expect(await landing(() => moves().close("/events"))).toBe("/events");
+    expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("closes Edit to the record, not the list under it", async () => {
+    moves().open("/events?event=e1");
+    moves().open("/events?event=e1&edit=1");
+    expect(await landing(() => moves().close("/events?event=e1"))).toBe(
+      "/events?event=e1",
+    );
+  });
+
   it("puts the list in place of an event a link opened, so Back leaves as it would have", async () => {
     window.history.replaceState({}, "", "/events?event=e1");
     moves().close("/events");

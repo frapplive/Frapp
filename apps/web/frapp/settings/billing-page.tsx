@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   CHECKOUT_RETURN_WORDS,
@@ -25,7 +25,7 @@ import {
   OFFLINE_WORD,
   type BillingInterval,
 } from "@repo/validation";
-import { goWithinPage } from "@/lib/address/address";
+import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Group, Row } from "../ui/row";
@@ -149,7 +149,7 @@ type Plan = ReturnType<typeof usePlanBilling>;
 function useStripeReturn(status: Plan["status"]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
+  const replace = useReplaceAddress();
   const outcome = readCheckoutOutcome(params.get("checkout"));
   return {
     ...useCheckoutReturn(outcome, status),
@@ -158,7 +158,7 @@ function useStripeReturn(status: Plan["status"]) {
       query.delete("checkout");
       const search = query.toString();
       const href = search ? `${pathname}?${search}` : pathname;
-      if (!goWithinPage(href, "replace")) router.replace(href);
+      replace(href);
     },
   };
 }

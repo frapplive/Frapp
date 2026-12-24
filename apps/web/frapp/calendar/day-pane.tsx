@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   formatWeekdayDay,
   localIsoDate,
@@ -26,6 +25,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { useCalendarMoves } from "./calendar-moves";
 import { openFromList, PANEL_MARK, usePanelBack } from "./calendar-panel";
 import { DayArt } from "./day-art";
 import { ScheduleDayView } from "./schedule-view";
@@ -45,7 +45,7 @@ export function DayPane({
   day: string;
   narrow?: boolean;
 }) {
-  const router = useRouter();
+  const { open } = useCalendarMoves();
   const back = usePanelBack();
   const now = new Date(useNow());
   const at = parseBareDateLocalNoon(day);
@@ -80,7 +80,7 @@ export function DayPane({
               size="small"
               thing={CALENDAR_WORDS.task}
               unmet={hold.hold}
-              onClick={() => router.push(newTaskOnPath(day))}
+              onClick={() => open(newTaskOnPath(day))}
             />
           ) : null}
           {canCreate ? (
@@ -88,7 +88,7 @@ export function DayPane({
               size="small"
               thing={CALENDAR_WORDS.event}
               unmet={hold.hold}
-              onClick={() => router.push(newEventOnPath(day))}
+              onClick={() => open(newEventOnPath(day))}
             />
           ) : null}
         </div>

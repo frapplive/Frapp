@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Pane } from "../ui/pane";
 
 interface PaneProps {
   back: { to: string } | null;
@@ -54,11 +55,11 @@ vi.mock("../ask/ask-panel", () => ({
 }));
 vi.mock("./new-pane", () => ({
   NewPane: ({ back, onClose }: PaneProps) => (
-    <section aria-label="New" data-back={back?.to ?? ""}>
+    <Pane aria-label="New" data-back={back?.to ?? ""}>
       <button type="button" onClick={onClose}>
         Close New
       </button>
-    </section>
+    </Pane>
   ),
 }));
 vi.mock("../ui/window", () => ({ Window: pass }));
@@ -234,7 +235,7 @@ describe("FrappShell", () => {
       expect(newPane()).toBeNull();
     });
 
-    it("gives the focus back to what opened it, and leaves it where the member put it", () => {
+    it("gives the focus back to what opened it, and leaves it where the member put it", async () => {
       render(shell());
       const at = (name: string) => {
         const button = screen.getByRole("button", { name });
@@ -246,7 +247,7 @@ describe("FrappShell", () => {
       at("Close New");
       press("Close New");
       expect(newPane()).toBeNull();
-      expect(opener).toHaveFocus();
+      await waitFor(() => expect(opener).toHaveFocus());
 
       press("New");
       const ask = at("Ask");

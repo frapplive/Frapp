@@ -100,7 +100,7 @@ export function Pane({
 }) {
   const box = useRef<HTMLElement>(null);
   useImperativeHandle(ref, () => box.current!, []);
-  useFocusBack(box, width === "side");
+  useFocusBack(box);
   return (
     <PaneWidthContext value={width}>
       <section

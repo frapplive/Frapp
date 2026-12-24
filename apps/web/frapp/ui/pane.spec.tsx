@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormPane, FormTitle, useFocusFirst } from "./form-pane";
 import { Pane } from "./pane";
 import { useUnsavedGuard } from "./unsaved-guard";
@@ -112,18 +112,18 @@ describe("closing gives the focus back", () => {
     expect(document.activeElement?.textContent).toBe("First row");
   });
 
-  it("leaves the sidebar alone when a page's own pane goes", async () => {
+  it("leaves the sidebar alone when one page follows another", async () => {
     function App() {
-      const [page, setPage] = useState(0);
+      const [page, setPage] = useState("");
       return (
         <>
-          <button type="button" onClick={() => setPage(1)}>
+          <button type="button" onClick={() => setPage("Calendar")}>
             Calendar
           </button>
           <main>
-            {page === 1 ? (
-              <Pane aria-label="Calendar">
-                <button type="button" onClick={() => setPage(2)}>
+            {page ? (
+              <Pane key={page} aria-label={page}>
+                <button type="button" onClick={() => setPage("Chat")}>
                   Leave
                 </button>
               </Pane>
@@ -133,8 +133,106 @@ describe("closing gives the focus back", () => {
       );
     }
     render(<App />);
-    await userEvent.click(screen.getByText("Calendar"));
+    await userEvent.click(screen.getByRole("button", { name: "Calendar" }));
     await userEvent.click(screen.getByText("Leave"));
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it("takes the focus to no one when another pane takes its place, and back to the first one's opener when that closes", async () => {
+    function Record({ onClose }: { onClose: () => void }) {
+      const [editing, setEditing] = useState(false);
+      return editing ? (
+        <Pane key="edit" width="side" aria-label="Edit">
+          <button type="button" onClick={onClose}>
+            Close edit
+          </button>
+        </Pane>
+      ) : (
+        <Pane key="record" width="side" aria-label="Record">
+          <button type="button" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+        </Pane>
+      );
+    }
+    render(<Page Opened={Record} />);
+    await pressSecondRow();
+    await userEvent.tab();
+    await userEvent.keyboard("{Enter}");
+    expect(screen.getByLabelText("Edit")).toBeTruthy();
+    expect(document.activeElement).toBe(document.body);
+    screen.getByText("Close edit").focus();
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement?.textContent).toBe("Second row");
+  });
+
+  it("gives the focus back when the pane it covered comes back", async () => {
+    function App() {
+      const [side, setSide] = useState("none");
+      return (
+        <>
+          <button type="button" onClick={() => setSide("Members")}>
+            Show members
+          </button>
+          <button type="button" onClick={() => setSide("Thread")}>
+            Reply in a thread
+          </button>
+          {side === "none" ? null : (
+            <Pane key={side} width="side" aria-label={side}>
+              <button
+                type="button"
+                onClick={() => setSide(side === "Thread" ? "Members" : "none")}
+              >
+                Close {side}
+              </button>
+            </Pane>
+          )}
+        </>
+      );
+    }
+    render(<App />);
+    await userEvent.click(screen.getByText("Show members"));
+    await userEvent.click(screen.getByText("Reply in a thread"));
+    await userEvent.click(screen.getByText("Close Thread"));
+    expect(screen.getByLabelText("Members")).toBeTruthy();
+    expect(screen.getByText("Reply in a thread")).toHaveFocus();
+    // And the members' own close still knows what opened them.
+    await userEvent.click(screen.getByText("Close Members"));
+    expect(screen.getByText("Show members")).toHaveFocus();
+  });
+
+  it("shows a row's hover controls again to give one its focus back", async () => {
+    function App() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <div className="fr:group">
+            <button type="button">A name</button>
+            <button type="button" onClick={() => setOpen(true)}>
+              In the bar
+            </button>
+          </div>
+          {open ? (
+            <Pane aria-label="Thread">
+              <button type="button" onClick={() => setOpen(false)}>
+                Close
+              </button>
+            </Pane>
+          ) : null}
+        </>
+      );
+    }
+    render(<App />);
+    const inBar = screen.getByText("In the bar");
+    const name = screen.getByText("A name");
+    await userEvent.click(inBar);
+    // jsdom draws nothing, so the bar's button refuses the focus by hand
+    // until its row has it, as one that is hidden does.
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(inBar, "focus").mockImplementation(function (this: HTMLElement) {
+      if (document.activeElement === name) focus.call(inBar);
+    });
+    await userEvent.click(screen.getByText("Close"));
+    expect(inBar).toHaveFocus();
   });
 });

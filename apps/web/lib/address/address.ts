@@ -145,7 +145,7 @@ export function closeAddress(names: readonly string[]): void {
  */
 function closeTo(from: string, to: string): void {
   if (to === from) return;
-  if (backToAddress(to)) return;
+  if (backToAddress((address) => address === withoutHash(to))) return;
   window.history.replaceState(ownState(), "", to);
 }
 
@@ -182,15 +182,14 @@ export function closeToAddress(href: string): void {
 }
 
 /**
- * Goes Back to `href` when this tab pushed the current entry over it, one
- * entry down or more, so Forward reopens what was closed, and says whether it
- * did. `closeToAddress` without its replace, for a page whose parent may be
- * another route.
+ * Goes Back to the last address `under` picks among those this tab pushed the
+ * current entry over, so Forward reopens what was closed, and says whether
+ * there was one.
  */
-export function backToAddress(href: string): boolean {
-  const state = ownState();
-  const chain = pushedOver(state);
-  const at = chain.lastIndexOf(withoutHash(addressWith(href, {})));
+export function backToAddress(under: (address: string) => boolean): boolean {
+  const chain = pushedOver(ownState());
+  let at = chain.length - 1;
+  while (at >= 0 && !under(chain[at]!)) at--;
   if (at === -1) return false;
   window.history.go(at - chain.length);
   return true;

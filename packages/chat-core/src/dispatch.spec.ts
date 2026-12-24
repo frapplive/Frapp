@@ -1779,6 +1779,9 @@ describe("one member guard and one status read for every command", () => {
           { user_id: "u-rivera", display_name: "Sam Rivera" },
           { user_id: "u-park", display_name: "Alex Park" },
           { user_id: "u-stone", display_name: "Alex Stone" },
+          { user_id: "u-day", display_name: "Robin Friedman" },
+          { user_id: "u-ford", display_name: "Kit Ford" },
+          { user_id: "u-lee", display_name: "Kit Lee" },
           { user_id: "u-twin-1", display_name: "Jo Lane" },
           { user_id: "u-twin-2", display_name: "Jo Lane" },
         ]),
@@ -1808,7 +1811,15 @@ describe("one member guard and one status read for every command", () => {
       expect(body).toMatchObject({ assignee_id });
     });
 
+    it("reads a due date after a first name as the date, not a surname's start", async () => {
+      const { body } = await run(TASK_COMMAND, '"Sweep" @Robin fri 5');
+      expect(body).toMatchObject({ assignee_id: "u-day", point_reward: 5 });
+      expect(body.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
     it.each([
+      [POINTS_COMMAND, "grant @Kit for 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Kit f 5 for Setup crew"],
       [POINTS_COMMAND, "grant @Alex 5 for Setup crew"],
       [POINTS_COMMAND, "grant @Jo Lane 5 for Setup crew"],
       [POINTS_COMMAND, "grant @Sam Whitlock 5 for Setup crew"],
