@@ -11,6 +11,7 @@ import {
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
+import { mayWriteAs } from "@repo/chat-core/message-menu";
 import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
@@ -21,6 +22,7 @@ import {
   useRosterCatchUp,
   useViewerUserId,
 } from "@repo/hooks";
+import { useThreadJump } from "@repo/hooks/thread-jump";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -69,7 +71,6 @@ import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useMessageActions } from "./message-actions";
-import { useMessageJump } from "./message-jump";
 import { useForwardFromThread } from "./use-forward";
 import { useReaderCount } from "./reader-count";
 import { JumpLine } from "./timeline";
@@ -86,9 +87,6 @@ import { useRowPeople } from "./row-people";
  * Cleared when sent.
  */
 const threadDrafts = new Map<string, string>();
-
-/** A thread's first read is of its newest replies: none come after them. */
-const nothingNewer = async () => 0;
 
 /** Within this of the foot, a new reply keeps the list at its end. */
 const AT_END_WITHIN = 80;
@@ -320,14 +318,12 @@ function Thread({
     readonly string[] | undefined;
   const { nameFor, isMember, markDeparted } = useRosterLookups();
   const isAuditLog = channel.is_audit_log === true;
-  // Web's rule: the first message edits as a post in the channel, which a
-  // read-only channel's thread can still take replies under.
   const channelCanPost = isAuditLog
     ? false
     : !hold && (channel.can_post ?? !channel.is_read_only);
   const canPostFor = useCallback(
     (message: ChatMessage) =>
-      message.id === rootId ? channelCanPost : canReply,
+      mayWriteAs(message.id, rootId, { canPost: channelCanPost, canReply }),
     [rootId, channelCanPost, canReply],
   );
   const messageActions = useMessageActions({
@@ -419,42 +415,16 @@ function Thread({
   // first replies to load put it there.
   const list = useRef<ScrollView>(null);
   const atEnd = useRef(true);
-  const [olderFailed, setOlderFailed] = useState(false);
 
-  // A reply the route names (#8577), by the conversation's own jump rules, as
-  // web's pane opens one (`useMessageJump`): once its row is drawn, scroll to
-  // it and light it. One older than the loaded replies is paged back for, and
-  // one out of reach says why. A thread reads its newest replies as it opens,
-  // so there is nothing newer to look for.
-  const { loadOlder } = thread;
-  const pageOlder = useCallback(async () => {
-    const result = await loadOlder();
-    setOlderFailed(Boolean(result.error));
-    return result;
-  }, [loadOlder]);
-  const drawnIds = useMemo(
-    () => new Set(rows.map(({ row }) => row.message.id)),
-    [rows],
-  );
-  const consumeNamed = useCallback(
-    () => onMessageSettled?.(),
-    [onMessageSettled],
-  );
-  const rootFailed = !root && Boolean(thread.metaError);
-  const jumping = useMessageJump({
+  // A reply the route names (#8577), as web's pane opens one: once its row is
+  // drawn, scroll to it and light it.
+  const { jumping, olderFailed, readOlder } = useThreadJump({
     named: messageId === rootId ? null : messageId,
-    ready: !!root || rootFailed,
-    messages: thread.messages,
-    drawnIds,
-    isLoading: !rootFailed && (thread.isLoading || thread.isReadingReplies),
-    loadError:
-      rootFailed || (Boolean(thread.repliesError) && rows.length === 0),
-    hasOlder: thread.hasOlder,
-    isLoadingOlder: thread.isLoadingOlder,
-    olderError: olderFailed,
-    loadOlder: pageOlder,
-    loadNewer: nothingNewer,
-    consumeNamed,
+    hasRoot: !!root,
+    thread,
+    rows: blocked.rows,
+    failed: Boolean(thread.repliesError) && rows.length === 0,
+    onSettled: onMessageSettled,
   });
   const { landing } = jumping;
   // Where each reply sits in the list, for a landing to scroll to: its row
@@ -639,7 +609,7 @@ function Thread({
                         pending={thread.isLoadingOlder}
                         onPress={() => {
                           atEnd.current = false;
-                          void pageOlder();
+                          void readOlder();
                         }}
                       />
                       {olderFailed ? (

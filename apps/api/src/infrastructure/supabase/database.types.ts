@@ -12,6 +12,7 @@ import type {
   AiRun,
   AiSuggestion,
   AiSuggestionChange,
+  AlumniEmailCode,
   ApiWake,
   AskConversationRow,
   AskConversationTurnRow,
@@ -280,6 +281,7 @@ export interface Database {
       ai_suggestion_changes: TableDefinition<AiSuggestionChange>;
       ai_suggestions: TableDefinition<AiSuggestion>;
       /** `20261127184653` (#6123): one row, the API's address for `wake_api()`. */
+      alumni_email_codes: TableDefinition<AlumniEmailCode>;
       api_wake: TableDefinition<ApiWake>;
       backwork_courses: TableDefinition<BackworkCourse>;
       backwork_departments: TableDefinition<BackworkDepartment>;
@@ -942,6 +944,20 @@ export interface Database {
           p_chapter_id: string;
           p_vote_id: string | null;
           p_name_id: string | null;
+        };
+        Returns: Json;
+      };
+      /**
+       * `20261224000503` (#8922). Checks a code against the account's open one
+       * and stores its address in `users.alumni_email` on a match. Answers
+       * `{ ok, reason, email }`.
+       */
+      confirm_alumni_email_code: {
+        Args: {
+          p_user_id: string;
+          p_code_id: string;
+          p_code_hash: string;
+          p_max_attempts: number;
         };
         Returns: Json;
       };
@@ -2492,6 +2508,27 @@ export interface Database {
       /** `20261223155246`: see `cast_rush_bid_vote`. */
       skip_rush_bid_vote_name: {
         Args: { p_chapter_id: string; p_name_id: string };
+        Returns: Json;
+      };
+      /**
+       * `20261224000503` (#8922). Counts the ceilings and stores a new code
+       * for `users.alumni_email`. Answers
+       * `{ ok, reason, id, expires_at, retry_after_seconds }`.
+       */
+      start_alumni_email_code: {
+        Args: {
+          p_user_id: string;
+          p_email: string;
+          p_code_salt: string;
+          p_code_hash: string;
+          p_ip_hash: string | null;
+          p_ttl_seconds: number;
+          p_window_seconds: number;
+          p_max_per_address: number;
+          p_max_per_ip: number;
+          p_max_per_account: number;
+          p_cooldown_seconds: number;
+        };
         Returns: Json;
       };
       /** `20261125005308` (#5977). Records an interest form's code under its ceilings. */

@@ -36,12 +36,21 @@ export interface UserContact {
   id: string;
   display_name: string;
   email: string;
+  /** What an alumnus is reached at instead, when they gave one (#8922). */
+  alumni_email?: string | null;
 }
 
 export interface User {
   id: string;
   supabase_auth_id: string;
   email: string;
+  /**
+   * The email they gave for after graduation (#8922), proved by a code, or
+   * null. Their chapters see it instead of `email` once they are an alumnus;
+   * it never signs anyone in. Optional so fixtures that predate it still
+   * type-check.
+   */
+  alumni_email?: string | null;
   display_name: string;
   /**
    * First and last name (2026-12-07), kept beside `display_name`: the member
@@ -139,6 +148,21 @@ export interface User {
 export interface UserProfileCorrection {
   display_name?: string;
   graduation_year?: number | null;
+}
+
+/** A row of `alumni_email_codes`: one code sent for `users.alumni_email`. */
+export interface AlumniEmailCode {
+  id: string;
+  user_id: string;
+  email: string;
+  code_salt: string;
+  code_hash: string;
+  ip_hash: string | null;
+  attempts: number;
+  expires_at: string;
+  closed_at: string | null;
+  outcome: 'verified' | 'superseded' | 'exhausted' | null;
+  created_at: string;
 }
 
 /** What {@link UserProfileCorrection}'s locked write answered (#4484). */
