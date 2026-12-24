@@ -140,6 +140,11 @@ describe("who you are", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it("fills their frame as they press, which is what moves while it is done", () => {
+    draw({ waiting: true, doing: true });
+    expect(said.view?.you).toMatchObject({ initials: "CR", waiting: false });
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(said.view?.you).toEqual({

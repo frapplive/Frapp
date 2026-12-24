@@ -310,7 +310,9 @@ function useKeyboardComes(step: string, typed: boolean, up: boolean): boolean {
  * keyboard moves, it is what was measured less (or more) what steps aside, so
  * the house hears where to go once, at the start, and not on every frame. That
  * stands until what steps aside has moved and come to rest, however long a
- * busy phone takes to begin. A step that is taller than the last one `grew`.
+ * busy phone takes to begin. A step that is taller than the last one `grew`,
+ * and so has the first one on a screen: the house is where the last screen
+ * left it.
  */
 function usePanel(up: boolean, grew: () => void) {
   const [asides, setAsides] = useState<Readonly<Record<string, number>>>({});
@@ -319,20 +321,36 @@ function usePanel(up: boolean, grew: () => void) {
   );
   const aside = Object.values(asides).reduce((sum, one) => sum + one, 0);
   const measured = useRef(0);
+  /** How tall it rests with everything in it, the keyboard down. */
+  const whole = useRef(0);
   /** While the keyboard moves the panel: whether it has moved yet. */
   const moving = useRef<{ moved: boolean } | null>(null);
   const was = useRef(up);
   const stepsAside = useRef(0);
   const rests = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const rest = useCallback((height: number) => {
+    const isUp = was.current;
+    // A phone can lay it out again, for a moment or for good, as if nothing had
+    // stepped aside: that isn't where the words are.
+    const isGhost = isUp && stepsAside.current > 0 && height === whole.current;
+    const next = {
+      height: isGhost ? height - stepsAside.current : height,
+      up: isUp,
+    };
+    if (!isUp) whole.current = height;
+    setRested((last) =>
+      last && last.height === next.height && last.up === next.up ? last : next,
+    );
+  }, []);
   const restSoon = useCallback(() => {
     clearTimeout(rests.current);
     rests.current = setTimeout(() => {
       if (!moving.current?.moved && stepsAside.current > 0) return;
       moving.current = null;
-      setRested({ height: measured.current, up: was.current });
+      rest(measured.current);
     }, timing.keyboardRests);
-  }, []);
+  }, [rest]);
   useEffect(() => () => clearTimeout(rests.current), []);
   useLayoutEffect(() => {
     stepsAside.current = aside;
@@ -347,20 +365,15 @@ function usePanel(up: boolean, grew: () => void) {
   const onLayout = useCallback(
     ({ nativeEvent }: LayoutChangeEvent) => {
       const height = Math.round(nativeEvent.layout.height);
-      if (measured.current > 0 && height > measured.current) grew();
+      if (height > measured.current) grew();
       measured.current = height;
       if (moving.current) {
         moving.current.moved = true;
         return restSoon();
       }
-      const next = { height, up: was.current };
-      setRested((last) =>
-        last && last.height === next.height && last.up === next.up
-          ? last
-          : next,
-      );
+      rest(height);
     },
-    [grew, restSoon],
+    [grew, rest, restSoon],
   );
   const takes = useCallback((id: string, height: number) => {
     setAsides((last) => ({ ...last, [id]: height }));

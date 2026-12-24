@@ -507,6 +507,7 @@ describe("starting a chapter on the web", () => {
       state.link = null;
       await setUp();
       await wait(timing.setUpLongest);
+      for (let beat = 0; beat < 5; beat += 1) await wait(timing.setUpBeat);
       await press(START_WORDS.inviteMembers);
       await press(START_WORDS.copyLink);
       expect(copies).not.toHaveBeenCalled();

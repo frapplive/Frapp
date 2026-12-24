@@ -221,6 +221,8 @@ export function useFoundFlow({
   // From here on it is on Frapp, whether or not this session is in it yet.
   const [madeId, setMadeId] = useState<string | null>(null);
   const [ticked, setTicked] = useState(0);
+  // Nothing is waited for any longer: what isn't known by now isn't there yet.
+  const [waited, setWaited] = useState(false);
   const [failed, setFailed] = useState<ActionFailure | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -300,7 +302,7 @@ export function useFoundFlow({
 
   const settingUp = step === "setting-up";
   const next = things[ticked];
-  const due = settingUp && (next ? next.known : true);
+  const due = settingUp && (!next || next.known || waited);
   useEffect(() => {
     if (!due) return;
     const timer = setTimeout(
@@ -316,10 +318,7 @@ export function useFoundFlow({
   const made = madeId !== null;
   useEffect(() => {
     if (!made) return;
-    const timer = setTimeout(
-      () => setStep((now) => (now === "setting-up" ? "ready" : now)),
-      waits.longest,
-    );
+    const timer = setTimeout(() => setWaited(true), waits.longest);
     return () => clearTimeout(timer);
   }, [made, waits.longest]);
 
@@ -416,15 +415,16 @@ export function useFoundFlow({
       // The next visit to Find starts clean.
       holdFoundingChoice(null);
       setMadeId(id);
+      // The channel list is keyed without the chapter: one read before it
+      // existed would stand in for its own. Dropped before the chapter opens,
+      // because the phone is in it, and reading, before this hears that it is.
+      queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
       const mine =
         id !== null && (await calls.selectChapter(id).catch(() => false));
       if (!mine) {
         go.intoApp(null);
         return;
       }
-      // The channel list is keyed without the chapter: one read before it
-      // existed would stand in for its own.
-      queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
       // Each says so itself when it fails; neither keeps anyone waiting.
       void logo.send();
       void photo.send();

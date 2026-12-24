@@ -205,6 +205,29 @@ describe("one step over the house", () => {
         rests();
         expect(house.told).toEqual([WORKED_OUT, 150 + KEYBOARD + space[3.5]]);
       });
+
+      it("isn't moved by being laid out again as if nothing had stepped aside", () => {
+        draw({ children });
+        const aside = tree!.root
+          .findAllByType(Aside)[0]!
+          .findAll((node) => typeof node.type === "string")
+          .find((node) => node.props.onLayout)!;
+        tall(40, aside);
+        tall(200);
+        house.told = [];
+        keys.rest = KEYBOARD;
+        draw({ children });
+        tall(200 - 40 - space[3.5]);
+        rests();
+        // From one field to the next, with the keyboard where it is.
+        tall(200);
+        tall(200 - 40 - space[3.5]);
+        rests();
+        expect(house.told).toEqual([WORKED_OUT]);
+        // A line more under a field is a move all the same.
+        tall(170);
+        expect(house.told).toEqual([WORKED_OUT, 170 + KEYBOARD + space[3.5]]);
+      });
     });
 
     describe("a step that opens the keyboard itself", () => {
@@ -254,7 +277,7 @@ describe("one step over the house", () => {
       it("comes as the keyboard moves them, before the house has made room", () => {
         draw();
         tall(200);
-        expect(comes).not.toHaveBeenCalled();
+        comes.mockClear();
         keyboard(KEYBOARD);
         draw();
         expect(withTiming).toHaveBeenCalledWith(1, { duration: 0 });
@@ -266,9 +289,17 @@ describe("one step over the house", () => {
       it("comes with a taller step, and not with a shorter one", () => {
         draw();
         tall(200);
+        comes.mockClear();
         tall(150);
         expect(comes).not.toHaveBeenCalled();
         tall(240);
+        expect(comes).toHaveBeenCalledOnce();
+      });
+
+      it("comes with the first step of a screen, over the house the last one left", () => {
+        draw();
+        expect(comes).not.toHaveBeenCalled();
+        tall(200);
         expect(comes).toHaveBeenCalledOnce();
       });
 

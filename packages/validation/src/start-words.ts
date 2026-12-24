@@ -159,7 +159,7 @@ export const START_WORDS = {
   later: "Later",
   messageLabel: "Message",
   shareMessage: (name: string) =>
-    `${name} is on Frapp now, for chat, events and tasks. Join here:`,
+    `${name} is on Frapp now, for chat, events and tasks.`,
   shareLink: "Share link",
   copyLink: "Copy link",
   copied: "Copied",
