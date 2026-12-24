@@ -1,0 +1,63 @@
+name: Onboarding keyboard trial
+
+# Throwaway, on this branch only, never merged: why an iPhone's keyboard drops
+# between the email and its code. No secrets.
+
+on:
+  push:
+    branches: [claude/project-thread-6sicab]
+    paths: [".github/workflows/onboarding-keys.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: onboarding-keys-1
+  cancel-in-progress: true
+
+env:
+  CI: "1"
+  EXPO_NO_TELEMETRY: "1"
+  MAESTRO_CLI_NO_ANALYTICS: "1"
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  EXPO_PUBLIC_API_URL: http://localhost:3001
+  EXPO_PUBLIC_SUPABASE_URL: http://localhost:54321
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: phone-pictures
+  MAESTRO_VERSION: "2.9.0"
+  MAESTRO_SHA256: 855bb2ce1399d82f4f4a73d84a4d945f70b0d43eb86127e027af82809f63f0bd
+
+jobs:
+  iphone:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: small, device: "iPhone SE (3rd generation)" }
+          - { name: large, device: "iPhone 17 Pro" }
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
+      - uses: ./.github/actions/node-setup
+        with: { install: ci }
+      - uses: ./.github/actions/turbo-packages-build
+      - run: npm install --no-save --no-audit --no-fund ffmpeg-static ws
+      - uses: actions/cache/restore@v6
+        with: { path: ios-app, key: onboarding-film-ios-app-1, fail-on-cache-miss: true }
+      - run: bash proof/onboarding/keys.sh
+      - name: This tree's JavaScript in the kept app, compiled as a store build's is
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/app" && tar -xzf ios-app/app.tgz -C "$RUNNER_TEMP/app"
+          app="$(ls -d "$RUNNER_TEMP"/app/*.app | head -n 1)"; echo "APP=$app" >> "$GITHUB_ENV"
+          hermesc="$PWD/node_modules/hermes-compiler/hermesc/osx-bin/hermesc"; chmod +x "$hermesc"
+          cd apps/mobile; ls -l "$app/main.jsbundle"
+          npx expo export:embed --platform ios --dev false --minify false --reset-cache \
+            --entry-file "$(node -p "require.resolve('expo-router/entry')")" --bundle-output "$RUNNER_TEMP/main.js" --assets-dest "$app"
+          "$hermesc" -emit-binary -max-diagnostic-width=80 -O -out "$app/main.jsbundle" "$RUNNER_TEMP/main.js"
+          ls -l "$RUNNER_TEMP/main.js" "$app/main.jsbundle"; grep -c "film-keys\|THE END" "$RUNNER_TEMP/main.js"
+      - run: bash proof/onboarding/keys-run.sh ${{ matrix.name }} "${{ matrix.device }}"
+      - if: always()
+        run: bash proof/onboarding/print.sh
