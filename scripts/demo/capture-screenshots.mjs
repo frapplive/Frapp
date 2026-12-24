@@ -29,6 +29,7 @@ import {
   TEMPLATE_NAMESPACE,
   demoIds,
 } from "./seed-demo.mjs";
+import { signInOnWeb } from "./web-sign-in.mjs";
 
 // `localhost`, not `127.0.0.1`: the API's CORS allowlist (apps/api/src/main.ts)
 // names `http://localhost:3000`, and every browser call fails preflight from
@@ -99,64 +100,6 @@ async function settle(page) {
     .catch(() => {});
 }
 
-/**
- * A seeded login has accepted no Terms (#2302), so the dashboard opens under
- * the full-screen Terms prompt, which every shot would otherwise capture. Tick
- * it for the operator's own demo account. Found by the checkbox's id and the
- * form's submit button, not by copy: `TERMS_PROMPT_COPY` lives in
- * `@repo/validation`, which this script can't import, and a copy match would
- * miss the prompt silently the day the wording changed.
- */
-const TERMS_PROMPT_CHECKBOX = "#terms-prompt-accept";
-
-async function agreeToTermsIfAsked(page) {
-  const checkbox = page.locator(TERMS_PROMPT_CHECKBOX);
-  if (!(await checkbox.isVisible().catch(() => false))) return;
-  await checkbox.check();
-  await page
-    .locator(`form:has(${TERMS_PROMPT_CHECKBOX}) button[type="submit"]`)
-    .click();
-  await checkbox.waitFor({ state: "detached", timeout: 30_000 });
-  console.log("  agreed to the Terms for the demo login");
-}
-
-async function signIn(page) {
-  // `networkidle`, not `domcontentloaded`: against `next dev` the form is
-  // server-rendered well before it hydrates, and a click that lands first
-  // submits nothing, so the wait below times out on /sign-in.
-  await page.goto(`${BASE_URL}/sign-in`, { waitUntil: "networkidle" });
-  await page.fill("#email", EMAIL);
-  await page.fill("#password", PASSWORD);
-  await Promise.all([
-    page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), {
-      timeout: 30_000,
-    }),
-    page.click('button[type="submit"]'),
-  ]);
-  await settle(page);
-  console.log(`  signed in -> ${new URL(page.url()).pathname}`);
-  await agreeToTermsIfAsked(page);
-
-  // The session cookie alone is not enough. `activeChapterId` lives in a
-  // zustand/persist store that only `useSelectChapter` writes, so a fresh
-  // sign-in leaves it null and every chapter-scoped query stays `enabled:
-  // false` — the dashboard renders its empty states with the data right there
-  // in the API. Single-chapter users already auto-resolve server-side (the
-  // JWT carries the claim), so seeding the same id here cannot disagree with
-  // the token the way a real mid-session switch could.
-  await page.evaluate((chapterId) => {
-    localStorage.setItem(
-      "frapp-active-chapter",
-      JSON.stringify({
-        state: { activeChapterId: chapterId, hasHydrated: true },
-        version: 0,
-      }),
-    );
-  }, CHAPTER_ID);
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await settle(page);
-}
-
 async function main() {
   await rm(OUT_DIR, { recursive: true, force: true });
   await mkdir(OUT_DIR, { recursive: true });
@@ -175,7 +118,14 @@ async function main() {
   const page = await context.newPage();
 
   console.log(`Signing in as ${EMAIL}`);
-  await signIn(page);
+  await signInOnWeb(page, {
+    url: BASE_URL,
+    email: EMAIL,
+    password: PASSWORD,
+    chapterId: CHAPTER_ID,
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await settle(page);
 
   const captured = [];
   const failed = [];

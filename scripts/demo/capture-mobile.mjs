@@ -326,7 +326,7 @@ async function signIn(page) {
     timeout: 120_000,
   });
   // Sign-in keeps the password form under the address, behind "Have a
-  // password?" (`SIGN_IN_WORDS`, `frapp/start/sign-in-steps.tsx`).
+  // password?" (`START_WORDS`, `frapp/start/sign-in-steps.tsx`).
   await waitFor(page, "sign-in screen", () =>
     document.body.innerText.includes("Continue with email"),
   60_000);
