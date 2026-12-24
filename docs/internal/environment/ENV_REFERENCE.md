@@ -101,14 +101,13 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 | `GOOGLE_DRIVE_CREDENTIALS_JSON` | optional | empty | empty | A key file for trying Drive on a laptop. The Google organization blocks key files, so the hosted API never uses one |
 | `GOOGLE_PICKER_API_KEY` | empty | set | set | Opens Google's folder picker, with `GOOGLE_CALENDAR_CLIENT_ID`. The API sends it to browsers, so it is restricted by address, not secret. Unset, officers paste a folder link instead |
 
-**Chat: GIFs, Discord, the suggestions board and the Dev log**
+**Chat: GIFs, Discord and the suggestions board**
 
 | Variable | `dev` | `staging` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- | --- |
 | `KLIPY_API_KEY` | set | set | set | GIF search. Unset hides the picker. All three environments share one test key and its 100 calls an hour. It also signs each GIF result, so changing it spoils results already on someone's screen |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | staging's | set | set | A member linking their own Discord account (Settings, Linked apps). It is offered only when both, `API_URL` and `APP_URL` are set. Staging and production share one Discord application, so resetting the secret for one breaks the other until both are updated (`frapp-internal/services/discord-sign-in.mdx`) |
 | `FRAPP_TEAM_EMAILS` | empty | empty | set by Paul | Who gets the team's view of the suggestions board: the sign-in emails, separated by commas ([`suggestions.md` § Frapp's team](../../../spec/behavior/suggestions.md#frapps-team)). Empty means nobody, and members use the board all the same. An address that isn't one fails boot |
-| `DEV_LOG_TOKEN_SHA256`, `DEV_LOG_CHAPTER_ID`, `DEV_LOG_CHANNEL_ID` | empty | set by Paul | empty | [§ Dev log channel](#dev-log-channel). All three together, or boot fails |
 
 #### Key format
 
@@ -302,10 +301,6 @@ How Infisical reaches Google Cloud: [`SECRETS_MANAGEMENT.md` § 5](./SECRETS_MAN
 ### App Review login
 
 `APP_REVIEW_EMAIL` and `APP_REVIEW_PASSWORD`, in Infisical `prod` only, are the login Apple's reviewer uses. The **App Review seed** workflow and Deploy production's `app-review-seed` job set that login's password to this value, so change it here and in App Store Connect → App Review Information together. Unset, the seed stops before touching production. More: [`demo-data.md`](../../guides/demo-data.md#production-app-review).
-
-### Dev log channel
-
-These three are the API's half of a token that let a workflow post to the team's channel on staging. The workflow is gone, so nothing posts, and the route and these names go next ([#7643](https://github.com/frapplive/Frapp/issues/7643)). Set none of them anywhere: without the hash the route answers 404.
 
 ---
 

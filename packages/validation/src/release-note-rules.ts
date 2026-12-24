@@ -48,8 +48,7 @@ export interface ReleaseNoteGroup {
 /**
  * An entry's lines by place, in {@link RELEASE_NOTE_PLACES} order, leaving
  * out empty places: the one grouping behind the web dialog and page, the
- * phone's sheet and screen, the public changelog, the dev log post and the
- * pasted text. The lines true on both have no subheading; Web and Mobile
+ * phone's sheet and screen, the public changelog and the pasted text. The lines true on both have no subheading; Web and Mobile
  * do. An entry from before the split is one group with no subheading.
  * `only` keeps just those places (the store text skips web-only lines).
  */

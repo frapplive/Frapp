@@ -75,7 +75,6 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { ScheduledJobsModule } from './modules/scheduled-jobs/scheduled-jobs.module';
 import { DiscordLinkModule } from './modules/discord-link/discord-link.module';
 import { ClientPolicyModule } from './modules/client-policy/client-policy.module';
-import { DevLogModule } from './modules/dev-log/dev-log.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AiConsentModule } from './modules/ai-consent/ai-consent.module';
 import { NewFrappPreviewModule } from './modules/new-frapp-preview/new-frapp-preview.module';
@@ -179,7 +178,6 @@ import { validateEnv } from './config/env.validation';
     ScheduledJobsModule,
     DiscordLinkModule,
     ClientPolicyModule,
-    DevLogModule,
     AiModule,
     AiConsentModule,
     NewFrappPreviewModule,

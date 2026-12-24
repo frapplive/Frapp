@@ -103,8 +103,6 @@ const PUBLIC_ROUTES: Record<string, string> = {
     "Puts a chapter's address on the marketing site's waitlist (#7520), from frapp.live with no account; it answers the same way, as fast, whether or not the address was on the list, and only a new address is mailed.",
   'WaitlistController.saveDetails':
     'Adds the school and organization to a waitlist sign-up (#7520); the 256-bit token the join answered is the credential (only its hash is stored), and a token from joining with an address already on the list only fills details still empty.',
-  'DevLogController.post':
-    'Posts to the dev-log channel; guarded by DevLogTokenGuard (a shared secret), not a user session.',
 };
 
 /** Routes for a signed-in user that are about the user, not a chapter. */
