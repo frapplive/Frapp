@@ -16,9 +16,10 @@ name: Backup freshness
 # On a night it lands first it judges the previous one, and a missed night
 # still alerts the next day, once the last success passes 36 hours.
 #
-# Names no GitHub environment: a schedule job naming `production` suspends on
-# ADR-19's reviewer gate (#1435). GITHUB_TOKEN only; a PAT here could only be a
-# repository secret (#2518). Not a required PR check.
+# Names no GitHub environment. A scheduled job must never wait for a person: if
+# `production` had required reviewers again, a job naming it would wait and
+# expire unrun (#1435). GITHUB_TOKEN only; a PAT here could only be a repository
+# secret (#2518). Not a required PR check.
 
 on:
   schedule:

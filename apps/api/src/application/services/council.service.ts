@@ -100,7 +100,7 @@ const COUNCIL_CHANNELS: readonly TenantSeedChannel[] = [
 
 /**
  * Creates councils (#5933): a `chapters` row with `kind = 'council'`
- * (ADR-27 decision 3, `school-layer.md` § 2.3), seeded with its type's role
+ * (`school-layer.md` § 2.3), seeded with its type's role
  * pack through the same `ChapterService.create` a chapter uses, so a council
  * runs like a chapter with titles the council names (Winston, 2026-11-24).
  *

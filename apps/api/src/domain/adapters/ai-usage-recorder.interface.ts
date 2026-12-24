@@ -40,8 +40,7 @@ export interface AiUsageRecord extends AiCallDescriptor {
 }
 
 /**
- * Seam 3 of 3 in the AI gateway: write the usage row (ADR-28 decision 1,
- * #714).
+ * Seam 3 of 3 in the AI gateway: write the usage row (#714).
  *
  * The gateway awaits this before it returns or rethrows, once per provider
  * call that was attempted. A call stopped earlier (server switch off, no

@@ -22,7 +22,7 @@ import { runWithRequestLogStore } from '../../infrastructure/observability/reque
  * As middleware it runs before guards, so the id exists for the whole lifecycle
  * — denials included. An inbound `x-request-id` is still honoured so a caller
  * can thread its own request id through, and it is always echoed on the
- * response. `sentry-trace` / `baggage` are a different identifier space (ADR-22)
+ * response. `sentry-trace` / `baggage` are a different identifier space
  * and never become this value.
  *
  * The same run binds AsyncLocalStorage so Nest `Logger` calls from services

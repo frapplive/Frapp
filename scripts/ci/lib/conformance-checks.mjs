@@ -342,12 +342,11 @@ export async function checkAuthSmtp({
 export const AUTH_SIGN_IN_CODE_SUBJECT = "Sign in to Frapp";
 
 /**
- * Inbox titles (`mailer_subjects_*`) must not say Signet, the product's name
- * before ADR-25. Magic Link (Supabase's name for the sign-in code email) is
- * already pinned to {@link AUTH_SIGN_IN_CODE_SUBJECT};
- * this catches sibling subjects (invite, recovery, confirmation, …) the console
- * rename can miss. Returns field keys only — never the subject text,
- * `smtp_pass`, or HTML.
+ * Inbox titles (`mailer_subjects_*`) must not say Signet, the product's old
+ * name. Magic Link (Supabase's name for the sign-in code email) is already
+ * pinned to {@link AUTH_SIGN_IN_CODE_SUBJECT}; this catches sibling subjects
+ * (invite, recovery, confirmation, …) the console rename can miss. Returns
+ * field keys only — never the subject text, `smtp_pass`, or HTML.
  */
 export function leftoverSignetMailerSubjectKeys(data) {
   if (!data || typeof data !== "object") return [];
@@ -364,7 +363,7 @@ export function leftoverSignetMailerSubjectKeys(data) {
 
 /**
  * The product name as copy spells it: `Signet`, or `SIGNET` in a heading.
- * ADR-25 keeps "signet" only as the design system's name. What of it can
+ * The product is Frapp; "signet" is only the design system's name. What of it can
  * reach an email is lowercase: file names, class names and CSS custom
  * properties (`/brand/signet-emblem-B.png`, `signet-mark`,
  * `--signet-accent-text`). So a case-sensitive match leaves them alone

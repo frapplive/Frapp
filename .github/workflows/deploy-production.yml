@@ -112,8 +112,9 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # The second is a real narrowing and it is taken on purpose. In both of those
 # states `supabase db push` refuses anyway, so what the old path bought was
 # reaching the refusal later, mid-run, with less explanation — not reaching a
-# different outcome. Recovery from either is a human act by design (decision 7:
-# `--include-all` is human-run, never set by a workflow) and is documented at
+# different outcome. Recovery from either is a human act by design:
+# `--include-all` throws away the ordering the migration checks enforce, so only
+# a person runs it and no workflow sets it. How:
 # `frapp-internal/database/include-all.mdx`.
 #
 # The case that IS a genuine gap: a non-transactional partial apply — say
@@ -135,8 +136,7 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # ── Names other things depend on ────────────────────────────────────────────
 # `migration-snapshot.yml` triggers on this workflow's NAME, "Deploy
 # production", and the `download-migration-snapshot` action reads this FILE's
-# runs. The `deploy-outcome` job selects `ALERT_CONFIG: deploy-production` in
-# `scripts/ci/deploy-alert.mjs`, which keys on the job name `deploy`.
+# runs. `scripts/ci/deploy-alert.mjs` names this file and reads the job `deploy`.
 # Renaming any of them breaks those silently.
 
 on:

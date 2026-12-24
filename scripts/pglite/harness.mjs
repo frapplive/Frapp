@@ -16,14 +16,14 @@ import { vector } from "@electric-sql/pglite-pgvector";
 
 export const REPO_ROOT = process.cwd();
 
-// `vector` is registered ahead of any migration needing it (FRA-308). PGlite
-// only makes a bundled extension *available*; `create extension vector` still
-// has to be written in a migration, exactly like `pgcrypto`. Registering it
-// adds no cost this gate can measure until then (the bundle is a lazily-unpacked
-// tarball, not a running extension; wall-clock is unchanged within run-to-run
-// noise) — and it is what lets the AI corpus migrations (ADR-13 §13) replay
-// here instead of forcing a carve-out out of this gate. See the `pg_available_
-// extensions` landmark in `landmarks.mjs`, which fails if this registration is ever dropped.
+// `vector` is registered ahead of any migration needing it (FRA-308). PGlite only
+// makes a bundled extension *available*; `create extension vector` still has to
+// be written in a migration, exactly like `pgcrypto`. Registering it adds no cost
+// this gate can measure until then (the bundle is a lazily-unpacked tarball, not
+// a running extension; wall-clock is unchanged within run-to-run noise) — and it
+// is what lets the AI corpus migrations replay here instead of forcing a
+// carve-out out of this gate. See the `pg_available_extensions` landmark in
+// `landmarks.mjs`, which fails if this registration is ever dropped.
 export const db = new PGlite({ extensions: { pgcrypto, pg_trgm, vector } });
 await db.waitReady;
 

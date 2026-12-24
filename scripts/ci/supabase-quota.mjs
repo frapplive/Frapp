@@ -327,8 +327,7 @@ export function buildAlertIssueBody({ rows, threshold, runUrl }) {
       "neither quota is billed past its limit. Past the Storage quota, Supabase emails the billing " +
       "address, then restricts production after a grace period. A project " +
       "whose disk fills goes read-only on its own, with no grace period. The quotas, and the plan's cost " +
-      "control: `frapp-internal/services/supabase-projects.mdx` § Plan and quotas. An over-quota figure is " +
-      "also one of ADR-24's triggers to revisit (`spec/architecture/adr/adr-24.md`).",
+      "control: `frapp-internal/services/supabase-projects.mdx` § Plan and quotas.",
     "",
     "**Over.** Find what grew in the organization's **Usage** page (per project from its dropdown), then " +
       "free space or decide on the plan. The owner decides; agents report (see the note below).",

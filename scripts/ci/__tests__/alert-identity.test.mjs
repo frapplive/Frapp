@@ -34,7 +34,7 @@ import { makeFetchMock } from "./helpers.mjs";
 // Every watchdog's alert identity, across all of them at once (#2505).
 //
 // An alert is found again by its exact title within its lookup label. Moving
-// that label (`routine-state` → `incident`, ADR-24 decision 2) is only safe if
+// that label (`routine-state` → `incident`) is only safe if
 // every watchdog moves in the same change: one left behind stops finding its
 // own open alert, files a duplicate on the next failure, and never closes the
 // original on recovery. Each watchdog's own suite tests its flow; this one tests
@@ -100,7 +100,7 @@ const ALERTS = [
   })),
 ];
 
-test("the lookup label and assignee are the ones ADR-24 decision 2 names", () => {
+test("the lookup label is incident, and the assignee is the owner", () => {
   // AGENTS.md, /next §0.2 and github-pm.md skip issues by this label name, so
   // it cannot move without them.
   assert.equal(ALERT_LOOKUP_LABEL, "incident");

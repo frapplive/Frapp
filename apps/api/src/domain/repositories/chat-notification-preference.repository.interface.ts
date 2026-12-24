@@ -22,7 +22,7 @@ export type PushLevelPreferenceRow = ChatNotificationPreferenceRow & {
 };
 
 /**
- * Per-channel and per-kind chat notification levels (ADR-06). The push worker
+ * Per-channel and per-kind chat notification levels. The push worker
  * reads them in batches; `ChatNotificationPreferenceService` reads and writes
  * the caller's own.
  */

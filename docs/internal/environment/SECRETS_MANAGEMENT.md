@@ -69,7 +69,7 @@ To see or edit them: Infisical → Integrations → **Secret Syncs**. To make on
 
 The developer console has its own Infisical project and its own sync into `frapp-console`: `frapp-internal/console/secrets.mdx`.
 
-**No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose ([ADR-21](../../../spec/architecture/adr/adr-21.md)).
+**No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose.
 
 The API left Render on 2026-11-17. Removing the two old Render syncs (`render-api-production`, `render-api-staging`), the Render services, and Infisical's Render connection is Paul's open task, [#5887](https://github.com/frapplive/Frapp/issues/5887). Until it is closed, count a Render copy of every `staging` and `prod` value when a secret leaks.
 

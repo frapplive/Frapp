@@ -5,11 +5,12 @@
 //
 // Replaces `deploy-vercel-production.mjs` (#1578). That file created a
 // deployment by POSTing `gitSource: {repoId, ref, sha}`, which asks Vercel to
-// fetch the commit from GitHub itself. ADR-21 removed the Git integration, so
-// there is nothing left to fetch it: the argument is inert and the call cannot
-// work. CI now produces the build itself and uploads it — see the header of
-// `lib/vercel-cli.mjs` for the CLI mechanics and why the token travels in the
-// environment rather than in argv.
+// fetch the commit from GitHub itself. Both Vercel projects are disconnected
+// from Git on purpose, so that no dashboard setting decides what a push ships,
+// and there is nothing left to fetch the commit: the argument is inert and the
+// call cannot work. CI now produces the build itself and uploads it — see the
+// header of `lib/vercel-cli.mjs` for the CLI mechanics and why the token
+// travels in the environment rather than in argv.
 //
 // The calling job records its env var names, then injects Infisical `prod`, and
 // `buildEnvsFor` hands each build exactly the keys its app reads
@@ -283,8 +284,8 @@ async function identifyVercelDeployment({
   //     URL to avoid that; this is the assertion that would catch it anyway.
   //   * MISSING metadata. If `--meta` is dropped by a CLI upgrade or `sha`
   //     arrives empty, the deploy still succeeds and everything downstream
-  //     that reads `githubCommitSha` degrades silently — ADR-19's named-commit
-  //     guarantee first among them.
+  //     that reads `githubCommitSha` degrades silently, first of all the
+  //     guarantee that production runs a commit somebody named (#1340).
   if (resolved.sha !== sha) {
     throw new Error(
       `Vercel deployment ${resolved.deploymentId} for ${label} reports ` +

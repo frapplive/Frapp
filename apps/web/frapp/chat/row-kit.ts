@@ -114,7 +114,7 @@ export type RowKit = {
    */
   flagOf?: (message: ChatMessage) => MessageFlagView | null;
   /**
-   * Answers a card: a poll's vote (`useChatChannel().act`, ADR-11). `null`
+   * Answers a card: a poll's vote (`useChatChannel().act`). `null`
    * where no card may be answered: the audit log.
    */
   act:

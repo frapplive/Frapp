@@ -565,7 +565,7 @@ describe('scrubSentryTransaction', () => {
 
   // The push worker's fan-out span (#2507) is a transaction with no request
   // behind it: its name and its three counts are the whole payload, and
-  // ADR-09's watermark is read from its duration.
+  // the p99 that says when to split the worker out is read from its duration.
   it('keeps the push fan-out transaction name and counts', () => {
     const scrubbed = scrubSentryTransaction(
       transaction({

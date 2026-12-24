@@ -128,7 +128,7 @@ export class ChatReactionService {
    * - Atomic dedup via the unique index `(message_id, user_id, action_type)`:
    *   a 23505 from the insert surfaces as `deduplicated: true` (HTTP 200)
    *   instead of a 5xx — no read-then-insert TOCTOU.
-   * - Vote-change semantics (ADR-07): when `action_type === "vote"` the
+   * - Vote-change semantics: when `action_type === "vote"` the
    *   23505 path UPSERTS instead — same row id, replaced `payload`,
    *   bumped `created_at` — so subscribed clients see a Realtime UPDATE
    *   rather than a second row.

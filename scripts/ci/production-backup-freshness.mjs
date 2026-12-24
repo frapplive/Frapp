@@ -21,9 +21,10 @@
 // watch's job by the rules in `lib/backup-job-freshness.mjs`. That header is
 // the canonical statement, so it isn't restated here.
 //
-// It does not name any GitHub `environment:` itself. A schedule job that
-// named `production` would hang on the ADR-19 reviewer gate (#1435). It never
-// PUTs an environment, a workflow, or a backup.
+// It does not name any GitHub `environment:` itself. A schedule job that named
+// `production` would wait and expire unrun if that environment had required
+// reviewers again, as it did in #1435. It never PUTs an environment, a
+// workflow, or a backup.
 //
 // Each watch has its own alert title. A recovered pin, uptime, backup-env run
 // or another watch must not close it. The hosted restore leftover stays on its

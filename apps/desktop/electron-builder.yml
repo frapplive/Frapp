@@ -1,5 +1,5 @@
-# Packaging for Frapp, the desktop app that opens production (ADR-29;
-# src/shared/variant.ts). Everything both apps share is in
+# Packaging for Frapp, the desktop app that opens production
+# (src/shared/variant.ts). Everything both apps share is in
 # electron-builder.base.yml; this file is what makes this one Frapp.
 # electron-builder.staging.yml is its twin for Frapp Staging, and
 # src/shared/variant.spec.ts holds the two files and the variant table together.

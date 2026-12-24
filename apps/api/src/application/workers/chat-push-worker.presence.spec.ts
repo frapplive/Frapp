@@ -42,8 +42,8 @@ jest.mock('@sentry/nestjs', () => ({
 }));
 
 /**
- * The presence-channel budget (#2507) and the fan-out span (ADR-09's
- * watermark), driven through `handleMessage` like every other worker case.
+ * The presence-channel budget (#2507) and the fan-out span (its p99
+ * says when to split the worker out), driven through `handleMessage` like every other worker case.
  *
  * Every Realtime channel a process opens shares one Supabase client, and
  * Supabase refuses a join past 100 per client. Before the cap, one presence
@@ -508,7 +508,7 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
     });
   });
 
-  describe('the fan-out span (ADR-09)', () => {
+  describe('the fan-out span', () => {
     const CHANNEL = {
       id: 'ch-general',
       chapter_id: 'chap-1',

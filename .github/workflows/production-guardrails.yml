@@ -2,11 +2,11 @@ name: Production guardrails
 
 # Watchdog for the provider setting that makes deploy-off-`main` safe.
 #
-# Since #1340, `deploy-production.yml` is meant to be the ONLY way code reaches
-# production. That is true only while a dashboard setting stays put, and it
-# fails OPEN — if it drifts, ordinary merges to `main` start shipping to
-# production with no CI gate, no migration gate and no approval, and nothing
-# anywhere turns red on its own.
+# Since #1340, our own workflows (Deploy production, Promote, Roll back) are meant to
+# be the ONLY way code reaches production. That is true only while a dashboard setting stays put, and it
+# fails OPEN: if it drifts, Vercel itself can put a merge to `main` on the live
+# sites with no CI gate, no migration and no Promote, and nothing anywhere
+# turns red on its own.
 #
 #   * Vercel `frapp-web` and `frapp-landing` must NOT be linked to Git.
 #
@@ -14,11 +14,12 @@ name: Production guardrails
 # path too, until the API moved to Cloud Run and Render was removed (#5228).
 #
 # The Vercel assertion was inverted on 2026-09-02 (#1579). It used to read
-# "Production Branch must not be `main`"; ADR-21 then retired the Git
-# integration, so there is no Production Branch left to assert and the old check
-# failed permanently on its own absence. What keeps production safe now is the
-# absence of a link, so a PRESENT link is the violation — staying unlinked is
-# still unversioned dashboard state, so it still needs a watchdog.
+# "Production Branch must not be `main`"; the Vercel projects were then
+# disconnected from Git, with CI building and uploading instead, so there is no
+# Production Branch left to assert and the old check failed permanently on its
+# own absence. What keeps production safe now is the absence of a link, so a
+# PRESENT link is the violation — staying unlinked is still unversioned
+# dashboard state, so it still needs a watchdog.
 #
 # None of this is expressible in this repository: the Vercel Git connection
 # lives only in the dashboard. So it cannot be enforced, only asserted — which

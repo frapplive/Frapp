@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Puts a desktop release's files where installed apps look for them, and
-// moves the update feeds between versions (#4843, ADR-29 decision 8).
+// moves the update feeds between versions (#4843).
 //
 // Everything lives under one prefix of one private bucket
 // (scripts/gcp/desktop-downloads.sh). Installed apps reach it through the API,
