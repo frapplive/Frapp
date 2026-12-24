@@ -44,7 +44,7 @@ describe('getOptionalChapterId', () => {
     ).toBe(CHAPTER_A);
   });
 
-  it('prefers the x-chapter-id header over the JWT claim (ADR-27, #5918)', () => {
+  it('prefers the x-chapter-id header over the JWT claim (#5918)', () => {
     // Header A, claim B: a tab in chapter A on a token whose claim is B gets
     // A's analytics group, as ChapterGuard serves it A.
     expect(

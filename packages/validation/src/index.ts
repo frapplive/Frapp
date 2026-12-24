@@ -424,7 +424,7 @@ export * from "./task-nudge";
 export * from "./task-proof";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
-// Tenant kinds and URL slugs (ADR-27 decision 5, #5918).
+// Tenant kinds and URL slugs (#5918).
 export * from "./tenant-slug";
 export * from "./thumbhash";
 // ── Time zones (issue #687) ──────────────────────────────────────────────────

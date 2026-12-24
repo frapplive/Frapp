@@ -134,7 +134,7 @@ export class SchoolController {
 }
 
 /**
- * A campus page's school (ADR-27 decision 3): the request names it in
+ * A campus page's school: the request names it in
  * `x-school-id`, and `SchoolGuard` serves only its live members.
  */
 @ApiTags('Schools')

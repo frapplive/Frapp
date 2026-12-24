@@ -33,7 +33,7 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
     { provide: AI_CONSENT_REPOSITORY, useClass: SupabaseAiConsentRepository },
     // The president check resolves the chapter's `PRESIDENT` role.
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
-    // A switch change is audited and mirrored to #chapter-audit.
+    // A switch change is audited.
     ChapterAuditLogService,
     {
       provide: CHAPTER_AUDIT_LOG_REPOSITORY,

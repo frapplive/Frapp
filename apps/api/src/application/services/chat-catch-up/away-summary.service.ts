@@ -110,7 +110,7 @@ function longDate(date: Date, timeZone: string): string {
  *
  * The member's own app asks, once, when they come back after hours away.
  * Nothing here is scheduled and nothing is stored: the summary is the
- * response and exists nowhere else (ADR-28 decision 8). The one way any of
+ * response and exists nowhere else. The one way any of
  * it is kept is the reader reporting it (`AiReportService`), from the sealed
  * receipt the response carries. No message, name or point is logged.
  *

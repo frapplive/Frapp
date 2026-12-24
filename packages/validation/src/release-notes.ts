@@ -85,6 +85,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",
       "New now opens beside your chat or page instead of taking its place.",
+      "Billing says what your chapter pays and when, and lets it add a card or pay by the year.",
     ],
   },
   {

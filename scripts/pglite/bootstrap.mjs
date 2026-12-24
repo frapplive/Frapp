@@ -10,7 +10,7 @@
 // anonymous client, and read the tables through non-owner probe roles granted
 // `authenticated` or `anon`. So the PGlite gate verifies enforcement, not only
 // presence; what stays with the NestJS Jest tier is a real GoTrue-minted JWT
-// (claims beyond `sub`/`role`), per ADR-11/ADR-12.
+// (claims beyond `sub`/`role`).
 export const AUTH_STUBS_SQL = `
   create schema if not exists auth;
   create or replace function auth.uid()  returns uuid language sql as $$ select null::uuid $$;

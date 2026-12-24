@@ -130,9 +130,9 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "Start a new semester",
     "Close the current semester and start the next one.",
   ),
-  // AI (ADR-28). The API leaves these two out of the catalog it serves while
-  // its AI switch is off, and the web role and tier pages, which draw from
-  // this registry, leave them out the same way (`isPermissionHidden` in
+  // The two AI permissions. The API leaves them out of the catalog it serves
+  // while its AI switch is off, and the web role and tier pages, which draw
+  // from this registry, leave them out the same way (`isPermissionHidden` in
   // `@repo/hooks`, which web and the phone share).
   chapterPermission(
     "ai:use",

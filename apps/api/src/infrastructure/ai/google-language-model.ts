@@ -73,7 +73,7 @@ const EMBEDDING_TASK_TYPE: Record<EmbeddingPurpose, string> = {
  * today this adapter and its spec are the only importers.
  *
  * It never reaches the free tier or an AI Studio key, whose terms allow
- * training on what they receive (ADR-28 decision 3): the client is built in
+ * training on what they receive: the client is built in
  * the cloud platform's mode with an explicit project, location and service
  * account, so the SDK drops any `GOOGLE_API_KEY` or `GEMINI_API_KEY` it
  * finds in the environment.
@@ -84,7 +84,7 @@ const EMBEDDING_TASK_TYPE: Record<EmbeddingPurpose, string> = {
  *
  * What it does not do, on purpose, matching the Anthropic adapter:
  * - No provider-side state: no File Search, no Files API, no cached content
- *   handles (ADR-28 decision 10).
+ *   handles.
  * - No server-side model fallback, and no sampling parameters. Depth comes
  *   from the catalog's `effort`, sent as the thinking level.
  * - No text from the provider in an error (see `toLanguageModelError`).

@@ -25,7 +25,7 @@ import { AuthModule } from '../auth/auth.module';
 import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 
 /**
- * Push worker (ADR-09). Runs in-process on the API; the
+ * Push worker. Runs in-process on the API; the
  * `OnApplicationBootstrap` lifecycle on `ChatPushWorkerService` opens the
  * Supabase Realtime subscription on `chat_messages`. Scaling watermark for a
  * standalone split is documented in `frapp-internal/services/chat-push-worker.mdx`.

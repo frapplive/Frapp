@@ -7,10 +7,11 @@ name: Production release pin
 # uptime check would notice a half-moved Promote or an untagged ship.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
-# ADR-19 put Required reviewers on the `production` GitHub environment. A
-# `schedule:` job that names it suspends on that gate and expires without
-# probing (#1435). The production backup jobs use `production-backup` for the
-# same reason. This workflow names no environment at all.
+# A scheduled job must never wait for a person. While `production` had required
+# reviewers, a scheduled job that named it waited on them and expired without
+# probing (#1435). It has none since #7341, but this job must not depend on that.
+# It names `automation`, which has no reviewers and holds the Vercel key it reads.
+# The production backup jobs use `production-backup` for the same reason.
 #
 # Semantics live in scripts/ci/production-release-pin.mjs.
 # Unit tests: scripts/ci/__tests__/production-release-pin.test.mjs

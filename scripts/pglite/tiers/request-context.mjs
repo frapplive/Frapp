@@ -9,7 +9,7 @@ import { db, miss } from "../harness.mjs";
 //
 //   - `member` is the whole `members` row (`select *`), `user` is `{id}`,
 //     `chapter` is the four columns `ChapterGuard` selects (`kind` from
-//     20261123194106, ADR-27);
+//     20261123194106);
 //   - `roles` holds only roles named in `role_ids` AND in the requested
 //     chapter: an id from another chapter left on the row drops out, as the
 //     guard's `.eq('chapter_id', …)` drops it;

@@ -6,7 +6,7 @@ GitHub hides `whewitt-frapp`'s issues and PRs since 2026-11-11, including #4192 
 
 This doc is one part of #4192's design. It covers everything at a school that isn't recruitment: the campus feed, campus channels, messages between chapters, the school directory, campus events, how campus activity reaches people, and who moderates it all. Four parts are decided elsewhere, and this doc builds on them rather than restating them:
 
-- **URLs and tenant context:** ADR-27 (PR [#4213](https://github.com/pdcarlson/Frapp/pull/4213)). Campus pages live at `/s/<school>`, carry `x-school-id` to a `SchoolGuard` that checks for a `school_members` row, and read only what chapters push up. Unread counts span every space through a per-user `GET /v1/me/unread`.
+- **Addresses and tenant context:** [`school-layer.md` § Addresses and tenant context](../architecture/school-layer.md#addresses-and-tenant-context). Campus pages will live at `/s/<school>`. Their requests carry `x-school-id` to a `SchoolGuard` that checks for a `school_members` row, and read only what chapters push up. Unread counts span every space through a per-user `GET /v1/me/unread`.
 - **Data model and permissions:** `spec/architecture/school-layer.md` (PR [#4222](https://github.com/pdcarlson/Frapp/pull/4222)). It owns `schools`, `school_members` (with `directory_visibility`), councils as `chapters.kind = 'council'`, the `school_chapters` and `council_chapters` affiliations, and the council permission scope. It reserves `council:campus_moderate` for this phase.
 - **Recruitment:** `spec/behavior/ifc-recruitment.md` (PR [#4218](https://github.com/pdcarlson/Frapp/pull/4218)). It owns PNMs, interest forms, the master list, eligibility, the season calendar, the quiet period and rules-violation reports.
 - **Screens:** the UI design on #4192 ([part 1](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6805291622), [part 2](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6805368256), [part 3](https://github.com/pdcarlson/Frapp/issues/4192#issuecomment-6805509052)). It draws the campus home, the switcher and the empty states. This doc says what those screens hold and who may act on them.
@@ -113,7 +113,7 @@ What else changes:
 
 ### 2.4 A person's chapter on campus
 
-Many rules below need to know which chapter a person is in: the chapter beside a campus message, the request card, the directory card and its chapter cap, the own-chapter conflict rules in moderation, and the "two different chapters" rule for auto-hide. `school_members` has no chapter column, and `school_chapters` says a chapter is at the school, not who is in it (school-layer §§ 2.2, 2.4). Reading `members` from a campus route would be the live read that decision 11 and ADR-27 forbid.
+Many rules below need to know which chapter a person is in: the chapter beside a campus message, the request card, the directory card and its chapter cap, the own-chapter conflict rules in moderation, and the "two different chapters" rule for auto-hide. `school_members` has no chapter column, and `school_chapters` says a chapter is at the school, not who is in it (school-layer §§ 2.2, 2.4). Reading `members` from a campus route would be the live read that decision 11 forbids.
 
 **So chapters push each person's affiliation up.** A new `school_member_chapters(school_member_id, chapter_id, shown_on_campus, created_at)`:
 - **Written by chapter events, never read back from chapters.** A row is written when a person with a `school_members` row at the school holds a `members` row in a chapter whose `school_chapters` link to that school is `active`: on joining, on verifying their school email, and when their chapter's link to the school becomes active. It's deleted when the membership or the link ends. The writes happen in the chapter-side code paths that already change membership (invite redeem, removal, leave, the school-link confirmation), the same push-up shape as the recruitment spec's push-up events.
@@ -394,7 +394,7 @@ Discord's slowmode and verification-level account-age gates are the model ([guid
 ### 7.2 The inbox and the switcher
 
 - **Campus becomes one more entry in `GET /v1/me/unread`**, counted beside each chapter and council: unread feed posts since your last visit, pending requests, mentions and replies, and unread cross-chapter DMs. The UI design's switcher shows it on the School row.
-  - **This extends ADR-27's shape.** ADR-27 returns counts per tenant from the caller's `members` rows, and school-layer says the endpoint adds no table. The campus isn't a tenant, so its entry is computed from the caller's `school_members` row, the campus tables, and a new per-person `campus_read_state(user_id, school_id, feed_seen_at)` (raised to the hub).
+  - **This extends that endpoint's shape.** As designed, it returns counts per tenant from the caller's `members` rows, and school-layer says the endpoint adds no table. The campus isn't a tenant, so its entry is computed from the caller's `school_members` row, the campus tables, and a new per-person `campus_read_state(user_id, school_id, feed_seen_at)` (raised to the hub).
 - **The red crest dot** stays for "you were addressed": a request, a mention, a reply, a DM, a moderation notice. A new feed post adds to the campus row's count but never lights the red dot.
 - **Notifications stay one inbox** across spaces, each item naming its space (UI part 2). Campus items read "RPI campus" or the council's name.
 
@@ -420,7 +420,7 @@ The recruitment spec owns the IFC MVP: the pipeline, forms, the master list, eli
 
 | Phase | Ships | Depends on |
 |---|---|---|
-| **Campus 0** (alongside the IFC MVP, if Paul accepts) | The campus feed (council posts, pins, audiences); *Share in #announcements* from a council post; campus events, published by councils (season dates, kickoff) and by chapters, with campus RSVP; the campus notification categories and the campus row in `/v1/me/unread`; report and person-level block on feed posts and campus events; the staff queue | The #4192 concept's phases 1–2 (ADR-27 and the school layer); a verified council; Paul on [Q2](#9-open-questions-for-paul) (the staff queue) |
+| **Campus 0** (alongside the IFC MVP, if Paul accepts) | The campus feed (council posts, pins, audiences); *Share in #announcements* from a council post; campus events, published by councils (season dates, kickoff) and by chapters, with campus RSVP; the campus notification categories and the campus row in `/v1/me/unread`; report and person-level block on feed posts and campus events; the staff queue | The #4192 concept's phases 1–2 (the new addresses and the school layer); a verified council; Paul on [Q2](#9-open-questions-for-paul) (the staff queue) |
 | **Campus 1** | School-scoped chat channels (C2); `#campus`; the campus report queue, auto-hide, timeouts, the two-moderator ban, appeals and the moderation log; slow mode and new-account limits | Campus 0; Paul on [Q3](#9-open-questions-for-paul) |
 | **Campus 2** | Cross-chapter DM requests; role contacts (#3719); the school directory with chapter caps; the affiliation push-up ([§ 2.4](#24-a-persons-chapter-on-campus)) if Campus 1 didn't need it first | Campus 1, because requests and DMs need its moderation; Paul on [Q8](#9-open-questions-for-paul) |
 | **Later** | Interest channels; council channels to the campus; the weekly digest; threads under feed posts | Campus 2, after a season of real moderation load |
@@ -433,7 +433,7 @@ The recruitment spec owns the IFC MVP: the pipeline, forms, the master list, eli
 
 ## 9. Open questions for Paul
 
-⚑ marks a raise-first item (AGENTS.md § ADR discipline: security, legal or App Store copy, production, removing a feature). Nothing on it is built until Paul says go.
+⚑ marks a raise-first item (AGENTS.md § Past decisions: security, legal or App Store copy, production, removing a feature). Nothing on it is built until Paul says go.
 
 1. **Q1 Accept the shape, and Campus 0's timing?** A campus feed and campus events beside the IFC MVP (not in the recruitment spec's MVP today); campus chat and cross-chapter DMs as school-scoped channels later; requests to reach another chapter. This also answers #3719 and #3740, which are yours and parked.
 2. **Q2 ⚑ Frapp staff as moderators of last resort.** Someone at Frapp has to own a staff queue with a 24-hour response for escalated campus reports, threats and hazing reports, and every ban appeal. No staff tooling exists. Who owns it, and is 24 hours a promise Frapp can keep?
@@ -450,7 +450,7 @@ The recruitment spec owns the IFC MVP: the pipeline, forms, the master list, eli
 - **Schema.** `chat_channels.school_id`, `chat_message_reports.school_id`, `notifications.school_id`, `school_member_chapters` and `campus_role_holders` are changes school-layer's § 9 doesn't list.
 - **School page reads.** School-layer § 4.2 says school pages read only `schools`, active `school_chapters` and public tenant fields. Campus pages also read the campus feed, campus events and RSVPs, opted-in `school_members` rows and the affiliation push-up. All are campus-owned or pushed up, so decision 11 holds, but § 4.2's list needs widening.
 - **Staff.** School-layer's `school_members.status = 'staff'` has no defined meaning or transition. This doc treats Frapp staff as a platform identity that `SchoolGuard` admits, not a school status, and shares school-layer's staff console.
-- **Unread.** ADR-27's `/v1/me/unread` gains a campus entry computed from school tables ([§ 7.2](#72-the-inbox-and-the-switcher)).
+- **Unread.** `/v1/me/unread` gains a campus entry computed from school tables ([§ 7.2](#72-the-inbox-and-the-switcher)).
 - **Recruitment.** Season dates on the campus calendar ([§ 6.1](#61-publishing)) are a proposed addition to the recruitment spec's calendar list.
 
 ## 10. Specs this would change

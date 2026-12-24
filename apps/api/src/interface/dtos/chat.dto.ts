@@ -1562,7 +1562,7 @@ export class ChannelLatestMessageDto {
 }
 
 /**
- * The three per-channel notification levels (ADR-06), mirroring the
+ * The three per-channel notification levels, mirroring the
  * `chat_notification_preferences.level` CHECK constraint.
  *
  * `off` is what the UI calls "muted". It is not absolute: `decidePush` lifts it

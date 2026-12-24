@@ -45,8 +45,8 @@ export interface AiRunContext {
  * throws is treated as retryable.
  *
  * The message goes to the API log and, for an unexpected error, to Sentry. It
- * must never carry a prompt, an answer, or anything a member wrote (ADR-28
- * decision 8): name ids and counts only.
+ * must never carry a prompt, an answer, or anything a member wrote: name
+ * ids and counts only.
  */
 export class AiRunFailure extends Error {
   constructor(

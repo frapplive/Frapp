@@ -1,5 +1,5 @@
 /**
- * Where a link may go (ADR-29 decision 4).
+ * Where a link may go.
  *
  * The window shows only the app's own origin. Everything else a member clicks
  * (a link in a message, a document on Supabase Storage, Google Maps for an

@@ -7,11 +7,12 @@ name: Production uptime
 # with JSON `status: "ok"` as an outage.
 #
 # ── Why this job does NOT say `environment: production` ─────────────────────
-# ADR-19 put Required reviewers on the `production` GitHub environment. A
-# `schedule:` job that names it suspends on that gate and expires without
-# probing (#1435). The production backup jobs use `production-backup` for the
-# same reason. This workflow needs no secrets beyond `GITHUB_TOKEN`, so it
-# names no environment at all.
+# A scheduled job must never wait for a person. While `production` had required
+# reviewers, a scheduled job that named it waited on them and expired without
+# probing (#1435). It has none since #7341, but this job must not depend on
+# that. The production backup jobs use `production-backup` for the same reason.
+# This workflow needs no secrets beyond `GITHUB_TOKEN`, so it names no
+# environment at all.
 #
 # Semantics live in scripts/ci/production-uptime.mjs.
 # Unit tests: scripts/ci/__tests__/production-uptime.test.mjs
@@ -21,9 +22,9 @@ name: Production uptime
 
 on:
   schedule:
-    # Scheduled every 15 minutes; GitHub runs it far less often (the measured
-    # gaps are in spec/architecture/adr/adr-24.md, cause 3), which is still
-    # tighter than "only after a deploy". Full schedule:
+    # Scheduled every 15 minutes; GitHub runs it far less often (its last 30
+    # scheduled runs, read on 2026-09-23, had a median gap of 3.1 hours and a
+    # longest of 6), which is still tighter than "only after a deploy". Full schedule:
     # docs/ci-cd/agent-infra.md § Scheduled conformance.
     - cron: "*/15 * * * *"
   workflow_dispatch:

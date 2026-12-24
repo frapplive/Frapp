@@ -5,7 +5,7 @@ import { MAX_BACKWORK_ZIP_BYTES, fileExtension } from "@repo/validation";
 /**
  * The backwork zip: the files a search or filter narrowed `/backwork` to,
  * fetched one at a time from their signed links and zipped in the browser, so
- * the API never carries the bytes (ADR-26's reason: Render bills outbound).
+ * the API never carries the bytes: its host bills what it sends out.
  *
  * The caps are the owner's rule (2026-11-05). The page offers a zip only once
  * the list is narrowed and holds `MAX_BACKWORK_ZIP_FILES` or fewer, and the
