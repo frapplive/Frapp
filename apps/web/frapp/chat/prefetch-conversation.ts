@@ -28,9 +28,10 @@ export function isCandidateChannelId(
  * Prefetches the newest page of messages for `channelId` into the exact
  * `chatMessagesKey(channelId)` cache entry `useChatChannel` reads:
  *
- * - Runs with `opening: true` so the SDK's channel-open batch (`#7465`) issues
- *   one combined `GET /v1/channels/{id}/open` and holds its answer for the
- *   mounting thread's side reads.
+ * - Nothing is cached for the channel, so the read opens it: the SDK's
+ *   channel-open batch (`#7465`) issues one combined
+ *   `GET /v1/channels/{id}/open` and holds its answer for the mounting
+ *   thread's side reads.
  * - Reads through `readNewestAhead` (`#7745`) so the channel's initial
  *   `SUBSCRIBED` event skips redundant REST backfill when the inbox stayed
  *   live with zero activity, and a short channel still reports
@@ -58,7 +59,6 @@ export function prefetchConversationMessages(
         queryClient,
         channelId,
         createHistoryPageFetcher(apiClient, getRealtimeClient()),
-        { opening: true },
       );
       return mergePersistedNotices(newest, {
         channelId,

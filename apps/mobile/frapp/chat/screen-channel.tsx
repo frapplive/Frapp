@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
+import { useMissingChannel } from "@repo/hooks/missing-channel";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size, space } from "../theme";
 import {
@@ -95,13 +96,9 @@ export function useScreenChannel(channelId: string) {
 }
 
 /**
- * Where the channel would be: the list loading, failing, or without it.
- *
- * A list that lacks the channel may only be older than it (a conversation
- * New message just started, #6989; a channel the member was just added to),
- * so the list is read again once before anything is called gone, as web's
- * `conversationState` does ("checking"). Until that read answers, this
- * waits.
+ * Where the channel would be: the list loading, failing, or without it. A
+ * list that lacks it is read again before anything is called gone
+ * (`useMissingChannel`), and until that read answers, this waits.
  */
 export function ChannelMissing({
   channels,
@@ -117,21 +114,12 @@ export function ChannelMissing({
   channelId?: string;
 }) {
   const loaded = channels.data !== undefined;
-  const { refetch } = channels;
-  const [checked, setChecked] = useState(false);
-  useEffect(() => {
-    if (!loaded || checked) return;
-    let live = true;
-    void Promise.resolve(refetch()).finally(() => {
-      if (live) setChecked(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [loaded, checked, refetch]);
-  if (loaded && !checked) return <WaitingOn channelId={channelId} />;
-  return channels.data === undefined ? (
-    channels.isError ? (
+  const missing = useMissingChannel(
+    loaded ? (channelId ?? "") : null,
+    channels,
+  );
+  if (loaded ? missing === "failed" : channels.isError) {
+    return (
       <InRoom style={styles.inset}>
         <ErrorCard
           title={CHANNEL_LIST_WORDS.failed}
@@ -140,13 +128,14 @@ export function ChannelMissing({
           onRetry={() => void channels.refetch()}
         />
       </InRoom>
-    ) : (
-      <WaitingOn channelId={channelId} />
-    )
-  ) : (
+    );
+  }
+  return missing === "gone" ? (
     <InRoom>
       <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
     </InRoom>
+  ) : (
+    <WaitingOn channelId={channelId} />
   );
 }
 

@@ -24,12 +24,14 @@ import {
   MARK_AS_READ_LABEL,
 } from "@repo/hooks";
 import {
+  CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
+  ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { MessagesPage } from "./chat-pages";
+import { ChatPage, MessagesPage } from "./chat-pages";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 
 /**
@@ -46,6 +48,8 @@ const page = vi.hoisted(() => ({
   closeAddress: vi.fn(),
   form: "wide" as "wide" | "narrow",
   channels: [] as unknown[],
+  /** How the list's last read went, and when it answered or failed. */
+  list: { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 },
   last: null as string | null,
   latest: [] as unknown[],
   reopen: vi.fn(),
@@ -55,6 +59,7 @@ const page = vi.hoisted(() => ({
   threads: [] as unknown[],
   markRead: vi.fn(),
   askPane: vi.fn(),
+  refetch: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -109,10 +114,10 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
     useChannels: () => ({
       data: page.channels,
-      isSuccess: true,
       isPending: false,
-      isError: false,
-      refetch: vi.fn(async () => undefined),
+      isFetching: false,
+      ...page.list,
+      refetch: page.refetch,
     }),
     useChannelLatestMessages: () => ({ data: page.latest }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
@@ -148,7 +153,8 @@ vi.mock("../shell/open-channel", async (importOriginal) => ({
   useOpenChannel: () => ({ channelId: null, threadId: null }),
   useOpenChannelDesk: () => ({ show: vi.fn(), askPane: page.askPane }),
 }));
-vi.mock("../shell/use-window-form", () => ({
+vi.mock("../shell/use-window-form", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/use-window-form")>()),
   useWindowForm: () => page.form,
 }));
 vi.mock("./conversation", () => ({
@@ -224,6 +230,8 @@ beforeEach(() => {
   page.closeAddress = vi.fn();
   page.form = "wide";
   page.channels = [DM_SAM];
+  page.list = { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 };
+  page.refetch = vi.fn();
   page.last = null;
   page.latest = [];
   page.reopen = vi.fn(async () => ({ id: "dm-ravi" }));
@@ -236,6 +244,44 @@ beforeEach(() => {
   keepNewMessageDraft("me", "chapter", { to: [], text: "" });
 });
 afterEach(cleanup);
+
+// What a query says of a read that failed over a list it holds (#8993).
+const FAILED = { isError: true, dataUpdatedAt: 1, errorUpdatedAt: 2 };
+
+describe("a list that didn't load again", () => {
+  it.each([
+    ["Messages", MessagesPage, "dm-sam"],
+    ["Chat", ChatPage, "general"],
+  ])("leaves the conversation open on %s as it is", (_page, Page, id) => {
+    page.channels = [DM_SAM, { id: "general", name: "general", type: "TEXT" }];
+    page.params = new URLSearchParams(`channel=${id}`);
+    page.list = FAILED;
+    render(<Page />);
+    expect(middle()).toBe(`conversation ${id}`);
+  });
+
+  it.each([
+    ["Messages", MessagesPage],
+    ["Chat", ChatPage],
+  ])(
+    "offers Try again on %s for a conversation it lacks, and says it is gone only once it has answered",
+    async (_page, Page) => {
+      page.params = new URLSearchParams("channel=new-dm");
+      const { rerender } = render(<Page />);
+      expect(page.refetch).toHaveBeenCalledTimes(1);
+      page.list = FAILED;
+      rerender(<Page />);
+      expect(screen.queryByText(CHANNEL_VIEW_WORDS.gone)).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: ERROR_CARD_WORDS.retry }),
+      );
+      expect(page.refetch).toHaveBeenCalledTimes(2);
+      page.list = { ...FAILED, isError: false, dataUpdatedAt: 3 };
+      rerender(<Page />);
+      expect(screen.getByText(CHANNEL_VIEW_WORDS.gone)).toBeVisible();
+    },
+  );
+});
 
 describe("the pencil in Messages' header (R6DMs)", () => {
   it("starts a new message as a step in the address", async () => {

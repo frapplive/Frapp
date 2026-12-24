@@ -39,14 +39,12 @@ export function readNewestAhead(
   queryClient: QueryClient,
   channelId: string,
   fetchPage: FetchHistoryPage,
-  options?: { opening?: boolean },
 ): Promise<ChannelCache> {
   return trackNewestRead(channelId, async () => {
     const { cache, start } = await readNewestPage(
       queryClient,
       channelId,
       fetchPage,
-      options,
     );
     recordHistoryStart(queryClient, channelId, start);
     return cache;

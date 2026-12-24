@@ -63,6 +63,8 @@ const state = vi.hoisted(() => ({
   /** Draws the conversation again, as `useChatChannel`'s state would. */
   rerender: (() => undefined) as () => void,
   refetchChannels: vi.fn() as () => unknown,
+  /** How the list's last read went, and when it answered or failed. */
+  channelList: { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 },
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
@@ -163,7 +165,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/use-forward-destinations`, #7062).
   useChannels: () => ({
     data: state.channels,
-    isError: false,
+    ...state.channelList,
     isFetching: false,
     refetch: state.refetchChannels,
   }),
@@ -463,7 +465,7 @@ vi.mock("@repo/hooks", async () => {
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
-      isError: false,
+      ...state.channelList,
       isFetching: false,
       refetch: state.refetchChannels,
     }),
@@ -927,6 +929,7 @@ describe("a channel on the phone", () => {
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
     state.refetchChannels = vi.fn();
+    state.channelList = { isError: false, dataUpdatedAt: 1, errorUpdatedAt: 0 };
     state.held = 0;
     state.blockList = {
       status: "ready",
@@ -3456,12 +3459,6 @@ describe("a channel on the phone", () => {
     expect(count("Sam Rivera")).toBe(1);
   });
 
-  it("says when the channel isn't in the member's list anymore", async () => {
-    state.channels = [];
-    await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
-  });
-
   describe("while the channel list hasn't arrived (#8037)", () => {
     const drawn = (id: string) =>
       tree!.root.findAll(
@@ -3490,30 +3487,50 @@ describe("a channel on the phone", () => {
     });
   });
 
-  it("reads the list again before calling a conversation gone, and opens one just made (#6989)", async () => {
-    let answer: () => void = () => undefined;
-    state.refetchChannels = vi.fn(
-      () => new Promise<void>((resolve) => (answer = resolve)),
-    );
-    state.channels = [];
-    await draw();
-    // The list held may only be older than the conversation.
-    expect(state.refetchChannels).toHaveBeenCalledTimes(1);
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
-    state.channels = [
-      { id: "ch1", name: "general", type: "TEXT", can_post: true },
-    ];
-    // The read answers with the conversation in it, as the query would.
-    await act(async () => {
-      answer();
-      tree!.update(
-        <FrappUi>
-          <ChannelScreen channelId="ch1" />
-        </FrappUi>,
-      );
+  describe("a channel the list held lacks", () => {
+    /** The list's read ends, as the query would say it. */
+    const listRead = async (
+      end: Partial<typeof state.channelList>,
+      channels: typeof state.channels = [],
+    ) => {
+      state.channels = channels;
+      state.channelList = { ...state.channelList, isError: false, ...end };
+      await act(async () => {
+        tree!.update(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+        );
+      });
+    };
+    beforeEach(async () => {
+      state.channels = [];
+      await draw();
+      // The list held may only be older than the conversation.
+      expect(state.refetchChannels).toHaveBeenCalledTimes(1);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
     });
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
-    expect(count("Count me in")).toBe(1);
+
+    it("opens once the list read again has it, one just made say (#6989)", async () => {
+      await listRead({ dataUpdatedAt: 2 }, [
+        { id: "ch1", name: "general", type: "TEXT", can_post: true },
+      ]);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+      expect(count("Count me in")).toBe(1);
+    });
+
+    it("is said to be gone once a list read again lacks it too", async () => {
+      await listRead({ dataUpdatedAt: 2 });
+      expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
+    });
+
+    it("isn't when that read fails: it offers Try again (#8993)", async () => {
+      await listRead({ isError: true, errorUpdatedAt: 2 });
+      expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.failed);
+      expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+      await press(CHANNEL_VIEW_WORDS.tryAgain);
+      expect(state.refetchChannels).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("offers older messages again when they didn't load", async () => {

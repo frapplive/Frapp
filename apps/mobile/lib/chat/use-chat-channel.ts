@@ -162,7 +162,6 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
-import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
@@ -584,15 +583,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     void refetch();
   }, [refetch]);
 
-  // A page chat home read ahead (#3699) paints at once, then is read again
-  // here behind the rows already shown: nothing kept it current while no
-  // thread had the channel open, and this read, through the pager, is the one
-  // that records where a short channel's history starts.
-  const hasData = query.data !== undefined;
-  useEffect(() => {
-    if (channelId && hasData && takeReadAhead(channelId)) void refetch();
-  }, [channelId, hasData, refetch]);
-  // The same for a copy kept from an earlier visit, once it is old.
+  // A copy kept from an earlier visit paints at once, and once it is old is
+  // read again here behind the rows already shown.
   const isCatchingUp = useKeptChannel(channelId, query);
 
   // Older history (#2772), one page per call, merged into the same cache the

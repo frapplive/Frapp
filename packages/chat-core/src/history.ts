@@ -289,18 +289,10 @@ export async function readNewestPage(
   queryClient: QueryClient,
   channelId: string,
   fetchPage: FetchHistoryPage,
-  /**
-   * Whether this read opens the thread (#7465). By default, when the cache
-   * holds nothing for the channel. A read-ahead passes `false`: nobody is
-   * looking at the channel yet, so its members, files and the rest would be
-   * read for nothing.
-   */
-  options?: { opening?: boolean },
 ): Promise<HistoryEdge & { cache: ChannelCache }> {
   // A thread with nothing cached is being opened (#7465); a refetch of one
   // that holds rows is a catch-up, read on its own route.
-  const opening =
-    options?.opening ?? !queryClient.getQueryData(chatMessagesKey(channelId));
+  const opening = !queryClient.getQueryData(chatMessagesKey(channelId));
   const { rows, actions } = await fetchPage(
     channelId,
     { limit: FIRST_PAGE_LIMIT },
@@ -475,7 +467,7 @@ function startStoreFor(queryClient: QueryClient): HistoryStartStore {
  * Records where a channel's history was found to start (`HistoryEdge.start`)
  * for `queryClient` and notifies any {@link HistoryPager} attached to it.
  *
- * Shared by {@link createHistoryPager} and read-ahead prefetches that populate
+ * Shared by {@link createHistoryPager} and `readNewestAhead`, which fills
  * `chatMessagesKey` before `useChatChannel` mounts, so a short channel still
  * reports `hasOlder: false`.
  */
