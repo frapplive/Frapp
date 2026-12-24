@@ -94,7 +94,10 @@ describe("the Frapp team's check of a council (#8756)", () => {
     await screen.findByText("Interfraternity Council");
     expect(state.tokens).toContain("the-token");
     expect(screen.getByText("Jordan Reyes, President")).toBeInTheDocument();
-    expect(screen.getByText("jreyes@northfield.edu")).toBeInTheDocument();
+    // Our own link, to exactly the address shown (#9091).
+    expect(
+      screen.getByRole("link", { name: "jreyes@northfield.edu" }),
+    ).toHaveAttribute("href", "mailto:jreyes@northfield.edu");
     expect(
       screen.getByRole("link", { name: "@northfieldifc" }),
     ).toHaveAttribute("href", "https://www.instagram.com/northfieldifc");
