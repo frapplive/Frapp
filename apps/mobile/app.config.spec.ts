@@ -1601,14 +1601,14 @@ describe("media picker dependencies (#2296, #2464)", () => {
 
     // Back with s21's Files pick (#3401), `lib/more/document-upload.ts`, the
     // surface #1045 added it a month ahead of. The test below holds it to
-    // that importer.
+    // the file that opens it, `lib/system-screens.ts`.
     expect(all["expo-document-picker"]).toBeDefined();
   });
 
   it("keeps a source importer for the document picker", () => {
     const mobileRoot = path.dirname(fileURLToPath(import.meta.url));
     const source = readFileSync(
-      path.join(mobileRoot, "lib/more/document-upload.ts"),
+      path.join(mobileRoot, "lib/system-screens.ts"),
       "utf8",
     );
     expect(source).toContain('import("expo-document-picker")');

@@ -4,9 +4,9 @@ import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
 import { motion } from "@repo/theme/tokens";
+import { nextFrame } from "@/lib/next-frame";
 
-const nextFrame = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const frame = () => new Promise<void>(nextFrame);
 
 /**
  * Waits until what the tap changed is on the screen: the row or tile it added,
@@ -20,22 +20,40 @@ const nextFrame = () =>
  */
 async function tapSettled(): Promise<void> {
   if (Platform.OS !== "android") return;
-  await nextFrame();
+  await frame();
   await new Promise((resolve) => setTimeout(resolve, motion.standard.duration));
   // The views go in the frame after the fade, so the one after that is still.
-  await nextFrame();
-  await nextFrame();
+  await frame();
+  await frame();
+}
+
+let opening = false;
+
+/**
+ * Whether a picker may open, once the tap has settled. A second press while
+ * the first waits opens nothing: Android takes one picker at a time.
+ */
+async function pickerMayOpen(): Promise<boolean> {
+  if (opening) return false;
+  opening = true;
+  await tapSettled();
+  opening = false;
+  return true;
 }
 
 /** Opens the photo library. */
-export async function openLibrary(options: ImagePicker.ImagePickerOptions) {
-  await tapSettled();
+export async function openLibrary(
+  options: ImagePicker.ImagePickerOptions,
+): Promise<ImagePicker.ImagePickerResult> {
+  if (!(await pickerMayOpen())) return { canceled: true, assets: null };
   return ImagePicker.launchImageLibraryAsync(options);
 }
 
 /** Opens the camera. */
-export async function openCamera(options: ImagePicker.ImagePickerOptions) {
-  await tapSettled();
+export async function openCamera(
+  options: ImagePicker.ImagePickerOptions,
+): Promise<ImagePicker.ImagePickerResult> {
+  if (!(await pickerMayOpen())) return { canceled: true, assets: null };
   return ImagePicker.launchCameraAsync(options);
 }
 
@@ -50,7 +68,7 @@ export async function openFiles(
 ): Promise<DocumentPickerAsset | null> {
   // Loaded at the press: a binary without the module throws at import.
   const DocumentPicker = await import("expo-document-picker");
-  await tapSettled();
+  if (!(await pickerMayOpen())) return null;
   const picked = await DocumentPicker.getDocumentAsync({
     type,
     copyToCacheDirectory: true,
@@ -59,11 +77,15 @@ export async function openFiles(
   return picked.canceled ? null : (picked.assets[0] ?? null);
 }
 
-/** Opens the share sheet for the file at `uri`. */
+/**
+ * Opens the share sheet for the file at `uri`, unless `stillWanted` says the
+ * member has moved on.
+ */
 export async function openShareSheet(
   uri: string,
   options: Sharing.SharingOptions,
-) {
+  stillWanted: () => boolean = () => true,
+): Promise<void> {
   await tapSettled();
-  return Sharing.shareAsync(uri, options);
+  if (stillWanted()) await Sharing.shareAsync(uri, options);
 }

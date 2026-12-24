@@ -18,11 +18,14 @@ export async function withImage<T>(
   fit: { width: number; height: number; edge: number } | null,
   work: (image: ImageRef) => T | Promise<T>,
 ): Promise<T> {
+  const shrinks = fit && Math.max(fit.width, fit.height) > fit.edge;
+  // Drawn already, and small enough: its owner frees it.
+  if (typeof source !== "string" && !shrinks) return work(source);
   const context = ImageManipulator.manipulate(source);
   let image: ImageRef;
   try {
     // One side is enough: the manipulator keeps the shape.
-    if (fit && Math.max(fit.width, fit.height) > fit.edge) {
+    if (shrinks) {
       context.resize(
         fit.width >= fit.height ? { width: fit.edge } : { height: fit.edge },
       );

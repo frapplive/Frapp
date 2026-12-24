@@ -56,6 +56,34 @@ describe("the phone's own screens", () => {
     expect(native).toHaveBeenCalledTimes(1);
   });
 
+  it("opens one picker for a double tap on Android", async () => {
+    Platform.OS = "android";
+    vi.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({
+      canceled: false,
+      assets: [],
+    });
+    const taps = [openLibrary({}), openLibrary({})];
+    expect(await taps[1]).toEqual({ canceled: true, assets: null });
+    await vi.runAllTimersAsync();
+    expect(await taps[0]).toMatchObject({ canceled: false });
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(1);
+    // The next tap is a new one.
+    const again = openLibrary({});
+    await vi.runAllTimersAsync();
+    await again;
+    expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares nothing once the member has moved on", async () => {
+    Platform.OS = "android";
+    let here = true;
+    const shared = openShareSheet(file.uri, {}, () => here);
+    here = false;
+    await vi.runAllTimersAsync();
+    await shared;
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
+
   it("hands back the file picked, or null when there is none", async () => {
     expect(await openFiles(["text/plain"])).toBe(file);
     vi.mocked(DocumentPicker.getDocumentAsync).mockResolvedValueOnce({
