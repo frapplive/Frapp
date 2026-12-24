@@ -246,14 +246,14 @@ const STALL_TICKS = 4;
  * `spec/behavior/meetings.md` § Recording in the app state it as ten
  * seconds, so change it there too.
  */
-export const CLOCK_STUCK_TICKS = 10;
+const CLOCK_STUCK_TICKS = 10;
 /**
  * How long the microphone may stay taken before it is told as its own event
  * (`interruption_long`): on 2026-12-15 a meeting recorded 1:38 of its 18
  * minutes and nothing said so (#8045). The same two specs state it as a
  * minute, so change it there too.
  */
-export const LONG_INTERRUPTION_MS = 60_000;
+const LONG_INTERRUPTION_MS = 60_000;
 /**
  * How long one step of a start may sit without the next before the start is
  * given up on (#7990; `spec/behavior/meetings.md` § Recording in the app
@@ -282,7 +282,7 @@ export const END_UNDO_MS = 5_000;
  * 4:14 to 4:16 PM"): shorter ones are the moment iOS takes to hand the
  * microphone back.
  */
-export const GAP_LINE_MS = 5_000;
+const GAP_LINE_MS = 5_000;
 /**
  * How long to wait before each new try at a send the connection dropped,
  * while Frapp is open (#7946). Past the last, it waits for Frapp to come
@@ -338,7 +338,7 @@ interface HeldUpload {
 }
 
 /** What `RecorderDevice.begin` has got through, as it goes. */
-export type BeginStep = "mode_set" | "prepared" | "recording";
+type BeginStep = "mode_set" | "prepared" | "recording";
 
 /** The last step a start reached, as the hung start's report names it. */
 export type StartStep =

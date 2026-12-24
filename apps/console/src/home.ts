@@ -97,7 +97,7 @@ export const personFor = (config: Pick<ConsoleConfig, "allowlist">, account: { g
 });
 
 /** An account that needs its person, and what. */
-export type FlaggedAccount = FlagFacts & { flag: AccountFlag };
+type FlaggedAccount = FlagFacts & { flag: AccountFlag };
 
 interface Group<Row> {
   total: number;

@@ -27,7 +27,7 @@ const RETRY_MS = 60_000;
 const SHOWABLE_MS = 60 * 60_000;
 const REQUEST_MS = 8_000;
 /** How many deploys each environment lists, one a commit, and how many of GitHub's records are read to find them. */
-export const RECENT_DEPLOYS = 5;
+const RECENT_DEPLOYS = 5;
 const DEPLOYMENTS_READ = 30;
 
 /** Where a commit is on GitHub: a deploy's link when its status names no run. */
@@ -50,7 +50,7 @@ const SETTLED: ReadonlySet<DeployState> = new Set(["deployed", "failed"]);
 /** A link GitHub gave, kept only when it is an https address. */
 const httpsOr = (url: string | null | undefined, fallback: string) => (url && /^https:\/\//.test(url) ? url : fallback);
 
-export interface Incident {
+interface Incident {
   number: number;
   title: string;
   changedAt: Date;

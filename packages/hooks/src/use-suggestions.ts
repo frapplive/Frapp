@@ -230,7 +230,7 @@ export function useSuggestion(id: string | null) {
 }
 
 /** Whether a failure says the suggestion isn't there for this viewer. */
-export function isSuggestionGone(error: unknown): boolean {
+function isSuggestionGone(error: unknown): boolean {
   return codeOf(error) === SUGGESTION_NOT_FOUND_CODE;
 }
 

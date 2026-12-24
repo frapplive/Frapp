@@ -21,7 +21,7 @@ import { NotFoundError } from '#domain/errors/domain-error';
 /** Due reminders one read takes. A tick keeps reading while a read comes back full. */
 export const DATE_REMINDER_SWEEP_BATCH = 50;
 /** Reads one tick makes at most, as the chat reminder sweep caps its own. */
-export const DATE_REMINDER_SWEEP_MAX_BATCHES = 10;
+const DATE_REMINDER_SWEEP_MAX_BATCHES = 10;
 
 /**
  * "Wednesday, December 2" for a `YYYY-MM-DD` day. Read as a calendar day,

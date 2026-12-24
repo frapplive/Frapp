@@ -52,10 +52,10 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
     : null;
 
 /** On a plan whose issue's brief has a claims table it sent none for (#7617). */
-export const CLAIMS_MISSING_WORDS = "The brief has claims to check, and this plan sent none: read the plan for what it found.";
+const CLAIMS_MISSING_WORDS = "The brief has claims to check, and this plan sent none: read the plan for what it found.";
 
 /** On an `ask` card whose agent did not stop to wait (#6887). */
-export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
+const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
 
 /**
  * Where a press on an option leads: a building option's yes lines up its build on the Work page; on an `ask` card (#6887 step

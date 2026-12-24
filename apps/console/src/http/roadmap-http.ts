@@ -90,7 +90,7 @@ const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 
 type Reader = { githubId: number; owner: boolean };
 
 /** The Next row: the one thing to do next on an epic, with its words. */
-export function nextOf(next: NextStep, reader: Reader): RoadmapNext {
+function nextOf(next: NextStep, reader: Reader): RoadmapNext {
   switch (next.kind) {
     case "queue": {
       const one = next.pulls.length === 1 ? (next.pulls[0] as number) : null;
@@ -126,7 +126,7 @@ export function nextOf(next: NextStep, reader: Reader): RoadmapNext {
 }
 
 /** "Go by pdcarlson, Dec 10": an epic's go (#7017), in the owner's day. */
-export const goWords = (go: Pick<Go, "byLogin" | "givenAt">) => `Go by ${go.byLogin}, ${dayLabel(dayIn(go.givenAt))}`;
+const goWords = (go: Pick<Go, "byLogin" | "givenAt">) => `Go by ${go.byLogin}, ${dayLabel(dayIn(go.givenAt))}`;
 
 function epicOf(epic: EpicSummary, reader: Reader, now: Date, goes: ReadonlyMap<number, Go> = new Map()): RoadmapEpic {
   const go = goes.get(epic.number);
@@ -151,7 +151,7 @@ function epicOf(epic: EpicSummary, reader: Reader, now: Date, goes: ReadonlyMap<
 }
 
 /** The Roadmap's answer, from what the console holds: the map of epics, and how many issues wait on To triage (null when not read). */
-export function roadmapData(map: Roadmap, read: { copied: boolean }, reader: Reader, now: Date, goes: ReadonlyMap<number, Go> = new Map(), triage: number | null = null): RoadmapData {
+function roadmapData(map: Roadmap, read: { copied: boolean }, reader: Reader, now: Date, goes: ReadonlyMap<number, Go> = new Map(), triage: number | null = null): RoadmapData {
   const owner = reader.owner;
   const t = map.tiles;
   const total: Record<RoadmapTab, number | null> = { active: map.activeTotal, quiet: map.quietTotal, finished: map.finishedTotal, triage, issues: null };
@@ -204,7 +204,7 @@ function triageRow(issue: IssueRow, blockedBy: readonly number[], now: Date): Tr
 }
 
 /** `GET /roadmap/triage.json` (#7646): the issues in triage and the ones done by hand, which left Work's Needs you. `blockers`: each one's open blockers. */
-export function triageData(rows: readonly IssueRow[], blockers: ReadonlyMap<number, readonly number[]>, read: { copied: boolean }, now: Date): TriageData {
+function triageData(rows: readonly IssueRow[], blockers: ReadonlyMap<number, readonly number[]>, read: { copied: boolean }, now: Date): TriageData {
   return {
     copied: read.copied,
     notCopied: "Nothing has been copied from GitHub yet. Health says why.",

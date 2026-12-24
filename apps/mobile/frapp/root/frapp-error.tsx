@@ -159,10 +159,7 @@ type BoundaryState = { failed: boolean };
  * A class because only a class catches a render error. `failed` stands on
  * its own so a thrown `undefined` still shows the fallback.
  */
-export class FrappScreenBoundary extends Component<
-  BoundaryProps,
-  BoundaryState
-> {
+class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState> {
   state: BoundaryState = { failed: false };
 
   private unsubscribe: (() => void) | null = null;

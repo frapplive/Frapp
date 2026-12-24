@@ -11,7 +11,7 @@ import { NotAllowed, NotValid } from "./github-act.js";
 
 export const READ_FAMILIES = ["sentry", "analytics", "records"] as const;
 export type ReadFamily = (typeof READ_FAMILIES)[number];
-export const isReadFamily = (value: string): value is ReadFamily => (READ_FAMILIES as readonly string[]).includes(value);
+const isReadFamily = (value: string): value is ReadFamily => (READ_FAMILIES as readonly string[]).includes(value);
 
 /** Each family in words, for Settings and for a refusal. */
 export const FAMILY_WORD: Record<ReadFamily, string> = { sentry: "Sentry", analytics: "PostHog", records: "Console records" };

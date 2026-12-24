@@ -81,8 +81,7 @@ export const CHAPTER_MEMBER_VIEW_FIELDS = [
   'needs_president',
 ] as const satisfies readonly (keyof Chapter)[];
 
-export type ChapterMemberViewField =
-  (typeof CHAPTER_MEMBER_VIEW_FIELDS)[number];
+type ChapterMemberViewField = (typeof CHAPTER_MEMBER_VIEW_FIELDS)[number];
 
 /** A `Chapter` narrowed to the columns a chapter member may read. */
 export type ChapterMemberView = Pick<Chapter, ChapterMemberViewField> &

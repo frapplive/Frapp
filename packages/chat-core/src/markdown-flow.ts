@@ -105,7 +105,7 @@ function drawsNothing(node: HastNode): boolean {
  * Recursive, which is safe because `remarkDepthCap` already ran: the tree is at
  * most `MAX_MESSAGE_MARKDOWN_DEPTH` deep.
  */
-export function applyMessageAllowlist(
+function applyMessageAllowlist(
   nodes: HastNode[],
   allowed: ReadonlySet<string>,
 ): HastNode[] {

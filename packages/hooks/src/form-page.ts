@@ -310,7 +310,7 @@ export function useFormFill(
  * The kept-drafts form name a form's unsent answers are kept under
  * (`useKeptDraftKeys().draft`), one per form message.
  */
-export function formAnswersDraftForm(messageId: string): string {
+function formAnswersDraftForm(messageId: string): string {
   return `form-answers:${messageId}`;
 }
 

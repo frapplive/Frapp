@@ -24,7 +24,7 @@ import { S } from "../ui/symbol";
 export type AskAttachments = ReturnType<typeof useAskAttachments>;
 
 /** Each kind's symbol: on its menu row, its chip and its question's chip. */
-export const ATTACH_SYMBOL = {
+const ATTACH_SYMBOL = {
   channel: S.channel,
   event: S.calendar,
   task: S.task,

@@ -31,15 +31,15 @@ export const ACTIVE_DAYS = 7;
 /** The days the finished-issues line on each card covers. */
 export const SPARK_DAYS = 14;
 /** How many cards and quiet rows the page draws before "Show all". */
-export const CARDS_MOST = 12;
-export const QUIET_MOST = 20;
+const CARDS_MOST = 12;
+const QUIET_MOST = 20;
 /** The finished epics listed, newest first. */
-export const FINISHED_MOST = 50;
+const FINISHED_MOST = 50;
 
 const DAY_MS = 86_400_000;
 
 /** One day's count, the shape the chart kit draws (http/charts.ts `DayValue`). */
-export interface DayCount {
+interface DayCount {
   day: string;
   value: number;
 }
@@ -97,13 +97,13 @@ export interface EpicSummary {
   next: NextStep;
 }
 
-export interface FinishedEpic {
+interface FinishedEpic {
   number: number;
   title: string;
   closedAt: Date | null;
 }
 
-export interface RoadmapTiles {
+interface RoadmapTiles {
   /** Active epics, and how many things moved under them each of the last seven days. */
   moving: number;
   movingDays: DayCount[];

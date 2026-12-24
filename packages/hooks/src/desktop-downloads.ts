@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { useFrappClient } from "./use-frapp-client";
 
-export type DesktopDownloads = components["schemas"]["DesktopDownloadsDto"];
+type DesktopDownloads = components["schemas"]["DesktopDownloadsDto"];
 export type DesktopPlatform = keyof DesktopDownloads;
 
 /**

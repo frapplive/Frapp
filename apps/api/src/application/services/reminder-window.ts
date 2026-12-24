@@ -1,7 +1,7 @@
 import { InvalidInputError } from '#domain/errors/domain-error';
 
 /** How far ahead a reminder may be set: a chat message's or a minutes date's. */
-export const REMINDER_MAX_AHEAD_DAYS = 365;
+const REMINDER_MAX_AHEAD_DAYS = 365;
 /**
  * How far in the past a new time may be and still count as "now": a client's
  * clock running a little fast, or a preset picked as the minute turns, sets a

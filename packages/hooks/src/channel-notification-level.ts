@@ -19,7 +19,7 @@ import {
 } from "./use-chat";
 
 /** One way a conversation can notify you, as a picker or a menu lists it. */
-export type NotificationLevelOption = {
+type NotificationLevelOption = {
   value: ChannelNotificationPick;
   label: string;
   /** Under "Follow my setting": what that setting is right now. */

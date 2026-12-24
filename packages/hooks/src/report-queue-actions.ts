@@ -40,7 +40,7 @@ export const REPORT_QUEUE_CANT_REVIEW =
   "Your role can't review reported messages.";
 
 /** The chapter's audit log channel's id, or `null` while unknown or absent. */
-export function useAuditLogChannelId(): string | null {
+function useAuditLogChannelId(): string | null {
   const { data } = useChannels();
   if (!Array.isArray(data)) return null;
   const auditLog = (

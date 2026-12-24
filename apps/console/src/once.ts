@@ -47,7 +47,7 @@ const VALUE_SHAPE = /^[A-Za-z0-9_-]{16,64}$/;
 /** How long a value's row is kept. */
 export const ONCE_KEPT_MS = 10 * 60_000;
 /** How long a second post waits for the first to finish before it is told the first is still working. */
-export const ONCE_WAIT_MS = 20_000;
+const ONCE_WAIT_MS = 20_000;
 const ONCE_POLL_MS = 150;
 
 /** A fresh value for a form being drawn. */

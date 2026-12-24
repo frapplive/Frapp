@@ -93,7 +93,7 @@ export function arrangeEntries(
 }
 
 /** Where a held row from `from` lands for a drag of `rows` rows: never above the first heading. */
-export function dropIndex(from: number, rows: number, count: number): number {
+function dropIndex(from: number, rows: number, count: number): number {
   return Math.max(1, Math.min(count - 1, from + rows));
 }
 

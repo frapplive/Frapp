@@ -34,7 +34,7 @@ import {
 import { gridRows, PhotoSquare } from "./photo-square";
 
 /** Albums a line on Photos (P3HPhonePhotos), as Google Photos and Apple Photos list them. */
-export const ALBUM_COLUMNS = 2;
+const ALBUM_COLUMNS = 2;
 
 /**
  * Photos on the phone (#7694; `spec/behavior/photos.md` § Screens), from

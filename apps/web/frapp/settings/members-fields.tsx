@@ -52,7 +52,7 @@ import { RowValue } from "./notifications-page";
 import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
-export const NEW_FIELD = "new";
+const NEW_FIELD = "new";
 
 /**
  * Members and invites › Member fields in the new Frapp (3F6, #7448): the

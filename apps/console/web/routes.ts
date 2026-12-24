@@ -245,7 +245,7 @@ export const HEALTH_PATH = "/health";
 export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
 export const SPEED_PATH = `${HEALTH_PATH}/speed`;
 export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
-export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
+const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
 /** Health › Agents: the one home of the Claude accounts' rows (#7183). */
 export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
 /** Connect, Reconnect and Disconnect an account's usage meter (#7467): one POST with its step (src/http/meter-connect-http.ts). */
@@ -718,7 +718,7 @@ export const METRICS_PATH = "/metrics";
 /** The periods Metrics offers, in days; the first time it opens, the middle one. */
 export const METRIC_PERIODS = [7, 14, 30] as const;
 export type MetricPeriod = (typeof METRIC_PERIODS)[number];
-export const METRIC_PERIOD_DEFAULT: MetricPeriod = 14;
+const METRIC_PERIOD_DEFAULT: MetricPeriod = 14;
 
 /** The period an address asks for, or the default for anything else. */
 export const periodOf = (asked: string | null): MetricPeriod => METRIC_PERIODS.find((days) => String(days) === asked) ?? METRIC_PERIOD_DEFAULT;
@@ -844,7 +844,7 @@ export interface PressChip {
 }
 
 /** A Fix button: its words, and the job a press asks for. */
-export interface FixPress {
+interface FixPress {
   label: string;
   job: string;
 }
@@ -880,7 +880,7 @@ export function roadmapHref({ tab = "active", all = false }: { tab?: RoadmapTab;
 }
 
 /** The All issues tab's filters, as its address names them. One list, so the address, the read and the server agree. */
-export const ISSUE_FILTER_KEYS = ["priority", "area", "epic", "asked", "on", "show"] as const;
+const ISSUE_FILTER_KEYS = ["priority", "area", "epic", "asked", "on", "show"] as const;
 export type IssueFilterKey = (typeof ISSUE_FILTER_KEYS)[number];
 /** The filters an address carries, as text: what each means (a priority, a section) is the server's to judge (src/work.ts `parseFilter`). */
 export type IssueQuery = Partial<Record<IssueFilterKey, string>>;
@@ -921,7 +921,7 @@ export function issuesRead(search: URLSearchParams): Read {
 export const TRIAGE_READ: Read = { key: ["roadmap", "triage"], url: `${ROADMAP_PATH}/triage.json`, facts: ["issues", "plans"] };
 
 /** The Roadmap's read for an address: All issues' list on that tab, To triage's on its own, else the epics. */
-export const roadmapRead = (search: URLSearchParams): Read => {
+const roadmapRead = (search: URLSearchParams): Read => {
   const tab = roadmapTab(search.get("tab"));
   if (tab === "issues") return issuesRead(search);
   return tab === "triage" ? TRIAGE_READ : epicsRead(search);
@@ -1166,7 +1166,7 @@ export function playbookRead(search: URLSearchParams): Read {
 }
 
 /** The number in a lesson's address (`/playbook/12`, `/playbook/12/edit`), or null. */
-export function lessonIn(path: string): number | null {
+function lessonIn(path: string): number | null {
   const found = /^\/playbook\/([1-9]\d{0,11})(?:\/edit)?$/.exec(path);
   return found ? Number(found[1]) : null;
 }
@@ -1266,7 +1266,7 @@ export const callPageHref = (id: number): string => `${GATEWAY_PATH}/calls/${id}
 export const CALLS_HREF = `${GATEWAY_PATH}#calls`;
 
 /** What the log can be narrowed by, as the address names it; `before` is the page of older calls. The server checks each (src/http/gateway-data.ts). */
-export const CALL_FILTER_KEYS = ["person", "connection", "session", "issue", "tool", "outcome", "all", "before"] as const;
+const CALL_FILTER_KEYS = ["person", "connection", "session", "issue", "tool", "outcome", "all", "before"] as const;
 export type CallFilterKey = (typeof CALL_FILTER_KEYS)[number];
 export type CallQuery = Partial<Record<CallFilterKey, string>>;
 
@@ -1337,7 +1337,7 @@ export interface CallRow extends CallLine {
 }
 
 /** A filter chip: its words, and the address with it added or taken off. */
-export interface CallChoice {
+interface CallChoice {
   label: string;
   href: string;
   on: boolean;
@@ -1427,7 +1427,7 @@ export const JOB_SETTINGS_PATH = "/settings/jobs";
 export const JOB_RUN_PATH = "/settings/jobs/run";
 
 /** One number the owner sets on Settings: its name as the form sends it, its words, and its bounds. */
-export interface SettingsField {
+interface SettingsField {
   name: string;
   label: string;
   value: number;
@@ -1479,7 +1479,7 @@ export type SettingsAnswer = { notice: string } | { problem: string };
 /** Starting agents (#7405): which Claude accounts an agent can be started in, what was started, and the task's prompt. Its read is `/settings/accounts.json`. */
 export const ACCOUNTS_PATH = "/settings/accounts";
 /** The dialogs over it that replace and remove one account's stored start address. */
-export const ACCOUNTS_REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
+const ACCOUNTS_REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
 export const ACCOUNTS_REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
 /** Where its forms post: a start address stored, a test agent started, an account marked at its limit and that mark cleared. */
 export const ACCOUNTS_ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
@@ -1579,8 +1579,7 @@ export type AccountsAnswer = { href: string; notice: string; bad?: boolean } | {
 export const CONNECT_PATH = `${HEALTH_PATH}/connect`;
 export const CONNECT_TEST_PATH = `${CONNECT_PATH}/test`;
 export const DISCONNECT_PATH = `${HEALTH_PATH}/disconnect`;
-export const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
-export type ProviderName = (typeof PROVIDERS)[number];
+export type ProviderName = "sentry" | "posthog" | "vercel";
 export const CONNECT_STEPS = ["Make a key", "Paste it", "Test"] as const;
 export type ConnectStep = 1 | 2 | 3;
 export const connectStepOf = (asked: string | null): ConnectStep | null => (asked === "1" || asked === "2" || asked === "3" ? (Number(asked) as ConnectStep) : null);

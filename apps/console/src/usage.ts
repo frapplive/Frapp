@@ -24,7 +24,7 @@ import { outOfUsage } from "./facts.js";
 import { NEVER_PICKED_UP, type AnyKind } from "./starts.js";
 
 /** The days a strip shows, today included. */
-export const USAGE_DAYS = 7;
+const USAGE_DAYS = 7;
 
 export interface UsageWindow {
   /** By kind; `deep` counts again those of them that fired the account's deep task (#7010), which spend its usage faster. */
@@ -205,7 +205,7 @@ export async function accountUsage(db: Db, now: Date): Promise<Map<string, Accou
 export const usageKey = (account: { githubId: number; label: string }) => keyOf(account.githubId, account.label);
 
 /** An account with nothing in the seven days, so every account shows the same shape. */
-export function noUsage(account: { githubId: number; label: string }, now: Date): AccountUsage {
+function noUsage(account: { githubId: number; label: string }, now: Date): AccountUsage {
   return {
     githubId: account.githubId,
     label: account.label,

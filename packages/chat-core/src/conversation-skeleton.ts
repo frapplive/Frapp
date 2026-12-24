@@ -5,7 +5,7 @@
  * is full at every height; the oldest are clipped at the top, where a real
  * conversation's would be. Widths are the skeleton bars' named widths.
  */
-export type SkeletonBarWidth = "short" | "medium" | "long" | "full";
+type SkeletonBarWidth = "short" | "medium" | "long" | "full";
 
 export interface SkeletonMessageShape {
   name: SkeletonBarWidth;

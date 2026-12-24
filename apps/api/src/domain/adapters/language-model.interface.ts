@@ -167,7 +167,7 @@ export interface AgentLanguageModelRequest extends LanguageModelRequestBase {
 export type LanguageModelRequest =
   StructuredLanguageModelRequest | AgentLanguageModelRequest;
 
-export interface LanguageModelCompletion {
+interface LanguageModelCompletion {
   outcome: 'completed';
   text: string;
   /** The parsed JSON value of a `structured` request; absent otherwise. */
@@ -194,7 +194,7 @@ export interface LanguageModelCompletion {
  * not an error: the caller shows the member something, and the ledger still
  * records what the call cost.
  */
-export interface LanguageModelRefusal {
+interface LanguageModelRefusal {
   outcome: 'refused';
   /** The provider's low-cardinality category, when it gives one. */
   category: string | null;

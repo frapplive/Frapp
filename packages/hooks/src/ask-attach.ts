@@ -323,7 +323,7 @@ export function useAskOpenedRecord(
 }
 
 /** One record's key among the chips. */
-export function attachedKey(record: AskAttached): string {
+function attachedKey(record: AskAttached): string {
   return `${record.kind}:${record.id}`;
 }
 

@@ -29,9 +29,9 @@ import { useMeetings, type MeetingSummary } from "./use-meetings";
  */
 
 /** How far back the list reaches: through a semester (#5219). */
-export const NEW_MINUTES_RECENT_DAYS = 120;
+const NEW_MINUTES_RECENT_DAYS = 120;
 /** And forward: minutes started at the top of a meeting that hasn't begun. */
-export const NEW_MINUTES_AHEAD_HOURS = 24;
+const NEW_MINUTES_AHEAD_HOURS = 24;
 /** Rows shown before Show older. */
 export const NEW_MINUTES_FIRST_ROWS = 5;
 
@@ -72,7 +72,7 @@ type EventLike = MeetingEventLike & { calendar_only?: boolean | null };
  * and the likely one's id or {@link NO_MEETING}. `taken` holds the events a
  * start found already had minutes this member can't read.
  */
-export function newMinutesChoices({
+function newMinutesChoices({
   events,
   meetings,
   taken,

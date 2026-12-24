@@ -96,8 +96,7 @@ export function chapterIntelligenceAccess(
 }
 
 /** Where the page's read stands. */
-export type ChapterIntelligenceStatus =
-  "loading" | "error" | "unavailable" | "ready";
+type ChapterIntelligenceStatus = "loading" | "error" | "unavailable" | "ready";
 
 export function useChapterIntelligenceSettings({ tell }: { tell: Tell }) {
   const granted = useMyPermissions().data?.permissions;

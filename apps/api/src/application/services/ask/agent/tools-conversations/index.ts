@@ -35,14 +35,4 @@ export const CONVERSATION_AGENT_TOOLS = [
 /** What the tools need beside the services they read through. */
 export const CONVERSATION_AGENT_TOOL_HELPERS = [ConversationScope] as const;
 
-export {
-  ConversationScope,
-  FindDocumentsTool,
-  ListChannelsTool,
-  ListMeetingsTool,
-  ReadChannelTool,
-  ReadDocumentTool,
-  ReadMinutesTool,
-  SearchMessagesTool,
-  SearchRecordsTool,
-};
+export { ConversationScope, SearchMessagesTool, SearchRecordsTool };

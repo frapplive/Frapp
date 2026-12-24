@@ -80,7 +80,7 @@ import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
  */
 
 /** The two mutations the screen holds, narrowed to what this needs. */
-export interface DocumentUploadMutations {
+interface DocumentUploadMutations {
   requestUploadUrl: RequestSignedUpload;
   confirm: (
     body: components["schemas"]["ConfirmDocumentUploadDto"],
@@ -99,7 +99,7 @@ export interface SentUpload {
   documentType?: string | null;
 }
 
-export type DocumentUploadResult =
+type DocumentUploadResult =
   /** `title` is the title the document is filed under. */
   | { status: "uploaded"; title: string }
   /**
@@ -325,7 +325,7 @@ const DOCUMENT_GATE_COPY: GateCopy = {
 };
 
 /** The two calls a new version takes (#6055), bound to its document. */
-export interface DocumentVersionMutations {
+interface DocumentVersionMutations {
   /** `POST /v1/documents/{id}/version-upload-url`. */
   requestUploadUrl: RequestSignedUpload;
   /** `PUT /v1/documents/{id}/file`. */

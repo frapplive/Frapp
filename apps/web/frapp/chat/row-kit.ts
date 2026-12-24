@@ -10,7 +10,7 @@ import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
 
 /** What the channel's next meeting hands rows that may show an agenda line. */
-export type RowAgendaKit = {
+type RowAgendaKit = {
   meeting: ChannelMeetingEvent;
   onAdd: (message: ChatMessage) => void;
   onOpen: () => void;

@@ -75,8 +75,8 @@ Before the PR opens:
    Then cut every line of copy they would have assumed.
 4. **Sweep for the same problem.** Name it as a pattern, find every place on both apps, fix what this
    PR's screens own and file the rest, one issue per pattern.
-5. **Loading uses the shared `Skeleton`** (or `HoldContent` beside a shape of its own), so the click to
-   content time stays true, and a new read is in `scripts/request-budgets.json`
+5. **Loading uses the shared `Skeleton`** (or, for a shape of its own, `HoldContent` on web and
+   `useHoldContent` on the phone), so the click to content time stays true, and a new read is in `scripts/request-budgets.json`
    ([`quality-gates.md` § Request budgets](../../../docs/ci-cd/quality-gates.md#request-budgets)).
 6. **Say it in the PR body** under **UI self-review**, in a few lines: the board and what differs from
    it, who looked and on what, the apps you borrowed from, where else the problem was, and any
