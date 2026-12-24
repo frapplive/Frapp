@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   useChatOnly,
+  DRIVE_STATE_MARK,
   DRIVE_STATUS_WORDS,
   driveFolderLine,
   driveShortfallNote,
@@ -52,10 +53,59 @@ const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
   lost: "fr:text-bad",
 };
 
+/** A length in the symbol's units, as a share of its side. */
+const ofSymbol = (units: number) =>
+  `${(units / DRIVE_STATE_MARK.symbolBox) * 100}%`;
+
+/**
+ * Cuts the gap round the mark out of the triangle, so what is behind the
+ * button shows through it: the pane, a hover's fill or a menu's surface.
+ */
+const MARK_GAP = (() => {
+  const { center, radius, gap } = DRIVE_STATE_MARK;
+  const reach = ofSymbol(radius + gap);
+  return `radial-gradient(${reach} ${reach} at ${ofSymbol(center.x)} ${ofSymbol(center.y)}, transparent 97%, currentColor)`;
+})();
+
+/**
+ * The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). It
+ * holds the state's colour itself: on the button, the button's own won and
+ * two of the three states drew grey.
+ */
+function DriveMark({ state }: { state: DriveSyncState }) {
+  const { box, center, radius, strokeWidth, paths } = DRIVE_STATE_MARK;
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "fr:relative fr:grid fr:size-icon",
+        STATE_TONE_CLASSES[state],
+      )}
+    >
+      <S.drive className="fr:size-icon" style={{ maskImage: MARK_GAP }} />
+      <svg
+        viewBox={`0 0 ${box} ${box}`}
+        className="fr:absolute fr:top-0 fr:left-0"
+        style={{ width: ofSymbol(box), height: ofSymbol(box) }}
+      >
+        <circle cx={center.x} cy={center.y} r={radius} fill="currentColor" />
+        <path
+          d={paths[state]}
+          fill="none"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="fr:stroke-pane"
+        />
+      </svg>
+    </span>
+  );
+}
+
 /**
  * The Drive symbol in Resources' header (3C11, #7303; board R4Sync), for
  * whoever manages the chapter's Drive folder once one is connected: its
- * colour says up to date, copying, or can't reach the folder, and its words
+ * mark and colour say up to date, copying, or can't reach the folder, and its words
  * open on hover; a press opens the state line, what a pass left out, Check
  * again now and the folder in Drive.
  *
@@ -92,13 +142,8 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
       align="end"
       label={DRIVE_STATUS_WORDS.label}
       trigger={
-        <IconButton
-          size="small"
-          label={DRIVE_STATUS_WORDS.states[state]}
-          data-state={state}
-          className={STATE_TONE_CLASSES[state]}
-        >
-          <S.drive aria-hidden="true" />
+        <IconButton size="small" label={DRIVE_STATUS_WORDS.states[state]}>
+          <DriveMark state={state} />
         </IconButton>
       }
     >

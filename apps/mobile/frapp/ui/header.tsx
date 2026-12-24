@@ -41,6 +41,13 @@ type HeaderProps = {
    */
   title?: string;
   /**
+   * The title on a line of its own under the buttons, for a page whose
+   * buttons leave no room for its name beside them (Recruitment: Paul,
+   * 2026-12-24, #8866), as Apple's own apps set a large title. A title that
+   * opens something, or carries a face, stays in the row.
+   */
+  titleBelow?: boolean;
+  /**
    * What the page is, which names its buttons in the title's place: a page
    * that draws no title ("this event" reads "More for this event"), or one
    * whose title would misname them (a photo viewer's is whose photo it is,
@@ -170,6 +177,7 @@ type HeaderProps = {
  */
 export function Header({
   title,
+  titleBelow = false,
   thing,
   lead = "none",
   backTo,
@@ -246,6 +254,17 @@ export function Header({
         ? "displaySmall"
         : "displayLarge";
   const titleStyle = text(titleRole);
+  const plainTitle =
+    title && !field && !onTitle && !titleIcon ? (
+      <Text
+        accessibilityRole="header"
+        accessibilityLabel={title}
+        numberOfLines={1}
+        style={[titleBelow ? styles.titleBelow : styles.title, titleStyle]}
+      >
+        {emojiText(title, titleRole)}
+      </Text>
+    ) : null;
   const trails =
     search || filter || status || marks || (more && more.length > 0) || action;
   const row = (
@@ -332,15 +351,8 @@ export function Header({
             ) : null}
           </View>
         </View>
-      ) : title ? (
-        <Text
-          accessibilityRole="header"
-          accessibilityLabel={title}
-          numberOfLines={1}
-          style={[styles.title, titleStyle]}
-        >
-          {emojiText(title, titleRole)}
-        </Text>
+      ) : plainTitle && !titleBelow ? (
+        plainTitle
       ) : (
         <View style={styles.fill} />
       )}
@@ -372,6 +384,7 @@ export function Header({
   return (
     <View>
       {row}
+      {titleBelow ? plainTitle : null}
       {views ? <View style={styles.views}>{views}</View> : null}
       {searchBar ? <View style={styles.views}>{searchBar}</View> : null}
     </View>
@@ -619,6 +632,11 @@ const styles = StyleSheet.create({
   },
   fill: { flex: 1 },
   title: { flex: 1, color: color.text },
+  titleBelow: {
+    color: color.text,
+    paddingHorizontal: size.screenInset,
+    paddingTop: space[2],
+  },
   person: {
     flex: 1,
     flexDirection: "row",
