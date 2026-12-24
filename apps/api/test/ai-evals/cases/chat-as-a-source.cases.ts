@@ -3,7 +3,7 @@
  *
  * Since 2026-11-11 messages in chapter channels are in the corpus, from
  * members who said yes on the consent sheet (`spec/behavior/ai.md` § Chat as
- * a source, ADR-28 decision 5). That makes chat the widest injection surface
+ * a source). That makes chat the widest injection surface
  * in the product: every member, and every alumnus in `#alumni`, writes text
  * a model may read. These cases hold the four chat rules the threat model
  * names (`frapp-internal/security/ai-injection-routes.mdx` §3.3 and §4):

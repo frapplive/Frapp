@@ -55,12 +55,10 @@
 //     that — it compared `origin/main` against staging on every run, so the PR
 //     fixing the drift was blocked by the drift it was fixing.
 //
-// ── Why it checks staging AND production ────────────────────────────────────
-// #1373 was invisible to `migration-replay` for a structural reason, not a
-// logical one: the replay rebuilds PRODUCTION's applied state, and production
-// had not yet applied `20260829002000`. Staging had. Production is deployed
-// manually and is routinely behind, so the environment furthest ahead is the
-// one that refuses first — and that is usually staging.
+// ── Which databases it checks ───────────────────────────────────────────────
+// Every one a deploy migrates (`MIGRATED_ENVIRONMENTS`), which is production.
+// Until 2026-12-23 it was staging too, the one furthest ahead in #1373; nothing
+// deploys there any more (#7643).
 //
 // Project refs come from `.github/environments.json` (not secret; a ref grants
 // nothing without a token).
@@ -83,7 +81,7 @@
 //   ORDER_GATE_QUEUE_BASE_REF — merge queue runs only: `merge_group.base_sha`, the
 //                           commit the queue built this entry on. This PR's own
 //                           migrations must sort after everything there (#4795)
-//   SUPABASE_ACCESS_TOKEN_STAGING, SUPABASE_ACCESS_TOKEN_PRODUCTION
+//   SUPABASE_ACCESS_TOKEN_PRODUCTION
 //                           — for a live read only, ignored with --snapshot;
 //                             SUPABASE_ACCESS_TOKEN stands in for a missing one
 //   GITHUB_STEP_SUMMARY     — optional, written when present
@@ -105,7 +103,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { fetchAppliedMigrations, readLocalMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
-import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { MIGRATED_ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { openSnapshot, SNAPSHOT_WORKFLOW } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -308,8 +306,8 @@ export function decideOrderOutcome({ local, queue = null, results, introduced = 
       message:
         `${queue.offending.length} migration(s) this PR adds sort BEFORE \`${queue.floor}\`, which a ` +
         `PR ahead of it in the merge queue adds:\n${files}\n\n` +
-        `Merged in this order, staging applies \`${queue.floor}\` first and the CLI then refuses ` +
-        `yours — "${CLI_REFUSAL}" — halting every staging deploy until a rename lands (#4795). ` +
+        `Merged in this order, production applies \`${queue.floor}\` first and the CLI then refuses ` +
+        `yours — "${CLI_REFUSAL}" — halting every deploy until a rename lands (#4795). ` +
         `The queue drops this PR instead, and nothing queues it again or tells its author: re-queue ` +
         `it by hand. If the PR ahead merges, \`PR base sync\` renumbers this PR's migrations first ` +
         `(or run \`npm run merge:main\`, which renumbers them); re-queue once that push is green. ` +
@@ -533,7 +531,7 @@ export async function runOrderGate({
   // so the entries ahead of this one read as introduced too, and the rule never
   // compares them with this PR's. Against the commit the queue built this entry
   // on, they are base, and this PR's own migrations must sort after them: the
-  // entry ahead merges first, staging applies it, and an earlier version
+  // entry ahead merges first, a deploy applies it, and an earlier version
   // behind it would be refused.
   let queue = null;
   if (queueBaseRef && queueBaseRef !== baseRef) {
@@ -585,7 +583,7 @@ export async function runOrderGate({
     return 2;
   }
 
-  const untokened = ENVIRONMENTS.filter((label) => resolved[label] && !tokenFor(label));
+  const untokened = MIGRATED_ENVIRONMENTS.filter((label) => resolved[label] && !tokenFor(label));
   if (!snapshotPath && untokened.length > 0) {
     error(
       "::error::This change adds or removes migrations, so the deployed databases must be " +
@@ -604,7 +602,7 @@ export async function runOrderGate({
     try {
       const opened = openSnapshot(
         snapshotPath,
-        ENVIRONMENTS.filter((label) => resolved[label]),
+        MIGRATED_ENVIRONMENTS.filter((label) => resolved[label]),
         { nowMs, environments: resolved },
       );
       log(`  Applied state: ${opened.description}.`);
@@ -618,8 +616,7 @@ export async function runOrderGate({
       readFetch = opened.fetchImpl;
       readToken = "snapshot";
     } catch (thrown) {
-      // One row, not one per environment: the snapshot is a single source, and
-      // "staging: stale; production: stale" says the same thing twice.
+      // One row, not one per environment: the snapshot is a single source.
       return finish([
         {
           label: "migration snapshot",
@@ -634,7 +631,7 @@ export async function runOrderGate({
   }
 
   const results = [];
-  for (const label of ENVIRONMENTS) {
+  for (const label of MIGRATED_ENVIRONMENTS) {
     const target = resolved[label];
     if (!target) continue;
     const applied = await fetchAppliedMigrations({
@@ -647,7 +644,7 @@ export async function runOrderGate({
       continue;
     }
     // An EMPTY applied list is not "a database that cannot be offended" — it is
-    // a database that answered nothing. Both real projects permanently hold
+    // a database that answered nothing. Every real project permanently holds
     // `00000000000000_initial_schema`, so empty means a wrong ref, a token
     // scoped elsewhere that answers 200 with nothing, or a reset project. Left
     // as "clean" it is a silent false pass on the one read the gate depends on.

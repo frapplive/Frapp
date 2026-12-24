@@ -373,7 +373,7 @@ export interface UseChatChannelResult {
     targetChannelId: string,
     input: PointsAdjustmentInput,
   ) => Promise<DispatchResult>;
-  /** Card action invoker (Vote, RSVP, …). Goes through the NestJS chat actions endpoint (ADR-11). */
+  /** Card action invoker (Vote, RSVP, …). Goes through the NestJS chat actions endpoint. */
   act: (
     messageId: string,
     actionType: string,

@@ -3,7 +3,7 @@
   "productName": "Frapp",
   "version": "0.1.1",
   "private": true,
-  "description": "The Frapp desktop app: an Electron shell around the hosted web app (ADR-29).",
+  "description": "The Frapp desktop app: an Electron shell around the hosted web app.",
   "author": "Frapp",
   "repository": {
     "type": "git",

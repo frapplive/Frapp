@@ -22,10 +22,10 @@
 // green run would hide a P1 left open (conformanceExitCode).
 //
 // ── Why this job does NOT say `environment: production` ─────────────────────
-// ADR-19 put Required reviewers on the `production` GitHub environment. A
-// `schedule:` job that names it suspends on that gate and expires without
-// probing (#1435). Infisical `env-slug: "prod"` is the folder name, not that
-// GitHub environment.
+// A scheduled job must never wait for a person. While `production` had required
+// reviewers, a scheduled job that named it waited on them and expired without
+// probing (#1435). It has none since #7341, but this job must not depend on that.
+// Infisical `env-slug: "prod"` is the folder name, not that GitHub environment.
 //
 // ── Why the project ref is NOT `SUPABASE_PROJECT_REF` ───────────────────────
 // Infisical injects that name from whichever folder the workflow asked for.

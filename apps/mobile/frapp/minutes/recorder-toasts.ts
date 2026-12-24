@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
-import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+import { useMeetingRecorder } from "@repo/hooks/recorder-session";
 import { toast } from "../ui/toast";
 
 /**

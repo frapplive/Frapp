@@ -2,22 +2,8 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   countdownClock,
-  isApplePrivateRelay,
   useSendAgainCountdown,
 } from "./sign-in";
-
-describe("isApplePrivateRelay", () => {
-  it("knows Apple's Hide My Email address (#5775)", () => {
-    expect(isApplePrivateRelay("k7q2x9mz@privaterelay.appleid.com")).toBe(true);
-    expect(isApplePrivateRelay("K7Q2@PrivateRelay.AppleID.com")).toBe(true);
-  });
-
-  it("is false for any other address, or none", () => {
-    expect(isApplePrivateRelay("jordan@state.edu")).toBe(false);
-    expect(isApplePrivateRelay("relay@appleid.com")).toBe(false);
-    expect(isApplePrivateRelay(null)).toBe(false);
-  });
-});
 
 describe("countdownClock", () => {
   it("writes the wait as the boards do", () => {

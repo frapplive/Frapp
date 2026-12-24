@@ -1030,14 +1030,23 @@ test("an unreadable release baseline leaves the target unverified, never judged 
   assert.equal(calls.filter((c) => c.url.includes("supabase")).length, 0, "the database is not read");
 });
 
-test("the workflow judges production against its release, and a failed tag fetch cannot stop staging's check", () => {
+test("the daily check reads production alone (#7643)", () => {
+  // Staging's database is being deleted: a read of it here would turn every run red.
+  const workflow = readFileSync(".github/workflows/check-migration-drift.yml", "utf8");
+  assert.deepEqual([...workflow.matchAll(/^\s+(DRIFT_\w+): (.*)$/gm)].map((m) => [m[1], m[2]]), [
+    ["DRIFT_TARGETS", '"production=${{ env.PRODUCTION_PROJECT_REF }}"'],
+    ["DRIFT_RELEASED_TARGETS", '"production"'],
+  ]);
+});
+
+test("the workflow judges production against its release, and a failed tag fetch reads as unknown", () => {
   const workflow = readFileSync(".github/workflows/check-migration-drift.yml", "utf8");
   assert.match(workflow, /DRIFT_RELEASED_TARGETS: "production"\n/);
   const fetchTags = workflow.indexOf("git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'");
   const check = workflow.indexOf("run: node scripts/ci/check-migration-drift.mjs");
   assert.ok(fetchTags !== -1 && fetchTags < check, "the v* tags are fetched before the check runs");
-  // A failed fetch leaves production to read as unknown in the script; it
-  // must not kill the job before staging is checked.
+  // A failed fetch leaves production to read as unknown in the script, which
+  // says so in the summary; it must not kill the job first.
   const fetchLine = workflow.slice(fetchTags, workflow.indexOf("\n", fetchTags));
   assert.match(fetchLine, /\|\| echo "::warning::/);
 });

@@ -950,7 +950,7 @@ describe("realtime attach", () => {
     // synchronous `subscribe()` runs one microtask *earlier*, so `installChannel`
     // captures `viewerId: null` and the channel never calls `channel.track`.
     // The viewer then has no presence entry — and the push worker reads presence
-    // on `chat:channel:<id>` to skip members currently in the channel (ADR-10),
+    // on `chat:channel:<id>` to skip members currently in the channel,
     // so they get pushed notifications for the thread they are actively reading.
     // Because the chat screen is a `Tabs.Screen` it stays mounted and the effect
     // never re-runs, so it persists for the channel's lifetime.

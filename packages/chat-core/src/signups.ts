@@ -21,7 +21,7 @@ import type { MemberLabel } from "./form-responses";
  * A card lists slots, each with a name and a limit (or none). A member's
  * claim is their one `chat_message_actions` row with `action_type: "signup"`
  * and `payload.slot_ids`, every slot they hold, changed in place as a poll
- * vote is (ADR-07). The API checks each slot's limit against everyone else's
+ * vote is. The API checks each slot's limit against everyone else's
  * claims under a lock on the card (`claim_signup_slots`), so a slot can't be
  * over-filled by two taps at once; this module only draws the result.
  *

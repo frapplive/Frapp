@@ -9,7 +9,7 @@ description: >
 
 # Multi-agent work: cost, effort, mechanics
 
-Since 2026-11-27 (Paul; [ADR-23](../../../spec/architecture/adr/adr-23.md) amendment 3) a session
+Since 2026-11-27 (Paul) a session
 sizes its own fan-outs and sets its own subagent effort. There is no agent cap, and the repo sets no
 `workflowSizeGuideline`. This skill keeps what's worth knowing when you choose: what things cost,
 what effort an agent really runs at, and the mechanics that bite.

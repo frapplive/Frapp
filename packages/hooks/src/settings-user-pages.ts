@@ -99,6 +99,34 @@ export const ACCOUNT_PAGE_WORDS = {
   /** Today's words for it, which are Paul's to change (`legal.ts`). */
   deleteAccount: DELETE_ACCOUNT_WORDS.action,
   signInLoadFailed: "Couldn't load how you sign in",
+  /** The second address, for once school email stops working (#8922). */
+  alumniEmail: "Email after graduation",
+  alumniEmailNone: "None yet",
+  alumniEmailAdd: "Add",
+  alumniEmailChange: "Change",
+  alumniEmailRemove: "Remove",
+  alumniEmailConfirmed: "Confirmed",
+  alumniEmailField: "Email",
+  alumniEmailPlaceholder: "you@example.com",
+  alumniEmailNeeded: "Email needed",
+  alumniEmailSendCode: "Send code",
+  alumniEmailCode: "6-digit code",
+  alumniEmailCodeNeeded: "Code needed",
+  alumniEmailConfirm: "Confirm",
+  alumniEmailResend: "Send a new code",
+  alumniEmailAnother: "Use another email",
+  alumniEmailSaved: "Email after graduation confirmed",
+  /** Remove asks first, since adding it back takes a new code. */
+  alumniEmailRemoveTitle: "Remove your email after graduation?",
+  alumniEmailRemoveBody: (email: string) =>
+    `Adding ${email} back takes a new code.`,
+  /** Send code's hover word while the last code is too recent. */
+  alumniEmailWait: "Wait to resend",
+  alumniEmailRemoved: "Email after graduation removed",
+  alumniEmailSendFailed: "Couldn't send the code",
+  alumniEmailConfirmFailed: "Couldn't check the code",
+  alumniEmailRemoveFailed: "Couldn't remove the email",
+  alumniEmailLoadFailed: "Couldn't load your email after graduation",
   /** The ⋯ beside a sign-in method. */
   more: (label: string) => `More for ${label}`,
 } as const;

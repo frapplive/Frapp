@@ -2,10 +2,9 @@
  * The contract between the web app and the shell: `window.frappDesktop`.
  *
  * The preload exposes exactly this, and nothing reaches Node or Electron any
- * other way (ADR-29 decision 4). The web app treats the object's presence as
- * "I am running inside the desktop app". Every argument crossing into the main
- * process is checked here, because the main process must assume the page
- * could be compromised.
+ * other way. The web app treats the object's presence as "I am running inside
+ * the desktop app". Every argument crossing into the main process is checked
+ * here, because the main process must assume the page could be compromised.
  */
 
 import type { UpdateStatus } from "./update-policy";

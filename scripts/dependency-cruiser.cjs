@@ -300,7 +300,7 @@ module.exports = {
       severity: "error",
       comment:
         "A model provider's SDK is imported only by its adapter under " +
-        "apps/api/src/infrastructure/ai/ (ADR-28 decision 1). Everything else goes through " +
+        "apps/api/src/infrastructure/ai/. Everything else goes through " +
         "the AI gateway, which is where consent, the spend caps, the citation check and the " +
         "usage record happen; a feature that calls a provider directly skips all four, and " +
         "ties itself to that provider's shapes. The rule is in every workspace's cruise, not " +

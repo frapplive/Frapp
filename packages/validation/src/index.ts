@@ -7,6 +7,7 @@ export * from "./ai-copy";
 export * from "./ai-report";
 // Suggested tasks (#4313): the words web and mobile share.
 export * from "./ai-suggestion-copy";
+export * from "./alumni-email";
 export * from "./alumni-permission";
 // ── Analytics payload hygiene (issue #464) ───────────────────────────────────
 export {
@@ -117,6 +118,7 @@ export * from "./drive-file-link";
 export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
 export * from "./email-look";
+export * from "./email-reach";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
@@ -423,7 +425,7 @@ export * from "./task-nudge";
 export * from "./task-proof";
 // Who a suggested task names, guessed from its own words (Paul, 2026-11-18).
 export * from "./task-suggestion-guess";
-// Tenant kinds and URL slugs (ADR-27 decision 5, #5918).
+// Tenant kinds and URL slugs (#5918).
 export * from "./tenant-slug";
 export * from "./thumbhash";
 // ── Time zones (issue #687) ──────────────────────────────────────────────────

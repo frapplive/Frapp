@@ -70,7 +70,7 @@ export function useChatRealtimeBinding(): void {
     polling behind it. `configure` follows the viewer itself: it tracks a
     viewer who resolves after the join on the channel already joined, and
     rejoins every channel and the inbox for a different one, so presence names
-    the right member (ADR-10). `supabase` is fixed for the mount and
+    the right member. `supabase` is fixed for the mount and
     `queryClient` is the app's one client, so a rebind never has to move a
     channel to another client.
 

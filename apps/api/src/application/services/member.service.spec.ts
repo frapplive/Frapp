@@ -3568,6 +3568,31 @@ describe('MemberService', () => {
       expect(mockRbacService.getAlumniRoleId).toHaveBeenCalledWith('chapter-1');
     });
 
+    it('shows an alumnus, and nobody else, at their email for after graduation (#8922)', async () => {
+      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(alumniRole);
+      mockUserRepo.findByIds.mockResolvedValue([
+        { ...users[0], alumni_email: 'active@home.example' },
+        { ...users[1], alumni_email: 'alumnus@home.example' },
+        users[2],
+      ]);
+
+      const listed = await service.findByChapter('chapter-1');
+      const found = await service.searchByChapterAndName(
+        'chapter-1',
+        'home.example',
+        'viewer-user-1',
+      );
+
+      expect(Object.fromEntries(listed.map((m) => [m.id, m.email]))).toEqual({
+        active: 'active@example.com',
+        alumnus: 'alumnus@home.example',
+        both: 'both@example.com',
+      });
+      // An active member's address isn't shown yet, so a search can't tell it.
+      expect(found.map((m) => m.id)).toEqual(['alumnus']);
+      expect(JSON.stringify(listed)).not.toContain('active@home.example');
+    });
+
     it('is false for everyone when the chapter has no keyed Alumni role', async () => {
       mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
 

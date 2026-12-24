@@ -37,7 +37,7 @@ export interface SchoolEmailDomain {
   created_at: string;
 }
 
-/** A row of `school_slugs` (ADR-27 decision 5). Staff rename only. */
+/** A row of `school_slugs`. Staff rename only. */
 export interface SchoolSlug {
   slug: string;
   /** Null once the school is deleted: the slug stays taken. */

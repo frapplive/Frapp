@@ -2,9 +2,10 @@
 
 // PGlite migration validator — applies every `supabase/migrations/*.sql` to a
 // fresh in-process Postgres-in-WASM instance and asserts the schema landmarks
-// reviewers care about. Always-on supplemental verification per ADR-11/ADR-12;
-// runs in CI as the `pglite-migrations` job and from any cloud-agent sandbox
-// without Docker or a hosted Supabase project.
+// reviewers care about. It checks the database itself, beside the API's own
+// Jest tests, and never needs turning on: it runs in CI as the
+// `pglite-migrations` job and from any cloud-agent sandbox without Docker or a
+// hosted Supabase project.
 //
 // Coverage: migration syntax, ordering, presence of structural landmarks
 // (unique indexes, generated columns), and a two-part RLS tier:

@@ -36,7 +36,7 @@ export type ChatBlockReader = Pick<
 >;
 
 /**
- * Messages in chapter channels as a corpus source (#4314, ADR-28 decision 5,
+ * Messages in chapter channels as a corpus source (#4314,
  * `spec/behavior/ai.md` § Chat as a source, threat model C8).
  *
  * A source is a conversation window: one channel's messages on one day, each

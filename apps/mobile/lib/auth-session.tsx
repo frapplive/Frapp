@@ -488,14 +488,13 @@ export function AuthSessionProvider({
 
   // Chapter context comes from the token claim, never from a local pick
   // (`chapterId` above). Reading the claim and sending it as `x-chapter-id`
-  // makes the two agree by construction. (Until ADR-27, #5918, the API
-  // rejected a disagreeing header with 403 `chapter.context.mismatch`; it now
-  // serves the header's chapter, and mobile moves to the route's tenant in
-  // step 3.) `null` is
-  // a safe resolution, not a failure: the API resolves a sole membership
-  // server-side when no claim is present (`lib/auth-gate.ts`). Selecting a
-  // chapter goes through `lib/select-chapter.ts`, which activates server-side
-  // and refreshes the session; the new token's claim is the new chapter.
+  // makes the two agree by construction. (Until #5918 the API rejected a
+  // disagreeing header with 403 `chapter.context.mismatch`; it now serves the
+  // header's chapter.) `null` is a safe resolution, not a failure: the API
+  // resolves a sole membership server-side when no claim is present
+  // (`lib/auth-gate.ts`). Selecting a chapter goes through
+  // `lib/select-chapter.ts`, which activates server-side and refreshes the
+  // session; the new token's claim is the new chapter.
 
   // supabase-js refreshes tokens on a timer, and the OS suspends timers in the
   // background. Restart the loop whenever the app is foregrounded, or a session

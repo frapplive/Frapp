@@ -11,7 +11,7 @@ import { reportServerAuthFailure } from "@/lib/sentry/auth-failures";
 
 /**
  * Where Google or Apple returns, in the member's browser, when the sign-in
- * was started in the desktop app (ADR-29 decision 5, #4841).
+ * was started in the desktop app (#4841).
  *
  * This browser must not exchange the code: the session belongs in the app,
  * which holds the PKCE verifier. So this route exchanges nothing and only

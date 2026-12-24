@@ -1,4 +1,4 @@
-// ─── RLS smoke (ADR-12) ─────────────────────────────────────────────────────
+// ─── RLS smoke ──────────────────────────────────────────────────────────────
 //
 // Frapp's data model is default-deny RLS + service-role bypass: the API holds
 // the service-role key and enforces access control in NestJS, while direct

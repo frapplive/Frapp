@@ -24,11 +24,8 @@ concurrency:
   # Keyed on the ref on main too, unlike migration-drift-gate.yml, and on
   # purpose. Main runs here therefore go one at a time, and GitHub drops a
   # waiting run when a newer one queues, so in a burst of merges some commits
-  # get no CI and no staging deploy. Those commits can't be picked by Deploy
-  # production, which ships the newest one that can. Running main CI in
-  # parallel would fix that but let CI finish out of order, and Deploy staging
-  # fires on CI completion: an older commit's run would then apply migrations
-  # from a tree that lacks ones a newer run already applied, and fail.
+  # get no CI. Those commits can't be picked by Deploy production, which ships
+  # the newest one that can, so nothing is lost: the next one carries them.
   # A merge queue run has its own ref per entry
   # (`refs/heads/gh-readonly-queue/main/pr-<n>-<sha>`), so queue runs never
   # share a group with each other, with a PR's runs or with main's.
@@ -43,9 +40,9 @@ concurrency:
 # pglite-migrations, api-tests, api-docker-build and mobile-validate are
 # path-gated on PRs and in the merge queue by it (#5195, #7326), and run
 # in full on a push the queue did not already test (below).
-# They are still required checks, because a job skipped by a job-level `if:` reports
-# Success (ADR-15 amendment 2026-08-19). `clean-checkout-typecheck` and
-# `web-production-build` deliberately prebuild nothing.
+# They are still required checks, because a job skipped by a job-level `if:`
+# reports Success. `clean-checkout-typecheck` and `web-production-build`
+# deliberately prebuild nothing.
 #
 # GitHub runs 20 of our jobs at once, so a job costs a wait for a machine
 # and about 35 seconds of setup before it does anything. A check that takes less
@@ -56,7 +53,7 @@ concurrency:
 # commit the merge queue already passed (#5084): `changes` sets `queue_tested`
 # when a successful `merge_group` run of this workflow exists for the same SHA,
 # which the queue fast-forwarded main to, so the push run would repeat it. The
-# skips report Success, so the run stays green and Deploy staging still fires on
+# skips report Success, so the run stays green and Deploy on merge still fires on
 # it; validate-deploy-sha.mjs judges a production deploy on the queue run's check
 # runs, which sit on the same commit (a gated job the entry's own files didn't
 # reach is `skipped` there too, #5195). `changes` still runs in full, so
@@ -506,11 +503,11 @@ jobs:
       - name: Landing unit tests
         run: npm run test -w apps/landing
 
-      # The desktop shell's navigation allow-list, bridge checks and window state (ADR-29).
+      # The desktop shell's navigation allow-list, bridge checks and window state.
       - name: Desktop shell tests
         run: npm run test -w apps/desktop
 
-      # The shell's real build for both apps (ADR-29): tsc with emit, then the
+      # The shell's real build for both apps: tsc with emit, then the
       # esbuild bundle that bakes in the variant. check-types runs tsc with
       # --noEmit and can't see either; packaging stays in desktop-build.yml.
       - name: Desktop shell builds (Frapp and Frapp Staging)
@@ -763,7 +760,7 @@ jobs:
       - name: Run API E2E tests
         run: npm run test:e2e -w apps/api
 
-      # Spec §13 → Evals. Unconditional costs ~1.5s, less than a path-gated job would (ADR-15).
+      # Spec §13 → Evals. Unconditional costs ~1.5s, less than a path-gated job would.
       # The cases run against the AI gateway with a scripted model (#4306), so
       # a build where no agent is registered fails instead of skipping them.
       - name: Run AI evals
@@ -1023,8 +1020,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/pr-hold-guard.mjs
 
-      # gitleaks over the commit range (ADR-13's push-protection replacement);
-      # the pre-commit hook is the local primary (docs/ci-cd/secret-scanning.md).
+      # gitleaks over the commit range. The pre-commit hook scans first, but
+      # --no-verify skips it, so this is the gate (docs/ci-cd/secret-scanning.md).
       # The pinned binary is kept between runs so a scan needs no
       # download from GitHub releases. Four runs failed on 2026-11-09 when that
       # download returned 504 for half an hour (#3812). Keyed on the
@@ -1102,12 +1099,12 @@ jobs:
       - name: npm audit gate (high/critical block unless allowlisted)
         run: npm run check:npm-audit
 
-  # ── PGlite migration + RLS smoke validator (ADR-11 / ADR-12) ────────────
+  # ── PGlite migration + RLS smoke validator ──────────────────────────────
   # Applies every migration to PGlite and asserts schema landmarks, RLS posture
   # and probe-role enforcement (scripts/pglite/), runs the two-connection lock
   # harness (scripts/db-race/) on a Postgres container (scripts/ci/start-postgres.sh), then checks
   # the change-ping contract. Realtime, Presence and GoTrue with real JWTs are out
-  # of reach (ADR-12); other limits: frapp-internal/security/access-tests.mdx
+  # of reach; other limits: frapp-internal/security/access-tests.mdx
   # § RLS enforcement.
   pglite-migrations:
     needs: changes

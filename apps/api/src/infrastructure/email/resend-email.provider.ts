@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type {
   IEmailProvider,
+  SendAlumniEmailCodeParams,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
   SendInterestFormReceiptEmailParams,
@@ -16,6 +17,7 @@ import type {
 import { FRAPP_TEAM_EMAIL } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
 import { renderEmail, type EmailContent } from './layout/email-layout';
+import { alumniEmailCodeEmail } from './templates/alumni-email-code.email';
 import { councilFormReceiptEmail } from './templates/council-form-receipt.email';
 import {
   councilDecisionEmail,
@@ -104,6 +106,12 @@ export class ResendEmailProvider implements IEmailProvider {
   sendSchoolCodeEmail(params: SendSchoolCodeEmailParams): Promise<boolean> {
     return this.send('school code', () =>
       message(params.to, schoolCodeEmail(params)),
+    );
+  }
+
+  sendAlumniEmailCode(params: SendAlumniEmailCodeParams): Promise<boolean> {
+    return this.send('alumni email code', () =>
+      message(params.to, alumniEmailCodeEmail(params)),
     );
   }
 

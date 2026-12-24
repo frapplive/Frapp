@@ -6,6 +6,7 @@ const live = vi.hoisted(() => ({
   chat: vi.fn(),
   table: vi.fn(),
   bidVote: vi.fn(),
+  recorder: vi.fn(() => null),
   access: { kind: "chapter", enabledModules: { rush: true } } as {
     kind?: string;
     enabledModules?: Record<string, boolean>;
@@ -44,6 +45,7 @@ vi.mock("@/lib/realtime/use-realtime-table", () => ({
   useRealtimeTable: live.table,
 }));
 vi.mock("../root/toast-bridge", () => ({ ToastBridge: () => null }));
+vi.mock("./recorder-host", () => ({ RecorderHost: live.recorder }));
 
 import { GateOpenProvider } from "@repo/hooks/kept-gate";
 import { ShellLive } from "./shell-live";
@@ -62,10 +64,13 @@ describe("the shell's live bindings", () => {
     const app = screen.getByText("the app");
     expect(live.chat).not.toHaveBeenCalled();
     expect(live.table).not.toHaveBeenCalled();
+    expect(live.recorder).not.toHaveBeenCalled();
 
     view.rerender(at(true));
     expect(live.chat).toHaveBeenCalled();
     expect(live.table).toHaveBeenCalled();
+    // The meeting recorder runs above every page (#8011).
+    expect(live.recorder).toHaveBeenCalled();
     expect(screen.getByText("the app")).toBe(app);
   });
 

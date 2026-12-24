@@ -10,7 +10,7 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import { AuthModule } from '../auth/auth.module';
 
-/** `GET /v1/tenants/resolve` (ADR-27 rollout step 1, #5918). */
+/** `GET /v1/tenants/resolve` (#5918). */
 @Module({
   imports: [AuthModule],
   controllers: [TenantController],

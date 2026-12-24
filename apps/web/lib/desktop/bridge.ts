@@ -1,5 +1,5 @@
 /**
- * The web app's side of the desktop shell (ADR-29, `apps/desktop`).
+ * The web app's side of the desktop shell (`apps/desktop`).
  *
  * Inside the desktop app the shell's preload sets `window.frappDesktop`; in a
  * browser it is absent, and that is how this app tells the two apart. The

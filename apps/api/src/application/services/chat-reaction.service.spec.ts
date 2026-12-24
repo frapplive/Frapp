@@ -974,7 +974,7 @@ describe('ChatReactionService', () => {
       expect(mockActionRepo.updateForVote).not.toHaveBeenCalled();
     });
 
-    it('on a unique-violation for action_type="vote", UPSERTS the payload and returns updated:true (ADR-07)', async () => {
+    it('on a unique-violation for action_type="vote", UPSERTS the payload and returns updated:true', async () => {
       const updatedAction = {
         ...baseAction,
         action_type: 'vote',

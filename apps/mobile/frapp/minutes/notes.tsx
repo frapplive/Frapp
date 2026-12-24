@@ -1,13 +1,17 @@
-import { useEffect, useRef } from "react";
 import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import {
   RECORDING_SCREEN_WORDS,
-  type useRecordingScreen,
+  noteListRows,
+  useNotesNotSaved,
+  type RecordingScreen,
 } from "@repo/hooks/meeting-capture";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { Sortable } from "../ui/sortable";
+
+const announce = (line: string) =>
+  AccessibilityInfo.announceForAccessibility(line);
 
 /**
  * The notes taken with a recording, and the box that adds one (#8045;
@@ -33,23 +37,11 @@ export function RecordingNotes({
   screen,
   onAdd,
 }: {
-  screen: ReturnType<typeof useRecordingScreen>;
+  screen: RecordingScreen;
   /** Opens the note box. */
   onAdd?: () => void;
 }) {
-  const unsaved = screen.notes.filter(
-    (note) => note.state === "failed" || note.state === "refused",
-  );
-  const said = useRef(new Set<number>());
-  useEffect(() => {
-    for (const note of unsaved) {
-      if (note.key === null || said.current.has(note.key)) continue;
-      said.current.add(note.key);
-      AccessibilityInfo.announceForAccessibility(
-        RECORDING_SCREEN_WORDS.noteNotSavedSaid(note.text),
-      );
-    }
-  }, [unsaved]);
+  useNotesNotSaved(screen.notes, announce);
 
   return (
     <View style={styles.notes}>
@@ -58,61 +50,25 @@ export function RecordingNotes({
           label={RECORDING_SCREEN_WORDS.notes}
           movable={false}
           onMove={() => {}}
-          rows={screen.notes.map((note, index) => {
-            const key = note.key;
-            return {
-              key: key === null ? `saved-${index}` : `mine-${key}`,
-              label: note.time ? `${note.time} ${note.text}` : note.text,
-              title: note.text,
-              lead: note.time ? (
-                <Text
-                  style={[styles.time, note.state !== "saved" && styles.pending]}
-                >
-                  {note.time}
+          rows={noteListRows(screen, copyText).map(
+            ({ time, retry, ...row }) => ({
+              ...row,
+              lead: time ? (
+                <Text style={[styles.time, row.quiet && styles.pending]}>
+                  {time}
                 </Text>
               ) : undefined,
-              quiet: note.state !== "saved",
-              meta:
-                note.state === "refused"
-                  ? (note.why ?? RECORDING_SCREEN_WORDS.noteNotSaved)
-                  : note.state === "failed"
-                    ? RECORDING_SCREEN_WORDS.noteNotSaved
-                    : undefined,
-              trailing:
-                note.state === "failed" ? (
-                  <IconButton
-                    symbol="retry"
-                    size="small"
-                    label={RECORDING_SCREEN_WORDS.retryNote}
-                    hint={note.text}
-                    onPress={screen.retry}
-                  />
-                ) : undefined,
-              // Trying a refused note again would only be refused again:
-              // its words can be taken elsewhere, and the row cleared.
-              menu:
-                note.state === "refused" && key !== null
-                  ? [
-                      {
-                        label: RECORDING_SCREEN_WORDS.copyNote,
-                        icon: "copy" as const,
-                        onSelect: () =>
-                          copyText(
-                            note.text,
-                            RECORDING_SCREEN_WORDS.noteCopied,
-                            "Copy note",
-                          ),
-                      },
-                      {
-                        label: RECORDING_SCREEN_WORDS.removeNote,
-                        icon: "delete" as const,
-                        danger: true,
-                        onSelect: () => screen.remove(key),
-                      },
-                    ]
-                  : undefined,
-            };
-          })}
+              trailing: retry ? (
+                <IconButton
+                  symbol="retry"
+                  size="small"
+                  label={RECORDING_SCREEN_WORDS.retryNote}
+                  hint={row.title}
+                  onPress={retry}
+                />
+              ) : undefined,
+            }),
+          )}
         />
       ) : null}
       {screen.canNote && onAdd ? (

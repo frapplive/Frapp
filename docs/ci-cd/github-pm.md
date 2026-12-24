@@ -4,7 +4,7 @@ The rules for the tracker: what an issue's state, labels and text mean, how to f
 
 ## The model
 
-- GitHub Issues on `frapplive/Frapp` is the only tracker ([ADR-16](../../spec/architecture/adr/adr-16.md)). If no GitHub route works, `/next` and the routines stop and report. There is no fallback. Before anyone cleans up the old Linear workspace, disconnect its GitHub integration, because closing an issue there can close the real one here.
+- GitHub Issues on `frapplive/Frapp` is the only tracker. If no GitHub route works, `/next` and the routines stop and report. There is no fallback. Before anyone cleans up the old Linear workspace, disconnect its GitHub integration, because closing an issue there can close the real one here.
 - New work is filed with `triage`, and `/next` won't start it until someone accepts it into the Backlog. Three exceptions:
   - What a person asked for in their own chat goes straight to the Backlog with a priority: Paul's always, anyone else's when it is ready to build and needs no decision only Paul can make (Paul, 2026-11-09).
   - A `/next` run may file and claim a defect it found on its own branch.

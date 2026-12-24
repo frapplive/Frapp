@@ -7,7 +7,7 @@ import {
 } from '#test/helpers/tenant-scope.harness';
 
 /**
- * Tenant scope for the slug registry (ADR-27, #5918).
+ * Tenant scope for the slug registry (#5918).
  *
  * `findCurrentByChapterIds` reads only the tenants it is given. It filters
  * with `.in`, which `expectTenantScoped` doesn't count as a tenant predicate

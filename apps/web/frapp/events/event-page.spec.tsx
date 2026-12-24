@@ -1,4 +1,8 @@
-import { ASK_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
+import {
+  ASK_COPY,
+  MINUTES_DRAFT_COPY,
+  MINUTES_PAGE_COPY,
+} from "@repo/validation";
 import {
   cleanup,
   render,
@@ -10,7 +14,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openedFrom } from "@/tests/opened-from";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
-import type { EventPage as EventPageData } from "@repo/hooks/event-page";
+import {
+  EVENT_PAGE_WORDS,
+  type EventPage as EventPageData,
+} from "@repo/hooks/event-page";
 import { EventPage } from "./event-page";
 
 /**
@@ -44,7 +51,27 @@ const state = vi.hoisted(() => ({
   headProblem: null as null | { field: string; text: string },
   headFailure: null as string | null,
   headReady: true,
-  minutesStart: { shown: false, reading: false, node: null },
+  minutesStart: {
+    shown: false,
+    reading: false,
+    draftId: null,
+    node: null,
+  } as {
+    shown: boolean;
+    reading: boolean;
+    draftId: string | null;
+    node: unknown;
+  },
+  /** What Start minutes was handed (`minutes-start.tsx`, its own spec). */
+  minutesStartOptions: {} as { onRecord?: unknown },
+  /** What the page handed the minutes' slot (`event-minutes.tsx`). */
+  minutesSlot: {} as { recordingComing?: boolean },
+  /** What the recorder hands the page (`event-recorder.tsx`, its own spec). */
+  recorder: {} as object,
+  recorderAsked: null as null | {
+    notesShown: () => boolean;
+    onViewNotes: () => void;
+  },
   toast: vi.fn(),
   headDraft: null as unknown,
   /** The chapter's paid-write hold, or `null`. */
@@ -63,8 +90,17 @@ vi.mock("../ask/ask-from", () => ({
       : null,
 }));
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
+vi.mock("./event-recorder", () => ({
+  useEventRecorder: (asked: NonNullable<typeof state.recorderAsked>) => {
+    state.recorderAsked = asked;
+    return state.recorder;
+  },
+}));
 vi.mock("./minutes-start", () => ({
-  useMinutesStartButton: () => state.minutesStart,
+  useMinutesStartButton: (_page: unknown, options: { onRecord?: unknown }) => {
+    state.minutesStartOptions = options;
+    return state.minutesStart;
+  },
 }));
 // Attachments are `event-attachments.spec.tsx`'s.
 vi.mock("./event-attachments", () => ({ EventAttachments: () => null }));
@@ -94,7 +130,12 @@ vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   useEventMinutes: () => state.minutes,
   useMinutesPeople: () => null,
 }));
-vi.mock("./event-minutes", () => ({ EventMinutes: () => null }));
+vi.mock("./event-minutes", () => ({
+  EventMinutes: (props: object) => {
+    state.minutesSlot = props;
+    return null;
+  },
+}));
 vi.mock("./take-attendance", () => ({
   AttendanceMarking: () => <p>Marking attendance</p>,
 }));
@@ -108,7 +149,6 @@ vi.mock("../minutes/minutes-readers", () => ({
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
   useMinutesFailureToast: () => undefined,
-  useMinutesLeaveWarning: () => undefined,
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),
@@ -258,7 +298,22 @@ function ready(overrides: Partial<Ready> = {}): Ready {
   };
 }
 
+/** The recorder as it hands the page nothing: this window records no meeting. */
+const noRecorder = {
+  capsule: null,
+  holding: false,
+  underWay: false,
+  coming: false,
+  here: false,
+  recording: false,
+  notes: undefined,
+  status: undefined,
+  dialogs: null,
+  record: undefined,
+};
+
 beforeEach(() => {
+  state.recorder = noRecorder;
   state.hold = null;
   state.params = new URLSearchParams();
   state.liveRecordings = [];
@@ -268,7 +323,12 @@ beforeEach(() => {
   state.headProblem = null;
   state.headFailure = null;
   state.headReady = true;
-  state.minutesStart = { shown: false, reading: false, node: null };
+  state.minutesStart = {
+    shown: false,
+    reading: false,
+    draftId: null,
+    node: null,
+  };
   state.toast.mockReset();
   state.headDraft = null;
   state.headSave.mockReset();
@@ -334,10 +394,20 @@ describe("the event page", () => {
       ...live,
       live: { title: "2 of 4 here", detail: "Until 7:48 PM" },
     });
-    state.minutesStart = { shown: true, reading: true, node: null };
+    state.minutesStart = {
+      shown: true,
+      reading: true,
+      draftId: null,
+      node: null,
+    };
     rerender(<EventPage eventId="e1" />);
     expect(waits()).not.toBeNull();
-    state.minutesStart = { shown: true, reading: false, node: null };
+    state.minutesStart = {
+      shown: true,
+      reading: false,
+      draftId: null,
+      node: null,
+    };
     rerender(<EventPage eventId="e1" />);
     expect(waits()).toBeNull();
     expect(
@@ -1252,6 +1322,22 @@ describe("changing the head in place (Paul, 2026-12-16)", () => {
   });
 });
 
+/** A meeting's agenda with nothing on it yet. */
+const emptyAgenda = () => ({
+  visible: true,
+  count: 0,
+  own: [],
+  newBusiness: [],
+  reshape: false,
+  adds: false,
+  full: false,
+  waiting: false,
+  canEdit: true,
+  progress: null,
+  suggestions: null,
+  add: vi.fn(),
+});
+
 describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
   afterEach(() => {
     state.agenda = { visible: false };
@@ -1259,20 +1345,7 @@ describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
 
   it("opens a meeting with no minutes on Agenda, New business inside it, People beside it", () => {
     state.page = ready({ phase: "live" });
-    state.agenda = {
-      visible: true,
-      count: 0,
-      own: [],
-      newBusiness: [],
-      reshape: false,
-      adds: false,
-      full: false,
-      waiting: false,
-      canEdit: true,
-      progress: null,
-      suggestions: null,
-      add: vi.fn(),
-    };
+    state.agenda = emptyAgenda();
     render(<EventPage eventId="e1" />);
     const tabs = within(screen.getByRole("tablist", { name: "Chapter" }))
       .getAllByRole("tab")
@@ -1342,5 +1415,217 @@ describe("beside Calendar's list (#8138)", () => {
     cleanup();
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("9 of 11 came")).toHaveClass("fr:text-body");
+  });
+});
+
+// Paul, 2026-12-15: "the recorder sits in the top bar; everything else stays
+// where it was" (#8011). What the recorder does is `event-recorder.spec.tsx`'s.
+describe("recording the meeting in this window (#8011)", () => {
+  const live = {
+    phase: "live",
+    live: { title: "12 of 18 here", detail: "Until 7:48 PM" },
+    canTakeAttendance: true,
+    attendanceAction: "Take attendance",
+  } as const;
+  const record = vi.fn();
+  const recording = {
+    ...noRecorder,
+    capsule: (row: boolean) => <p>{row ? "Recorder row" : "Recorder"}</p>,
+    holding: true,
+    underWay: true,
+    coming: true,
+    here: true,
+    recording: true,
+    notes: <p>The notes taken</p>,
+    dialogs: <p>The recorder’s questions</p>,
+    record,
+  };
+  const ownDraft = () => ({
+    status: "draft",
+    meeting: { id: "meeting-1", event_name: "Chapter" },
+    tabs: [],
+    savedLine: null,
+    editor: {
+      failure: null,
+      dirty: false,
+      posting: false,
+      save: vi.fn(),
+      post: vi.fn(),
+    },
+  });
+  const headerButtons = () => ({
+    post: screen.queryByRole("button", { name: MINUTES_DRAFT_COPY.post }),
+    edit: screen.queryByRole("button", { name: MINUTES_DRAFT_COPY.edit }),
+  });
+  const startMinutes = () => {
+    state.minutesStart = {
+      shown: true,
+      reading: false,
+      draftId: null,
+      node: <button type="button">Start minutes</button>,
+    };
+  };
+  const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
+  afterEach(() => {
+    state.agenda = { visible: false };
+  });
+
+  it("puts the recorder beside the page's own buttons, Start minutes aside, Take attendance where it was", () => {
+    startMinutes();
+    state.page = ready(live);
+    state.recorder = recording;
+    state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
+    render(<EventPage eventId="e1" />);
+    const capsule = screen.getByText("Recorder");
+    expect(
+      capsule.compareDocumentPosition(
+        screen.getByRole("button", { name: /^Close/ }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start minutes" })).toBeNull();
+    screen.getByRole("button", { name: "Take attendance" });
+    // The top bar says it: no second "Recording" beside who is here.
+    expect(screen.queryByText("Recording")).toBeNull();
+    // Its notice and questions are drawn on this page.
+    expect(screen.getByText("The recorder’s questions")).toBeTruthy();
+  });
+
+  it("keeps the recorder in the bar when the minutes gain words meanwhile, Edit and Post aside for it", () => {
+    state.page = ready(live);
+    state.recorder = recording;
+    state.minutes = ownDraft();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Recorder")).toBeTruthy();
+    expect(headerButtons()).toEqual({ post: null, edit: null });
+  });
+
+  // The review of #8011: with the meeting over, a recording being drafted,
+  // or one that never went, took away the only way to post.
+  it("offers Edit and Post on a draft once the meeting is over, whatever its recording is doing", () => {
+    state.recorder = {
+      ...noRecorder,
+      underWay: true,
+      coming: true,
+      status: <p>Drafting minutes</p>,
+    };
+    state.minutes = ownDraft();
+    state.page = ready({ phase: "past" });
+    const { unmount } = render(<EventPage eventId="e1" />);
+    expect(headerButtons().post).toBeTruthy();
+    expect(headerButtons().edit).toBeTruthy();
+    unmount();
+    // While it is on they wait, as the phone's bar does.
+    state.page = ready(live);
+    render(<EventPage eventId="e1" />);
+    expect(headerButtons()).toEqual({ post: null, edit: null });
+  });
+
+  it("has no held Edit take Pause's place while it records", () => {
+    state.page = ready({ ...live, canEdit: true });
+    state.hold = "Billing needs attention";
+    state.recorder = recording;
+    const { unmount } = render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Recorder")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: EVENT_PAGE_WORDS.edit }),
+    ).toBeNull();
+    unmount();
+    state.recorder = noRecorder;
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByRole("button", { name: EVENT_PAGE_WORDS.edit }),
+    ).toBeTruthy();
+  });
+
+  it("stops saying Recording once it is ended here, whatever the server has heard", () => {
+    state.page = ready(live);
+    state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
+    // Ended with no connection: kept here, and the server still counts it.
+    state.recorder = {
+      ...noRecorder,
+      underWay: true,
+      here: true,
+      status: <p>Waiting for a connection</p>,
+    };
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByText("Recording")).toBeNull();
+  });
+
+  it("tells the minutes' slot a recording is on its way", () => {
+    state.page = ready(live);
+    state.recorder = recording;
+    const { rerender } = render(<EventPage eventId="e1" />);
+    expect(state.minutesSlot.recordingComing).toBe(true);
+    state.recorder = { ...noRecorder };
+    rerender(<EventPage eventId="e1" />);
+    expect(state.minutesSlot.recordingComing).toBe(false);
+  });
+
+  it("draws it as a row under the bar beside Calendar, where the bar has no room", () => {
+    state.page = ready(live);
+    state.recorder = recording;
+    render(<EventPage eventId="e1" side />);
+    expect(screen.getByText("Recorder row")).toBeTruthy();
+    expect(screen.queryByText("Recorder")).toBeNull();
+  });
+
+  it("adds Notes to the tabs while it records, and tells the recorder which tab is open", async () => {
+    state.agenda = emptyAgenda();
+    state.page = ready(live);
+    state.recorder = recording;
+    const { rerender } = render(<EventPage eventId="e1" />);
+    expect(tabs()).toEqual(["Agenda", "Notes", "People"]);
+    expect(state.recorderAsked?.notesShown()).toBe(false);
+    state.params = new URLSearchParams("event=e1&tab=notes");
+    rerender(<EventPage eventId="e1" />);
+    expect(screen.getByText("The notes taken")).toBeTruthy();
+    expect(state.recorderAsked?.notesShown()).toBe(true);
+    // A note saved from another tab leads here.
+    state.replace.mockClear();
+    state.recorderAsked?.onViewNotes();
+    expect(state.replace).toHaveBeenCalledWith({ tab: "notes" });
+  });
+
+  it("offers Record from Start minutes, except while another device records it", () => {
+    startMinutes();
+    state.page = ready(live);
+    state.recorder = { ...noRecorder, record };
+    const { unmount } = render(<EventPage eventId="e1" />);
+    screen.getByRole("button", { name: "Start minutes" });
+    expect(state.minutesStartOptions.onRecord).toBe(record);
+    unmount();
+    state.liveRecordings = [{ event_id: "e1", user_id: "u9" }];
+    render(<EventPage eventId="e1" />);
+    expect(state.minutesStartOptions.onRecord).toBeUndefined();
+    screen.getByRole("button", { name: "Start minutes" });
+    expect(screen.getByText("Recording")).toBeTruthy();
+  });
+
+  // Paul, 2026-12-16 (#7990): nothing to start once the minutes are coming.
+  it("says where the recording stands above the tabs once it has stopped, with nothing left to start", () => {
+    startMinutes();
+    state.page = ready(live);
+    state.recorder = {
+      ...noRecorder,
+      underWay: true,
+      status: <p>Sending recording 52%</p>,
+    };
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Sending recording 52%")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Start minutes" })).toBeNull();
+  });
+
+  it("keeps a recording's way on when the event itself can't be read", () => {
+    state.recorder = { ...noRecorder, status: <p>Not sent yet</p> };
+    for (const page of [
+      { status: "loading" },
+      { status: "gone" },
+      { status: "error", error: null, retrying: false, retry: vi.fn() },
+    ]) {
+      state.page = page;
+      const { unmount } = render(<EventPage eventId="e1" />);
+      expect(screen.getByText("Not sent yet")).toBeTruthy();
+      unmount();
+    }
   });
 });

@@ -30,6 +30,7 @@ import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
 import { OnDot } from "./home-sections";
+import { RecordingRow } from "./recording-row";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellPanelView } from "./shell-panel";
 import { useShellAccess } from "./use-shell-access";
@@ -353,6 +354,7 @@ export const Sidebar = memo(function Sidebar({
         </div>
       )}
 
+      <RecordingRow form={form} onOpen={onNavigate} />
       <RestartToUpdate form={form} />
       <div className={rail ? "fr:pb-0.5" : "fr:shrink-0 fr:pt-1"}>
         <AccountMenu form={form} onOpen={onNavigate} />

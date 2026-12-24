@@ -1567,7 +1567,7 @@ test("a red auto-merge PR is not queued: it is updated as before, and the slot g
 });
 
 test("a skipped or neutral required check counts as a pass", async () => {
-  // Path-gated required jobs conclude `skipped` on most PRs (ADR-15).
+  // Path-gated required jobs conclude `skipped` on most PRs.
   const runs = checkRuns({
     "web-tests": { conclusion: "skipped" },
     "web-app-walk": { conclusion: "neutral" },

@@ -30,6 +30,10 @@ import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repositor
 import type { IAttendanceRepository } from '#domain/repositories/attendance.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import {
+  USER_SETTINGS_REPOSITORY,
+  type IUserSettingsRepository,
+} from '#domain/repositories/notification.repository.interface';
 import type { Meeting, MeetingDraft } from '#domain/entities/meeting.entity';
 import type {
   AiRunFailureReason,
@@ -53,6 +57,7 @@ import {
   buildMinutesNotesPrompt,
   notesOutline,
 } from '#domain/utils/minutes-notes';
+import { draftUnder } from '#domain/utils/minutes-draft-merge';
 import {
   ReviewedMinutesSchema,
   applyReview,
@@ -77,11 +82,13 @@ import { AiConsentService } from './ai/ai-consent.service';
 import { aiConsentRefusal } from './ai/ai-consent-refusal';
 import {
   NotificationService,
+  recipientTimeZone,
   type NotifyPayload,
 } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   ConflictError,
+  DomainError,
   InvalidInputError,
   NotAllowedError,
   NotFoundError,
@@ -111,8 +118,8 @@ export interface MeetingDraftState {
   /** The failure in plain words. */
   failure_message: string | null;
   /**
-   * The drafted sections, only while `ready`: the minutes changed while the
-   * draft was written, so it waits for the officer to use it.
+   * The drafted sections, only while `ready`: a draft from before #8011,
+   * when one waited if the minutes changed while it was written.
    */
   content: Partial<MeetingContent> | null;
   /** What to check the draft against; empty until one is written. */
@@ -138,6 +145,9 @@ export interface RequestMeetingDraftInput {
   /** The meeting's calendar day where the officer is, `YYYY-MM-DD`. */
   meeting_date?: string;
 }
+
+/** Saves a finished draft may lose to before it is given up on. */
+const LANDING_TRIES = 5;
 
 /** How long a request with no run may read as `drafting`. */
 const ORPHANED_REQUEST_MS = 5 * 60 * 1000;
@@ -206,7 +216,7 @@ export function draftFinishedNotification(
 
 /**
  * Minutes drafted from an officer's notes (`spec/behavior/meetings.md`
- * § Drafting from notes, #4312, ADR-28 decision 6).
+ * § Drafting from notes, #4312).
  *
  * The officer pastes notes and asks; the draft is written by an AI run
  * (`minutes_draft`) through the gateway, checked by Frapp
@@ -255,6 +265,8 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
     private readonly consent: AiConsentService,
     private readonly context: MeetingDraftContextService,
     private readonly notifications: NotificationService,
+    @Inject(USER_SETTINGS_REPOSITORY)
+    private readonly settings: IUserSettingsRepository,
   ) {}
 
   onModuleInit(): void {
@@ -315,6 +327,18 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       });
     }
 
+    return this.queue(chapterId, meeting, userId, notes, input.meeting_date);
+  }
+
+  /** Stores what the draft is written from and queues its run. */
+  private async queue(
+    chapterId: string,
+    meeting: Meeting,
+    userId: string,
+    notes: string,
+    meetingDate: string | undefined,
+  ): Promise<MeetingDraftState> {
+    const meetingId = meeting.id;
     // The same check the gateway makes when the run runs, made now so the
     // officer is told at once and no notes are stored for a call that can't
     // be made.
@@ -343,7 +367,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       notes: readableSources(sources),
       sources,
       source_user_ids: sourceUserIds,
-      meeting_date: meetingDateOf(meeting, input.meeting_date),
+      meeting_date: meetingDateOf(meeting, meetingDate),
       base_updated_at: meeting.updated_at,
     });
 
@@ -368,6 +392,55 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         failure_code: 'unavailable',
       });
       throw error;
+    }
+  }
+
+  /**
+   * The draft a recording leads to, asked for the moment its transcript is in
+   * (#8011), as the officer who recorded it: from End meeting on, both apps
+   * say the minutes are being drafted and that they will be told
+   * (`meetings.md` § Recording in the app; Paul, 2026-12-15).
+   *
+   * Whatever the minutes hold by then: the draft goes under what someone has
+   * written there (`run`). One that can't be asked for is told, because they
+   * were promised word of it.
+   *
+   * Never throws: the transcript is stored whatever happens here, and Draft
+   * the minutes is still on the page.
+   */
+  async requestForRecording(
+    chapterId: string,
+    meetingId: string,
+    userId: string,
+  ): Promise<void> {
+    try {
+      const meeting = await this.meetings.editableBy(
+        chapterId,
+        meetingId,
+        userId,
+      );
+      this.assertDraftable(meeting);
+      const zone = recipientTimeZone(await this.settings.findByUser(userId));
+      await this.queue(
+        chapterId,
+        meeting,
+        userId,
+        '',
+        zone ? dayIn(zone, meeting.event_start_time) : undefined,
+      );
+    } catch (error) {
+      // Refused, as a press on Draft would be (a No to Frapp Intelligence
+      // since they recorded), is no fault of ours. `tellOfficer` says nothing
+      // of minutes posted, or taken away from them, meanwhile.
+      if (!(error instanceof DomainError)) {
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'minutes-draft-after-recording',
+          message: `Could not ask for the draft of meeting ${meetingId} after its recording`,
+          error,
+        });
+      }
+      await this.tellOfficer(userId, chapterId, meetingId, 'stopped');
     }
   }
 
@@ -413,7 +486,8 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
   }
 
   /**
-   * Puts a draft that waited (`ready`) into the minutes, at the version the
+   * Puts a draft that waited (`ready`; none has since #8011, which puts each
+   * under what the minutes hold) into the minutes, at the version the
    * officer now has on screen. The same compare-and-set as a save, so it
    * can't overwrite one either: 409 `meeting.stale` when the minutes moved
    * again. 409 `meeting.draft_not_waiting` when there is no such draft.
@@ -757,53 +831,73 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
       left_out_count: verified.review.left_out,
     };
     try {
-      // Only onto the version the officer asked on: a save made since is
-      // never overwritten, and the draft then waits as `ready`.
-      await this.meetings.update(chapterId, meetingId, userId, {
-        expected_updated_at: draft.base_updated_at,
-        content: verified.content,
-      });
+      await this.land(chapterId, meetingId, userId, verified.content);
     } catch (error) {
-      if (error instanceof ConflictError) {
-        // Someone saved since: the draft waits, sections and all, for the
-        // officer to use.
-        const waiting = await this.drafts.finish(
-          chapterId,
-          meetingId,
-          requestId,
-          ['drafting'],
-          {
-            status: 'ready',
-            result: { content: verified.content, review: verified.review },
-          },
-        );
-        if (waiting) {
-          await this.tellOfficer(userId, chapterId, meetingId, 'drafted');
-        }
-        return { meeting_id: meetingId, applied: false, ...counts };
-      }
       if (error instanceof NotFoundError || error instanceof NotAllowedError) {
         return fail('not_permitted', 'not_permitted');
       }
-      // The minutes refused what was drafted (an owner who has since left).
-      if (error instanceof InvalidInputError) {
+      // Posted meanwhile, saved every time this tried, or refused for what
+      // was drafted (an owner who has since left).
+      if (
+        error instanceof InvalidInputError ||
+        error instanceof ConflictError
+      ) {
         return fail('failed', 'handler_failed');
       }
       throw error;
     }
     // In the minutes now, so the drafted sections are not kept a second
-    // time: only what the officer checks them against.
-    const applied = await this.drafts.finish(
-      chapterId,
-      meetingId,
-      requestId,
-      ['drafting'],
-      { status: 'applied', result: { review: verified.review } },
-    );
+    // time: only what the officer checks them against. A row that can't be
+    // written doesn't fail the run, whose next try would put a second draft
+    // under the first: `settled` ends it.
+    const applied = await this.drafts
+      .finish(chapterId, meetingId, requestId, ['drafting'], {
+        status: 'applied',
+        result: { review: verified.review },
+      })
+      .catch((error: unknown) => {
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'minutes-draft-applied',
+          message: `Could not record that the draft of meeting ${meetingId} is in its minutes`,
+          error,
+        });
+        return true;
+      });
     if (applied) {
       await this.tellOfficer(userId, chapterId, meetingId, 'drafted');
     }
     return { meeting_id: meetingId, applied: true, ...counts };
+  }
+
+  /**
+   * Puts the draft into the minutes as they are now, under whatever they
+   * hold (`draftUnder`). A save made between the read and the write is never
+   * overwritten: the minutes are read again and the draft goes under it.
+   */
+  private async land(
+    chapterId: string,
+    meetingId: string,
+    userId: string,
+    drafted: Partial<MeetingContent>,
+  ): Promise<void> {
+    for (let left = LANDING_TRIES - 1; ; left -= 1) {
+      const meeting = await this.meetings.editableBy(
+        chapterId,
+        meetingId,
+        userId,
+      );
+      this.assertDraftable(meeting);
+      try {
+        await this.meetings.update(chapterId, meetingId, userId, {
+          expected_updated_at: meeting.updated_at,
+          content: draftUnder(readMeetingContent(meeting.content), drafted),
+        });
+        return;
+      } catch (error) {
+        if (!(error instanceof ConflictError) || left === 0) throw error;
+      }
+    }
   }
 
   /**
@@ -1098,12 +1192,14 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
 
   /**
    * A request still marked `drafting` whose run has ended without the
-   * handler recording why (it ran out of tries, was cancelled, or its member
-   * left) is recorded as failed here, so the page stops waiting.
+   * handler recording it is ended here, so the page stops waiting: as
+   * applied when the run succeeded, as failed when it didn't (it ran out of
+   * tries, was cancelled, or its member left).
    */
   private async settled(draft: MeetingDraft): Promise<MeetingDraft> {
     if (draft.status !== 'drafting') return draft;
     let failure: MeetingDraftFailure | null = null;
+    let landed = false;
     if (!draft.run_id || !draft.requested_by) {
       // No run was ever queued for it (the server stopped between storing
       // the notes and queueing the work), or its member is gone. Past the
@@ -1117,6 +1213,7 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
           draft.requested_by,
           draft.run_id,
         );
+        landed = run.status === 'succeeded';
         if (run.status === 'failed' || run.status === 'cancelled') {
           failure =
             (run.failure_reason && RUN_FAILURES[run.failure_reason]) ||
@@ -1127,13 +1224,15 @@ export class MeetingDraftService implements AiRunHandler, OnModuleInit {
         // The run is gone, or AI was switched off since.
         failure = 'unavailable';
       }
-    if (!failure) return draft;
+    if (!failure && !landed) return draft;
     const ended = await this.drafts.finish(
       draft.chapter_id,
       draft.meeting_id,
       draft.request_id,
       ['drafting'],
-      { status: 'failed', failure_code: failure },
+      failure
+        ? { status: 'failed', failure_code: failure }
+        : { status: 'applied', result: { review: null } },
     );
     // Lost to the handler finishing at the same moment: read what it wrote.
     return (
@@ -1269,6 +1368,11 @@ function meetingDateOf(meeting: Meeting, fromClient?: string): string {
   }
   const apart = Math.abs(noon.getTime() - Date.parse(meeting.event_start_time));
   return apart <= 36 * 60 * 60 * 1000 ? fromClient : utcDay;
+}
+
+/** The calendar day it is in this zone at this moment, `YYYY-MM-DD`. */
+function dayIn(timeZone: string, iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso));
 }
 
 /** The parts' token counts together, as the one draft they make. */
