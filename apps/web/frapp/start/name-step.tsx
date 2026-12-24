@@ -101,7 +101,10 @@ export function NameStep({
       menu={menu}
       layers={layers}
     >
-      <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
+      <Says
+        title={waiting ? <WaitingOnYou accent={view.accent} /> : title}
+        said={waiting && doing}
+      />
       <StepForm
         onSubmit={() => {
           if (ready && !doing) onAction();
