@@ -378,6 +378,9 @@ export * from "./restart-to-update";
 export * from "./role-assignment";
 export * from "./role-colors";
 export * from "./role-hues";
+// What a role's holders are included in (#8816): the four switches and the one
+// answer every limit reads from them.
+export * from "./role-inclusion";
 // View as a role (#4072): its words on web and the phone.
 export * from "./role-preview-copy";
 export * from "./role-rank";
@@ -393,9 +396,6 @@ export * from "./school-verification";
 // the phone (#5943).
 export * from "./sections";
 // Roles members pick themselves (#4958): the safety rule and its words.
-// What a role's holders are included in (#8816): the four switches and the one
-// answer every limit reads from them.
-export * from "./role-inclusion";
 export * from "./self-assignable-roles";
 export * from "./semester-settings";
 export * from "./service-points";
