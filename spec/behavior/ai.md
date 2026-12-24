@@ -70,7 +70,7 @@ These never reach a model. Every new AI path has to keep them out itself:
 - The answer is one per person, not per chapter. A yes covers every chapter they are in, and a No turns AI off in all of them.
 - Answering needs no membership, so someone who has left every chapter can still say No *(untested)*.
 - Adding a provider makes a new version, and everyone is asked again. An answer to an old version is refused, so a yes never covers a company the member wasn't told about. Each version's answer is kept *(untested)*.
-- A new kind of data doesn't ask anyone again (Paul, 2026-12-23). The privacy policy names it, in the same release that first sends it.
+- A new kind of data doesn't ask this question again (Paul, 2026-12-23). The privacy policy names it, in the same release that first sends it. Whether that change to the policy asks members to accept the policy again is decided like any other: [Changing a page](legal.md#changing-a-page).
 - The yes is asked before anything is sent because Apple requires it (App Review Guideline 5.1.2(i)). Continue counts as that yes only because the line above it names the companies and says Continue turns it on.
 - Continue also confirms the member is 18 or older, because members may join at 17 and Google Cloud's terms bar generative AI for anyone younger.
 - A president's Continue covers only their own account, not the chapter's switches *(untested)*.

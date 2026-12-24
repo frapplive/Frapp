@@ -22,7 +22,16 @@ describe('AI_CONSENT_SHEET', () => {
     );
   });
 
-  it('sends only the kinds of data the privacy policy names', () => {
+  it('has a new version only for a change of providers', () => {
+    // A version whose providers match the one before would ask every member
+    // again for nothing they were not told, such as a new kind of data.
+    const versions = Object.keys(SHEET_VERSIONS).map(Number);
+    for (const version of versions.filter((v) => v > 1)) {
+      expect(SHEET_VERSIONS[version]).not.toEqual(SHEET_VERSIONS[version - 1]);
+    }
+  });
+
+  it('lists the kinds of data it was last checked against the privacy policy with', () => {
     // A new kind needs no new version (Paul, 2026-12-23). It does need the
     // Frapp Intelligence section of `apps/landing/app/privacy/page.tsx` to
     // name it: change that in the same PR, then add its key here.

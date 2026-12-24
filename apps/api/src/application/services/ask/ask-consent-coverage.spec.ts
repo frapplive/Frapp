@@ -61,7 +61,8 @@ describe('Every Ask tool is covered by the AI sheet', () => {
     '%s maps to rows the sheet names',
     (name) => {
       const covered = TOOL_ROWS[name];
-      // Unmapped: decide which row names this tool's data, or bump the sheet.
+      // Unmapped: decide which row names this tool's data. When none does, add
+      // or widen one, and name it in the privacy policy.
       expect(covered).toBeDefined();
       for (const row of covered) expect(rows).toContain(row);
     },
