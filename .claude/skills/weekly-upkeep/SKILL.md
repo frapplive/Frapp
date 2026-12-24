@@ -10,8 +10,7 @@ description: >
 
 Every week runs [`hygiene-scan`](../hygiene-scan/SKILL.md). That skill owns the work. This one owns
 the slice it reads, the open-PR rule and the record. There is no docs sweep: a doc is fixed when
-someone reads it and finds it wrong ([ADR-16](../../../spec/architecture/adr/adr-16.md) amendment
-11 has the history).
+someone reads it and finds it wrong.
 
 ## This week's slice
 

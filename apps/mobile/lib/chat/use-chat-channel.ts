@@ -671,7 +671,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // microtask *earlier* and `installChannel` captured `viewerId: null` from the
   // boot-time configure. A channel attached that way never calls `channel.track`,
   // so the viewer has no presence entry — and the push worker reads presence on
-  // `chat:channel:<id>` to skip members currently in the channel (ADR-10), so
+  // `chat:channel:<id>` to skip members currently in the channel, so
   // they would be pushed notifications for the thread they are reading. Since
   // #3002 the runtime's `configure({viewerId})` would also repair that, by
   // tracking the viewer on the joined channel; this ordering still has the

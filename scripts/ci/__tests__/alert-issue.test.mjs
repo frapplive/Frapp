@@ -143,7 +143,7 @@ test("raiseAlert comments instead of filing a second issue when one is open", as
   assert.equal(calls.filter((c) => c.method === "PATCH").length, 0);
 });
 
-// ── Assignment (ADR-24 decision 2) ──────────────────────────────────────────
+// ── Assignment ──────────────────────────────────────────────────────────────
 
 test("a created alert is assigned to the owner", async () => {
   const { fetchImpl, calls } = makeFetchMock([

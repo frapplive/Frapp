@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 /**
  * Encryption at rest for the places Frapp keeps AI text
- * (`spec/behavior/ai.md` § Stored AI text, ADR-28 decision 8): a reported
+ * (`spec/behavior/ai.md` § Stored AI text): a reported
  * exchange (#4315), the suggestion change log's words, and a member's Ask
  * History chats (#7363).
  *

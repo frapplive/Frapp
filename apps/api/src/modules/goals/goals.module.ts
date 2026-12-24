@@ -27,7 +27,7 @@ import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface'
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
     // The caller's roles, for `GET /v1/goals/mine`.
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
-    // A save is audited and mirrored to #chapter-audit.
+    // A save is audited.
     ChapterAuditLogService,
     {
       provide: CHAPTER_AUDIT_LOG_REPOSITORY,

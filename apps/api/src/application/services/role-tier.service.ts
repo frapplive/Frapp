@@ -36,8 +36,7 @@ const AUDIT_TARGET_TYPE = 'role_tier';
  *   where it is, so nobody lifts a tier to or above theirs.
  * - A tier may only gain permissions the caller holds, and never `*`.
  *
- * Every change writes a `chapter_audit_log` row mirrored to `#chapter-audit`,
- * as a role change does.
+ * Every change writes a `chapter_audit_log` row, as a role change does.
  */
 @Injectable()
 export class RoleTierService {

@@ -195,7 +195,7 @@ describe('Sentry SDK integration', () => {
     });
 
     it('does not register an OpenTelemetry tracer provider', () => {
-      // ADR-22: Sentry owns the API's tracing, with no OpenTelemetry provider
+      // Sentry owns the API's tracing, with no OpenTelemetry provider
       // under SDK v11. See `sentry-options.spec.ts`.
       expect(options().enableOpenTelemetrySetup).toBe(false);
     });

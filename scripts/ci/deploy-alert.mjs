@@ -37,8 +37,8 @@
 // properties of every `workflow_run`-triggered deploy in this repo, which is
 // exactly why the staging frontends' workflow needed this too: it had no skip
 // path, so a failure did go red in the Actions list, but there was still no
-// commit status, no PR check and no notification. ADR-21's Git unlink froze
-// both staging hosts and went undetected for days on precisely that gap.
+// commit status, no PR check and no notification. Disconnecting Vercel from Git
+// froze both staging hosts and went undetected for days on precisely that gap.
 //
 // This script answers (1) and (3). It runs after every deploy/migrate job in
 // the run and:
@@ -195,7 +195,7 @@ export const DEPLOY_STAGING_CONFIG = {
   // The `deploy-outcome` job carries the same conditions as `deploy`, so
   // whenever it runs, `deploy` should have run too. Reaching a no-op means the
   // two have drifted and every merge is silently deploying nothing (#763, and
-  // ADR-21's frozen staging hosts), so it is ESCALATED to a failure rather than
+  // #1674's frozen staging hosts), so it is ESCALATED to a failure rather than
   // annotated: an annotation on a `workflow_run` run page is as invisible as
   // the gap this closes.
   noOpIsUnexpected: true,
@@ -207,8 +207,9 @@ export const DEPLOY_STAGING_CONFIG = {
   whyLines: [
     "`Deploy staging` is triggered by `workflow_run`, so its failures never appear as a PR check or",
     "a commit status, and nothing turns red anywhere a human normally looks. Before these alerts,",
-    "that hid a 100% staging deploy failure rate for 71 days (#763), and ADR-21's Git unlink froze",
-    "both staging frontends for days (#1674). This issue is the notification that was missing.",
+    "that hid a 100% staging deploy failure rate for 71 days (#763), and disconnecting Vercel from Git",
+    "left both staging frontends on old builds for days (#1674). This issue is the notification that",
+    "was missing.",
   ],
 };
 

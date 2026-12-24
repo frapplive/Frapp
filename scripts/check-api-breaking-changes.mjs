@@ -41,11 +41,11 @@
  *
  * A store binary is the independently deployed consumer the base comparison's
  * posture was waiting for. Every install keeps the API calls it was built with
- * until its owner updates from the store (ADR-24 decisions 6 (I5) and 8), so a
- * PR that removes a route it calls merges green and breaks every install. The
- * base diff can't see that: a route deleted in one PR and its replacement
- * renamed in the next each look fine against their own base. Comparing
- * against the contract **as shipped** can.
+ * until its owner updates from the store, so a PR that removes a route it
+ * calls merges green and breaks every install. The base diff can't see that: a
+ * route deleted in one PR and its replacement renamed in the next each look
+ * fine against their own base. Comparing against the contract **as shipped**
+ * can.
  *
  * What stable runs is the same kind of consumer: the API moves at every merge,
  * and stable's web app and phone update only at Promote. The release it runs is
@@ -53,8 +53,8 @@
  *
  * With nothing to compare it passes and says it compared against nothing, and
  * needs no oasdiff. With builds listed, nothing reads as a skipped green
- * (ADR-24 I4): a missing oasdiff, an invalid registry, a SHA whose contract
- * can't be read, or oasdiff failing to run each fail the check.
+ * check: a missing oasdiff, an invalid registry, a SHA whose contract can't be
+ * read, or oasdiff failing to run each fail it.
  *
  * It fails on oasdiff's ERR level: a removed route, a removed required
  * response field, a parameter made required. WARN-level changes, such as a
@@ -376,7 +376,7 @@ export function checkShipped({
 function mainBase(base) {
   if (!existsSync(OASDIFF_BIN)) {
     // A workflow command, not just stderr: this step runs under
-    // continue-on-error, so without it the skip reads as a green run (ADR-24 I4).
+    // continue-on-error, so without it the skip reads as a green run.
     console.log(
       `::warning::Advisory comparison against ${base} skipped: oasdiff is not installed ` +
         "(its download failed?). Run: bash scripts/install-oasdiff.sh",

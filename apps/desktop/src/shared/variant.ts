@@ -1,10 +1,10 @@
 /**
- * Which Frapp this build is (ADR-29, note of 2026-11-30).
+ * Which Frapp this build is.
  *
- * There are two desktop apps, as there are two phone apps (`Frapp` and
- * `Frapp Staging`, #4917): each opens one environment's web app, has its own
- * name, installer, sign-in link and settings folder, and so installs beside
- * the other without either touching the other's session or updates.
+ * There are two desktop apps (Paul, 2026-11-30), as there are two phone apps
+ * (`Frapp` and `Frapp Staging`, #4917): each opens one environment's
+ * web app, has its own name, installer, sign-in link and settings folder, and
+ * so installs beside the other without either touching the other's session or updates.
  *
  * The variant is fixed when the app is built: `scripts/bundle.mjs` writes it
  * into the bundle in place of `process.env.FRAPP_DESKTOP_VARIANT`, so nothing

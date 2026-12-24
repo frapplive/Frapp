@@ -29,9 +29,9 @@ const figtree = localFont({
  * And seventeen copies of a brand name is seventeen places for it to drift —
  * `/no-access` shipped a stale product name in its title ("No access — Frapp",
  * while the product was named Signet) until the #920 slice corrected that one
- * by hand, which is the whole argument for spelling it once. ADR-25 step 4
- * then moved the name from Signet to Frapp by changing the two strings below,
- * and `scripts/ci/__tests__/frapp-naming.test.mjs` pins them.
+ * by hand, which is the whole argument for spelling it once. The rename from
+ * Signet to Frapp then took only a change to the two strings below, and
+ * `scripts/ci/__tests__/frapp-naming.test.mjs` pins them.
  *
  * The default was `"Signet Admin Dashboard"`. It is the only string in the
  * product that calls this surface an admin dashboard, and it is wrong on the

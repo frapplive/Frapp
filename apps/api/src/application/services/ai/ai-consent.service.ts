@@ -239,8 +239,7 @@ export class AiConsentService implements IAiConsentCheck {
    * Turns switches on or off. Only the chapter's President may (the member
    * holding its `PRESIDENT` role, as for exec-only audit rows), because the
    * switch shares the chapter's records with a provider. Every change is
-   * audited and mirrored to `#chapter-audit`; a request that changes nothing
-   * writes nothing.
+   * audited; a request that changes nothing writes nothing.
    */
   async updateChapterSettings(
     chapterId: string,

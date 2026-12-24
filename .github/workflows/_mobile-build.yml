@@ -123,8 +123,8 @@ name: Mobile build
 # the caller's job name saying the ship stands, and the `record` job's
 # summary says what was built, what was submitted and what to do next. A
 # submission EAS accepted and then failed to upload reds `confirm`, whose
-# summary says what to do with its record entry (ADR-24 I4: never a silent
-# skip). **Re-run failed jobs** builds only the platform that failed, with a
+# summary says what to do with its record entry, so nothing is skipped
+# silently. **Re-run failed jobs** builds only the platform that failed, with a
 # new build number, and refuses once production has shipped another commit
 # (`frapp-internal/releases/phone-build-to-store.mdx`).
 
