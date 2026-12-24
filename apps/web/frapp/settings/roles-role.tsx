@@ -42,6 +42,7 @@ import {
   CONTROL_WORDS,
   ROLE_COLOR_HUE_STOPS,
   ROLE_COLOR_PICKER_COPY,
+  ROLE_INCLUSION_COPY,
   ROLE_NAME_MAX_LENGTH,
   ROLE_PREVIEW_WORDS,
   LOCKED_WORDS,
@@ -83,8 +84,8 @@ import { SavedField } from "./saved-field";
 /**
  * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
  * its name, then Tier, Color, Members and Can be @mentioned, each saved the
- * moment it changes, then the channels it sees (#5764),
- * then its permissions. A role in a tier
+ * moment it changes, then what its holders are Included in (#8816), then the
+ * channels it sees (#5764), then its permissions. A role in a tier
  * lists each permission with what it ends up with, On or Off, and a menu of
  * three answers: the same as the tier, On, Off (Discord's per-role override:
  * inherit, allow, deny). One set apart from its tier takes the chapter's
@@ -191,7 +192,7 @@ function RoleBody({
           trailing={
             <ColorPicker
               value={roleColorOrNull(role.color)}
-              disabled={isOffline || view.saving}
+              disabled={view.colorHeld}
               locked={lockedReason}
               onPick={(color) => view.saveQuietly({ color })}
             />
@@ -234,10 +235,10 @@ function RoleBody({
             <Switch
               track="roles-role: mention words"
               label={view.mentionWords}
-              checked={role.mentionable}
-              disabled={isOffline || view.saving}
+              checked={view.mentionable}
+              disabled={isOffline}
               locked={lockedReason}
-              onCheckedChange={(on) => view.saveQuietly({ mentionable: on })}
+              onCheckedChange={view.setMentionable}
             />
           }
         />
@@ -245,21 +246,53 @@ function RoleBody({
           <Row
             size="compact"
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
+            wrap
             meta={view.pickableMeta}
             trailing={
               <Switch
                 label={ROLES_PAGE_WORDS.nonChapterBusiness}
-                checked={role.self_assignable}
+                checked={view.pickable}
                 disabled={view.pickableDisabled}
                 locked={lockedReason}
-                onCheckedChange={(on) =>
-                  view.saveQuietly({ self_assignable: on })
-                }
+                onCheckedChange={view.setPickable}
               />
             }
           />
         )}
       </Group>
+      {view.inclusions.length > 0 ? (
+        <section className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={ROLE_INCLUSION_COPY.heading} />
+          <Group>
+            {view.inclusions.map(({ area, symbol, title, label, on, set }) => {
+              const Glyph = S[symbol];
+              return (
+                <Row
+                  key={area}
+                  size="compact"
+                  lead={
+                    <Glyph
+                      aria-hidden="true"
+                      className="fr:size-icon-small fr:text-text-faint"
+                    />
+                  }
+                  title={title}
+                  trailing={
+                    <Switch
+                      track={`roles-role: included in ${area}`}
+                      label={label}
+                      checked={on}
+                      disabled={isOffline}
+                      locked={lockedReason}
+                      onCheckedChange={set}
+                    />
+                  }
+                />
+              );
+            })}
+          </Group>
+        </section>
+      ) : null}
       {everyone ? null : (
         <RoleChannels
           role={role}

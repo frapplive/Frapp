@@ -143,7 +143,7 @@ describe('EventExcuseService', () => {
           ),
         ),
     };
-    attendance = { requiresMember: jest.fn().mockResolvedValue(true) };
+    attendance = { requiresMember: jest.fn().mockReturnValue(true) };
     rbac = {
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
       findUserIdsWithPermissions: jest
@@ -273,7 +273,7 @@ describe('EventExcuseService', () => {
     });
 
     it('refuses an event that does not require the member', async () => {
-      attendance.requiresMember.mockResolvedValue(false);
+      attendance.requiresMember.mockReturnValue(false);
 
       await expect(
         service.submit('evt-1', 'member', 'ch-1', 'Sick'),
@@ -586,7 +586,7 @@ describe('EventExcuseService', () => {
 
     it('does not mark absent on a late decline once the event no longer requires them', async () => {
       eventRepo.findById.mockResolvedValue(eventAt(-3));
-      attendance.requiresMember.mockResolvedValue(false);
+      attendance.requiresMember.mockReturnValue(false);
 
       await service.decide('evt-1', 'member', 'ch-1', 'creator', 'DECLINED');
 

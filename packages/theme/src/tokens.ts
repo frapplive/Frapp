@@ -836,6 +836,12 @@ export const container = {
    * narrower one, so a narrow pane's bubble doesn't wrap after a few words.
    */
   bubbleWide: 640,
+  /**
+   * A form's row that holds a list of values (an event's Who) puts them under
+   * its name below this: a phone's window, where the name beside them left
+   * each one four letters.
+   */
+  propertyFold: 300,
 } as const;
 
 /**

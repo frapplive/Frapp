@@ -16,6 +16,7 @@ import { NotificationService } from '../services/notification.service';
 import { RbacService } from '../services/rbac.service';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
+import { eventNamesProviders } from '#test/helpers/chat-event-names.fixture';
 import {
   ChatPushWorkerService,
   fanOutStartTime,
@@ -110,6 +111,7 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
           },
         },
         ...profilePhotoProviders(),
+        ...eventNamesProviders(),
         ChannelCacheService,
         {
           provide: SUPABASE_CLIENT,

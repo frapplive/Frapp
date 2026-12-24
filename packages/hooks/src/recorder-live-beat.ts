@@ -12,7 +12,7 @@ export type RecorderPlatform = "ios" | "android" | "web";
 export const LIVE_BEAT_MS = 60_000;
 
 /** The minutes this device is recording right now, else null. */
-export function liveRecordingMeetingId(state: RecorderState): string | null {
+function liveRecordingMeetingId(state: RecorderState): string | null {
   return state.phase === "starting" || state.phase === "recording"
     ? state.subject.meetingId
     : null;

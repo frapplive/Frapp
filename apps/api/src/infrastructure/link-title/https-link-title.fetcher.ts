@@ -198,7 +198,7 @@ export function readHead(
  * The whole body, decompressed, or null when it runs past `max` bytes. The
  * download stops at the cap either way.
  */
-export function readAll(
+function readAll(
   response: IncomingMessage,
   max: number,
 ): Promise<Uint8Array | null> {

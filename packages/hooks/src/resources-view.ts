@@ -208,7 +208,7 @@ export function changedRowWhen(row: ResourcesChangedRow, now: Date): string {
 }
 
 /** One pinned thing at the top (R4Docs' Pinned): a folder or a file. */
-export type ResourcesPinnedRow =
+type ResourcesPinnedRow =
   | { type: "folder"; place: ResourcesPlace }
   | { type: "file"; doc: ResourceDocumentRow; where: string | null };
 

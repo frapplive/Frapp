@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   EVENT_NAME_MAX_LENGTH,
   eventEditPatch,
+  NO_BASE_ROLE_ENTRY,
   pickRepeatPreset,
   repeatEditSeriesOf,
   type EventEditStored,
@@ -15,6 +16,7 @@ import {
   eventFormDraftOfProposal,
   eventFormEditValues,
   eventFormCardFor,
+  eventFormNotInvited,
   eventFormNoCardLine,
   eventFormReady,
   eventFormSave,
@@ -25,8 +27,11 @@ import {
   withEventFormDate,
   withEventFormEnd,
   withEventFormEveryone,
+  withEventFormInvited,
+  withEventFormOff,
   withEventFormRequired,
   withEventFormStart,
+  withEventFormStoredOff,
   withEventFormType,
   withEventFormWhoAdded,
   withEventFormWhoRemoved,
@@ -37,6 +42,7 @@ import {
   eventFormDraftLastYear,
   eventFormRequiredEntries,
   eventFormRequiredMixed,
+  eventFormRequiredPartly,
   eventFormTiming,
   eventFormZone,
   withEventFormEntryRequired,
@@ -281,6 +287,284 @@ describe("Who and Required", () => {
     );
     expect(off.attendance.calendarOnly).toBeFalsy();
     expect(off.attendance.everyone).toBe("required");
+  });
+});
+
+describe("whom Everyone leaves out (#8816)", () => {
+  // Alumni and Studying abroad have their Events switch off.
+  const off = ["alum", "abroad", NO_BASE_ROLE_ENTRY];
+  const plain = withEventFormOff(draftNamed("Formal"), off);
+  const who = (draft: EventFormDraft) => eventFormWho(draft.attendance);
+
+  it("lists them under Not invited, and sends them left out", () => {
+    expect(who(plain)).toEqual({ everyone: true, roles: [], people: [] });
+    expect(eventFormNotInvited(plain)).toEqual(off);
+    const body = okBody(plain);
+    expect(body.excluded_role_ids).toEqual(["alum", "abroad"]);
+    // The API leaves members with no base role out by itself.
+    expect("no_base_role" in body).toBe(false);
+    expect("others_invited" in body).toBe(false);
+  });
+
+  it("leaves the draft as it is while the roles are out, and once they are laid on it", () => {
+    const blank = draftNamed("Formal");
+    expect(withEventFormOff(blank, null)).toBe(blank);
+    expect(withEventFormOff(plain, [...off])).toBe(plain);
+    expect(withEventFormOff(blank, [])).toBe(blank);
+  });
+
+  it("Invite brings a role in beside Everyone, optional, and × puts it back", () => {
+    const beside = withEventFormInvited(plain, "alum");
+    expect(who(beside)).toEqual({
+      everyone: true,
+      roles: ["alum"],
+      people: [],
+    });
+    expect(eventFormNotInvited(beside)).toEqual(["abroad", NO_BASE_ROLE_ENTRY]);
+    expect(okBody(beside)).toMatchObject({
+      is_mandatory: false,
+      optional_role_ids: ["alum"],
+      excluded_role_ids: ["abroad"],
+    });
+    const back = withEventFormWhoRemoved(beside, "role", "alum");
+    expect(who(back).roles).toEqual([]);
+    expect([...eventFormNotInvited(back)].sort()).toEqual([...off].sort());
+    expect(okBody(back).optional_role_ids).toBeUndefined();
+  });
+
+  it("invites members with no base role in a field of their own, never a role list", () => {
+    const body = okBody(withEventFormInvited(plain, NO_BASE_ROLE_ENTRY));
+    expect(body.no_base_role).toBe("optional");
+    expect(body.optional_role_ids).toBeUndefined();
+    expect(body.excluded_role_ids).toEqual(["alum", "abroad"]);
+  });
+
+  it("a required event stays required for Everyone alone, whichever is pressed first", () => {
+    const first = withEventFormInvited(
+      withEventFormRequired(plain, true),
+      "alum",
+    );
+    const second = withEventFormRequired(
+      withEventFormInvited(plain, "alum"),
+      true,
+    );
+    for (const draft of [first, second]) {
+      expect(draft.required).toBe(true);
+      // Said in words, with the switch that did it still there to undo it.
+      expect(eventFormRequiredPartly(draft)).toBe(true);
+      expect(eventFormRequiredMixed(draft)).toBe(false);
+      expect(eventFormRequiredPartly(withEventFormRequired(draft, false))).toBe(
+        false,
+      );
+      expect(eventFormRequiredEntries(draft)).toEqual([
+        { kind: "everyone", required: true },
+        { kind: "role", id: "alum", required: false },
+      ]);
+      expect(okBody(draft)).toMatchObject({
+        is_mandatory: true,
+        optional_role_ids: ["alum"],
+        excluded_role_ids: ["abroad"],
+      });
+    }
+    const both = withEventFormEntryRequired(
+      first,
+      { kind: "role", id: "alum" },
+      true,
+    );
+    expect(eventFormRequiredPartly(both)).toBe(false);
+    expect(okBody(both).required_role_ids).toEqual(["alum"]);
+    // Someone chose them alone, so one press can't flatten it.
+    const alone = withEventFormEntryRequired(both, { kind: "everyone" }, false);
+    expect(eventFormRequiredMixed(alone)).toBe(true);
+    // Required for them, and everyone else still comes.
+    expect(okBody(both).others_invited).toBe(true);
+  });
+
+  it("naming a role narrows the event, which leaves nobody to list as left out", () => {
+    const named = withEventFormWhoAdded(plain, "role", "exec");
+    expect(who(named)).toEqual({
+      everyone: false,
+      roles: ["exec"],
+      people: [],
+    });
+    expect(eventFormNotInvited(named)).toEqual([]);
+    const body = okBody(named);
+    expect(body).toMatchObject({
+      others_invited: false,
+      optional_role_ids: ["exec"],
+    });
+    expect(body.excluded_role_ids).toBeUndefined();
+    expect("no_base_role" in body).toBe(false);
+    expect(
+      [...eventFormNotInvited(withEventFormEveryone(named))].sort(),
+    ).toEqual([...off].sort());
+  });
+
+  it("keeps who was invited when Everyone is taken off", () => {
+    const alone = withEventFormWhoRemoved(
+      withEventFormInvited(plain, "alum"),
+      "everyone",
+    );
+    expect(who(alone)).toEqual({
+      everyone: false,
+      roles: ["alum"],
+      people: [],
+    });
+    expect(okBody(alone)).toMatchObject({
+      others_invited: false,
+      optional_role_ids: ["alum"],
+    });
+  });
+
+  it("a type and the calendar only keep them left out", () => {
+    const typed = withEventFormType(plain, {
+      id: "et-1",
+      name: "Chapter",
+      point_value: 10,
+      is_mandatory: true,
+    });
+    expect(typed.required).toBe(true);
+    expect(eventFormNotInvited(typed)).toEqual(off);
+    const dated = withEventFormCalendarOnly(
+      withEventFormInvited(plain, "alum"),
+      true,
+    );
+    // Who can't be changed there, so the row isn't drawn; the rule still goes.
+    expect(eventFormNotInvited(dated)).toEqual([]);
+    expect(okBody(dated)).toMatchObject({
+      calendar_only: true,
+      optional_role_ids: ["alum"],
+      excluded_role_ids: ["abroad"],
+    });
+    expect(
+      [...eventFormNotInvited(withEventFormCalendarOnly(dated, false))].sort(),
+    ).toEqual(["abroad", NO_BASE_ROLE_ENTRY]);
+  });
+
+  it("a kept draft follows a switch flipped since, and keeps who was invited", () => {
+    const kept = withEventFormInvited(
+      withEventFormOff(draftNamed("Formal"), ["alum"]),
+      "alum",
+    );
+    const now = withEventFormOff(kept, ["alum", "abroad"]);
+    expect(who(now).roles).toEqual(["alum"]);
+    expect(eventFormNotInvited(now)).toEqual(["abroad"]);
+    // Both on again: they are Everyone's, and nothing is sent apart.
+    const none = okBody(withEventFormOff(now, []));
+    expect(none.optional_role_ids).toBeUndefined();
+    expect(none.excluded_role_ids).toBeUndefined();
+  });
+
+  const stored = (
+    attendance: EventEditStored["attendance"],
+  ): EventEditStored => ({
+    name: "Formal",
+    start_time: new Date(2026, 11, 11, 19, 0).toISOString(),
+    end_time: new Date(2026, 11, 11, 23, 0).toISOString(),
+    location: null,
+    description: null,
+    point_value: 10,
+    attendance,
+    event_type_id: null,
+  });
+  const patchOf = (
+    event: EventEditStored,
+    change: (draft: EventFormDraft) => EventFormDraft = (draft) => draft,
+  ) => {
+    const draft = change(
+      withEventFormStoredOff(
+        eventFormDraftOf(event, null),
+        event.attendance,
+        off,
+      ),
+    );
+    const values = eventFormEditValues(draft, {
+      ...officer,
+      series: repeatEditSeriesOf(
+        {
+          event: {
+            ...event,
+            id: "e1",
+            recurrence_rule: null,
+            parent_event_id: null,
+          },
+          seriesRule: null,
+          parent: null,
+          seriesStarts: [],
+        },
+        new Date(event.start_time),
+        now,
+      ),
+    });
+    if (!values.ok) throw new Error(values.problem);
+    return eventEditPatch(event, null, values.value);
+  };
+
+  it("an event from before the switches keeps whom it was for", () => {
+    const event = stored({ is_mandatory: true, others_invited: true });
+    expect(
+      eventFormNotInvited(
+        withEventFormStoredOff(
+          eventFormDraftOf(event, null),
+          event.attendance,
+          off,
+        ),
+      ),
+    ).toEqual([]);
+    expect(patchOf(event)).toEqual({});
+  });
+
+  it("an event made since saves untouched as nothing, invited beside Everyone or not", () => {
+    const event = stored({
+      is_mandatory: false,
+      others_invited: true,
+      optional_role_ids: ["alum"],
+      excluded_role_ids: ["abroad"],
+      no_base_role: "not_invited",
+      base_role_ids: ["act", "alum"],
+    });
+    expect(patchOf(event)).toEqual({});
+    expect(
+      patchOf(event, (draft) => withEventFormWhoRemoved(draft, "role", "alum")),
+    ).toMatchObject({
+      optional_role_ids: [],
+      excluded_role_ids: expect.arrayContaining(["alum", "abroad"]) as string[],
+      no_base_role: "not_invited",
+    });
+  });
+
+  it("Everyone added to a narrowed event leaves out whom the switches do today", () => {
+    const event = stored({
+      is_mandatory: false,
+      others_invited: false,
+      optional_role_ids: ["exec"],
+    });
+    expect(patchOf(event)).toEqual({});
+    const patch = patchOf(event, withEventFormEveryone);
+    expect(patch).toMatchObject({
+      others_invited: true,
+      excluded_role_ids: ["alum", "abroad"],
+    });
+    // Unsaid, so an API from before the field still takes the edit.
+    expect("no_base_role" in patch).toBe(false);
+  });
+
+  it("a chair's Duplicate keeps a role invited beside Everyone, optional", () => {
+    const event = stored({
+      is_mandatory: true,
+      others_invited: true,
+      required_role_ids: ["alum"],
+      excluded_role_ids: ["abroad"],
+    });
+    const copy = withEventFormOff(
+      eventFormDraftDuplicate(event, now, false),
+      off,
+    );
+    expect(copy.required).toBe(false);
+    expect(who(copy)).toEqual({ everyone: true, roles: ["alum"], people: [] });
+    expect(eventFormNotInvited(copy)).toEqual(
+      expect.arrayContaining(["abroad", NO_BASE_ROLE_ENTRY]),
+    );
   });
 });
 

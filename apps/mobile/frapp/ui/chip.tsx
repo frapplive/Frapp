@@ -7,7 +7,7 @@ import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
-export type ChipTone = "plain" | "on" | "ok";
+type ChipTone = "plain" | "on" | "ok";
 
 /**
  * A chip that is a control (it toggles, or it holds a pick with an X) is

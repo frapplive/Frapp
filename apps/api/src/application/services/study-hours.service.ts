@@ -1,7 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { addIsoDays } from '@repo/formatting';
 import { isStudyRequirementMinutes } from '@repo/validation';
-import type { Member } from '#domain/entities/member.entity';
 import type {
   StudyHourRequirement,
   StudyHoursEntry,
@@ -72,7 +71,7 @@ export interface MemberStudyHours {
 }
 
 export interface MyStudyHours extends MemberStudyHours {
-  /** Whether they can start the timer: alumni keep no study hours. */
+  /** Whether they can start the timer: their roles count in study hours (#8816). */
   can_start: boolean;
   /** Their timer, while it runs. */
   running: { id: string; started_at: string } | null;
@@ -124,7 +123,7 @@ export interface StudyPersonWeek {
 }
 
 export interface StudyPerson extends Person {
-  /** Whether hours can be set for them: a member, and not an alumnus. */
+  /** Whether hours can be set for them: a member whose roles count in study hours. */
   can_owe: boolean;
   /** What they owe now. */
   owed: StudyOwed | null;
@@ -223,15 +222,17 @@ export class StudyHoursService {
     if (!isWeekStart(shown)) {
       throw new InvalidInputError('A week starts on a Sunday.');
     }
-    const [requirements, members, alumni] = await Promise.all([
+    const [requirements, members, inclusions] = await Promise.all([
       this.hoursRepo.requirements(chapterId, { week: shown }),
       this.memberRepo.findByChapter(chapterId),
-      this.alumniIn(chapterId),
+      this.rbac.inclusions(chapterId),
     ]);
-    // What someone owes is kept when they leave the chapter or become an
-    // alumnus, and not shown.
+    // What someone owes is kept when they leave the chapter or their roles
+    // stop counting in study hours, and not shown.
     const owes = new Set(
-      members.filter((m) => !alumni(m)).map(({ user_id }) => user_id),
+      members
+        .filter((m) => inclusions.includes('study_hours', m.role_ids))
+        .map(({ user_id }) => user_id),
     );
     const owing = requirements.filter(({ user_id }) => owes.has(user_id));
     if (owing.length === 0) return { week_start: shown, members: [] };
@@ -285,17 +286,19 @@ export class StudyHoursService {
     const window = archive
       ? archiveWindow(archive, reader.timeZone)
       : await this.currentSemester(chapterId, reader);
-    const [totals, members, alumni] = await Promise.all([
+    const [totals, members, inclusions] = await Promise.all([
       this.hoursRepo.totals(chapterId, window),
       this.memberRepo.findByChapter(chapterId),
-      this.alumniIn(chapterId),
+      this.rbac.inclusions(chapterId),
     ]);
     const totalOf = new Map(totals.members.map((row) => [row.user_id, row]));
     // Everyone who keeps study hours, at nothing if need be, and anyone who
-    // has left or become an alumnus but studied that semester.
+    // has left, or is left out of study hours now, but studied that semester.
     const ids = [
       ...new Set([
-        ...members.filter((m) => !alumni(m)).map(({ user_id }) => user_id),
+        ...members
+          .filter((m) => inclusions.includes('study_hours', m.role_ids))
+          .map(({ user_id }) => user_id),
         ...totalOf.keys(),
       ]),
     ];
@@ -425,17 +428,19 @@ export class StudyHoursService {
       }
     }
     const userIds = [...new Set(input.user_ids)];
-    const [members, alumni] = await Promise.all([
+    const [members, inclusions] = await Promise.all([
       this.memberRepo.findByChapter(chapterId, userIds),
-      this.alumniIn(chapterId),
+      this.rbac.inclusions(chapterId),
     ]);
     if (members.length !== userIds.length) {
       throw new InvalidInputError(
         'Someone picked is no longer in the chapter.',
       );
     }
-    if (members.some(alumni)) {
-      throw new InvalidInputError('Alumni owe no study hours.');
+    if (members.some((m) => !inclusions.includes('study_hours', m.role_ids))) {
+      throw new InvalidInputError(
+        "Someone picked isn't included in study hours.",
+      );
     }
     const changed = await this.hoursRepo.setRequirements(chapterId, {
       userIds,
@@ -478,8 +483,9 @@ export class StudyHoursService {
   /**
    * One member's requirements and every session that could count toward them
    * or toward the semester (the one running now, unless `past` is another), in
-   * one window, so each figure is cut from the same rows. Alumni and people who
-   * have left owe nothing, whatever was set before.
+   * one window, so each figure is cut from the same rows. Someone who has
+   * left, or whose roles leave them out of study hours, owes nothing, whatever
+   * was set before.
    */
   private async readMember(
     chapterId: string,
@@ -489,13 +495,14 @@ export class StudyHoursService {
   ) {
     const { now, timeZone } = reader;
     const week = weekStartAt(now, timeZone);
-    const [member, alumni, set, semester] = await Promise.all([
+    const [member, inclusions, set, semester] = await Promise.all([
       this.memberRepo.findByUserAndChapter(userId, chapterId),
-      this.alumniIn(chapterId),
+      this.rbac.inclusions(chapterId),
       this.hoursRepo.requirements(chapterId, { userId }),
       past ?? this.currentSemester(chapterId, reader),
     ]);
-    const canOwe = member !== null && !alumni(member);
+    const canOwe =
+      member !== null && inclusions.includes('study_hours', member.role_ids);
     const requirements = canOwe ? set : [];
     const current = requirements.find((row) => standsIn(row, week)) ?? null;
     const from = semester.from
@@ -536,14 +543,6 @@ export class StudyHoursService {
       semester: inSemester,
       window: semester,
     };
-  }
-
-  /** Tells who in the chapter is an alumnus: they keep no study hours. */
-  private async alumniIn(
-    chapterId: string,
-  ): Promise<(member: Pick<Member, 'role_ids'>) => boolean> {
-    const roleId = await this.rbac.getAlumniRoleId(chapterId);
-    return ({ role_ids }) => roleId !== null && role_ids.includes(roleId);
   }
 
   /** The semester points count too: from the day after the last archive ends. */

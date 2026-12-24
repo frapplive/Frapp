@@ -14,37 +14,13 @@ export function useEventInvitees(
   audience: EventAttendanceFields,
 ): MemberProfile[] | null {
   const membersQuery = useMembers();
-  const {
-    is_mandatory,
-    required_role_ids,
-    optional_role_ids,
-    excluded_role_ids,
-    others_invited,
-    required_user_ids,
-    optional_user_ids,
-    excluded_user_ids,
-  } = audience;
   // The role lists come in as fresh arrays each render (`attendanceFieldsOf`
   // filters them), so the memo keys on their contents.
-  const required = required_role_ids?.join(",");
-  const optional = optional_role_ids?.join(",");
-  const excluded = excluded_role_ids?.join(",");
-  const requiredPeople = required_user_ids?.join(",");
-  const optionalPeople = optional_user_ids?.join(",");
-  const excludedPeople = excluded_user_ids?.join(",");
+  const rule = JSON.stringify(audience);
   return useMemo(() => {
     if (!membersQuery.data) return null;
     const invited = eventInvitees(
-      {
-        is_mandatory,
-        required_role_ids: required?.split(",").filter(Boolean),
-        optional_role_ids: optional?.split(",").filter(Boolean),
-        excluded_role_ids: excluded?.split(",").filter(Boolean),
-        required_user_ids: requiredPeople?.split(",").filter(Boolean),
-        optional_user_ids: optionalPeople?.split(",").filter(Boolean),
-        excluded_user_ids: excludedPeople?.split(",").filter(Boolean),
-        others_invited,
-      },
+      JSON.parse(rule) as EventAttendanceFields,
       membersQuery.data.filter((member) => !!member.user_id),
     );
     return [...invited].sort((a, b) =>
@@ -52,15 +28,5 @@ export function useEventInvitees(
         memberLabel(b.display_name, b.user_id),
       ),
     );
-  }, [
-    membersQuery.data,
-    is_mandatory,
-    required,
-    optional,
-    excluded,
-    requiredPeople,
-    optionalPeople,
-    excludedPeople,
-    others_invited,
-  ]);
+  }, [membersQuery.data, rule]);
 }

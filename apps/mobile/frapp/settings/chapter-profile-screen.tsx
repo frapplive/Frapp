@@ -308,7 +308,7 @@ function AboutRows({ settings }: { settings: ChapterProfileSettings }) {
 
 const styles = StyleSheet.create({
   groups: { gap: space[4] },
-  fields: { gap: space[3], paddingHorizontal: size.screenInset },
+  fields: { gap: space[3] },
   trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
   swatch: {
     width: size.iconSmall,

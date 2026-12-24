@@ -50,19 +50,30 @@ describe("eventInvitees", () => {
     expect(eventInvitees({ is_mandatory: true }, members)).toHaveLength(4);
   });
 
-  it("leaves an alumnus out unless one of their roles is named", () => {
-    const alumnus = { user_id: "e", role_ids: ["alumni"], is_alumni: true };
-    // The default doesn't reach them: they can't check in and aren't swept.
-    expect(
-      eventInvitees({ is_mandatory: true }, [...members, alumnus]),
-    ).toHaveLength(4);
+  it("leaves out whoever an older event doesn't hold, unless a role of theirs is named", () => {
+    const alum = { user_id: "e", role_ids: ["alumni"] };
+    const older = { is_mandatory: true, unheld_role_ids: ["alumni"] };
+    // Everyone doesn't reach them: they can't check in and aren't swept.
+    expect(eventInvitees(older, [...members, alum])).toHaveLength(4);
     // A role of theirs set apart does.
     expect(
-      eventInvitees({ is_mandatory: true, optional_role_ids: ["alumni"] }, [
+      eventInvitees({ ...older, optional_role_ids: ["alumni"] }, [
         ...members,
-        alumnus,
+        alum,
       ]).map((m) => m.user_id),
     ).toContain("e");
+  });
+
+  it("leaves out members with no base role where the event does", () => {
+    const event = {
+      no_base_role: "not_invited",
+      base_role_ids: ["exec", "member", "historian"],
+    };
+    expect(eventInvitees(event, members).map((m) => m.user_id)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
   });
 
   it("keeps only the listed roles when nobody else is invited", () => {

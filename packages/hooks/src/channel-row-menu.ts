@@ -44,7 +44,7 @@ export interface RowMenuChannel {
 }
 
 /** A category heading's own rows (#7899), beside New channel there. */
-export type CategoryMenuKey =
+type CategoryMenuKey =
   "rename-category" | "category-access" | "delete-category";
 
 /** Every row a channel's or a category's menu can hold. */

@@ -16,7 +16,7 @@ export const AGENDA_NOW = Date.parse("2026-12-06T18:00:00.000Z");
 /** A start still to come. */
 export const AGENDA_BEFORE = "2026-12-06T23:48:00.000Z";
 /** The meeting's end. */
-export const AGENDA_AFTER = "2026-12-07T00:48:00.000Z";
+const AGENDA_AFTER = "2026-12-07T00:48:00.000Z";
 /** A start already past: the agenda's own items lock. */
 export const AGENDA_EARLIER = "2026-12-06T17:00:00.000Z";
 

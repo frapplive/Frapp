@@ -249,7 +249,6 @@ describe('ChapterDocumentCorpusSource', () => {
     const getChannelAccessHolder = jest.fn().mockResolvedValue({
       entries: new Set<string>(),
       wildcard: false,
-      alumniEntries: new Set<string>(),
     });
     const storage = {
       downloadFile: jest.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
@@ -484,7 +483,6 @@ describe('ChapterDocumentCorpusSource', () => {
     getChannelAccessHolder.mockResolvedValue({
       entries: new Set(['tier:member']),
       wildcard: false,
-      alumniEntries: new Set(),
     });
     await expect(
       source.readableBy(CHAPTER, MEMBER, ['open', 'exec', 'mine', 'treasurer']),

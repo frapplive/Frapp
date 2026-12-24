@@ -4,8 +4,11 @@ import {
   TASK_FOLLOWER_COPY,
   TASK_PEOPLE_MAX,
   parseTaskFollower,
+  roleIncludes,
   taskFollowerEntry,
+  type LeftOutReason,
   type TaskFollowerKind,
+  type TaskWhoChapter,
 } from '@repo/validation';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
@@ -25,6 +28,7 @@ import {
 } from '#domain/entities/chapter-group.entity';
 import type { Role, RoleTier } from '#domain/entities/role.entity';
 import type { Task } from '#domain/entities/task.entity';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
 import { mayReadTask } from '#domain/utils/task-read';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { RbacService } from './rbac.service';
@@ -35,13 +39,19 @@ import { InvalidInputError } from '#domain/errors/domain-error';
  * the chapter, a role's holders, a chapter group's members (a pledge
  * class's, a class year's or a major's; manual groups are gone, #6290), everyone holding a role in a
  * tier (#5473), or people picked one by one.
+ *
+ * The chapter leaves out whoever its Tasks switches do, and may add some of
+ * them back (`alsoRoleIds`, `alsoNoBaseRole`; #8816). `skipsRoleIds` are roles
+ * whose holders never get it, whatever names them: Alumni, on a posting made
+ * before the switches.
  */
-export type TaskAudienceTarget =
-  | { kind: 'chapter' }
+export type TaskAudienceTarget = (
+  | TaskWhoChapter
   | { kind: 'role'; id: string }
   | { kind: 'group'; id: string }
   | { kind: 'tier'; id: string }
-  | { kind: 'people'; userIds: string[] };
+  | { kind: 'people'; userIds: string[] }
+) & { skipsRoleIds?: readonly string[] };
 
 /** A target as checked for a new task: who it reaches now, and its name. */
 export interface ResolvedTaskAudience {
@@ -51,8 +61,11 @@ export interface ResolvedTaskAudience {
   targetId: string | null;
   /** Its name now, kept on the row for once it's deleted. */
   targetName: string | null;
-  /** The members it reaches: active, alumni left out, each once. */
+  /** The members it reaches, each once. */
   userIds: string[];
+  /** Whom a task for the chapter adds, of those the switches leave out. */
+  alsoRoleIds: string[];
+  alsoNoBaseRole: boolean;
 }
 
 /**
@@ -65,19 +78,72 @@ export class TaskAudienceReader {
   private groups: Promise<ChapterGroup[]> | null = null;
   private tiers: Promise<RoleTier[]> | null = null;
   private readonly groupMembers = new Map<string, Promise<string[]>>();
+  /** Why the Tasks switches leave each member out, for those they do. */
+  private readonly leftOut: ReadonlyMap<string, LeftOutReason>;
 
   constructor(
     private readonly chapterId: string,
-    /** Active members' user ids, alumni left out. */
-    readonly activeIds: ReadonlySet<string>,
-    /** Every member's roles, by user id, alumni included. */
+    /** Every member's roles, by user id. */
     private readonly roleIdsByUser: ReadonlyMap<string, readonly string[]>,
+    inclusions: RoleInclusions,
     private readonly repos: {
       roleRepo: IRoleRepository;
       groupRepo: IChapterGroupRepository;
       tierRepo: IRoleTierRepository;
     },
-  ) {}
+  ) {
+    const leftOut = new Map<string, LeftOutReason>();
+    for (const [userId, roleIds] of roleIdsByUser) {
+      const reason = inclusions.leftOutOf('tasks', roleIds);
+      if (reason) leftOut.set(userId, reason);
+    }
+    this.leftOut = leftOut;
+  }
+
+  /** Whether `userId` is a member, who may be handed any task by name. */
+  isMember(userId: string): boolean {
+    return this.roleIdsByUser.has(userId);
+  }
+
+  /** Whether a task for everyone, adding nobody, reaches `userId`. */
+  includes(userId: string): boolean {
+    return this.isMember(userId) && !this.leftOut.has(userId);
+  }
+
+  /** Whether `userId` holds a role whose Tasks switch is off. */
+  heldOut(userId: string): boolean {
+    return this.leftOut.get(userId)?.kind === 'role';
+  }
+
+  /** Who a task for the chapter reaches, with whom it adds. */
+  private everyone(target: Omit<TaskWhoChapter, 'kind'> = {}): string[] {
+    return [...this.roleIdsByUser.keys()].filter((userId) => {
+      const reason = this.leftOut.get(userId);
+      if (!reason) return true;
+      return (
+        (reason.kind === 'no_base_role' && target.alsoNoBaseRole === true) ||
+        this.holds(userId, target.alsoRoleIds ?? [])
+      );
+    });
+  }
+
+  private holds(userId: string, roleIds: Iterable<string>): boolean {
+    const wanted = new Set([...roleIds].map((id) => id.toLowerCase()));
+    return (this.roleIdsByUser.get(userId) ?? []).some((id) =>
+      wanted.has(id.toLowerCase()),
+    );
+  }
+
+  /** `userIds` who are members and hold none of `roleIds`, each once. */
+  private without(
+    userIds: readonly string[],
+    roleIds: readonly string[] | undefined,
+  ): string[] {
+    return [...new Set(userIds)].filter(
+      (userId) =>
+        this.isMember(userId) && !(roleIds && this.holds(userId, roleIds)),
+    );
+  }
 
   private tier(id: string): Promise<RoleTier | undefined> {
     this.tiers ??= this.repos.tierRepo.findByChapter(this.chapterId);
@@ -85,22 +151,19 @@ export class TaskAudienceReader {
   }
 
   /**
-   * Who holds a role in a tier now: active members only. A tier holding the
-   * chapter's Everyone role reaches the chapter; its Alumni role reaches
-   * nobody, as alumni get no chapter tasks.
+   * Who holds a role in a tier now, less whoever holds a role whose Tasks
+   * switch is off. A tier holding the chapter's Everyone role reaches the
+   * chapter.
    */
   private async holdersOfTier(tierId: string): Promise<string[]> {
     this.roles ??= this.repos.roleRepo.findByChapter(this.chapterId);
-    const roles = (await this.roles).filter(
-      (role) =>
-        role.tier_id === tierId && role.system_key !== SystemRoleKeys.ALUMNI,
-    );
+    const roles = (await this.roles).filter((role) => role.tier_id === tierId);
     if (roles.some((role) => role.system_key === SystemRoleKeys.EVERYONE)) {
-      return [...this.activeIds];
+      return this.everyone();
     }
-    const roleIds = new Set(roles.map((role) => role.id));
-    return [...this.activeIds].filter((userId) =>
-      (this.roleIdsByUser.get(userId) ?? []).some((id) => roleIds.has(id)),
+    const roleIds = roles.map((role) => role.id);
+    return [...this.roleIdsByUser.keys()].filter(
+      (userId) => !this.heldOut(userId) && this.holds(userId, roleIds),
     );
   }
 
@@ -126,8 +189,8 @@ export class TaskAudienceReader {
   }
 
   private holdersOf(roleId: string): string[] {
-    return [...this.activeIds].filter((userId) =>
-      (this.roleIdsByUser.get(userId) ?? []).includes(roleId),
+    return [...this.roleIdsByUser.keys()].filter((userId) =>
+      this.holds(userId, [roleId]),
     );
   }
 
@@ -147,58 +210,65 @@ export class TaskAudienceReader {
 
   /**
    * Who a target reaches now, never throwing: a role or group since deleted
-   * reaches nobody, and listed people who left or became alumni drop out.
-   * The chapter's Everyone role reaches the chapter.
+   * reaches nobody, and listed people who left drop out. A role or a person
+   * named is reached whatever the switches say; the chapter, a group and a
+   * tier leave out whoever holds a role with Tasks off (#8816). The chapter's
+   * Everyone role reaches the chapter.
    */
   async eligible(target: TaskAudienceTarget): Promise<string[]> {
+    return this.without(await this.reached(target), target.skipsRoleIds);
+  }
+
+  private async reached(target: TaskAudienceTarget): Promise<string[]> {
     switch (target.kind) {
       case 'chapter':
-        return [...this.activeIds];
+        return this.everyone(target);
       case 'role': {
         const role = await this.role(target.id);
-        if (!role || role.system_key === SystemRoleKeys.ALUMNI) return [];
+        if (!role) return [];
         return role.system_key === SystemRoleKeys.EVERYONE
-          ? [...this.activeIds]
+          ? this.everyone()
           : this.holdersOf(role.id);
       }
       case 'group': {
         if (!(await this.group(target.id))) return [];
         const ids = await this.membersOfGroup(target.id);
-        return [...new Set(ids)].filter((id) => this.activeIds.has(id));
+        return ids.filter((id) => !this.heldOut(id));
       }
       case 'tier':
         return (await this.tier(target.id))
           ? this.holdersOfTier(target.id)
           : [];
       case 'people':
-        return [...new Set(target.userIds)].filter((id) =>
-          this.activeIds.has(id),
-        );
+        return target.userIds;
     }
   }
 
   /**
    * A target for a new task, checked: the role or group must be the
-   * chapter's (and the role not Alumni), every listed person an active
-   * member, and the target must reach someone. 400 otherwise.
+   * chapter's, as must every role added to the chapter, every listed person
+   * a member, and the target must reach someone. 400 otherwise.
    */
   async resolve(target: TaskAudienceTarget): Promise<ResolvedTaskAudience> {
     switch (target.kind) {
-      case 'chapter':
+      case 'chapter': {
+        const alsoRoleIds = [...new Set(target.alsoRoleIds ?? [])];
+        for (const id of alsoRoleIds) {
+          if (!(await this.role(id))) {
+            throw new InvalidInputError("That role isn't in this chapter");
+          }
+        }
         return this.reaching(
           { kind: 'chapter', targetId: null, targetName: null },
-          [...this.activeIds],
+          this.everyone(target),
           TASK_AUDIENCE_COPY.nobodyInChapter,
+          { alsoRoleIds, alsoNoBaseRole: target.alsoNoBaseRole === true },
         );
+      }
       case 'role': {
         const role = await this.role(target.id);
         if (!role) {
           throw new InvalidInputError("That role isn't in this chapter");
-        }
-        if (role.system_key === SystemRoleKeys.ALUMNI) {
-          throw new InvalidInputError(
-            "Alumni don't get chapter tasks, so a task can't go to that role",
-          );
         }
         if (role.system_key === SystemRoleKeys.EVERYONE) {
           return this.resolve({ kind: 'chapter' });
@@ -238,7 +308,7 @@ export class TaskAudienceReader {
         if (userIds.length > TASK_PEOPLE_MAX) {
           throw new InvalidInputError(`Pick up to ${TASK_PEOPLE_MAX} people`);
         }
-        this.assertActive(userIds);
+        this.assertMembers(userIds);
         return this.reaching(
           { kind: 'people', targetId: null, targetName: null },
           userIds,
@@ -249,25 +319,29 @@ export class TaskAudienceReader {
   }
 
   /**
-   * Every listed person is an active member, alumni left out; a 400
-   * otherwise. The rule a list of people is held to wherever one is picked:
-   * a new task's, and people added to a group task (#5905).
+   * Every listed person is a member; a 400 otherwise. The rule a list of
+   * people is held to wherever one is picked: a new task's, and people added
+   * to a group task (#5905).
    */
-  assertActive(userIds: readonly string[]): void {
-    if (userIds.some((id) => !this.activeIds.has(id))) {
+  assertMembers(userIds: readonly string[]): void {
+    if (userIds.some((id) => !this.isMember(id))) {
       throw new InvalidInputError(
-        'Everyone you pick must be an active member of the chapter',
+        'Everyone you pick must be a member of the chapter',
       );
     }
   }
 
   private reaching(
-    found: Omit<ResolvedTaskAudience, 'userIds'>,
+    found: Pick<ResolvedTaskAudience, 'kind' | 'targetId' | 'targetName'>,
     userIds: string[],
     nobody: string,
+    also: Pick<ResolvedTaskAudience, 'alsoRoleIds' | 'alsoNoBaseRole'> = {
+      alsoRoleIds: [],
+      alsoNoBaseRole: false,
+    },
   ): ResolvedTaskAudience {
     if (userIds.length === 0) throw new InvalidInputError(nobody);
-    return { ...found, userIds };
+    return { ...found, ...also, userIds };
   }
 }
 
@@ -285,8 +359,8 @@ export function followerNameIn(
 
 /**
  * Reads who a task's audience reaches (Paul, 2026-11-18): the members a
- * group task copies to, and who may claim a task up for grabs. Alumni are
- * always left out (`spec/behavior/alumni.md`), as they were from Everyone.
+ * group task copies to, and who may claim a task up for grabs. Who is left
+ * out is the roles' Tasks switches' (`spec/behavior/rbac.md` § Included in).
  * Tasks grant no permission, so there is no rank rule: any `tasks:manage`
  * holder may give one to any role or group.
  */
@@ -306,20 +380,14 @@ export class TaskAudienceService {
 
   /** A reader over the chapter's members as they stand now. */
   async reader(chapterId: string): Promise<TaskAudienceReader> {
-    const [members, alumniRoleId] = await Promise.all([
+    const [members, inclusions] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
+      this.rbac.inclusions(chapterId),
     ]);
-    const roleIdsByUser = new Map<string, string[]>();
-    const activeIds = new Set<string>();
-    for (const member of members) {
-      const roleIds = member.role_ids ?? [];
-      roleIdsByUser.set(member.user_id, roleIds);
-      if (!alumniRoleId || !roleIds.includes(alumniRoleId)) {
-        activeIds.add(member.user_id);
-      }
-    }
-    return new TaskAudienceReader(chapterId, activeIds, roleIdsByUser, {
+    const roleIdsByUser = new Map(
+      members.map((member) => [member.user_id, member.role_ids ?? []]),
+    );
+    return new TaskAudienceReader(chapterId, roleIdsByUser, inclusions, {
       roleRepo: this.roleRepo,
       groupRepo: this.groupRepo,
       tierRepo: this.tierRepo,
@@ -356,7 +424,7 @@ export class TaskAudienceService {
    * they hold, `tier:` for its tier, `group:` for each group they are in that
    * can open a channel, as {@link RbacService.getChannelAccessHolder} reads
    * them for chat, so "who follows" and "who sees a channel" can't drift.
-   * None for an alumnus or a non-member: alumni get no chapter tasks.
+   * None for a non-member, or for a holder of a role with Tasks off.
    */
   async followEntriesOf(chapterId: string, userId: string): Promise<string[]> {
     const member = await this.memberRepo.findByUserAndChapter(
@@ -364,22 +432,23 @@ export class TaskAudienceService {
       chapterId,
     );
     if (!member) return [];
-    const holder = await this.rbac.getChannelAccessHolder(
-      chapterId,
-      member,
-      true,
-    );
-    if (holder.alumniEntries) return [];
+    const [holder, inclusions] = await Promise.all([
+      this.rbac.getChannelAccessHolder(chapterId, member, true),
+      this.rbac.inclusions(chapterId),
+    ]);
+    if (inclusions.leftOutOf('tasks', member.role_ids)?.kind === 'role') {
+      return [];
+    }
     return [...holder.entries];
   }
 
   /**
-   * The active members of the tier, role or group a task names in
-   * `followed_by` (#5473), read now; nobody for one since deleted or an
-   * entry that doesn't parse. Worked out as {@link followEntriesOf} grants
-   * entries (the roles in each member's `role_ids`, their tiers, the groups
-   * that open a channel; nobody holding the Alumni role), so whoever hears
-   * about a followed task can open it.
+   * The members of the tier, role or group a task names in `followed_by`
+   * (#5473), read now; nobody for one since deleted or an entry that doesn't
+   * parse. Worked out as {@link followEntriesOf} grants entries (the roles in
+   * each member's `role_ids`, their tiers, the groups that open a channel;
+   * nobody holding a role with Tasks off), so whoever hears about a followed
+   * task can open it.
    */
   async followerIds(chapterId: string, entry: string): Promise<string[]> {
     const parsed = parseTaskFollower(entry);
@@ -391,13 +460,15 @@ export class TaskAudienceService {
         this.reader(chapterId),
         this.groupRepo.findMemberIds(chapterId, parsed.id),
       ]);
-      return [...new Set(ids)].filter((id) => reader.activeIds.has(id));
+      return [...new Set(ids)].filter(
+        (id) => reader.isMember(id) && !reader.heldOut(id),
+      );
     }
-    const [members, alumniRoleId, roles] = await Promise.all([
+    const [members, roles] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
       this.roleRepo.findByChapter(chapterId),
     ]);
+    const inclusions = new RoleInclusions(roles);
     const roleIds = new Set(
       roles
         .filter((role) =>
@@ -407,12 +478,11 @@ export class TaskAudienceService {
         )
         .map((role) => role.id.toLowerCase()),
     );
-    const alumni = alumniRoleId?.toLowerCase() ?? null;
     const ids = new Set<string>();
     for (const member of members) {
       if (member.chapter_id && member.chapter_id !== chapterId) continue;
       const held = (member.role_ids ?? []).map((id) => id.toLowerCase());
-      if (alumni && held.includes(alumni)) continue;
+      if (inclusions.leftOutOf('tasks', held)?.kind === 'role') continue;
       if (held.some((id) => roleIds.has(id))) ids.add(member.user_id);
     }
     return [...ids];
@@ -421,9 +491,9 @@ export class TaskAudienceService {
   /**
    * A follower for a new or edited task, checked (#5473): an entry naming a
    * tier, role or group of the chapter that `userId` is in, so "From Exec
-   * board" is true when an officer sets it. Not the Everyone or Alumni role
-   * (the chapter, or nobody), nor a class year or a major, which open no
-   * channel either. Returns the entry as stored; 400 otherwise.
+   * board" is true when an officer sets it. Not the Everyone role (the
+   * chapter) or one with Tasks off (nobody), nor a class year or a major,
+   * which open no channel either. Returns the entry as stored; 400 otherwise.
    */
   async checkedFollower(
     chapterId: string,
@@ -463,7 +533,7 @@ export class TaskAudienceService {
           !!role &&
           role.chapter_id === chapterId &&
           role.system_key !== SystemRoleKeys.EVERYONE &&
-          role.system_key !== SystemRoleKeys.ALUMNI
+          roleIncludes(role, 'tasks')
         );
       }
       case 'group': {
@@ -521,15 +591,26 @@ export class TaskAudienceService {
   }
 
   /**
-   * Of `userIds`, the members who can be given a task now (active members,
-   * alumni left out), in the order given: the rule `create` holds a list of
-   * people to, for a caller that builds the list itself and would rather
-   * leave someone out than have the whole list refused.
+   * Of `userIds`, the members who can be given a task by name now, in the
+   * order given: the rule `create` holds a list of people to, for a caller
+   * that builds the list itself and would rather leave someone out than have
+   * the whole list refused.
    */
-  async activeAmong(chapterId: string, userIds: string[]): Promise<string[]> {
+  async membersAmong(chapterId: string, userIds: string[]): Promise<string[]> {
     if (userIds.length === 0) return [];
-    const { activeIds } = await this.reader(chapterId);
-    return userIds.filter((userId) => activeIds.has(userId));
+    const reader = await this.reader(chapterId);
+    return userIds.filter((userId) => reader.isMember(userId));
+  }
+
+  /**
+   * {@link membersAmong} for a set nobody picked one by one, "everyone" on
+   * minutes: as a task for everyone does, it leaves out whoever holds a role
+   * with Tasks off or no base role (#8816).
+   */
+  async includedAmong(chapterId: string, userIds: string[]): Promise<string[]> {
+    if (userIds.length === 0) return [];
+    const reader = await this.reader(chapterId);
+    return userIds.filter((userId) => reader.includes(userId));
   }
 
   /**

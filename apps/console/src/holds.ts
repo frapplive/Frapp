@@ -23,7 +23,7 @@ import { clearQueueHold } from "./hold-record.js";
 import { ON_GITHUB, pauseWords, queueHoldReason, releasedWords } from "./hold-words.js";
 
 /** A label set on GitHub longer ago than this, when the sweep first sees it, is recorded without telling anyone. */
-export const FRESH_HOURS = 1;
+const FRESH_HOURS = 1;
 
 /** The open issue and the open pull requests that say they close it: where a message about its hold goes. */
 async function addressesOf(db: Db, issue: number): Promise<number[]> {

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
 import { bundleHash, repack } from "../emulator-repack.mjs";
+import { screenText } from "../emulator-screen-text.mjs";
 import { evaluate, stepRunScript, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -235,6 +236,58 @@ describe("emulator-open-times", () => {
     const again = readRuns(dir);
     assert.equal(again[0].idleOn, "home");
     assert.deepEqual(again[0].idleCpu, { js: 2, total: 2 });
+  });
+});
+
+describe("emulator-screen-text (#9010)", () => {
+  // As Maestro 2.9.0 writes it: empty values left out, quotes doubled.
+  const csv = [
+    "element_num,depth,attributes,parent_num",
+    '0,0,"enabled=true",',
+    '1,1,"resource-id=com.android.systemui:id/status_bar; bounds=[0,0][1080,63]",0',
+    '2,2,"text=12:59; accessibilityText=12:59 AM; bounds=[42,0][152,63]",1',
+    '3,1,"resource-id=android:id/content; enabled=true",0',
+    '4,2,"accessibilityText=Back to Channels; bounds=[0,63][132,195]; clickable=true",3',
+    '5,2,"accessibilityText=Photo 1; bounds=[60,1500][228,1668]",3',
+    '6,2,"accessibilityText=Photo 2, uploading; bounds=[250,1500][418,1668]",3',
+    '7,2,"accessibilityText=Remove Photo 2; clickable=true",3',
+    '8,2,"text=Say ""hi""; then a second\nline",3',
+    '9,1,"resource-id=com.google.android.inputmethod.latin:id/keyboard_holder",0',
+    '10,2,"accessibilityText=Q",9',
+    '11,3,"text=1; enabled=true",10',
+    '12,1,"resource-id=toast; bounds=[42,100][1038,240]",0',
+    '13,2,"text=A photo didn\'t upload. Chat accepts common images — JPEG, PNG, GIF and WebP (no SVG).",12',
+    "",
+  ].join("\n");
+
+  it("names each photo in the box with its state, and a toast to its last word", () => {
+    const lines = screenText(csv);
+    assert.ok(lines.includes("accessibilityText=Photo 1"));
+    assert.ok(lines.includes("accessibilityText=Photo 2, uploading"));
+    assert.equal(
+      lines.at(-1),
+      "text=A photo didn't upload. Chat accepts common images — JPEG, PNG, GIF and WebP (no SVG).",
+    );
+  });
+
+  it("leaves out the keyboard and the status bar, whole", () => {
+    assert.deepEqual(
+      screenText(csv).filter((line) => /12:59|inputmethod|systemui|=Q$|text=1$/.test(line)),
+      [],
+    );
+  });
+
+  it("keeps an element on one line, whatever its text holds", () => {
+    assert.ok(screenText(csv).includes('text=Say "hi"; then a second line'));
+  });
+
+  it("says so when Maestro read nothing, as when the app is gone", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "screen-text-")), "hierarchy.csv");
+    writeFileSync(file, "");
+    const script = join(dirname(fileURLToPath(import.meta.url)), "../emulator-screen-text.mjs");
+    const run = spawnSync(process.execPath, [script, file], { encoding: "utf8" });
+    assert.equal(run.status, 0);
+    assert.equal(run.stdout, "Maestro read nothing of the app on screen.\n");
   });
 });
 

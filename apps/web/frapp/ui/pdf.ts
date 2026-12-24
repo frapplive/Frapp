@@ -118,7 +118,7 @@ export async function readPageSizes(
  * for at more is drawn at the most this allows and stretched to its room,
  * soft rather than blank.
  */
-export const MAX_CANVAS_PIXELS = 4096 * 4096;
+const MAX_CANVAS_PIXELS = 4096 * 4096;
 
 /** A page being drawn: wait for it, or stop it. */
 export type PdfDrawing = { done: Promise<void>; cancel: () => void };

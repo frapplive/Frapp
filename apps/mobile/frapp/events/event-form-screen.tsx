@@ -9,6 +9,8 @@ import {
 import {
   EVENT_FORM_LABELS,
   eventFormDraftFrom,
+  eventFormInvitedBeside,
+  eventFormNotInvited,
   eventFormUnmet,
   eventFormDated,
   eventFormRequiredEntries,
@@ -22,6 +24,7 @@ import {
   withEventFormDate,
   withEventFormEnd,
   withEventFormEveryone,
+  withEventFormInvited,
   withEventFormRequired,
   withEventFormStart,
   withEventFormType,
@@ -31,11 +34,7 @@ import {
   type EventFormField,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
-import {
-  useEventTypes,
-  useMyPermissions,
-  useViewerUserId,
-} from "@repo/hooks";
+import { useEventTypes, useMyPermissions, useViewerUserId } from "@repo/hooks";
 import {
   useEventEditTarget,
   type EditableEvent,
@@ -47,7 +46,15 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
-import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
+import {
+  useWhoChoices,
+  withNoBaseRoleChoice,
+  type WhoChoice,
+} from "@repo/hooks/event-who-choices";
+import {
+  useEventWhoReach,
+  type EventWhoReach,
+} from "@repo/hooks/event-who-reach";
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
@@ -69,6 +76,7 @@ import {
 import { RepeatRow } from "../calendar/repeat-row";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
+import { LeftOutList } from "../calendar/left-out-list";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
@@ -352,12 +360,15 @@ function EditEventForm({
 function whoLine(
   draft: EventFormDraft,
   who: ReturnType<typeof useWhoChoices>,
+  reach: EventWhoReach,
 ): string | null {
   if (!eventFormWhoEditable(draft)) return EVENT_FORM_LABELS.calendarOnlyWho;
   const listed = eventFormWho(draft.attendance);
   const names = [
-    ...(listed.everyone ? [EVENT_FORM_LABELS.everyone(who.memberCount)] : []),
-    ...listed.roles.map((id) => who.nameOf("role", id)),
+    ...(listed.everyone ? [EVENT_FORM_LABELS.everyone(reach.everyone)] : []),
+    ...listed.roles.map((id) =>
+      EVENT_FORM_LABELS.whoCount(who.nameOf("role", id), reach.countOf(id)),
+    ),
     ...listed.people.map((id) => who.nameOf("person", id)),
   ];
   return names.length > 0 ? names.join(", ") : null;
@@ -415,6 +426,7 @@ function EventFormFrame({
   const showsInOptions = useShowsInOptions();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
+  const reach = useEventWhoReach(draft.attendance);
   const unmet = grants.hold ?? hold ?? eventFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (...fields: EventFormField[]) =>
@@ -427,6 +439,14 @@ function EventFormFrame({
   const start = startIso ? new Date(startIso) : new Date();
   const listed = eventFormWho(draft.attendance);
   const whoEditable = eventFormWhoEditable(draft);
+  const beside = eventFormInvitedBeside(draft);
+  const leftOut = reach
+    .lines([...eventFormNotInvited(draft), ...beside])
+    .map((line) => ({
+      ...line,
+      name: who.nameOf("role", line.id),
+      added: beside.includes(line.id),
+    }));
   const takes = eventTakesAttendance({
     timing: eventFormTiming(draft),
     calendar_only: draft.attendance.calendarOnly === true,
@@ -573,16 +593,16 @@ function EventFormFrame({
           {whoEditable ? (
             <PickRow
               title={EVENT_FORM_LABELS.who}
-              value={whoLine(draft, who)}
+              value={whoLine(draft, who, reach)}
               placeholder={EVENT_FORM_LABELS.addWho}
             >
               <WhoFinder
                 label={EVENT_FORM_LABELS.addWho}
-                choices={who.choices}
+                choices={withNoBaseRoleChoice(who.choices, listed.roles)}
                 loading={who.loading}
                 picked={picked}
                 everyone={{
-                  label: EVENT_FORM_LABELS.everyone(who.memberCount),
+                  label: EVENT_FORM_LABELS.everyone(reach.everyone),
                   on: listed.everyone,
                   onToggle: (on) =>
                     update(
@@ -606,25 +626,53 @@ function EventFormFrame({
               title={EVENT_FORM_LABELS.who}
               trailing={
                 <Text numberOfLines={1} style={styles.fixed}>
-                  {whoLine(draft, who) ?? EVENT_FORM_LABELS.addWho}
+                  {whoLine(draft, who, reach) ?? EVENT_FORM_LABELS.addWho}
                 </Text>
               }
             />
           )}
+          {leftOut.length > 0 ? (
+            // Drawn once everyone on it was invited too: it is where they
+            // are left out again, as web's chips are.
+            <PickRow
+              title={EVENT_FORM_LABELS.notInvited}
+              value={
+                leftOut
+                  .filter((each) => !each.added)
+                  .map((each) => each.name)
+                  .join(", ") || null
+              }
+              placeholder={EVENT_FORM_LABELS.none}
+            >
+              <LeftOutList
+                lines={leftOut}
+                words={{
+                  add: EVENT_FORM_LABELS.invite,
+                  added: EVENT_FORM_LABELS.invited,
+                  addNamed: EVENT_FORM_LABELS.inviteWho,
+                  removeNamed: EVENT_FORM_LABELS.removeWho,
+                }}
+                track="event-form-screen: left out"
+                onChange={(id, added) =>
+                  update(
+                    added
+                      ? withEventFormInvited(draft, id)
+                      : withEventFormWhoRemoved(draft, "role", id),
+                  )
+                }
+              />
+            </PickRow>
+          ) : null}
         </Group>
         <ProblemLine problem={problemOf("where", "who")} />
         <Group>
-          {sets ? (
-            <RequiredRows
-              draft={draft}
-              update={update}
-              nameOf={(kind, id) =>
+          {sets
+            ? requiredRows(draft, update, (kind, id) =>
                 kind === "everyone"
                   ? EVENT_FORM_LABELS.everyone(null)
-                  : who.nameOf(kind, id ?? "")
-              }
-            />
-          ) : null}
+                  : who.nameOf(kind, id ?? ""),
+              )
+            : null}
           {sets ? (
             <TypeRow
               numeric
@@ -702,60 +750,56 @@ const TIMING_OPTIONS: readonly { value: EventTiming; label: string }[] = [
 /**
  * Required (#7897), web's `RequiredControl`: one switch while everyone
  * invited is treated alike, and "Choose who must come", entry by entry. An
- * event required for some and not others says who and draws no switch.
+ * event required for some and not others says who, and draws no switch where
+ * someone chose that entry by entry. Rows, not a component, so the group
+ * rules them apart.
  */
-function RequiredRows({
-  draft,
-  update,
-  nameOf,
-}: {
-  draft: EventFormDraft;
-  update: (next: EventFormDraft) => void;
-  nameOf: (kind: "everyone" | "role" | "person", id?: string) => string;
-}) {
+function requiredRows(
+  draft: EventFormDraft,
+  update: (next: EventFormDraft) => void,
+  nameOf: (kind: "everyone" | "role" | "person", id?: string) => string,
+): ReactNode[] {
   const entries = eventFormRequiredEntries(draft);
   const mixed = eventFormRequiredMixed(draft);
   const required = entries
     .filter((entry) => entry.required)
     .map((entry) => nameOf(entry.kind, entry.id))
     .join(", ");
-  return (
-    <>
-      {mixed ? null : (
-        <SwitchRow
-          title={EVENT_FORM_LABELS.required}
-          checked={draft.required}
-          onChange={(on) => update(withEventFormRequired(draft, on))}
-        />
-      )}
-      {entries.length > 1 ? (
-        <PickRow
-          title={
-            mixed
-              ? EVENT_FORM_LABELS.required
-              : EVENT_FORM_LABELS.chooseRequired
-          }
-          value={mixed ? required : null}
-          placeholder={mixed ? undefined : EVENT_FORM_LABELS.none}
-        >
-          <View style={styles.choose}>
-            {entries.map((entry) => (
-              <Checkbox
-                track="event-form-screen: name of"
-                key={`${entry.kind}:${entry.id ?? ""}`}
-                checked={entry.required}
-                onCheckedChange={(on) =>
-                  update(withEventFormEntryRequired(draft, entry, on))
-                }
-              >
-                {nameOf(entry.kind, entry.id)}
-              </Checkbox>
-            ))}
-          </View>
-        </PickRow>
-      ) : null}
-    </>
-  );
+  return [
+    mixed ? null : (
+      <SwitchRow
+        key="required"
+        title={EVENT_FORM_LABELS.required}
+        checked={draft.required}
+        onChange={(on) => update(withEventFormRequired(draft, on))}
+      />
+    ),
+    entries.length > 1 ? (
+      <PickRow
+        key="choose"
+        title={
+          mixed ? EVENT_FORM_LABELS.required : EVENT_FORM_LABELS.chooseRequired
+        }
+        value={required || null}
+        placeholder={EVENT_FORM_LABELS.none}
+      >
+        <View style={styles.choose}>
+          {entries.map((entry) => (
+            <Checkbox
+              track="event-form-screen: name of"
+              key={`${entry.kind}:${entry.id ?? ""}`}
+              checked={entry.required}
+              onCheckedChange={(on) =>
+                update(withEventFormEntryRequired(draft, entry, on))
+              }
+            >
+              {nameOf(entry.kind, entry.id)}
+            </Checkbox>
+          ))}
+        </View>
+      </PickRow>
+    ) : null,
+  ];
 }
 
 /**

@@ -35,7 +35,8 @@ export function readRolePickerPayload(
 
 /**
  * Under a role the viewer can't join or leave now, held or not, on web and the
- * phone: an officer unmarked it, or the viewer is an alum (#5650).
+ * phone: an officer unmarked it, or a role of theirs leaves them out of events
+ * (#5650).
  */
 export const ROLE_PICKER_CLOSED_CAPTION =
   "Closed. An officer can add or remove it.";
@@ -54,8 +55,8 @@ export interface RolePickerRoleState {
  * - `join`: a role they may join and don't hold;
  * - `leave`: a role they hold and may leave (still marked, #5650);
  * - `closed`: a role still in the chapter they can't join or leave now (an
- *   officer unmarked it, or the viewer is an alum who doesn't hold it), drawn
- *   without a button.
+ *   officer unmarked it, or they don't hold it and a role of theirs leaves
+ *   them out of events), drawn without a button.
  *
  * A role deleted since the card was posted is left out.
  */

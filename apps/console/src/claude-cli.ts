@@ -48,7 +48,7 @@ export const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
 /** The header the meter answers to (proven 2026-12-07). */
 export const USAGE_BETA = "oauth-2025-04-20";
 /** How long a started sign-in waits for its code before it is ended. */
-export const SIGN_IN_MINUTES = 10;
+const SIGN_IN_MINUTES = 10;
 /** The sign-in link, once whitespace after it shows it is whole: a link cut between two reads is not taken. */
 const LINK = /https:\/\/claude\.ai\/oauth\/authorize\S+(?=\s)/;
 /** How long a CLI that was asked to stop gets to finish writing its files before it is killed. */
@@ -91,7 +91,7 @@ export function parseMeter(body: unknown): MeterLimit[] {
 export const RENEW_AHEAD_MS = 5 * 60_000;
 
 /** How long after the one-turn prompt failed to renew a sign-in it is tried again: each spends a little usage. */
-export const RENEW_RETRY_MS = 15 * 60_000;
+const RENEW_RETRY_MS = 15 * 60_000;
 
 /** A cloud session id no account has, in the CLI's own id shape: sending to it needs a signed-in request, and is refused as not found. */
 const NO_SESSION = "session_01" + "1".repeat(22);

@@ -10,16 +10,19 @@ import {
 import {
   EVENT_FORM_LABELS,
   eventFormDraftFrom,
+  eventFormNotInvited,
   eventFormUnmet,
   eventFormDated,
   eventFormRequiredEntries,
   eventFormRequiredMixed,
+  eventFormRequiredPartly,
   eventFormTiming,
   eventFormWho,
   eventFormWhoEditable,
   withEventFormCalendarOnly,
   withEventFormEntryRequired,
   withEventFormEveryone,
+  withEventFormInvited,
   withEventFormRequired,
   withEventFormType,
   withEventFormWhoAdded,
@@ -41,7 +44,12 @@ import {
   type EventFormGrants,
   type EventFormProblem,
 } from "@repo/hooks/event-form";
-import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
+import {
+  useWhoChoices,
+  withNoBaseRoleChoice,
+  type WhoChoice,
+} from "@repo/hooks/event-who-choices";
+import { useEventWhoReach } from "@repo/hooks/event-who-reach";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -66,6 +74,7 @@ import { Button } from "../ui/button";
 import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { TextArea, TextField } from "../ui/field";
+import { goThenKeepFocus } from "../ui/focus";
 import { NumberField } from "../ui/number-field";
 import {
   FormPane,
@@ -379,6 +388,7 @@ function EventFormFrame({
   const titleRef = useFocusFirst();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
+  const reach = useEventWhoReach(draft.attendance);
   const unmet = grants.hold ?? hold ?? eventFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (field: EventFormField) =>
@@ -389,6 +399,7 @@ function EventFormFrame({
   const start = startIso ? new Date(startIso) : new Date();
   const listed = eventFormWho(draft.attendance);
   const whoEditable = eventFormWhoEditable(draft);
+  const notInvited = reach.lines(eventFormNotInvited(draft));
   const takes = eventTakesAttendance({
     timing: eventFormTiming(draft),
     calendar_only: draft.attendance.calendarOnly === true,
@@ -589,7 +600,11 @@ function EventFormFrame({
           className="fr:min-w-0 fr:flex-1"
         />
       </PropertyRow>
-      <PropertyRow label={EVENT_FORM_LABELS.who} problem={problemOf("who")}>
+      <PropertyRow
+        folds
+        label={EVENT_FORM_LABELS.who}
+        problem={problemOf("who")}
+      >
         {!whoEditable ? (
           <span className="fr:text-label fr:text-text-muted">
             {EVENT_FORM_LABELS.calendarOnlyWho}
@@ -598,6 +613,7 @@ function EventFormFrame({
           <>
             {listed.everyone ? (
               <Chip
+                count={reach.everyone}
                 onRemove={() =>
                   update(withEventFormWhoRemoved(draft, "everyone"))
                 }
@@ -605,21 +621,28 @@ function EventFormFrame({
                   EVENT_FORM_LABELS.everyone(null),
                 )}
               >
-                {EVENT_FORM_LABELS.everyone(who.memberCount)}
+                {EVENT_FORM_LABELS.everyone(null)}
               </Chip>
             ) : (
               <LinkButton
                 size="meta"
-                onClick={() => update(withEventFormEveryone(draft))}
+                onClick={(event) =>
+                  goThenKeepFocus(event.currentTarget, () =>
+                    update(withEventFormEveryone(draft)),
+                  )
+                }
               >
                 {EVENT_FORM_LABELS.addEveryone}
               </LinkButton>
             )}
             {whoChips.map((chip) => {
               const name = who.nameOf(chip.kind, chip.id);
+              const count =
+                chip.kind === "role" ? reach.countOf(chip.id) : null;
               return (
                 <Chip
                   key={`${chip.kind}:${chip.id}`}
+                  count={count}
                   onRemove={() =>
                     update(withEventFormWhoRemoved(draft, chip.kind, chip.id))
                   }
@@ -631,7 +654,7 @@ function EventFormFrame({
             })}
             <WhoFinder
               label={EVENT_FORM_LABELS.addWho}
-              choices={who.choices}
+              choices={withNoBaseRoleChoice(who.choices, listed.roles)}
               loading={who.loading}
               picked={picked}
               onToggle={(choice, on) =>
@@ -646,8 +669,26 @@ function EventFormFrame({
           </>
         )}
       </PropertyRow>
+      {notInvited.length > 0 ? (
+        <PropertyRow folds label={EVENT_FORM_LABELS.notInvited}>
+          {notInvited.map(({ id, count }) => (
+            <Chip
+              key={id}
+              track="event-form: invite"
+              count={count}
+              offer={EVENT_FORM_LABELS.invite}
+              onPress={() => update(withEventFormInvited(draft, id))}
+            >
+              {who.nameOf("role", id)}
+            </Chip>
+          ))}
+        </PropertyRow>
+      ) : null}
       {grants.setsRequirements && takes ? (
-        <PropertyRow label={EVENT_FORM_LABELS.required}>
+        <PropertyRow
+          folds={eventFormRequiredEntries(draft).length > 1}
+          label={EVENT_FORM_LABELS.required}
+        >
           <RequiredControl
             draft={draft}
             update={update}
@@ -680,7 +721,8 @@ function EventFormFrame({
  * Required (#7897): one switch while everyone invited is treated alike, and
  * a chooser of who must come, entry by entry, as today's attendance editor
  * sets it per role, tier and person. An event required for some and not
- * others says who and draws no switch, so one press can't flatten it.
+ * others says who, and draws no switch where someone chose that entry by
+ * entry, so one press can't flatten it.
  */
 function RequiredControl({
   draft,
@@ -692,12 +734,11 @@ function RequiredControl({
   nameOf: (kind: "everyone" | "role" | "person", id?: string) => string;
 }) {
   const entries = eventFormRequiredEntries(draft);
-  const mixed = eventFormRequiredMixed(draft);
   const required = entries.filter((entry) => entry.required);
   return (
-    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:items-center fr:justify-end fr:gap-2">
-      {mixed ? (
-        <span className="fr:min-w-0 fr:truncate fr:text-label fr:text-text">
+    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-wrap fr:items-center fr:justify-end fr:gap-2 fr:@max-property-fold:justify-start">
+      {eventFormRequiredPartly(draft) ? (
+        <span className="fr:max-w-full fr:truncate fr:text-label fr:text-text">
           {EVENT_FORM_LABELS.requiredSome(
             required.map((entry) => nameOf(entry.kind, entry.id)).join(", "),
           )}
@@ -719,7 +760,7 @@ function RequiredControl({
           }
         />
       ) : null}
-      {mixed ? null : (
+      {eventFormRequiredMixed(draft) ? null : (
         <Switch
           label={EVENT_FORM_LABELS.required}
           checked={draft.required}

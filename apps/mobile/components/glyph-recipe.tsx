@@ -10,7 +10,7 @@ import { tint } from "@/lib/theme";
  * (#3428). The new screens draw `apps/mobile/frapp/ui/symbol.tsx` instead.
  */
 
-export const STROKE_WIDTH = 1.6;
+const STROKE_WIDTH = 1.6;
 
 /** The emphasis fill: the stroke hue, faint enough to stay behind the lines. */
 const EMPHASIS_FILL_ALPHA = 0.16;
@@ -21,7 +21,7 @@ const EMPHASIS_FILL_ALPHA = 0.16;
  * border, so borrowing it would drift the glyph the next time hairlines are
  * retuned.
  */
-export const NEUTRAL_FILL = "rgba(255,255,255,0.06)";
+const NEUTRAL_FILL = "rgba(255,255,255,0.06)";
 
 /** A list row's leading icon, {@link Frame}'s default. */
 const DEFAULT_SIZE = 20;

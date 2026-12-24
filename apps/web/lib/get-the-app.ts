@@ -7,8 +7,7 @@ import { OPENED_FROM_APP_KEY, OPENED_FROM_APP_VALUE } from "@repo/validation";
  * is about this phone, so dismissing it on one phone says nothing about
  * another, and a member who installs the app stops using this browser anyway.
  */
-export const GET_THE_APP_DISMISSED_STORAGE_KEY =
-  "frapp.web.get-the-app-dismissed";
+const GET_THE_APP_DISMISSED_STORAGE_KEY = "frapp.web.get-the-app-dismissed";
 
 /**
  * Set for the tab's session when a page was opened by the app itself

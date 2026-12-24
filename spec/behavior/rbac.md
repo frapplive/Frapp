@@ -39,13 +39,12 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Lifecycle rules are separate from permissions
 
-- What an alum can't do (log study hours, check in to an event unless it invites by role, stake on a prediction) hangs on holding the Alumni role, not on a permission. Those routes ask for `members:view`, which alumni also hold, so the services enforce it and the guard can't. Chat has no such rule: its lists decide.
-- Holding the Alumni role is what restricts. A member who still has to act shouldn't carry it, whatever else they hold.
+- What a member is left out of (events and tasks for everyone, study hours, points) hangs on their roles' switches ([§ Included in](#included-in)), not on a permission. Those routes ask for `members:view`, which the people left out hold too, so the services enforce it and the guard can't. Chat has no such rule: its lists decide.
 
 ## Role Lifecycle
 
 - Find a system role by its `system_key`, never by name, because chapters rename them. The API can't write the key, so nobody can make a role that passes for a seeded one.
-- A chapter that renamed a system role before keys existed has no key on it. There the Alumni limits don't apply, but the presidency claim refuses everyone, because the claim grants `*`.
+- A chapter that renamed a system role before keys existed has no key on it. Such a role isn't a base role and starts with every switch on ([§ Included in](#included-in)), and the presidency claim refuses everyone, because the claim grants `*`.
 - The President role is found as the system role that carries `*`, not by its key, because of those same chapters.
 - Starting permissions reach new chapters only. An existing chapter gets a new one when a migration grants it or when its officers switch it on (Paul, 2026-11-10).
 - Members start with broad permissions and a chapter tightens them (Paul, 2026-11-07, #3709). The officer tiers carry the member permissions too, because an officer invited straight into an office may hold no base role.
@@ -62,6 +61,20 @@ A line marked *(untested)* is built but no test pins it.
 - Everyone is exempt from the rank rule and from the rule that you must hold what you give, because every member gets it anyway.
 - On an invite, "Member" and "Everyone" mean the Everyone role unless a role still has that name, because shipped phone builds send them.
 - A role or tier can't take a name that reads as `@everyone`, `@here` or `@Frapp`, because pinging it would never reach it. Only a change of name is checked, so an older role with such a name can still be edited.
+
+## Included in
+
+Four switches on a role's page say what its holders are included in: **Events for everyone**, **Tasks for everyone**, **Study hours** and **Points** (Paul, 2026-12-23, #8816). They replaced rules that read the Alumni role. The rule is `role-inclusion.ts` in `@repo/validation`. No limit may read the Alumni role itself.
+
+- A role starts with all four on. Alumni starts with all four off, and a chapter can change that.
+- Off on any role a member holds wins, whatever their other roles say, so an alum who is also Treasurer is still left out.
+- A switch is only about what is for everyone. Naming a role or a person always reaches them.
+- A member with no base role (New Member, Actives, Alumni) is left out of all four until an officer gives them one. An office alone doesn't count. In a chapter with no base roles, nobody is left out for this.
+- Events and tasks read the switches when one is made, so those already made keep who they were for. Study hours, points and Up for grabs read them live. The details are each area's: [events](events.md#who-everyone-leaves-out), [tasks](tasks.md#who-a-task-leaves-out), [study hours](study-hours.md#on-your-own), [points](points.md#leaderboard).
+- Whoever may edit the role may flip its switches ([§ Rank](#rank)). They grant nothing, so there is no rule that you must be included yourself.
+- Everyone has no switches, because it is what "everyone" means before a role leaves anyone out.
+- A role members pick themselves (Non-chapter business) always has all four on, or a member could pick their way out of a required event. A role with one off can't be marked, and a marked role's can't be turned off. A database constraint holds the same.
+- Each flip is in the chapter's audit log, with who did it.
 
 ## Tiers and overrides
 
@@ -102,7 +115,7 @@ A line marked *(untested)* is built but no test pins it.
 - A role members can pick for themselves must have no `system_key`, sit outside the tiers and hold nothing beyond `channels:read:` strings. Even a tier below Actives is refused, because a later tier edit could give the role permissions or lift it into the presidency claim.
 - Marking a role needs the officer to hold everything it carries, because marking gives it to anyone who asks.
 - A database constraint holds the same rule for every writer. A save that read the role before it was marked fails instead of handing members a permission.
-- An alum can't join one, because an event that lists a role lets its holders check in past the alumni rule. They can still leave one.
+- Someone holding a role with Events for everyone off can't join one, because an event that names a role invites its holders whatever their switches say, and that is an officer's choice. They can still leave one.
 - A member can leave only a role that is still marked, so a role an officer gave stays until an officer takes it off (Paul, 2026-11-19, #5650).
 - Joins and leaves are audited for officers only, because one role picker can draw a join from every member.
 - Where picking shows in the apps is provisional until Shawn settles it with Paul (2026-11-14).

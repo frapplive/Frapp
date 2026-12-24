@@ -216,7 +216,7 @@ export type PushedAt = (branch: string) => Promise<Date | null>;
  * GitHub, and a newer commit counts as activity. Only those: the rest are
  * not stalled whatever their branch says.
  */
-export async function withPushes(candidates: readonly StallCandidate[], settings: StallSettings, now: Date, pushedAt: PushedAt | null): Promise<StallCandidate[]> {
+async function withPushes(candidates: readonly StallCandidate[], settings: StallSettings, now: Date, pushedAt: PushedAt | null): Promise<StallCandidate[]> {
   if (!pushedAt) return [...candidates];
   return Promise.all(
     candidates.map(async (candidate) => {

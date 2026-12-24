@@ -133,7 +133,7 @@ export function CitationMarker({
  * name, so a long thread stays short. A file is dimmed in place while its
  * link is fetched: no spinner.
  */
-export function SourceChip({
+function SourceChip({
   number,
   source,
   row = false,

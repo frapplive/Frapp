@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { whoChoicesFrom, whoChoicesMatching } from "./event-who-choices";
+import { NO_BASE_ROLE_ENTRY } from "@repo/validation";
+import {
+  whoChoicesFrom,
+  whoChoicesMatching,
+  withNoBaseRoleChoice,
+} from "./event-who-choices";
 
 const roles = [
   { id: "r-exec", name: "Executive Board", permissions: [], is_system: false },
@@ -13,7 +18,7 @@ const members = [
 const loaded = { rolesLoaded: true, tiersLoaded: true };
 
 describe("the people and roles finder", () => {
-  it("lists roles, then people by name, and counts the chapter", () => {
+  it("lists roles, then people by name", () => {
     const found = whoChoicesFrom(roles, [], members, {
       people: true,
       roles: true,
@@ -25,7 +30,6 @@ describe("the people and roles finder", () => {
       "Devin Okafor",
       "Maya Kim",
     ]);
-    expect(found.memberCount).toBe(2);
     expect(found.nameOf("person", "u2")).toBe("Maya Kim");
     expect(found.nameOf("role", "r-exec")).toBe("Executive Board");
   });
@@ -36,7 +40,9 @@ describe("the people and roles finder", () => {
       roles: false,
       ...loaded,
     });
-    expect(found.choices.every((choice) => choice.kind === "person")).toBe(true);
+    expect(found.choices.every((choice) => choice.kind === "person")).toBe(
+      true,
+    );
   });
 
   it("finds by the start of any word", () => {
@@ -52,5 +58,25 @@ describe("the people and roles finder", () => {
       "New Members",
     ]);
     expect(whoChoicesMatching(choices, " ")).toHaveLength(4);
+  });
+
+  it("lists members with no base role after the roles, only while invited (#8816)", () => {
+    const { choices } = whoChoicesFrom(roles, [], members, {
+      people: true,
+      roles: true,
+      ...loaded,
+    });
+    expect(withNoBaseRoleChoice(choices, ["r-exec"])).toBe(choices);
+    expect(
+      withNoBaseRoleChoice(choices, [NO_BASE_ROLE_ENTRY]).map(
+        (choice) => choice.name,
+      ),
+    ).toEqual([
+      "Executive Board",
+      "New Members",
+      "No base role",
+      "Devin Okafor",
+      "Maya Kim",
+    ]);
   });
 });

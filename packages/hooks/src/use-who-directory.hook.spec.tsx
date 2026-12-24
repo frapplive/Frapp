@@ -28,7 +28,7 @@ describe("useWhoDirectory (#5502)", () => {
     const { result } = renderHook(() => useWhoDirectory(), { wrapper });
 
     await waitFor(() => expect(result.current.people).toBe("ready"));
-    expect(result.current.directory.activeIds).toEqual(["u-1"]);
+    expect(result.current.directory.everyoneIds).toEqual(["u-1"]);
     // Roles count nobody without the members read, so that tab says so.
     expect(result.current.sets).toBe("error");
   });
@@ -61,7 +61,7 @@ describe("useWhoDirectory (#5502)", () => {
     );
     expect(result.current.people).toBe("loading");
     expect(result.current.sets).toBe("loading");
-    expect(result.current.directory.activeIds).toEqual([]);
+    expect(result.current.directory.everyoneIds).toEqual([]);
   });
 
   it("is still loading while the roster is out for the failed members", async () => {
@@ -91,7 +91,7 @@ describe("useWhoDirectory (#5502)", () => {
     const { result } = renderHook(() => useWhoDirectory(), { wrapper });
 
     await waitFor(() => expect(result.current.people).toBe("error"));
-    expect(result.current.directory.activeIds).toEqual([]);
+    expect(result.current.directory.everyoneIds).toEqual([]);
   });
 
   it("reads the people again on retry", async () => {

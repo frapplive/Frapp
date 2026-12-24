@@ -82,7 +82,7 @@ function build(switchOn = true) {
           { taskId: string } | { open: Record<string, unknown> } | null
         >(),
     ),
-    activeAmong: jest.fn(async (_chapterId: string, ids: string[]) =>
+    includedAmong: jest.fn(async (_chapterId: string, ids: string[]) =>
       ids.filter((id) => id !== ALUM),
     ),
   };
@@ -1497,7 +1497,9 @@ describe('makePostedTasks: named action items become tasks as minutes post (#644
   it('keeps going past an item whose task cannot be made, and gives its claim back', async () => {
     const { service, tasks, itemTasks } = build();
     tasks.create
-      .mockRejectedValueOnce(new Error('Assignee must be an active member'))
+      .mockRejectedValueOnce(
+        new Error('Assignee must be a member of the chapter'),
+      )
       .mockResolvedValueOnce({ id: 't-2', group_id: null });
     const made = await service.makePostedTasks(
       posted([

@@ -11,9 +11,9 @@ import {
  * {@link saveChatBackgroundPick}.
  */
 
-export const BACKGROUND_TYPE_REFUSAL =
+const BACKGROUND_TYPE_REFUSAL =
   "Backgrounds can be JPEG, PNG, GIF or WebP.";
-export const BACKGROUND_SIZE_REFUSAL = `Background photos can be up to ${MAX_UPLOAD_LABEL}.`;
+const BACKGROUND_SIZE_REFUSAL = `Background photos can be up to ${MAX_UPLOAD_LABEL}.`;
 export const BACKGROUND_SAVE_FAILED = "Couldn't change the background.";
 
 /** Mints the signed URL on the background route for this scope (`useRequestChatBackgroundPhotoUrl`). */
@@ -46,7 +46,7 @@ export type ChatBackgroundSaveResult =
  * 400s an undeclared field, so `size_bytes` is dropped here; the client-side
  * gate has already checked the size. Never throws.
  */
-export function pickAndSetChatBackgroundPhoto(deps: {
+function pickAndSetChatBackgroundPhoto(deps: {
   requestPhotoUrl: RequestBackgroundPhotoUrl;
   save: SaveChatBackground;
 }): Promise<ConfirmedImageResult> {

@@ -98,6 +98,13 @@
     // Declarations for search-indexing.mjs: the apps import the .mjs, which
     // these type, so knip never sees a consumer of the .d.mts itself.
     "packages/validation/search-indexing.d.mts": ["exports"],
+    // Both apps' role specs load it inside vi.hoisted with import("..."), which knip doesn't follow.
+    "packages/hooks/src/roles-page-fixtures.ts": ["exports"],
+    // viewer-page.spec.ts loads it with createRequire, which knip doesn't follow.
+    "apps/mobile/scripts/build-pdf-viewer.cjs": ["exports"],
+    // Uploaded minutes: no screen offers it since the new look, spec/behavior/meetings.md
+    // still promises it, and #9001 asks whether it comes back or goes.
+    "packages/hooks/src/use-minutes-file.ts": ["exports", "types"],
   },
   // Every workspace lints through @repo/eslint-config, which owns eslint; the
   // rest are system binaries the scripts expect on PATH (faketime is

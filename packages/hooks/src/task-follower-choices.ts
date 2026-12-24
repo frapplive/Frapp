@@ -6,7 +6,9 @@
  * platform-free, so any From control can list them; the phone's From sheet
  * does.
  *
- * Left out, as the API refuses or nothing would come of them: a class year
+ * Left out, as the API refuses or nothing would come of them: every one of
+ * them for a viewer holding a role with Tasks off, who follows no task
+ * (`TaskAudienceService.followEntriesOf`, #8816), a class year
  * or a major (automatic groups members set themselves, which open nothing), and the tier holding the Everyone
  * role, which is the whole chapter.
  */
@@ -34,7 +36,7 @@ export interface FollowerChoice {
   name: string;
   /** Its kind's heading, a class's in the chapter's own word. */
   heading: string;
-  /** How many active members it reaches now. */
+  /** How many members follow a task from it now. */
   count: number;
 }
 
@@ -70,7 +72,7 @@ export function followerChoices(
   },
 ): FollowerChoice[] {
   const viewer = directory.people.find((person) => person.isViewer)?.userId;
-  if (!viewer) return [];
+  if (!viewer || directory.heldOut.has(viewer)) return [];
   const selfSet = new Set(
     (reads.groups ?? [])
       .filter((group) => group.kind && !groupKindOpensChannels(group.kind))
@@ -94,7 +96,7 @@ export function followerChoices(
       kind,
       name,
       heading: (kind === "group" && reads.classTerm) || FOLLOWER_HEADINGS[kind],
-      count: memberIds.length,
+      count: memberIds.filter((id) => !directory.heldOut.has(id)).length,
     });
   };
   for (const tier of directory.tiers) {

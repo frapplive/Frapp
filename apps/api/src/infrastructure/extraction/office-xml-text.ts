@@ -290,7 +290,7 @@ const NAMED_ENTITIES: Record<string, string> = {
 };
 
 /** XML's entities and character references, as their characters. */
-export function decode(text: string): string {
+function decode(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, ref: string) => {
     if (ref[0] !== '#') return NAMED_ENTITIES[ref] ?? whole;
     const code =
@@ -322,7 +322,7 @@ const BUILT_IN_DATE_FORMATS = new Set([
 ]);
 
 /** A custom format code shows a date when it has d, m or y outside quotes and brackets. */
-export function isDateFormatCode(code: string): boolean {
+function isDateFormatCode(code: string): boolean {
   const bare = code
     .replace(/"[^"]*"/g, '')
     .replace(/\[[^\]]*\]/g, '')
@@ -331,7 +331,7 @@ export function isDateFormatCode(code: string): boolean {
 }
 
 /** Which cell styles (`s`) show their number as a date or time. */
-export function dateStyles(styles: string | null): Set<number> {
+function dateStyles(styles: string | null): Set<number> {
   const dated = new Set<number>();
   if (!styles) return dated;
   const customDate = new Set<number>();

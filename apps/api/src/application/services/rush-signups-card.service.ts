@@ -22,10 +22,10 @@ import { RushSettingsService } from './rush-settings.service';
  * (#8526). Not `rush`, which would open the pipeline and mark this read
  * there.
  */
-export const RUSH_SETTINGS_NOTIFICATION_SCREEN = 'rush_settings';
+const RUSH_SETTINGS_NOTIFICATION_SCREEN = 'rush_settings';
 
 /** The card's idempotency key: one a day in a channel, whoever signs up first. */
-export function rushSignupsCardKey(day: string): string {
+function rushSignupsCardKey(day: string): string {
   return `rush-signups:${day}`;
 }
 

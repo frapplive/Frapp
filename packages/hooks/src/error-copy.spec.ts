@@ -45,6 +45,21 @@ describe("errorCopy", () => {
     );
   });
 
+  it("says why a task's who was refused (#8816)", () => {
+    expect(errorCopy(nest(403, "This task isn't up for grabs for you"))).toBe(
+      "This task isn't up for grabs for you.",
+    );
+    expect(
+      errorCopy(nest(400, "Everyone is left out of tasks right now")),
+    ).toBe("Everyone is left out of tasks right now.");
+    expect(errorCopy(nest(400, "That role isn't in this chapter"))).toBe(
+      "That role isn't in the chapter anymore.",
+    );
+    expect(
+      errorCopy(nest(400, "Everyone you pick must be a member of the chapter")),
+    ).toBe("Someone you picked isn't in the chapter anymore.");
+  });
+
   it("words a refused role change by the rule that refused it (#5730)", () => {
     expect(
       errorCopy(

@@ -33,7 +33,7 @@ import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useNowDate } from "./use-now";
 
 /** An event that is on, as its row in Now says it. */
-export interface NowRow {
+interface NowRow {
   eventId: string;
   title: string;
   /** "Until 8:30 PM", drawn in green. */
@@ -47,7 +47,7 @@ export interface NowRow {
 }
 
 /** An event ahead: "Tomorrow 5:00 PM · Chapter house". */
-export interface NextRow {
+interface NextRow {
   eventId: string;
   title: string;
   meta: string;
@@ -74,7 +74,7 @@ function clock(instant: string): string {
 }
 
 /** One event under way, in words. */
-export function nowRow(event: EventNow): NowRow {
+function nowRow(event: EventNow): NowRow {
   const marked = event.checked_in === true;
   const place = event.location?.trim() || null;
   return {

@@ -12,7 +12,7 @@ type LoopHistogram = ReturnType<typeof monitorEventLoopDelay>;
  * request, not a measurement of it, and it can't see a request Cloud Run held
  * before handing it to the container.
  */
-export const RESOLUTION_MS = 10;
+const RESOLUTION_MS = 10;
 const WINDOW_MS = 1_000;
 
 export class EventLoopWait {

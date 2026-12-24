@@ -140,8 +140,8 @@ describe('normalizePeople (#6304)', () => {
     ).toThrow(InvalidInputError);
   });
 
-  it('keeps a calendar-only event free of Required or Optional people', () => {
-    expect(calendarOnlyRolesProblem({ optional_user_ids: ['a1'] })).toMatch(
+  it('keeps a calendar-only event free of Required people', () => {
+    expect(calendarOnlyRolesProblem({ required_user_ids: ['a1'] })).toMatch(
       /people/,
     );
     expect(calendarOnlyRolesProblem({ required_user_ids: [] })).toBeNull();

@@ -19,7 +19,7 @@ import {
 /** The most lines the card shows before "Show 2 more". */
 export const AWAY_ROWS_MAX = 3;
 
-export type AwayRowKind = "mention" | "announcement" | "busy";
+type AwayRowKind = "mention" | "announcement" | "busy";
 
 export interface AwayRow {
   channelId: string;

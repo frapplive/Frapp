@@ -40,7 +40,7 @@ import {
  * dropped without the member being told.
  */
 
-export type DictationPhase = "idle" | "listening" | "cleaning";
+type DictationPhase = "idle" | "listening" | "cleaning";
 
 /** Why the last try ended short: a failure, or the field filled up. */
 export type DictationNotice = DictationFailure | "full";

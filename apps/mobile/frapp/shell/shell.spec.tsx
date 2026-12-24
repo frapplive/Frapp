@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   startThread: vi.fn(() => "t-new"),
   savedActions: null as string[] | null,
+  /** The areas the viewer's roles leave them out of (#8816). */
+  leftOutOf: [] as string[],
   /** The server has AI and the chapter has it on (`useMayAsk`'s other half). */
   aiOn: true,
   leave: vi.fn(),
@@ -96,6 +98,9 @@ vi.mock("@repo/hooks", async () => {
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
   };
 });
+vi.mock("@repo/hooks/use-my-roles", () => ({
+  useIncludesMe: (area: string) => !state.leftOutOf.includes(area),
+}));
 vi.mock("@repo/hooks/shell-look", async (original) => {
   const { shellLook } =
     await original<typeof import("@repo/hooks/shell-look")>();
@@ -400,6 +405,7 @@ describe("the phone's shell", () => {
     state.memberships = [membership("c1", "Northfield")];
     state.notifications = [];
     state.savedActions = null;
+    state.leftOutOf = [];
     state.aiOn = true;
     state.selectChapter = vi.fn(async () => true);
   });
@@ -540,6 +546,19 @@ describe("the phone's shell", () => {
       const tiles = labels("button");
       expect(tiles).toEqual(expect.arrayContaining(["Log hours", "Upload"]));
       expect(tiles).not.toContain("New event");
+    });
+
+    it("offers Study only to someone study hours include (#8816)", async () => {
+      state.savedActions = ["study", "message"];
+      await bar();
+      await press("New");
+      expect(labels("button")).toContain("Study");
+      act(() => tree?.unmount());
+      state.leftOutOf = ["study_hours"];
+      await bar();
+      await press("New");
+      expect(labels("button")).toContain("New message");
+      expect(labels("button")).not.toContain("Study");
     });
 
     it("draws no ask line for someone who may not ask", async () => {

@@ -95,6 +95,10 @@ export function roleFixture(overrides: Partial<Role> = {}): Role {
     tier_id: null,
     permission_overrides: {},
     self_assignable: false,
+    included_in_events: true,
+    included_in_tasks: true,
+    included_in_study_hours: true,
+    included_in_points: true,
     created_at: CREATED_AT,
     ...overrides,
   };

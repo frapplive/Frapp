@@ -17,7 +17,7 @@ const POSTING_FAILED = "That didn't go through.";
  * What a failed move on a posting says: a claim that got there first by
  * name, anything else as the shared write failure.
  */
-export function postingProblem(error: unknown): string {
+function postingProblem(error: unknown): string {
   return claimLost(error)
     ? TASK_AUDIENCE_COPY.alreadyClaimed
     : failureLine(error, POSTING_FAILED, { serverWritesForMembers: true });

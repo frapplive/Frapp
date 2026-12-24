@@ -16,7 +16,6 @@ import {
   type RequiredEventMark,
 } from '../../../required-events';
 import { MemberService } from '../../../member.service';
-import { RbacService } from '../../../rbac.service';
 import type {
   AgentReadTool,
   AgentToolContext,
@@ -78,7 +77,6 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
     private readonly events: EventService,
     private readonly attendance: AttendanceService,
     private readonly members: MemberService,
-    private readonly rbac: RbacService,
     private readonly excuses: EventExcuseService,
   ) {}
 
@@ -96,13 +94,12 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
     );
     const readUntil =
       window.end.getTime() >= now.getTime() ? horizon : window.end;
-    const [calendar, member, alumniRoleId] = await Promise.all([
+    const [calendar, member] = await Promise.all([
       this.events.findByChapter(chapterId, userId, {
         endsAfter: window.start.toISOString(),
         startsBefore: readUntil.toISOString(),
       }),
       this.members.findByUserAndChapter(userId, chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
     ]);
     const nowIso = now.toISOString();
     const joined = member.created_at ?? null;
@@ -114,12 +111,7 @@ export class MyAttendanceAgentTool implements AgentReadTool<Args> {
     const invited = calendar
       .map((event) => ({
         event,
-        asked: memberAttendance(
-          event,
-          member.role_ids ?? [],
-          alumniRoleId,
-          userId,
-        ),
+        asked: memberAttendance(event, member.role_ids ?? [], userId),
       }))
       .filter(({ asked }) => asked !== 'not_invited');
     // Every event in the window that has ended, plus a required one not

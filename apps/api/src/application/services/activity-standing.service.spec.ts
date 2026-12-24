@@ -8,6 +8,11 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { ServiceEntry } from '#domain/entities/service-entry.entity';
 import type { MemberStudyHours } from './study-hours.service';
+import {
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -118,9 +123,6 @@ function build(
   const eventService = {
     findByChapter: jest.fn().mockResolvedValue(options.events ?? []),
   };
-  const rbacService = {
-    getAlumniRoleId: jest.fn().mockResolvedValue(ALUMNI_ROLE),
-  };
   const goalService = {
     goalsForMember: jest
       .fn()
@@ -149,7 +151,6 @@ function build(
     serviceEntryService as never,
     studyService as never,
     eventService as never,
-    rbacService as never,
     goalService as never,
     memberRepo as never,
     attendanceRepo as never,
@@ -161,7 +162,6 @@ function build(
     serviceEntryService,
     studyService,
     eventService,
-    rbacService,
     attendanceRepo,
     excuseRepo,
     goalService,
@@ -298,13 +298,33 @@ describe('ActivityStandingService', () => {
       });
     });
 
-    it('holds an alumnus only to events that name an alumni role', async () => {
+    it('holds an alum only to the older events that name an alumni role', async () => {
       const { service } = build({
         roleIds: [ALUMNI_ROLE],
-        events: [event({ id: 'default-required' })],
+        events: [
+          event({ id: 'default-required', ...olderEventAudience() }),
+          event({
+            id: 'named',
+            ...olderEventAudience(),
+            required_role_ids: [ALUMNI_ROLE],
+          }),
+        ],
       });
-      expect((await read(service)).required_events?.required).toBe(0);
+      expect((await read(service)).required_events?.required).toBe(1);
     });
+
+    // The list read hands an officer every event, so an officer who is left
+    // out still isn't held to one (#8816).
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'holds %s to no new event for everyone',
+      async (_who, roleIds) => {
+        const { service } = build({
+          roleIds,
+          events: [event({ id: 'new', ...newEventAudience() })],
+        });
+        expect((await read(service)).required_events?.required).toBe(0);
+      },
+    );
 
     it('does not count an event whose check-in is still open, unless the member checked in', async () => {
       const tonight = {
@@ -585,7 +605,7 @@ describe('ActivityStandingService', () => {
       ]);
     });
 
-    it('leaves out what does not hold the caller: before they joined, another role, an alumnus by default', async () => {
+    it('leaves out what does not hold the caller: before they joined, another role, an alum on an older event', async () => {
       const joined = build({
         joinedAt: at(-3 * DAY),
         events: [event({ id: 'before-joining' })],
@@ -605,7 +625,7 @@ describe('ActivityStandingService', () => {
 
       const alumnus = build({
         roleIds: [ALUMNI_ROLE],
-        events: [event({ id: 'default-required' })],
+        events: [event({ id: 'default-required', ...olderEventAudience() })],
       });
       expect(await list(alumnus.service)).toEqual([]);
     });

@@ -72,6 +72,14 @@ export class TaskCreateService {
         'Send one of audience_role_id, audience_group_id and audience_tier_id',
       );
     }
+    const adds =
+      (input.audience_also_role_ids?.length ?? 0) > 0 ||
+      input.audience_also_no_base_role === true;
+    if (adds && (!input.audience || narrowed > 0)) {
+      throw new InvalidInputError(
+        'audience_also_role_ids and audience_also_no_base_role go with audience on its own',
+      );
+    }
     if (input.followed_by && input.recurrence_rule != null) {
       throw new InvalidInputError(TASK_FOLLOWER_COPY.noRepeat);
     }
@@ -96,7 +104,11 @@ export class TaskCreateService {
             ? { kind: 'group', id: input.audience_group_id }
             : input.audience_tier_id
               ? { kind: 'tier', id: input.audience_tier_id }
-              : { kind: 'chapter' },
+              : {
+                  kind: 'chapter',
+                  alsoRoleIds: input.audience_also_role_ids ?? [],
+                  alsoNoBaseRole: input.audience_also_no_base_role === true,
+                },
         followedBy,
         attachments,
       );
@@ -122,10 +134,10 @@ export class TaskCreateService {
     if (!assigneeId) {
       throw new InvalidInputError('A task needs an assignee');
     }
-    // A list of one is that person's task, held to the list's rule: active
-    // members only, as two or more are (`TaskAudienceReader.resolve`).
+    // A list of one is that person's task, held to the list's rule: members
+    // only, as two or more are (`TaskAudienceReader.resolve`).
     if (input.assignee_ids != null) {
-      (await this.audiences.reader(input.chapter_id)).assertActive([
+      (await this.audiences.reader(input.chapter_id)).assertMembers([
         assigneeId,
       ]);
     }

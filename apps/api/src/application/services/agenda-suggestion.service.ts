@@ -75,6 +75,7 @@ import { AiConsentService } from './ai/ai-consent.service';
 import { AiGatewayService, type AiObjectResult } from './ai/ai-gateway.service';
 import { EventService } from './event.service';
 import {
+  audienceCarries,
   audienceKey,
   sameAudienceMinutes,
 } from './meeting-draft-context.service';
@@ -117,7 +118,7 @@ export interface AgendaSuggestionOptions {
  *   the events module on. Everything is read as that member: only minutes
  *   they may read, of events they can see.
  * - **Which minutes:** posted, before the event starts, never Standards, and
- *   only of events that invite the same people by the same rule
+ *   only of events whose audience carries over to this one
  *   (`sameAudienceMinutes`), so an officers-only meeting's matters never
  *   reach a meeting the whole chapter attends. Every row keeps the audience
  *   it was written for (`audience_key`) and is read only for an event that
@@ -369,7 +370,7 @@ export class AgendaSuggestionService {
     // name (`isSameMeetingKind`), as a send picks one.
     const sentHere = sentItems.filter((item) => {
       const source = context.earlierEvents.get(item.meeting_id);
-      return source ? isSameMeetingKind(source, event, audienceKey) : false;
+      return source ? isSameMeetingKind(source, event, audienceCarries) : false;
     });
     const all = [
       ...tabledCandidates(minutes, agenda, new Set(), Infinity),

@@ -105,7 +105,7 @@ const STOPPED_WORDS: Record<string, string> = {
  * in line, or one Anthropic turned away whose row waits for another account: the run that does start is the one that
  * counts. `running` is a start that still holds a slot, or has not been heard from yet.
  */
-export type RunOutcome = { state: "running" } | { state: "retried" } | { state: "done"; reason: string } | { state: "stopped"; reason: string };
+type RunOutcome = { state: "running" } | { state: "retried" } | { state: "done"; reason: string } | { state: "stopped"; reason: string };
 function outcomeOf(row: RunRecord, live: ReadonlySet<number>): RunOutcome {
   if (row.requeued || row.waits_again) return { state: "retried" };
   if (row.state !== null && FINISHED.has(row.state))
@@ -180,7 +180,7 @@ export function scheduleLine(slug: string, value: { enabled: boolean; weekdays: 
 }
 
 /** The schedule record on the heartbeat issue: the schedule line first, why it was posted, and the console's ending last. */
-export const scheduleComment = (slug: string, value: { enabled: boolean; weekdays: readonly number[]; atMinute: number }, why: string) =>
+const scheduleComment = (slug: string, value: { enabled: boolean; weekdays: readonly number[]; atMinute: number }, why: string) =>
   [scheduleLine(slug, value), why, "", RECORDED_BY].join("\n");
 
 /**

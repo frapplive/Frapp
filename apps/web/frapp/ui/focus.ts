@@ -36,3 +36,24 @@ export const FOCUS_INSIDE_CLASS =
  */
 export const REACH_CLASS =
   "fr:[:where(&)]:relative fr:before:absolute fr:before:top-1/2 fr:before:left-1/2 fr:before:-translate-1/2 fr:pointer-coarse:before:size-touch";
+
+/**
+ * For a control that leaves the page when it is pressed (a pill added or
+ * taken away, Add everyone), which would take the keyboard's place with it:
+ * the control after it takes the focus, or the one before where it was last.
+ */
+export function goThenKeepFocus(from: HTMLElement, go: () => void) {
+  if (document.activeElement !== from) return go();
+  const all = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      "button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled)",
+    ),
+  );
+  const at = all.indexOf(from);
+  const near = [...all.slice(at + 1), ...all.slice(0, at).reverse()];
+  go();
+  requestAnimationFrame(() => {
+    if (from.isConnected || document.activeElement !== document.body) return;
+    near.find((control) => control.isConnected)?.focus();
+  });
+}

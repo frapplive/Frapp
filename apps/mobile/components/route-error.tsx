@@ -67,7 +67,7 @@ export type RouteErrorBoundaryKind =
   "root" | "app" | "tabs" | "screen" | "sheet" | "overlay";
 
 /** Reports a caught render error, once per error object. */
-export const reportRouteError = createReportOnce<{
+const reportRouteError = createReportOnce<{
   boundary: RouteErrorBoundaryKind;
   /** The route as a path, when the boundary knows it. */
   routePath?: string;

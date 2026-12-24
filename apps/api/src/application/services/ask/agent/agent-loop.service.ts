@@ -47,7 +47,7 @@ export const AGENT_MAX_CALLS = 10;
  * Propose calls a turn may make past its `maxCards`, for a call sent back
  * (a detail missing, a name that could be two members) and made again.
  */
-export const AGENT_PROPOSE_SLACK = 2;
+const AGENT_PROPOSE_SLACK = 2;
 
 /**
  * How long a turn may keep reading before it must answer. A read still
@@ -141,7 +141,7 @@ export interface AgentCallTrace {
 }
 
 /** One model call and what it asked for. */
-export interface AgentRoundTrace {
+interface AgentRoundTrace {
   /** `refused`: the provider declined the round, and the turn ended there. */
   outcome: 'ok' | 'refused';
   inputTokens: number;
@@ -152,7 +152,7 @@ export interface AgentRoundTrace {
   calls: AgentCallTrace[];
 }
 
-export type AgentStop =
+type AgentStop =
   /** The model wrote its answer. */
   | 'answered'
   /**

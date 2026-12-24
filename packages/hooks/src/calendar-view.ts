@@ -237,7 +237,7 @@ function byStart(first: CalendarEvent, second: CalendarEvent): number {
 }
 
 /** The council's events on the days they fall, beside the chapter's own. */
-export function withCouncilVisits(
+function withCouncilVisits(
   events: CalendarEvent[],
   visits: readonly CouncilVisit[] | undefined,
 ): CalendarEvent[] {
@@ -313,7 +313,7 @@ export function calendarFilterCount(picks: CalendarPicks): number {
  * back, on web and the phone alike (`kept-view.ts`). A restart opens on Mine
  * with everything shown.
  */
-export function useCalendarPicks(): [
+function useCalendarPicks(): [
   CalendarPicks,
   (change: Partial<CalendarPicks>) => void,
 ] {
@@ -394,7 +394,7 @@ export type ScheduleTaskDue = "late" | "today" | "ahead";
 export type ScheduleNow = "live" | "soon" | null;
 
 /** How soon "starting soon" is: within the hour. */
-export const SCHEDULE_SOON_MS = 60 * 60_000;
+const SCHEDULE_SOON_MS = 60 * 60_000;
 
 /**
  * Whether an event is on now, by the event page's own rule
@@ -492,7 +492,7 @@ export function scheduleMinutesLines(
 }
 
 /** How far ahead Schedule lists: twelve weeks, about the rest of a term. */
-export const SCHEDULE_DAYS_AHEAD = 84;
+const SCHEDULE_DAYS_AHEAD = 84;
 
 function dayHeading(day: string, now: Date): { heading: string; date: string } {
   const at = parseBareDateLocalNoon(day) ?? now;
@@ -573,7 +573,7 @@ export function eventsInScope(
 }
 
 /** The tasks a scope shows: Mine is the viewer's own. */
-export function tasksInScope(
+function tasksInScope(
   tasks: readonly CalendarTask[],
   scope: CalendarScope,
 ): CalendarTask[] {

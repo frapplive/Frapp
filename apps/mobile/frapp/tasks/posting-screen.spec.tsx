@@ -307,6 +307,19 @@ describe("a posting's screen on the phone", () => {
     });
   });
 
+  it("shows a role added to the chapter, and unticking it takes it off (#8816)", async () => {
+    const added = { ...posting, also_role_ids: ["r1"] } as OpenTask;
+    state.page = ready({ canManage: true, canClaim: false, posting: added });
+    await draw();
+    await pressRow(POSTING_PAGE_WORDS.whoCanClaim);
+    await press("Philanthropy");
+    await closeBubble();
+    expect(state.changeWho).toHaveBeenCalledWith(added, {
+      kind: "scope",
+      claimScope: {},
+    });
+  });
+
   it("hands it over on Assign's one pick", async () => {
     state.page = ready({ canManage: true, canClaim: false });
     await draw();

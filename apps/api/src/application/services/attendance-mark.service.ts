@@ -234,7 +234,6 @@ export class AttendanceMarkService {
     event: Event,
     userId: string,
     member: Pick<MemberRow, 'role_ids'> | null,
-    alumniRoleId: string | null,
     attendance: EventAttendance | null,
     excuse: EventExcuse | null,
     readsExcuses: boolean,
@@ -242,18 +241,16 @@ export class AttendanceMarkService {
     now: Date,
   ): AttendanceRosterRow {
     const roleIds = member?.role_ids ?? [];
-    const alumnus = alumniRoleId !== null && roleIds.includes(alumniRoleId);
     const who = names.get(userId);
     const markedBy = attendance?.marked_by ?? null;
     return {
       user_id: userId,
       display_name: who?.display_name ?? '',
       avatar_url: who?.avatar_url ?? null,
-      invited:
-        member !== null && checkInAdmits(event, roleIds, alumnus, userId),
+      invited: member !== null && checkInAdmits(event, roleIds, userId),
       required:
         member !== null &&
-        memberAttendance(event, roleIds, alumniRoleId, userId) === 'required',
+        memberAttendance(event, roleIds, userId) === 'required',
       // The rule the standing and the Required list read, so a member's own
       // page and the organizer's list never disagree on one event.
       status: requiredEventMark(
@@ -309,9 +306,8 @@ export class AttendanceMarkService {
       excuses: readsExcuses,
     } = await this.organized(eventId, chapterId, callerId, modules);
     const now = new Date();
-    const [members, alumniRoleId, attendance, excuses] = await Promise.all([
+    const [members, attendance, excuses] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
       this.attendanceRepo.findByEvent(eventId),
       this.excuseRepo.findByEvent(chapterId, eventId),
     ]);
@@ -321,9 +317,7 @@ export class AttendanceMarkService {
 
     const listed = new Set<string>(attendanceOf.keys());
     for (const member of members) {
-      const alumnus =
-        alumniRoleId !== null && member.role_ids.includes(alumniRoleId);
-      if (checkInAdmits(event, member.role_ids, alumnus, member.user_id)) {
+      if (checkInAdmits(event, member.role_ids, member.user_id)) {
         listed.add(member.user_id);
       }
     }
@@ -339,7 +333,6 @@ export class AttendanceMarkService {
           event,
           userId,
           memberOf.get(userId) ?? null,
-          alumniRoleId,
           attendanceOf.get(userId) ?? null,
           // An excuse outlives its sender's membership; only a member's asks.
           memberOf.has(userId) ? (excuseOf.get(userId) ?? null) : null,
@@ -433,11 +426,11 @@ export class AttendanceMarkService {
       });
     }
 
-    const [member, alumniRoleId] = await Promise.all([
-      this.memberRepo.findByUserAndChapter(userId, chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
-    ]);
-    if (status !== null && !this.admits(event, member, alumniRoleId, userId)) {
+    const member = await this.memberRepo.findByUserAndChapter(
+      userId,
+      chapterId,
+    );
+    if (status !== null && !this.admits(event, member, userId)) {
       throw new NotAllowedError({
         code: 'attendance.mark.not_invited',
         message: "This member isn't on this event's list.",
@@ -460,8 +453,7 @@ export class AttendanceMarkService {
       absentWhenCleared:
         closed &&
         member !== null &&
-        memberAttendance(event, member.role_ids, alumniRoleId, userId) ===
-          'required',
+        memberAttendance(event, member.role_ids, userId) === 'required',
       keepOthersAbsent: !officer,
       studyMinutes:
         sessionMinutes === null || (userId === callerId && !ownHours)
@@ -498,7 +490,6 @@ export class AttendanceMarkService {
       event,
       userId,
       member,
-      alumniRoleId,
       write.attendance,
       excuse,
       decidesExcuses,
@@ -541,13 +532,10 @@ export class AttendanceMarkService {
     }
 
     const wanted = [...new Set(userIds)];
-    const [members, alumniRoleId] = await Promise.all([
-      this.memberRepo.findByChapter(chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
-    ]);
+    const members = await this.memberRepo.findByChapter(chapterId);
     const memberOf = new Map(members.map((m) => [m.user_id, m]));
     const invited = wanted.filter((userId) =>
-      this.admits(event, memberOf.get(userId) ?? null, alumniRoleId, userId),
+      this.admits(event, memberOf.get(userId) ?? null, userId),
     );
 
     const mark = (ids: string[], minutes: number | null) =>
@@ -582,12 +570,8 @@ export class AttendanceMarkService {
   private admits(
     event: Event,
     member: Pick<MemberRow, 'role_ids'> | null,
-    alumniRoleId: string | null,
     userId: string,
   ): boolean {
-    if (!member) return false;
-    const alumnus =
-      alumniRoleId !== null && member.role_ids.includes(alumniRoleId);
-    return checkInAdmits(event, member.role_ids, alumnus, userId);
+    return member !== null && checkInAdmits(event, member.role_ids, userId);
   }
 }

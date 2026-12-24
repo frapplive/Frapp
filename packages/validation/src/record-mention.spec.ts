@@ -101,6 +101,25 @@ describe("plainRecordMentions", () => {
     );
     expect(plainRecordMentions("no tokens")).toBe("no tokens");
   });
+
+  it("puts in what its one reader may read, and the neutral word for the rest", () => {
+    const words = (target: { kind: string; id: string }, alone: boolean) =>
+      target.kind === "event" && target.id === B
+        ? alone
+          ? "Chapter, 8 PM"
+          : "Chapter"
+        : undefined;
+    expect(plainRecordMentions(`do ${task} at ${event}`, [], words)).toBe(
+      "do a task at Chapter",
+    );
+    // Alone: nothing but space beside it.
+    expect(plainRecordMentions(` ${event}\n`, [], words)).toBe(
+      " Chapter, 8 PM\n",
+    );
+    expect(plainRecordMentions(`${event} ${event}`, [], words)).toBe(
+      "Chapter Chapter",
+    );
+  });
 });
 
 describe("picks", () => {

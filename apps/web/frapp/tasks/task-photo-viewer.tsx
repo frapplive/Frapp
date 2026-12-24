@@ -25,7 +25,7 @@ export const TASK_PHOTO_ATTRIBUTE = "data-task-photo";
  * works. That tab opens after the fetch, outside the press, so a popup
  * blocker may refuse it: false then, for the caller to say so.
  */
-export async function downloadTaskPhoto(link: string): Promise<boolean> {
+async function downloadTaskPhoto(link: string): Promise<boolean> {
   try {
     const response = await fetch(link);
     if (!response.ok) throw new Error(String(response.status));

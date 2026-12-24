@@ -9,9 +9,9 @@ import { isNotThePage, metaTags, plainLine, titleElement } from './page-title';
  */
 
 /** Longer than the card draws; it truncates, this only bounds what is stored. */
-export const PREVIEW_TITLE_MAX = 200;
-export const PREVIEW_SITE_NAME_MAX = 80;
-export const PREVIEW_DESCRIPTION_MAX = 300;
+const PREVIEW_TITLE_MAX = 200;
+const PREVIEW_SITE_NAME_MAX = 80;
+const PREVIEW_DESCRIPTION_MAX = 300;
 /** How much of a raw value is cleaned at all, as `page-title.ts` bounds it. */
 const RAW_MAX = 2_000;
 
