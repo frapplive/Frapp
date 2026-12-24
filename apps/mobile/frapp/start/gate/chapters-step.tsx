@@ -7,10 +7,9 @@ import {
 } from "@repo/hooks/use-your-chapters";
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
-import { launchFromSignIn } from "@/lib/chat/last-channel";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { ChapterMark } from "../../shell/chapter-mark";
-import { HOME_PATH } from "../../shell/places";
+import { landInApp } from "../../shell/land-in-app";
 import { accent, color, opacity, text, timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
@@ -53,10 +52,7 @@ export function ChaptersStep() {
       opened
         ? {
             words: true,
-            through: () => {
-              launchFromSignIn();
-              router.replace(HOME_PATH);
-            },
+            through: () => landInApp(router),
           }
         : outer,
     [opened, outer, router],

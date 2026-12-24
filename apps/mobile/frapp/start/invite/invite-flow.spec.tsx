@@ -79,6 +79,8 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateOnboarding: () => ({ mutateAsync: state.finish }),
 }));
+// What the app opens on, read ahead (`app-ahead.spec.tsx`).
+vi.mock("../app-ahead", () => ({ AppAhead: () => null }));
 vi.mock("../leaving", () => ({
   useLeaving: () => ({
     menu: [{ label: "Sign out", onSelect: vi.fn() }],
@@ -217,7 +219,7 @@ describe("an invite on the phone", () => {
       tree!.root.findAll(
         (node) =>
           node.props.accessibilityRole === "header" &&
-          (node.type as unknown) === "Text",
+          typeof node.type === "string",
       )[0]!,
     );
   const signIn = (...chapterIds: string[]) => {
@@ -301,7 +303,9 @@ describe("an invite on the phone", () => {
     expect(title()).toBe(TITLE);
     expect(ways.some(here)).toBe(false);
     await press(START_WORDS.continue);
-    expect(title()).toBe(`${START_WORDS.waitingOn}${START_WORDS.you}`);
+    expect(title()).toBe(
+      `${START_WORDS.waitingOn.trimEnd()}${START_WORDS.you}`,
+    );
     expect(state.house).toMatchObject({
       place: "room",
       you: { initials: "RC", waiting: true },

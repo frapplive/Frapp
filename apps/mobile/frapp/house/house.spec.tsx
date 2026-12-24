@@ -46,6 +46,7 @@ const { __blur, __refocus } = router as unknown as Record<
 
 const FREE = { top: 90, right: 0, bottom: 260, left: 0 };
 const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room" };
+const LIT: HouseView = { ...FRAPP_HOUSE, digits: 3 };
 
 let page: WebViewProps | null = null;
 let told: HouseCommand[] = [];
@@ -62,8 +63,9 @@ function FakeWebView({ ref, ...props }: WebViewProps) {
 }
 
 const words = { arrived: false, hurry: () => {} };
-function Screen({ view = FRAPP_HOUSE }: { view?: HouseView }) {
-  Object.assign(words, useHouse(view, FREE));
+type Shown = { view?: HouseView | null; free?: typeof FREE; held?: boolean };
+function Screen({ view = FRAPP_HOUSE, free = FREE, held }: Shown) {
+  Object.assign(words, useHouse(view, free, held));
   return null;
 }
 
@@ -83,11 +85,11 @@ const standing = ({ place, room }: HouseView): HouseEvent => ({
 
 describe("the house behind the screens before the app", () => {
   let tree: ReactTestRenderer;
-  const draw = (view?: HouseView) =>
+  const draw = (view?: HouseView | null, more?: Omit<Shown, "view">) =>
     act(() => {
       const screens = (
         <HouseProvider>
-          <Screen view={view} />
+          <Screen view={view} {...more} />
         </HouseProvider>
       );
       if (tree) tree.update(screens);
@@ -128,28 +130,48 @@ describe("the house behind the screens before the app", () => {
     expect(words.arrived).toBe(true);
   });
 
-  it("waits in the dark for a chapter's own house, and never shows another one first", () => {
+  it("never leaves an invite's words on the bare dark: its own house is drawn over the picture", () => {
     const theirs = { ...FRAPP_HOUSE, letters: "KTG" };
     draw(theirs);
+    expect(still().length).toBeGreaterThan(0);
+    say({ type: "ready" }, standing(theirs), { type: "drawn" });
     expect(still()).toHaveLength(0);
-    const dark = () => tree.root.findAllByProps({ testID: "house-dark" });
-    expect(dark().length).toBeGreaterThan(0);
-    // With no drawing to come, any house is better than none.
-    for (let lost = 0; lost < 3; lost += 1)
-      act(() => page!.onContentProcessDidTerminate!());
-    expect(dark()).toHaveLength(0);
+  });
+
+  it("moves once for a step that is waiting for its keyboard", () => {
+    up();
+    const above = { ...FREE, bottom: 520 };
+    told = [];
+    draw(LIT, { free: { ...FREE, bottom: 300 }, held: true });
+    expect(told).toEqual([]);
+    draw(LIT, { free: above });
+    expect(last("view")).toEqual({ type: "view", view: LIT });
+    expect(told.filter(({ type }) => type === "frame")).toEqual([
+      { type: "frame", frame: above },
+    ]);
+  });
+
+  it("doesn't keep someone out of the room for a keyboard", () => {
+    up();
+    draw(ROOM, { held: true });
+    expect(last("view")).toEqual({ type: "view", view: ROOM });
+  });
+
+  it("is placed at once on a step that opens with its keyboard", () => {
+    draw(FRAPP_HOUSE, { held: true });
+    expect(still().length).toBeGreaterThan(0);
+    say({ type: "ready" });
+    expect(last("frame")).toEqual({ type: "frame", frame: FREE });
+  });
+
+  it("keeps the picture that is up while a screen doesn't know which house it is", () => {
+    draw();
+    draw(null);
     expect(still().length).toBeGreaterThan(0);
   });
 
-  it("doesn't leave an invite in the dark when the drawing is slow to come", () => {
-    const theirs = { ...FRAPP_HOUSE, letters: "KTG" };
-    draw(theirs);
-    act(() => void vi.advanceTimersByTime(timing.houseDarkWait - 1));
-    expect(still()).toHaveLength(0);
-    act(() => void vi.advanceTimersByTime(1));
-    expect(still().length).toBeGreaterThan(0);
-    // Its own house still takes over once it is drawn.
-    say({ type: "ready" }, standing(theirs), { type: "drawn" });
+  it("shows nothing for a screen that doesn't know yet, when none was up", () => {
+    draw(null);
     expect(still()).toHaveLength(0);
   });
 

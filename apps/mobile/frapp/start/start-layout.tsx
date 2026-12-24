@@ -1,12 +1,19 @@
 import { StyleSheet, View } from "react-native";
 import { Redirect, Slot } from "expo-router";
-import { useEffect, useMemo, useState, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+} from "react";
 import { HouseProvider } from "../house/house";
 import { frappStackScreenLayout } from "../root/frapp-error";
 import { color, timing } from "../theme";
 import { AskHost } from "../ui/ask-host";
 import { FrappUi } from "../ui/provider";
 import { Toaster } from "../ui/toast";
+import { AppAhead } from "./app-ahead";
 import { AwayProvider } from "./away";
 
 /**
@@ -42,17 +49,29 @@ export function StartLayout({
   screen?: StartScreen;
   /** Where this account belongs instead. */
   to?: string | null;
-  /** `to` is the app, from signing in: the door opens onto it first. */
+  /**
+   * `to` is the app, from signing in: the door opens onto it first, while what
+   * the app opens on is read (`AppAhead`).
+   */
   opens?: boolean;
 }) {
   const covered = screen === "covered";
   const [open, setOpen] = useState(false);
-  // The app is never kept behind a picture of its door.
+  const [isAppIn, setAppIn] = useState(false);
+  const [isLate, setLate] = useState(false);
+  // The app is never kept behind a picture of its door, nor behind its own
+  // reads: past the longest the house stays it says for itself what is out.
   useEffect(() => {
     if (!opens) return;
-    const timer = setTimeout(() => setOpen(true), timing.doorOpens);
-    return () => clearTimeout(timer);
+    const door = setTimeout(() => setOpen(true), timing.doorOpens);
+    const late = setTimeout(() => setLate(true), timing.houseStays);
+    return () => {
+      clearTimeout(door);
+      clearTimeout(late);
+    };
   }, [opens]);
+  const heardAppIn = useCallback(() => setAppIn(true), []);
+  const goes = !opens || (open && isAppIn) || isLate;
   const away = useMemo(
     () => ({
       words: screen !== "shown" || opens,
@@ -82,7 +101,8 @@ export function StartLayout({
       ) : null}
       <Toaster />
       <AskHost />
-      {to && (open || !opens) ? <Redirect href={to} /> : null}
+      {opens ? <AppAhead onIn={heardAppIn} /> : null}
+      {to && goes ? <Redirect href={to} /> : null}
     </FrappUi>
   );
 }

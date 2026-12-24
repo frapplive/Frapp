@@ -6,7 +6,7 @@ import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { usePushPrimer } from "@/lib/notifications/use-push-primer";
 import { useLatestTrack } from "@/lib/use-latest-track";
-import { HOME_PATH } from "../../shell/places";
+import { landInApp } from "../../shell/land-in-app";
 import { useHeldPhoto } from "../held-photo";
 import { useLeaving } from "../leaving";
 import { NameStep } from "../name-step";
@@ -34,7 +34,7 @@ export function WelcomeFlow({ nameOnly = false }: WelcomeProps) {
 
 function Welcome({ nameOnly }: Required<WelcomeProps>) {
   const router = useRouter();
-  const goHome = useCallback(() => router.replace(HOME_PATH), [router]);
+  const goHome = useCallback(() => landInApp(router), [router]);
   const photo = useHeldPhoto();
   const leaving = useLeaving();
   const primer = usePushPrimer();

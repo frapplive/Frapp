@@ -111,11 +111,13 @@ describe("the launch into the last channel", () => {
     expect(held).not.toContain(true);
   });
 
-  it("holds the list behind its skeleton until the jump has opened", async () => {
+  it("holds the list behind its skeleton until the channel is over it", async () => {
     render();
     expect(held[0]).toBe(true);
     await settle();
     expect(open).toHaveBeenCalledWith("rush");
+    expect(held.at(-1)).toBe(true);
+    act(() => __blur());
     expect(held.at(-1)).toBe(false);
   });
 

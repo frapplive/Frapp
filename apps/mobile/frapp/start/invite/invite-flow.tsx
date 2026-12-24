@@ -25,6 +25,7 @@ import { inviteVisitId } from "@/lib/onboarding/invite-visit";
 import { useInviteInHand } from "@/lib/onboarding/use-invite-in-hand";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { useLatestTrack } from "@/lib/use-latest-track";
+import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
@@ -76,7 +77,7 @@ export function InviteFlow({ token }: { token: string }) {
     onJoined: successHaptic,
     track,
     go: {
-      home: () => router.replace(HOME_PATH),
+      home: () => landInApp(router),
       back: () => {
         if (router.canGoBack()) router.back();
         else router.replace(HOME_PATH);
@@ -210,7 +211,7 @@ function LetIn({ flow, card }: { flow: Flow; card: InviteCardWords }) {
         <NotificationsStep
           primer={primer}
           view={mine(false)}
-          onDone={() => router.replace(HOME_PATH)}
+          onDone={() => landInApp(router)}
         />
       );
     case "existing":

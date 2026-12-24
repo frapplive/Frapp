@@ -126,6 +126,7 @@ export function PasteStep({ flow }: { flow: InviteFlow }) {
       step="paste"
       label={START_WORDS.pasteLink}
       view={flow.street}
+      typed
       back={flow.back}
     >
       <LinkField flow={{ ...flow, member: false }} />

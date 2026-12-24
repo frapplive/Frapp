@@ -70,6 +70,17 @@ it("waits for the account, then starts from the name it has", () => {
   });
 });
 
+it("says which box to go to while one of them isn't a name yet", () => {
+  const step = open();
+  expect(step.result.current.unfinished).toBe("first");
+  type(step, "Casey", "");
+  expect(step.result.current.unfinished).toBe("last");
+  type(step, "", "Rowe");
+  expect(step.result.current.unfinished).toBe("first");
+  type(step, "Casey", "Rowe");
+  expect(step.result.current.unfinished).toBeNull();
+});
+
 it("saves both halves, which is what confirms the name", async () => {
   const step = open();
   type(step, " Casey ", "Rowe");

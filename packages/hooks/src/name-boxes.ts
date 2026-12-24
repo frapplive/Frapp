@@ -27,6 +27,8 @@ export type NamedAccount = {
   avatar_url?: string | null;
 };
 
+const PARTS: readonly (keyof NameParts)[] = ["first", "last"];
+
 /**
  * The two boxes a member types their real first and last name in (#8209), one
  * rule for web and the phone: they start from the account's own name
@@ -69,12 +71,15 @@ export function useNameBoxes(
     );
   }
   const offered = !!old && isAnotherName(old, name);
+  const unfinished = PARTS.find((part) => realNamePartProblem(name[part]));
 
   return {
     locked,
     start,
     name,
     ready,
+    /** The first box that isn't a name yet, to go to; null once both are. */
+    unfinished: locked ? null : (unfinished ?? null),
     /** The whole name, as it is typed so far. */
     shown: [name.first, name.last].map(tidyNamePart).join(" ").trim(),
     /** Why the last save failed, for the error toast. */
