@@ -502,7 +502,7 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
   };
   const step = (name) => steps()[at(name)];
   const BUILD = "Build the API, for its boot check";
-  const CHECKS = ["Check the config before anything is written (staging)", "Check the config before anything is written (production)"];
+  const CHECK = "Check the config before anything is written";
 
   it("builds the API on the deployed commit before any secret, skipping only a migrations-only run", () => {
     const build = step(BUILD);
@@ -515,7 +515,7 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     for (const s of steps().slice(0, at(BUILD))) assert.doesNotMatch(s.body, /infisical-secrets/, `${s.name} injects before the build`);
   });
 
-  it("checks from the trusted copy, after the injection and the plan, before anything is written", () => {
+  it("checks from the trusted copy, after the injection, before anything is written", () => {
     const copy = step("Keep a trusted copy of the served-commit check");
     const record = step("Record the job's environment names before Infisical adds to them");
     const firstWrite = Math.min(
@@ -525,22 +525,18 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
       at("Build the API image"),
       at("Deploy the API to Cloud Run"),
     );
-    for (const name of CHECKS) {
-      const check = step(name);
-      assert.match(check.body, /run: node "\$TRUSTED_CI\/check-deploy-config\.mjs"$/m, name);
-      assert.equal(check.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `${name} reads another copy`);
-      assert.equal(check.env.get("ENV_BASELINE"), record.env.get("VERCEL_BUILD_ENV_BASELINE"), `${name} reads another baseline`);
-      assert.ok(at(name) > at("Inject production secrets from Infisical"), `${name} runs before the injection`);
-      assert.ok(at(name) > at("Check out the commit being deployed"), `${name} checks the trusted tree`);
-      assert.ok(at(name) > at("Plan the deploy"), `${name} runs before the plan it reads`);
-      assert.ok(at(name) < firstWrite, `${name} runs after a step that writes`);
-      assert.doesNotMatch(check.body, /continue-on-error/);
-    }
+    const check = step(CHECK);
+    assert.match(check.body, /run: node "\$TRUSTED_CI\/check-deploy-config\.mjs"$/m);
+    assert.equal(check.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `${CHECK} reads another copy`);
+    assert.equal(check.env.get("ENV_BASELINE"), record.env.get("VERCEL_BUILD_ENV_BASELINE"), `${CHECK} reads another baseline`);
+    assert.ok(at(CHECK) > at("Inject production secrets from Infisical"), `${CHECK} runs before the injection`);
+    assert.ok(at(CHECK) > at("Check out the commit being deployed"), `${CHECK} checks the trusted tree`);
+    assert.ok(at(CHECK) < firstWrite, `${CHECK} runs after a step that writes`);
+    assert.doesNotMatch(check.body, /continue-on-error/);
   });
 
   it("reads the minimum version's probes from the trusted ref, as the client check after the deploy does (#3123)", () => {
-    for (const name of CHECKS) assert.equal(step(name).env.get("TRUSTED_SHA"), "${{ github.sha }}", name);
-    for (const name of ["Check the API answers its clients (staging)", "Check the API answers its clients (production)"]) {
+    for (const name of [CHECK, "Check the API answers its clients"]) {
       assert.equal(step(name).env.get("TRUSTED_SHA"), "${{ github.sha }}", name);
     }
   });
@@ -551,27 +547,18 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     assert.doesNotMatch(stop.body, /accepts its values/);
   });
 
-  it("runs on every production run, dry runs included, and asks only for what the real run needs", () => {
-    const production = step(CHECKS[1]);
-    assert.equal(production.if, "inputs.environment == 'production'");
+  it("runs on every run, dry runs included, and asks only for what the real run needs", () => {
+    const production = step(CHECK);
+    assert.equal(production.if ?? null, null);
     assert.equal(production.env.get("CHECK_API_BOOT"), "${{ inputs.scope != 'migrations-only' }}");
     assert.equal(production.env.get("VERIFIES_API"), "true");
     // The steps those flags stand in for: the same scope gate, and a verify on every real run.
-    assert.match(step("Deploy the API to Cloud Run").if, /inputs\.environment == 'production' && !inputs\.dry_run && inputs\.scope != 'migrations-only'/);
-    assert.equal(step("Verify production serves the commit").if, "${{ inputs.environment == 'production' && !inputs.dry_run }}");
+    assert.match(step("Deploy the API to Cloud Run").if, /!inputs\.dry_run && inputs\.scope != 'migrations-only'/);
+    assert.equal(step("Verify production serves the commit").if, "${{ !inputs.dry_run }}");
   });
 
-  it("follows staging's plan, restating the conditions of the steps it stands in for", () => {
-    const staging = step(CHECKS[0]);
-    assert.equal(staging.if, "inputs.environment == 'staging'");
-    assert.equal(staging.env.get("CHECK_API_BOOT"), "${{ steps.plan.outputs.deploy }}");
-    assert.match(step("Deploy the API to Cloud Run").if, /inputs\.environment == 'staging' && steps\.plan\.outputs\.deploy == 'true'/);
-    assert.equal(staging.env.get("VERIFIES_API"), "${{ steps.plan.outputs.verify_sha != '' }}");
-    assert.equal(step("Verify staging serves the commit").if, "steps.plan.outputs.verify_sha != ''");
-  });
-
-  it("asks for the backup destination in both environments exactly when the backup runs", () => {
-    for (const name of CHECKS) assert.equal(step(name).env.get("BACKS_UP"), "${{ steps.pending.outputs.count != '0' }}", name);
+  it("asks for the backup destination exactly when the backup runs", () => {
+    assert.equal(step(CHECK).env.get("BACKS_UP"), "${{ steps.pending.outputs.count != '0' }}");
     assert.equal(step("Back up before the migration").if, "${{ !inputs.dry_run && steps.pending.outputs.count != '0' }}");
   });
 

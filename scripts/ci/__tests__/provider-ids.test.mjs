@@ -259,7 +259,7 @@ describe("every consumer reads the ids step of its own job", () => {
   ]);
   // Which environment each job's ids step reads.
   const EXPECTED = new Map([
-    ["_deploy.yml/deploy", "${{ inputs.environment }}"],
+    ["_deploy.yml/deploy", "production"],
     ["deploy-production.yml/desktop", "production"],
     ["desktop-release.yml/point", "production"],
     ["desktop-release.yml/publish", "production"],
