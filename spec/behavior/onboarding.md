@@ -21,7 +21,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 ## Find your chapter
 - A signed-in account with no chapter lands in a bare room with one search (`/join` with no invite), and any invite already waiting for it above. It replaced a page of four buttons and the founder's own search step (Paul, 2026-12-19, #8311).
 - A chapter already on Frapp never leads to founding, only to pasting an invite. A chapter at the person's own school that the directory has no row for is found by the same search, so nobody starts one that is already here (#7767).
-- A council's invite waits there too, for whoever has the address it went to, and opens setting up the chapter it names ([the council's side](../architecture/school-layer.md#inviting-a-chapter-that-isnt-on-frapp)).
+- A council's invite waits there too, for whoever has the address it went to, already in a space or not, and opens setting up the chapter it names ([the council's side](../architecture/school-layer.md#inviting-a-chapter-that-isnt-on-frapp)).
 - "Add" is always there once something is typed, while the search loads and after it fails too, so adding a chapter never depends on the directory answering. It replaced "Not listed", which Paul said "makes no sense" (2026-12-19).
 - The search lists three at most, because the next letter finds the rest and a longer list would cover the room.
 - A chapter added by hand is typed one thing at a time, each going up on the wall. Its school is offered from Frapp's own list, so a council there can find it, and what was typed is kept when it isn't on that list.

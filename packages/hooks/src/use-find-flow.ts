@@ -264,12 +264,10 @@ export function useFindFlow({
   const offers = usePendingInvites(userId);
   // Allowed to fail, and never waited for: the search and the paste work.
   const invites = known ? (offers.data ?? []) : [];
-  // A council's, for a chapter that isn't on Frapp yet: setting it up is not
-  // this page's for a member.
-  const councilOffers = useWaitingCouncilInvites(
-    known && !member ? userId : null,
-  );
-  const councilInvites = known && !member ? (councilOffers.data ?? []) : [];
+  // A council's, for a chapter that isn't on Frapp yet. A member has them too:
+  // an officer of the council may be the one to set up their own chapter.
+  const councilOffers = useWaitingCouncilInvites(known ? userId : null);
+  const councilInvites = known ? (councilOffers.data ?? []) : [];
 
   const [open, setOpen] = useState(() => openAt(memory.read(), userId, starts));
   // Someone else signed in: the page is theirs from the start.

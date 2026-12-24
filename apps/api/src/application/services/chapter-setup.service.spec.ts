@@ -4,6 +4,7 @@ import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import type { ICouncilChapterInviteRepository } from '#domain/repositories/council-chapter-invite.repository.interface';
 import type { ICouncilSchoolShareRepository } from '#domain/repositories/council-school-share.repository.interface';
 import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
@@ -68,6 +69,7 @@ function setup() {
     season: jest.fn().mockResolvedValue(null),
     form: jest.fn().mockResolvedValue(null),
     shares: jest.fn().mockResolvedValue([]),
+    emailed: jest.fn().mockResolvedValue([]),
   };
   const service = new ChapterSetupService(
     { getEffectivePermissions: mocks.permissions } as unknown as RbacService,
@@ -89,6 +91,9 @@ function setup() {
     {
       findByCouncil: mocks.shares,
     } as unknown as ICouncilSchoolShareRepository,
+    {
+      findByCouncil: mocks.emailed,
+    } as unknown as ICouncilChapterInviteRepository,
   );
   const line = async (key: string) =>
     (await service.read(CHAPTER, ME, null, 'chapter', NOW)).lines.find(
@@ -320,6 +325,13 @@ describe('ChapterSetupService (#6563)', () => {
         ]),
       );
       expect(chapters).toMatchObject({ done: true, count: 1, waiting: 2 });
+    });
+
+    it("counts one invited by an officer's email (#9071)", async () => {
+      const [chapters] = await council((mocks) =>
+        mocks.emailed.mockResolvedValue([{ id: 'invite-1' }]),
+      );
+      expect(chapters).toMatchObject({ done: true, count: 0, waiting: 1 });
     });
 
     it('stays undone with only a chapter on hold', async () => {

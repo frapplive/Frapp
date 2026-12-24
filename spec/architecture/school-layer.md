@@ -934,11 +934,12 @@ An IFC starts with most of its chapters not on Frapp, so its form would list alm
 
 - Invite a chapter lists the directory's chapters at the council's school that nobody has set up, after the ones on Frapp. One picked there asks for an address, and one address is asked per chapter: a new one replaces it and keeps what candidates picked.
 - The email goes once the council is approved, and again on the 3rd and 10th day while nobody has set the chapter up.
-- **Only the address decides.** Whoever signs in with it, verified, finds the invite on Find your chapter, which opens setting up that chapter. The database, not the page, turns the invite into the council's ordinary invite when they do, so setting it up any other way with that account does the same.
+- **Only the address decides.** Whoever signs in with it, verified, finds the invite on Find your chapter, which opens setting up that chapter. It waits there for someone already in a space on Frapp too, such as an officer of the council. The database, not the page, turns the invite into the council's ordinary invite once that account picks the chapter from the directory. A chapter typed in by hand isn't matched to it (#9075).
 - **Setting the chapter up joins nothing.** The end of set-up asks "Join {council}?", and Not now leaves the invite in Needs you.
 - Someone else setting the chapter up gets no invite, because the council never asked them. The council's row then offers its ordinary one.
-- **Candidates are held.** The council's form lists the chapter from the day it is invited. The council sees the pick at once; the chapter gets them in New when it joins, by whichever invite. Someone who withdrew or deleted their answers meanwhile isn't among them. Cancelling the invite, or the chapter saying no, drops what was held and takes the chapter off the form.
-- In PostHog: `council-link` with `invite-email` and `cancel-email`, and `way` `council-invite` on the start funnel.
+- **Candidates are held.** The council's form lists the chapter from the day it is invited. The council sees the pick at once; the chapter gets them in New when it joins, by whichever invite. Someone who withdrew or deleted their answers meanwhile isn't among them. Cancelling the invite, or the chapter saying no, drops what was held and takes the chapter off the form. Until it joins, the master list shows it as invited, with no bids to count.
+- **A chapter nobody used isn't on Frapp.** One set up and left empty (no members, no first steps, no messages) doesn't stop its real officers being invited.
+- In PostHog: `council-link` with `invite-email` and `cancel-email`, `council_chapter_invite_sent` for each email, and on the start funnel `way` `council-invite` and the step `start-join-council`.
 
 #### Who checks a council
 

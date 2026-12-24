@@ -825,6 +825,11 @@ export interface Database {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: ChapterCouncilMatches;
       };
+      /** `20261224180051` (#8873). Whether anybody ever got into the chapter. */
+      chapter_was_used: {
+        Args: { p_chapter_id: string };
+        Returns: boolean;
+      };
       /**
        * `20261224075748` (#8969). What each chapter's people did, week by
        * week from the Monday of `p_from`, without `p_team`'s accounts.

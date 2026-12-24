@@ -178,8 +178,8 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
     ...over,
   });
 
-  /** `usedIn` names a table that has a row for a chapter with no members. */
-  function linkingClient(chapters: Linking[], usedIn: string | null = null) {
+  /** `used`: what the database says of a chapter with no members. */
+  function linkingClient(chapters: Linking[], used = false) {
     const chaptersQuery: Record<string, jest.Mock> = {};
     chaptersQuery.select = jest.fn(() => chaptersQuery);
     chaptersQuery.limit = jest.fn(() => chaptersQuery);
@@ -187,29 +187,19 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
     chaptersQuery.eq = jest.fn(() =>
       Promise.resolve({ data: chapters, error: null }),
     );
-    const from = jest.fn((table: string) => {
-      if (table === 'chapters') return chaptersQuery;
-      const query: Record<string, jest.Mock> = {};
-      query.select = jest.fn(() => query);
-      query.eq = jest.fn(() => query);
-      query.limit = jest.fn(() =>
-        Promise.resolve({
-          data: table === usedIn ? [{ id: 'x' }] : [],
-          error: null,
-        }),
-      );
-      return query;
-    });
+    const from = jest.fn(() => chaptersQuery);
+    const rpc = jest.fn().mockResolvedValue({ data: used, error: null });
     const repo = new SupabaseChapterDirectoryRepository({
       from,
+      rpc,
     } as unknown as ConstructorParameters<
       typeof SupabaseChapterDirectoryRepository
     >[0]);
-    return { from, chaptersQuery, repo };
+    return { from, rpc, chaptersQuery, repo };
   }
 
   it('answers the directory ids a chapter links, and nothing else (#6562)', async () => {
-    const { from, chaptersQuery, repo } = linkingClient([chapter()]);
+    const { from, rpc, chaptersQuery, repo } = linkingClient([chapter()]);
 
     await expect(
       repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1'], except),
@@ -222,6 +212,7 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
     expect(chaptersQuery.eq).toHaveBeenCalledWith('synthetic', false);
     // A chapter with people in it is one read, however many rows match.
     expect(from).toHaveBeenCalledTimes(1);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   // The two that picking the row can still open (#8873), and what is close
@@ -230,48 +221,37 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
     legal_accepted_by: 'casey',
     members: [{ user_id: 'casey' }],
   };
-  it.each<[string, boolean, Partial<Linking>, string | null]>([
-    ['one nobody ever got into', false, { members: [] }, null],
-    [
-      'one whose last member left, with messages',
-      true,
-      { members: [] },
-      'chat_messages',
-    ],
-    [
-      'one whose last member left, with no messages',
-      true,
-      { members: [] },
-      'chapter_activation_milestones',
-    ],
-    ['the one they just started, alone in it', false, own, null],
+  it.each<[string, boolean, Partial<Linking>, boolean]>([
+    ['one nobody ever got into', false, { members: [] }, false],
+    ['one whose last member left', true, { members: [] }, true],
+    ['the one they just started, alone in it', false, own, false],
     [
       'the one they started once others are in it',
       true,
       { ...own, members: [{ user_id: 'casey' }, { user_id: 'rusty' }] },
-      null,
+      false,
     ],
     [
       'the one they started days ago',
       true,
       { ...own, created_at: new Date(Date.now() - 25 * HOUR).toISOString() },
-      null,
+      false,
     ],
     [
       'one somebody else started that they are alone in',
       true,
       { members: [{ user_id: 'casey' }] },
-      null,
+      false,
     ],
-  ])('%s: linked is %s', async (_what, linked, over, usedIn) => {
-    const { repo } = linkingClient([chapter(over)], usedIn);
+  ])('%s: linked is %s', async (_what, linked, over, used) => {
+    const { repo } = linkingClient([chapter(over)], used);
     await expect(repo.findLinkedIds(['dir-2'], except)).resolves.toEqual(
       new Set(linked ? ['dir-2'] : []),
     );
   });
 
   it("counts the caller's own without an exception, and names the chapter", async () => {
-    const { repo } = linkingClient([chapter(own)], null);
+    const { repo } = linkingClient([chapter(own)]);
     await expect(repo.findLinkedIds(['dir-2'])).resolves.toEqual(
       new Set(['dir-2']),
     );

@@ -167,6 +167,7 @@ export const COUNCIL_CHAPTERS_COPY = {
   actionFailed: "Couldn't update that chapter.",
   inviteFailed: "Couldn't invite that chapter.",
   candidatesFailed: "Couldn't load your school's chapters.",
+  candidatesMissing: "Some chapters didn't load.",
   candidatesLoading: "Loading chapters",
   findChapter: "Find a chapter",
   offered: "Suggested",

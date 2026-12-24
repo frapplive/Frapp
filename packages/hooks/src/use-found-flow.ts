@@ -27,6 +27,7 @@ import {
   START_WORDS,
   toastLine,
   type ClientAnalyticsApp,
+  type StartFunnelStepInput,
 } from "@repo/validation";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { DEFAULT_CHAPTER_ACCENT, type AccentSwatch } from "./chapter-identity";
@@ -88,6 +89,13 @@ export type FoundStep =
 /** How many colors are offered. */
 const DOTS = 8;
 const SET_UP_FAILED = "found-flow: set up failed";
+
+/** The steps recorded as they come up; the rest are recorded by a press. */
+const REACHED: Partial<Record<FoundStep, Pick<StartFunnelStepInput, "step">>> =
+  {
+    color: { step: "choose-look" },
+    council: { step: "join-council" },
+  };
 
 /** What only an app can do. */
 export type FoundCalls = {
@@ -243,10 +251,7 @@ export function useFoundFlow({
   const link = useFoundingLink(open, calls.joinUrl);
   const waiting = useNeedsYouRead({ enabled: open });
 
-  useStartStepReached(
-    record,
-    step === "color" ? { step: "choose-look" } : null,
-  );
+  useStartStepReached(record, REACHED[step] ?? null);
 
   const goOn = useCallback(
     () => setStep((now) => (now === "hang" ? "color" : now)),
@@ -310,6 +315,17 @@ export function useFoundFlow({
     return () => clearTimeout(timer);
   }, [leaving, waits.copied]);
 
+  // The spaces they were in when they came: a council's officer can be here to
+  // set up their own chapter.
+  const [before] = useState(
+    () =>
+      new Set(
+        queryClient
+          .getQueryData(accessibleChaptersQuery(client).queryKey)
+          ?.map(({ chapter_id }) => chapter_id),
+      ),
+  );
+
   /**
    * Whether they got a chapter while this page was open, in another tab or on
    * another phone: that one is theirs, and this would be a second. Asked once:
@@ -323,7 +339,7 @@ export function useFoundFlow({
         staleTime: 0,
         retry: false,
       });
-      return chapters.length > 0;
+      return chapters.some(({ chapter_id }) => !before.has(chapter_id));
     } catch {
       // Whatever is wrong, making the chapter says it.
       return false;
@@ -437,7 +453,13 @@ export function useFoundFlow({
     setStep("ready");
     try {
       await decide({ linkId: inviting.linkId, status: "accepted" });
+      record({ step: "join-council", outcome: "finished" });
     } catch (caught) {
+      record({
+        step: "join-council",
+        outcome: "failed",
+        reason: startFailureOf(caught, offline || !onlineManager.isOnline()),
+      });
       setCouncil(null);
       say(
         affiliationErrorCopy(caught, CHANNELS_HOME_WORDS.failed),

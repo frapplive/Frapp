@@ -534,7 +534,7 @@ function InviteChapterSheet({
   onClose: () => void;
   onPick: (option: InviteOption) => void;
 }) {
-  const { status, groups } = useInviteOptions(open, "");
+  const { status, groups, missing } = useInviteOptions(open, "");
   const options = groups.flatMap((group) => group.items);
   return (
     <Sheet
@@ -551,6 +551,8 @@ function InviteChapterSheet({
         <PickerList
           value={null}
           search={COPY.findChapter}
+          note={missing}
+          fills
           options={groups.flatMap((group) =>
             group.items.map((item) => ({
               value: item.value,

@@ -7,6 +7,14 @@ import type { CouncilChapterInvite } from "./council-chapter-invites";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import type { InviteCandidate } from "./use-council-chapters";
 
+const captured = vi.hoisted(() => vi.fn());
+vi.mock("@repo/observability/identified-posthog", async (original) => ({
+  ...(await original<
+    typeof import("@repo/observability/identified-posthog")
+  >()),
+  captureUiEvent: captured,
+}));
+
 const invite = vi.hoisted(() => vi.fn());
 vi.mock("./use-council-chapters", async (original) => ({
   ...(await original<typeof import("./use-council-chapters")>()),
@@ -85,6 +93,7 @@ describe("useCouncilChapterSteps: an officer's email", () => {
     invite.mockReset().mockResolvedValue({});
     client.POST.mockReset().mockResolvedValue({ data: sent });
     client.DELETE.mockReset().mockResolvedValue({});
+    captured.mockClear();
   });
 
   it("asks for it, holds Invite until there is one, then sends it", async () => {
@@ -110,6 +119,11 @@ describe("useCouncilChapterSteps: an officer's email", () => {
     });
     expect(result.current.email.chapter).toBeNull();
     expect(tell.mock.calls).toEqual([["Invite sent"]]);
+    expect(captured).toHaveBeenCalledWith("council-link", {
+      side: "council",
+      action: "invite-email",
+      ok: true,
+    });
     expect(invite).not.toHaveBeenCalled();
   });
 
@@ -170,6 +184,37 @@ describe("useCouncilChapterSteps: an officer's email", () => {
       { params: { path: { inviteId: "ci-1" } } },
     );
     expect(result.current.asking).toBeNull();
+    expect(captured).toHaveBeenCalledWith("council-link", {
+      side: "council",
+      action: "cancel-email",
+      ok: true,
+    });
+  });
+
+  it("closes only the form it was sent from", async () => {
+    let answer!: (value: unknown) => void;
+    client.POST.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = steps({ held: false, tell: vi.fn() });
+    act(() => result.current.invite(option));
+    act(() => result.current.email.setEmail("casey@cru.example"));
+    let sending!: void | Promise<void>;
+    await act(async () => {
+      sending = result.current.email.send();
+    });
+    const other = { directory_id: "dir-2", name: "Lambda Mu" };
+    act(() =>
+      result.current.invite({
+        value: "dir-2",
+        chapter: other,
+        onFrapp: false,
+        listed: other,
+      } as never),
+    );
+    await act(async () => {
+      answer({ data: sent });
+      await sending;
+    });
+    expect(result.current.email.title).toBe("Invite Lambda Mu");
   });
 
   it("invites the chapter itself once somebody else set it up", async () => {

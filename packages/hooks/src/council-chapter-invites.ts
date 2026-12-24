@@ -22,6 +22,7 @@ import {
 } from "./use-council-chapters";
 import type { Tell } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { WAITING_COUNCIL_INVITES_KEY } from "./waiting-council-invites-key";
 
 /**
  * Inviting a chapter that isn't on Frapp yet (#9071; `school-layer.md` § 2.4):
@@ -89,6 +90,8 @@ function useInviteDirectoryChapter() {
   const client = useFrappClient();
   return useMutation({
     mutationKey: ["council-chapters", "invite-email"],
+    // A try whose answer was lost may have gone through, and sent an email.
+    retry: false,
     mutationFn: (body: { directory_id: string; email: string }) =>
       recordCouncilLink("council", "invite-email", async () => {
         const { data, error } = await client.POST(
@@ -107,6 +110,8 @@ export function useCancelChapterInvite() {
   const client = useFrappClient();
   return useMutation({
     mutationKey: ["council-chapters", "cancel-email"],
+    // A cancel whose answer was lost would come back as "not found".
+    retry: false,
     mutationFn: (inviteId: string) =>
       recordCouncilLink("council", "cancel-email", async () => {
         const { error } = await client.DELETE(
@@ -182,30 +187,36 @@ export function inviteOptionGroups(
 
 /**
  * Invite a chapter's list, read while it is open. `status` is what it says in
- * place of a list: loading, a failed read, or nobody to invite. One read
- * failing leaves the other's chapters standing.
+ * place of a list: loading, a failed read, or nobody to invite. Where only one
+ * of the two reads failed, the other's chapters stand and `missing` says so.
  */
 export function useInviteOptions(
   open: boolean,
   query: string,
-): { status: string | null; groups: InviteOptionGroup[] } {
+): {
+  status: string | null;
+  groups: InviteOptionGroup[];
+  missing: string | null;
+} {
   const here = useCouncilInviteCandidates({ enabled: open });
   const listed = useDirectoryInviteCandidates({ enabled: open });
   if (here.isPending || listed.isPending) {
-    return { status: COPY.candidatesLoading, groups: [] };
+    return { status: COPY.candidatesLoading, groups: [], missing: null };
   }
   const candidates = here.data ?? [];
   const directory = listed.data ?? [];
+  const failed = !here.data || !listed.data;
   if (candidates.length + directory.length === 0) {
-    const failed = !here.data || !listed.data;
     return {
       status: failed ? COPY.candidatesFailed : COPY.noCandidates,
       groups: [],
+      missing: null,
     };
   }
   return {
     status: null,
     groups: inviteOptionGroups(candidates, directory, query),
+    missing: failed ? COPY.candidatesMissing : null,
   };
 }
 
@@ -293,15 +304,19 @@ export function useChapterEmailForm({
   const close = useCallback(() => setDraft(null), []);
   const send = async () => {
     if (!draft || unmet || isPending) return;
+    // Only the form this was sent from: another may be up by the answer.
+    const sent = draft.chapter;
+    const finish = () =>
+      setDraft((now) => (now?.chapter === sent ? null : now));
     try {
       await mutateAsync({
         directory_id: draft.chapter.directory_id,
         email: typed,
       });
-      close();
+      finish();
       tell(held ? COPY.inviteHeld : COPY.inviteSent);
     } catch (error) {
-      if (codeOf(error) === CHAPTER_ALREADY_ON_FRAPP_CODE) close();
+      if (codeOf(error) === CHAPTER_ALREADY_ON_FRAPP_CODE) finish();
       tell(affiliationErrorCopy(error, COPY.inviteFailed), "failed");
     }
   };
@@ -330,7 +345,7 @@ export function useChapterEmailForm({
 export function useWaitingCouncilInvites(userId: string | null) {
   const client = useFrappClient();
   return useQuery({
-    queryKey: ["waiting-council-invites", userId],
+    queryKey: [...WAITING_COUNCIL_INVITES_KEY, userId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council-invites/mine", {
         signal,

@@ -60478,6 +60478,10 @@
             "nullable": true,
             "description": "Its short name, else the letters it shows, else null."
           },
+          "invited": {
+            "type": "boolean",
+            "description": "Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids."
+          },
           "interested": {
             "type": "number",
             "description": "How many candidates picked it."
@@ -60499,6 +60503,7 @@
           "chapter_id",
           "name",
           "mark_text",
+          "invited",
           "interested",
           "bids",
           "bids_out",

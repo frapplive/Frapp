@@ -12,22 +12,68 @@
 --    master list read an invite beside the chapters that joined, under
 --    the invite's own id.
 -- 4. A trigger on `council_chapters` settles the invite: joining gives the
---    chapter everyone who picked it, in New; a no drops them.
+--    chapter everyone who picked it, in New; a no drops them. Leaving the
+--    chapter itself drops them too.
 -- 5. `accept_council_chapter_invites` turns the founder's own invite into a
 --    council link that waits on their answer. Deleting an account clears its
 --    address here too.
 -- 6. The team's check of a council counts these invites among those approving
 --    it sends.
+-- 7. `chapter_was_used` is the API's own check, moved here so that the emails
+--    ask the same question.
 --
 -- Promotion: before the API that reads it. Writes no rows, and the live API
 -- calls the replaced functions unchanged.
 -- Rollback: a forward migration that restores users_clear_contact_copies from
 -- 20261223011019, council_interest_form_state,
--- council_interest_form_picks, submit_council_interest_form and
--- withdraw_interest_form from 20261223045600, council_master_list_data
+-- council_interest_form_picks, interest_form_leave_chapter,
+-- submit_council_interest_form and withdraw_interest_form from 20261223045600, council_master_list_data
 -- from 20261223051536 and council_review_facts from 20261224030340, then drops triggers council_chapters_settle_invite and
 -- pnms_move_invite_picks with their functions, the functions made here
 -- and both tables, once no deployed API reads them.
+
+-- 0. What "on Frapp" means ------------------------------------------------------
+
+-- Whether anybody ever got into a chapter (#8873). Three signs, because any one
+-- can be missing from a real chapter: the only member may have deleted their
+-- account, and the welcome post and the milestone are each written best-effort
+-- just after the founder gets in.
+create or replace function public.chapter_was_used(p_chapter_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.members where chapter_id = p_chapter_id)
+      or exists (select 1 from public.chapter_activation_milestones
+                  where chapter_id = p_chapter_id)
+      or exists (select 1 from public.chat_messages m
+                   join public.chat_channels c on c.id = m.channel_id
+                  where c.chapter_id = p_chapter_id);
+$$;
+
+revoke all on function public.chapter_was_used(uuid) from public, anon, authenticated;
+grant execute on function public.chapter_was_used(uuid) to service_role;
+
+-- Whether a directory row's chapter is on Frapp. What a setup that stopped
+-- partway leaves isn't, and nor is a synthetic one.
+create or replace function public.directory_chapter_on_frapp(p_directory_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.chapters c
+     where c.directory_id = p_directory_id and not c.synthetic
+       and public.chapter_was_used(c.id)
+  );
+$$;
+
+revoke all on function public.directory_chapter_on_frapp(uuid)
+  from public, anon, authenticated;
 
 -- 1. The invite ----------------------------------------------------------------
 
@@ -205,6 +251,70 @@ as $$
       join public.council_invite_picks p on p.invite_id = c.id
      where p.pnm_id = (select id from person)
   ) picked;
+$$;
+
+-- As in 20261223045600, letting go of the invites' hold.
+create or replace function public.interest_form_leave_chapter(
+  p_chapter_id  uuid,
+  p_email       text,
+  p_pnm_id      uuid,
+  p_keep_joined boolean
+)
+returns integer
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_candidates uuid[];
+  v_moved integer;
+begin
+  -- What an invite still holds for the chapter goes too, or joining the council
+  -- would bring them back. The invite is held first, as joining holds it.
+  perform 1
+    from public.council_chapter_invites i
+    join public.chapters c on c.directory_id = i.directory_id
+   where c.id = p_chapter_id
+   order by i.id
+     for share of i;
+
+  -- A merge can leave the other record's candidate beside this one's.
+  select array_agg(held.id) into v_candidates from (
+    select rc.id from public.rush_candidates rc
+     where rc.chapter_id = p_chapter_id
+       and (rc.pnm_id in (select id from public.pnms
+                           where id = p_pnm_id or merged_into_id = p_pnm_id)
+            or rc.id in (select s.candidate_id from public.interest_form_submissions s
+                          where s.chapter_id = p_chapter_id and s.email = p_email))
+     order by rc.id
+     for update
+  ) held;
+  if p_keep_joined and public.pnm_chapter_bid(p_pnm_id, p_chapter_id) = 'accepted' then
+    return 0;
+  end if;
+  delete from public.council_invite_picks p
+   using public.council_chapter_invites i, public.chapters c
+   where i.id = p.invite_id and c.directory_id = i.directory_id
+     and c.id = p_chapter_id and p.pnm_id = p_pnm_id;
+  update public.rush_candidates rc
+     set stage = coalesce(
+           (select st.key from public.rush_stages st
+             where st.chapter_id = rc.chapter_id and st.category = 'closed'
+             order by st.position limit 1),
+           'closed'),
+         closed_reason = 'withdrew'
+   where rc.id = any(coalesce(v_candidates, '{}'))
+     and rc.closed_reason is null
+     and not exists (select 1 from public.rush_stages st
+                      where st.chapter_id = rc.chapter_id and st.key = rc.stage
+                        and st.category = 'closed');
+  get diagnostics v_moved = row_count;
+  update public.pnm_interests set withdrawn_at = now()
+   where pnm_id = p_pnm_id and chapter_id = p_chapter_id and withdrawn_at is null;
+  delete from public.interest_form_submissions
+   where chapter_id = p_chapter_id and email = p_email;
+  return v_moved;
+end;
 $$;
 
 create or replace function public.submit_council_interest_form(
@@ -449,6 +559,12 @@ begin
   select kind into v_kind from public.chapters where id = v_sub.chapter_id;
 
   if p_scope = 'chapter' and v_kind = 'council' then
+    -- Held as a submission holds them: a chapter joining meanwhile would give
+    -- itself the person as they leave.
+    perform 1 from public.council_chapter_invites
+      where council_id = v_sub.chapter_id
+      order by id
+      for share;
     for v_chapter_id in
       select i.chapter_id
         from public.pnm_interests i
@@ -555,12 +671,12 @@ begin
   end if;
 
   with members as (
-    select c.id, c.name, c.branding
+    select c.id, c.name, c.branding, false as invited
       from public.council_chapters cc
       join public.chapters c on c.id = cc.chapter_id
      where cc.council_id = p_council_id and cc.status = 'accepted'
     union all
-    select id, name, branding from public.council_invited_chapters(p_council_id)
+    select id, name, branding, true from public.council_invited_chapters(p_council_id)
   ), people as (
     select p.id, p.first_name, p.last_name, p.preferred_name, p.school_email,
            p.class_year, p.phone, p.phone is not null as has_phone,
@@ -610,6 +726,7 @@ begin
   select
     (select coalesce(jsonb_agg(jsonb_build_object(
               'id', m.id, 'name', m.name, 'branding', m.branding,
+              'invited', m.invited,
               'interested', coalesce(n.interested, 0),
               'bids', coalesce(n.bids, 0),
               'bids_out', coalesce(n.bids_out, 0),
@@ -638,8 +755,9 @@ $$;
 
 -- Joining gives the chapter everyone the invite held: their interest, a
 -- candidate in New and what they sent the council, as if they had picked it
--- today. A no drops them. The people are held before their picks, the
--- order a withdrawal takes them in.
+-- today. A no to the council drops them, and so does the council taking its
+-- invite back. A chapter's own request ending leaves the invite standing. The
+-- people are held before their picks, the order a withdrawal takes them in.
 create or replace function public.settle_council_chapter_invite()
 returns trigger
 language plpgsql
@@ -727,7 +845,8 @@ drop trigger if exists council_chapters_settle_invite on public.council_chapters
 create trigger council_chapters_settle_invite
   after insert or update of status on public.council_chapters
   for each row
-  when (new.status in ('accepted', 'declined', 'ended'))
+  when (new.status = 'accepted'
+        or (new.status in ('declined', 'ended') and new.proposed_by_side = 'council'))
   execute function public.settle_council_chapter_invite();
 
 -- 5. The founder's own invite --------------------------------------------------
@@ -807,7 +926,7 @@ $$;
 -- The invites whose email is due, or the one's when `p_invite_id` names it and
 -- nobody has tried yet. Each claim pushes the next try back, and an email is
 -- tried six times. A council still waiting for approval sends nothing, and
--- neither does an invite to a chapter somebody has since set up.
+-- neither does an invite to a chapter that is on Frapp by now.
 create or replace function public.claim_council_chapter_invites(
   p_limit     integer,
   p_invite_id uuid default null
@@ -825,8 +944,7 @@ as $$
        and i.notice_due_at is not null
        and i.notice_attempts < 6
        and council.council_verified_at is not null
-       and not exists (select 1 from public.chapters c
-                        where c.directory_id = i.directory_id and not c.synthetic)
+       and not public.directory_chapter_on_frapp(i.directory_id)
        and case
              when p_invite_id is null then i.notice_due_at <= now()
              else i.id = p_invite_id and i.notice_sent = 0 and i.notice_attempts = 0
@@ -885,6 +1003,7 @@ as $$
     'invites_waiting', (
       select count(*) from public.council_chapter_invites i
        where i.council_id = c.id and i.email is not null
+         and not public.directory_chapter_on_frapp(i.directory_id)
     ) + (
       select count(*)
         from public.council_chapters cc

@@ -285,6 +285,8 @@ export function useDecideChapterCouncil() {
   const invalidate = useInvalidateChapterAffiliations();
   return useMutation({
     mutationKey: ["chapter-affiliations", "council-decide"],
+    // A yes whose answer was lost would come back as "already answered".
+    retry: false,
     mutationFn: (input: { linkId: string; status: CouncilLinkDecision }) =>
       decideChapterCouncil(client, input),
     onSettled: invalidate,

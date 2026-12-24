@@ -17,6 +17,7 @@ import { putSignedUpload } from "./put-signed-upload";
 import { broughtBy, forgetBroughtBy } from "./brought-by";
 import { isAlreadyOnFrapp } from "./founding";
 import { CHAPTER_DIRECTORY_KEY } from "./use-chapter-directory";
+import { WAITING_COUNCIL_INVITES_KEY } from "./waiting-council-invites-key";
 import {
   readSignedUpload,
   type CouncilType,
@@ -220,6 +221,10 @@ export function useOnboardChapter() {
       // into founding it. Read the directory again.
       if (isAlreadyOnFrapp(error)) {
         queryClient.invalidateQueries({ queryKey: CHAPTER_DIRECTORY_KEY });
+        // So does a council's invite to set it up (#9071).
+        queryClient.invalidateQueries({
+          queryKey: WAITING_COUNCIL_INVITES_KEY,
+        });
       }
     },
   });

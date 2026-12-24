@@ -99,16 +99,22 @@ describe("useInviteOptions", () => {
 
   it("holds both lists until both are read", async () => {
     const { result } = options();
-    expect(result.current).toEqual({ status: "Loading chapters", groups: [] });
+    expect(result.current).toEqual({
+      status: "Loading chapters",
+      groups: [],
+      missing: null,
+    });
     await waitFor(() => expect(result.current.status).toBeNull());
     expect(result.current.groups).toHaveLength(2);
+    expect(result.current.missing).toBeNull();
   });
 
-  it("stands on one when the other can't be read", async () => {
+  it("stands on one when the other can't be read, and says some are missing", async () => {
     answers[LISTED] = () => ({ error: { status: 500 } });
     const { result } = options();
     await waitFor(() => expect(result.current.groups).toHaveLength(1));
     expect(result.current.status).toBeNull();
+    expect(result.current.missing).toBe("Some chapters didn't load.");
   });
 
   it("says a failed read, and nobody to invite, as different things", async () => {

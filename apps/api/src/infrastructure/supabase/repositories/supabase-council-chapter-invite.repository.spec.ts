@@ -41,6 +41,25 @@ function setup() {
   };
 }
 
+describe("the reader's own invites", () => {
+  it('finds only the address asked for, at any council', async () => {
+    const harness = createTenantHarness({
+      tables: {
+        council_chapter_invites: [
+          invite('mine', CHAPTER_A),
+          invite('mine-too', CHAPTER_B),
+          { ...invite('theirs', CHAPTER_A), email: 'casey@example.com' },
+          { ...invite('theirs-too', CHAPTER_B), email: 'casey@example.com' },
+        ],
+      },
+      tenantColumns: { council_chapter_invites: 'council_id' },
+    });
+    const repo = new SupabaseCouncilChapterInviteRepository(harness.client);
+    const found = await repo.findByEmail('morgan@example.com');
+    expect(found.map((row) => row.id).sort()).toEqual(['mine', 'mine-too']);
+  });
+});
+
 describe("a council's invites to chapters not on Frapp", () => {
   it('lists its own', async () => {
     const { harness, repo } = setup();

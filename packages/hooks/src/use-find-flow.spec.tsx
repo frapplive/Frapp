@@ -1034,10 +1034,13 @@ describe("useFindFlow", () => {
       ).toEqual(["council-invite"]);
     });
 
-    it("never offers a council's to someone who has a chapter", () => {
+    it("offers a council's to someone already in a space, as the council's own officer may be", () => {
       reads.chapters = read([{ chapter_id: "c-1" }]);
       reads.councilOffers = read([COUNCIL_INVITE]);
-      expect(open().now.invites).toEqual([]);
+      const page = open();
+      expect(page.now.invites).toHaveLength(1);
+      page.do((flow) => flow.invites[0]!.open());
+      expect(go.toFounding).toHaveBeenCalledTimes(1);
     });
   });
 

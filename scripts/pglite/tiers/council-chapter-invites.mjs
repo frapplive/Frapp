@@ -11,21 +11,31 @@ import { db, miss } from "../harness.mjs";
 //     person each drop the hold, and a merge moves it;
 //   - only the invited address's own chapter turns the invite into a link;
 //   - joining gives the chapter everyone held, once, with what they sent the
-//     council; a no drops them and the invite;
+//     council; a no drops them and the invite, and a chapter's own request
+//     ending doesn't;
+//   - somebody who left the chapter itself isn't given back to it;
 //   - the email is claimed only for an approved council and a chapter nobody
-//     has set up.
+//     ever got into.
 console.log(
   "\n=== Functional: inviting a chapter that isn't on Frapp (20261224180051) ===",
 );
 try {
   const P = "c9071000-0000-4000-8000-0000000000";
   const SCHOOL = `${P}a1`;
-  const [DIR_NEW, DIR_OTHER, DIR_NPHC, DIR_NO] = ["b1", "b2", "b3", "b4"].map(
-    (id) => P + id,
-  );
-  const [CH_ON, CH_NEW, CH_OTHER, CH_NO] = ["c1", "c2", "c3", "c4"].map(
-    (id) => P + id,
-  );
+  const [DIR_NEW, DIR_OTHER, DIR_NPHC, DIR_NO, DIR_BACK] = [
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5",
+  ].map((id) => P + id);
+  const [CH_ON, CH_NEW, CH_OTHER, CH_NO, CH_BACK] = [
+    "c1",
+    "c2",
+    "c3",
+    "c4",
+    "c5",
+  ].map((id) => P + id);
   const IFC = `${P}d1`;
   const USER = `${P}e1`;
   const INVITED = `${P}e2`;
@@ -53,8 +63,9 @@ try {
        ($1, 'ΑΒ', 'Inv New', 'ifc', 'Invite School', 'INV', 'seed'),
        ($2, 'ΑΓ', 'Inv Other', 'ifc', 'Invite School', 'INV', 'seed'),
        ($3, 'ΑΔ', 'Inv Nphc', 'nphc', 'Invite School', 'INV', 'seed'),
-       ($4, 'ΑΕ', 'Inv No', 'ifc', 'Invite School', 'INV', 'seed')`,
-    [DIR_NEW, DIR_OTHER, DIR_NPHC, DIR_NO],
+       ($4, 'ΑΕ', 'Inv No', 'ifc', 'Invite School', 'INV', 'seed'),
+       ($5, 'ΑΖ', 'Inv Back', 'ifc', 'Invite School', 'INV', 'seed')`,
+    [DIR_NEW, DIR_OTHER, DIR_NPHC, DIR_NO, DIR_BACK],
   );
   await db.query(
     `insert into chapters (id, name, university, kind, council_type, recruitment_model,
@@ -156,7 +167,12 @@ try {
       IFC,
       USER,
     ]);
-    const names = new Map(list.chapters.map((c) => [c.id, c.name]));
+    const names = new Map(
+      list.chapters.map((c) => [
+        c.id,
+        c.invited ? `${c.name} (invited)` : c.name,
+      ]),
+    );
     return list.people
       .map(
         (p) =>
@@ -223,7 +239,33 @@ try {
     `update council_chapter_invites set notice_due_at = now(), notice_attempts = 0 where council_id = $1`,
     [IFC],
   );
+  // A setup that stopped partway is a chapter nobody got into.
+  const facts = async () =>
+    (await fn(`select public.council_review_facts($1)`, [IFC])).invites_waiting;
+  const waitingBefore = await facts();
+  const claimedStopped = (await claim()).length;
+  // Each sign alone is somebody having got in.
+  await db.query(`insert into members (user_id, chapter_id) values ($1, $2)`, [
+    USER,
+    CH_NEW,
+  ]);
+  await db.query(
+    `insert into chapter_activation_milestones (chapter_id, milestone) values ($1, 'activation-onboarding-submitted')`,
+    [CH_OTHER],
+  );
+  await db.query(
+    `with channel as (
+       insert into chat_channels (chapter_id, name, type) values ($1, 'general', 'PUBLIC') returning id
+     )
+     insert into chat_messages (channel_id, sender_id, content) select id, $2, 'Welcome' from channel`,
+    [CH_NO, USER],
+  );
+  await db.query(
+    `update council_chapter_invites set notice_due_at = now(), notice_attempts = 0 where council_id = $1`,
+    [IFC],
+  );
   const claimedSetUp = await claim();
+  const waitingAfter = await facts();
   const someoneElse = await accept(CH_OTHER, "stranger@example.com");
   const founder = await accept(CH_NEW, " New@Example.com ");
   const founderAgain = await accept(CH_NEW, "new@example.com");
@@ -281,10 +323,49 @@ try {
     [OTHER],
   );
 
+  // ── Another account set it up, and the chapter asks for itself ──
+  await send("ann@inv-tier.edu", [OTHER], { first: "Ann" });
+  await send("bea@inv-tier.edu", [OTHER], { first: "Bea" });
+  const ask = () =>
+    fn(
+      `select public.set_council_chapter_status($1, $2, 'chapter', 'proposed', $3, null)`,
+      [IFC, CH_OTHER, USER],
+    );
+  await ask();
+  await answer(CH_OTHER, "ended");
+  await ask();
+  await answer(CH_OTHER, "declined", "council");
+  const heldThroughAsks = await held();
+  await fn(`select public.interest_form_leave_chapter($1, $2, $3, false)`, [
+    CH_OTHER,
+    "bea@inv-tier.edu",
+    await pnmOf("bea@inv-tier.edu"),
+  ]);
+  const heldAfterLeaving = await held();
+  await ask();
+  await answer(CH_OTHER, "accepted", "council");
+  const askedCandidates = await candidates(CH_OTHER);
+
+  // ── The council takes an ordinary invite back ──
+  await setUp(CH_BACK, "Inv Back", DIR_BACK);
+  await invite(DIR_BACK, "back@example.com");
+  await fn(
+    `select public.set_council_chapter_status($1, $2, 'council', 'proposed', $3, null)`,
+    [IFC, CH_BACK, USER],
+  );
+  await answer(CH_BACK, "ended", "council");
+  const takenBack = await all(
+    `select id from council_chapter_invites where council_id = $1 and directory_id = $2`,
+    [IFC, DIR_BACK],
+  );
+
   const callable = (
     await db.query(
       `select f from unnest(array[
+         'public.chapter_was_used(uuid)',
+         'public.directory_chapter_on_frapp(uuid)',
          'public.council_invited_chapters(uuid)',
+         'public.interest_form_leave_chapter(uuid, text, uuid, boolean)',
          'public.move_invite_picks()',
          'public.settle_council_chapter_invite()',
          'public.accept_council_chapter_invites(uuid, text)',
@@ -347,11 +428,11 @@ try {
       name: "the council's list shows the invited chapter on each person",
       got: listBefore,
       want: [
-        "Lee:Inv New,Inv No",
-        "Mo:Inv New",
-        "Mo:Inv New,Inv No",
-        "Pat:Inv New,Inv On",
-        "Sam:Inv New,Inv No",
+        "Lee:Inv New (invited),Inv No (invited)",
+        "Mo:Inv New (invited)",
+        "Mo:Inv New (invited),Inv No (invited)",
+        "Pat:Inv New (invited),Inv On",
+        "Sam:Inv New (invited),Inv No (invited)",
       ],
     },
     {
@@ -360,9 +441,9 @@ try {
       want: ["Mo:Inv New", "Mo:Inv No", "Pat:Inv New"],
     },
     {
-      name: "a chapter somebody set up gets no more email",
-      got: claimedSetUp,
-      want: [["nphc@example.com", true, 1]],
+      name: "a chapter somebody got into gets no more email and isn't waiting, and a setup that stopped partway does",
+      got: [claimedStopped, waitingBefore, claimedSetUp, waitingAfter],
+      want: [4, 4, [["nphc@example.com", true, 1]], 1],
     },
     {
       name: "only the invited address's chapter gets the council's invite, once",
@@ -376,7 +457,7 @@ try {
         true,
         ["Mo Doe:new:5185550100:2030", "Pat Doe:new:5185550100:2030"],
         { n: 2, registered: 2 },
-        ["Mo:Inv No,Renamed New", "Pat:Inv On,Renamed New"],
+        ["Mo:Inv No (invited),Renamed New", "Pat:Inv On,Renamed New"],
       ],
     },
     {
@@ -389,6 +470,21 @@ try {
       got: cleared,
       want: { email: null, notice_due_at: null },
     },
+    {
+      name: "a chapter's own request, cancelled or turned down, keeps the invite and who it holds",
+      got: heldThroughAsks,
+      want: ["Ann:Inv Other", "Bea:Inv Other"],
+    },
+    {
+      name: "somebody who left the chapter itself doesn't come back as it joins",
+      got: [heldAfterLeaving, askedCandidates],
+      want: [["Ann:Inv Other"], ["Ann Doe:new:5185550100:2030"]],
+    },
+    {
+      name: "the council taking its invite back takes this one too",
+      got: takenBack,
+      want: [],
+    },
     { name: "none of it is callable by a client", got: callable, want: [] },
   ]) {
     const ok = canonical(got) === canonical(want);
@@ -398,7 +494,7 @@ try {
     );
   }
 
-  const CHAPTERS = [CH_ON, CH_NEW, CH_OTHER, CH_NO];
+  const CHAPTERS = [CH_ON, CH_NEW, CH_OTHER, CH_NO, CH_BACK];
   await db.query(`delete from interest_form_submissions where form_id = $1`, [
     FORM,
   ]);
@@ -410,7 +506,7 @@ try {
     [...CHAPTERS, IFC],
   ]);
   await db.query(`delete from chapter_directory where id = any($1)`, [
-    [DIR_NEW, DIR_OTHER, DIR_NPHC, DIR_NO],
+    [DIR_NEW, DIR_OTHER, DIR_NPHC, DIR_NO, DIR_BACK],
   ]);
   await db.query(`delete from users where id = any($1)`, [[USER, INVITED]]);
   await db.query(`delete from school_email_domains where school_id = $1`, [

@@ -16,6 +16,7 @@ export function ChapterEmailSheet({ form }: { form: ChapterEmailForm }) {
       title={form.title}
       track="Invite a chapter by email"
       changed={form.changed}
+      busy={form.pending}
       commit={{
         label: COPY.sendInvite,
         track: "Invite a chapter by email: main",

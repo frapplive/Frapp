@@ -229,7 +229,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - The events name no chapter, so the API applies the opt-out across every chapter the person is in ([`data-retention.md`](data-retention.md#analytics-events-pseudonymous)). They don't go through the apps' `track`, because it sends nothing until a chapter allows it and these people have none.
 - They are keyed by the person, as `chapter-onboarded` is, so that event ends the funnel. Starting a council has no such event, so that branch ends at `start-open-council` with `outcome` `finished`.
 - A step is named by what the person is doing, never by its screen, because a rebuilt screen would otherwise start its history over.
-- Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there.
+- Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there, and `start-join-council`, because only a chapter that a council invited does.
 - It carries values from closed sets only. Never a chapter, a school, an address or a search, nor the length of one.
 - A pasted link that isn't an invite counts as a failure (`wrong_link`) of the screen it was pasted on, though nothing was asked of the server, because the person is just as stuck.
 - An event taken while offline is lost, so `offline` is counted too low.

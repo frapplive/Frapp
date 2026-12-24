@@ -54,7 +54,7 @@ export const COUNCIL_RECRUITMENT_WORDS = {
   noMatch: "Nobody matches",
   noChapterMatch: "No chapter matches",
   gone: "They're no longer on the list",
-  chapterGone: "That chapter is no longer in the council",
+  chapterGone: "Chapter not found",
   council: "Council",
   councilForm: "Council's form",
   chapterForm: (chapter: string) => `${chapter}'s form`,
@@ -76,6 +76,7 @@ export const COUNCIL_RECRUITMENT_WORDS = {
   interested: "Interested",
   nobodyPicked: "Nobody has picked them yet",
   joinedCount: (count: number) => `${count} joined`,
+  invited: "Invited",
   more: (count: number) => `${count} more`,
   copyEmail: "Copy email",
   copyFailed: "Couldn't copy it. Select the address to copy it by hand.",
@@ -401,8 +402,14 @@ export function councilChapterStats(
   chapter: CouncilChapterCounts,
   ended: boolean,
 ): CouncilStat[] {
+  const interested = {
+    key: "interested",
+    value: chapter.interested,
+    label: "interested",
+  };
+  if (chapter.invited) return [interested];
   return [
-    { key: "interested", value: chapter.interested, label: "interested" },
+    interested,
     ended
       ? { key: "bids", value: chapter.bids, label: "bids" }
       : { key: "bids-out", value: chapter.bids_out, label: "bids out" },
@@ -410,15 +417,20 @@ export function councilChapterStats(
   ];
 }
 
-/** "71 interested · 8 bids out", under a chapter's name on the phone. */
+/**
+ * "71 interested · 8 bids out", under a chapter's name on the phone. One that
+ * is only invited has no bids to count.
+ */
 export function councilChapterLine(
   chapter: CouncilChapterCounts,
   ended: boolean,
 ): string {
+  const interested = `${chapter.interested} interested`;
+  if (chapter.invited) return interested;
   const bids = ended
     ? `${chapter.bids} ${chapter.bids === 1 ? "bid" : "bids"}`
     : `${chapter.bids_out} ${chapter.bids_out === 1 ? "bid" : "bids"} out`;
-  return `${chapter.interested} interested · ${bids}`;
+  return `${interested} · ${bids}`;
 }
 
 // Search, filters and sort ------------------------------------------------------

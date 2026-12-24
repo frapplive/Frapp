@@ -20495,6 +20495,8 @@ export interface components {
             name: string;
             /** @description Its short name, else the letters it shows, else null. */
             mark_text: string | null;
+            /** @description Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids. */
+            invited: boolean;
             /** @description How many candidates picked it. */
             interested: number;
             /** @description Every bid it sent, whatever came of it. */

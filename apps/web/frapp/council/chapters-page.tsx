@@ -529,7 +529,7 @@ function EmailInviteRow({
       title={name}
       meta={invite.email ?? undefined}
       emphasis="read"
-      trailingFolds={onFrapp}
+      trailingFolds
       menu={entries}
       menuLabel={moreLabel(name)}
       trailing={
@@ -586,7 +586,7 @@ function InviteChapterPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { status, groups } = useInviteOptions(open, query);
+  const { status, groups, missing } = useInviteOptions(open, query);
   return (
     <Popover
       open={open}
@@ -624,6 +624,11 @@ function InviteChapterPicker({
             <Command.Empty className={OPTION_EMPTY_CLASS}>
               {nothingMatchesLine(query)}
             </Command.Empty>
+            {missing ? (
+              <p role="status" className={OPTION_EMPTY_CLASS}>
+                {missing}
+              </p>
+            ) : null}
             {groups.map((group) => (
               <Command.Group
                 key={group.heading}
