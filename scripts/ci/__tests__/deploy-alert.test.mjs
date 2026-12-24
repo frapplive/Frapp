@@ -285,6 +285,12 @@ test("a failed deploy still raises when its job ran, or when that can't be read"
   }
 });
 
+test("a skipped deploy job raises: it lists no steps, but GitHub didn't fail to start it", async () => {
+  const { outcome, alert } = await report("skipped", { ...attempt2, fetchImpl: withJobs([deployJob({ conclusion: "skipped" })]).fetchImpl });
+  assert.equal(outcome, "failed");
+  assert.equal(alert.action, "created");
+});
+
 // The CLI wiring: RUN_ATTEMPT reaches the check, and the outcome reaches the
 // later summary step through GITHUB_OUTPUT.
 test("main reads RUN_ATTEMPT and writes the outcome for the summary step", async () => {

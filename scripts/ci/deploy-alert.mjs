@@ -380,10 +380,11 @@ export async function runDeployAlert({
   now = () => new Date(),
 }) {
   // Anything but `success` is a failure. `skipped`, or no such job, means the
-  // workflow's conditions drifted, and a run that deploys nothing must be loud.
+  // workflow's conditions drifted, and a run that deploys nothing must be loud,
+  // so it is never read as a job GitHub didn't start.
   const result = needs?.deploy?.result ?? "skipped";
   let outcome = result === "success" ? "deployed" : "failed";
-  if (outcome === "failed") {
+  if (outcome === "failed" && result !== "skipped") {
     const neverStarted = await deployNeverStarted({ token, repo, runId, runAttempt, fetchImpl });
     if (neverStarted === true) outcome = "not-started";
     if (neverStarted === null) {

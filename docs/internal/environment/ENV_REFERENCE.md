@@ -65,7 +65,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | Variable | `dev` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- |
 | `MOBILE_MIN_VERSION_IOS`, `MOBILE_MIN_VERSION_ANDROID` | empty | optional | The oldest build still served, as `1.2.3` or `1.2.3+45`. Older ones are held at the update screen. Leave empty until a build must be retired. A malformed value fails boot, and a production minimum above the newest build in `apps/mobile/store/shipped-builds.json` fails the deploy |
-| `MOBILE_UPDATE_URL_IOS`, `MOBILE_UPDATE_URL_ANDROID` | empty | optional | Where the update screen sends people, `https://` only. A minimum blocks nobody on a platform without a link. Never put them in code, because the repo is public (Paul, 2026-12-07). Empty in production means the store listings |
+| `MOBILE_UPDATE_URL_IOS`, `MOBILE_UPDATE_URL_ANDROID` | empty | optional | Where the update screen sends people, `https://` only. Never put them in code, because the repo is public (Paul, 2026-12-07). Empty in production means the store listings |
 
 **AI**
 
@@ -73,7 +73,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | --- | --- | --- | --- |
 | `AI_PROVIDER` | `scripted` or empty | empty | `live` is the default. `scripted` gives canned replies with no key. Any other word fails boot, and so does `scripted` on the production database |
 | `AI_SCRIPTED_PACE_MS` | optional | empty | How long a scripted reply waits, up to 10000 ms, so a working state can be seen |
-| `ANTHROPIC_API_KEY` | empty | set, its own | Unset, the tasks that go to Anthropic are unavailable |
+| `ANTHROPIC_API_KEY` | set | set, its own | Unset, the tasks that go to Anthropic are unavailable |
 | `GOOGLE_VERTEX_PROJECT` | empty | set, the prod project | The Google Cloud project for Google's models and embeddings. On Cloud Run the API signs in as itself. Anywhere else it needs the key file below or boot fails |
 | `GOOGLE_VERTEX_CREDENTIALS_JSON` | optional | empty | A service account key file, for a laptop only. Fails boot without `GOOGLE_VERTEX_PROJECT`. AI Studio keys are never used, because their terms allow training on what is sent |
 | `ASSEMBLYAI_API_KEY` | empty | set, its own | Meeting recordings. Unset, uploading one isn't offered. It doesn't turn AI on by itself |
@@ -142,7 +142,7 @@ Supabase tokens expire, so note the date when you make one.
 
 ### Offsite Backup Secrets
 
-The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these, from `prod`. Staging's last dump and mirror are in the same bucket.
+The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these, from `prod`. Staging's last dump and mirror are in the same bucket. Infisical's leftover `staging` environment still holds the same token, which can delete production's dumps, until someone rolls it and sets the new one in `prod` only.
 
 | Variable | `prod` | What it is |
 | --- | --- | --- |

@@ -13,7 +13,7 @@ These are not in Infisical: GitHub environment secrets ([roster](../../ci-cd/age
 
 1. Each value is stored once per Infisical environment, under the same name in all of them. No `_STAGING` or `_PRODUCTION` suffix.
 2. Framework names such as `NEXT_PUBLIC_SUPABASE_URL` are references (`${SUPABASE_URL}`). Change the original and they follow.
-3. The environment slugs are `dev` and `prod`. A leftover `staging` holds the deleted staging's values, and nothing reads it. Infisical's screens say "Development" and "Production", but every tool takes the slug.
+3. The environment slugs are `dev` and `prod`. A leftover `staging` holds the deleted staging's values, and nothing reads it, but its backup token still works ([roll it](./ENV_REFERENCE.md#offsite-backup-secrets)). Infisical's screens say "Development" and "Production", but every tool takes the slug.
 4. Local runs read Infisical `dev`: `npm run dev:stack`. No `.env.local` is needed ([`LOCAL_DEV.md`](./LOCAL_DEV.md)).
 
 ## A wrong or rejected value
@@ -175,7 +175,7 @@ Always the provider first, then Infisical, then a deploy.
 | Supabase service role key | Suspected leak | Regenerate in Supabase, update Infisical |
 | Stripe secret key | Suspected leak | Regenerate in Stripe, update Infisical |
 | Supabase access tokens | Every 90 days | Make a new one with the scope in [`ENV_REFERENCE.md` § CD Secrets](./ENV_REFERENCE.md#cd-secrets-deploy-workflows-only) and update Infisical |
-| R2 backup-bucket token | Suspected leak | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `prod`. The sync also copies it to Secret Manager |
+| R2 backup-bucket token | Suspected leak, and once now that staging is deleted, because Infisical `staging` still holds it | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `prod`. The sync also copies it to Secret Manager |
 
 What picks up a change, and when:
 

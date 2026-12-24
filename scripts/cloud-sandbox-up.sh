@@ -136,13 +136,8 @@ if [ -z "${FRAPP_BRINGUP_LOCK_HELD:-}" ]; then
   esac
 fi
 
-# The manifest is cleared with the sentinels for the same reason they are: all three answer
-# "what happened in THIS run", and the sandbox filesystem is cached for ~7 days, so a
-# container can start with a week-old one already on disk. Without this, a probe that dies
-# before writing (the #2205 shape: a parse error, so bash exits 2 and the script's own
-# fallbacks never run) leaves the previous answer in place, and every doc now tells sessions
-# to read that file instead of probing by hand. A stale "production correctly blocked" is
-# the one reading that must never outlive the run that earned it.
+# Cleared first: a sentinel answers "what happened in THIS run", and the sandbox filesystem
+# is cached for ~7 days, so a container can start with a week-old one already on disk.
 rm -f "$DONE_SENTINEL" "$FAILED_SENTINEL"
 
 # Set by the package build below, and read by both sentinel writers: it runs before any step
@@ -150,6 +145,8 @@ rm -f "$DONE_SENTINEL" "$FAILED_SENTINEL"
 packages_build_failed=""
 # Set by the Node toolchain step below, for the same two writers and the same reason.
 node_toolchain_warn=""
+# Set by the production check below, for the same two writers.
+production_warn=""
 PACKAGES_BUILD_WARN='WARN: the workspace package build failed, so anything that resolves @repo/* through dist/ (the API, check:dep-cruiser) will not resolve; run `npx turbo run build --filter='"'"'./packages/*'"'"'` and read its errors.'
 
 fail() {
@@ -157,8 +154,18 @@ fail() {
   printf '%s — %s\n' "$(date -u +%FT%TZ)" "$1" >"$FAILED_SENTINEL"
   [ -n "$packages_build_failed" ] && printf '%s\n' "$PACKAGES_BUILD_WARN" >>"$FAILED_SENTINEL"
   [ -n "$node_toolchain_warn" ] && printf '%s\n' "$node_toolchain_warn" >>"$FAILED_SENTINEL"
+  [ -n "$production_warn" ] && printf '%s\n' "$production_warn" >>"$FAILED_SENTINEL"
   exit 1
 }
+
+# Production must be out of a session's reach (CLOUD_SANDBOX.md § Never allow production), so
+# a host that answers is said in whichever sentinel this run ends with. First, before anything
+# that can fail(). Never fatal.
+production_open="$(cs_production_hosts_open)"
+if [ -n "$production_open" ]; then
+  production_warn="WARN: SECURITY: this session can reach production (${production_open}). Never use it to check a change: the members on it are real. Tell the user, and have them remove those hosts, or the wildcard that covers them, from this environment's allowed domains (docs/internal/environment/CLOUD_SANDBOX.md § Never allow production)."
+  cs_log "$production_warn"
+fi
 
 # Node that satisfies engines.node, before the package build and every later npm or turbo run.
 # The SessionStart hook already put FRAPP_NODE_DIR/bin first on the PATH this inherits but
@@ -491,6 +498,9 @@ if [ -n "$packages_build_failed" ]; then
 fi
 if [ -n "$node_toolchain_warn" ]; then
   printf '%s\n' "$node_toolchain_warn" >>"$DONE_SENTINEL"
+fi
+if [ -n "$production_warn" ]; then
+  printf '%s\n' "$production_warn" >>"$DONE_SENTINEL"
 fi
 if [ "${CS_NODE_DEPS_WHY:-}" = "incomplete" ]; then
   printf 'WARN: npm ls --depth=0 reports a missing declared dependency; run `npm ci` if a workspace hits "Cannot find module".\n' \

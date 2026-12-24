@@ -38,6 +38,7 @@ import {
   DEFAULT_BUDGET_MINUTES,
   DEFAULT_RETENTION_DAYS,
   NEVER_BACKED_UP_BUCKETS,
+  STORAGE_BACKUP_PREFIXES,
   assertManifestDestination,
   assertSafeObjectPath,
   assertStorageBackupTarget,
@@ -113,7 +114,7 @@ async function awsAsync(args, { endpoint, allowFailure = false } = {}) {
 }
 
 function parseArgs(argv) {
-  const opts = { mode: argv[0], prefix: "storage", dryRun: false, bucket: null, path: null };
+  const opts = { mode: argv[0], prefix: STORAGE_BACKUP_PREFIXES.production, dryRun: false, bucket: null, path: null };
   for (let i = 1; i < argv.length; i += 1) {
     switch (argv[i]) {
       case "--prefix": opts.prefix = argv[++i]; break;

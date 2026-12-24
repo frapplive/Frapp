@@ -47,7 +47,7 @@
 //   BOOT_LABEL         — required; `new` or `previous`
 //   EXPECTED_COMMIT    — required; the full SHA the build reports
 //   PENDING_FILES      — required; the pending migrations, space separated
-//   TARGET_ENVIRONMENT — required; staging or production
+//   TARGET_ENVIRONMENT — required; `production`
 //   TRUSTED_SHA        — required; for the smoke's trusted-ref reads
 //   REVISION           — optional; the Cloud Run revision, for the messages
 //   SUPABASE_CLI       — optional; the CLI to ask for the stack (default `supabase`)

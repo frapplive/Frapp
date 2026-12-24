@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Point a hostname at a deployment this run just uploaded: the beta ring's
-// web address after a production upload (#7339), and staging's two.
+// web address after a production upload (#7339).
 //
 // The caller passes the id its upload step printed. There is no search by
 // commit: "no deployment for this commit" would have to exit 0 or guess, and

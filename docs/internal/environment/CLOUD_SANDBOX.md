@@ -171,6 +171,8 @@ A session works against its own local stack. These lines open production, so non
 
 Don't add a bare `frapp.live` or `supabase.co` either. Nobody has tested whether that covers subdomains.
 
+Bringup asks three production hosts for an answer and writes a `SECURITY` line into its sentinel when one gives it. No line means none of those three answered, not that production is closed.
+
 Vercel, Sentry, PostHog and the Supabase Management API are blocked to direct calls, so a `403` there says nothing about a token. Use their MCP connectors, which skip this list. Infisical is the exception: no connector can read its secrets, so it is called directly. An environment outside the token's scope answers `200` with no secrets, not `403`. `curl -sS "$HTTPS_PROXY/__agentproxy/status"` lists what the proxy refused.
 
 ## Blocked tooling — known list

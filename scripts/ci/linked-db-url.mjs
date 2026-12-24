@@ -4,7 +4,7 @@
 // no password in it, for a CI job that has to run psql against a hosted
 // database (`scripts/ci/link-db-url.sh`, which the App Review seed calls).
 //
-//   node scripts/ci/linked-db-url.mjs <staging|production> [--file <pooler-url>]
+//   node scripts/ci/linked-db-url.mjs production [--file <pooler-url>]
 //
 // Prints the address on stdout and nothing else. The caller gives psql the
 // password as PGPASSWORD (from SUPABASE_DB_PASSWORD), so the password is never

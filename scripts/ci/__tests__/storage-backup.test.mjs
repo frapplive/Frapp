@@ -1204,6 +1204,48 @@ test("e2e: a first backup is refused without the new-destination override, then 
   assert.equal(box.run("verify", TWO).status, 0);
 });
 
+test("e2e: a restore puts back what Storage lost, deleted objects included, and skips what offsite lost", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+  // a.txt is deleted from Storage, so the next backup tombstones it.
+  const left = { documents: { "b.txt": "world" }, profiles: {} };
+  assert.equal(box.run("backup", left).status, 0);
+  const manifestFile = box.offsite("storage-production/manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  assert.ok(manifest.objects.find((o) => o.path === "chapter-1/a.txt").deleted_at, "tombstoned");
+
+  const allowed = { STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE: "true" };
+  const empty = { documents: {}, profiles: {} };
+  // No --prefix: the default is the one mirror there is.
+  const refused = box.run("restore", empty, {}, []);
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.out, /Refusing a Storage restore/);
+  assert.deepEqual(box.storage(), empty, "a refused restore writes nothing");
+
+  const dry = box.run("restore", empty, allowed, ["--dry-run"]);
+  assert.equal(dry.status, 0, dry.out);
+  assert.match(dry.out, /would restore documents\/chapter-1\/a\.txt/);
+  assert.deepEqual(box.storage(), empty, "a dry run writes nothing");
+
+  const all = box.run("restore", empty, allowed, []);
+  assert.equal(all.status, 0, all.out);
+  assert.deepEqual(box.storage(), TWO);
+
+  const one = box.run("restore", empty, allowed, ["--bucket", "documents", "--path", "chapter-1/a.txt"]);
+  assert.equal(one.status, 0, one.out);
+  assert.deepEqual(box.storage(), { documents: { "chapter-1/a.txt": "hello" }, profiles: {} });
+
+  // A record marked lost has no bytes offsite, and must not stop the rest.
+  manifest.objects.find((o) => o.path === "chapter-1/a.txt").lost_offsite_at = "2026-12-01T00:00:00Z";
+  writeFileSync(manifestFile, JSON.stringify(manifest));
+  unlinkSync(box.offsite("storage-production/documents/chapter-1/a.txt"));
+  const rest = box.run("restore", empty, allowed, []);
+  assert.equal(rest.status, 0, rest.out);
+  assert.match(rest.out, /skipping documents\/chapter-1\/a\.txt: lost offsite/);
+  assert.deepEqual(box.storage(), left);
+});
+
 test("e2e: a listing that comes back empty is refused, and the mirror is left intact", (t) => {
   const box = e2eSandbox();
   t.after(box.cleanup);

@@ -41,8 +41,7 @@
 // (only real traffic reaching Sentry covers them), reminders, pushes and
 // nightly jobs that don't run in the window, realtime (Supabase's, not the
 // API's), a wrong answer with a 200, and issues first seen between the traffic
-// move and the watch's first Sentry read. An issue staging saw first isn't new
-// when production hits it (until staging is retired, #7643). A refactor
+// move and the watch's first Sentry read. A refactor
 // that moves an old error to a new grouping is a new issue to Sentry.
 //
 // ── Rollback, and never fighting anyone ─────────────────────────────────────
