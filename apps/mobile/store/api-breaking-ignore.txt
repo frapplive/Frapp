@@ -355,3 +355,9 @@ POST /v1/rush/candidates/{id}/bid/rescind removed the request body
 [stable] POST /v1/users/me/alumni-email api path removed without deprecation
 [stable] POST /v1/users/me/alumni-email/confirm api path removed without deprecation
 [stable] DELETE /v1/users/me/alumni-email api path removed without deprecation
+
+# #8980: canceling is Frapp's own screen now, so nothing opens Stripe's page on it. v0.58.0's web app was the last to
+# send it. In stable/v0.65.3 and stable/v0.67.0, the two newest, `git grep '"update_card"\|"go_yearly"\|flow: "cancel"'
+# <tag> -- apps/web/frapp packages/hooks/src` finds only the first two flows sent; the phone opens no portal.
+# This line goes once stable's two newest releases both have #8980's change.
+[stable] POST /v1/billing/portal removed the enum value 'cancel' of the request property 'flow'

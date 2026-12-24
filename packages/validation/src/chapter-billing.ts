@@ -161,12 +161,6 @@ export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
  * The one task Stripe's portal opens on. Without one it opens on its own
  * page: the card, the receipts and the plan.
  */
-export const BILLING_PORTAL_FLOWS = [
-  "update_card",
-  "go_yearly",
-  // Only stable's web app sends this (v0.58.0). It goes once stable cancels
-  // in Frapp (#8980).
-  "cancel",
-] as const;
+export const BILLING_PORTAL_FLOWS = ["update_card", "go_yearly"] as const;
 
 export type BillingPortalFlow = (typeof BILLING_PORTAL_FLOWS)[number];
