@@ -326,4 +326,15 @@ describe("the notifications panel's pages, by kind", () => {
       expect([kind, page || null]).toEqual([kind, before[kind]]);
     }
   });
+
+  it("opens a chapter's request on the council's Chapters (#8916)", () => {
+    const row = {
+      id: "n",
+      title: "",
+      created_at: "",
+      data: { target: { screen: "council_chapters" } },
+    };
+    expect(notificationLook(row).kind).toBe("council");
+    expect(entryAddress(row)).toBe(PAGE_PATHS.chapters);
+  });
 });

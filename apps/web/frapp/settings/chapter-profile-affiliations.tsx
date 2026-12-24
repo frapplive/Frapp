@@ -20,12 +20,13 @@ import { timing } from "@repo/theme/tokens";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
   CONTROL_WORDS,
+  COUNCIL_NOTICE_SCREENS,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
-import { AboutMark } from "../ui/about-mark";
+import { ReadNotices } from "../shell/read-notices";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
@@ -47,7 +48,7 @@ import { tellAs, tellNoticeAs } from "../ui/toast";
  * Chapter profile › School and council's School and Councils on web
  * (#7712, #7900): today's School and council page
  * (`apps/web/components/affiliations/school-and-council-page.tsx`) in the
- * new look, under the organization type on the page of that name. The
+ * new look, above the organization type on the page of that name. The
  * school first, since every council link rides on it: pick it, or confirm
  * or decline the one Frapp proposed; then the councils at a confirmed
  * school, suggested ones first, each with the one step its link offers.
@@ -95,6 +96,7 @@ export function SchoolAndCouncil() {
   const asked = page.asking ? affiliationAskingWords(page.asking) : null;
   return (
     <>
+      <ReadNotices screen={COUNCIL_NOTICE_SCREENS.chapter} />
       <section
         {...settingMark("school-and-council")}
         className="fr:flex fr:flex-col fr:gap-1"
@@ -175,15 +177,7 @@ export function SchoolAndCouncil() {
       </section>
 
       <section className="fr:flex fr:flex-col fr:gap-1">
-        <SectionHeader
-          title={COPY.councils}
-          action={
-            <span className="fr:flex fr:items-center fr:gap-1">
-              {readOnly}
-              <AboutMark word={COPY.councilsHint} />
-            </span>
-          }
-        />
+        <SectionHeader title={COPY.councils} action={readOnly} />
         {!activeSchool ? (
           <EmptyLine>{COPY.confirmSchoolFirst}</EmptyLine>
         ) : councils.length === 0 ? (

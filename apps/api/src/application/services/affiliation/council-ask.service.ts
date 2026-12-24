@@ -18,7 +18,12 @@ import {
   USER_REPOSITORY,
   type IUserRepository,
 } from '#domain/repositories/user.repository.interface';
+import { displayNamesById } from '../display-names';
+import { mapWithConcurrency } from '../email-send-pool';
 import { RbacService } from '../rbac.service';
+
+/** How many asking tenants' rosters are read at once. */
+const ROSTER_READS = 5;
 
 /** The key that answers for each side: the answering route's. */
 export const ANSWERING_PERMISSION: Record<AffiliationSide, string> = {
@@ -121,7 +126,7 @@ export class CouncilAskService {
       const ask = {
         link_id: link.id,
         asked_by: askers.get(link.id) ?? null,
-        created_at: link.created_at,
+        created_at: link.sent_at,
       };
       if (link.proposed_by_side === 'council') {
         invites.push({
@@ -147,62 +152,124 @@ export class CouncilAskService {
     return new Map(rows.map((row) => [row.id, row]));
   }
 
+  /** Whether this person holds the key that answers for their side. */
+  async canAnswer(
+    side: AffiliationSide,
+    tenantId: string,
+    userId: string,
+  ): Promise<boolean> {
+    return can(
+      ANSWERING_PERMISSION[side],
+      await this.rbac.getEffectivePermissions(tenantId, userId),
+    );
+  }
+
   /**
    * Who asked, by link id. A chapter's officer gives the council their title
    * and the school email they confirmed when they ask; a council's officer
-   * gives the chapter a name. A link whose asker deleted their account has
-   * no entry.
+   * gives the chapter a name. A link whose asker is no longer a member of the
+   * side that asked has no entry.
    */
   async askersOf(
     links: readonly CouncilChapter[],
     listings: ReadonlyMap<string, TenantListing>,
   ): Promise<Map<string, CouncilAsker>> {
     const asked = links.flatMap((link) =>
-      link.proposed_by ? [{ link, userId: link.proposed_by }] : [],
+      link.proposed_by
+        ? [
+            {
+              link,
+              userId: link.proposed_by,
+              tenantId:
+                link.proposed_by_side === 'council'
+                  ? link.council_id
+                  : link.chapter_id,
+            },
+          ]
+        : [],
     );
     if (!asked.length) return new Map();
-    const people = new Map(
-      (
-        await this.users.findDisplayIdentitiesByIds([
-          ...new Set(asked.map((ask) => ask.userId)),
-        ])
-      ).map((person) => [person.id, person.display_name]),
-    );
-    const entries = await Promise.all(
-      asked.map(async ({ link, userId }): Promise<[string, CouncilAsker][]> => {
-        const name = people.get(userId);
-        if (!name) return [];
-        if (link.proposed_by_side === 'council') {
-          return [[link.id, { name, title: null, school_email: null }]];
-        }
-        const schoolId = listings.get(link.council_id)?.council_school_id;
-        const [title, membership] = await Promise.all([
-          this.titleOf(link.chapter_id, userId),
-          schoolId ? this.schools.findLiveMembership(schoolId, userId) : null,
-        ]);
-        return [
-          [
-            link.id,
-            { name, title, school_email: membership?.verified_email ?? null },
-          ],
-        ];
-      }),
-    );
-    return new Map(entries.flat());
+    const [names, rosters, emails] = await Promise.all([
+      displayNamesById(
+        this.users,
+        asked.map((ask) => ask.userId),
+      ),
+      this.rostersOf(asked.map((ask) => ask.tenantId)),
+      this.schoolEmailsOf(asked, listings),
+    ]);
+    const askers = new Map<string, CouncilAsker>();
+    for (const { link, userId, tenantId } of asked) {
+      const name = names.get(userId);
+      const member = rosters.get(tenantId)?.get(userId);
+      if (!name || !member) continue;
+      askers.set(
+        link.id,
+        link.proposed_by_side === 'council'
+          ? { name, title: null, school_email: null }
+          : {
+              name,
+              title: member.title,
+              school_email: emails.get(link.id) ?? null,
+            },
+      );
+    }
+    return askers;
   }
 
-  /** What a member is called in their chapter, or null when they hold no office. */
-  async titleOf(tenantId: string, userId: string): Promise<string | null> {
-    const access = await this.rbac.getChapterMemberAccess(
-      tenantId,
-      false,
-      undefined,
-      true,
+  /** Each tenant's members and what they are called there, by user id. */
+  private async rostersOf(
+    tenantIds: string[],
+  ): Promise<Map<string, Map<string, { title: string | null }>>> {
+    const rosters = await mapWithConcurrency(
+      [...new Set(tenantIds)],
+      ROSTER_READS,
+      async (tenantId) => {
+        const access = await this.rbac.getChapterMemberAccess(
+          tenantId,
+          false,
+          undefined,
+          true,
+        );
+        return [
+          tenantId,
+          new Map(
+            access.map((member) => [
+              member.user_id,
+              { title: member.top_role?.title ?? null },
+            ]),
+          ),
+        ] as const;
+      },
     );
-    return (
-      access.find((member) => member.user_id === userId)?.top_role?.title ??
-      null
+    return new Map(rosters);
+  }
+
+  /** The address each chapter's asker confirmed at the council's school, by link id. */
+  private async schoolEmailsOf(
+    asked: readonly { link: CouncilChapter; userId: string }[],
+    listings: ReadonlyMap<string, TenantListing>,
+  ): Promise<Map<string, string>> {
+    const bySchool = new Map<string, { linkId: string; userId: string }[]>();
+    for (const { link, userId } of asked) {
+      const schoolId = listings.get(link.council_id)?.council_school_id;
+      if (link.proposed_by_side !== 'chapter' || !schoolId) continue;
+      bySchool.set(schoolId, [
+        ...(bySchool.get(schoolId) ?? []),
+        { linkId: link.id, userId },
+      ]);
+    }
+    const pages = await Promise.all(
+      [...bySchool].map(async ([schoolId, asks]) => {
+        const emails = await this.schools.findLiveEmailsAtSchool(schoolId, [
+          ...new Set(asks.map((ask) => ask.userId)),
+        ]);
+        return asks.flatMap(({ linkId, userId }): [string, string][] => {
+          const email = emails.get(userId);
+          return email ? [[linkId, email]] : [];
+        });
+      }),
     );
+    return new Map(pages.flat());
   }
 }
 

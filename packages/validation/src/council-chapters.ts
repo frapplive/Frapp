@@ -180,8 +180,6 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   notOurSchool: "Not our school",
   leaveSchool: "Unlink school",
   councils: "Councils",
-  councilsHint:
-    "A council you join can see who fills out your interest form, how many bids you give and who joins.",
   noCouncils: "No council at your school is on Frapp yet.",
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
@@ -298,6 +296,11 @@ export const COUNCIL_REQUEST_WORDS = {
 /** A chapter asking to join, once the officer's school email is confirmed (#8916). */
 export const COUNCIL_ASK_WORDS = {
   title: (council: string) => `Ask to join ${council}?`,
+  /** What the officer agrees to: the ask carries the address they confirmed. */
+  sees: (recruits: boolean) =>
+    recruits
+      ? "The council will see your school email, and everyone on your interest form once you join."
+      : "The council will see your school email.",
   ask: "Ask to join",
   asked: "Request sent",
 } as const;

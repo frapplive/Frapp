@@ -8,11 +8,7 @@ import type { IChapterRepository } from '#domain/repositories/chapter.repository
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import type { CouncilChapter } from '#domain/entities/council-chapter.entity';
 import type { SchoolChapter } from '#domain/entities/school.entity';
-import {
-  ConflictError,
-  NotAllowedError,
-  NotFoundError,
-} from '#domain/errors/domain-error';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 const CHAPTER = 'chapter-1';
 const COUNCIL = 'council-1';
@@ -53,6 +49,7 @@ function councilLink(over: Partial<CouncilChapter> = {}): CouncilChapter {
     decided_by: null,
     decided_at: null,
     created_at: '2026-11-24T00:00:00Z',
+    sent_at: '2026-11-25T00:00:00Z',
     ...over,
   };
 }
@@ -93,6 +90,7 @@ function setup() {
     setCouncilLinkStatus: jest.fn(),
     findAsksOf: jest.fn(),
     claimNotices: jest.fn(),
+    markNoticeInApp: jest.fn(),
     settleNotice: jest.fn(),
     findActiveChapterIdsAtSchool: jest.fn().mockResolvedValue([]),
     findCouncilsAtSchools: jest.fn().mockResolvedValue([ifcListing]),
@@ -114,7 +112,10 @@ function setup() {
     findByIds: jest.fn().mockResolvedValue([school]),
     findLiveMembership: jest.fn().mockResolvedValue({ id: 'sm-1' }),
   };
-  const asks = { askersOf: jest.fn().mockResolvedValue(new Map()) };
+  const asks = {
+    askersOf: jest.fn().mockResolvedValue(new Map()),
+    canAnswer: jest.fn().mockResolvedValue(true),
+  };
   const notices = { tell: jest.fn().mockResolvedValue(undefined) };
   const analytics = {
     trackForChapter: jest.fn().mockResolvedValue(undefined),
@@ -320,7 +321,7 @@ describe('AffiliationService — the chapter side', () => {
       .requestCouncil(CHAPTER, ACTOR, COUNCIL)
       .catch((e: unknown) => e);
     expect(schools.findLiveMembership).toHaveBeenCalledWith(SCHOOL, ACTOR);
-    expect(error).toBeInstanceOf(NotAllowedError);
+    expect(error).toBeInstanceOf(ConflictError);
     expect(error).toMatchObject({
       body: { code: 'affiliation.school_unverified' },
     });
@@ -402,7 +403,7 @@ describe('AffiliationService — the council side', () => {
     ]);
     repo.findListings.mockResolvedValue([listing({})]);
 
-    const rows = await service.listForCouncil(COUNCIL);
+    const rows = await service.listForCouncil(COUNCIL, ACTOR);
 
     expect(repo.findLiveLinksForCouncil).toHaveBeenCalledWith(COUNCIL);
     expect(repo.findListings).toHaveBeenCalledWith([CHAPTER]);
@@ -420,6 +421,33 @@ describe('AffiliationService — the council side', () => {
     ]);
   });
 
+  it('says who asked, and when, only to a caller who can answer (#8916)', async () => {
+    const { service, repo, asks } = setup();
+    repo.findLiveLinksForCouncil.mockResolvedValue([
+      councilLink({ proposed_by_side: 'chapter' }),
+    ]);
+    repo.findListings.mockResolvedValue([listing({})]);
+    const morgan = {
+      name: 'Morgan',
+      title: 'President',
+      school_email: 'morgan@northfield.edu',
+    };
+    asks.askersOf.mockImplementation((links: CouncilChapter[]) =>
+      Promise.resolve(new Map(links.map((link) => [link.id, morgan]))),
+    );
+
+    const [mine] = await service.listForCouncil(COUNCIL, ACTOR);
+    expect(asks.canAnswer).toHaveBeenCalledWith('council', COUNCIL, ACTOR);
+    expect(mine.link).toMatchObject({
+      asked_by: morgan,
+      created_at: '2026-11-25T00:00:00Z',
+    });
+
+    asks.canAnswer.mockResolvedValue(false);
+    const [theirs] = await service.listForCouncil(COUNCIL, ACTOR);
+    expect(theirs.link.asked_by).toBeNull();
+  });
+
   it("sends each chapter's text mark, never its branding or its logo (#6071)", async () => {
     const { service, repo } = setup();
     repo.findLiveLinksForCouncil.mockResolvedValue([
@@ -435,7 +463,7 @@ describe('AffiliationService — the council side', () => {
       }),
     ]);
 
-    const rows = await service.listForCouncil(COUNCIL);
+    const rows = await service.listForCouncil(COUNCIL, ACTOR);
 
     expect(rows.map((row) => row.chapter.mark_text)).toEqual(['FIJI', null]);
     expect(rows[0].chapter).not.toHaveProperty('branding');

@@ -102,6 +102,10 @@ export interface IAffiliationRepository {
    * one try; with `linkId`, that link's first one, due or not.
    */
   claimNotices(limit: number, linkId?: string): Promise<CouncilChapterRow[]>;
+  /** The claimed notice is in their notifications, so a retry sends only the emails. */
+  markNoticeInApp(
+    claimed: Pick<CouncilChapterRow, 'id' | 'status' | 'notice_sent'>,
+  ): Promise<void>;
   /**
    * The claimed notice went. `nextDueAt` is the reminder after it, null for
    * none. A link that moved on meanwhile keeps what it owes now.

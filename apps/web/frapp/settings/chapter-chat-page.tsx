@@ -37,7 +37,6 @@ import {
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
-  useMarkNotificationScreensSeen,
   usePermissionList,
   type ChatReport,
   type ChatReportStatus,
@@ -56,7 +55,7 @@ import {
   useGoToConversation,
   useOpenChannelDesk,
 } from "../shell/open-channel";
-import { usePageVisible } from "../shell/use-page-visible";
+import { ReadNotices } from "../shell/read-notices";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
@@ -161,17 +160,6 @@ function useOpenChannelDetails() {
     askDetails(channelId);
     go(chatAddress(channelId));
   };
-}
-
-/**
- * Reads the notifications about a view while it is open and the tab shows
- * (`spec/behavior/notifications.md` § How an in-app row is marked read): the
- * report queue has no page of its own for the shell's `seen-screens.ts` to
- * map.
- */
-function ReadNotices({ screen }: { screen: string }) {
-  useMarkNotificationScreensSeen([screen], { enabled: usePageVisible() });
-  return null;
 }
 
 /** Who sees the Chat tab's tools: Channels, and the report queue. */

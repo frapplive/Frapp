@@ -20,6 +20,8 @@ export interface CouncilChapter {
   decided_by: string | null;
   decided_at: string | null;
   created_at: string;
+  /** When the other side was asked: a held invite's is when it went out (#8916). */
+  sent_at: string;
 }
 
 /** A row of `council_chapters`: the link, and the notice it still owes (#8916). */
@@ -29,6 +31,8 @@ export interface CouncilChapterRow extends CouncilChapter {
   /** How many times the side that has to answer was told while it waited. */
   notice_sent: number;
   notice_attempts: number;
+  /** The one that is due is in their notifications already; only emails are owed. */
+  notice_in_app: boolean;
 }
 
 /** What `set_council_chapter_status` and `set_school_chapter_status` refuse with. */

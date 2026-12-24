@@ -212,6 +212,36 @@ describe('SupabaseSchoolRepository — verified addresses for the join match', (
     expect([...byUser.entries()]).toEqual([[CHAPTER_A, ['a@example.edu']]]);
   });
 
+  it('findLiveEmailsAtSchool reads one school’s live addresses, for the people named', async () => {
+    const row = (school: string, user: string, over = {}) => ({
+      ...memberRow(school, user),
+      verified_email: `${user.slice(-4)}-${school.slice(-4)}@example.edu`,
+      ...over,
+    });
+    const harness = createTenantHarness({
+      tables: {
+        school_members: [
+          row(SCHOOL_A, CHAPTER_A),
+          row(SCHOOL_B, CHAPTER_A),
+          row(SCHOOL_A, CHAPTER_B),
+          row(SCHOOL_B, CHAPTER_B, { left_at: '2026-11-24T00:00:00Z' }),
+        ],
+      },
+      tenantColumns: { school_members: 'user_id' },
+      // Each address names its person and school; one has left.
+      collisionExempt: { school_members: ['verified_email', 'left_at'] },
+    });
+    const repo = new SupabaseSchoolRepository(harness.client);
+    const at = (school: string, people: string[]) =>
+      repo.findLiveEmailsAtSchool(school, people);
+    const email = row(SCHOOL_B, CHAPTER_A).verified_email;
+
+    expect([...(await at(SCHOOL_B, [CHAPTER_A, CHAPTER_B]))]).toEqual([
+      [CHAPTER_A, email],
+    ]);
+    expect((await at(SCHOOL_B, [])).size).toBe(0);
+  });
+
   it('asks nothing for nobody', async () => {
     const harness = createTenantHarness({
       tables: {

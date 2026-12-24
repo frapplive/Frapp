@@ -26781,7 +26781,7 @@
     },
     "/v1/chapter/affiliations/councils": {
       "post": {
-        "description": "The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 403 `affiliation.school_unverified`. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "description": "The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 409 `affiliation.school_unverified`. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
         "operationId": "ChapterAffiliationController_requestCouncil_v1",
         "parameters": [],
         "requestBody": {
@@ -26886,7 +26886,7 @@
     },
     "/v1/council/chapters": {
       "get": {
-        "description": "Member chapters, suspended ones, invitations out and requests waiting on the council, newest first.",
+        "description": "Member chapters, suspended ones, invitations out and requests waiting on the council, newest first. Who asked is there only for a caller who can answer.",
         "operationId": "CouncilChaptersController_list_v1",
         "parameters": [],
         "responses": {
@@ -58234,7 +58234,8 @@
           },
           "created_at": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When the other side was asked."
           },
           "decided_at": {
             "type": "string",
@@ -58243,7 +58244,7 @@
           },
           "asked_by": {
             "nullable": true,
-            "description": "Who asked, on a proposal this side has to answer. Null on any other link, and once their account is gone.",
+            "description": "Who asked, on a proposal this side has to answer. Null on any other link, for a caller who cannot answer it, and once they have left that side.",
             "type": "object",
             "allOf": [
               {

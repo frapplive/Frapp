@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   data: null as Record<string, unknown> | null,
   failed: false,
+  seen: vi.fn(),
   link: vi.fn(),
   decideSchool: vi.fn(),
   request: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useMarkNotificationScreensSeen: state.seen,
   useDebouncedValue: (value: unknown) => value,
   useSchoolSearch: (query: string) => ({
     data: query.length >= 2 ? state.schools : undefined,
@@ -55,7 +57,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
-import { COUNCIL_INVITE_WORDS, SCHOOL_STEP_COPY } from "@repo/validation";
+import { COUNCIL_ASK_WORDS, SCHOOL_STEP_COPY } from "@repo/validation";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 
 const school = (status: string) => ({
@@ -156,6 +158,13 @@ describe("Chapter profile › School and council", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("reads the notices about its councils while it is open (#8916)", () => {
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    expect(state.seen).toHaveBeenCalledWith(["council_link"], {
+      enabled: true,
+    });
+  });
+
   it("lists suggested councils first, each with where its link stands", () => {
     render(<SchoolAndCouncil />, { wrapper: Providers });
     const names = screen
@@ -182,7 +191,7 @@ describe("Chapter profile › School and council", () => {
     render(<SchoolAndCouncil />, { wrapper: Providers });
     const dialog = await askToJoin(user);
     expect(state.request).not.toHaveBeenCalled();
-    expect(dialog).toHaveTextContent(COUNCIL_INVITE_WORDS.sees(true)!);
+    expect(dialog).toHaveTextContent(COUNCIL_ASK_WORDS.sees(true));
     await user.click(
       within(dialog).getByRole("button", { name: "Ask to join" }),
     );

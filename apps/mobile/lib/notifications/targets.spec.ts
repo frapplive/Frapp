@@ -144,6 +144,16 @@ describe("resolveNotificationTarget", () => {
     expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
 
+  it.each(["council_link", "council_chapters"])(
+    "carries a council notice's screen for the new Frapp: %s (#8916)",
+    (screen) => {
+      expect(resolveNotificationTarget(payload({ screen }))).toEqual({
+        pathname: "/notifications",
+        params: { screen },
+      });
+    },
+  );
+
   it("sends an old Discord import notice to the list (#8715)", () => {
     expect(
       resolveNotificationTarget(payload({ screen: "discord_import" })),

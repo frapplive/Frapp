@@ -157,8 +157,8 @@ export class CouncilLinkNoticeService {
   }
 
   /**
-   * The officers who can answer, each told in the app and by email. A retry
-   * only sends the emails again. True once one went, or nobody has an
+   * The officers who can answer, each told in the app and by email. Once it
+   * is in the app, a retry only sends the emails again. True once one went, or nobody has an
    * address to write to.
    */
   private async ask(notice: Notice): Promise<boolean> {
@@ -176,31 +176,47 @@ export class CouncilLinkNoticeService {
       ]),
     );
     const by = askers.get(link.id) ?? null;
-    if (link.notice_attempts === 1) {
-      await this.notify(notice, side, officers, by);
+    if (!link.notice_in_app) {
+      if (!(await this.notify(notice, side, officers, by))) return false;
+      await this.affiliations.markNoticeInApp(link);
     }
     const contacts = await this.users.findContactsByIds(officers);
     const addresses = contacts.flatMap(
       (person) => writableEmail(person.email) ?? [],
     );
     if (!addresses.length) return true;
-    const results = await mapWithConcurrency(
-      addresses,
-      EMAIL_SEND_CONCURRENCY,
-      (to) =>
-        this.email.sendCouncilAskEmail({
-          to,
-          askedBy: link.proposed_by_side,
-          councilName: council.name,
-          chapterName: chapter.name,
-          asker: by,
-          day: formatSentDay(link.created_at, DEFAULT_PUSH_TIME_ZONE),
-          recruits: seesSignUps(council, chapter),
-          reminder: link.notice_sent > 0,
-          answerUrl: this.appOrigin,
-        }),
-    );
-    return results.some(Boolean);
+    const send = async (to: string[]): Promise<string[]> => {
+      const results = await mapWithConcurrency(
+        to,
+        EMAIL_SEND_CONCURRENCY,
+        (address) =>
+          this.email.sendCouncilAskEmail({
+            to: address,
+            askedBy: link.proposed_by_side,
+            councilName: council.name,
+            chapterName: chapter.name,
+            asker: by,
+            day: formatSentDay(link.sent_at, DEFAULT_PUSH_TIME_ZONE),
+            recruits: seesSignUps(council, chapter),
+            reminder: link.notice_sent > 0,
+            answerUrl: this.appOrigin,
+          }),
+      );
+      return to.filter((_, index) => !results[index]);
+    };
+    const failed = await send(addresses);
+    if (failed.length === addresses.length) return false;
+    // Some went, so the sweep would write to those people twice: the rest get
+    // their second try here.
+    const unsent = failed.length ? await send(failed) : [];
+    if (unsent.length) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'council-link-notice',
+        message: `Council link ${link.id}'s email reached ${addresses.length - unsent.length} of ${addresses.length} officers`,
+      });
+    }
+    return true;
   }
 
   /** Whoever asked, while they can still act for their side. */
@@ -224,7 +240,11 @@ export class CouncilLinkNoticeService {
     );
   }
 
-  /** Whether every row was saved; each push behind one is best effort. */
+  /**
+   * Whether it reached anyone's notifications, or had nobody to reach. Only
+   * one that saved no row at all is tried again: a second try would tell
+   * whoever it did reach twice.
+   */
   private async notify(
     { link, council, chapter }: Notice,
     side: AffiliationSide,
@@ -242,7 +262,7 @@ export class CouncilLinkNoticeService {
         chapter: chapter.name,
         by,
         reminder: link.notice_sent > 0,
-        day: formatSentDay(link.created_at, timeZone),
+        day: formatSentDay(link.sent_at, timeZone),
       });
     const result = await this.notifications.notifyMembers(
       side === 'chapter' ? chapter.id : council.id,
@@ -255,6 +275,6 @@ export class CouncilLinkNoticeService {
         data: { target: { screen: COUNCIL_NOTICE_SCREENS[side] } },
       },
     );
-    return result.failedUserIds.length === 0;
+    return !result.failedUserIds.length || result.insertedUserIds.length > 0;
   }
 }

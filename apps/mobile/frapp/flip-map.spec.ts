@@ -121,7 +121,11 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
   "/minutes-transcript": [{ id: "m-1" }],
   "/minutes": [{ id: "m-1" }],
   "/module-settings": [{ module: "hours" }, { module: "hours", page: "x" }],
-  "/notifications": [{ screen: "chat_reports" }],
+  "/notifications": [
+    { screen: "chat_reports" },
+    { screen: "council_link" },
+    { screen: "council_chapters" },
+  ],
   "/photo-album": [{ id: "a-1" }, { id: "a-1", add: "1" }],
   "/preferences": [{ page: "account" }, { page: "account", from: "link" }],
   "/role-tier": [{ tierId: "tier-1" }],
@@ -324,6 +328,8 @@ describe("every push lands on a screen", () => {
     ["a prospect", { target: { screen: "rush", candidateId: "cand-1" } }],
     ["a vote on bids", { target: { screen: "bid_vote", voteId: "v-1" } }],
     ["a chat report", { target: { screen: "chat_reports" } }],
+    ["a council's invite", { target: { screen: "council_link" } }],
+    ["a chapter's request", { target: { screen: "council_chapters" } }],
     ["one this build doesn't know", { target: { screen: "nope" } }],
     ["no target", {}],
   ];

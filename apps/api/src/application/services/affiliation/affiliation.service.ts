@@ -42,11 +42,7 @@ import {
 } from './council-ask.service';
 import { CouncilLinkNoticeService } from './council-link-notice.service';
 import { linkSchoolAsOfficer } from './school-link';
-import {
-  ConflictError,
-  NotAllowedError,
-  NotFoundError,
-} from '#domain/errors/domain-error';
+import { ConflictError, NotFoundError } from '#domain/errors/domain-error';
 
 export interface AffiliationSchoolView {
   link_id: string;
@@ -277,7 +273,7 @@ export class AffiliationService {
     if (
       !(await this.schools.findLiveMembership(council.council_school_id, actor))
     ) {
-      throw new NotAllowedError({
+      throw new ConflictError({
         code: AFFILIATION_SCHOOL_UNVERIFIED_CODE,
         message: 'Confirm your school email first.',
       });
@@ -325,13 +321,22 @@ export class AffiliationService {
 
   // The council's side ---------------------------------------------------------
 
-  async listForCouncil(councilId: string): Promise<CouncilChapterView[]> {
+  /** Who asked, their school email included, is for an officer who answers. */
+  async listForCouncil(
+    councilId: string,
+    userId: string,
+  ): Promise<CouncilChapterView[]> {
     const links = await this.affiliations.findLiveLinksForCouncil(councilId);
     const listings = await this.affiliations.findListings(
       links.map((link) => link.chapter_id),
     );
     const byId = new Map(listings.map((row) => [row.id, row]));
-    const asking = links.filter((link) => waitsOn('council', link));
+    const waiting = links.filter((link) => waitsOn('council', link));
+    const asking =
+      waiting.length &&
+      (await this.asks.canAnswer('council', councilId, userId))
+        ? waiting
+        : [];
     const askers = await this.asks.askersOf(
       asking,
       asking.length
@@ -457,7 +462,7 @@ function linkView(
     id: link.id,
     status: link.status,
     proposed_by_side: link.proposed_by_side,
-    created_at: link.created_at,
+    created_at: link.sent_at,
     decided_at: link.decided_at,
     asked_by: askedBy,
   };

@@ -9,6 +9,7 @@ import { db, miss } from "../harness.mjs";
 //     leaving, suspending or cancelling owes nothing;
 //   - a claim hands a notice out once, and puts the next try later;
 //   - an unapproved council's invite waits for the approval;
+//   - the day a held invite shows is the day it went out;
 //   - an answer stops after six tries, a proposal doesn't.
 console.log("\n=== Functional: council link notices (20261224014033) ===");
 try {
@@ -36,7 +37,7 @@ try {
     ]);
   const settle = (id) =>
     db.query(
-      `update council_chapters set notice_due_at = null, notice_attempts = 0, notice_sent = 1 where id = $1`,
+      `update council_chapters set notice_due_at = null, notice_attempts = 0, notice_in_app = true, notice_sent = 1 where id = $1`,
       [id],
     );
   const due = (id) =>
@@ -106,7 +107,10 @@ try {
   now = await link(invite);
   check(
     "an answer owes whoever asked, counted from the start",
-    now.notice_due_at && now.notice_sent === 0 && now.notice_attempts === 0,
+    now.notice_due_at &&
+      now.notice_sent === 0 &&
+      now.notice_attempts === 0 &&
+      now.notice_in_app === false,
     now,
   );
   await db.query(
@@ -154,6 +158,30 @@ try {
     !before.some((row) => row.id === held) &&
       after.some((row) => row.id === held),
     { before, after },
+  );
+  const sentAt = async (id, council, verified) => {
+    await db.query(
+      `update chapters set council_verified_at = $2 where id = $1`,
+      [council, verified],
+    );
+    await db.query(
+      `update council_chapters set sent_at = '2026-12-01', notice_sent = 0,
+              notice_due_at = now() - interval '1 minute' where id = $1`,
+      [id],
+    );
+    await claim(50);
+    return (await link(id)).sent_at.toISOString().slice(0, 10);
+  };
+  const days = [
+    await sentAt(held, HELD, "2026-12-05"),
+    await sentAt(held, HELD, "2026-11-05"),
+  ];
+  const asked = await propose(COUNCIL, CH_C, "chapter");
+  days.push(await sentAt(asked, COUNCIL, "2026-12-05"));
+  check(
+    "a held invite's day is its approval's; any other keeps the day it was asked",
+    days.join() === "2026-12-05,2026-12-01,2026-12-01",
+    days,
   );
 
   await db.query(`delete from chapters where id = any($1)`, [

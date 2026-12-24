@@ -19,7 +19,8 @@ const link = (over: Partial<CouncilChapter> = {}): CouncilChapter => ({
   proposed_by: 'jordan',
   decided_by: null,
   decided_at: null,
-  created_at: '2026-12-23T18:00:00Z',
+  created_at: '2026-12-20T18:00:00Z',
+  sent_at: '2026-12-23T18:00:00Z',
   ...over,
 });
 const listing = (over: Partial<TenantListing>): TenantListing => ({
@@ -54,6 +55,21 @@ function setup(
 ) {
   const findListings = jest.fn().mockResolvedValue(listings);
   const getEffectivePermissions = jest.fn().mockResolvedValue(permissions);
+  const getChapterMemberAccess = jest.fn((tenantId: string) =>
+    Promise.resolve(
+      tenantId === 'ifc'
+        ? [{ user_id: 'jordan', top_role: null }]
+        : [
+            {
+              user_id: 'morgan',
+              top_role: { id: 'r', name: 'Pres', title: 'President' },
+            },
+          ],
+    ),
+  );
+  const findLiveEmailsAtSchool = jest
+    .fn()
+    .mockResolvedValue(new Map([['morgan', 'morgan@northfield.edu']]));
   const service = new CouncilAskService(
     {
       findAsksOf: jest.fn().mockResolvedValue(links),
@@ -69,22 +85,19 @@ function setup(
         ),
       ),
     } as unknown as IUserRepository,
-    {
-      findLiveMembership: jest
-        .fn()
-        .mockResolvedValue({ verified_email: 'morgan@northfield.edu' }),
-    } as unknown as ISchoolRepository,
+    { findLiveEmailsAtSchool } as unknown as ISchoolRepository,
     {
       getEffectivePermissions,
-      getChapterMemberAccess: jest.fn().mockResolvedValue([
-        {
-          user_id: 'morgan',
-          top_role: { id: 'r', name: 'Pres', title: 'President' },
-        },
-      ]),
+      getChapterMemberAccess,
     } as unknown as RbacService,
   );
-  return { service, findListings, getEffectivePermissions };
+  return {
+    service,
+    findListings,
+    getEffectivePermissions,
+    getChapterMemberAccess,
+    findLiveEmailsAtSchool,
+  };
 }
 
 const CHAPTER_KEY = [SystemPermissions.CHAPTER_CONFIG_MANAGE];
@@ -177,8 +190,31 @@ describe('CouncilAskService', () => {
     );
   });
 
-  it('still shows an ask whose asker deleted their account', async () => {
-    const { service } = setup([link({ proposed_by: null })], CHAPTER_KEY);
+  it('reads each school and each asking chapter once, however many ask', async () => {
+    const ask = (id: string, chapter_id: string) =>
+      link({
+        id,
+        chapter_id,
+        proposed_by_side: 'chapter',
+        proposed_by: 'morgan',
+      });
+    const { service, getChapterMemberAccess, findLiveEmailsAtSchool } = setup(
+      [ask('1', 'chapter'), ask('2', 'chapter'), ask('3', 'other')],
+      COUNCIL_KEY,
+      [council(), listing({}), listing({ id: 'other', name: 'Other' })],
+    );
+    const { requests } = await service.waitingOn('ifc', ME);
+    expect(requests).toHaveLength(3);
+    expect(getChapterMemberAccess).toHaveBeenCalledTimes(2);
+    expect(findLiveEmailsAtSchool).toHaveBeenCalledTimes(1);
+    expect(findLiveEmailsAtSchool).toHaveBeenCalledWith('school', ['morgan']);
+  });
+
+  it.each([
+    ['deleted their account', null],
+    ['left the council', 'morgan'],
+  ])('still shows an ask whose asker %s, unnamed', async (_, proposed_by) => {
+    const { service } = setup([link({ proposed_by })], CHAPTER_KEY);
     expect((await service.waitingOn('chapter', ME)).invites[0].asked_by).toBe(
       null,
     );

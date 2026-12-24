@@ -126,7 +126,10 @@ export class CouncilLinkDto {
   })
   proposed_by_side: (typeof COUNCIL_LINK_SIDES)[number];
 
-  @ApiProperty({ format: 'date-time' })
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the other side was asked.',
+  })
   created_at: string;
 
   @ApiProperty({ format: 'date-time', nullable: true, type: String })
@@ -136,7 +139,7 @@ export class CouncilLinkDto {
     type: CouncilAskerDto,
     nullable: true,
     description:
-      'Who asked, on a proposal this side has to answer. Null on any other link, and once their account is gone.',
+      'Who asked, on a proposal this side has to answer. Null on any other link, for a caller who cannot answer it, and once they have left that side.',
   })
   asked_by: CouncilAskerDto | null;
 }

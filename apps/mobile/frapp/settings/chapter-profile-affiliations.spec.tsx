@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
   data: null as Record<string, unknown> | null,
+  seen: vi.fn(),
   link: vi.fn(),
   decideSchool: vi.fn(),
   request: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useMarkNotificationScreensSeen: state.seen,
   useDebouncedValue: (value: unknown) => value,
   useSchoolSearch: (query: string) => ({
     data: query.length >= 2 ? state.schools : undefined,
@@ -55,7 +57,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
-import { COUNCIL_INVITE_WORDS, SCHOOL_STEP_COPY } from "@repo/validation";
+import { COUNCIL_ASK_WORDS, SCHOOL_STEP_COPY } from "@repo/validation";
 import { SchoolAndCouncil } from "@/frapp/settings/chapter-profile-affiliations";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -183,12 +185,19 @@ describe("the phone's School and council", () => {
     expect(has("Leave council: Panhellenic")).toBe(false);
   });
 
+  it("reads the notices about its councils while it is open (#8916)", async () => {
+    await draw();
+    expect(state.seen).toHaveBeenCalledWith(["council_link"], {
+      enabled: true,
+    });
+  });
+
   it("asks to join a council, once it says what the council will see", async () => {
     await draw();
     await press("Ask to join: Interfraternity Council");
     expect(state.request).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain("Ask to join Interfraternity Council?");
-    expect(screenText(tree!)).toContain(COUNCIL_INVITE_WORDS.sees(true)!);
+    expect(screenText(tree!)).toContain(COUNCIL_ASK_WORDS.sees(true));
     await press("Ask to join");
     expect(state.request).toHaveBeenCalledWith("c-1");
   });

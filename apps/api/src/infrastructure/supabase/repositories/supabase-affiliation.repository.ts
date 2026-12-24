@@ -23,7 +23,7 @@ import type {
 const SCHOOL_LINK_COLUMNS =
   'id, school_id, chapter_id, is_primary, status, proposed_by, confirmed_by, confirmed_at, ended_at, created_at';
 const COUNCIL_LINK_COLUMNS =
-  'id, council_id, chapter_id, status, proposed_by_side, proposed_by, decided_by, decided_at, created_at';
+  'id, council_id, chapter_id, status, proposed_by_side, proposed_by, decided_by, decided_at, created_at, sent_at';
 const LISTING_COLUMNS =
   'id, name, kind, org_archetype, university, council_type, council_school_id, council_verified_at, recruitment_model, branding';
 const LIVE_COUNCIL_LINK = ['proposed', 'accepted', 'suspended'] as const;
@@ -187,6 +187,18 @@ export class SupabaseAffiliationRepository implements IAffiliationRepository {
     return data ?? [];
   }
 
+  async markNoticeInApp(
+    claimed: Pick<CouncilChapterRow, 'id' | 'status' | 'notice_sent'>,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('council_chapters')
+      .update({ notice_in_app: true })
+      .eq('id', claimed.id)
+      .eq('status', claimed.status)
+      .eq('notice_sent', claimed.notice_sent);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
   async settleNotice(
     claimed: Pick<CouncilChapterRow, 'id' | 'status' | 'notice_sent'>,
     nextDueAt: Date | null,
@@ -197,6 +209,7 @@ export class SupabaseAffiliationRepository implements IAffiliationRepository {
         notice_due_at: nextDueAt?.toISOString() ?? null,
         notice_sent: claimed.notice_sent + 1,
         notice_attempts: 0,
+        notice_in_app: false,
       })
       .eq('id', claimed.id)
       .eq('status', claimed.status)

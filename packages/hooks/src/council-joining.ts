@@ -33,6 +33,7 @@ import {
   useRequestCouncil,
   type ChapterCouncilRow,
   type CouncilChapterRow,
+  type CouncilLink,
 } from "./use-council-chapters";
 import type { Notice, Tell } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
@@ -51,6 +52,28 @@ import {
  */
 
 /**
+ * The rows whose write is on its way. `hold` takes one until the release it
+ * returns is called, or returns null while it is already held; letting go of
+ * one never frees another's.
+ */
+function useHeldKeys() {
+  const [held, setHeld] = useState<ReadonlySet<string>>(() => new Set());
+  // Read synchronously, so a double press is refused before React has drawn
+  // the first one's busy look.
+  const running = useRef(new Set<string>());
+  const hold = useCallback((key: string): (() => void) | null => {
+    if (running.current.has(key)) return null;
+    running.current.add(key);
+    setHeld(new Set(running.current));
+    return () => {
+      running.current.delete(key);
+      setHeld(new Set(running.current));
+    };
+  }, []);
+  return { isBusy: (key: string) => held.has(key), hold };
+}
+
+/**
  * One affiliation step at a time per row: `isBusy(key)` says whether that
  * row's step is still running, a second press on it does nothing until it
  * settles, and a step settling clears only its own row, never another's
@@ -60,28 +83,23 @@ import {
  * steps through this.
  */
 export function useAffiliationStepRunner(say: Tell) {
-  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
-  // The keys running now, read synchronously so a double press is refused
-  // before React has drawn the first one's busy look.
-  const running = useRef(new Set<string>());
+  const { isBusy, hold } = useHeldKeys();
   async function run(
     key: string,
     step: () => Promise<unknown>,
     fallback: string,
   ) {
-    if (running.current.has(key)) return;
-    running.current.add(key);
-    setBusy(new Set(running.current));
+    const release = hold(key);
+    if (!release) return;
     try {
       await step();
     } catch (error) {
       say(affiliationErrorCopy(error, fallback), "failed");
     } finally {
-      running.current.delete(key);
-      setBusy(new Set(running.current));
+      release();
     }
   }
-  return { isBusy: (key: string) => busy.has(key), run };
+  return { isBusy, run };
 }
 
 /** An invite or a request, waiting on this space's answer. */
@@ -186,14 +204,15 @@ export function useCouncilAnswer(notify: (notice: Notice) => void): {
   open: (waiting: CouncilWaiting) => void;
   close: () => void;
   answer: (answer: CouncilAnswer) => void;
-  /** The link whose answer is on its way. */
-  answering: string | null;
+  /** Whether this link's answer is on its way. */
+  isAnswering: (linkId: string) => boolean;
 } {
   const own = useShellLook().chapter?.name ?? "";
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const spaceId = useActiveChapterId();
   const [waiting, setWaiting] = useState<CouncilWaiting | null>(null);
+  const { isBusy, hold } = useHeldKeys();
   const write = useNeedsYouWrite<{
     waiting: CouncilWaiting;
     status: CouncilAnswer;
@@ -224,6 +243,8 @@ export function useCouncilAnswer(notify: (notice: Notice) => void): {
     (status: CouncilAnswer) => {
       if (!waiting) return;
       setWaiting(null);
+      const release = hold(waiting.linkId);
+      if (!release) return;
       const said =
         status === "declined"
           ? waiting.kind === "council"
@@ -232,16 +253,18 @@ export function useCouncilAnswer(notify: (notice: Notice) => void): {
           : waiting.kind === "council"
             ? COUNCIL_INVITE_WORDS.joined(own, waiting.councilName)
             : COUNCIL_REQUEST_WORDS.joined(waiting.chapterName, own);
-      void mutateAsync({ waiting, status }).then(
-        () => notify({ line: said }),
-        (error: unknown) =>
-          notify({
-            line: affiliationErrorCopy(error, CHANNELS_HOME_WORDS.failed),
-            failed: true,
-          }),
-      );
+      void mutateAsync({ waiting, status })
+        .then(
+          () => notify({ line: said }),
+          (error: unknown) =>
+            notify({
+              line: affiliationErrorCopy(error, CHANNELS_HOME_WORDS.failed),
+              failed: true,
+            }),
+        )
+        .finally(release);
     },
-    [waiting, mutateAsync, notify, own],
+    [waiting, hold, mutateAsync, notify, own],
   );
 
   return {
@@ -249,16 +272,14 @@ export function useCouncilAnswer(notify: (notice: Notice) => void): {
     open: setWaiting,
     close: useCallback(() => setWaiting(null), []),
     answer,
-    answering: write.isPending
-      ? (write.variables?.waiting.linkId ?? null)
-      : null,
+    isAnswering: isBusy,
   };
 }
 
 /** Asking to join a council: what the council will see, and the way to it. */
 export interface CouncilAsking {
   title: string;
-  line?: string;
+  line: string;
   /** The officer's school email is still to be confirmed, in `form`. */
   needsEmail: boolean;
 }
@@ -288,9 +309,17 @@ export function useCouncilAsk({
   ask: () => void;
   form: EmailCodeForm;
 } {
+  const own = useShellLook().chapter?.name ?? "";
   const [council, setCouncil] = useState<ChapterCouncilRow["council"] | null>(
     null,
   );
+  // The council being asked now, for a code still being checked when the ask
+  // is closed: the email is confirmed, and nothing is sent.
+  const askingId = useRef<string | null>(null);
+  const show = (next: ChapterCouncilRow["council"] | null) => {
+    askingId.current = next?.id ?? null;
+    setCouncil(next);
+  };
   /** The server said this officer's email isn't confirmed, whatever the list. */
   const [refused, setRefused] = useState(false);
   const schools = useMySchools({ enabled }).data;
@@ -300,17 +329,23 @@ export function useCouncilAsk({
   const schoolId = council?.school_id ?? "";
 
   const send = (to: ChapterCouncilRow["council"]) => {
-    setCouncil(null);
+    show(null);
     void run(to.id, async () => {
+      let link: CouncilLink;
       try {
-        await request.mutateAsync(to.id);
+        link = await request.mutateAsync(to.id);
       } catch (error) {
         if (codeOf(error) !== AFFILIATION_SCHOOL_UNVERIFIED_CODE) throw error;
         setRefused(true);
-        setCouncil(to);
+        show(to);
         return;
       }
-      tell(COUNCIL_ASK_WORDS.asked);
+      // A council that had already invited the chapter: asking accepts it.
+      tell(
+        link.status === "accepted"
+          ? COUNCIL_INVITE_WORDS.joined(own, to.name)
+          : COUNCIL_ASK_WORDS.asked,
+      );
     });
   };
 
@@ -341,7 +376,7 @@ export function useCouncilAsk({
       isPending: confirm.isPending,
     },
     onConfirmed: () => {
-      if (council) send(council);
+      if (council && askingId.current === council.id) send(council);
     },
     sayFailed: (line) => tell(line, "failed"),
   });
@@ -355,16 +390,16 @@ export function useCouncilAsk({
     asking: council
       ? {
           title: COUNCIL_ASK_WORDS.title(council.name),
-          line: COUNCIL_INVITE_WORDS.sees(council.recruits),
+          line: COUNCIL_ASK_WORDS.sees(council.recruits),
           needsEmail: !confirmed,
         }
       : null,
     open: (row) => {
       setRefused(false);
       form.reset();
-      setCouncil(row.council);
+      show(row.council);
     },
-    close: () => setCouncil(null),
+    close: () => show(null),
     ask: () => {
       if (council) send(council);
     },

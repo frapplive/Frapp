@@ -8287,7 +8287,7 @@ export interface paths {
         put?: never;
         /**
          * Ask to join a council
-         * @description The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 403 `affiliation.school_unverified`. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).
+         * @description The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 409 `affiliation.school_unverified`. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).
          */
         post: operations["ChapterAffiliationController_requestCouncil_v1"];
         delete?: never;
@@ -8325,7 +8325,7 @@ export interface paths {
         };
         /**
          * The council's chapters
-         * @description Member chapters, suspended ones, invitations out and requests waiting on the council, newest first.
+         * @description Member chapters, suspended ones, invitations out and requests waiting on the council, newest first. Who asked is there only for a caller who can answer.
          */
         get: operations["CouncilChaptersController_list_v1"];
         put?: never;
@@ -19603,11 +19603,14 @@ export interface components {
              * @enum {string}
              */
             proposed_by_side: "council" | "chapter";
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the other side was asked.
+             */
             created_at: string;
             /** Format: date-time */
             decided_at: string | null;
-            /** @description Who asked, on a proposal this side has to answer. Null on any other link, and once their account is gone. */
+            /** @description Who asked, on a proposal this side has to answer. Null on any other link, for a caller who cannot answer it, and once they have left that side. */
             asked_by: components["schemas"]["CouncilAskerDto"] | null;
         };
         ChapterCouncilDto: {

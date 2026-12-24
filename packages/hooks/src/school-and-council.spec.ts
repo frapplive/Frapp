@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChapterCouncilRow } from "./use-council-chapters";
 import {
   affiliationAskingWords,
+  councilRowLines,
   councilRowMeta,
   councilRowStep,
   schoolAndCouncilLists,
@@ -96,6 +97,17 @@ describe("School and council (#7712)", () => {
       );
     expect(waiting("chapter")).toMatch(/· Asked December 23$/);
     expect(waiting("council")).toMatch(/· Invited December 23$/);
+  });
+
+  it("keeps the day off the line about the council itself, for the phone", () => {
+    const row = council("A", {
+      status: "proposed",
+      proposed_by_side: "chapter",
+      created_at: "2026-12-23T18:00:00",
+    });
+    const lines = councilRowLines(row, new Date("2026-12-24T12:00:00"));
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toBe("Asked December 23");
   });
 
   it("leaves the type out for a council named for it", () => {

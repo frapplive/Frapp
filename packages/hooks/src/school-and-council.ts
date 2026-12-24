@@ -93,22 +93,34 @@ function councilRowStanding(row: ChapterCouncilRow, now: Date): string | null {
     : COUNCIL_INVITE_WORDS.invited(day, null);
 }
 
-/** A council row's muted line: its type, pending approval, and where its link stands. */
-export function councilRowMeta(
+/**
+ * What a council row says under its name: what the council is (its type, and
+ * pending approval), then where its link stands. The phone gives each its own
+ * line, since beside a button one line cuts the day off; web joins them
+ * (`councilRowMeta`).
+ */
+export function councilRowLines(
   row: ChapterCouncilRow,
   now: Date = new Date(),
-): string {
+): string[] {
   const type =
     row.council.council_type &&
     COUNCIL_PROFILES[row.council.council_type].label;
-  return [
+  const about = [
     // Most councils are named for their type, so it isn't said twice.
     type === row.council.name ? null : type,
     row.council.verified ? null : COUNCIL_HOME_COPY.pending,
-    councilRowStanding(row, now),
   ]
     .filter(Boolean)
     .join(" · ");
+  return [about, councilRowStanding(row, now)].filter((line): line is string =>
+    Boolean(line),
+  );
+}
+
+/** `councilRowLines` on one line. */
+export function councilRowMeta(row: ChapterCouncilRow, now?: Date): string {
+  return councilRowLines(row, now).join(" · ");
 }
 
 /** A step asked first: unlink the school, or leave a council. */
@@ -207,6 +219,6 @@ export function useSchoolAndCouncil(
     councilBusy: (row: ChapterCouncilRow) =>
       isBusy(row.council.id) ||
       (row.link != null &&
-        (isBusy(row.link.id) || answer.answering === row.link.id)),
+        (isBusy(row.link.id) || answer.isAnswering(row.link.id))),
   };
 }

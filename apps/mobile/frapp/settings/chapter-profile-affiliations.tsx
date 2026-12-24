@@ -10,20 +10,21 @@ import {
 import { settingTestId } from "@repo/hooks/settings-search";
 import {
   affiliationAskingWords,
-  councilRowMeta,
+  councilRowLines,
   councilRowStep,
   useSchoolAndCouncil,
 } from "@repo/hooks/school-and-council";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
   CONTROL_WORDS,
+  COUNCIL_NOTICE_SCREENS,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
+import { ReadNotices } from "../shell/read-notices";
 import { space, timing } from "../theme";
-import { AboutMark } from "../ui/about-mark";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { TextField } from "../ui/field";
@@ -77,6 +78,7 @@ export function SchoolAndCouncil() {
   const asked = page.asking ? affiliationAskingWords(page.asking) : null;
   return (
     <View style={styles.sections}>
+      <ReadNotices screen={COUNCIL_NOTICE_SCREENS.chapter} />
       <View testID={settingTestId("school-and-council")} style={styles.section}>
         <SectionHeader
           title={COPY.school}
@@ -158,12 +160,7 @@ export function SchoolAndCouncil() {
       <View style={styles.section}>
         <SectionHeader
           title={COPY.councils}
-          action={
-            <View style={styles.actions}>
-              {manages ? null : <ViewOnly />}
-              <AboutMark word={COPY.councilsHint} />
-            </View>
-          }
+          action={manages ? undefined : <ViewOnly />}
         />
         {!activeSchool ? (
           <EmptyLine line={COPY.confirmSchoolFirst} />
@@ -301,10 +298,12 @@ function CouncilRow({
       />
     );
   }
+  const [meta, detail] = councilRowLines(row);
   return (
     <Row
       title={name}
-      meta={councilRowMeta(row) || undefined}
+      meta={meta}
+      detail={detail}
       trailing={trailing ?? undefined}
     />
   );

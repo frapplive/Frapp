@@ -72,6 +72,7 @@ vi.mock("@repo/hooks/use-members", () => ({
 import { NOTIFICATIONS_WORDS, SYSTEM_SENDER_ID } from "@repo/validation";
 import { minutesArrivalRoute } from "@/frapp/resources/open-file";
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
+import { SCHOOL_AND_COUNCIL_PATH } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
@@ -293,6 +294,20 @@ describe("the phone's notifications", () => {
     expect(state.markRead.mock.calls).toEqual([["a"]]);
     expect(vi.mocked(router.push).mock.calls).toEqual([
       ["/settings-page?page=chapter-chat&view=reports&tab=chat"],
+    ]);
+  });
+
+  it("opens a council's invite on School and council in Settings (#8916)", async () => {
+    await draw([
+      row("a", {
+        title: "Interfraternity Council invited Phi Gamma Delta",
+        data: { target: { screen: "council_link" } },
+      }),
+    ]);
+    await open("Interfraternity Council invited Phi Gamma Delta");
+    expect(state.markRead.mock.calls).toEqual([["a"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      [SCHOOL_AND_COUNCIL_PATH],
     ]);
   });
 

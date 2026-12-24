@@ -25,10 +25,12 @@ const claimed = (over: Partial<CouncilChapterRow> = {}): CouncilChapterRow => ({
   proposed_by: 'jordan',
   decided_by: null,
   decided_at: null,
-  created_at: '2026-12-23T18:00:00Z',
+  created_at: '2026-12-20T18:00:00Z',
+  sent_at: '2026-12-23T18:00:00Z',
   notice_due_at: null,
   notice_sent: 0,
   notice_attempts: 1,
+  notice_in_app: false,
   ...over,
 });
 
@@ -46,6 +48,7 @@ const listings = new Map(
 function setup(row: CouncilChapterRow) {
   const repo = {
     claimNotices: jest.fn().mockResolvedValue([row]),
+    markNoticeInApp: jest.fn().mockResolvedValue(undefined),
     settleNotice: jest.fn().mockResolvedValue(undefined),
   };
   const users = {
@@ -81,7 +84,9 @@ function setup(row: CouncilChapterRow) {
       .mockResolvedValue(['morgan', 'casey', 'jordan']),
   };
   const notifications = {
-    notifyMembers: jest.fn().mockResolvedValue({ failedUserIds: [] }),
+    notifyMembers: jest
+      .fn()
+      .mockResolvedValue({ failedUserIds: [], insertedUserIds: ['morgan'] }),
   };
   const service = new CouncilLinkNoticeService(
     repo as unknown as IAffiliationRepository,
@@ -178,11 +183,38 @@ describe('CouncilLinkNoticeService', () => {
     first.email.sendCouncilAskEmail.mockResolvedValue(false);
     expect(await first.service.sendDue()).toEqual({ sent: 0, failed: 1 });
     expect(first.repo.settleNotice).not.toHaveBeenCalled();
+    expect(first.repo.markNoticeInApp).toHaveBeenCalled();
 
-    const retry = setup(claimed({ notice_attempts: 2 }));
+    const retry = setup(claimed({ notice_attempts: 2, notice_in_app: true }));
     await retry.service.sendDue();
     expect(retry.notifications.notifyMembers).not.toHaveBeenCalled();
     expect(retry.email.sendCouncilAskEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts over when the notification reached nobody', async () => {
+    const { service, repo, notifications, email } = setup(claimed());
+    notifications.notifyMembers.mockResolvedValue({
+      failedUserIds: ['morgan', 'casey', 'jordan'],
+      insertedUserIds: [],
+    });
+    expect(await service.sendDue()).toEqual({ sent: 0, failed: 1 });
+    expect(repo.markNoticeInApp).not.toHaveBeenCalled();
+    expect(email.sendCouncilAskEmail).not.toHaveBeenCalled();
+    expect(repo.settleNotice).not.toHaveBeenCalled();
+  });
+
+  it('tries an officer whose email failed once more, and nobody else', async () => {
+    const { service, repo, email } = setup(claimed());
+    email.sendCouncilAskEmail
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    expect(await service.sendDue()).toEqual({ sent: 1, failed: 0 });
+    expect(
+      email.sendCouncilAskEmail.mock.calls.map(
+        ([params]: [{ to: string }]) => params.to,
+      ),
+    ).toEqual(['morgan@example.com', 'casey@example.com', 'casey@example.com']);
+    expect(repo.settleNotice).toHaveBeenCalledTimes(1);
   });
 
   it('writes to no address that only looks like one', async () => {

@@ -230,6 +230,28 @@ describe("useCouncilAnswer (#8875, #8916)", () => {
     ]);
   });
 
+  it("holds each link's row until its own answer is in, and answers it once", async () => {
+    const landed: (() => void)[] = [];
+    patch.mockImplementation(
+      () => new Promise((resolve) => landed.push(() => resolve({ data: {} }))),
+    );
+    const { hook } = setup(invite);
+    act(() => hook().answer("accepted"));
+    act(() => hook().open({ ...invite, linkId: "link-3" }));
+    act(() => hook().answer("declined"));
+    act(() => hook().open(invite));
+    act(() => hook().answer("declined"));
+    await waitFor(() => expect(landed).toHaveLength(2));
+    expect(hook().isAnswering("link-1")).toBe(true);
+    expect(hook().isAnswering("link-3")).toBe(true);
+    await act(async () => landed[1]!());
+    await waitFor(() => expect(hook().isAnswering("link-3")).toBe(false));
+    expect(hook().isAnswering("link-1")).toBe(true);
+    await act(async () => landed[0]!());
+    await waitFor(() => expect(hook().isAnswering("link-1")).toBe(false));
+    expect(patch).toHaveBeenCalledTimes(2);
+  });
+
   it("brings the row back when the answer didn't save", async () => {
     patch.mockResolvedValue({ error: { statusCode: 500 } });
     const { hook, waiting } = setup(request);
@@ -292,7 +314,7 @@ describe("useCouncilAsk (#8916)", () => {
     await waitFor(() => expect(hook.current.asking?.needsEmail).toBe(false));
     expect(hook.current.asking).toMatchObject({
       title: "Ask to join Interfraternity Council?",
-      line: COUNCIL_INVITE_WORDS.sees(true),
+      line: COUNCIL_ASK_WORDS.sees(true),
     });
     expect(post).not.toHaveBeenCalled();
     await act(async () => hook.current.ask());
@@ -317,6 +339,42 @@ describe("useCouncilAsk (#8916)", () => {
     await act(async () => hook.current.form.check("123456"));
     await waitFor(() => expect(asked()).toHaveLength(1));
     expect(hook.current.asking).toBeNull();
+  });
+
+  it("says the chapter joined when the council had already invited it", async () => {
+    shell.name = "Phi Gamma Delta";
+    post.mockResolvedValue({ data: { status: "accepted" } });
+    const hook = await ask();
+    await waitFor(() => expect(hook.current.asking?.needsEmail).toBe(false));
+    await act(async () => hook.current.ask());
+    expect(tell).toHaveBeenCalledWith(
+      "Phi Gamma Delta joined Interfraternity Council",
+    );
+  });
+
+  it("sends nothing when it is closed while the code is being checked", async () => {
+    mine = [];
+    let checked = () => {};
+    post.mockImplementation((path: string) =>
+      path.endsWith("/confirm")
+        ? new Promise((resolve) => {
+            checked = () => resolve({ data: {} });
+          })
+        : Promise.resolve({
+            data: { email: "morgan@northfield.edu", resend_after_seconds: 60 },
+          }),
+    );
+    const hook = await ask();
+    await waitFor(() => expect(hook.current.asking?.needsEmail).toBe(true));
+    act(() => hook.current.form.setEmail("morgan@northfield.edu"));
+    await act(async () => hook.current.form.main.press());
+    act(() => hook.current.form.check("123456"));
+    await waitFor(() => expect(hook.current.form.checking).toBe(true));
+    act(() => hook.current.close());
+    await act(async () => checked());
+    await waitFor(() => expect(hook.current.form.checking).toBe(false));
+    expect(asked()).toHaveLength(0);
+    expect(tell).not.toHaveBeenCalled();
   });
 
   it("turns to the email when the server says it isn't confirmed after all", async () => {
