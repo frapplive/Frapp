@@ -182,7 +182,6 @@ describe('SupabaseEventRepository — Activity’s event reads in one call (#606
     invited: [{ id: EVENT_B }],
     made: [],
     ended: [],
-    alumni_role_id: null,
     attendance: [],
   };
   const WINDOWS = {

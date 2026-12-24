@@ -71,6 +71,7 @@ export function SettingsPageScreen({
   semester,
   tab,
   can,
+  setting,
 }: {
   id: string | undefined;
   /** Opened in its list's place (a chair's one area): back is the chapter's page. */
@@ -85,6 +86,8 @@ export function SettingsPageScreen({
   tab?: string;
   /** One permission's Who can on a feature page. */
   can?: string;
+  /** The row the page opens scrolled to (#8526). */
+  setting?: string;
 }) {
   const { ready, failed, retry, retrying } = useSettingsPages("phone");
   const chatOnly = useChatOnly();
@@ -133,6 +136,7 @@ export function SettingsPageScreen({
           semester={semester}
           tab={tab}
           can={can}
+          setting={setting}
           straight={straight}
         />
       </ScreenNotice>
@@ -149,6 +153,8 @@ export type BuiltPageProps = {
   tab?: string;
   /** One permission's Who can on a feature page. */
   can?: string;
+  /** The row the page opens scrolled to. */
+  setting?: string;
   /**
    * Opened in its list's place (`settings-list.tsx` replaces the list with
    * it): its header's back names no list.
@@ -235,11 +241,11 @@ export const BUILT_PAGE_SCREENS: Partial<
     }
     return <PointsScreen tab={tab} can={can} straight={straight} />;
   },
-  recruitment: ({ view, item, can, straight }) =>
+  recruitment: ({ view, item, can, setting, straight }) =>
     view === "interest-form" || view === "stages" || view === "tags" ? (
       <RecruitmentViewScreen view={view} item={item} />
     ) : (
-      <RecruitmentScreen can={can} straight={straight} />
+      <RecruitmentScreen can={can} setting={setting} straight={straight} />
     ),
   "chapter-intelligence": ChapterIntelligenceScreen,
   // 3F10 (#7452): Plan and billing (read-only on the phone), Logs, Reports.

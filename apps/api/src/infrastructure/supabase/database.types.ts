@@ -527,8 +527,8 @@ export interface Database {
       };
       /**
        * `20261129193915` (#6061 step 2). Activity's event lists (invited,
-       * made, ended), the Alumni role and the caller's attendance on them, in
-       * one round trip; service role only.
+       * made, ended) and the caller's attendance on them, in one round trip;
+       * service role only.
        */
       activity_event_reads: {
         Args: {

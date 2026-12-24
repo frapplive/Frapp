@@ -267,19 +267,30 @@ describe("useLogHoursForm's Send", () => {
     expect(api.create).toHaveBeenCalledTimes(2);
   });
 
-  it("never brings back a proof let go while it went up", async () => {
-    let land: (put: { path: string }) => void = () => {};
-    upload.mockReturnValueOnce(
-      new Promise<{ path: string }>((resolve) => (land = resolve)),
+  it("changes nothing while it sends, and gives the form back when that fails (#8900)", async () => {
+    let refuse: (error: unknown) => void = () => {};
+    api.create.mockReturnValueOnce(
+      new Promise((_, reject) => (refuse = reject)),
     );
-    api.create.mockRejectedValueOnce(refusal());
     const log = form();
     fill(log);
     act(() => log.current.addProof("photo"));
     await press(log);
-    act(() => log.current.empty());
-    await act(async () => land({ path: "proof/1" }));
-    expect(log.current.proof).toBeNull();
+    const { edit, addProof, removeProof, empty, discard } = log.current;
+    act(() => edit({ description: "Something else" }));
+    act(() => addProof("another"));
+    act(() => removeProof());
+    act(() => empty());
+    act(() => discard());
+    await act(async () => refuse(refusal()));
+    expect(log.current).toMatchObject({
+      open: true,
+      sending: false,
+      proof: "photo",
+      draft: { description: "Food bank" },
+    });
+    act(() => log.current.edit({ description: "Food bank shift" }));
+    expect(log.current.draft.description).toBe("Food bank shift");
   });
 
   it("says why it failed, afresh each time", async () => {

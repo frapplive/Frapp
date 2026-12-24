@@ -20,6 +20,7 @@ import {
   COUNCIL_NOTICE_SCREENS,
   raised,
   roleColor,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   SYSTEM_SENDER_ID,
   withoutObjectReplacement,
   type PointWords,
@@ -261,6 +262,8 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   bid_vote: "bid-vote",
   // A prospect's reminder or answer, which carries its `candidateId`.
   rush: "recruitment",
+  // The sign-ups card's channel to pick again (#8526).
+  [RUSH_SETTINGS_NOTIFICATION_SCREEN]: "recruitment",
   // Frapp answered or built a suggestion (#8869).
   suggestions: "suggestions",
   // A chapter joining a council, on either side (#8916).
@@ -806,6 +809,8 @@ export type NotificationDestination =
   | { to: "profile"; door: ProfileDoor }
   /** Waiting for review, in Settings (#7897). */
   | { to: "service-review" }
+  /** Recruitment in Settings, at the card channel (#8526). */
+  | { to: "card-channel" }
   /** Plan and billing, in Settings (#8877). */
   | { to: "billing" }
   /** A bid vote's own page, which a voter opens with no Recruitment place. */
@@ -856,6 +861,9 @@ export function notificationDestination(
   }
   if (screen === COUNCIL_NOTICE_SCREENS.council) {
     return { to: "council-chapters" };
+  }
+  if (screen === RUSH_SETTINGS_NOTIFICATION_SCREEN) {
+    return { to: "card-channel" };
   }
   if (!target || !inShell) return null;
 
