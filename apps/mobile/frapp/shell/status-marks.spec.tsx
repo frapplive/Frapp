@@ -90,25 +90,8 @@ import { color } from "@/frapp/theme";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { StatusMark } from "@/frapp/ui/status-mark";
+import { fakeScreen } from "@/test/fake-screen";
 import { screenText } from "@/test/screen-text";
-
-/** A screen the spec moves in front and behind, as a stack does. */
-function fakeScreen() {
-  let focused = true;
-  const listeners = new Set<() => void>();
-  const navigation = {
-    isFocused: () => focused,
-    addListener: (_event: string, listener: () => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  const move = (next: boolean) => {
-    focused = next;
-    listeners.forEach((listener) => listener());
-  };
-  return { navigation, blur: () => move(false), focus: () => move(true) };
-}
 
 const RECORDING: RecorderState = {
   phase: "recording",
