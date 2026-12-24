@@ -93,7 +93,8 @@ const NONE: RushCompareCell = { text: null, kept: true };
  * What each prospect holds, and which of it the merged one keeps, by
  * `link_interest_form_namesake`'s rules: the hand-added prospect's stage,
  * owner and follow-up, with the sign-up's where it has none (a stage still
- * New counts as none), and the later of the two last contacts. A bid on the
+ * New counts as none), and the later of the two last contacts. Neither an
+ * owner nor a follow-up is kept for the member the prospect is. A bid on the
  * sign-up goes with it, and a member who rated both keeps the hand-added
  * one's rating; only the viewer's own is known here. The form's answers and
  * both sides' notes and tags all stay; what the prospect wrote on the
@@ -118,17 +119,22 @@ export function rushCompareRows({
     stages.find((stage) => stage.key === added.stage)?.category === "new";
   const pick = (
     side: (candidate: RushPipelineCandidate) => Omit<RushCompareCell, "kept">,
-    takesForm: boolean,
+    /** Whose value the merged one takes, or `null` for neither's. */
+    from: RushPipelineCandidate | null,
   ) => {
     const cells = { form: side(form), added: side(added) };
-    const merged = takesForm ? cells.form : cells.added;
+    const merged = from && side(from).text;
     const kept = (cell: Omit<RushCompareCell, "kept">) =>
-      cell.text === null || cell.text === merged.text;
+      cell.text === null || cell.text === merged;
     return {
       form: { ...cells.form, kept: kept(cells.form) },
       added: { ...cells.added, kept: kept(cells.added) },
     };
   };
+  /** The hand-added one where it has a value to keep, else the sign-up. */
+  const first = (has: (candidate: RushPipelineCandidate) => boolean) =>
+    [added, form].find(has) ?? null;
+  const self = added.user_id ?? form.user_id;
   const referrer = submission ? rushFormReferrer(submission) : null;
   const suggested = submission?.referrer_suggestion;
   const answer = (text: string | null | undefined): RushCompareCell =>
@@ -138,7 +144,7 @@ export function rushCompareRows({
     {
       key: "stage",
       label: WORDS.stage,
-      ...pick((c) => ({ text: rushStageLabel(stages, c) }), addedIsNew),
+      ...pick((c) => ({ text: rushStageLabel(stages, c) }), addedIsNew ? form : added),
     },
     {
       key: "bid",
@@ -148,7 +154,7 @@ export function rushCompareRows({
           text:
             c.bid_state === "none" ? null : RUSH_BID_STATE_WORDS[c.bid_state],
         }),
-        false,
+        added,
       ),
     },
     {
@@ -162,7 +168,7 @@ export function rushCompareRows({
                 member: { id: c.owner_id, name: c.owner_name ?? "" },
               }
             : { text: null },
-        added.owner_id === null,
+        first((c) => c.owner_id !== null && c.owner_id !== self),
       ),
     },
     {
@@ -174,7 +180,11 @@ export function rushCompareRows({
             ? rushFollowUpDayLine(c.follow_up_on, today, c.follow_up_note)
             : null,
         }),
-        added.follow_up_on === null,
+        first(
+          (c) =>
+            c.follow_up_on !== null &&
+            (self === null || c.follow_up_user_id !== self),
+        ),
       ),
     },
     {
@@ -186,7 +196,9 @@ export function rushCompareRows({
             ? formatWeekdayDay(parseBareDateLocalNoon(c.last_contact_on))
             : null,
         }),
-        (form.last_contact_on ?? "") > (added.last_contact_on ?? ""),
+        (form.last_contact_on ?? "") > (added.last_contact_on ?? "")
+          ? form
+          : added,
       ),
     },
     {
@@ -199,7 +211,7 @@ export function rushCompareRows({
               ? null
               : WORDS.rateStep(c.viewer_rating, RUSH_RATING_MAX),
         }),
-        added.viewer_rating == null,
+        first((c) => c.viewer_rating != null),
       ),
     },
     {
