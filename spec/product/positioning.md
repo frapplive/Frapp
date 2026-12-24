@@ -76,9 +76,9 @@ Officer changes (dues, modules, roles) post into a `#chapter-audit` system chann
 
 ## Officer onboarding with directory autofill
 
-The first-officer flow is school search → chapter search → archetype confirm → invite members. A new officer types something like "Sigma Phi Epsilon @ UCLA" and the wizard autofills chapter identity (Greek letters, designation, school short, founded year, default colors) from a curated Greek-life directory. Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, configuring dues, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
+Whoever starts a chapter searches for it, picks its color and logo, gives their name, and shares its link. Typing something like "Sigma Phi Epsilon UCLA" finds it in a curated Greek-life directory, which fills in the chapter's identity (Greek letters, designation, school short, founded year, default colors). Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, configuring dues, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
 
-**The wizard finishes on chat.** A new chapter has everything and nothing to pay yet, so checkout is not on the path ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) measures the first human message.
+**Starting a chapter finishes on chat.** A new chapter has everything and nothing to pay yet, so checkout is not on the path ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) measures the first human message.
 
 ## Full chapter theming
 

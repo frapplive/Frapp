@@ -157,7 +157,12 @@ export function house(parts: Parts): void {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         const { letters } = SEAL;
-        stage.fit(state.letters, 700, letters.size(state.letters), letters.room);
+        stage.fit(
+          state.letters,
+          700,
+          letters.size(state.letters),
+          letters.room,
+        );
         ctx.fillText(state.letters, letters.x, letters.y);
         ctx.textBaseline = "alphabetic";
       } else {

@@ -34,8 +34,8 @@ export const JOIN_CARD_SIZE = { width: 1200, height: 630 } as const;
 const COLUMN = { left: 60, width: 420 };
 /** The title, as big as its longest word lets it be. */
 const TITLE = { largest: 46, smallest: 30, lines: 7 };
-/** What of a letter's size is over the line it stands on, and what is half of a capital. */
-const FIGTREE = { over: 0.85, middle: 0.35 };
+/** Of a letter's size: how much Satori has over the line it stands on, and how far a canvas puts that line under its middle. */
+const FIGTREE = { over: 0.86, middle: 0.26 };
 
 const WIDE: Partial<Record<string, number>> = drawing.wide;
 /** How wide `text` is at a size of 1. A letter the font hasn't got is as wide as any. */
@@ -87,16 +87,17 @@ function Letters({
     letters.length > 2 ? place.more : place.two,
     place.room / wide(letters),
   );
-  const line = place.from === "line" ? place.y : place.y + FIGTREE.middle * size;
+  const line = place.y + (place.from === "middle" ? FIGTREE.middle * size : 0);
+  const left = place.x - (wide(letters) * size) / 2;
   return (
     <div
       style={{
         position: "absolute",
-        left: place.x - place.room,
-        top: line - FIGTREE.over * size,
-        width: place.room * 2,
+        left: 0,
+        top: 0,
+        // Not `left` and `top`, which Satori rounds to whole dots.
+        transform: `translate(${left}px, ${line - FIGTREE.over * size}px)`,
         display: "flex",
-        justifyContent: "center",
         fontFamily: "Figtree Letters",
         fontSize: size,
         lineHeight: 1,
@@ -206,7 +207,8 @@ export function JoinCard({
             lineHeight: 1.18,
             lineClamp: TITLE.lines,
             textWrap: "balance",
-            wordBreak: "break-word",
+            // Only a word too long for the column is broken, or balancing breaks them all.
+            wordBreak: longest * size > COLUMN.width ? "break-word" : "normal",
           }}
         >
           {model.title}

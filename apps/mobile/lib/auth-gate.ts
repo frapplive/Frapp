@@ -49,8 +49,7 @@
  * 1.2 expects the person posting to have agreed first. The server decides
  * (`GET /v1/users/me/legal-acceptance`), never a compiled-in version, so an
  * old binary can't disagree with it. A user with no membership isn't sent
- * here: the join screen and the create-chapter wizard carry the checkbox
- * themselves.
+ * here: joining and starting a chapter send the acceptance themselves.
  *
  * How each read fails (`toAuthGateInput`, `gateReadStatus`). This is the
  * status each read reports; which destination that gives is

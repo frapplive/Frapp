@@ -19,7 +19,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import type { HouseView, HouseYou } from "@repo/house-scene/view";
-import { START_WORDS, type ClientAnalyticsApp } from "@repo/validation";
+import {
+  resolveChapterMark,
+  START_WORDS,
+  type ClientAnalyticsApp,
+} from "@repo/validation";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { DEFAULT_CHAPTER_ACCENT, type AccentSwatch } from "./chapter-identity";
 import { failureLine } from "./error-copy";
@@ -40,6 +44,7 @@ import {
   accentSwatchGroups,
 } from "./settings-chapter-profile";
 import {
+  chapterOnTheStreet,
   roomBeingStarted,
   roomThatIsReady,
   yourFrame,
@@ -482,8 +487,6 @@ export function useFoundFlow({
     /** The chapter, by its organization's name, which is what its room says. */
     name,
     accent,
-    /** Its mark, as it will be once it is there. */
-    mark: foundingMarkChapter(choice),
     /** The room as it stands. The name step draws its own frame in it. */
     house: houseAt(step, room, you, ticked),
     roomWith: (withYou: HouseYou): HouseView =>
@@ -507,6 +510,11 @@ export function useFoundFlow({
     invite: () => setStep("share"),
     /** Into the app. */
     enter,
+    /** Its own house, which is the picture on its link's card. */
+    outside: chapterOnTheStreet(
+      { accent, name },
+      resolveChapterMark(foundingMarkChapter(choice)).text,
+    ),
     /** The founder, by first name, as the link's card says who it is from. */
     from: named.name.first.trim(),
     message,

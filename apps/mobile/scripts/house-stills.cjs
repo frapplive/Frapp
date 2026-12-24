@@ -2,9 +2,10 @@
  * Draws the still pictures of the house (`assets/images/house-street.webp`
  * and `house-room.webp`) that stand in until the drawing is up, and where it
  * can't be (`frapp/house/house.tsx`). Run it by hand after the drawing in
- * `packages/house-scene` changes how either looks:
- * `node scripts/house-stills.cjs`.
+ * `packages/house-scene` changes, which `frapp/house/house-still.spec.ts`
+ * tells you: `node scripts/house-stills.cjs`.
  */
+const { createHash } = require("node:crypto");
 const { writeFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const { join } = require("node:path");
@@ -12,10 +13,6 @@ const { buildHousePage } = require("@repo/house-scene/build-page");
 const { FRAPP_HOUSE } = require("@repo/house-scene/view");
 
 const MOBILE = join(__dirname, "..");
-const { chromium } = createRequire(join(MOBILE, "..", "web", "package.json"))(
-  "@playwright/test",
-);
-
 /** A middling phone. Others show it cropped. */
 const PHONE = { width: 402, height: 874 };
 const STILLS = [
@@ -26,6 +23,14 @@ const STILLS = [
     bottom: 320,
   },
 ];
+
+/** What the pictures are drawn from, as one short word: they are out of date once it changes. */
+const stamp = () =>
+  createHash("sha256")
+    .update(buildHousePage())
+    .update(JSON.stringify([PHONE, STILLS]))
+    .digest("hex")
+    .slice(0, 16);
 
 async function draw(browser, { file, view, bottom }) {
   const page = await browser.newPage({
@@ -61,10 +66,21 @@ async function draw(browser, { file, view, bottom }) {
   await page.close();
 }
 
-(async () => {
+async function drawAll() {
+  const { chromium } = createRequire(join(MOBILE, "..", "web", "package.json"))(
+    "@playwright/test",
+  );
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
   });
   for (const still of STILLS) await draw(browser, still);
   await browser.close();
-})();
+  writeFileSync(
+    join(__dirname, "house-stills.json"),
+    `${JSON.stringify({ stamp: stamp() }, null, 2)}\n`,
+  );
+}
+
+module.exports = { stamp };
+
+if (require.main === module) void drawAll();
