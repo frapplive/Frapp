@@ -81,11 +81,15 @@ import type {
   NeedsYouAsk,
   NeedsYouBilling,
 } from '../../application/services/activity-needs-you.service';
+import type {
+  CouncilInvite,
+  CouncilRequest,
+} from '../../application/services/affiliation/council-ask.service';
+import { CouncilAskerDto } from './affiliation.dto';
 import {
   NEEDS_YOU_BILLING_KINDS,
   type NeedsYouBillingKind,
 } from '@repo/validation';
-import type { CouncilInvite } from '../../application/services/council-invites';
 import type {
   ActivityNow,
   ActivityEvent,
@@ -1727,6 +1731,26 @@ export class NeedsYouCouncilInviteDto implements CouncilInvite {
   })
   recruits: boolean;
 
+  @ApiProperty({ type: CouncilAskerDto, nullable: true })
+  asked_by: CouncilAskerDto | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
+export class NeedsYouCouncilRequestDto implements CouncilRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The link `PATCH /v1/council/chapters/{linkId}` answers.',
+  })
+  link_id: string;
+
+  @ApiProperty()
+  chapter_name: string;
+
+  @ApiProperty({ type: CouncilAskerDto, nullable: true })
+  asked_by: CouncilAskerDto | null;
+
   @ApiProperty({ format: 'date-time' })
   created_at: string;
 }
@@ -1767,6 +1791,13 @@ export class NeedsYouDto implements NeedsYou {
       'Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval.',
   })
   council_invites: NeedsYouCouncilInviteDto[];
+
+  @ApiProperty({
+    type: [NeedsYouCouncilRequestDto],
+    description:
+      'In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else.',
+  })
+  council_requests: NeedsYouCouncilRequestDto[];
 
   @ApiProperty({
     type: [ActivityReminderDto],

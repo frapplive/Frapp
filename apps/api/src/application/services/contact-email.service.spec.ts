@@ -8,7 +8,7 @@ import type { IContactEmailRepository } from '#domain/repositories/contact-email
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { DomainError } from '#domain/errors/domain-error';
 import { ContactEmailService } from './contact-email.service';
-import { hashSchoolCode } from './school.service';
+import { hashSchoolCode } from './affiliation/school.service';
 
 const USER_ID = 'user-1';
 const none = { contact_email: null, contact_emails: [] };

@@ -128,6 +128,21 @@ export const ThrottleSchoolShare = () =>
   Throttle({ write: { limit: 20, ttl: 60 * MINUTE_MS } });
 
 /**
+ * 60/hour: a council inviting a chapter (#8916), which notifies and emails
+ * that chapter's officers. A council of fifty chapters invites them all in
+ * one sitting; past that it is inviting and cancelling the same one.
+ */
+export const ThrottleCouncilInvite = () =>
+  Throttle({ write: { limit: 60, ttl: 60 * MINUTE_MS } });
+
+/**
+ * 10/hour: a chapter asking to join a council (#8916), which notifies and
+ * emails the council's officers. A school has a handful of councils.
+ */
+export const ThrottleCouncilRequest = () =>
+  Throttle({ write: { limit: 10, ttl: 60 * MINUTE_MS } });
+
+/**
  * 20 a day: a write that emails Frapp's team each time, a suggestion or a
  * report of one (#8869). The board counts ten suggestions a day by the rows it
  * holds, so posting and deleting over and over passes that; this counts the

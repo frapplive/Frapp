@@ -10,8 +10,10 @@
  * chat row is read by reading its channel, which the API does on
  * `POST /v1/channels/{id}/read`. `chat_reports` has no
  * screen here, so its row is read by tapping it, or by opening the queue on
- * web.
+ * web. School and council is a page of Settings, which shares one pathname, so
+ * it reads its own rows (`frapp/shell/read-notices.tsx`).
  */
+import { COUNCIL_NOTICE_SCREENS } from "@repo/validation";
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "@/frapp/shell/places";
 
 const SCREENS_BY_PATHNAME: Record<string, readonly string[]> = {
@@ -35,6 +37,8 @@ const SCREENS_BY_PATHNAME: Record<string, readonly string[]> = {
   // What Frapp answered or built (#8869), on its own screen and the board's.
   [SHELL_PATHS.suggestions]: ["suggestions"],
   [SHELL_PATHS.suggestion]: ["suggestions"],
+  // The chapters asking to join, or answering the council (#8916).
+  [SHELL_PATHS.councilChapters]: [COUNCIL_NOTICE_SCREENS.council],
 };
 
 const NONE: readonly string[] = [];

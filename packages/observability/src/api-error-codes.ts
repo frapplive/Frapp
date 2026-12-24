@@ -130,6 +130,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "affiliation.exists",
   "affiliation.invalid_transition",
   "affiliation.not_found",
+  "affiliation.school_unverified",
   "council.recruitment_off",
   "council.season_not_found",
   "council.season_exists",
