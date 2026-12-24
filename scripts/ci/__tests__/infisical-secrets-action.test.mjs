@@ -192,6 +192,10 @@ describe("Infisical call sites", () => {
       // production after an iPhone store build.
       ["app-review-seed.yml", "seed", "prod"],
       ["deploy-production.yml", "app-review-seed", "prod"],
+      // One-time (#8957): staging's AI_STORED_TEXT_KEY opens the rows the move
+      // brought over, production's seals them again. Goes with the workflow.
+      ["backfill-moved-ai-text.yml", "backfill", "staging"],
+      ["backfill-moved-ai-text.yml", "backfill", "prod"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
       // The quota watch reads both projects, in the `automation` environment,
       // with each environment's own read-only token (#2531).
@@ -221,7 +225,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 14);
+    assert.equal(actual.length, 16);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {
