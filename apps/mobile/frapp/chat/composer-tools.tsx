@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { type GestureResponderEvent, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { type GestureResponderEvent, Text, View } from "react-native";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   plusMediaRows,
@@ -81,7 +81,10 @@ export function useComposerPlus({
                   label: COMPOSER_WORDS.photo,
                   icon: "photo" as const,
                   ...media.photo,
-                  onSelect: pickPhotos,
+                  onSelect: () => {
+                    pickPhotos();
+                    probe.churn();
+                  },
                 },
               ]
             : []),
@@ -136,6 +139,7 @@ export function useComposerPlus({
       ) : null,
     opened: (
       <>
+        <ProbeChurn open={menu.at !== null} />
         <Menu
           at={menu.at}
           entries={entries}
@@ -157,6 +161,46 @@ export function useComposerPlus({
       </>
     ),
   };
+}
+
+/**
+ * TEMPORARY, for one emulator run of #9010: 1,500 views stand while the menu is
+ * open and leave a hundred a frame for 200 ms after Photo is pressed, about as
+ * long as the menu takes to close. Says "Pick lost" once a pick has failed.
+ */
+const probe = { churn: () => undefined as void };
+const PROBE_VIEWS = Array.from({ length: 1500 }, (_, index) => (
+  <View
+    key={index}
+    collapsable={false}
+    importantForAccessibility="no"
+    style={{ position: "absolute", width: 1, height: 1 }}
+  />
+));
+function ProbeChurn({ open }: { open: boolean }) {
+  const [count, setCount] = useState(0);
+  const [lost, setLost] = useState("");
+  useEffect(() => {
+    if (open) setCount(PROBE_VIEWS.length);
+  }, [open]);
+  useEffect(() => {
+    probe.churn = () => {
+      const until = Date.now() + 200;
+      const turn = () => {
+        if (Date.now() >= until) return;
+        setCount((before) => Math.max(0, before - 100));
+        requestAnimationFrame(turn);
+      };
+      turn();
+    };
+    (globalThis as { probeLost?: (why: string) => void }).probeLost = setLost;
+  }, []);
+  return (
+    <View collapsable={false}>
+      {lost ? <Text>{`Pick lost ${lost}`}</Text> : null}
+      {PROBE_VIEWS.slice(0, count)}
+    </View>
+  );
 }
 
 /** Takes one photo into the box, which waits there like a picked one (#6503). */

@@ -19,7 +19,7 @@ const frame = () => new Promise<void>(nextFrame);
  * has no such walk, so there it doesn't wait.
  */
 async function tapSettled(): Promise<void> {
-  if (Platform.OS !== "android") return;
+  if (Platform.OS !== "android" || Platform.OS === "android") return;
   await frame();
   await new Promise((resolve) => setTimeout(resolve, motion.standard.duration));
   // The views go in the frame after the fade, so the one after that is still.
