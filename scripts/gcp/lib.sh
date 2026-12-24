@@ -62,15 +62,10 @@ require_project_with_service() {
 
 # A grant naming a service account or pool made seconds ago can fail while
 # Google's IAM catches up. Retry those for about a minute before giving up.
-retry() { retry_n 6 "$@"; }
-
-# The same, for a step that waits on something slower. The count is an
-# argument, never an environment variable, so nothing in the operator's shell
-# can change how often a step is tried.
-# Usage: retry_n <attempts> <command...>
-retry_n() {
-  local attempt attempts="$1"
-  shift
+# The count is written here, never read from the environment, so nothing in the
+# operator's shell can change how often a step is tried.
+retry() {
+  local attempt attempts=6
   for ((attempt = 1; attempt <= attempts; attempt++)); do
     if "$@"; then return 0; fi
     ((attempt < attempts)) || break
@@ -108,7 +103,7 @@ ensure_private_bucket() {
 # identity pool. Every project gets the same pool and provider names.
 # scripts/ci/lib/environments.mjs keeps its own copy of the two names to build
 # the provider path a deploy signs in with; change both together
-# (scripts/ci/__tests__/gcp-console-bootstrap.test.mjs holds them equal).
+# (scripts/ci/__tests__/gcp-bootstrap.test.mjs holds them equal).
 GITHUB_POOL_ID="github"
 GITHUB_PROVIDER_ID="frapplive-frapp"
 # frapplive/Frapp and its owner, by numeric id (they survive a rename):
@@ -125,11 +120,10 @@ GITHUB_OWNER_ID="356693519"
 # The environment claim alone is only as strong as that GitHub environment's
 # deployment-branch rule: GitHub makes a missing environment with no rules the
 # first time any branch's job names it (docs/ci-cd/agent-infra.md § No
-# repository secrets). A caller whose environment has no such rule yet passes
-# a further condition, such as a ref, so Google refuses the sign-in itself.
-# Usage: ensure_github_sign_in <github-environment> [<further-condition>]
+# repository secrets).
+# Usage: ensure_github_sign_in <github-environment>
 ensure_github_sign_in() {
-  local environment="$1" further="${2:-}" pool_state provider_state condition mapping
+  local environment="$1" pool_state provider_state condition mapping
   pool_state="$(gc iam workload-identity-pools describe "$GITHUB_POOL_ID" --location=global --format='value(state)' 2>/dev/null || true)"
   if [[ -z "$pool_state" ]]; then
     gc iam workload-identity-pools create "$GITHUB_POOL_ID" --location=global \
@@ -138,7 +132,6 @@ ensure_github_sign_in() {
     gc iam workload-identity-pools undelete "$GITHUB_POOL_ID" --location=global
   fi
   condition="assertion.repository_id == '$GITHUB_REPOSITORY_ID' && assertion.repository_owner_id == '$GITHUB_OWNER_ID' && assertion.environment == '$environment'"
-  if [[ -n "$further" ]]; then condition+=" && $further"; fi
   mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.environment=assertion.environment"
   provider_state="$(gc iam workload-identity-pools providers describe "$GITHUB_PROVIDER_ID" --location=global \
     --workload-identity-pool="$GITHUB_POOL_ID" --format='value(state)' 2>/dev/null || true)"
@@ -182,12 +175,10 @@ infisical_sa_name() {
 }
 
 # Makes the account Infisical's Secret Manager sync acts as in $PROJECT_ID and
-# lets Infisical act as it. Sets INFISICAL_SA. <attempts> is how often the
-# last grant is tried: more than one when the caller has just changed the
-# sharing rule, which takes a couple of minutes to apply.
-# Usage: ensure_infisical_sync_account <account-name> [<attempts>]
+# lets Infisical act as it. Sets INFISICAL_SA.
+# Usage: ensure_infisical_sync_account <account-name>
 ensure_infisical_sync_account() {
-  local name="$1" attempts="${2:-1}"
+  local name="$1"
   INFISICAL_SA="$name@$PROJECT_ID.iam.gserviceaccount.com"
   ensure_sa "$name" "Infisical Secret Manager sync"
   # Secret Manager Admin, as Infisical's Secret Sync setup asks: the sync
@@ -198,7 +189,7 @@ ensure_infisical_sync_account() {
   # Manager is on there, which reads the project's services. Without this the
   # sync's project list is empty (2026-11-16).
   project_role "serviceAccount:$INFISICAL_SA" roles/serviceusage.serviceUsageViewer
-  if ! retry_n "$attempts" gc iam service-accounts add-iam-policy-binding "$INFISICAL_SA"     --member="serviceAccount:$INFISICAL_PRINCIPAL" --role=roles/iam.serviceAccountTokenCreator >/dev/null; then
+  if ! gc iam service-accounts add-iam-policy-binding "$INFISICAL_SA" --member="serviceAccount:$INFISICAL_PRINCIPAL" --role=roles/iam.serviceAccountTokenCreator >/dev/null; then
     echo "Google refused to let Infisical act as $name." >&2
     echo "If the error says the principal doesn't belong to a permitted customer, the sharing policy" >&2
     echo "(iam.allowedPolicyMemberDomains) on $PROJECT_ID does not admit Infisical's customer ID" >&2

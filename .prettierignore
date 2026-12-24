@@ -6,6 +6,5 @@ packages/api-sdk/src/types.ts
 packages/chapter-theme/src/vendor/
 
 # Held out until the owner decides whether to adopt Prettier here (step 3 of #1650).
-# Both apps use a wide one-line style that Prettier would rewrite across almost every file.
-apps/console/
+# It uses a wide one-line style that Prettier would rewrite across almost every file.
 apps/desktop/

@@ -27,5 +27,5 @@ FROM counted
 JOIN last_night USING (chapter)
 CROSS JOIN UNNEST(JSON_QUERY_ARRAY(facts, '$.kinds')) AS done
 -- Nothing from before its record begins, and so nothing of a chapter with recording off. What
--- one or two members did is what a person did: `GROUP` in apps/console/src/http/members-data.ts.
+-- one or two members did is what a person did.
 WHERE week >= DATE_TRUNC(since, WEEK(MONDAY)) AND members >= 3

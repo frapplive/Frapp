@@ -31,7 +31,7 @@ test("nothing points at the docs folders that moved to the private repository", 
       [
         "grep",
         "-nE",
-        "docs/(ops|security|mobile)/|\\.\\./(ops|security)/|guides/(developer-console|console-hub)\\.md",
+        "docs/(ops|security|mobile)/|\\.\\./(ops|security)/",
         "--",
         ".",
         ":!supabase/migrations",

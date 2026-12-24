@@ -148,10 +148,6 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## Metrics
 
-### The API's own speed record
-- It holds totals only, never a member, an IP address, a real path or a body.
-- A request's app version and hidden state are kept only when they pass their checks, because a caller could write anything there.
-
 ### Speed budget
 - Every change is held to these (Paul, 2026-11-11: "I need a higher standard for speed"). Measure on production over 7 days.
 

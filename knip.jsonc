@@ -45,12 +45,6 @@
       "entry": ["src/preload/*.ts"],
       "eslint": { "config": ["eslint.config.mjs"] },
     },
-    "apps/console": {
-      // The React pages' entry, which scripts/build.mjs hands to esbuild by path, and
-      // their specs' setup file, which vitest.config.ts names inside a project.
-      "entry": ["web/main.tsx", "web/testing/setup.ts"],
-      "eslint": { "config": ["eslint.config.mjs"] },
-    },
     "apps/mobile": {
       "entry": [
         // Metro picks a platform file by suffix, which knip can't follow.

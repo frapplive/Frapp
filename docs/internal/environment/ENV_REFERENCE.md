@@ -207,7 +207,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | Variable | Set by | Used for |
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
-| `K_SERVICE`, `K_REVISION` | Cloud Run | Knowing it runs on Cloud Run, and labelling speed data |
+| `K_SERVICE` | Cloud Run | Knowing it runs on Cloud Run |
 
 ### apps/web (Next.js — Vercel)
 
@@ -238,19 +238,6 @@ A production build fails unless the API and Supabase addresses are production's 
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | optional | As web |
 | `SENTRY_AUTH_TOKEN` | optional, build only | As web |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_RELEASE` | never set | Derived, as web |
-
-### apps/console (the developer console)
-
-The console has its own Infisical project and none of the names above reach it. How each is made and what turns off without it: `frapp-internal/console/secrets.mdx`.
-
-| Variable | Need |
-| --- | --- |
-| `DATABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | required |
-| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | all three or none |
-| `MANAGER_ANTHROPIC_API_KEY`, `SENTRY_API_TOKEN`, `SENTRY_CLIENT_SECRET`, `VERCEL_READ_TOKEN` | optional, each alone |
-| `PORT`, `CONSOLE_PUBLIC_URL`, `CONSOLE_SUPABASE_URL`, `CONSOLE_CONFIG`, `CONSOLE_MIGRATIONS`, `CONSOLE_BACKUP_DIR`, `CONSOLE_CLAUDE_CLI`, `STATE_DIRECTORY` | settings on the machine or a laptop, not secrets |
-| `CONSOLE_RESTORE` | set by hand, for a restore only: the backup to restore from |
-| `CONSOLE_RELEASE` | set by the build |
 
 ### apps/desktop
 

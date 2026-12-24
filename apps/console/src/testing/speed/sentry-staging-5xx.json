@@ -1,4 +1,0 @@
-{
-  "data": [{ "transaction": "GET /v1/bootstrap", "count()": 4 }],
-  "meta": { "fields": { "transaction": "string", "count()": "integer" } }
-}
