@@ -1,11 +1,10 @@
 import { useEffect, useRef } from "react";
 import {
   CHAT_CARD_WORDS,
-  SUBSCRIPTION_HOLD_WORDS,
+  CHAT_ONLY_HOLD_WORD,
   isModuleEnabled,
-  isSubscriptionStatus,
-  subscriptionWriteState,
 } from "@repo/validation";
+import { formatDay } from "@repo/formatting";
 import { useCurrentChapter } from "./use-chapters";
 
 /**
@@ -24,8 +23,9 @@ export type ChapterGateRead = {
 
 type ChapterFields = {
   enabled_modules?: Record<string, boolean>;
-  subscription_status?: unknown;
-  past_due_since?: string | null;
+  name?: string;
+  chat_only?: boolean;
+  chat_only_since?: string | null;
 };
 
 /** Where the read of which modules are on stands. */
@@ -81,33 +81,63 @@ export function useChapterModulesRead(
   };
 }
 
+/** Whether something outside chat can be changed right now. */
+export interface PaidWriteHold {
+  /** Why not, as the hover word on the control, or `null`. */
+  hold: string | null;
+  /** The chapter is still being read, so a press waits. */
+  loading: boolean;
+  /**
+   * The chapter isn't paying, so everything outside chat is read only
+   * (#8877): a page takes its "New event" away rather than hold it.
+   */
+  chatOnly: boolean;
+}
+
 /**
- * Why a paid write (an event, a task, a change to one) can't be made right
- * now, or `null`: the chapter's subscription doesn't allow it (#841), or the
- * connection is down. `loading` while the chapter is still being read, so a
- * press on a lapsed chapter is held rather than refused late, as today's
- * `useSubscriptionGate` holds it. One gate for the whole new tree is #6805.
+ * Why a change outside chat (an event, a task, a file) can't be made right
+ * now: the chapter is chat only, or the connection is down. The API says
+ * which chapters are (`chat_only`), and refuses the write either way; a copy
+ * read before it said so holds nothing.
  */
 export function paidWriteHold(
   chapter: Pick<ChapterGateRead, "data" | "isPending" | "fetchStatus">,
   isOffline: boolean,
-): { hold: string | null; loading: boolean } {
-  const data = chapter.data as ChapterFields | undefined;
-  const status = data?.subscription_status;
-  const subscription = isSubscriptionStatus(status)
-    ? subscriptionWriteState({
-        status,
-        pastDueSince: data?.past_due_since ?? null,
-      })
-    : null;
+): PaidWriteHold {
+  const chatOnly = isChatOnlyChapter(chapter.data);
   return {
-    hold:
-      subscription && !subscription.allowed
-        ? SUBSCRIPTION_HOLD_WORDS[subscription.code]
-        : isOffline
-          ? CHAT_CARD_WORDS.offline
-          : null,
+    hold: chatOnly
+      ? CHAT_ONLY_HOLD_WORD
+      : isOffline
+        ? CHAT_CARD_WORDS.offline
+        : null,
     loading: chapter.isPending && chapter.fetchStatus !== "idle",
+    chatOnly,
+  };
+}
+
+function isChatOnlyChapter(data: unknown): boolean {
+  return (data as ChapterFields | undefined)?.chat_only === true;
+}
+
+/** Whether the open chapter is chat only, for a page's own "New" things. */
+export function useChatOnly(): boolean {
+  return isChatOnlyChapter(useCurrentChapter().data);
+}
+
+/**
+ * The row at the top of every page a chat only chapter can read and not
+ * change: "Read only", "Northfield's plan ended October 31". `null` for every
+ * other chapter, so the page draws nothing.
+ */
+export function useReadOnlyNotice(): { title: string; meta: string } | null {
+  const chapter = useCurrentChapter().data as ChapterFields | undefined;
+  if (!isChatOnlyChapter(chapter)) return null;
+  const name = chapter?.name ?? "Your chapter";
+  const day = formatDay(chapter?.chat_only_since);
+  return {
+    title: CHAT_ONLY_HOLD_WORD,
+    meta: day ? `${name}'s plan ended ${day}` : `${name} has no plan`,
   };
 }
 

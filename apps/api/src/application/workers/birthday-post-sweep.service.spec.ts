@@ -196,16 +196,6 @@ describe('BirthdayPostSweepService (#4959)', () => {
     expect(messageRepo.insertIdempotent).not.toHaveBeenCalled();
   });
 
-  it('posts nothing in a chapter that is read-only for billing', async () => {
-    const { service, channelRepo, claims } = setup({
-      subscription_status: 'canceled',
-    });
-
-    await expect(service.sweep(now)).resolves.toBe(0);
-    expect(channelRepo.findById).not.toHaveBeenCalled();
-    expect(claims.claim).not.toHaveBeenCalled();
-  });
-
   it("reads the member's zone the way a push does: quiet hours when no device zone", async () => {
     // 2026-03-05T02:00Z is still March 4, 6 PM in Los Angeles, but already
     // March 5 in New York's fallback.

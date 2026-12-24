@@ -70,6 +70,7 @@ function hold(queryClient: QueryClient, held: RushBidVote, left = 1) {
       closes_at: held.closes_at,
       left,
     },
+    billing: null,
   });
 }
 

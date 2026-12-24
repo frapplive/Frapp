@@ -152,9 +152,8 @@ export function copyForErrorCode(code: string | null): string | null {
     return "Turn on Frapp Intelligence in Settings to use this.";
   }
   if (code === "ai.chapter_off") {
-    // Every switch starts on (#5294), so it is off only by the president's
-    // choice; "has this turned off" holds for a chapter set before that too.
-    return "Your chapter's president has this turned off.";
+    // The president's choice, or the chapter isn't paying (#8877).
+    return "Frapp Intelligence is off for your chapter.";
   }
   if (code === "ai.consent.stale_sheet") {
     return "Frapp Intelligence changed since you opened this. Look again, then answer.";

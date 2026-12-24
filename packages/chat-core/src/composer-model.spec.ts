@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ASK_COPY, ASK_POST_COPY, COMPOSER_WORDS } from "@repo/validation";
-import { COMPOSER_AT_REST, composerModel } from "./composer-model";
+import {
+  COMPOSER_AT_REST,
+  composerModel,
+  plusMediaRows,
+} from "./composer-model";
 import {
   COMPOSER_STATE_WORDS,
   inputFor,
@@ -307,5 +311,63 @@ describe("asking Frapp and posting its answer (#7370)", () => {
     expect(posting.fieldLocked).toBe(true);
     expect(posting.send.press).toBe("wait");
     expect(composerModel(waiting).wordsOnly).toBe(true);
+  });
+});
+
+describe("Photo and GIF beside what waits (#8187)", () => {
+  const open = { adds: true, addsCards: true, addsPhotos: true };
+  const held = { adds: true, addsCards: false, addsPhotos: false };
+  const free = { disabled: false, detail: undefined };
+
+  it("offers both over an empty box", () => {
+    expect(plusMediaRows({ model: open, cardWaiting: null })).toEqual({
+      photo: free,
+      gif: free,
+    });
+  });
+
+  it("greys both under a card, saying to send it first", () => {
+    const first = { disabled: true, detail: "Send the poll first" };
+    expect(
+      plusMediaRows({ model: held, cardWaiting: { kind: "poll" } }),
+    ).toEqual({ photo: first, gif: first });
+  });
+
+  it("lets a GIF replace the one waiting, and no photo join it", () => {
+    expect(
+      plusMediaRows({ model: held, cardWaiting: { kind: "gif" } }),
+    ).toEqual({
+      photo: { disabled: true, detail: "Send the GIF first" },
+      gif: free,
+    });
+  });
+
+  it("greys a GIF beside photos, with no card to name", () => {
+    expect(
+      plusMediaRows({
+        model: { ...held, addsPhotos: true },
+        cardWaiting: null,
+      }),
+    ).toEqual({ photo: free, gif: { disabled: true, detail: undefined } });
+  });
+
+  it("puts the app's own reason first", () => {
+    expect(
+      plusMediaRows({
+        model: held,
+        cardWaiting: { kind: "poll" },
+        photoOff: "Reconnect first",
+        gifOff: "Up to 10 photos",
+      }),
+    ).toEqual({
+      photo: { disabled: true, detail: "Reconnect first" },
+      gif: { disabled: true, detail: "Up to 10 photos" },
+    });
+    expect(
+      plusMediaRows({ model: open, cardWaiting: null, photoOff: "Offline" }),
+    ).toEqual({ photo: { disabled: true, detail: "Offline" }, gif: free });
+    expect(
+      plusMediaRows({ model: open, cardWaiting: null, gifOff: "Offline" }),
+    ).toEqual({ photo: free, gif: { disabled: true, detail: "Offline" } });
   });
 });

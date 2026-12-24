@@ -24,7 +24,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
-import { SubscriptionExempt } from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -44,7 +44,7 @@ import { ChapterDocumentDto } from '../dtos/chapter-document.dto';
  *
  * Every route takes Manage documents, reading too: a member sees where a copy
  * came from on its row, and the folder's id stays with the officers who
- * manage it. Disconnect is `@SubscriptionExempt()`: an officer can always
+ * manage it. Disconnect is `@FreeTier()`: an officer can always
  * stop Frapp reading the folder.
  */
 @ApiTags('Documents')
@@ -136,7 +136,7 @@ export class GoogleDriveController {
 
   @Delete()
   @HttpCode(204)
-  @SubscriptionExempt()
+  @FreeTier()
   @ApiOperation({
     summary:
       'Disconnect the folder. Its copies leave Documents; the files in Drive are untouched.',

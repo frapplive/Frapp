@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   meeting: undefined as Record<string, unknown> | undefined,
   error: null as unknown,
   refetch: vi.fn(),
+  routerReplace: vi.fn(),
   update: vi.fn(),
   post: vi.fn(),
   remove: vi.fn(),
@@ -45,6 +46,16 @@ const state = vi.hoisted(() => ({
   params: new URLSearchParams("minutes=m1"),
   /** Where the minutes were opened from (`useOpenedFrom`). */
   from: null as null | Record<string, unknown>,
+}));
+/** Whether the open chapter is chat only (#8877). */
+const plan = vi.hoisted(() => ({ chatOnly: false }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => plan.chatOnly,
+  useReadOnlyNotice: () =>
+    plan.chatOnly
+      ? { title: "Read only", meta: "Northfield's plan ended October 31" }
+      : null,
 }));
 vi.mock("../shell/place-address", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/place-address")>()),
@@ -68,7 +79,7 @@ vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
   }),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.routerPush }),
+  useRouter: () => ({ push: state.routerPush, replace: state.routerReplace }),
   useSearchParams: () => state.params,
 }));
 vi.mock("@/lib/address/address", () => ({
@@ -84,6 +95,10 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 }));
 vi.mock("../calendar/calendar-page", () => ({
   CalendarPage: () => <p>Calendar page</p>,
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "u1",
 }));
 vi.mock("@repo/hooks/use-meetings", () => ({
   useMeeting: () => ({
@@ -271,6 +286,10 @@ function minutes(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+beforeEach(() => {
+  plan.chatOnly = false;
+});
 
 beforeEach(() => {
   readers.dto = readersDto();
@@ -795,6 +814,19 @@ describe("minutes that can't be shown", () => {
     render(<EventsPlace />);
     expect(screen.getByText("You can't edit these minutes")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("sends a chat only chapter's own draft to where it reads (#8877)", async () => {
+    plan.chatOnly = true;
+    state.meeting = minutes({
+      status: "draft",
+      can_edit: false,
+      created_by: "u1",
+    });
+    render(<EventsPlace />);
+    await waitFor(() =>
+      expect(state.routerReplace).toHaveBeenCalledWith("/events?event=e1"),
+    );
   });
 
   it("says they aren't here", () => {

@@ -6,7 +6,12 @@ import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 const state = vi.hoisted(() => ({
   chapter: {
     data: { subscription_status: "active", past_due_since: null } as
-      | { subscription_status?: string; past_due_since?: string | null }
+      | {
+          subscription_status?: string;
+          past_due_since?: string | null;
+          chat_only?: boolean;
+          chat_only_since?: string | null;
+        }
       | undefined,
     isPending: false,
     isError: false,
@@ -19,6 +24,7 @@ const state = vi.hoisted(() => ({
       | ({
           stripe_customer_id?: string | null;
           subscription_status?: string;
+          contact?: { name: string; role: string } | null;
         } & PlanTerms)
       | undefined,
     isPending: false,
@@ -120,6 +126,14 @@ const FOUNDING = {
 const setStatus = (status: string | undefined) => {
   state.chapter.data = { subscription_status: status, past_due_since: null };
 };
+/** Its days ran out, so everything outside chat is read only (#8877). */
+const setChatOnly = (status: string, since: string | null = "2020-10-31") => {
+  state.chapter.data = {
+    subscription_status: status,
+    chat_only: true,
+    chat_only_since: since,
+  };
+};
 
 /** Settings › Chapter › Plan and billing in the new look (3F10, #7452). */
 describe("Plan and billing", () => {
@@ -206,20 +220,42 @@ describe("Plan and billing", () => {
     expect(state.billing.refetch).toHaveBeenCalled();
   });
 
-  it("never offers checkout to a past-due chapter, and banners the lapse", () => {
+  it("never offers checkout to a past-due chapter, and says its last day", () => {
     setStatus("past_due");
+    state.billing.data = { ...MONTHLY, works_until: "2099-11-04" };
     render(<BillingPage />);
+    expect(screen.getByText("The card didn't go through")).toBeInTheDocument();
+    expect(screen.getByText("Frapp ends November 4, 2099")).toBeInTheDocument();
     expect(
-      screen.getByText(/subscription is past due\. Write actions stay blocked/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Update payment method" }),
+      screen.getByRole("button", { name: "Fix card" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /checkout/i })).toBeNull();
   });
 
+  it("sends an unpaid chapter to the card, not a second checkout", () => {
+    setChatOnly("past_due");
+    render(<BillingPage />);
+    expect(
+      screen.getByText("Chat only since October 31, 2020"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Bring it back" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /Yearly/ })).toBeNull();
+  });
+
+  it("names who hears about the plan first", () => {
+    state.billing.data = {
+      ...MONTHLY,
+      contact: { name: "Dana Whitlow", role: "Treasurer" },
+    };
+    render(<BillingPage />);
+    expect(screen.getByText("Billing contact")).toBeInTheDocument();
+    expect(screen.getByText("Dana Whitlow · Treasurer")).toBeInTheDocument();
+  });
+
   it("sends today's checkout request to a canceled chapter", async () => {
-    setStatus("canceled");
+    setChatOnly("canceled");
     state.checkout.mockResolvedValue({ url: "https://stripe.test/c" });
     const assign = vi.fn();
     vi.stubGlobal("location", {
@@ -232,7 +268,7 @@ describe("Plan and billing", () => {
     await userEvent.click(screen.getByRole("radio", { name: "Yearly, $390" }));
     expect(screen.getByText("Today · $390")).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Restart subscription" }),
+      screen.getByRole("button", { name: "Bring it back" }),
     );
     expect(state.checkout).toHaveBeenCalledWith({
       customer_email: "treasurer@example.test",
@@ -273,9 +309,9 @@ describe("Plan and billing", () => {
     setStatus("past_due");
     const { unmount } = render(<BillingPage />);
     expect(
-      screen.getByText("Ask an officer to update the payment method."),
+      screen.getByText("Ask an officer to fix the card."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /payment/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Fix card" })).toBeNull();
     unmount();
     setStatus("active");
     render(<BillingPage />);
@@ -326,7 +362,11 @@ describe("Plan and billing", () => {
 
   it("asks a chapter whose first days ran out for a card, and says it is charged today", () => {
     setStatus("past_due");
-    state.billing.data = { ...FOUNDING, active_through: "2020-08-31" };
+    state.billing.data = {
+      ...FOUNDING,
+      active_through: "2020-08-31",
+      works_until: "2099-09-03",
+    };
     render(<BillingPage />);
     expect(screen.getByText(/^Free period ended/)).toBeInTheDocument();
     expect(screen.getByText("Today · $39")).toBeInTheDocument();
@@ -334,7 +374,7 @@ describe("Plan and billing", () => {
       screen.getByRole("button", { name: "Add card" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Write actions are blocked until payment clears."),
+      screen.getByText("Frapp ends September 3, 2099"),
     ).toBeInTheDocument();
   });
 

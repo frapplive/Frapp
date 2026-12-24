@@ -5,7 +5,7 @@ import { LOCKED_WORDS } from "@repo/validation";
 import { color, space } from "../theme";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
-import { LockedValue } from "../ui/locked";
+import { LockedValue, useLock } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { Row, type RowSize } from "../ui/row";
 import { Symbol } from "../ui/symbol";
@@ -182,13 +182,11 @@ export function SavedField({
   accept?: (next: string) => boolean;
 }) {
   const saving = useSavedText({ value, onSave, check, required });
-  if (locked) {
+  const lock = useLock(locked);
+  if (lock) {
     return (
       <Field label={label}>
-        <LockedValue
-          why={typeof locked === "string" ? locked : null}
-          tone="body"
-        >
+        <LockedValue why={typeof lock === "string" ? lock : null} tone="body">
           {value.trim() || LOCKED_WORDS.notSet}
         </LockedValue>
       </Field>
@@ -275,7 +273,8 @@ export function SavedNumberRow({
     }
     announced.current = saving.problem;
   }, [saving.problem]);
-  if (locked) {
+  const lock = useLock(locked);
+  if (lock) {
     const shown = value.trim();
     const words = shown
       ? unit
@@ -291,7 +290,7 @@ export function SavedNumberRow({
         title={title}
         meta={meta}
         trailing={
-          <LockedValue why={typeof locked === "string" ? locked : null}>
+          <LockedValue why={typeof lock === "string" ? lock : null}>
             {words}
           </LockedValue>
         }

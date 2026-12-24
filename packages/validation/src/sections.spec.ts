@@ -66,6 +66,14 @@ describe("the app's section names and New actions", () => {
       enabledModules: undefined,
     });
     expect(officer).toEqual([...NEW_ACTION_ORDER]);
+    // A chat only chapter (#8877) keeps chat, who's in it, and looking.
+    expect(
+      availableNewActions({
+        permissions: ["*"],
+        enabledModules: undefined,
+        chatOnly: true,
+      }),
+    ).toEqual(["search", "invite", "message"]);
     // A member: search, message and study, with every module on.
     expect(
       availableNewActions({

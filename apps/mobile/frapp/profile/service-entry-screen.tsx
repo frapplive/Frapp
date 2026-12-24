@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
+  useChatOnly,
   useDeleteServiceEntry,
   useGetServiceProofUrl,
   useMemberDisplayNames,
@@ -151,7 +152,8 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
   const faces = useMemberDisplayNames();
   const actions = useEntryActions(entry, () => router.back());
   const log = useLogHoursSheet();
-  const mayLog = can("service:log", usePermissionList());
+  const chatOnly = useChatOnly();
+  const mayLog = can("service:log", usePermissionList()) && !chatOnly;
 
   if (!entry) {
     return (

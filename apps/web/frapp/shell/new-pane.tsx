@@ -50,14 +50,21 @@ const COUNCIL_EVENT_NEW = newIntentPath(PAGE_PATHS.councilCalendar);
  * and behind the one rule for who may use each (`availableNewActions`),
  * which the phone's + reads too.
  */
-function useNewActions(council: boolean): NewActionKey[] {
-  const { permissions, enabledModules } = useShellAccess().access;
+function useNewActions(): NewActionKey[] {
+  const { permissions, enabledModules, kind, chatOnly } =
+    useShellAccess().access;
+  const council = kind === "council";
   return useMemo(() => {
     const available = new Set(
-      availableNewActions({ permissions, enabledModules, council }),
+      availableNewActions({
+        permissions,
+        enabledModules,
+        council,
+        chatOnly,
+      }),
     );
     return WEB_NEW_ACTIONS.filter((key) => available.has(key) && ACTIONS[key]);
-  }, [permissions, enabledModules, council]);
+  }, [permissions, enabledModules, council, chatOnly]);
 }
 
 /**
@@ -75,7 +82,7 @@ export function NewPane({
   onClose: () => void;
 }) {
   const council = useShellAccess().access.kind === "council";
-  const actions = useNewActions(council);
+  const actions = useNewActions();
   const pane = useRef<HTMLElement>(null);
   // Escape and the first Tab are the pane's from the moment it opens.
   useEffect(() => pane.current?.focus({ preventScroll: true }), []);

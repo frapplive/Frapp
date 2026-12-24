@@ -22,7 +22,6 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -44,14 +43,12 @@ import {
  * Reads need `members:view`, like the Directory that shows them. Every write
  * also needs `members:order`, "Manage fraternal order" (#6529; `roles:manage`
  * until then, and migration `20261210234930_fraternal_order.sql` gave the new
- * key to everyone who held that). `@FreeTier()` because the Directory is a
- * free module (`MemberController` carries the same).
+ * key to everyone who held that).
  */
 @ApiTags('Pledge classes')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
-@FreeTier()
 @Controller('pledge-classes')
 export class PledgeClassController {
   constructor(private readonly pledgeClassService: PledgeClassService) {}

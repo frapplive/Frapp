@@ -44,6 +44,7 @@ import {
 } from "./use-ai-suggestions";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
+import { useChatOnly } from "./chapter-gates";
 import { lastYearRows, type LastYearRow } from "./last-year-suggestions";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow, useNowSelect } from "./use-now";
@@ -895,7 +896,11 @@ export function useCalendarTaskView(
   // Suggestions from minutes are a task manager's (#7460); last year's
   // events are also for whoever may edit events (#7811, `ai.md` § Who
   // sees one).
-  const readsSuggestions = canManage || can("events:update", permissions);
+  // Deciding one makes a task or an event, so a chat only chapter is shown
+  // none (#8877).
+  const chatOnly = useChatOnly();
+  const readsSuggestions =
+    !chatOnly && (canManage || can("events:update", permissions));
   const tasksQuery = useTasks();
   const openQuery = useOpenTasks({ enabled });
   // Suggested is an officer's (#7460). The server lists only what the
@@ -906,6 +911,7 @@ export function useCalendarTaskView(
   const meetingsQuery = useMeetings({
     enabled:
       enabled &&
+      readsSuggestions &&
       canManage &&
       (suggestionsQuery.data?.items ?? []).some(
         (item) => isWaitingTask(item) && item.source.type === "meeting",

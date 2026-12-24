@@ -18,6 +18,7 @@ import {
   type AccentSwatch,
 } from "./chapter-identity";
 import { chapterLettersHidden, readChapterBranding } from "./chapter-tab";
+import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { useOrgConfig } from "./use-org-config";
 import { usePermissionList } from "./use-user";
@@ -233,6 +234,8 @@ export function chatBackgroundValue(
 export function useChapterProfileSettings(options?: { council?: boolean }) {
   const permissions = usePermissionList();
   const canView = can("chapter-config:view", permissions);
+  // A chat only chapter reads its profile and changes none of it (#8877).
+  const writes = !useChatOnly();
   const chapterQuery = useCurrentChapter();
   const configQuery = useOrgConfig({ enabled: canView && !options?.council });
   const chapter = chapterQuery.data;
@@ -241,8 +244,8 @@ export function useChapterProfileSettings(options?: { council?: boolean }) {
   return {
     chapterQuery,
     configQuery,
-    canManage: can("chapter-config:manage", permissions),
-    canEditProfile: canAll(CHAPTER_PROFILE_PERMISSIONS, permissions),
+    canManage: writes && can("chapter-config:manage", permissions),
+    canEditProfile: writes && canAll(CHAPTER_PROFILE_PERMISSIONS, permissions),
     /** The profile as stored, or `undefined` until the chapter is read. */
     profile: chapter
       ? {

@@ -25,6 +25,7 @@ import {
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, newEventPath } from "../shell/places";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { color, size, space, text } from "../theme";
 import { NewButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -227,14 +228,14 @@ export function CalendarScreen({
           title={SHELL_PLACE_NAMES.calendar}
           action={
             view === "tasks" ? (
-              canGive ? (
+              canGive && !hold.chatOnly ? (
                 <NewButton
                   thing={CALENDAR_WORDS.task}
                   unmet={hold.hold}
                   onPress={() => router.push(SHELL_PATHS.taskNew)}
                 />
               ) : undefined
-            ) : canCreate ? (
+            ) : canCreate && !hold.chatOnly ? (
               <NewButton
                 thing={CALENDAR_WORDS.event}
                 unmet={hold.hold}
@@ -262,6 +263,7 @@ export function CalendarScreen({
       }
     >
       <View style={styles.body}>
+        <ReadOnlyRow />
         {data.picks.required && view !== "tasks" ? (
           <View style={styles.chip}>
             <Chip

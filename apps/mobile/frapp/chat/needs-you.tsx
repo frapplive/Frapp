@@ -19,6 +19,7 @@ import {
   bidVotePath,
   councilVisitPath,
   channelPath,
+  settingsPageRoute,
   taskPath,
   threadPath,
 } from "../shell/places";
@@ -44,6 +45,7 @@ const KIND: Record<NeedsYouRow["kind"], { symbol: SymbolName; track: string }> =
     signup: { symbol: "signup", track: "Needs you sign-up" },
     headcount: { symbol: "signup", track: "Needs you headcount" },
     form: { symbol: "signup", track: "Needs you form" },
+    billing: { symbol: "billing", track: "Needs you plan" },
     council: { symbol: "council", track: "Needs you council invite" },
     "council-event": { symbol: "event", track: "Needs you council event" },
     reminder: { symbol: "remind", track: "Needs you reminder" },
@@ -69,6 +71,7 @@ function pathOf(row: NeedsYouRow): string | null {
   if (row.kind === "task") return taskPath(row.taskId);
   if (row.kind === "bid-vote") return bidVotePath(row.voteId);
   if (row.kind === "council-event") return councilVisitPath(row.eventId);
+  if (row.kind === "billing") return settingsPageRoute({ id: "billing" });
   if (row.kind === "reminder" && !row.opens) return null;
   return row.threadRootId
     ? threadPath(row.channelId, row.threadRootId, row.messageId)
@@ -78,8 +81,8 @@ function pathOf(row: NeedsYouRow): string | null {
 /**
  * Needs you on chat home (#8301; `useNeedsYou`, one rule with web): the
  * member's tasks that are due, a vote on bids waiting on them, the cards in
- * chat they haven't answered, a council's invite to answer and their
- * reminders, soonest first, three until Show more. It folds like a category,
+ * chat they haven't answered, a council's invite to answer, what the
+ * chapter's plan needs from an officer and their reminders, soonest first, three until Show more. It folds like a category,
  * kept with the member's other folds, and is not there at all when nothing
  * waits.
  *
@@ -139,6 +142,7 @@ export function NeedsYou({
     if (
       row.kind === "task" ||
       row.kind === "bid-vote" ||
+      row.kind === "billing" ||
       row.kind === "council" ||
       row.kind === "council-event"
     )

@@ -609,7 +609,8 @@ describe("notificationDestination", () => {
     const calendarOnly = { hasPlace: (place: string) => place === "calendar" };
     expect(opens(at("events"), calendarOnly)).not.toBeNull();
     expect(opens(at("members"), calendarOnly)).toBeNull();
-    expect(opens(at("billing"))).toBeNull();
+    // Plan and billing sits in Settings, so no place gates it (#8877).
+    expect(opens(at("billing"), nowhere)).toEqual({ to: "billing" });
     expect(opens({})).toBeNull();
   });
 

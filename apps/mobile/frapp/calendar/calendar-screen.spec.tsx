@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   }[],
   permissions: [] as string[],
   hold: null as string | null,
+  chatOnly: false,
   scrolledTo: [] as unknown[],
 }));
 
@@ -112,8 +113,18 @@ vi.mock("@/frapp/ui/screen", async (importOriginal) => ({
   useScrollToView: () => (node: unknown) => state.scrolledTo.push(node),
 }));
 // New event and New task (#7008): who may make one, and the plan's hold.
+vi.mock("@/frapp/shell/read-only-row", async () => {
+  const { Text } = await import("react-native");
+  return {
+    ReadOnlyRow: () => (state.chatOnly ? <Text>Read only</Text> : null),
+  };
+});
 vi.mock("@/frapp/chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+  usePaidWriteHold: () => ({
+    hold: state.hold,
+    loading: false,
+    chatOnly: state.chatOnly,
+  }),
 }));
 vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
@@ -304,6 +315,7 @@ describe("the phone's Calendar", () => {
     state.markDone.mockClear();
     state.permissions = [];
     state.hold = null;
+    state.chatOnly = false;
     state.pushed = [];
     state.scrolledTo = [];
   });
@@ -406,9 +418,18 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual(["/event-new", "/task-new"]);
   });
 
-  it("greys New event with the plan's hold", async () => {
+  it("takes New event away in a chat only chapter, and says Read only (#8877)", async () => {
     state.permissions = ["events:create", "events:update", "members:view"];
-    state.hold = "Payment past due";
+    state.hold = "Read only";
+    state.chatOnly = true;
+    await draw();
+    expect(named("New event")).toBeUndefined();
+    expect(screenText(tree!)).toContain("Read only");
+  });
+
+  it("greys New event while a change can't be saved", async () => {
+    state.permissions = ["events:create", "events:update", "members:view"];
+    state.hold = "You're offline";
     await draw();
     expect(named("New event")?.props.accessibilityHint).toBe(state.hold);
     await press("New event");

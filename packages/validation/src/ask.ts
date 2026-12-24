@@ -857,8 +857,7 @@ export const ASK_COPY = {
     count === 1 ? "1 source" : `${count} sources`,
   unavailable: {
     consent_required: "Frapp Intelligence is off for you.",
-    chapter_off:
-      "Your chapter's president has turned off questions and requests.",
+    chapter_off: "Frapp Intelligence is off for your chapter.",
     chapter_limit:
       "Your chapter has used its AI allowance for this month. It comes back on the 1st.",
     member_limit:

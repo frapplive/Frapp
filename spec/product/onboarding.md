@@ -23,8 +23,8 @@ Checkout is offered at `incomplete` and again at `canceled`; `past_due` recovers
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `incomplete` | Created but not yet paid.                                                                                                                    |
 | `active`     | Subscription current. Full access.                                                                                                           |
-| `past_due`   | Payment failed. 3-day grace period (soft lock — can still read, cannot invite).                                                              |
-| `canceled`   | Subscription ended. Data preserved, read-only (hard lock) across the guarded surface, and invite redemption honours the lock in the service (#1546); the only un-guarded writes left are the member's own notification preferences and analytics events. |
+| `past_due`   | A charge failed, or the free time ended with no card. Everything works for three more days (none for a chapter that had 30 days), then chat only.    |
+| `canceled`   | Subscription ended. Chat only: chat works, and everything else can be read and not changed ([`billing.md`](../behavior/billing.md#when-a-chapter-isnt-paying)). |
 
 ## Invite System
 
