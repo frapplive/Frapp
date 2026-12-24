@@ -36,7 +36,7 @@ describe("the house's still pictures", () => {
       });
       for (const words of [250, 320]) {
         const free = { top: 40, bottom: words };
-        const at = stillPlace(window, free, false);
+        const at = stillPlace(window, free, "street");
         const live = streetStands(phoneUnit(window.width), window.height, {
           ...free,
           left: 0,
@@ -54,9 +54,19 @@ describe("the house's still pictures", () => {
     const { high, bottom } = STILL.room;
     for (const window of WINDOWS)
       for (const words of [250, 320, 520]) {
-        const at = stillPlace(window, { top: 40, bottom: words }, true);
+        const at = stillPlace(window, { top: 40, bottom: words }, "room");
         const dark = at.top + ((high - bottom) * at.width) / STILL.wide;
         expect(dark).toBeLessThanOrEqual(window.height - words + 1);
       }
+  });
+
+  it("fill the screen with the light inside the door", () => {
+    for (const window of WINDOWS) {
+      const at = stillPlace(window, { top: 0, bottom: 0 }, "light");
+      expect(at.top).toBeLessThanOrEqual(0);
+      expect(at.left).toBeLessThanOrEqual(0);
+      expect(at.top + at.height).toBeGreaterThanOrEqual(window.height - 1);
+      expect(at.left + at.width).toBeGreaterThanOrEqual(window.width - 1);
+    }
   });
 });

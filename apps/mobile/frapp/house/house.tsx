@@ -10,7 +10,13 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Image, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  Image,
+  Platform,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import Animated, { FadeOut } from "react-native-reanimated";
 import {
   houseSpot,
@@ -30,9 +36,9 @@ import { launchGate } from "@/lib/launch/launch-gate";
 import { ownPage } from "@/lib/own-page";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
-import { color, motion, timing } from "../theme";
+import { color, motion, opacity, timing } from "../theme";
 import { reportHouseFailure, reportHousePace } from "./house-report";
-import { houseStill, stillPlace } from "./house-still";
+import { houseStill, stillPlace, type HouseStill } from "./house-still";
 
 /** How many times the page may be lost before the still picture stays. */
 const TRIES = 3;
@@ -59,8 +65,19 @@ const HouseContext = createContext<House | null>(null);
  *
  * Mounted once, by `StartLayout`. The page loads when the first screen asks
  * for the house (`useHouse`) and stays until the member is in the app.
+ *
+ * `door` is the way into the app from signing in: `opening`, then `open` once
+ * the member is through it. Android closes the page the moment these screens
+ * are taken down, so the app would fade in over the dark and not over the
+ * light inside the door. A picture of that light lies over the page by then.
  */
-export function HouseProvider({ children }: { children: ReactNode }) {
+export function HouseProvider({
+  door = null,
+  children,
+}: {
+  door?: "opening" | "open" | null;
+  children: ReactNode;
+}) {
   const canDraw = useMemo(() => loadWebView() !== null && !!housePage(), []);
   const [asked, setAsked] = useState(false);
   const [inFront, setInFront] = useState(0);
@@ -158,8 +175,12 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
           {stage === "up" || inside === null || !lot ? null : (
-            <Still inside={inside} lot={lot} />
+            <Still of={inside ? "room" : "street"} lot={lot} leaves />
           )}
+          {Platform.OS === "android" && door && stage === "up" && lot ? (
+            // Before it is needed: a picture takes a moment to load.
+            <Still of="light" lot={lot} waits={door === "opening"} />
+          ) : null}
         </View>
       ) : null}
       {children}
@@ -204,20 +225,32 @@ function HousePage({
  * It is Frapp's own whoever's the drawing will be: the words are never on the
  * bare dark, and a chapter's letters and color come over it as it is drawn.
  */
-function Still({ inside, lot }: { inside: boolean; lot: Lot }) {
+function Still({
+  of,
+  lot,
+  leaves = false,
+  waits = false,
+}: {
+  of: HouseStill;
+  lot: Lot;
+  /** Fades away over the drawing that takes its place. */
+  leaves?: boolean;
+  /** Loaded, and not shown yet. */
+  waits?: boolean;
+}) {
   const window = useWindowDimensions();
   // Its own box, as the drawing goes by: Android's window can leave out its bars.
   const [box, setBox] = useState<{ width: number; height: number }>();
   return (
     <Animated.View
-      testID="house-still"
-      style={styles.behind}
+      testID={of === "light" ? "house-light" : "house-still"}
+      style={[styles.behind, waits ? styles.waits : null]}
       onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
-      exiting={FadeOut.duration(motion.standard.duration)}
+      exiting={leaves ? FadeOut.duration(motion.standard.duration) : undefined}
     >
       <Image
-        source={houseStill(box ?? window, inside)}
-        style={stillPlace(box ?? window, lot, inside)}
+        source={houseStill(box ?? window, of)}
+        style={stillPlace(box ?? window, lot, of)}
         fadeDuration={0}
       />
     </Animated.View>
@@ -260,4 +293,5 @@ export function useHouse(
 const styles = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, backgroundColor: color.ground },
   page: { flex: 1, backgroundColor: color.ground },
+  waits: { opacity: opacity.hidden },
 });

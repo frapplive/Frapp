@@ -10,8 +10,18 @@ vi.mock("./app-ahead", () => ({
     return null;
   },
 }));
+const house = vi.hoisted(() => ({ door: null as string | null }));
 vi.mock("../house/house", () => ({
-  HouseProvider: ({ children }: { children: React.ReactNode }) => children,
+  HouseProvider: ({
+    door,
+    children,
+  }: {
+    door: string | null;
+    children: React.ReactNode;
+  }) => {
+    house.door = door;
+    return children;
+  },
 }));
 // The open route: it says what it hears of the frame.
 const route = vi.hoisted(() => ({
@@ -138,10 +148,14 @@ describe("the frame of the screens before the app", () => {
   });
 
   it("goes into the app once you are through its door and it has something to show", async () => {
+    await draw({ screen: "away" });
+    expect(house.door).toBeNull();
     await draw({ screen: "away", to: "/chat", opens: true });
     expect(redirects()).toEqual([]);
     expect(route.away.words).toBe(true);
+    expect(house.door).toBe("opening");
     act(() => route.away.through!());
+    expect(house.door).toBe("open");
     expect(redirects()).toEqual([]);
     act(() => app.onIn!());
     expect(redirects()).toEqual(["/chat"]);
