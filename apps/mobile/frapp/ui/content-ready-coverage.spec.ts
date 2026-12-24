@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * Every new-look phone screen reports when its content is there (#7604): the
  * route's marker sits over every screen (`shell/move-timer.tsx`, in
- * `FrappShell`), and a screen's content waits on every loading shape it
- * shows on the focused screen. So a loading shape must be the shared
+ * `FrappShell` and `StartLayout`), and a screen's content waits on every loading
+ * shape it shows on the focused screen. So a loading shape must be the shared
  * `Skeleton`, or hold the content itself (`useHoldContent`).
  * Web's twin: `apps/web/frapp/ui/content-ready-coverage.spec.ts`.
  */
@@ -55,9 +55,12 @@ describe("click to content covers the new phone (#7604)", () => {
     expect(loose).toEqual([]);
   });
 
-  it("the shell times every screen", () => {
+  it("the shell and the screens before it are timed", () => {
     expect(
       readFileSync(join(FRAPP, "shell", "frapp-shell.tsx"), "utf8"),
     ).toMatch(/<MoveTiming>\{children\}<\/MoveTiming>/);
+    expect(
+      readFileSync(join(FRAPP, "start", "start-layout.tsx"), "utf8"),
+    ).toMatch(/<MoveTiming>\s*<Routes\b/);
   });
 });

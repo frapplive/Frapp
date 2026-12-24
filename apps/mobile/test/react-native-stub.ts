@@ -146,6 +146,8 @@ export const reactNativeStub = {
     // Ask's opening steps its crest down while the keyboard is up (#4904).
     addListener: vi.fn(() => ({ remove: vi.fn() })),
     isVisible: vi.fn(() => false),
+    // Where it stands while it is up; a conversation's checks read it.
+    metrics: vi.fn((): { screenY: number } | undefined => undefined),
   },
 };
 

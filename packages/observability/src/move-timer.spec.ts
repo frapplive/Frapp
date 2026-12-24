@@ -281,6 +281,7 @@ describe("createContentGate (#7604)", () => {
         movedOn: () => undefined,
         keep: () => undefined,
         cancel: () => undefined,
+        readdressed: () => undefined,
         open: () => null,
       },
       (run) => frames.push(run),
@@ -426,6 +427,62 @@ describe("the stall watch (#8053)", () => {
       expect(heard.map(([what, ...args]) => [what, ...args].join(" "))).toEqual(
         ["opened chat 0", "shown", "opened chat/channel 120", "shown", "shown"],
       );
+    });
+
+    it("hears nothing when a screen takes a mark off its own address, and does when the mark is back", () => {
+      const heard: string[] = [];
+      setRecorder({
+        screenOpened: (name: string) => heard.push(name),
+        screenShown: () => undefined,
+      } as unknown as Recorder);
+      const { g, t, moves, frame, tick } = app();
+      const link = () =>
+        g.arm("chat/channel", "/chat?a&message=9&new=1", "/chat?a");
+      const off = () => {
+        // One, then the other.
+        g.arm("chat/channel", "/chat?a&message=9", "/chat?a");
+        g.arm("chat/channel", "/chat?a");
+      };
+      /** Its marker draws again after a press: no page was gone to. */
+      const again = () => {
+        t.press();
+        g.arm("chat/channel", "/chat?a");
+        frame();
+      };
+      g.arm("tasks", "/tasks");
+      frame();
+      t.press();
+      link();
+      // Its content came first.
+      frame();
+      off();
+      again();
+      expect(heard).toEqual(["tasks", "chat/channel"]);
+      expect(moves.map(({ to }) => to)).toEqual(["chat/channel"]);
+
+      g.arm("events", "/events");
+      frame();
+      t.press();
+      link();
+      // The marks went first.
+      off();
+      frame();
+      again();
+      expect(heard.slice(2)).toEqual(["events", "chat/channel"]);
+      expect(moves.map(({ to }) => to).slice(1)).toEqual([
+        "events",
+        "chat/channel",
+      ]);
+
+      // Going while a press waits for its page, they don't answer that one.
+      link();
+      frame();
+      tick(1_000);
+      t.press();
+      off();
+      expect(t.open()?.respondedAt).toBeNull();
+      g.arm("chat/channel", "/chat?b", "/chat?b");
+      expect(heard.slice(4)).toEqual(["chat/channel", "chat/channel"]);
     });
   });
 

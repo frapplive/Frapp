@@ -23,6 +23,7 @@ vi.mock("../house/door-light", () => ({
 }));
 // The open route: it says what it hears of the frame.
 const route = vi.hoisted(() => ({
+  path: "/sign-in",
   mounts: 0,
   throws: false,
   away: { words: false, through: null as (() => void) | null },
@@ -35,7 +36,9 @@ vi.mock("expo-router", async () => {
     return null;
   }
   return {
-    usePathname: () => "/sign-in",
+    usePathname: () => route.path,
+    useSegments: () => ["(auth)", "sign-in"],
+    useGlobalSearchParams: () => ({}),
     useRouter: () => ({}),
     Redirect: "Redirect",
     // As expo-router's does: the navigator, and the open screen in the layout
@@ -58,6 +61,8 @@ vi.mock("expo-router", async () => {
 });
 
 import { useFonts } from "expo-font";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { ERROR_CARD_WORDS, FRAPP_ERROR_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -92,6 +97,8 @@ describe("the frame of the screens before the app", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    // The frame a screen's content is told on, which the next one needs run.
+    vi.runOnlyPendingTimers();
     vi.useRealTimers();
   });
 
@@ -129,6 +136,26 @@ describe("the frame of the screens before the app", () => {
     expect(covers().length).toBeGreaterThan(0);
     expect(hidden().length).toBeGreaterThan(0);
     expect(route.mounts).toBe(1);
+  });
+
+  it("tells a start that meets sign-in as sign-in, once its cover has gone", async () => {
+    const { rows } = recordRows();
+    // An address nobody was at yet: the tests before this one were at sign-in.
+    route.path = "/sign-in/";
+    await draw({ screen: "covered" });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+    await draw();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(100)));
+    const [row, ...more] = await rows();
+    setRecorder(null);
+    expect(row).toMatchObject({
+      kind: "screen",
+      name: "sign-in",
+      outcome: "ok",
+      facts: { start: "cold" },
+    });
+    expect(row!.ms).toBeGreaterThanOrEqual(2_000);
+    expect(more).toEqual([]);
   });
 
   it("puts the words away over the same house, while it finds out where they go", async () => {

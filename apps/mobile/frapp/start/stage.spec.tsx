@@ -51,6 +51,8 @@ import { NavigationContext } from "expo-router/react-navigation";
 import { withDelay, withTiming } from "react-native-reanimated";
 import { BARE_ROOM } from "@repo/hooks/start-house";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { START_WORDS } from "@repo/validation";
 import { fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";
@@ -58,6 +60,7 @@ import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { size, space, timing } from "../theme";
+import { useContentReady } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";
 import { AwayProvider, type Away } from "./away";
 import { Aside, FieldRelay, Stage } from "./stage";
@@ -427,6 +430,73 @@ describe("one step over the house", () => {
       house.arrived = true;
       draw({ away: { words: true, through } });
       expect(through).toHaveBeenCalled();
+    });
+  });
+
+  /** Its row says how long somebody looked at a house with nothing said yet. */
+  describe("as a screen", () => {
+    function At({ screen }: { screen: string }) {
+      useContentReady(screen, screen);
+      return null;
+    }
+    const page = (screen: string, words: string | null, more: Step = {}) =>
+      act(() => {
+        const drawn = (
+          <FrappUi>
+            <AwayProvider value={more.away ?? STAYS}>
+              <At screen={screen} />
+              <Stage step={words ?? "reading"} label="Step" view={BARE_ROOM}>
+                {words ? <Text>{words}</Text> : null}
+              </Stage>
+            </AwayProvider>
+          </FrappUi>
+        );
+        if (tree) tree.update(drawn);
+        else tree = create(drawn);
+      });
+    const passes = (ms: number) =>
+      act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    const gone: Away = { words: true, through: null };
+    afterEach(() => setRecorder(null));
+
+    it("is there once its words are up: read, walked to and not put away", async () => {
+      const { rows } = recordRows();
+      house.arrived = false;
+      page("join", null);
+      await passes(1_000);
+      page("join", "Name");
+      await passes(1_000);
+      house.arrived = true;
+      page("join", "Name");
+      await passes(1_000);
+      // Another step of it, and its words put away as they go in.
+      page("join", "Photo");
+      page("join", "Photo", { away: gone });
+      await passes(1_000);
+      const [row, ...more] = await rows();
+      expect(row).toMatchObject({
+        kind: "screen",
+        name: "join",
+        outcome: "ok",
+      });
+      expect(row!.ms).toBeGreaterThanOrEqual(2_000);
+      expect(row!.ms).toBeLessThan(2_100);
+      expect(more).toEqual([]);
+    });
+
+    it("is none that never had words: whoever has nothing left to say is sent on from the welcome", async () => {
+      const { rows } = recordRows();
+      page("sign-in", "Ways in");
+      await passes(500);
+      page("sign-in", "Ways in", { away: gone });
+      page("welcome", null);
+      await passes(500);
+      page("chat/channel", "Words");
+      await passes(100);
+      expect(await rows()).toMatchObject([
+        { name: "sign-in", outcome: "ok", facts: { start: "cold" } },
+        { name: "chat/channel", screen: "sign-in", outcome: "ok" },
+      ]);
     });
   });
 

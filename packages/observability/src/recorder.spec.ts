@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PressedNotification } from "./notification-open";
 import {
   createRecorder,
   type PostRows,
@@ -12,8 +13,11 @@ const NOW = new Date("2026-12-24T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 
 let ids = 0;
-/** A device: what is on its disk, what the API was sent, and what it answers. */
-function device(disk = new Map<string, string>()) {
+/**
+ * A device: what is on its disk, what the API was sent, and what it answers.
+ * Its app started `startedAgo` before now (-2000: two seconds ago).
+ */
+function device(disk = new Map<string, string>(), startedAgo = 0) {
   let answer: number | null = 204;
   const posts: RowsPost[] = [];
   const post: PostRows = vi.fn(async (body: RowsPost) => {
@@ -32,10 +36,11 @@ function device(disk = new Map<string, string>()) {
       `${String(++ids).padStart(8, "0")}-0000-4000-8000-000000000000`,
     version: "1.2.0",
     updateId: "0A1B2C3D-0000-4000-8000-000000000000",
+    startedAt: performance.now() + startedAgo,
     onBroken,
   });
   const connect = (
-    account: string | null,
+    account: string | null | undefined,
     { chapter = "c1", optedOut = false } = {},
   ) => recorder.connect({ account, chapter, optedOut, post });
   return {
@@ -183,6 +188,23 @@ describe("the calls an app makes", () => {
     expect(sent().map(({ target }) => target)).toEqual([1, 2, 1, undefined]);
     expect(JSON.stringify(sent())).not.toMatch(/task-1|ice/);
   });
+
+  it("counts a message as a thing of its own, so the next one doesn't stand for it", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    const SEND = "POST /v1/channels/{id}/messages";
+    for (const mine of ["m-1", "m-2", "m-1"]) {
+      recorder.call(
+        call(SEND, {
+          path: { id: "chat-1" },
+          body: { content: "On my way", client_message_id: mine },
+        }),
+      )({ outcome: "ok" });
+    }
+    await after(LATER);
+    expect(sent().map(({ target }) => target)).toEqual([1, 2, 1]);
+    expect(JSON.stringify(sent())).not.toMatch(/chat-1|m-1|way/);
+  });
 });
 
 describe("still waiting", () => {
@@ -290,7 +312,47 @@ describe("still waiting", () => {
     expect(late).toBe(waiting);
     expect(late).not.toBe(quick);
   });
+
+  it("says on `upload-failed` that its file had no connection, or was left", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    const failing = (during: () => void) => {
+      const ended = recorder.upload();
+      during();
+      ended({ outcome: "failed" });
+      recorder.uiEvent("upload-failed", { kind: "network" });
+    };
+    failing(() => {
+      recorder.online(false);
+      recorder.online(true);
+    });
+    failing(() => {
+      recorder.away();
+      recorder.back();
+    });
+    failing(() => undefined);
+    // A pick that failed before there was a file to send.
+    recorder.uiEvent("upload-failed", { kind: "error" });
+    await after(LATER);
+    expect(
+      sent()
+        .filter(({ name }) => name === "upload-failed")
+        .map(({ facts }) => facts),
+    ).toEqual([
+      { kind: "network", offline: true },
+      { kind: "network", away: true },
+      { kind: "network" },
+      { kind: "error" },
+    ]);
+  });
 });
+
+const whole = ({ name, screen, outcome, ms }: ClientRow) => [
+  name,
+  screen,
+  outcome,
+  ms,
+];
 
 describe("the screens", () => {
   it("says which, from where and how long until its content, or that it was left", async () => {
@@ -302,23 +364,503 @@ describe("the screens", () => {
     recorder.screenShown();
     recorder.screenOpened("tasks/[id]", 120);
     await after(80);
-    recorder.screenOpened("events", 0);
-    await after(50);
+    recorder.screenOpened("events", 50);
+    await after(LATER);
+    expect(sent().map(whole)).toEqual([
+      ["tasks", undefined, "ok", 300],
+      ["tasks/[id]", "tasks", "abandoned", 200],
+      ["events", "tasks/[id]", "waiting", 10_000],
+    ]);
+  });
+
+  it("says nothing of one the app went on from by itself: nobody went there, and nobody left it", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("sign-in", 0);
+    recorder.screenShown();
+    // The same press opened both.
+    recorder.screenOpened("welcome", 400);
+    await after(200);
+    recorder.screenOpened("home", 600);
+    await after(100);
+    // And one long after any press.
+    recorder.screenOpened("channel", 0);
+    await after(300);
+    recorder.screenShown();
+    // Somebody who answers a notification leaves what they were waiting for.
+    recorder.screenOpened("tasks", 50);
+    await after(100);
+    recorder.notificationPressed(() => pushed({ was: "open" }))?.went();
+    recorder.screenOpened("event", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(
+      sent()
+        .filter(({ kind }) => kind === "screen")
+        .map(whole),
+    ).toEqual([
+      ["sign-in", undefined, "ok", 0],
+      ["channel", "sign-in", "ok", 300],
+      ["tasks", "channel", "abandoned", 150],
+      ["event", "tasks", "ok", 0],
+    ]);
+  });
+
+  it("says nothing of one the app went on from by itself to a page that loads anew", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("tasks", 0);
+    recorder.screenShown();
+    // One that is there keeps its row.
+    recorder.goingOn();
+    recorder.screenOpened("home", 0);
+    await after(200);
+    recorder.goingOn();
     recorder.away();
     await after(LATER);
     expect(
-      sent().map(({ kind, name, screen, outcome, ms }) => [
-        kind,
-        name,
-        screen,
-        outcome,
-        ms,
-      ]),
-    ).toEqual([
-      ["screen", "tasks", undefined, "ok", 300],
-      ["screen", "tasks/[id]", "tasks", "abandoned", 200],
-      ["screen", "events", "tasks/[id]", "abandoned", 50],
+      sent()
+        .filter(({ kind }) => kind === "screen")
+        .map(({ name, outcome }) => [name, outcome]),
+    ).toEqual([["tasks", "ok"]]);
+  });
+
+  it("ends one that was said to be waiting, though the app went on from it by itself", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("tasks", 0);
+    recorder.screenShown();
+    recorder.screenOpened("home", 100);
+    await after(12_000);
+    recorder.screenOpened("channel", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent().map(whole)).toEqual([
+      ["tasks", undefined, "ok", 0],
+      ["home", "tasks", "waiting", 10_000],
+      ["home", "tasks", "abandoned", 12_100],
+      ["channel", "tasks", "ok", 0],
     ]);
+  });
+
+  it("says once that one is still loading after ten seconds, with the way back to its ending", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("tasks", 0);
+    await after(9_999);
+    // Left before that, it is no hang.
+    recorder.screenOpened("events", 2_000);
+    await after(7_999);
+    expect(sent()).toEqual([]);
+    await after(5_001);
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent().map(whole)).toEqual([
+      ["tasks", undefined, "abandoned", 9_999],
+      ["events", "tasks", "waiting", 10_000],
+      ["events", "tasks", "ok", 15_000],
+    ]);
+    const [other, waiting, ending] = sent().map((row) => row.request_id);
+    expect(waiting).toMatch(/^req_[0-9a-f-]{36}$/);
+    expect(ending).toBe(waiting);
+    expect(other).not.toBe(waiting);
+  });
+
+  it("says one was loading as the app was left, and that its end was seen by nobody", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("tasks", 0);
+    await after(50);
+    recorder.away();
+    await after(0);
+    // iOS may never run the app again.
+    expect(sent().map(whole)).toEqual([["tasks", undefined, "waiting", 50]]);
+    await after(LATER);
+    recorder.back();
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent().map(({ outcome, facts }) => [outcome, facts?.away])).toEqual([
+      ["waiting", true],
+      ["ok", true],
+    ]);
+  });
+
+  it("says when the connection was gone for some of the wait, and so does a call", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.online(true);
+    recorder.screenOpened("tasks", 0);
+    const early = recorder.call(call(SAVE));
+    recorder.online(false);
+    const late = recorder.call(call(SAVE));
+    recorder.online(true);
+    early({ outcome: "ok" });
+    late({ outcome: "failed", code: "TypeError" });
+    recorder.screenShown();
+    recorder.call(call(SAVE))({ outcome: "ok" });
+    await after(LATER);
+    expect(
+      sent().map(({ name, outcome, facts }) => [name, outcome, facts?.offline]),
+    ).toEqual([
+      [SAVE, "ok", true],
+      [SAVE, "failed", true],
+      ["tasks", "ok", true],
+      [SAVE, "ok", undefined],
+    ]);
+  });
+
+  it("isn't timed while something of the phone's covers the app", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("tasks", 0);
+    await after(4_000);
+    recorder.covered();
+    recorder.covered();
+    await after(MINUTE);
+    expect(sent()).toEqual([]);
+    recorder.back();
+    await after(5_999);
+    recorder.covered();
+    // One that comes up under it waits from when it can be seen.
+    recorder.screenOpened("events", 1);
+    await after(5_000);
+    recorder.back();
+    await after(9_998);
+    recorder.covered();
+    await after(5_000);
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent().map(whole)).toEqual([
+      ["tasks", undefined, "abandoned", 9_999],
+      ["events", "tasks", "ok", 9_999],
+    ]);
+  });
+
+  it("is timed apart from the calls, which go on under what covers the app", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.call(call(SAVE));
+    recorder.covered();
+    await after(LATER);
+    expect(sent()).toMatchObject([
+      { name: SAVE, outcome: "waiting", ms: 10_000 },
+    ]);
+  });
+
+  it("is said to be in the chapter that was known only once it had loaded", async () => {
+    const { recorder, connect, sent } = device();
+    recorder.screenOpened("home", 0);
+    connect("a", { chapter: "c1" });
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent()).toMatchObject([{ name: "home", chapter: "c1" }]);
+  });
+});
+
+describe("the first screen after a start", () => {
+  const starts = (rows: readonly ClientRow[]) =>
+    rows.map(({ name, outcome, ms, facts }) => [
+      name,
+      outcome,
+      ms,
+      facts?.start,
+    ]);
+
+  it("is timed from when the app says it started, and no other says so", async () => {
+    const { recorder, connect, sent } = device(undefined, -2_000);
+    connect("a");
+    await after(500);
+    // A press on the launch picture opens nothing.
+    recorder.screenOpened("tasks", 100);
+    await after(500);
+    recorder.screenShown();
+    recorder.screenOpened("events", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent())).toEqual([
+      ["tasks", "ok", 3_000, "cold"],
+      ["events", "ok", 0, undefined],
+    ]);
+  });
+
+  it("is the one the app went on to by itself, not the one it passed", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("home", 0);
+    await after(400);
+    recorder.screenOpened("channel", 0);
+    await after(100);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent())).toEqual([["channel", "ok", 500, "cold"]]);
+  });
+
+  it("is told for one that somebody left, or that was said to be waiting", async () => {
+    const left = device();
+    left.connect("a");
+    left.recorder.screenOpened("home", 0);
+    await after(400);
+    left.recorder.screenOpened("tasks", 100);
+    left.recorder.screenShown();
+    await after(LATER);
+    expect(starts(left.sent())).toEqual([
+      ["home", "abandoned", 400, "cold"],
+      ["tasks", "ok", 100, undefined],
+    ]);
+
+    const slow = device();
+    slow.connect("a");
+    slow.recorder.screenOpened("home", 0);
+    await after(12_000);
+    slow.recorder.screenOpened("channel", 0);
+    slow.recorder.screenShown();
+    await after(LATER);
+    expect(starts(slow.sent())).toEqual([
+      ["home", "waiting", 10_000, "cold"],
+      ["home", "abandoned", 12_000, "cold"],
+      // Those twelve seconds are told already.
+      ["channel", "ok", 0, undefined],
+    ]);
+  });
+
+  it("is sign-in's when the app starts signed out, however long that takes", async () => {
+    const { recorder, connect, sent } = device();
+    connect(undefined, { chapter: "" });
+    recorder.screenOpened("sign-in", 0);
+    await after(700);
+    recorder.screenShown();
+    await after(3 * MINUTE);
+    connect("a");
+    recorder.screenOpened("home", 400);
+    await after(100);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent())).toEqual([
+      ["sign-in", "ok", 700, "cold"],
+      ["home", "ok", 500, undefined],
+    ]);
+  });
+
+  it("goes on to the app when a screen before it passed on, though its session is read again there", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("welcome", 0);
+    await after(400);
+    connect(undefined, { chapter: "" });
+    recorder.screenOpened("channel", 0);
+    await after(100);
+    connect("a");
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent())).toEqual([["channel", "ok", 500, "cold"]]);
+  });
+
+  it("is told once when a notification that opened the app comes after it", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("home", 0);
+    await after(300);
+    recorder.screenShown();
+    recorder.notificationPressed(() => pushed({ was: "closed" }))?.went();
+    await after(200);
+    recorder.screenOpened("event", 0);
+    await after(100);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent().filter(({ kind }) => kind === "screen"))).toEqual([
+      ["home", "ok", 300, "cold"],
+      ["event", "ok", 100, undefined],
+    ]);
+  });
+
+  it("belongs to the first visit", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    connect("b");
+    recorder.screenOpened("home", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent())).toEqual([["home", "ok", 0, undefined]]);
+  });
+
+  it("starts as somebody first sees an app that started behind another", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.away();
+    await after(MINUTE);
+    recorder.back();
+    await after(200);
+    recorder.screenOpened("home", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent())).toEqual([["home", "ok", 200, "cold"]]);
+  });
+
+  it("is timed from the notification that brought the app back", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.screenOpened("home", 0);
+    recorder.screenShown();
+    recorder.away();
+    await after(MINUTE);
+    recorder.back();
+    recorder.notificationPressed(() => pushed())?.went();
+    await after(700);
+    recorder.screenOpened("event", 0);
+    await after(100);
+    recorder.screenShown();
+    recorder.screenOpened("event/tab", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(starts(sent().filter(({ kind }) => kind === "screen"))).toEqual([
+      ["home", "ok", 0, "cold"],
+      ["event", "ok", 800, "back"],
+      ["event/tab", "ok", 0, undefined],
+    ]);
+  });
+});
+
+/** A push that promises an event's screen. */
+let pushes = 0;
+const pushed = (
+  more: Partial<PressedNotification> = {},
+): PressedNotification => ({
+  id: `push-${++pushes}`,
+  category: "events",
+  was: "behind",
+  promises: ["event"],
+  ...more,
+});
+
+describe("a pressed notification", () => {
+  it("says its category, how the app was, what opened and after how long", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.notificationPressed(() => pushed())?.went();
+    await after(300);
+    recorder.screenOpened("event/tab", 0);
+    await after(200);
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent().find(({ kind }) => kind === "fact")).toMatchObject({
+      name: "notification-opened",
+      outcome: "ok",
+      ms: 500,
+      screen: "event/tab",
+      facts: { category: "events", was: "behind" },
+      chapter: "c1",
+    });
+    expect(JSON.stringify(sent())).not.toContain("push-");
+  });
+
+  it("says that another screen opened than it promised, and which", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    const onEnd = vi.fn();
+    recorder.notificationPressed(() => pushed({ onEnd }))?.went();
+    recorder.screenOpened("home", 0);
+    await after(150);
+    recorder.screenShown();
+    // Going on from there by hand doesn't make it right.
+    await after(400);
+    recorder.screenOpened("event", 100);
+    recorder.screenShown();
+    await after(LATER);
+    expect(
+      sent().filter(({ name }) => name === "notification-opened"),
+    ).toMatchObject([
+      { outcome: "failed", code: "wrong-screen", screen: "home", ms: 150 },
+    ]);
+    expect(onEnd).toHaveBeenCalledExactlyOnceWith("wrong-screen", 150);
+  });
+
+  it("costs nobody anything when what the app says of it throws", () => {
+    const { recorder, connect, onBroken } = device();
+    connect("a");
+    const broken = new TypeError("no destination");
+    expect(
+      recorder.notificationPressed(() => {
+        throw broken;
+      }),
+    ).toBeUndefined();
+    expect(onBroken).toHaveBeenCalledExactlyOnceWith(broken);
+  });
+
+  it("belongs to the account that pressed it", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.notificationPressed(() => pushed())?.went();
+    connect("b");
+    recorder.screenOpened("home", 0);
+    recorder.screenShown();
+    await after(LATER);
+    expect(sent().filter(({ kind }) => kind === "fact")).toEqual([]);
+  });
+
+  it.each([
+    ["its category", { category: "rush", promises: ["prospect"] }],
+    ["the screen it promises", { category: "events", promises: ["bid-vote"] }],
+    ["what the app knows of it", { category: "admin", quiet: true }],
+  ])("names nobody when %s is a quiet feature's", async (_by, more) => {
+    const here = device();
+    here.connect("a");
+    here.recorder.notificationPressed(() => pushed(more))?.stayed();
+    const [row, ...rest] = await recorded(here);
+    expect(rest).toEqual([]);
+    expect(row).toEqual({
+      id: expect.any(String) as string,
+      at: expect.any(String) as string,
+      kind: "fact",
+      name: "notification-opened",
+      outcome: "failed",
+      code: "wrong-screen",
+      chapter: "c1",
+      quiet: true,
+    });
+  });
+});
+
+describe("what a screen finds wrong with itself", () => {
+  it("leaves a row that says what, and none when nothing is", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.check("real-names", () => null);
+    recorder.check("mine-on-screen", () => "below");
+    await after(LATER);
+    expect(sent()).toMatchObject([
+      {
+        kind: "check",
+        name: "mine-on-screen",
+        outcome: "failed",
+        code: "below",
+      },
+    ]);
+  });
+
+  it("can be looked for each time the app is in front again", () => {
+    const { recorder } = device();
+    const look = vi.fn();
+    const stop = recorder.onBack(look);
+    recorder.back();
+    expect(look).not.toHaveBeenCalled();
+    recorder.away();
+    recorder.back();
+    expect(look).toHaveBeenCalledTimes(1);
+    stop();
+    recorder.away();
+    recorder.back();
+    expect(look).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't looked for while the app is behind another", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    recorder.away();
+    const look = vi.fn(() => "below");
+    recorder.check("mine-on-screen", look);
+    await after(LATER);
+    expect(look).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]);
   });
 });
 
@@ -406,6 +948,163 @@ describe("a quiet feature", () => {
     expect(recorder.visit()).toBe("quiet");
     recorder.screenOpened("tasks", 0);
     expect(recorder.visit()).toBe(visit);
+  });
+
+  describe("that a notification is about", () => {
+    const READ_MARK = "PATCH /v1/notifications/{id}/read";
+    const quietPush = (more: Partial<PressedNotification> = {}) =>
+      pushed({
+        category: "chat",
+        promises: ["settings-page"],
+        quiet: true,
+        ...more,
+      });
+    const opens = async (recorder: Recorder, name: string, waitedMs = 0) => {
+      recorder.screenOpened(name, waitedMs);
+      await after(300);
+      recorder.screenShown();
+      await after(1_000);
+    };
+    /** What a row says of whoever left it, all but when and how long. */
+    const said = (rows: readonly ClientRow[]) =>
+      rows
+        .filter((row) => !row.quiet)
+        .map((row) => ({
+          ...row,
+          id: "",
+          at: "",
+          ms: 0,
+          request_id: "",
+          visit: "",
+        }));
+
+    /** One visit, with or without the press of a quiet push in the middle. */
+    const visit = async (
+      was: "closed" | "behind",
+      pressed: boolean,
+      then: "home" | "tasks",
+    ) => {
+      const here = device();
+      const { recorder, connect } = here;
+      connect("a");
+      const press = () => {
+        const push = recorder.notificationPressed(() => quietPush({ was }));
+        // Read as it is pressed, and once more when that fails.
+        recorder.call(call(READ_MARK, { path: { id: "n" } }))({
+          outcome: "failed",
+        });
+        push?.went();
+        // What the app asks for on the way there.
+        expect(recorder.visit()).toBe("quiet");
+        recorder.call(call(SAVE))({ outcome: "ok" });
+      };
+      const onQuiet = async () => {
+        await opens(recorder, "settings-page");
+        expect(recorder.visit()).toBe("quiet");
+        recorder.uiEvent("toast-shown", { toast: "Saved" });
+        recorder.call(call(SAVE))({ outcome: "ok" });
+        await opens(recorder, "settings-page/section");
+        recorder.call(call(READ_MARK, { path: { id: "n" } }))({
+          outcome: "ok",
+        });
+      };
+      if (was === "closed" && pressed) {
+        recorder.screenOpened("home", 0);
+        press();
+        await onQuiet();
+        if (then === "home") await opens(recorder, "home", 50);
+      } else {
+        await opens(recorder, "home");
+        if (pressed) {
+          press();
+          await onQuiet();
+          if (then === "home") await opens(recorder, "home", 50);
+        }
+      }
+      await opens(recorder, "tasks", 50);
+      recorder.call(call(SAVE))({ outcome: "ok" });
+      expect(recorder.visit()).toMatch(/^v/);
+      return recorded(here);
+    };
+
+    it.each(["closed", "behind"] as const)(
+      "leaves the visit as it is without the press, when the app was %s",
+      async (was) => {
+        const without = said(await visit(was, false, "home"));
+        expect(without.map(({ name, screen }) => [name, screen])).toEqual([
+          ["home", undefined],
+          ["tasks", "home"],
+          [SAVE, "tasks"],
+        ]);
+        const rows = await visit(was, true, "home");
+        expect(said(rows)).toEqual(without);
+        expect(rows.filter((row) => row.quiet).map(({ name }) => name)).toEqual(
+          [
+            READ_MARK,
+            SAVE,
+            "settings-page",
+            "notification-opened",
+            "toast-shown",
+            SAVE,
+            "settings-page/section",
+            READ_MARK,
+          ],
+        );
+        // They went on from there, and the app's start is still told once.
+        const onwards = said(await visit(was, true, "tasks"));
+        expect(
+          onwards.map(({ name, screen, facts }) => [
+            name,
+            screen,
+            facts?.start,
+          ]),
+        ).toEqual(
+          was === "closed"
+            ? [
+                // The app passed its own home on the way to what it opened.
+                ["tasks", undefined, "cold"],
+                [SAVE, "tasks", undefined],
+              ]
+            : [
+                ["home", undefined, "cold"],
+                ["tasks", "home", undefined],
+                [SAVE, "tasks", undefined],
+              ],
+        );
+      },
+    );
+
+    it("is never told by the next one, pressed while what it opened is in front", async () => {
+      const here = device();
+      const { recorder, connect } = here;
+      connect("a");
+      await opens(recorder, "home");
+      recorder.notificationPressed(() => quietPush())?.went();
+      await opens(recorder, "settings-page");
+      // One that is no quiet feature's, left before it opened anything.
+      recorder.notificationPressed(() => pushed())?.went();
+      const rows = (await recorded(here)).filter(({ kind }) => kind === "fact");
+      expect(rows.map(({ outcome }) => outcome)).toEqual(["ok", "abandoned"]);
+      for (const row of rows) {
+        expect(row.quiet).toBe(true);
+        for (const telling of ["visit", "screen", "facts"]) {
+          expect(row).not.toHaveProperty(telling);
+        }
+      }
+    });
+
+    it("is never told by a mark that one was read, whichever it was", async () => {
+      const here = device();
+      here.connect("a");
+      for (const name of [READ_MARK, "POST /v1/notifications/read"]) {
+        here.recorder.call(call(name))({ outcome: "ok" });
+      }
+      const rows = await recorded(here);
+      expect(rows.map(({ quiet, visit }) => [quiet, visit])).toEqual([
+        [true, undefined],
+        [true, undefined],
+      ]);
+    });
   });
 
   it("leaves nothing for a screen that is only come back to", async () => {
@@ -808,10 +1507,27 @@ describe("whose rows they are", () => {
     expect(recorder.visit()).not.toBe(early);
   });
 
+  it("is still theirs while the session is read again", async () => {
+    const { recorder, connect, sent } = device();
+    const theirs = recorder.visit();
+    connect("a");
+    recorder.fact("signed-in", {});
+    connect(undefined, { chapter: "" });
+    recorder.fact("agreed", {});
+    connect("a");
+    recorder.fact("in-the-app", {});
+    await after(LATER);
+    expect(sent().map((row) => [row.name, row.visit, row.seq])).toEqual([
+      ["signed-in", theirs, 1],
+      ["agreed", theirs, 2],
+      ["in-the-app", theirs, 3],
+    ]);
+  });
+
   it("keeps what came before the session was read for whoever it is", async () => {
     const { recorder, connect, sent } = device();
     recorder.fact("early", {});
-    connect(null, { chapter: "" });
+    connect(undefined, { chapter: "" });
     recorder.fact("early-too", {});
     connect("a");
     await after(LATER);
@@ -854,6 +1570,8 @@ describe("signing out", () => {
     );
     // The app is still signed in as them until its session is gone.
     connect("a");
+    recorder.fact("too-late", {});
+    connect(undefined);
     recorder.fact("too-late", {});
     connect(null);
     await after(LATER);
@@ -963,9 +1681,30 @@ describe("a recorder that breaks", () => {
       r.screenOpened("chat", 0);
       r.screenShown();
     },
+    notificationPressed: (r) => {
+      r.notificationPressed(() => pushed())?.stayed();
+      const opened = r.notificationPressed(() => pushed());
+      opened?.went();
+      opened?.ended("left");
+    },
+    goingOn: (r) => {
+      r.screenOpened("chat", 0);
+      r.goingOn();
+    },
+    check: (r) =>
+      r.check("real-names", () => {
+        throw new Error("broken");
+      }),
     away: (r) => {
       r.screenOpened("chat", 0);
       r.away();
+    },
+    onBack: (r) => {
+      r.onBack(() => {
+        throw new Error("broken");
+      });
+      r.away();
+      r.back();
     },
     connect: (r) =>
       r.connect({
@@ -988,8 +1727,8 @@ describe("a recorder that breaks", () => {
       ([, value]) => typeof value === "function",
     );
     expect(functions.map(([name]) => name).sort()).toEqual(
-      // Two read or set a word, and hold nothing that could throw.
-      [...Object.keys(ways), "back", "visit"].sort(),
+      // These read or set a word, and hold nothing that could throw.
+      [...Object.keys(ways), "back", "covered", "online", "visit"].sort(),
     );
   });
 
@@ -1019,7 +1758,9 @@ describe("a recorder that breaks", () => {
       expect(() => ways[way](recorder)).not.toThrow();
       await after(LATER);
       expect(onBroken).toHaveBeenCalledTimes(1);
-      expect(onBroken).toHaveBeenCalledWith(thrown);
+      expect(onBroken).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "broken" }),
+      );
     },
   );
 

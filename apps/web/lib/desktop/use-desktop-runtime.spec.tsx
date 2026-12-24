@@ -55,9 +55,6 @@ vi.mock("@/lib/auth/use-frapp-user", () => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
-vi.mock("@/lib/notifications/deep-link", () => ({
-  deepLinkFor: (row: { id: string }) => `/opened/${row.id}`,
-}));
 
 import { DesktopRuntime } from "./desktop-runtime";
 import {
@@ -65,7 +62,11 @@ import {
   DESKTOP_QUIET_ROUNDS,
   DESKTOP_REFRESH_MS,
   useDesktopRuntime,
+  type OpenNotification,
 } from "./use-desktop-runtime";
+
+/** What the app's layout opens a clicked notification by. */
+const opens: OpenNotification = ({ id }, _was, go) => go(`/opened/${id}`);
 
 const shown: FakeNotification[] = [];
 class FakeNotification {
@@ -138,7 +139,7 @@ describe("useDesktopRuntime", () => {
       { channel_id: "c-1", unread_count: 9, mention_count: 2 },
       { channel_id: "dm-1", unread_count: 3, mention_count: 0 },
     ];
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     expect(bridge.setBadgeCount).toHaveBeenLastCalledWith(1 + 2 + 3);
   });
 
@@ -153,7 +154,7 @@ describe("useDesktopRuntime", () => {
       { channel_id: "c-2", unread_count: 4, mention_count: 0 },
       { channel_id: "dm-1", unread_count: 3, mention_count: 0 },
     ];
-    const { rerender, unmount } = renderHook(() => useDesktopRuntime());
+    const { rerender, unmount } = renderHook(() => useDesktopRuntime(opens));
     expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
 
     state.unread = [{ channel_id: "c-1", unread_count: 1, mention_count: 0 }];
@@ -171,7 +172,7 @@ describe("useDesktopRuntime", () => {
     state.channels = [{ id: "c-1", type: "PUBLIC" }];
     state.prefs = undefined as never;
     state.unread = [{ channel_id: "c-1", unread_count: 2, mention_count: 0 }];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     expect(bridge.setUnreadMessages).toHaveBeenLastCalledWith(false);
 
     state.prefs = [];
@@ -181,13 +182,13 @@ describe("useDesktopRuntime", () => {
 
   it("raises nothing for what was already waiting when the app opened", () => {
     state.notifications = [chatRow("n-1")];
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     expect(shown).toHaveLength(0);
   });
 
   it("raises a new row, and a click brings the window forward, reads it and opens it", () => {
     state.notifications = [];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     state.notifications = [chatRow("n-1")];
     rerender();
 
@@ -210,7 +211,7 @@ describe("useDesktopRuntime", () => {
 
   it("a click reads every unread row of the conversation in one request (#3948)", () => {
     state.notifications = [chatRow("n-1", "c-1", 1)];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     state.notifications = [chatRow("n-1", "c-1", 1), chatRow("n-2", "c-1", 6)];
     rerender();
 
@@ -220,12 +221,12 @@ describe("useDesktopRuntime", () => {
     expect(state.push).toHaveBeenCalledWith("/opened/n-2");
   });
 
-  it("opens the address the mounting shell names, and only brings the window forward when it names none (#6723)", () => {
-    const linkFor = vi.fn((row: { id: string }) =>
-      row.id === "n-1" ? "/chat/c-1" : null,
-    );
+  it("opens what the mounting shell opens, and only brings the window forward when that is nothing (#6723)", () => {
+    const openRow = vi.fn<OpenNotification>((row, _was, go) => {
+      if (row.id === "n-1") go("/chat/c-1");
+    });
     state.notifications = [];
-    const { rerender } = renderHook(() => useDesktopRuntime(linkFor));
+    const { rerender } = renderHook(() => useDesktopRuntime(openRow));
     state.notifications = [chatRow("n-1", "c-1", 1), chatRow("n-2", "c-2", 6)];
     rerender();
 
@@ -239,10 +240,30 @@ describe("useDesktopRuntime", () => {
     expect(state.push).not.toHaveBeenCalled();
   });
 
+  it("says whether the window was behind when it was clicked, not after it came forward", () => {
+    const openRow = vi.fn<OpenNotification>();
+    const shows = vi.spyOn(document, "visibilityState", "get");
+    bridge.showWindow.mockImplementation(() =>
+      shows.mockReturnValue("visible"),
+    );
+    state.notifications = [];
+    const { rerender } = renderHook(() => useDesktopRuntime(openRow));
+    state.notifications = [chatRow("n-1")];
+    rerender();
+
+    shows.mockReturnValue("hidden");
+    shown[0]!.onclick?.();
+    shown[0]!.onclick?.();
+    expect(openRow.mock.calls.map(([, was]) => was)).toEqual([
+      "behind",
+      "open",
+    ]);
+  });
+
   it("judges news by the server's times, not this computer's clock", () => {
     // Every row here is years from `Date.now()`; only their order matters.
     state.notifications = [chatRow("n-1", "c-1", 5)];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     // An older row scrolling into the page is not news; a newer one is.
     state.notifications = [
       chatRow("n-1", "c-1", 5),
@@ -255,7 +276,7 @@ describe("useDesktopRuntime", () => {
 
   it("makes no sound for a row its sender marked low priority", () => {
     state.notifications = [];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     state.notifications = [
       {
         ...chatRow("n-1"),
@@ -268,7 +289,7 @@ describe("useDesktopRuntime", () => {
 
   it("starts over in another chapter: its waiting rows raise nothing, and the last chapter's notifications come down", () => {
     state.notifications = [];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     state.notifications = [chatRow("n-1")];
     rerender();
     expect(shown).toHaveLength(1);
@@ -289,7 +310,7 @@ describe("useDesktopRuntime", () => {
 
   it("a click on a row from another chapter only brings the window forward", () => {
     state.notifications = [];
-    const { rerender } = renderHook(() => useDesktopRuntime());
+    const { rerender } = renderHook(() => useDesktopRuntime(opens));
     state.notifications = [{ ...chatRow("n-1"), chapter_id: "ch-other" }];
     rerender();
 
@@ -301,7 +322,7 @@ describe("useDesktopRuntime", () => {
 
   it("clears the icon and takes its notifications down when the dashboard closes", () => {
     state.notifications = [];
-    const { rerender, unmount } = renderHook(() => useDesktopRuntime());
+    const { rerender, unmount } = renderHook(() => useDesktopRuntime(opens));
     state.notifications = [chatRow("n-1")];
     rerender();
     bridge.setBadgeCount.mockClear();
@@ -314,7 +335,7 @@ describe("useDesktopRuntime", () => {
   it("reads the list and the counts again every minute while a live feed is down", async () => {
     vi.useFakeTimers();
     try {
-      const { unmount } = renderHook(() => useDesktopRuntime());
+      const { unmount } = renderHook(() => useDesktopRuntime(opens));
       expect(state.invalidateLists).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
       expect(state.invalidateLists).toHaveBeenCalledTimes(1);
@@ -342,7 +363,7 @@ describe("useDesktopRuntime", () => {
     afterEach(() => vi.useRealTimers());
 
     it("reads once at first, then every five minutes", async () => {
-      renderHook(() => useDesktopRuntime());
+      renderHook(() => useDesktopRuntime(opens));
       await rounds(1);
       expect(reads()).toBe(1);
       await rounds(DESKTOP_QUIET_ROUNDS);
@@ -358,7 +379,7 @@ describe("useDesktopRuntime", () => {
     it.each(["chatUp", "noticesUp"] as const)(
       "reads every minute again while %s is false, and once more when it is back",
       async (feed) => {
-        renderHook(() => useDesktopRuntime());
+        renderHook(() => useDesktopRuntime(opens));
         await rounds(2);
         expect(reads()).toBe(1);
         state[feed] = false;
@@ -373,7 +394,7 @@ describe("useDesktopRuntime", () => {
     );
 
     it("reads again every minute until a read that failed has landed", async () => {
-      renderHook(() => useDesktopRuntime());
+      renderHook(() => useDesktopRuntime(opens));
       await rounds(2);
       expect(reads()).toBe(1);
       state.landed = false;
@@ -385,7 +406,7 @@ describe("useDesktopRuntime", () => {
     });
 
     it("reads on the first two rounds after the computer slept", async () => {
-      renderHook(() => useDesktopRuntime());
+      renderHook(() => useDesktopRuntime(opens));
       await rounds(2);
       expect(reads()).toBe(1);
       vi.setSystemTime(Date.now() + DESKTOP_ASLEEP_MS);
@@ -405,7 +426,7 @@ describe("useDesktopRuntime", () => {
       state.restartParkedReads.mockImplementationOnce(
         () => new Promise<void>((resolve) => (restarted = resolve)),
       );
-      const { unmount } = renderHook(() => useDesktopRuntime());
+      const { unmount } = renderHook(() => useDesktopRuntime(opens));
       await vi.advanceTimersByTimeAsync(DESKTOP_REFRESH_MS);
       expect(state.restartParkedReads).toHaveBeenCalledTimes(1);
       expect(state.invalidateLists).not.toHaveBeenCalled();
@@ -438,7 +459,7 @@ describe("reporting the shell's failed updates (#6595)", () => {
       ...bridge,
       takeUpdateProblem,
     };
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     await vi.advanceTimersByTimeAsync(0);
     expect(sentry.captureMessage).toHaveBeenCalledTimes(1);
     expect(sentry.captureMessage.mock.calls[0]![0]).toBe(
@@ -451,7 +472,7 @@ describe("reporting the shell's failed updates (#6595)", () => {
   });
 
   it("sends nothing from a shell that predates it, or for an answer it can't read", async () => {
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     (window as { frappDesktop?: unknown }).frappDesktop = {
       ...bridge,
       // Complete but for its kind, so only the shape check stops it.
@@ -459,7 +480,7 @@ describe("reporting the shell's failed updates (#6595)", () => {
         .fn()
         .mockResolvedValue({ ...failure, kind: "crash" }),
     };
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     await Promise.resolve();
     await Promise.resolve();
     expect(sentry.captureMessage).not.toHaveBeenCalled();
@@ -481,14 +502,14 @@ describe("recording that the member uses the desktop app (#6491)", () => {
       version: "0.1.3038",
     };
     sentry.setTag.mockClear();
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     expect(sentry.setTag).toHaveBeenCalledWith("desktop.version", "0.1.3038");
     expect(sentry.setTag).toHaveBeenCalledWith("desktop.platform", "win32");
   });
 
   it("tells the account once on Windows, and not before the settings are read", () => {
     inApp("win32");
-    const view = renderHook(() => useDesktopRuntime());
+    const view = renderHook(() => useDesktopRuntime(opens));
     expect(state.updateSettings).not.toHaveBeenCalled();
 
     state.settings = { desktop_app_windows: false, desktop_app_mac: false };
@@ -508,7 +529,7 @@ describe("recording that the member uses the desktop app (#6491)", () => {
     vi.stubGlobal("navigator", {
       userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Electron/38",
     });
-    const view = renderHook(() => useDesktopRuntime());
+    const view = renderHook(() => useDesktopRuntime(opens));
     view.rerender();
     expect(state.updateSettings).toHaveBeenCalledTimes(1);
     expect(state.updateSettings).toHaveBeenCalledWith({
@@ -521,7 +542,7 @@ describe("recording that the member uses the desktop app (#6491)", () => {
   it("records the Mac on a Mac", () => {
     inApp("darwin");
     state.settings = { desktop_app_windows: true, desktop_app_mac: false };
-    renderHook(() => useDesktopRuntime());
+    renderHook(() => useDesktopRuntime(opens));
     expect(state.updateSettings).toHaveBeenCalledWith({
       desktop_app_mac: true,
     });
@@ -530,12 +551,12 @@ describe("recording that the member uses the desktop app (#6491)", () => {
   it("writes nothing when it is already recorded, on Linux, or from an older app that names no platform", () => {
     inApp("win32");
     state.settings = { desktop_app_windows: true, desktop_app_mac: false };
-    renderHook(() => useDesktopRuntime()).unmount();
+    renderHook(() => useDesktopRuntime(opens)).unmount();
     state.settings = { desktop_app_windows: false, desktop_app_mac: false };
     inApp("linux");
-    renderHook(() => useDesktopRuntime()).unmount();
+    renderHook(() => useDesktopRuntime(opens)).unmount();
     (window as { frappDesktop?: unknown }).frappDesktop = bridge;
-    renderHook(() => useDesktopRuntime()).unmount();
+    renderHook(() => useDesktopRuntime(opens)).unmount();
     expect(state.updateSettings).not.toHaveBeenCalled();
   });
 });
@@ -545,16 +566,16 @@ describe("DesktopRuntime", () => {
     state.notifications = [
       { ...chatRow("n-2"), data: { target: { screen: "events" } } },
     ];
-    render(<DesktopRuntime />);
+    render(<DesktopRuntime openRow={opens} />);
     expect(bridge.setBadgeCount).toHaveBeenLastCalledWith(1);
   });
 
   it("does nothing in a browser", () => {
     delete (window as { frappDesktop?: unknown }).frappDesktop;
     state.notifications = [];
-    const { rerender } = render(<DesktopRuntime />);
+    const { rerender } = render(<DesktopRuntime openRow={opens} />);
     state.notifications = [chatRow("n-1")];
-    rerender(<DesktopRuntime />);
+    rerender(<DesktopRuntime openRow={opens} />);
     expect(shown).toHaveLength(0);
     expect(bridge.setBadgeCount).not.toHaveBeenCalled();
     expect(state.invalidateLists).not.toHaveBeenCalled();

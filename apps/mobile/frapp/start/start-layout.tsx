@@ -11,8 +11,10 @@ import {
 import { doorLight } from "../house/door-light";
 import { HouseProvider } from "../house/house";
 import { frappStackScreenLayout } from "../root/frapp-error";
+import { MoveTiming } from "../shell/move-timer";
 import { color, timing } from "../theme";
 import { AskHost } from "../ui/ask-host";
+import { useHoldContent } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";
 import { Toaster } from "../ui/toast";
 import { AppAhead } from "./app-ahead";
@@ -110,21 +112,30 @@ export function StartLayout({
       >
         <HouseProvider>
           <AwayProvider value={away}>
-            <Routes screenLayout={frappStackScreenLayout} />
+            {/* Click to content (#7604), as in the shell. */}
+            <MoveTiming>
+              <Routes screenLayout={frappStackScreenLayout} />
+            </MoveTiming>
           </AwayProvider>
         </HouseProvider>
       </View>
-      {covered ? (
-        <View
-          testID="start-cover"
-          style={[StyleSheet.absoluteFill, styles.cover]}
-        />
-      ) : null}
+      {covered ? <Cover /> : null}
       <Toaster />
       <AskHost />
       {opens ? <AppAhead onIn={heardAppIn} /> : null}
       {goes ? <Redirect href={to} /> : null}
     </FrappUi>
+  );
+}
+
+/** Over the open screen, whose content isn't there while it is. */
+function Cover() {
+  useHoldContent();
+  return (
+    <View
+      testID="start-cover"
+      style={[StyleSheet.absoluteFill, styles.cover]}
+    />
   );
 }
 

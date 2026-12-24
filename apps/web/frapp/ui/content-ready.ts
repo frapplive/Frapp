@@ -153,14 +153,20 @@ export function contentAway(): void {
  * error or an empty state counts as there. `of` is the address it shows (the
  * page with its parameters): a new one re-arms it when the same screen shows
  * something else without remounting (another channel). It is never sent.
+ * `unmarked` is `of` without the marks a page takes off its own address, which
+ * re-arm nothing as they go.
  */
-export function useContentReady(screen: string, of: string): void {
+export function useContentReady(
+  screen: string,
+  of: string,
+  unmarked = of,
+): void {
   if (process.env.NODE_ENV !== "production" && !isMoveScreenName(screen)) {
     throw new Error(`useContentReady: "${screen}" is not a screen name`);
   }
   useEffect(() => {
-    gate.arm(screen, of);
-  }, [screen, of]);
+    gate.arm(screen, of, unmarked);
+  }, [screen, of, unmarked]);
 }
 
 /** How many skeletons show now. */

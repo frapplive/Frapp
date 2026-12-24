@@ -64,12 +64,25 @@ describe("click to content covers the new web (#7604)", () => {
   });
 
   it("each of the new look's roots times its moves", () => {
-    for (const root of [
-      join(FRAPP, "shell", "frapp-shell.tsx"),
-      join(APP, "(standalone)", "layout.tsx"),
-      join(APP, "(public)", "layout.tsx"),
-    ]) {
+    const groups = readdirSync(APP).filter((name) => /^\(\w+\)$/.test(name));
+    expect(groups).toContain("(shell)");
+    for (const root of groups.map((name) =>
+      name === "(shell)"
+        ? join(FRAPP, "shell", "frapp-shell.tsx")
+        : join(APP, name, "layout.tsx"),
+    )) {
       expect(readFileSync(root, "utf8"), root).toMatch(/<MoveTiming \/>/);
+    }
+  });
+
+  // Drawn in place of the shell, so outside its `MoveTiming`.
+  it("each page the gate draws says its own name", () => {
+    const gate = readFileSync(join(FRAPP, "gate", "app-gate.tsx"), "utf8");
+    for (const page of gate.match(/<\w+Page\b/g)!) {
+      if (page === "<GatePage") continue;
+      expect(gate, page).toMatch(
+        new RegExp(`<GatePage screen="[a-z-]+">\\s*${page}\\b`),
+      );
     }
   });
 });

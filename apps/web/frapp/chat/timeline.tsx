@@ -40,6 +40,7 @@ import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
 import { useAtNewest } from "./at-newest";
+import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
@@ -74,13 +75,16 @@ export function Timeline({
   isLoadingOlder,
   olderError,
   loadOlder,
+  follow,
   landing = null,
   jumping = false,
+  endJump,
   footer,
   movedIn,
   askPost = null,
   onVisibleMessages,
   dayHidden = false,
+  checks,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -111,6 +115,12 @@ export function Timeline({
   olderError: boolean;
   loadOlder: () => void;
   /**
+   * Goes up each time the member sends, from 0: the list goes to the newest,
+   * so their own message never lands out of sight, and stays there. A message
+   * of theirs that wasn't sent just now, one the outbox put back, moves nothing.
+   */
+  follow: number;
+  /**
    * The message a jump reached (`useMessageJump`): scrolled to once for
    * each `key`, and lit while it is here.
    */
@@ -121,6 +131,8 @@ export function Timeline({
    * (`useNewMessages`' `holdLanding`, as today's timeline passes it).
    */
   jumping?: boolean;
+  /** Ends a jump still looking for its message: the member has sent one. */
+  endJump: () => void;
   /** Under the last message: who is typing. */
   footer?: ReactNode;
   /**
@@ -141,6 +153,8 @@ export function Timeline({
    * line): the floating day gives way to it.
    */
   dayHidden?: boolean;
+  /** Told what this list does, for what the conversation checks about it. */
+  checks: ConversationChecks;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   // The day of the messages at the top, floating over them once that day's
@@ -156,8 +170,9 @@ export function Timeline({
     (node: HTMLDivElement | null) => {
       scroller.current = node;
       dayScrollerRef(node);
+      checks.setList(node);
     },
-    [dayScrollerRef],
+    [dayScrollerRef, checks],
   );
   const newest = useAtNewest();
   // Read by `report`, which keeps one identity across renders.
@@ -214,28 +229,6 @@ export function Timeline({
   // never one of the rows, so the new-messages count and the jumps are the
   // messages' alone.
   const askTurns = useChannelAskTurns(channelId);
-  // Asking is sending (#8076): a turn this member has just asked here takes
-  // the timeline to the bottom and keeps it there while the answer streams
-  // in, as their own sent message does, so no Jump pill covers it. Turns
-  // already there when the channel opens are not new.
-  const seenTurns = useRef<{ channel: string | null; ids: Set<string> }>({
-    channel: null,
-    ids: new Set(),
-  });
-  useLayoutEffect(() => {
-    const seen = seenTurns.current;
-    const fresh = seen.channel === (channelId ?? null);
-    const asked = askTurns.some((turn) => !seen.ids.has(turn.id));
-    seenTurns.current = {
-      channel: channelId ?? null,
-      ids: new Set(askTurns.map((turn) => turn.id)),
-    };
-    if (!fresh || !asked) return;
-    const node = scroller.current;
-    newest.come();
-    setAwayFromBottom(false);
-    if (node) newest.pin(node);
-  }, [askTurns, channelId, newest]);
   const askTurnsByRow = useMemo(
     () =>
       placeAskTurns(
@@ -302,16 +295,7 @@ export function Timeline({
     onMarkRead,
     holdLanding: jumping,
   });
-  const { reportRange, userScrolled } = unread;
-  // A wheel turn or a key has no end to hear: the list rests by itself.
-  const byHand = useCallback(() => {
-    take();
-    letGo();
-  }, [take, letGo]);
-  const onUserScroll = useCallback(() => {
-    userScrolled();
-    byHand();
-  }, [userScrolled, byHand]);
+  const { reportRange, userScrolled, sent } = unread;
 
   // Where the reader is, for holding it when older rows land above.
   const before = useRef<{ first: string | null; height: number; top: number }>({
@@ -319,6 +303,55 @@ export function Timeline({
     height: 0,
     top: 0,
   });
+
+  // The member sent something, so the list goes to the newest, where it lands,
+  // and neither the "New" line nor a jump is to take them elsewhere anymore.
+  const comeToSent = useCallback(() => {
+    sent();
+    endJump();
+    setAwayFromBottom(false);
+    const node = scroller.current;
+    if (!node) return;
+    newest.pin(node);
+    before.current.height = node.scrollHeight;
+    before.current.top = node.scrollTop;
+  }, [newest, sent, endJump]);
+  // From 0, since they can send before the first rows are here to draw. After
+  // the "New" line's own effects, which those rows may send there first.
+  const followed = useRef(0);
+  useEffect(() => {
+    if (followed.current === follow) return;
+    followed.current = follow;
+    comeToSent();
+  }, [follow, comeToSent]);
+  // Asking is sending (#8076): a turn this member has just asked here takes
+  // the timeline to the bottom and keeps it there while the answer streams
+  // in, as their own sent message does, so no Jump pill covers it. Turns
+  // already there when the channel opens are not new.
+  const seenTurns = useRef<{ channel: string | null; ids: Set<string> }>({
+    channel: null,
+    ids: new Set(),
+  });
+  useLayoutEffect(() => {
+    const seen = seenTurns.current;
+    const fresh = seen.channel === (channelId ?? null);
+    const asked = askTurns.some((turn) => !seen.ids.has(turn.id));
+    seenTurns.current = {
+      channel: channelId ?? null,
+      ids: new Set(askTurns.map((turn) => turn.id)),
+    };
+    if (fresh && asked) comeToSent();
+  }, [askTurns, channelId, comeToSent]);
+  // A wheel turn or a key has no end to hear: the list rests by itself.
+  const byHand = useCallback(() => {
+    take();
+    letGo();
+    checks.letGo();
+  }, [take, letGo, checks]);
+  const onUserScroll = useCallback(() => {
+    userScrolled();
+    byHand();
+  }, [userScrolled, byHand]);
 
   // How to scroll to a message's row, for the landing below. Kept in a ref,
   // in a layout effect, so the landing's own effect can read today's rows
@@ -329,6 +362,7 @@ export function Timeline({
       const index = rows.findIndex(({ row }) => row.message.id === messageId);
       if (index < 0) return;
       userScrolled();
+      checks.letGo();
       scrollToRow(index, "center");
       const node = scroller.current;
       if (node) {
@@ -339,7 +373,7 @@ export function Timeline({
         before.current.top = node.scrollTop;
       }
     };
-  }, [rows, scrollToRow, userScrolled, newest]);
+  }, [rows, scrollToRow, userScrolled, newest, checks]);
 
   // Reports which rows are at least half on screen, the rule both apps
   // count a row as seen by.
@@ -377,6 +411,7 @@ export function Timeline({
     before.current.top = node.scrollTop;
     setAwayFromBottom(!newest.isThere());
     moved();
+    checks.moved();
     if (
       node.scrollTop < LOAD_OLDER_WITHIN &&
       hasOlder &&
@@ -420,7 +455,8 @@ export function Timeline({
       top: node.scrollTop,
     };
     report();
-  }, [firstKey, lastKey, rows.length, report, newest]);
+    checks.changed();
+  }, [firstKey, lastKey, rows.length, report, newest, checks]);
 
   // Rows that don't fill the list can't be scrolled, so scrolling up never
   // asks for older history: a conversation holding one new message drew
@@ -572,7 +608,10 @@ export function Timeline({
           count={unread.count}
           direction={unread.direction}
           underDay={dayNamed}
-          onJump={unread.jump}
+          onJump={() => {
+            checks.letGo();
+            unread.jump();
+          }}
           onMarkRead={unread.markRead}
         />
       ) : awayFromBottom ? (

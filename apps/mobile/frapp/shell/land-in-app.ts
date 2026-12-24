@@ -9,13 +9,10 @@ import {
   launchFromSignIn,
   standAsideForLanding,
 } from "@/lib/chat/last-channel";
-import { HOME_PATH, isOwnPath, isTabPath } from "./places";
+import { HOME_PATH, LANDING_THEN_PARAM, isOwnPath, isTabPath } from "./places";
 
 /** The slice of expo-router's router `landInApp` calls. */
 type LandingRouter = Pick<ReturnType<typeof useRouter>, "replace">;
-
-/** Chat home's param naming the page a landing goes on to (`landInApp`). */
-export const LANDING_THEN_PARAM = "then";
 
 /** Chat home, carrying the page to open over it once it is up. */
 export function landingThenPath(path: string): string {

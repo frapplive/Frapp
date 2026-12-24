@@ -2,14 +2,20 @@ import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FrappClientProvider } from "@repo/hooks";
+import {
+  FrappClientProvider,
+  newMessagesPillLabel,
+  type MemberDisplayNames,
+} from "@repo/hooks";
+import { rosterQueryKey } from "@repo/hooks/use-members";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
@@ -64,6 +70,7 @@ import {
   FIRST_MESSAGE_WORDS,
   SLASH_WORDS,
   MESSAGE_MENU_WORDS,
+  memberFallbackLabel,
   minutesWebHref,
   MUTE_FOR_A_WHILE_LABEL,
   NO_DRAFT_PICKS,
@@ -71,6 +78,11 @@ import {
   moreLabel,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
+import {
+  setRecorder,
+  type createRecorder,
+} from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import type { ComposerSent } from "@repo/hooks/use-composer";
 import {
@@ -84,6 +96,7 @@ import {
   minutesComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import { JUMP_SEEKING_COPY } from "@repo/chat-core/jump";
 import { PLUS_MENU_RECONNECT } from "@repo/chat-core/plus-menu";
 import { taskPagePath } from "../tasks/task-paths";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
@@ -98,6 +111,7 @@ import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer-plus";
 import type { ComposerSlash } from "./use-composer-slash";
+import type { Composer } from "./composer";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { getSlashCommand } from "@repo/chat-core/integrations";
@@ -260,6 +274,7 @@ const page = vi.hoisted(() => ({
     heldCount?: number;
     landing: unknown;
     jumping: boolean;
+    follow: number;
     hasOlder?: boolean;
     albumOffer?: {
       anchorId: string;
@@ -452,14 +467,34 @@ const typistNames = vi.hoisted<Record<string, string>>(() => ({
   u4: "Big Mike",
 }));
 /** On, the names and the roster catch-up are the real hooks (#8288). */
-const liveRoster = vi.hoisted(() => ({ on: false }));
+const liveRoster = vi.hoisted(() => ({
+  on: false,
+  /** Whoever the app never comes to draw by name, though the roster has it. */
+  unnamed: null as string | null,
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
+  const withUnnamed = (names: MemberDisplayNames): MemberDisplayNames => {
+    const { unnamed } = liveRoster;
+    if (unnamed === null) return names;
+    const { chatNameFor, typistLabelFor } = names;
+    return {
+      ...names,
+      chatNameFor: (id) => (id === unnamed ? null : chatNameFor(id)),
+      typistLabelFor: (id) =>
+        id === unnamed ? memberFallbackLabel(id) : typistLabelFor(id),
+    };
+  };
   const real = await importOriginal<typeof import("@repo/hooks/use-members")>();
   return {
     ...real,
+    // Who the roster holds, for the check of the names on the screen.
+    useHeldRoster: () =>
+      liveRoster.on
+        ? real.useHeldRoster()
+        : { nameOf: () => undefined, readAt: () => null },
     useMemberDisplayNames: () =>
       liveRoster.on
-        ? real.useMemberDisplayNames()
+        ? withUnnamed(real.useMemberDisplayNames())
         : {
             byId: { u1: "Elias Brandt", u2: "Maya Kim", u3: "Sam Whitlock" },
             isPending: false,
@@ -752,39 +787,31 @@ vi.mock("./composer-held", () => ({
     return null;
   },
 }));
-vi.mock("./timeline", () => ({
-  Timeline: (props: {
-    kit: unknown;
-    landing: unknown;
-    jumping: boolean;
-    hasOlder: boolean;
-    albumOffer?: {
-      anchorId: string;
-      kit: {
-        onMake: () => void;
-        onKeep: (() => void) | null;
-        keeping: boolean;
-        onDismiss: () => void;
-      };
-    } | null;
-    footer?: ReactNode;
-    movedIn?: unknown;
-    heldCount?: number;
-  }) => {
+/** On, the list is the real one, for what the conversation checks about it. */
+const liveList = vi.hoisted(() => ({ on: false }));
+vi.mock("./timeline", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./timeline")>();
+  type Props = ComponentProps<typeof real.Timeline>;
+  const StandIn = (props: Props) => {
     page.kit = props.kit;
     page.movedIn = props.movedIn;
     // What a row of this timeline would read its `@` words against.
     page.chips = useMentionChips({ mentions: ["u2"] });
     page.timeline = {
       landing: props.landing,
-      jumping: props.jumping,
+      jumping: !!props.jumping,
+      follow: props.follow,
       hasOlder: props.hasOlder,
       albumOffer: props.albumOffer,
       heldCount: props.heldCount,
     };
     return <div data-testid="timeline">{props.footer}</div>;
-  },
-}));
+  };
+  return {
+    Timeline: (props: Props) =>
+      liveList.on ? <real.Timeline {...props} /> : <StandIn {...props} />,
+  };
+});
 vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
   useChannelMeeting: (_channelId: string, options?: { enabled?: boolean }) => {
@@ -1052,7 +1079,10 @@ beforeEach(() => {
   presence.isReady = true;
   presence.status = "online";
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  liveList.on = false;
+});
 
 const ROSTER = [{ user_id: "u2", display_name: "Maya Kim", avatar_url: null }];
 const JOINED = {
@@ -1924,6 +1954,39 @@ describe("going to a message", () => {
     await press(CONTROL_WORDS.dismiss);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
+
+  it("gives up a message still being looked for once they send one", async () => {
+    liveList.on = true;
+    page.params = new URLSearchParams("channel=c1&message=older");
+    page.hasOlder = true;
+    let found = () => {};
+    page.loadOlder = vi.fn(
+      () => new Promise<void>((resolve) => (found = resolve)),
+    );
+    const view = render(<Conversation channel={CHANNEL} />);
+    await waitFor(() => expect(page.loadOlder).toHaveBeenCalledOnce());
+    const seeking = () =>
+      screen.getByRole("status").textContent === JUMP_SEEKING_COPY;
+    // One from before, still unsent, that the outbox puts back: they sent nothing.
+    const unsent: ChatMessage = {
+      ...message("unsent"),
+      sender_id: "u1",
+      _status: "pending",
+    };
+    page.messages = [...page.messages, unsent];
+    view.rerender(<Conversation channel={{ ...CHANNEL }} />);
+    expect(seeking()).toBe(true);
+    await act(async () => {
+      void (page.composer!.onSend as (text: string) => unknown)("On my way");
+    });
+    expect(seeking()).toBe(false);
+    page.messages = [message("older"), ...page.messages];
+    view.rerender(<Conversation channel={{ ...CHANNEL }} />);
+    await act(async () => found());
+    const row = document.querySelector('[data-message-id="older"]')!;
+    // The colour of a message just gone to.
+    expect(row.classList).not.toContain("fr:bg-fill-active");
+  });
 });
 
 describe("the rows' kit (#7607)", () => {
@@ -2585,6 +2648,7 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
         attachments: [photo],
         mentionPicks: [pick],
         rolePicks: [role],
+        clientMessageId: expect.any(String),
       },
     );
   });
@@ -2669,7 +2733,107 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
   it("sends a GIF as its own message", () => {
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.composer!.onSendGif as (gif: unknown) => void)(gif));
-    expect(page.sendGif).toHaveBeenLastCalledWith(gif, { replyToId: null });
+    expect(page.sendGif).toHaveBeenLastCalledWith(gif, {
+      replyToId: null,
+      clientMessageId: expect.any(String),
+    });
+  });
+
+  it("goes to the newest for everything sent from here", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    const composer = () =>
+      page.composer as unknown as Parameters<typeof Composer>[0];
+    const taken = async (send: () => unknown) => {
+      const before = page.timeline!.follow;
+      await act(async () => void (await send()));
+      return page.timeline!.follow - before;
+    };
+    expect(page.timeline!.follow).toBe(0);
+    expect(await taken(() => composer().onSend("hi", [], [], []))).toBe(1);
+    expect(await taken(() => composer().onSendGif!(gif))).toBe(1);
+    act(() => composer().card!.onStageGif!(gif));
+    expect(await taken(() => composer().card!.onSend("look", []))).toBe(1);
+    expect(await taken(() => composer().onForward!("m1", "", []))).toBe(1);
+  });
+
+  describe("looks for what it sent, a second later", () => {
+    const looks = vi.fn();
+    beforeEach(() => {
+      vi.useFakeTimers();
+      looks.mockReset();
+      setRecorder({
+        check: looks,
+        onBack: () => () => undefined,
+      } as unknown as ReturnType<typeof createRecorder>);
+      render(<Conversation channel={CHANNEL} />);
+    });
+    afterEach(() => {
+      setRecorder(null);
+      vi.useRealTimers();
+    });
+    const lookedForMine = async () => {
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      const mine = looks.mock.calls.filter(
+        ([name]) => name === "mine-on-screen",
+      );
+      looks.mockReset();
+      return mine.length > 0;
+    };
+    const words = () =>
+      act(() => {
+        void (page.composer!.onSend as (text: string) => unknown)("hi");
+      });
+    const waiting = () => {
+      const { onStageGif, onSend } = page.composer!.card as {
+        onStageGif: (gif: unknown) => void;
+        onSend: (note: string, picks: unknown[]) => Promise<void>;
+      };
+      return { onStageGif, onSend };
+    };
+
+    it("the words, a GIF, and one that waited in the box for its words", async () => {
+      expect(await lookedForMine()).toBe(false);
+      words();
+      expect(await lookedForMine()).toBe(true);
+      act(() => (page.composer!.onSendGif as (gif: unknown) => void)(gif));
+      expect(await lookedForMine()).toBe(true);
+
+      act(() => waiting().onStageGif(gif));
+      await act(() => waiting().onSend("look", []));
+      expect(page.sendCard).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: "gif" }),
+        { content: "look", mentionPicks: [] },
+        expect.any(String),
+      );
+      expect(await lookedForMine()).toBe(true);
+    });
+
+    it("not what was refused, or discarded since", async () => {
+      page.send.mockRejectedValueOnce(new Error("no"));
+      words();
+      expect(await lookedForMine()).toBe(false);
+
+      act(() => waiting().onStageGif(gif));
+      page.sendCard.mockResolvedValueOnce({ ok: false, error: "no" } as never);
+      await act(() =>
+        waiting()
+          .onSend("look", [])
+          .catch(() => undefined),
+      );
+      expect(await lookedForMine()).toBe(false);
+
+      words();
+      const [, sent] = page.send.mock.lastCall!;
+      const { clientMessageId } = sent as { clientMessageId: string };
+      const failed = { ...message("m1"), client_message_id: clientMessageId };
+      act(() => (page.kit as RowKit).discard(failed));
+      expect(await lookedForMine()).toBe(false);
+
+      // Another that failed before it, and it is still looked for.
+      words();
+      act(() => (page.kit as RowKit).discard(message("m1")));
+      expect(await lookedForMine()).toBe(true);
+    });
   });
 
   it("refuses a file dropped where nothing takes it, rather than letting the browser open it", () => {
@@ -4106,7 +4270,10 @@ describe("what a waiting reply survives (#9020)", () => {
     pickRow("Reply");
     page.sendGif.mockImplementationOnce(refuse);
     await sendGif();
-    expect(page.sendGif).toHaveBeenLastCalledWith({}, { replyToId: "m1" });
+    expect(page.sendGif).toHaveBeenLastCalledWith(
+      {},
+      { replyToId: "m1", clientMessageId: expect.any(String) },
+    );
     expect(target()).toMatchObject({ kind: "reply", messageId: "m1" });
     await sendGif();
     expect(target()).toBeNull();
@@ -4169,5 +4336,210 @@ describe("an answer waiting to be posted here (#7370)", () => {
     expect(page.composer!.askPost).toBe(askPost);
     act(() => (page.composer!.onCancelTarget as () => void)());
     expect(askWire.cancel).toHaveBeenCalledOnce();
+  });
+});
+
+/**
+ * What the conversation checks about itself, through its real list, its real
+ * typing row and the real roster. Each piece has its own spec; here each says
+ * nothing unless the conversation joins them up.
+ */
+describe("what it checks about the list it draws", () => {
+  const CHAPTER = "ch-checks";
+  const NOW = "2026-12-03T12:00:00Z";
+  const member = (user_id: string, display_name: string | null) => ({
+    user_id,
+    display_name,
+    nickname: null,
+  });
+  const HERE = [
+    member("u1", "Elias Brandt"),
+    member("u2", "Maya Kim"),
+    member("u3", "Sam Whitlock"),
+  ];
+  const by = (
+    sender: string,
+    minute: number,
+    more: Partial<ChatMessage> = {},
+  ): ChatMessage => ({
+    ...message(`m${minute}`),
+    client_message_id: `c${minute}`,
+    sender_id: sender,
+    created_at: `2026-12-03T11:${String(minute).padStart(2, "0")}:00Z`,
+    ...more,
+  });
+  let queries: QueryClient;
+  let recorded: ReturnType<typeof recordRows>;
+  /** How far the newest row ends above the bottom of the list. */
+  let gap = 0;
+  const holds = (roster: unknown[]) =>
+    queries.setQueryData(rosterQueryKey(CHAPTER), roster);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(NOW) });
+    Object.assign(liveRoster, { on: true, unnamed: null });
+    liveList.on = true;
+    gap = 0;
+    const list = () => document.querySelector('[role="list"]')?.parentElement;
+    const frame = (top: number, height: number) =>
+      ({ top, height, bottom: top + height, left: 0, width: 400 }) as DOMRect;
+    // Rows of 50 in a list of 500, since jsdom lays nothing out.
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        if (this === list()) return frame(100, 500);
+        const index = this.getAttribute("data-row-index");
+        const count = document.querySelectorAll("[data-row-index]").length;
+        return index === null
+          ? frame(0, 0)
+          : frame(600 - gap - (count - Number(index)) * 50, 50);
+      },
+    );
+    document.elementFromPoint = () => list() ?? null;
+    queries = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    holds(HERE);
+    recorded = recordRows();
+  });
+  afterEach(() => {
+    cleanup();
+    setRecorder(null);
+    Object.assign(liveRoster, { on: false, unnamed: null });
+    Reflect.deleteProperty(document, "elementFromPoint");
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  /** Opens it on these, and lets it look at them once. */
+  const open = async (messages: ChatMessage[]) => {
+    page.messages = messages;
+    const get = vi.fn(async () => ({ data: HERE, error: null }));
+    const tree = () => (
+      <QueryClientProvider client={queries}>
+        <FrappClientProvider
+          client={{ GET: get } as never}
+          chapterId={CHAPTER}
+          userId="u1"
+        >
+          <Conversation channel={CHANNEL} />
+        </FrappClientProvider>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(tree());
+    await after(3_000);
+    return (next?: ChatMessage[]) => {
+      if (next) page.messages = next;
+      rerender(tree());
+    };
+  };
+  const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  /** Every check that failed so far. */
+  const said = async () => {
+    let rows: Awaited<ReturnType<typeof recorded.soFar>> = [];
+    await act(async () => {
+      rows = await recorded.soFar();
+    });
+    expect(recorded.broke).not.toHaveBeenCalled();
+    // Asking is leaving the app and coming back, which starts a look of its
+    // own: it is over before anything else is done.
+    await after(3_000);
+    return rows
+      .filter(({ kind }) => kind === "check")
+      .map(({ name, code }) => `${name}: ${code}`);
+  };
+
+  it("looks at what comes in while it is open", async () => {
+    liveRoster.unnamed = "u3";
+    const right = [by("u2", 1), by("u2", 2)];
+    const redraw = await open(right);
+    expect(await said()).toEqual([]);
+    redraw([...right, by("u3", 3), by("u2", 0)]);
+    await after(3_000);
+    expect(await said()).toEqual([
+      "messages-in-order: out-of-order",
+      "real-names: message",
+    ]);
+  });
+
+  it("looks at the rows again once it learns a name", async () => {
+    holds([...HERE, member("u4", null)]);
+    liveRoster.unnamed = "u4";
+    await open([by("u4", 1)]);
+    expect(await said()).toEqual([]);
+    act(() => void holds([...HERE, member("u4", "Alex Kim")]));
+    await after(3_000);
+    expect(await said()).toEqual(["real-names: message"]);
+  });
+
+  it("looks at who is typing", async () => {
+    liveRoster.unnamed = "u3";
+    const redraw = await open([by("u2", 1)]);
+    expect(await said()).toEqual([]);
+    page.typingUsers = ["u3"];
+    redraw();
+    await after(3_000);
+    expect(await said()).toEqual(["real-names: typing"]);
+  });
+
+  it("says nothing of somebody who wrote, and has left", async () => {
+    await open([by("left-9", 1)]);
+    expect(screen.getByText(memberFallbackLabel("left-9"))).toBeTruthy();
+    await after(3_000);
+    expect(await said()).toEqual([]);
+  });
+
+  describe("and what they just sent isn't where they can see it", () => {
+    const read = Array.from({ length: 20 }, (_, minute) => by("u2", minute));
+    /** Sends as the composer does. */
+    const send = async () => {
+      page.mark = { lastReadAt: read[1]!.created_at, count: 18 };
+      const redraw = await open(read);
+      act(
+        () =>
+          void (page.composer!.onSend as (text: string) => unknown)("words"),
+      );
+      const [, sent] = page.send.mock.lastCall!;
+      gap = -200;
+      redraw([
+        ...read,
+        by("u1", 30, {
+          client_message_id: (sent as { clientMessageId: string })
+            .clientMessageId,
+          _status: "pending",
+        }),
+      ]);
+    };
+
+    it("says so", async () => {
+      await send();
+      await after(3_000);
+      expect(await said()).toEqual(["mine-on-screen: below"]);
+    });
+
+    it.each([
+      [
+        "a search took them to another message",
+        () => {
+          fireEvent.click(
+            screen.getByRole("button", { name: SIDE_PANE_WORDS.search }),
+          );
+          fireEvent.click(screen.getByRole("button", { name: "hit here" }));
+        },
+      ],
+      [
+        "they went to the first they hadn't read",
+        () =>
+          fireEvent.click(
+            screen.getByRole("button", {
+              name: newMessagesPillLabel(18, "up"),
+            }),
+          ),
+      ],
+    ])("says nothing once %s", async (_why, go) => {
+      await send();
+      go();
+      await after(3_000);
+      expect(await said()).toEqual([]);
+    });
   });
 });

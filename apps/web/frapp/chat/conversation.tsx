@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import { useRouter } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -89,6 +89,7 @@ import { useChapterModules } from "./chapter-modules";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
 import { Composer } from "./composer";
+import { useConversationChecks } from "./conversation-checks";
 import { ComposerClosed, ComposerHeld } from "./composer-held";
 import { EventInviteDialog } from "./event-invite-dialog";
 import { ScheduledLine } from "./scheduled";
@@ -260,6 +261,13 @@ export function Conversation({
   );
   const drawn = useConversationRows(chat, thread);
   const { rows, newestKey, onlyDeletedLoaded } = drawn;
+  const checks = useConversationChecks({
+    channelId,
+    viewerId,
+    rows,
+    messages: chat.messages,
+    names: names.byId,
+  });
   // Someone who joined after the roster loaded is named above their message.
   useRosterCatchUp([], chat.messages);
   // Who wrote each row and what its people open (#7602), and a reply's
@@ -288,11 +296,23 @@ export function Conversation({
     track: "Post an Ask answer: failed",
     retry: askPostStage.flow.start,
   });
+  // Everything sent from here takes the list to the newest first (`Timeline`'s
+  // `follow`).
+  const [follow, setFollow] = useState(0);
+  const followSend = useCallback(() => setFollow((count) => count + 1), []);
+  const { send: sendMessage } = chat;
+  const send = useCallback<typeof sendMessage>(
+    (...message) => {
+      followSend();
+      return sendMessage(...message);
+    },
+    [followSend, sendMessage],
+  );
   // The one thing waiting in the box: a reply, an edit, a forward or an
   // answer to post.
   const waits = useComposerTarget({
     messages: chat.messages,
-    send: chat.send,
+    send,
     clearDraft: () => {
       chat.setDraft("");
       chat.setDraftPicks(NO_DRAFT_PICKS);
@@ -313,7 +333,14 @@ export function Conversation({
     isOffline,
     covered: target !== null,
     nameOf: people.nameOf,
-    sendCard: chat.sendCard,
+    sendCard: (card, note) => {
+      followSend();
+      return card.kind === "gif"
+        ? checks.send((clientMessageId) =>
+            chat.sendCard(card, note, clientMessageId),
+          )
+        : chat.sendCard(card, note);
+    },
     toasts: { toast, errorToast },
     warningTrack: "conversation: answer warning",
     report: (cause, tags) => Sentry.captureException(cause, { tags }),
@@ -453,7 +480,7 @@ export function Conversation({
     canPost,
     canSend: viewerId !== null,
     wordsReady: chat.draftReady,
-    chat,
+    chat: { ...chat, send },
     setDraftPicks: chat.setDraftPicks,
     tellFirstMessage: tellAs("conversation: line"),
     toast,
@@ -619,7 +646,10 @@ export function Conversation({
       canReact: canReply,
       toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message) => void retry(message.client_message_id),
-      discard: (message) => void discard(message.client_message_id),
+      discard: (message) => {
+        checks.letGo(message.client_message_id);
+        void discard(message.client_message_id);
+      },
       replay: async (message) => {
         if (!message._replay) return;
         const result = await retryUnconfirmed(message._replay);
@@ -674,6 +704,7 @@ export function Conversation({
       people,
       quotes,
       openProfile,
+      checks,
     ],
   );
 
@@ -800,6 +831,7 @@ export function Conversation({
       blockState={blockState}
       viewerId={viewerId}
       named={channel.type !== "DM"}
+      onTypists={checks.setTypists}
     />
   );
 
@@ -890,8 +922,10 @@ export function Conversation({
                   isLoadingOlder={chat.isLoadingOlder}
                   olderError={Boolean(chat.olderError)}
                   loadOlder={() => void chat.loadOlder()}
+                  follow={follow}
                   landing={jumping.landing}
                   jumping={jumping.active}
+                  endJump={jumping.dismiss}
                   movedIn={movedIn}
                   askPost={channelAsk ? askPostStage : null}
                   onVisibleMessages={important.reportVisible}
@@ -900,6 +934,7 @@ export function Conversation({
                     (important.total > 0 && important.next !== null)
                   }
                   footer={typing}
+                  checks={checks}
                 />
               )}
             </div>
@@ -947,13 +982,16 @@ export function Conversation({
               // Refused before it becomes a row (signed out): the send says
               // so, and everything stays in the box, the reply included.
               const reply = viewerId ? takeReply() : null;
-              const sent = chat
-                .send(text, {
-                  replyToId: reply?.messageId,
-                  attachments,
-                  mentionPicks,
-                  rolePicks,
-                })
+              const sent = checks
+                .send((clientMessageId) =>
+                  send(text, {
+                    replyToId: reply?.messageId,
+                    attachments,
+                    mentionPicks,
+                    rolePicks,
+                    clientMessageId,
+                  }),
+                )
                 .then(
                   () => ({ queued: true }) as const,
                   (error: unknown) => {
@@ -974,8 +1012,14 @@ export function Conversation({
             // A GIF goes as its own message, a reply when one is staged.
             onSendGif={(gif) => {
               const reply = viewerId ? takeReply() : null;
-              void chat
-                .sendGif(gif, { replyToId: reply?.messageId ?? null })
+              followSend();
+              void checks
+                .send((clientMessageId) =>
+                  chat.sendGif(gif, {
+                    replyToId: reply?.messageId ?? null,
+                    clientMessageId,
+                  }),
+                )
                 .catch((error: unknown) => {
                   errorToast({
                     line: failureLine(error, COMPOSER_WORDS.gifFailed),
@@ -992,6 +1036,7 @@ export function Conversation({
             // screen reader would otherwise get.
             onForward={async (messageId, note, mentionPicks) => {
               await pass.forward(messageId, note, mentionPicks);
+              followSend();
               toast({ line: FORWARD_DONE_ANNOUNCEMENT });
             }}
             // A forward, or a task, event or shared card, has no outbox to

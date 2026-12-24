@@ -1,5 +1,6 @@
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ForwardedFacts } from "./forwarded-card";
+import type { DrawnAuthor } from "@repo/hooks/chat-checks";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -32,6 +33,13 @@ export type RowKit = {
      */
     profileId?: string | null;
   };
+  /**
+   * Told each author's name as a row draws it, its own and the one in a
+   * reply's quote, until what it returns is called: the conversation checks
+   * them (`conversation-checks.ts`). Not a `quiet` row's. Left out where
+   * nothing checks (a thread).
+   */
+  nameDrawn?: (name: DrawnAuthor) => () => void;
   /** Opens a member's card (#3726): a name, a face or an `@` chip. */
   openProfile?: ((userId: string) => void) | null;
   /** Who an `@` chip in the message names (`mentionedUserId`). */

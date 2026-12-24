@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { captureException } from "@sentry/react-native";
+import { onlineManager } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import * as FileSystem from "expo-file-system/legacy";
 import { AppState, Text } from "react-native";
@@ -192,6 +193,46 @@ describe("one row each, from the app's own code", () => {
       update_id: "0a1b2c3d",
     });
     expect(row!.ms).toBeGreaterThanOrEqual(50);
+  });
+
+  it("a screen, without the time Control Center was over it", async () => {
+    await draw(<Page loading />);
+    act(() => move("inactive"));
+    await act(() => new Promise<void>((done) => setTimeout(done, 300)));
+    act(() => move("active"));
+    await draw(<Page loading={false} />);
+    await pause();
+    const [row] = shown(await sent());
+    expect(row).toMatchObject({ kind: "screen", outcome: "ok" });
+    expect(row!.ms).toBeLessThan(250);
+  });
+
+  it("a screen that waited with no connection, saying so", async () => {
+    await draw(<Page loading />);
+    act(() => onlineManager.setOnline(false));
+    act(() => onlineManager.setOnline(true));
+    await draw(<Page loading={false} />);
+    await pause();
+    const [row] = shown(await sent());
+    expect(row).toMatchObject({ outcome: "ok", facts: { offline: true } });
+  });
+
+  it("a launch, from when React Native says it began", async () => {
+    Object.defineProperty(performance, "rnStartupTiming", {
+      configurable: true,
+      value: { startTime: performance.now() - 4_000 },
+    });
+    vi.mocked(AppState.addEventListener).mockClear();
+    startRecorder();
+    Reflect.deleteProperty(performance, "rnStartupTiming");
+    move = vi.mocked(AppState.addEventListener).mock
+      .calls[0]![1] as typeof move;
+    await draw(<Page loading={false} />);
+    await pause();
+    const [row] = shown(await sent());
+    expect(row).toMatchObject({ kind: "screen", facts: { start: "cold" } });
+    expect(row!.ms).toBeGreaterThanOrEqual(4_000);
+    expect(row!.ms).toBeLessThan(10_000);
   });
 
   it("a toast", async () => {

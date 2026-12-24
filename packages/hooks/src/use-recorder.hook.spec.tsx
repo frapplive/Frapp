@@ -25,7 +25,9 @@ function recorded() {
       setItem: (key, value) => kept.set(key, value),
       removeItem: (key) => kept.delete(key),
     },
-    newId: () => `0c000000-0000-4000-8000-${String(++ids).padStart(12, "0")}`,
+    // A visit's name is the start of one.
+    newId: () =>
+      `${String(++ids).padStart(8, "0")}-0000-4000-8000-000000000000`,
     onBroken: (error) => {
       throw error;
     },
@@ -34,9 +36,15 @@ function recorded() {
   const POST = vi.fn(async () => ({ response: { status: 204 } }));
   const DELETE = async () => ({ data: { success: true } });
   const client = { POST, DELETE } as unknown as FrappClient;
+  /** Who the app says is signed in, from its next render. */
+  const session: { userId: string | null } = { userId: ME };
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>
-      <FrappClientProvider client={client} userId={ME} chapterId="c1">
+      <FrappClientProvider
+        client={client}
+        userId={session.userId}
+        chapterId="c1"
+      >
         {children}
       </FrappClientProvider>
     </QueryClientProvider>
@@ -46,7 +54,7 @@ function recorded() {
     await vi.waitFor(() => expect(POST).toHaveBeenCalled());
     return (POST.mock.calls[0] as unknown as [string, SentRows])[1].body;
   };
-  return { recorder, wrapper, sent, POST, kept };
+  return { recorder, session, wrapper, sent, POST, kept };
 }
 type SentRows = {
   body: { account: string; rows: { outcome?: string; name: string }[] };
@@ -63,6 +71,29 @@ it("sends what was recorded as the signed-in member, in their chapter", async ()
     rows: [{ kind: "fact", name: "a-step", chapter: "c1" }],
   });
   expect(POST).toHaveBeenCalledWith("/v1/rows", expect.anything());
+});
+
+it("goes on in the same visit under a second root, and in another after a sign-out", () => {
+  const { recorder, session, wrapper } = recorded();
+  /** One that reads the session once it is up. */
+  const root = () => {
+    session.userId = null;
+    const view = renderHook(() => useRecorder(false), { wrapper });
+    const read = (userId: string | null) => {
+      session.userId = userId;
+      view.rerender();
+    };
+    return { ...view, read };
+  };
+  const opened = recorder.visit();
+  const before = root();
+  before.read(ME);
+  before.unmount();
+  const app = root();
+  app.read(ME);
+  expect(recorder.visit()).toBe(opened);
+  app.read(null);
+  expect(recorder.visit()).not.toBe(opened);
 });
 
 it("records nothing in a chapter that turned it off", () => {

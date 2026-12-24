@@ -152,6 +152,10 @@ export function useConversationReadCursor(
  * answered after the stamp and already count the channel read), the opening
  * stamp's answer stands in (`stamped`, `adoptStampArrival`, #6081), and the
  * line lands where the server says the first unread was.
+ *
+ * Another object is another visit to the timeline: it opens on the line again,
+ * and brings back one marked as read. So once there is a mark, whichever read
+ * answers next leaves it the same object.
  */
 export function useConversationOpenMark(
   channelId: string,
@@ -165,16 +169,14 @@ export function useConversationOpenMark(
   if (counts.data !== undefined && taken?.channelId !== channelId) {
     setTaken({
       channelId,
-      arrival: readArrival(counts.data, channelId) ?? {
+      // Counts that come after the stamp's answer are not what it opened on.
+      arrival: (stamped ? null : readArrival(counts.data, channelId)) ?? {
         unread: 0,
         lastReadAt: null,
       },
     });
   }
   const counted = taken?.channelId === channelId ? taken.arrival : null;
-  // Kept while it says the same, so the timeline's landing doesn't restart.
-  return useMemo(
-    () => newMessagesMark(adoptStampArrival(counted, stamped)),
-    [counted, stamped],
-  );
+  const arrival = adoptStampArrival(counted, stamped);
+  return useMemo(() => newMessagesMark(arrival), [arrival]);
 }

@@ -1,12 +1,20 @@
 import {
+  createNotificationWatch,
+  type NotificationEnd,
+  type NotificationPress,
+  type PressedNotification,
+} from "./notification-open";
+import {
   isQuietName,
   isQuietRequest,
   isQuietRow,
+  NOTIFICATION_OPENED,
   offersQuietChoice,
   QUIET_VISIT,
 } from "./quiet-features";
 import {
   asWord,
+  type CheckName,
   cleanFacts,
   type ClientRow,
   type Outcome,
@@ -34,6 +42,34 @@ export type RowsPost = { account: string; sent_at: string; rows: ClientRow[] };
 /** Sends rows as the signed-in member: the answer's status, null when none came. */
 export type PostRows = (post: RowsPost) => Promise<number | null>;
 
+/** What opened the app, or a screen of it from outside: its clock starts there. */
+interface Start {
+  since: number;
+  /** The app wasn't running, or was behind another. Neither: it was in front. */
+  how?: "cold" | "back";
+  /** A screen has said it, and no other does. */
+  told?: boolean;
+  /**
+   * When the screen that ended without saying it did. Nobody waits until they
+   * press something there.
+   */
+  heldAt?: number;
+}
+/** A screen whose content isn't there yet. */
+interface Opening {
+  start?: Start;
+  /** When it came up, and the screen it was opened from. */
+  at: number;
+  from?: string;
+  /**
+   * The app went on from it by itself (Chat's home, on its way to the last
+   * channel; a welcome with nothing left to ask). Nobody went there or left
+   * it: its start is the next one's, and so is where it was opened from.
+   */
+  passedOn: boolean;
+  end: (ending: Ending) => void;
+}
+
 /** One call the app makes to the API, as it starts (`onCall` in `@repo/api-sdk`). */
 export interface StartedCall {
   method: string;
@@ -51,12 +87,15 @@ export interface StartedCall {
 }
 /** Who is signed in, where, and how to send as them. */
 export interface Connection {
-  account: string | null;
+  /** Null once a session has ended, undefined while the app hasn't read it. */
+  account: string | null | undefined;
   chapter: string | null;
   /** Only once the chapter's own answer said so. */
   optedOut: boolean;
   post: PostRows;
 }
+/** What a wait may be put down to that isn't ours. */
+type Meanwhile = { away?: true; offline?: true };
 type PickedProperties = Readonly<Record<string, string | number | boolean>>;
 export interface Ending {
   outcome: Outcome;
@@ -64,9 +103,25 @@ export interface Ending {
 }
 
 type Draft = Pick<ClientRow, "kind" | "name"> &
-  Partial<Omit<ClientRow, "facts">> & {
+  Partial<Omit<ClientRow, "facts" | "quiet">> & {
     facts?: Readonly<Record<string, unknown>>;
+    /** Unsaid, it goes by where the member is as the row is written. */
+    quiet?: boolean;
+    /** What the screen it is about started with. */
+    start?: Start;
   };
+
+/** Something begun and not ended, as what happens meanwhile reaches it. */
+interface Going {
+  /** The app left the front. */
+  left: () => void;
+  /** The connection went. */
+  cut?: () => void;
+  /** Something of the phone's came down over the app. */
+  covered?: () => void;
+  /** And went again: it had come down at `since`. */
+  uncovered?: (since: number) => void;
+}
 
 const ROWS_KEPT = 500;
 const KEPT_FOR_MS = 7 * 24 * 60 * 60 * 1000;
@@ -126,6 +181,22 @@ const PICKED: Readonly<Record<string, Outcome>> = {
   blocked: "refused",
 };
 
+/** How a pressed notification ended, in the same words. */
+const PRESSED: Readonly<Record<NotificationEnd, Ending>> = {
+  shown: { outcome: "ok" },
+  // Its chat said why it can't show the message.
+  unreachable: { outcome: "refused" },
+  left: { outcome: "abandoned" },
+  "wrong-screen": { outcome: "failed", code: "wrong-screen" },
+};
+/** Whether a notification is a quiet feature's, which its category may not say. */
+const isQuietPress = ({
+  quiet,
+  category,
+  promises,
+}: PressedNotification): boolean =>
+  quiet || isQuietName(category) || (promises?.some(isQuietName) ?? false);
+
 /** An interface event (`ui-events.ts`) as a row. */
 function shown(event: UiEventName, picked: PickedProperties): Draft {
   const { ok, ms, code, outcome, ...facts } = picked;
@@ -165,6 +236,7 @@ export function createRecorder({
   newId,
   version,
   updateId,
+  startedAt = performance.now(),
   onBroken,
 }: {
   store: RowStore;
@@ -174,6 +246,11 @@ export function createRecorder({
   version?: string;
   /** The over-the-air update the phone runs. */
   updateId?: string | null;
+  /**
+   * When the app started, by `performance.now()`: the page, or on the phone the
+   * app's own code, because it can't read when Android or iOS began to open it.
+   */
+  startedAt?: number;
   /** Told once, of the first step that threw: a recorder that broke is only silence. */
   onBroken: (error: unknown) => void;
 }) {
@@ -376,12 +453,40 @@ export function createRecorder({
   let visit = "";
   let seq = 0;
   let screen: string | undefined;
+  /** A quiet notification opened the screen, or it is where that went on to by itself. */
+  let quietlyOpened = false;
+  /** The screen is a quiet feature's, by that or by its name. */
+  let quietHere = false;
   /** The last screen a row may name: where the next one is opened from. */
   let namedScreen: string | undefined;
-  let opening: { name: string; from?: string; since: number } | null = null;
+  let opening: Opening | null = null;
+  /** The app's own start: the first screen to leave a named row says it. */
+  const launch: Start = { since: startedAt, how: "cold" };
+  /** A notification just pressed: the clock of the screen it opens. */
+  let starting: Start | undefined;
   let front = true;
-  /** One for each thing begun and not ended: the app left while it was going. */
-  const begun = new Set<() => void>();
+  let offline = false;
+  /** Of the upload that just failed, for the `upload-failed` that tells it. */
+  let failedUpload: Meanwhile | undefined;
+  /** When something of the phone's came down over the app, while it is there. */
+  let coveredAt: number | null = null;
+  const comingBack = new Set<() => void>();
+  const notification = createNotificationWatch(
+    safely((pressed: PressedNotification, how: NotificationEnd, ms: number) => {
+      const { category, was, onEnd } = pressed;
+      starting = undefined;
+      add({
+        kind: "fact",
+        name: NOTIFICATION_OPENED,
+        ...PRESSED[how],
+        ms,
+        facts: { category, was },
+        quiet: quietHere || isQuietPress(pressed),
+      });
+      onEnd?.(how, ms);
+    }),
+  );
+  const begun = new Set<Going>();
   /**
    * The last quiet calls. An error card carries its call's request id, and must
    * not name who made one of these.
@@ -397,11 +502,25 @@ export function createRecorder({
    * the reason of a report has the name every picker has.
    */
   const quietSheets = new Set<string>();
-  const onQuietScreen = () => screen !== undefined && isQuietName(screen);
-  /** The different things this visit wrote to, by the ids in their paths. */
+  /**
+   * Whether what is done now is a quiet feature's. From the press of a quiet
+   * notification on: what the app asks for on the way there would tell it.
+   */
+  const quietNow = (): boolean => {
+    const pressed = notification.followed();
+    return quietHere || (pressed !== undefined && isQuietPress(pressed));
+  };
+  /**
+   * The different things this visit wrote to, by the ids in their paths. A
+   * message is one of its own, by the id its sender gave it: the next one to
+   * the same chat that goes doesn't bring back one that was lost.
+   */
   const targets = new Map<string, number>();
-  const targetOf = (path: StartedCall["path"]): number | undefined => {
-    const thing = Object.values(path ?? {}).join("|");
+  const targetOf = ({ path, body }: StartedCall): number | undefined => {
+    const own = (body as { client_message_id?: unknown } | null | undefined)
+      ?.client_message_id;
+    const thing =
+      typeof own === "string" ? own : Object.values(path ?? {}).join("|");
     if (!thing) return undefined;
     const known = targets.get(thing) ?? targets.size + 1;
     targets.set(thing, known);
@@ -412,12 +531,19 @@ export function createRecorder({
    * this device: not a number, a screen, or a call that is still going.
    */
   const startVisit = (): void => {
+    // The app started in the first one.
+    launch.told ||= visit !== "";
+    starting = undefined;
     visit = `v${newId().replace(/-/g, "").slice(0, 16)}`;
     seq = 0;
     screen = undefined;
+    quietlyOpened = false;
+    quietHere = false;
     namedScreen = undefined;
     opening = null;
+    notification.forget();
     for (const each of [begun, quietCalls, quietSheets, targets]) each.clear();
+    failedUpload = undefined;
   };
   startVisit();
 
@@ -440,11 +566,16 @@ export function createRecorder({
       chapter: row.chapter,
     };
     const quiet =
-      row.quiet ||
+      (row.quiet ?? quietNow()) ||
       isQuietRow(row) ||
       quietCalls.has(row.request_id ?? "") ||
       (kind === "shown" && quietSheets.size > 0);
-    const facts = cleanFacts(row.facts ?? {});
+    const { start } = row;
+    const facts = cleanFacts({
+      ...row.facts,
+      ...(start && { start: start.how }),
+    });
+    if (start && !quiet) start.told = true;
     // A quiet row says no more than what it is, and takes no number.
     const kept: ClientRow = quiet
       ? { ...said, quiet }
@@ -480,42 +611,76 @@ export function createRecorder({
    * Something that may never end on this device. Still going after `limit`, or
    * as the app leaves the front, it says so once; `waiting` with no row after
    * it never finished here. A quick read says neither how it ended nor that it
-   * was left: `worthSaying` is asked for both.
+   * was left: `worthSaying` is asked for both. A screen's clock stands still
+   * while the app is covered: nobody could see whether it had come.
    */
   const watch = (
     draft: Draft,
     limit: number,
     waitedMs: number,
     worthSaying: (outcome: Outcome, ms: number) => boolean,
+    /** Filled with what happened to the app while it went on. */
+    meanwhile: Meanwhile = {},
   ): ((ending: Ending) => void) => {
     const begunAt = performance.now();
-    const since = begunAt - waitedMs;
-    const about = { chapter, screen, ...draft };
-    const from = visit;
-    let away = !front;
+    let since = begunAt - waitedMs;
+    const about = { screen, quiet: quietNow(), ...draft };
+    const [from, begunIn] = [visit, chapter];
+    if (!front) meanwhile.away = true;
+    if (offline) meanwhile.offline = true;
     let said = false;
     let ended = false;
+    const pauses = draft.kind === "screen";
+    const soFar = () =>
+      (pauses && coveredAt !== null
+        ? Math.max(coveredAt, begunAt)
+        : performance.now()) - since;
     // Once another account has signed in, it is not theirs to tell.
     const say = (ending: Ending, ms: number) =>
       from === visit
-        ? add({ ...about, ...ending, ms, facts: away ? { away } : undefined })
+        ? add({
+            // The first screen comes up before the chapter is known.
+            chapter: begunIn ?? chapter,
+            ...about,
+            ...ending,
+            ms,
+            facts: { ...about.facts, ...meanwhile },
+          })
         : undefined;
     const waiting = () => {
-      if (!said) say({ outcome: "waiting" }, performance.now() - since);
+      if (!said) say({ outcome: "waiting" }, soFar());
       said = true;
     };
-    const left = () => {
-      away = true;
-      if (worthSaying("waiting", performance.now() - begunAt)) waiting();
+    let late: unknown;
+    const sayLate = () => {
+      if (pauses && coveredAt !== null) return;
+      late = setTimeout(safely(waiting), Math.max(0, limit - soFar()));
     };
-    const late = setTimeout(safely(waiting), Math.max(0, limit - waitedMs));
-    begun.add(left);
+    const going: Going = {
+      left: () => {
+        meanwhile.away = true;
+        if (worthSaying("waiting", performance.now() - begunAt)) waiting();
+      },
+      cut: () => {
+        meanwhile.offline = true;
+      },
+      covered: () => {
+        if (pauses) clearTimeout(late);
+      },
+      uncovered: (at) => {
+        if (!pauses) return;
+        since += performance.now() - Math.max(at, begunAt);
+        sayLate();
+      },
+    };
+    sayLate();
+    begun.add(going);
     return safely((ending) => {
       if (ended) return;
       ended = true;
       clearTimeout(late);
-      begun.delete(left);
-      const ms = performance.now() - since;
+      begun.delete(going);
+      const ms = soFar();
       const row =
         said || worthSaying(ending.outcome, ms) ? say(ending, ms) : undefined;
       // Lost, the row before it would say that this never finished.
@@ -523,9 +688,11 @@ export function createRecorder({
       if (ending.outcome !== "failed") return;
       // A browser fails what a closing page has open just before the page hears
       // that it is going. Then nothing failed: it was left.
-      const closing = () => {
-        if (row) takeBack(row);
-        left();
+      const closing: Going = {
+        left: () => {
+          if (row) takeBack(row);
+          going.left();
+        },
       };
       begun.add(closing);
       setTimeout(() => begun.delete(closing), 0);
@@ -566,15 +733,15 @@ export function createRecorder({
   let latest: Connection | null = null;
   const connect = (to: Connection): void => {
     latest = to;
+    // One that isn't read yet is still whoever was here.
+    const next = to.account === undefined ? (leaving ?? account) : to.account;
     // The app is still taking down the session a sign-out ended.
-    if (leaving !== null && to.account === leaving) return;
+    if (leaving !== null && next === leaving) return;
     leaving = null;
     post = to.post;
     chapter = to.chapter ?? undefined;
     optedOut = to.optedOut;
     forgetOptedOut();
-    // Null before any session was read is "not known yet".
-    const next = to.account ?? (account === undefined ? undefined : null);
     if (next !== account) {
       if (account) {
         putAway();
@@ -597,13 +764,63 @@ export function createRecorder({
     schedule();
   };
 
-  /** The screen being opened, written once: its content came, or it was left. */
+  /** The screen being opened: its content came, or it was left. */
   const endOpening = (outcome: Outcome): void => {
-    if (!opening) return;
-    const { name, from, since } = opening;
+    const was = opening;
     opening = null;
-    const ms = performance.now() - since;
-    add({ kind: "screen", name, screen: from, outcome, ms });
+    was?.end({ outcome });
+    if (was?.start) was.start.heldAt = performance.now();
+  };
+  const openScreen = (name: string, waitedMs: number): void => {
+    // Told first: a notification's row says the screen they leave.
+    const opener = notification.screenOpened(name, waitedMs);
+    const now = performance.now();
+    const byItself = waitedMs === 0;
+    const from = opening;
+    if (from && !from.start?.told && !starting) {
+      // Whatever was pressed was pressed before that one came up.
+      from.passedOn = byItself || now - waitedMs <= from.at;
+      if (from.passedOn) namedScreen = from.from;
+    }
+    endOpening("abandoned");
+    // A press on the launch picture opens nothing: the first is the app's own.
+    const start = [launch, ...(byItself ? [starting, from?.start] : [])].find(
+      (each) => each && !each.told,
+    );
+    starting = undefined;
+    const back = quietHere && name === namedScreen;
+    quietlyOpened = opener
+      ? isQuietPress(opener)
+      : quietlyOpened && byItself && !back;
+    quietHere = quietlyOpened || isQuietName(name);
+    // Back from a quiet screen to the one before it. A row would say it was
+    // opened from itself, which is how anyone could tell where they had been.
+    if (back && !quietHere && launch.told) return;
+    if (start?.heldAt !== undefined) {
+      start.since += Math.max(0, now - waitedMs - start.heldAt);
+      start.heldAt = undefined;
+    }
+    const next: Opening = {
+      start,
+      at: now,
+      from: namedScreen,
+      passedOn: false,
+      end: () => undefined,
+    };
+    next.end = watch(
+      {
+        kind: "screen",
+        name,
+        screen: back ? undefined : namedScreen,
+        quiet: quietHere,
+        request_id: `req_${newId()}`,
+        start,
+      },
+      STILL_WAITING_MS,
+      start ? now - start.since : waitedMs,
+      (outcome) => outcome !== "abandoned" || !next.passedOn,
+    );
+    opening = next;
   };
 
   return {
@@ -611,7 +828,7 @@ export function createRecorder({
      * For the header that puts the visit on the API's own row of a call too, or
      * what makes that row quiet, when a quiet screen asks. Read for each call.
      */
-    visit: () => (onQuietScreen() ? QUIET_VISIT : visit),
+    visit: () => (quietNow() ? QUIET_VISIT : visit),
     /** For the header that says which update the phone runs. */
     update,
 
@@ -628,7 +845,9 @@ export function createRecorder({
       }
       const { how, ...rest } = picked;
       const tells = how !== undefined && !offersQuietChoice(sheet);
-      add(shown(event, tells ? { ...rest, how } : rest));
+      const about = event === "upload-failed" ? failedUpload : undefined;
+      if (about) failedUpload = undefined;
+      add(shown(event, { ...rest, ...(tells && { how }), ...about }));
       if (event === "sheet-closed") quietSheets.delete(sheet);
     }),
     /** `record()` in the apps. */
@@ -641,7 +860,7 @@ export function createRecorder({
       const { method, read, route } = call;
       if (UNRECORDED_ROUTES.has(route)) return () => undefined;
       const name = `${method} ${route}`;
-      const quiet = isQuietRequest(route, call.body) || onQuietScreen();
+      const quiet = isQuietRequest(route, call.body) || quietNow();
       if (quiet) noteQuietCall(call.requestId);
       return watch(
         {
@@ -649,8 +868,8 @@ export function createRecorder({
           name,
           request_id: call.requestId,
           chapter: call.chapterId ?? undefined,
-          target: read || quiet ? undefined : targetOf(call.path),
-          quiet: quiet || undefined,
+          target: read || quiet ? undefined : targetOf(call),
+          quiet,
         },
         name === CHAT_SEND ? SEND_WAITING_MS : STILL_WAITING_MS,
         call.waitedMs,
@@ -665,42 +884,122 @@ export function createRecorder({
      * One photo or file going up, which passes our API by. One that failed is
      * told by `upload-failed`, so here only if a row said it was going.
      */
-    upload: beginning(() =>
-      watch(
+    upload: beginning(() => {
+      const meanwhile: Meanwhile = {};
+      const ended = watch(
         { kind: "shown", name: "upload", request_id: `req_${newId()}` },
         STILL_WAITING_MS,
         0,
         (outcome) => outcome !== "failed",
-      ),
-    ),
+        meanwhile,
+      );
+      return (ending) => {
+        if (ending.outcome === "failed") failedUpload = meanwhile;
+        ended(ending);
+      };
+    }),
 
-    /** A screen came up, `waitedMs` after the press that opened it. */
+    /** A screen came up, `waitedMs` after the press that opened it, or 0 for none. */
     screenOpened: safely((name: string, waitedMs: number) => {
-      endOpening("abandoned");
+      openScreen(name, waitedMs);
       // One whose closing nobody heard went with its screen.
       quietSheets.clear();
-      // Back from a quiet screen to the one before it. A row would say it was
-      // opened from itself, which is how anyone could tell where they had been.
-      const back = name === namedScreen && name !== screen;
-      const since = performance.now() - waitedMs;
-      opening = back ? null : { name, from: namedScreen, since };
       screen = name;
-      if (!isQuietName(name)) namedScreen = name;
+      if (!quietHere) namedScreen = name;
     }),
     /** Its content is there. */
-    screenShown: safely(() => endOpening("ok")),
+    screenShown: safely(() => {
+      endOpening("ok");
+      if (screen !== undefined) notification.screenShown(screen);
+    }),
+
+    /** The app is going on by itself, to a page that loads anew. */
+    goingOn: safely(() => {
+      if (opening) opening.passedOn = true;
+      endOpening("abandoned");
+    }),
+
+    /** A notification was pressed: a push, a row of the list, a browser's own. */
+    notificationPressed: (
+      /** Worked out in here, where what it throws costs only the row. */
+      tell: () => PressedNotification,
+    ): NotificationPress | undefined => {
+      try {
+        const pressed = tell();
+        const again = notification.followed()?.id === pressed.id;
+        const { went, stayed, ended } = notification.pressed(
+          pressed,
+          () => screen,
+        );
+        // One that started the app is timed from that.
+        if (!again && pressed.was !== "closed") {
+          starting = {
+            since: performance.now(),
+            how: pressed.was === "behind" ? "back" : undefined,
+          };
+        }
+        return {
+          went: safely(went),
+          stayed: safely(stayed),
+          ended: safely(ended),
+        };
+      } catch (error) {
+        broke(error);
+        return undefined;
+      }
+    },
+
+    /**
+     * What a screen found wrong with itself: `look` answers with a word for
+     * it, or null. Never while the app is behind another.
+     */
+    check: safely((name: CheckName, look: () => string | null) => {
+      const code = front ? look() : null;
+      if (code) add({ kind: "check", name, outcome: "failed", code });
+    }),
 
     /** The app left the front, perhaps for good. */
     away: safely(() => {
       front = false;
-      for (const left of begun) left();
-      endOpening("abandoned");
+      for (const each of begun) each.left();
+      coveredAt = null;
+      notification.left();
       save();
       named.sendIfRested();
     }),
+    /**
+     * Something of the phone's is over the app, which goes on under it: iOS's
+     * Control Center, a permission prompt. `away` or `back` says it is gone.
+     */
+    covered: () => {
+      if (!front || coveredAt !== null) return;
+      coveredAt = performance.now();
+      for (const each of begun) each.covered?.();
+    },
     /** And is in view again. */
     back: () => {
+      const wasAway = !front;
       front = true;
+      if (coveredAt !== null) {
+        const at = coveredAt;
+        coveredAt = null;
+        for (const each of begun) each.uncovered?.(at);
+      }
+      if (!wasAway) return;
+      // It started behind another, and nobody waited for it until now.
+      if (screen === undefined) launch.since = performance.now();
+      for (const look of comingBack) look();
+    },
+    /** Calls `look` each time the app is in front again, until told to stop. */
+    onBack: (look: () => void): (() => void) => {
+      const kept = safely(look);
+      comingBack.add(kept);
+      return () => void comingBack.delete(kept);
+    },
+    /** Whether the device has a connection: what waits without one says so. */
+    online: (is: boolean) => {
+      offline = !is;
+      if (offline) for (const each of begun) each.cut?.();
     },
 
     connect: safely(connect),

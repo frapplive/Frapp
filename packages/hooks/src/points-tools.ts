@@ -12,8 +12,8 @@ import {
   POINT_CATEGORIES,
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
+  UNKNOWN_MEMBER_LABEL,
   can,
-  memberFallbackLabel,
   memberLabel,
   pointCategoryLabel,
   pointsCountOf,
@@ -95,7 +95,6 @@ export const POINTS_LEDGER_WORDS = {
   clearFilters: "Clear filters",
   newer: "Newer",
   older: "Older",
-  unknownMember: "Unknown member",
   adjust: (words: PointWords) =>
     words.points === "points" ? ADJUST_POINTS_LABEL : `Adjust ${words.points}`,
   cantView: (words: PointWords) =>
@@ -165,9 +164,7 @@ export function ledgerLines(
     if (!id) continue;
     const amount = num(row, "amount") ?? 0;
     const userId = str(row, "user_id");
-    const name = userId
-      ? (nameFor(userId) ?? userId)
-      : POINTS_LEDGER_WORDS.unknownMember;
+    const name = userId ? (nameFor(userId) ?? userId) : UNKNOWN_MEMBER_LABEL;
     const meta = [
       pointCategoryLabel(str(row, "category")),
       formatDayTime(str(row, "created_at") ?? undefined),
@@ -201,9 +198,7 @@ export function ledgerExportRows(
   return records(data).map((row) => {
     const userId = str(row, "user_id");
     return {
-      Member: userId
-        ? (nameFor(userId) ?? userId)
-        : POINTS_LEDGER_WORDS.unknownMember,
+      Member: userId ? (nameFor(userId) ?? userId) : UNKNOWN_MEMBER_LABEL,
       Amount: String(num(row, "amount") ?? 0),
       Category:
         pointCategoryLabel(str(row, "category")) ?? str(row, "category") ?? "",
@@ -250,14 +245,14 @@ export function ledgerMemberOptions(
   const options = ids
     .map((userId) => ({
       value: userId,
-      label: nameFor(userId) ?? memberFallbackLabel(userId),
+      label: memberLabel(nameFor(userId), userId),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return [
     { value: "ALL", label: POINTS_LEDGER_WORDS.anyMember },
     ...options,
     ...(current !== "ALL" && !ids.includes(current)
-      ? [{ value: current, label: memberFallbackLabel(current) }]
+      ? [{ value: current, label: memberLabel(null, current) }]
       : []),
   ];
 }
@@ -644,7 +639,7 @@ export function serviceMemberOptions(
     ...ids
       .map((userId) => ({
         value: userId,
-        label: nameFor(userId) ?? memberFallbackLabel(userId),
+        label: memberLabel(nameFor(userId), userId),
       }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];
@@ -742,7 +737,7 @@ export function useServiceHistory({
       setOutcome("ALL");
     },
     memberOptions: serviceMemberOptions(reviewed, nameFor),
-    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    nameOf: (userId: string) => memberLabel(nameFor(userId), userId),
     ...proof,
   };
 }
@@ -882,7 +877,7 @@ export function useServiceReviewQueue({
     /** The read and the viewer are both in: the list can be drawn. */
     ready: query.data !== undefined && !!viewerId,
     pending,
-    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    nameOf: (userId: string) => memberLabel(nameFor(userId), userId),
     busy: review.isPending,
     approve: async (entry: PendingEntry): Promise<boolean> => {
       try {

@@ -145,6 +145,30 @@ describe("click to content on the phone (#7604)", () => {
     expect(heard).toEqual(["rush", "an error card"]);
   });
 
+  it("opens a screen once, though its route takes off what it was opened with", async () => {
+    const heard: string[] = [];
+    setRecorder({
+      screenOpened: (name: string) => heard.push(name),
+      screenShown: () => undefined,
+    } as never);
+    vi.mocked(useSegments).mockReturnValue(["(app)", "channel"] as never);
+    vi.mocked(usePathname).mockReturnValue("/channel");
+    const at = async (params: Record<string, string | undefined>) => {
+      vi.mocked(useGlobalSearchParams).mockReturnValue(params as never);
+      await draw(false);
+    };
+    await at({ channel: "a1", message: "9", landing: "1" });
+    await at({ channel: "a1", message: "9", landing: undefined });
+    await at({ channel: "a1" });
+    expect(heard).toEqual(["channel/message"]);
+    // Another message in it, from a notification, is somewhere they went.
+    await at({ channel: "a1", message: "10" });
+    await at({ channel: "a1" });
+    await at({ channel: "b2" });
+    setRecorder(null);
+    expect(heard).toEqual(["channel/message", "channel/message", "channel"]);
+  });
+
   // #8053: on 2026-12-15 channels sat on their skeleton for 5 to 45 s and
   // nothing was sent, because a move over the abandon limit was dropped.
   it("tells Sentry once about a route still on its skeleton 5 s after the touch", async () => {

@@ -5,10 +5,7 @@ import {
   type NewMessagesMark,
   type NewMessagesRow,
 } from "./new-messages";
-import {
-  NEW_MESSAGES_SETTLE_MS,
-  useNewMessages,
-} from "./use-new-messages";
+import { NEW_MESSAGES_SETTLE_MS, useNewMessages } from "./use-new-messages";
 
 const READ_AT = "2026-11-25T10:00:00.000Z";
 const MARK: NewMessagesMark = { lastReadAt: READ_AT, count: 3 };
@@ -31,6 +28,7 @@ interface Props {
   isLoadingOlder?: boolean;
   holdLanding?: boolean;
   channelKey?: string;
+  inFront?: boolean;
 }
 
 function setup(initial: Props) {
@@ -50,6 +48,7 @@ function setup(initial: Props) {
         loadOlder,
         onMarkRead,
         holdLanding: props.holdLanding,
+        inFront: props.inFront,
       }),
     { initialProps: initial },
   );
@@ -195,15 +194,29 @@ describe("useNewMessages holding the landing (2026-12-03)", () => {
   });
 
   it("lands again when the thread comes back with a new mark, though they scrolled last time", () => {
-    // Web keeps the timeline mounted while it is off screen, and each return
-    // brings a new mark for the same channel.
+    // The phone keeps the timeline mounted under another screen, and a return
+    // can bring a new mark for the same channel.
     const view = setup({ rows: ROWS, mark: MARK });
     view.scrolled();
     view.show(4, 4);
+    view.rerender({ rows: ROWS, mark: MARK, inFront: false });
+    view.rerender({ rows: ROWS, mark: MARK });
     view.rerender({ rows: ROWS, mark: { ...MARK } });
     expect(view.scrollToRow).toHaveBeenCalledTimes(2);
     expect(view.scrollToRow).toHaveBeenLastCalledWith(2);
   });
+
+  it.each(["sent", "userScrolled"] as const)(
+    "leaves them where they are when that mark lands after they %s, back in it",
+    (did) => {
+      const view = setup({ rows: ROWS, mark: MARK });
+      view.rerender({ rows: ROWS, mark: MARK, inFront: false });
+      view.rerender({ rows: ROWS, mark: MARK });
+      act(() => view.result.current[did]());
+      view.rerender({ rows: ROWS, mark: { ...MARK } });
+      expect(view.scrollToRow).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("stops holding once the time is up", () => {
     vi.useFakeTimers();
@@ -213,6 +226,85 @@ describe("useNewMessages holding the landing (2026-12-03)", () => {
     });
     view.show(0, 1);
     expect(view.scrollToRow).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useNewMessages once the member has sent something", () => {
+  /** What they sent, under everything there. */
+  const MINE = row("mine", 40, true);
+  const sent = (view: ReturnType<typeof setup>) =>
+    act(() => view.result.current.sent());
+
+  it("doesn't open on the divider when the counts answer after it", () => {
+    const view = setup({ rows: ROWS, mark: null });
+    sent(view);
+    const rows = [...ROWS, MINE];
+    view.rerender({ rows, mark: null });
+    view.rerender({ rows, mark: MARK });
+    expect(view.scrollToRow).not.toHaveBeenCalled();
+    // It is still drawn, for the pill to point to.
+    expect(view.result.current.dividerKey).toBe("b");
+  });
+
+  it("stops paging back for the divider, the open's own and a tap's", () => {
+    const newest = ROWS.slice(2);
+    for (const tapped of [false, true]) {
+      const view = setup({ rows: newest, mark: MARK, holdLanding: tapped });
+      if (tapped) act(() => view.result.current.jump());
+      expect(view.loadOlder).toHaveBeenCalledTimes(1);
+      sent(view);
+      const more = { mark: MARK, holdLanding: tapped };
+      view.rerender({ rows: [...newest, MINE], ...more, isLoadingOlder: true });
+      view.rerender({ rows: [...ROWS, MINE], ...more });
+      expect(view.scrollToRow).not.toHaveBeenCalled();
+      expect(view.loadOlder).toHaveBeenCalledTimes(1);
+
+      // A tap after it goes there, as it would have.
+      act(() => view.result.current.jump());
+      expect(view.scrollToRow).toHaveBeenCalledExactlyOnceWith(2);
+    }
+  });
+
+  it("doesn't hold the divider the open landed on", () => {
+    const view = setup({ rows: ROWS, mark: MARK });
+    expect(view.scrollToRow).toHaveBeenCalledTimes(1);
+    sent(view);
+    view.show(3, 3);
+    expect(view.scrollToRow).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens on the divider again on the next visit", () => {
+    const view = setup({ rows: ROWS, mark: MARK });
+    sent(view);
+    view.rerender({ rows: ROWS, mark: MARK, inFront: false });
+    view.rerender({ rows: ROWS, mark: { ...MARK } });
+    expect(view.scrollToRow).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens on it when they come back to it, though there was none before", () => {
+    const view = setup({ rows: READ, mark: null });
+    const back = () => {
+      view.rerender({ rows: ROWS, mark: null, inFront: false });
+      view.rerender({ rows: ROWS, mark: null });
+      view.rerender({ rows: ROWS, mark: MARK });
+    };
+    sent(view);
+    back();
+    expect(view.scrollToRow).toHaveBeenCalledExactlyOnceWith(2);
+
+    // Not when they had gone on to read elsewhere in it.
+    view.rerender({ rows: READ, mark: null, channelKey: "chan-2" });
+    sent(view);
+    view.scrolled();
+    view.scrollToRow.mockClear();
+    view.rerender({
+      rows: ROWS,
+      mark: null,
+      channelKey: "chan-2",
+      inFront: false,
+    });
+    view.rerender({ rows: ROWS, mark: MARK, channelKey: "chan-2" });
+    expect(view.scrollToRow).not.toHaveBeenCalled();
   });
 });
 

@@ -414,7 +414,7 @@ function Thread({
 
   // A reply the route names (#8577), as web's pane opens one: once its row is
   // drawn, scroll to it and light it.
-  const { jumping, olderFailed, readOlder } = useThreadJump({
+  const { jumping, drawnIds, olderFailed, readOlder } = useThreadJump({
     named: messageId === rootId ? null : messageId,
     hasRoot: !!root,
     thread,
@@ -422,7 +422,7 @@ function Thread({
     failed: Boolean(thread.repliesError) && rows.length === 0,
     onSettled: onMessageSettled,
   });
-  useTapTiming(messageId, jumping);
+  useTapTiming(messageId, jumping, drawnIds);
   const { landing } = jumping;
   // Where each reply sits in the list, for a landing to scroll to: its row
   // may be measured before or after the jump reaches it, so both ask.
@@ -658,6 +658,7 @@ function Thread({
                     typingUsers={thread.typingUsers}
                     blockState={blockState}
                     viewerId={viewerId}
+                    onTypists={null}
                   />
                 </ScrollView>
               )}

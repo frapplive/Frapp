@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { useAccessibleChapters } from "@repo/hooks";
 import { SPACE_LINK_PARAM, SWITCH_CHAPTER_FAILED } from "@repo/validation";
+import { goOnTo } from "@/lib/go-on";
 import { errorToast } from "../ui/toast";
 
 type Memberships = Readonly<
@@ -52,7 +53,7 @@ export function useSpaceFromLink({
     void select(asked).then((opened) => {
       // A full load: every read so far belongs to the space left.
       if (opened) {
-        window.location.replace(here);
+        goOnTo(here);
         return;
       }
       switching.current = false;

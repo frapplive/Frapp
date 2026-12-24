@@ -17,6 +17,14 @@ const TELLING =
 const NOT_QUIET_ROUTES: Record<string, string> = {
   'AttendanceController.reportCheckInScreen':
     'A screen says it is showing the check-in code.',
+  'NotificationController.clearNotifications': 'Empties the whole list.',
+  'NotificationController.getPreferences': 'Settings.',
+  'NotificationController.getSettings': 'Settings.',
+  'NotificationController.listNotifications': 'Reading the whole list.',
+  'NotificationController.registerPushToken': 'A phone, not a notification.',
+  'NotificationController.removePushToken': 'A phone, not a notification.',
+  'NotificationController.updatePreference': 'Settings.',
+  'NotificationController.updateSettings': 'Settings.',
   'PollController.vote': 'A chat poll, whose voters the chapter sees.',
   'ReportController.attendance': 'An officer exports the attendance.',
   'ReportController.points': 'An officer exports the points.',

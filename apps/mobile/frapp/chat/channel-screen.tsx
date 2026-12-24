@@ -116,6 +116,7 @@ import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
+import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
@@ -372,6 +373,11 @@ function Conversation({
     messages: chat.messages,
     viewerId,
   });
+  const checks = useConversationChecks({
+    open: focused && !chat.isLoading && !chat.unavailable ? channel.id : null,
+    messages: chat.messages,
+    names: people,
+  });
   const {
     retry,
     discard,
@@ -558,6 +564,7 @@ function Conversation({
   const { isOffline } = useConnection();
   // The card from the plus, or one sent here from its own menu, waits in the
   // box until Send (#8187). A reply, edit or forward stages over it.
+  const { sendCard: sendWaiting } = chat;
   const waiting = useComposerCard({
     channelId: channel.id,
     viewerId,
@@ -566,7 +573,14 @@ function Conversation({
     isOffline,
     covered: target !== null,
     nameOf: people.nameOf,
-    sendCard: chat.sendCard,
+    sendCard: (card, note) => {
+      followSend();
+      return card.kind === "gif"
+        ? checks.send((clientMessageId) =>
+            sendWaiting(card, note, clientMessageId),
+          )
+        : sendWaiting(card, note);
+    },
     toasts: { toast, errorToast },
     warningTrack: "channel-screen: answer warning",
     report: (cause, tags) => Sentry.captureException(cause, { tags }),
@@ -678,7 +692,7 @@ function Conversation({
     [onMessageSettled],
   );
   const jumping = useMessageJump({ ...jump, named: messageId, consumeNamed });
-  useTapTiming(messageId, jumping);
+  useTapTiming(messageId, jumping, jump.drawnIds);
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
@@ -688,6 +702,7 @@ function Conversation({
       viewerId,
       density,
       ...people,
+      nameDrawn: checks.nameDrawn,
       quotes,
       jumpTo: jumping.jumpTo,
       startReply: replyTo,
@@ -699,7 +714,10 @@ function Conversation({
       // quick row or the picker is, `frapp-ui.md` § Emoji picker).
       toggleReaction,
       retry: (message) => void retry(message.client_message_id),
-      discard: (message) => void discard(message.client_message_id),
+      discard: (message) => {
+        checks.letGo(message.client_message_id);
+        void discard(message.client_message_id);
+      },
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
       act:
@@ -715,6 +733,7 @@ function Conversation({
       viewerId,
       density,
       people,
+      checks,
       quotes,
       jumping.jumpTo,
       replyTo,
@@ -774,16 +793,22 @@ function Conversation({
     ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {
       setFollow((count) => count + 1);
       const reply = takeReply();
-      void send(body, {
-        replyToId: reply?.messageId ?? null,
-        mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
-        rolePicks: rolePicks.length > 0 ? rolePicks : null,
-        restoreText,
-      }).then((gone) => {
-        if (!gone && reply) giveBack(reply);
-      });
+      void checks
+        .send((clientMessageId) =>
+          send(body, {
+            replyToId: reply?.messageId ?? null,
+            mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
+            rolePicks: rolePicks.length > 0 ? rolePicks : null,
+            restoreText,
+            clientMessageId,
+            onRefused: () => checks.letGo(clientMessageId),
+          }),
+        )
+        .then((gone) => {
+          if (!gone && reply) giveBack(reply);
+        });
     },
-    [send, takeReply, giveBack],
+    [checks, send, takeReply, giveBack],
   );
   const saveEdit = useCallback(
     (
@@ -801,8 +826,16 @@ function Conversation({
     (kind: CreateKind) => router.push(createPath(channel.id, kind)),
     [router, channel.id],
   );
+  const { sendGif } = chat;
+  const sendGifHere = useCallback<typeof sendGif>(
+    (gif, options) =>
+      checks.send((clientMessageId) =>
+        sendGif(gif, { ...options, clientMessageId }),
+      ),
+    [checks, sendGif],
+  );
   const attach = useComposerAttach(
-    chat,
+    { ...chat, sendGif: sendGifHere },
     channel.id,
     followSend,
     takeGifReply,
@@ -832,6 +865,7 @@ function Conversation({
       blockState={blockState}
       viewerId={viewerId}
       named={channel.type !== "DM"}
+      onTypists={checks.setTypists}
     />
   );
 
@@ -882,6 +916,7 @@ function Conversation({
               follow={follow}
               landing={jumping.landing}
               jumping={jumping.active}
+              endJump={jumping.dismiss}
               resume={resume}
               movedIn={movedIn}
               onVisibleMessages={important.reportVisible}
@@ -892,6 +927,8 @@ function Conversation({
               }
               albumOffer={album.offer}
               typing={typing}
+              inFront={focused}
+              checks={checks}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>

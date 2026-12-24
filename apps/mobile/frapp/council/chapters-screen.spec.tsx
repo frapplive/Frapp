@@ -144,6 +144,7 @@ import {
 } from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
 import { color } from "@/frapp/theme";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -650,6 +651,15 @@ describe("a council's Officers on the phone (#8921)", () => {
     // One address on its own, for someone who shares it and nobody else.
     expect(find("More for Jordan Ellis")).not.toHaveLength(0);
     expect(find("More for Maya Kim")).toHaveLength(0);
+  });
+
+  it("gives way to Chapters when a notice opens the screen where it is", async () => {
+    h.council = { ...h.council, review: { status: "approved" } };
+    await draw();
+    await press("Officers");
+    expect(text()).not.toContain("Member chapters");
+    await act(async () => tellOpenedAgain());
+    expect(text()).toContain("Member chapters");
   });
 
   it("is not there before Frapp approves the council", async () => {

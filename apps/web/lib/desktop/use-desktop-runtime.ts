@@ -25,11 +25,8 @@ import {
 } from "@repo/hooks";
 import { isChatFeedUp } from "@repo/hooks/chat-feed";
 import { unreadNonChatNotificationCount } from "@repo/hooks/notification-rows";
+import type { NotificationRow } from "@repo/hooks/use-notification-list";
 import { isDirectChannel } from "@repo/validation";
-import {
-  deepLinkFor,
-  type NotificationRow,
-} from "@/lib/notifications/deep-link";
 import { asArray } from "@/lib/as-array";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { desktopBridge } from "@/lib/desktop/bridge";
@@ -84,8 +81,15 @@ export const DESKTOP_ASLEEP_MS = 3 * 60_000;
 
 const UNREAD_COUNTS_HASH = hashKey(CHANNEL_UNREAD_COUNTS_KEY);
 
-/** Where a click on a notification goes; null opens nothing. */
-export type NotificationLink = (row: NotificationRow) => string | null;
+/**
+ * Opens what a clicked notification is about by `go`, or nothing. `was` is
+ * where the window was at the click.
+ */
+export type OpenNotification = (
+  row: NotificationRow,
+  was: "behind" | "open",
+  go: (address: string) => void,
+) => void;
 
 /**
  * What the dashboard does only inside the desktop app
@@ -97,15 +101,11 @@ export type NotificationLink = (row: NotificationRow) => string | null;
  * browser pays for none of it. The rules for which rows are raised are in
  * `lib/desktop/notices.ts`.
  *
- * `linkFor` is where a click on a system notification goes, and the shell
- * that mounts the runtime passes its own: today's dashboard opens today's
- * addresses (`deepLinkFor`), and the new look opens its bell's
- * (`entryAddress`), so a click never leaves the look the member is in. With
- * no address, the click only brings the window forward and reads the row.
+ * `openRow` is what a click on a system notification opens: the app's layout
+ * passes its bell's (`openEntry`). Where it opens nothing, the click only
+ * brings the window forward and reads the row.
  */
-export function useDesktopRuntime(
-  linkFor: NotificationLink = deepLinkFor,
-): void {
+export function useDesktopRuntime(openRow: OpenNotification): void {
   const notifications = useNotifications();
   const unread = useChannelUnreadCounts();
   const channels = useChannels();
@@ -302,6 +302,7 @@ export function useDesktopRuntime(
   );
   useEffect(() => {
     open.current = (row, notice) => {
+      const was = document.visibilityState === "hidden" ? "behind" : "open";
       desktopBridge()?.showWindow?.();
       // Belt and braces for the chapter guard above: never read or open a
       // row under a chapter it doesn't belong to.
@@ -309,10 +310,9 @@ export function useDesktopRuntime(
       if (notice.unreadIds.length === 1) markRead.mutate(notice.unreadIds[0]!);
       else if (notice.unreadIds.length > 1)
         markManyRead.mutate({ ids: notice.unreadIds });
-      const address = linkFor(row as NotificationRow);
-      if (address) router.push(address);
+      openRow(row as NotificationRow, was, (address) => router.push(address));
     };
-  }, [markRead, markManyRead, router, chapterId, linkFor]);
+  }, [markRead, markManyRead, router, chapterId, openRow]);
 
   useEffect(() => {
     if (notifications.data === undefined) return;

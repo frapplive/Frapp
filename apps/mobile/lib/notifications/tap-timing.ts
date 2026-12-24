@@ -3,113 +3,131 @@ import * as Sentry from "@sentry/react-native";
 import {
   NOTIFICATION_OPEN_SPAN_OP,
   notificationOpenSpanAttributes,
-  type NotificationOpenOutcome,
+  type NotificationOpenRecord,
 } from "@repo/observability";
+import {
+  getRecorder,
+  type NotificationPress,
+  type PressedNotification,
+} from "@repo/observability/identified-posthog";
 import { JUMP_HELD_COPY } from "@repo/chat-core/jump";
 import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
 
 /**
- * Times a tapped chat notification until its message is drawn, one Sentry
- * span per tap (`notification-open.ts` in `@repo/observability`, #8982). The
- * push runtime starts it as the app is handed the tap, the conversation the
- * tap opened ends it, and it ends as `left` when neither happens: another
- * tap, the conversation closed, the app put away.
+ * Times a tapped chat notification until its message is drawn (#8982). The
+ * recorder keeps its start and its end (`notification-open.ts` in
+ * `@repo/observability`), and tells both its row and, through here, one Sentry
+ * span. The push runtime starts it as the app is handed the tap, and the
+ * conversation the tap opened ends it. It ends as `left` when neither happens:
+ * another tap, the conversation closed, the app put away.
  */
 
-/** A tap being timed. The message only tells taps apart; it is never sent. */
-interface TimedTap {
+/** A tap its conversation ends. The ids only tell taps apart; neither is sent. */
+interface FollowedTap {
+  id: string;
   messageId: string;
-  /** When the app was handed the tap, by `Date.now()`. */
-  tappedAt: number;
   heldBefore: boolean;
-  launchedApp: boolean;
-  /** The message is a reply inside a thread. */
-  inThread: boolean;
+  press?: NotificationPress;
 }
 
-let timing: TimedTap | null = null;
+let followed: FollowedTap | null = null;
 
-/** Starts timing a tap, unless its conversation is on screen already. */
+/** Starts timing a tap about one message, unless it is being timed already. */
 export function startTapTiming(
-  messageId: string,
-  {
-    launchedApp,
-    inThread,
-    onScreen = false,
-  }: Pick<TimedTap, "launchedApp" | "inThread"> & { onScreen?: boolean },
-): void {
+  id: string,
+  tell: () => PressedNotification,
+  { messageId, inThread }: { messageId: string; inThread: boolean },
+): NotificationPress | undefined {
   // The launch read and the listener can both hand over the same tap.
-  if (timing?.messageId === messageId) return;
-  endTapTiming("left");
-  if (onScreen) return;
-  timing = {
-    messageId,
-    tappedAt: Date.now(),
-    heldBefore: false,
-    launchedApp,
-    inThread,
-  };
+  if (followed && followed.id === id) return followed.press;
+  const tap: FollowedTap = { id, messageId, heldBefore: false };
+  tap.press = getRecorder()?.notificationPressed(() => {
+    const pressed = tell();
+    return {
+      ...pressed,
+      untilMessage: true,
+      onEnd: (outcome, ms) => {
+        if (followed === tap) followed = null;
+        sendSpan({
+          outcome,
+          waitMs: Math.round(ms),
+          heldBefore: tap.heldBefore,
+          launchedApp: pressed.was === "closed",
+          inThread,
+        });
+      },
+    };
+  });
+  followed = tap;
+  return tap.press;
 }
 
-/** Notes that the phone already held the message as its tap was let through. */
-export function noteTapHeldBefore(messageId: string): void {
-  if (timing?.messageId === messageId) timing.heldBefore = true;
-}
-
-/** Ends the timing under way; with `messageId`, only when it is that one's. */
-export function endTapTiming(
-  outcome: NotificationOpenOutcome,
-  messageId?: string,
-): void {
-  const tap = timing;
-  if (!tap || (messageId !== undefined && messageId !== tap.messageId)) return;
-  timing = null;
+function sendSpan(open: NotificationOpenRecord): void {
   const endedAt = Date.now();
   try {
     Sentry.startInactiveSpan({
       name: "open chat from notification",
       op: NOTIFICATION_OPEN_SPAN_OP,
       forceTransaction: true,
-      startTime: tap.tappedAt / 1000,
-      attributes: notificationOpenSpanAttributes({
-        outcome,
-        waitMs: endedAt - tap.tappedAt,
-        heldBefore: tap.heldBefore,
-        launchedApp: tap.launchedApp,
-        inThread: tap.inThread,
-      }),
+      startTime: (endedAt - open.waitMs) / 1000,
+      attributes: notificationOpenSpanAttributes(open),
     }).end(endedAt / 1000);
   } catch {
     // Recording a wait never adds to it.
   }
 }
 
+/** Notes that the phone already held the message as its tap was let through. */
+export function noteTapHeldBefore(messageId: string): void {
+  if (followed?.messageId === messageId) followed.heldBefore = true;
+}
+
+/** The tap that opened this screen at `named`, kept once the route drops the name. */
+function useOpenedBy(named: string | null) {
+  const opened = useRef<FollowedTap | null>(null);
+  useEffect(() => {
+    if (named && followed?.messageId === named) opened.current = followed;
+  }, [named]);
+  return opened;
+}
+
+/** How long a message its jump was called off for may still take to be drawn. */
+const STILL_COMING_MS = 10_000;
+
 /**
  * Ends the timing with what the conversation did about the message its route
  * names. Waiting on the block list isn't an end: the message still opens once
- * the list is in.
+ * the list is in. Nor is a jump called off by a send, another jump or Dismiss:
+ * the message may still come, and is shown once it is drawn.
  */
 export function useTapTiming(
   named: string | null,
-  jump: { landing: JumpLanding | null; notice: JumpNotice | null },
+  jump: {
+    landing: JumpLanding | null;
+    notice: JumpNotice | null;
+    sought: string | null;
+  },
+  drawnIds: ReadonlySet<string>,
 ): void {
+  const { notice, sought } = jump;
   const landed = jump.landing?.id ?? null;
-  const { notice } = jump;
   const stopped =
     notice !== null && !notice.seeking && notice.line !== JUMP_HELD_COPY;
-  // Kept once the route has dropped it: the notice comes after that.
-  const opened = useRef<string | null>(null);
+  const opened = useOpenedBy(named);
   useEffect(() => {
-    if (named) opened.current = named;
-  }, [named]);
+    const tap = opened.current;
+    if (!tap) return;
+    const calledOff = sought !== tap.messageId;
+    if (calledOff ? drawnIds.has(tap.messageId) : landed)
+      tap.press?.ended("shown");
+    else if (stopped && !calledOff) tap.press?.ended("unreachable");
+  }, [opened, landed, stopped, sought, drawnIds]);
   useEffect(() => {
-    if (landed) endTapTiming("shown", landed);
-  }, [landed]);
-  useEffect(() => {
-    if (stopped && opened.current) {
-      endTapTiming("unreachable", opened.current);
-    }
-  }, [stopped]);
+    const tap = opened.current;
+    if (!tap || tap !== followed || sought === tap.messageId) return;
+    const timer = setTimeout(() => tap.press?.ended("left"), STILL_COMING_MS);
+    return () => clearTimeout(timer);
+  }, [opened, sought]);
 }
 
 /**
@@ -118,14 +136,7 @@ export function useTapTiming(
  * for the same message that replaced the screen is timed on.
  */
 export function useTapLeft(named: string | null): void {
-  const opened = useRef<TimedTap | null>(null);
-  useEffect(() => {
-    if (named && timing?.messageId === named) opened.current = timing;
-  }, [named]);
-  useEffect(() => {
-    const tap = opened;
-    return () => {
-      if (tap.current && tap.current === timing) endTapTiming("left");
-    };
-  }, []);
+  const opened = useOpenedBy(named);
+  // Nothing, once it has ended.
+  useEffect(() => () => opened.current?.press?.ended("left"), [opened]);
 }
