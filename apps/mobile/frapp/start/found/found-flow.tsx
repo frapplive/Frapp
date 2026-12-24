@@ -29,6 +29,7 @@ import { NameStep } from "../name-step";
 import { JOIN_FLOW_PATH, SIGN_IN_FLOW_PATH } from "../paths";
 import { Stage } from "../stage";
 import { ColorStep } from "./color-step";
+import { CouncilStep } from "./council-step";
 import { useHeldLogo } from "./held-logo";
 import { ReadyStep } from "./ready-step";
 import { SettingUpStep } from "./setting-up-step";
@@ -140,11 +141,14 @@ function Founding({
     retry: flow.tryAgain,
   });
 
-  // No Back is drawn on these two, so Android's own is answered here: held
-  // while the chapter is being made, and into it once it is ready.
+  // No Back is drawn on these, so Android's own is answered here: held while
+  // the chapter is being made, "Not now" to its council, and into it once it
+  // is ready.
   const { back } = flow;
   useAndroidBack(
-    flow.step === "setting-up" || flow.step === "ready"
+    flow.step === "setting-up" ||
+      flow.step === "council" ||
+      flow.step === "ready"
       ? () => back?.()
       : undefined,
   );
@@ -169,6 +173,8 @@ function Founding({
       );
     case "setting-up":
       return <SettingUpStep flow={flow} />;
+    case "council":
+      return <CouncilStep flow={flow} />;
     case "ready":
       return <ReadyStep flow={flow} />;
     case "share":

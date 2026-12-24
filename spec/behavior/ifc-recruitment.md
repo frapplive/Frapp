@@ -358,7 +358,7 @@ Built for the web and the phone in #8802 (2026-12-23). One form for the whole co
 **The form itself**
 - It is the chapter form's page, codes, emails and withdraw link, at `/f/<form-slug>`, with the council as its tenant. It has no questions, blurb or referrer yet.
 - It exists from the first time an officer opens it, taking sign-ups. The council's season decides when it does: it needs an approved council that recruits, with a season open. Before that the page says the day sign-ups open.
-- **The chapters on it** are the ones the council has accepted, with Recruitment on, less NPHC chapters. The officers' page names those left off because Recruitment is off.
+- **The chapters on it** are the ones the council has accepted, with Recruitment on, less NPHC chapters, and the ones it has [invited that aren't on Frapp yet](../architecture/school-layer.md#inviting-a-chapter-that-isnt-on-frapp), whose candidates are held until they join (#9071). The officers' page names those left off because Recruitment is off.
 
 **What a submission does** (`submit_council_interest_form`, one transaction)
 - Creates or finds the PNM, puts them on the season's master list, and gives each ticked chapter an interest and a candidate by [the chapter form's rules](#what-a-submission-does).

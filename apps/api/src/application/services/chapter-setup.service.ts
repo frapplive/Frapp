@@ -11,6 +11,8 @@ import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.reposit
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import { COUNCIL_CHAPTER_INVITE_REPOSITORY } from '#domain/repositories/council-chapter-invite.repository.interface';
+import type { ICouncilChapterInviteRepository } from '#domain/repositories/council-chapter-invite.repository.interface';
 import { COUNCIL_SCHOOL_SHARE_REPOSITORY } from '#domain/repositories/council-school-share.repository.interface';
 import type { ICouncilSchoolShareRepository } from '#domain/repositories/council-school-share.repository.interface';
 import { INTEREST_FORM_REPOSITORY } from '#domain/repositories/interest-form.repository.interface';
@@ -102,6 +104,8 @@ export class ChapterSetupService {
     private readonly forms: IInterestFormRepository,
     @Inject(COUNCIL_SCHOOL_SHARE_REPOSITORY)
     private readonly shares: ICouncilSchoolShareRepository,
+    @Inject(COUNCIL_CHAPTER_INVITE_REPOSITORY)
+    private readonly emailInvites: ICouncilChapterInviteRepository,
   ) {}
 
   async read(
@@ -217,16 +221,22 @@ export class ChapterSetupService {
   }
 
   /**
-   * A chapter joined, or the council asked one to. One put on hold is
-   * neither, and a chapter's own ask is the council's to answer, not done.
+   * A chapter joined, or the council asked one to, by email too. One put on
+   * hold is neither, and a chapter's own ask is the council's to answer, not
+   * done.
    */
   private async councilChapters(councilId: string): Promise<ChapterSetupLine> {
-    const links = await this.affiliations.findLiveLinksForCouncil(councilId);
+    const [links, emailed] = await Promise.all([
+      this.affiliations.findLiveLinksForCouncil(councilId),
+      this.emailInvites.findByCouncil(councilId),
+    ]);
     const count = links.filter((link) => link.status === 'accepted').length;
-    const waiting = links.filter(
-      (link) =>
-        link.status === 'proposed' && link.proposed_by_side === 'council',
-    ).length;
+    const waiting =
+      emailed.length +
+      links.filter(
+        (link) =>
+          link.status === 'proposed' && link.proposed_by_side === 'council',
+      ).length;
     return {
       ...EMPTY,
       key: 'council-chapters',

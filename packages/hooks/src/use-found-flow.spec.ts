@@ -120,6 +120,12 @@ describe("starting a chapter", () => {
       return { data: await answers[key]?.() };
     };
   const client = { GET: ask("GET"), POST: ask("POST"), PATCH: ask("PATCH") };
+  const COUNCIL = "PATCH /v1/chapter/affiliations/councils/{linkId}";
+  const invited = () => ({
+    council_invites: [
+      { link_id: "link-1", council_name: "Cyprus-Rhodes IFC", recruits: true },
+    ],
+  });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -153,6 +159,7 @@ describe("starting a chapter", () => {
       "GET /v1/chapters": () => [],
       "GET /v1/channels": () => CHANNELS,
       "GET /v1/members/me/nickname": () => ({ enabled: false, nickname: null }),
+      "GET /v1/activity/needs-you": () => ({ council_invites: [] }),
       "GET /v1/invites/chapter-link/mine": () => ({
         link: linkMade ? { token: "tok-1" } : null,
       }),
@@ -279,7 +286,7 @@ describe("starting a chapter", () => {
       const { queryKey } = accessibleChaptersQuery(client as never);
       queryClient.current.setQueryData(queryKey, []);
       await queryClient.current.invalidateQueries({ queryKey });
-      answers["GET /v1/chapters"] = () => [{ id: "ch-ktg" }];
+      answers["GET /v1/chapters"] = () => [{ chapter_id: "ch-ktg" }];
       const { result } = open(true);
       expect(result.current).toEqual({ to: null });
       await wait();
@@ -300,7 +307,7 @@ describe("starting a chapter", () => {
     it("leads the same way once it has, whatever is made after", async () => {
       const { result, rerender } = open(true);
       holdFoundingChoice(null);
-      answers["GET /v1/chapters"] = () => [{ id: "ch-ktg" }];
+      answers["GET /v1/chapters"] = () => [{ chapter_id: "ch-ktg" }];
       rerender({ signedIn: true });
       await wait();
       expect(result.current).toEqual({ to: "flow", start: PICKED });
@@ -674,12 +681,26 @@ describe("starting a chapter", () => {
 
     it("makes no second chapter for someone who got one meanwhile, and goes into the app", async () => {
       const run = await named();
-      answers["GET /v1/chapters"] = () => [{ id: "ch-other" }];
+      answers["GET /v1/chapters"] = () => [{ chapter_id: "ch-other" }];
       act(() => run.flow().setUp());
       await run.settle();
       expect(go.intoApp).toHaveBeenCalledExactlyOnceWith(null);
       expect(asked).not.toContain("POST /v1/chapters/onboard");
       expect(heldFoundingChoice()).toBeNull();
+    });
+
+    it("makes it for someone who was in another space when they came (#9071)", async () => {
+      const theirs = [{ chapter_id: "council-1" }];
+      queryClient.current.setQueryData(
+        accessibleChaptersQuery(client as never).queryKey,
+        theirs as never,
+      );
+      answers["GET /v1/chapters"] = () => theirs;
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(asked).toContain("POST /v1/chapters/onboard");
+      expect(go.intoApp).not.toHaveBeenCalled();
     });
 
     it("lets the API answer a try after one that was lost on the way back", async () => {
@@ -688,7 +709,7 @@ describe("starting a chapter", () => {
       act(() => run.flow().setUp());
       await run.settle();
       // It was made after all, and is what the same ask is answered with.
-      answers["GET /v1/chapters"] = () => [{ id: "ch-ktg" }];
+      answers["GET /v1/chapters"] = () => [{ chapter_id: "ch-ktg" }];
       answers["POST /v1/chapters/onboard"] = () => ({ id: "ch-ktg" });
       act(() => run.flow().tryAgain());
       await run.settle();
@@ -742,6 +763,84 @@ describe("starting a chapter", () => {
       expect(go.intoApp).toHaveBeenCalledExactlyOnceWith(null);
       expect(heldFoundingChoice()).toBeNull();
       expect(logo.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a council that invited the chapter before it was here (#9071)", () => {
+    beforeEach(() => {
+      answers["GET /v1/activity/needs-you"] = invited;
+      answers[COUNCIL] = () => ({});
+    });
+    /** As far as the question. */
+    async function asking() {
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      await run.beats(4);
+      expect(run.flow().step).toBe("council");
+      return run;
+    }
+
+    it("asks once, and its flag goes up with the yes", async () => {
+      const run = await asking();
+      expect(run.flow().council).toMatchObject({
+        title: "Join Cyprus-Rhodes IFC?",
+      });
+      expect(run.flow().house.council).toBeNull();
+      act(() => run.flow().council!.join());
+      expect(run.flow().step).toBe("ready");
+      expect(run.flow().house.council).toBe("Cyprus-Rhodes IFC");
+      await run.settle();
+      expect(asked).toContain(COUNCIL);
+      expect(say).not.toHaveBeenCalled();
+      expect(run.flow().house.council).toBe("Cyprus-Rhodes IFC");
+      expect(steps.filter((step) => step.startsWith("join-council"))).toEqual([
+        "join-council reached",
+        "join-council finished",
+      ]);
+    });
+
+    it("takes the flag down and says so when it didn't save", async () => {
+      answers[COUNCIL] = refuses({ statusCode: 500 });
+      const run = await asking();
+      act(() => run.flow().council!.join());
+      await run.settle();
+      expect(run.flow().step).toBe("ready");
+      expect(run.flow().house.council).toBeNull();
+      expect(say).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        "found-flow: join council failed",
+      );
+      expect(steps).toContain("join-council failed server");
+    });
+
+    it.each([
+      [
+        "Not now",
+        (flow: ReturnType<typeof useFoundFlow>) => flow.council!.notNow(),
+      ],
+      ["Back", (flow: ReturnType<typeof useFoundFlow>) => flow.back!()],
+    ])("answers nothing on %s", async (_, leave) => {
+      const run = await asking();
+      act(() => leave(run.flow()));
+      await run.settle();
+      expect(run.flow().step).toBe("ready");
+      expect(run.flow().house.council).toBeNull();
+      expect(asked).not.toContain(COUNCIL);
+      expect(go.intoApp).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["never answers", never, WAITS.longest],
+      ["can't be read", refuses({ statusCode: 500 }), 0],
+    ])("isn't kept from ready by a read that %s", async (_, answer, wait) => {
+      answers["GET /v1/activity/needs-you"] = answer;
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      await run.settle(wait);
+      await run.beats(4);
+      expect(run.flow().step).toBe("ready");
     });
   });
 

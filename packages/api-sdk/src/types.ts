@@ -8541,6 +8541,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/chapters/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The council's invites to chapters that aren't on Frapp
+         * @description Newest first. `chapter_id` is there once somebody else has set the chapter up, and the council can then invite it like any other.
+         */
+        get: operations["CouncilChaptersController_listInvites_v1"];
+        put?: never;
+        /**
+         * Invite a chapter that isn't on Frapp, by email
+         * @description Sends once the council is approved. Inviting the same chapter again sends to the new address instead. 404 `affiliation.not_found` for a chapter that isn't one the council can invite; 409 `chapter.already_on_frapp`.
+         */
+        post: operations["CouncilChaptersController_inviteByEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/invites/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chapters at the council's school that aren't on Frapp
+         * @description From the chapter directory, of a kind the council's type takes and not invited yet, by name.
+         */
+        get: operations["CouncilChaptersController_listInviteCandidates_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an invite to a chapter that isn't on Frapp */
+        delete: operations["CouncilChaptersController_cancelInvite_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council/chapters/{linkId}": {
         parameters: {
             query?: never;
@@ -8559,6 +8620,23 @@ export interface paths {
          * @description 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).
          */
         patch: operations["CouncilChaptersController_decide_v1"];
+        trace?: never;
+    };
+    "/v1/council-invites/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chapters a council invited by the caller's verified address, waiting to be set up */
+        get: operations["CouncilInviteController_listMine_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/council/recruitment/seasons": {
@@ -20298,6 +20376,73 @@ export interface components {
              */
             chapter_id: string;
         };
+        DirectoryChapterDto: {
+            /** @example Phi Gamma Delta */
+            name: string;
+            /** @example ifc */
+            org_archetype: string | null;
+            /** @example Rensselaer Polytechnic Institute */
+            university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
+            /** Format: uuid */
+            directory_id: string;
+        };
+        CouncilChapterInviteDto: {
+            /** Format: uuid */
+            id: string;
+            chapter: components["schemas"]["DirectoryChapterDto"];
+            /** @description Null once that person deleted their account. */
+            email: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The chapter on Frapp, once somebody the invite did not go to set it up.
+             */
+            chapter_id: string | null;
+        };
+        InviteDirectoryChapterDto: {
+            /**
+             * Format: uuid
+             * @description The chapter's row in the chapter directory.
+             */
+            directory_id: string;
+            /**
+             * @description Somebody in the chapter. Whoever reads it sets it up.
+             * @example president@example.com
+             */
+            email: string;
+        };
+        WaitingDirectoryRowDto: {
+            /** Format: uuid */
+            id: string;
+            org_letters: string;
+            /** @example Phi Gamma Delta */
+            org_name: string;
+            /** @example ifc */
+            archetype: string;
+            chapter_designation: string | null;
+            /** @example Rensselaer Polytechnic Institute */
+            university: string;
+            university_short: string;
+            founded_year: number | null;
+            default_colors: Record<string, never>;
+            website: string | null;
+            /** @description Always false here. */
+            on_frapp: boolean;
+        };
+        WaitingCouncilInviteDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example RPI IFC */
+            council_name: string;
+            /** @description The row, as `GET /v1/chapter-directory/search` answers it. */
+            chapter: components["schemas"]["WaitingDirectoryRowDto"];
+        };
         CreateRecruitmentSeasonDto: {
             /** @example Spring 2027 */
             term: string;
@@ -20350,6 +20495,8 @@ export interface components {
             name: string;
             /** @description Its short name, else the letters it shows, else null. */
             mark_text: string | null;
+            /** @description Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids. */
+            invited: boolean;
             /** @description How many candidates picked it. */
             interested: number;
             /** @description Every bid it sent, whatever came of it. */
@@ -40886,6 +41033,122 @@ export interface operations {
             };
         };
     };
+    CouncilChaptersController_listInvites_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterInviteDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_inviteByEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteDirectoryChapterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterInviteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_listInviteCandidates_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryChapterDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_cancelInvite_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilChaptersController_decide_v1: {
         parameters: {
             query?: never;
@@ -40907,6 +41170,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilLinkDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilInviteController_listMine_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingCouncilInviteDto"][];
                 };
             };
             /** @description Error */

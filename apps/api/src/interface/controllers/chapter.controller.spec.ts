@@ -123,11 +123,16 @@ describe('ChapterController', () => {
       const expectedResult = { id: 'chapter-1' } as any;
       chapterOnboardingService.onboard.mockResolvedValue(expectedResult);
 
-      const result = await controller.onboard(userId, dto);
+      const result = await controller.onboard(
+        userId,
+        'founder@example.com',
+        dto,
+      );
 
       expect(chapterOnboardingService.onboard).toHaveBeenCalledWith(
         userId,
         dto,
+        'founder@example.com',
       );
       expect(result).toEqual(expectedResult);
     });

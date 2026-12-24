@@ -33,6 +33,7 @@ export * from './chat-scheduled-message.entity';
 export * from './chat-sidebar.entity';
 export * from './chat.entity';
 export * from './corpus.entity';
+export * from './council-chapter-invite.entity';
 export * from './council-chapter.entity';
 export * from './council-event.entity';
 export * from './council-officer.entity';

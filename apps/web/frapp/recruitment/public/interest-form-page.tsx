@@ -219,7 +219,7 @@ export function InterestFormPage({
   );
 }
 
-/** Signed up on a council's form: the chapters that have their details now. */
+/** Signed up on a council's form, with the chapters they picked. */
 function CouncilDone({
   council,
   chapters,
@@ -232,7 +232,7 @@ function CouncilDone({
       title={COUNCIL_FORM_COPY.doneTitle}
       body={
         chapters.length > 0
-          ? COUNCIL_FORM_COPY.doneChapters(chapters.length)
+          ? COUNCIL_FORM_COPY.doneChapters
           : COUNCIL_FORM_COPY.doneNone(council)
       }
     >

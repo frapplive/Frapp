@@ -20,11 +20,14 @@ import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import type { HouseView, HouseYou } from "@repo/house-scene/view";
 import {
+  CHANNELS_HOME_WORDS,
+  COUNCIL_INVITE_WORDS,
   OFFLINE_COPY,
   resolveChapterMark,
   START_WORDS,
   toastLine,
   type ClientAnalyticsApp,
+  type StartFunnelStepInput,
 } from "@repo/validation";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { DEFAULT_CHAPTER_ACCENT, type AccentSwatch } from "./chapter-identity";
@@ -40,6 +43,7 @@ import {
   type FoundingChoice,
 } from "./founding";
 import { landingChannelId, type LandingChannel } from "./landing-channel";
+import { useNeedsYouRead } from "./needs-you";
 import {
   accentColorName,
   accentSwatchGroups,
@@ -59,6 +63,10 @@ import {
   useOnboardChapter,
 } from "./use-chapters";
 import { useChannels } from "./use-chat";
+import {
+  affiliationErrorCopy,
+  useDecideChapterCouncil,
+} from "./use-council-chapters";
 import type { CopyState } from "./use-copy-state";
 import { actionFailure } from "./use-failure-line";
 import { useCreateChapterLink, useMyChapterLinkShare } from "./use-invites";
@@ -72,14 +80,22 @@ import {
 /**
  * Where starting a chapter stands. `hang` is the room taking in the chapter
  * that was picked: its name goes up, and its pennant and plaque after it, with
- * nothing to press. One typed in by hand is on the wall already.
+ * nothing to press. One typed in by hand is on the wall already. `council` is
+ * asked only where a council invited the chapter before it was here (#9071).
  */
 export type FoundStep =
-  "hang" | "color" | "name" | "setting-up" | "ready" | "share";
+  "hang" | "color" | "name" | "setting-up" | "council" | "ready" | "share";
 
 /** How many colors are offered. */
 const DOTS = 8;
 const SET_UP_FAILED = "found-flow: set up failed";
+
+/** The steps recorded as they come up; the rest are recorded by a press. */
+const REACHED: Partial<Record<FoundStep, Pick<StartFunnelStepInput, "step">>> =
+  {
+    color: { step: "choose-look" },
+    council: { step: "join-council" },
+  };
 
 /** What only an app can do. */
 export type FoundCalls = {
@@ -116,6 +132,9 @@ export type FoundWaits = {
   /** `copiedThenIn` */
   copied: number;
 };
+
+/** The council that invited the chapter, asked about once it is made. */
+type Inviting = { linkId: string; name: string; recruits: boolean };
 
 /** A picture kept on the device until there is a chapter to send it to. */
 type Held = { send: () => Promise<void> };
@@ -212,6 +231,10 @@ export function useFoundFlow({
   // The link is out: there is no unsent invitation to go back to.
   const [out, setOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [inviting, setInviting] = useState<Inviting | null>(null);
+  // The flag of the council it said yes to.
+  const [council, setCouncil] = useState<string | null>(null);
+  const { mutateAsync: decide } = useDecideChapterCouncil();
   const making = useRef(false);
   const tried = useRef(false);
   const looked = useRef(false);
@@ -226,11 +249,9 @@ export function useFoundFlow({
   const open = madeId !== null && activeChapterId === madeId;
   const channels = useChannels({ enabled: open });
   const link = useFoundingLink(open, calls.joinUrl);
+  const waiting = useNeedsYouRead({ enabled: open });
 
-  useStartStepReached(
-    record,
-    step === "color" ? { step: "choose-look" } : null,
-  );
+  useStartStepReached(record, REACHED[step] ?? null);
 
   const goOn = useCallback(
     () => setStep((now) => (now === "hang" ? "color" : now)),
@@ -250,14 +271,26 @@ export function useFoundFlow({
       {
         key: "link" as const,
         words: START_WORDS.inviteLink,
-        known: link.state !== "waiting",
+        // The last thing said, so what is asked next is known with it.
+        known: link.state !== "waiting" && !waiting.isPending,
         has: link.state === "ready",
       },
     ],
     up: step === "setting-up",
     made: madeId !== null,
     waits,
-    done: () => setStep((now) => (now === "setting-up" ? "ready" : now)),
+    done: () => {
+      if (step !== "setting-up") return;
+      const invite = waiting.data?.council_invites?.[0];
+      if (invite) {
+        setInviting({
+          linkId: invite.link_id,
+          name: invite.council_name,
+          recruits: invite.recruits,
+        });
+      }
+      setStep(invite ? "council" : "ready");
+    },
   });
 
   const enter = () =>
@@ -282,6 +315,17 @@ export function useFoundFlow({
     return () => clearTimeout(timer);
   }, [leaving, waits.copied]);
 
+  // The spaces they were in when they came: a council's officer can be here to
+  // set up their own chapter.
+  const [before] = useState(
+    () =>
+      new Set(
+        queryClient
+          .getQueryData(accessibleChaptersQuery(client).queryKey)
+          ?.map(({ chapter_id }) => chapter_id),
+      ),
+  );
+
   /**
    * Whether they got a chapter while this page was open, in another tab or on
    * another phone: that one is theirs, and this would be a second. Asked once:
@@ -295,7 +339,7 @@ export function useFoundFlow({
         staleTime: 0,
         retry: false,
       });
-      return chapters.length > 0;
+      return chapters.some(({ chapter_id }) => !before.has(chapter_id));
     } catch {
       // Whatever is wrong, making the chapter says it.
       return false;
@@ -398,6 +442,33 @@ export function useFoundFlow({
     );
   }
 
+  /**
+   * Joining the council that invited it. The flag goes up with the press, and
+   * comes down again if it didn't save: the invite is in Needs you then, as it
+   * is for "Not now".
+   */
+  async function join() {
+    if (!inviting) return;
+    setCouncil(inviting.name);
+    setStep("ready");
+    try {
+      await decide({ linkId: inviting.linkId, status: "accepted" });
+      record({ step: "join-council", outcome: "finished" });
+    } catch (caught) {
+      record({
+        step: "join-council",
+        outcome: "failed",
+        reason: startFailureOf(caught, offline || !onlineManager.isOnline()),
+      });
+      setCouncil(null);
+      say(
+        affiliationErrorCopy(caught, CHANNELS_HOME_WORDS.failed),
+        "found-flow: join council failed",
+      );
+    }
+  }
+  const notNow = () => setStep("ready");
+
   async function share() {
     if (!link.url || sharing) return;
     setLeaving(false);
@@ -465,7 +536,7 @@ export function useFoundFlow({
     name,
     accent,
     /** The room as it stands. The name step draws its own frame in it. */
-    house: houseAt(step, room, you, ticked),
+    house: { ...houseAt(step, room, you, ticked), council },
     roomWith: (withYou: HouseYou): HouseView =>
       roomBeingStarted(room, { coloured: true, you: withYou }),
     /** A tap while the room takes the chapter in. */
@@ -484,6 +555,13 @@ export function useFoundFlow({
     named: named.locked ? { ...named, asks: false } : named,
     setUp: () => void setUp(),
     rows,
+    /** The one question, for a chapter a council invited. */
+    council: inviting && {
+      title: COUNCIL_INVITE_WORDS.title(inviting.name),
+      sees: COUNCIL_INVITE_WORDS.sees(inviting.recruits),
+      join: () => void join(),
+      notNow,
+    },
     invite: () => {
       setShareFailed(false);
       setStep("share");
@@ -532,6 +610,8 @@ export function useFoundFlow({
           };
         case "setting-up":
           return null;
+        case "council":
+          return notNow;
         case "ready":
           return enter;
         case "share":
@@ -555,6 +635,7 @@ function houseAt(
     case "name":
       return roomBeingStarted(room, { coloured: true, you });
     case "setting-up":
+    case "council":
       return roomBeingStarted(room, { coloured: true, you, has: ticked });
     case "ready":
     case "share":

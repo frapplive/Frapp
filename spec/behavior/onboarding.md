@@ -21,6 +21,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 ## Find your chapter
 - A signed-in account with no chapter lands in a bare room with one search (`/join` with no invite), and any invite already waiting for it above. It replaced a page of four buttons and the founder's own search step (Paul, 2026-12-19, #8311).
 - A chapter already on Frapp never leads to founding, only to pasting an invite. A chapter at the person's own school that the directory has no row for is found by the same search, so nobody starts one that is already here (#7767).
+- A council's invite waits there too, for whoever has the address it went to, already in a space or not, and opens setting up the chapter it names ([the council's side](../architecture/school-layer.md#inviting-a-chapter-that-isnt-on-frapp)).
 - "Add" is always there once something is typed, while the search loads and after it fails too, so adding a chapter never depends on the directory answering. It replaced "Not listed", which Paul said "makes no sense" (2026-12-19).
 - The search lists three at most, because the next letter finds the rest and a longer list would cover the room.
 - A chapter added by hand is typed one thing at a time, each going up on the wall. Its school is offered from Frapp's own list, so a council there can find it, and what was typed is kept when it isn't on that list.
@@ -39,6 +40,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The founder's name is saved first, so its founder is a person in the chapter from the moment it exists. Whoever sets a chapter up starts as President.
 - The logo is sent after the chapter is made, because there is nowhere to keep it before. One that didn't upload is said there, and is added from Settings.
 - A chapter that couldn't be made goes back to the name step with everything kept, and one press tries again.
+- A chapter whose council had already invited it is asked one question before that, whether to join. Nobody else is asked about councils (Paul, 2026-12-23: "Council invites, an officer says yes").
 - Then the founder can send the invite link, or leave it for later, and lands in #general.
 
 ## Starting a council

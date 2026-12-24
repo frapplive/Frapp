@@ -126,6 +126,7 @@ const chapter = (id: string, name: string, joined = 0) => ({
   chapter_id: id,
   name,
   mark_text: null,
+  invited: false,
   interested: 2,
   bids: joined,
   bids_out: 0,
@@ -281,6 +282,19 @@ describe("a council's Recruitment", () => {
     const joined = screen.getByRole("region", { name: "Delta Rho" });
     expect(within(joined).getByText("Sam Example")).toBeInTheDocument();
     expect(within(joined).queryByText("Owen Example")).not.toBeInTheDocument();
+  });
+
+  it("says a chapter that isn't on Frapp is invited, with no bids (#9071)", async () => {
+    state.list.data = {
+      ...LIST,
+      chapters: [{ ...chapter("ci-1", "Omega Chi"), invited: true }],
+    };
+    render(<CouncilRecruitmentPage />);
+    await userEvent.click(screen.getByText("Chapters"));
+    const cells = within(screen.getByRole("row", { name: /Omega Chi/ }))
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+    expect(cells.slice(1)).toEqual(["2", "", "Invited"]);
   });
 
   it("doesn't say 'yet' of a season that is over", () => {

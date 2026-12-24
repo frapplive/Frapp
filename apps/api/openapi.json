@@ -27434,6 +27434,173 @@
         ]
       }
     },
+    "/v1/council/chapters/invites": {
+      "get": {
+        "description": "Newest first. `chapter_id` is there once somebody else has set the chapter up, and the council can then invite it like any other.",
+        "operationId": "CouncilChaptersController_listInvites_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilChapterInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The council's invites to chapters that aren't on Frapp",
+        "tags": [
+          "Councils"
+        ]
+      },
+      "post": {
+        "description": "Sends once the council is approved. Inviting the same chapter again sends to the new address instead. 404 `affiliation.not_found` for a chapter that isn't one the council can invite; 409 `chapter.already_on_frapp`.",
+        "operationId": "CouncilChaptersController_inviteByEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteDirectoryChapterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilChapterInviteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite a chapter that isn't on Frapp, by email",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/invites/candidates": {
+      "get": {
+        "description": "From the chapter directory, of a kind the council's type takes and not invited yet, by name.",
+        "operationId": "CouncilChaptersController_listInviteCandidates_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DirectoryChapterDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chapters at the council's school that aren't on Frapp",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/invites/{inviteId}": {
+      "delete": {
+        "operationId": "CouncilChaptersController_cancelInvite_v1",
+        "parameters": [
+          {
+            "name": "inviteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel an invite to a chapter that isn't on Frapp",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
     "/v1/council/chapters/{linkId}": {
       "patch": {
         "description": "404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
@@ -27486,6 +27653,46 @@
           }
         ],
         "summary": "Answer a chapter's request, suspend, reinstate or remove",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council-invites/mine": {
+      "get": {
+        "operationId": "CouncilInviteController_listMine_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WaitingCouncilInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chapters a council invited by the caller's verified address, waiting to be set up",
         "tags": [
           "Councils"
         ]
@@ -59966,6 +60173,180 @@
           "chapter_id"
         ]
       },
+      "DirectoryChapterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Phi Gamma Delta"
+          },
+          "org_archetype": {
+            "type": "string",
+            "nullable": true,
+            "example": "ifc"
+          },
+          "university": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
+          },
+          "directory_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "name",
+          "org_archetype",
+          "university",
+          "mark_text",
+          "directory_id"
+        ]
+      },
+      "CouncilChapterInviteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/DirectoryChapterDto"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once that person deleted their account."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter on Frapp, once somebody the invite did not go to set it up."
+          }
+        },
+        "required": [
+          "id",
+          "chapter",
+          "email",
+          "created_at",
+          "chapter_id"
+        ]
+      },
+      "InviteDirectoryChapterDto": {
+        "type": "object",
+        "properties": {
+          "directory_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter's row in the chapter directory."
+          },
+          "email": {
+            "type": "string",
+            "description": "Somebody in the chapter. Whoever reads it sets it up.",
+            "example": "president@example.com",
+            "maxLength": 320
+          }
+        },
+        "required": [
+          "directory_id",
+          "email"
+        ]
+      },
+      "WaitingDirectoryRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "org_letters": {
+            "type": "string"
+          },
+          "org_name": {
+            "type": "string",
+            "example": "Phi Gamma Delta"
+          },
+          "archetype": {
+            "type": "string",
+            "example": "ifc"
+          },
+          "chapter_designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "university": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "university_short": {
+            "type": "string"
+          },
+          "founded_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_colors": {
+            "type": "object"
+          },
+          "website": {
+            "type": "string",
+            "nullable": true
+          },
+          "on_frapp": {
+            "type": "boolean",
+            "description": "Always false here."
+          }
+        },
+        "required": [
+          "id",
+          "org_letters",
+          "org_name",
+          "archetype",
+          "chapter_designation",
+          "university",
+          "university_short",
+          "founded_year",
+          "default_colors",
+          "website",
+          "on_frapp"
+        ]
+      },
+      "WaitingCouncilInviteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "council_name": {
+            "type": "string",
+            "example": "RPI IFC"
+          },
+          "chapter": {
+            "description": "The row, as `GET /v1/chapter-directory/search` answers it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WaitingDirectoryRowDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "council_name",
+          "chapter"
+        ]
+      },
       "CreateRecruitmentSeasonDto": {
         "type": "object",
         "properties": {
@@ -60097,6 +60478,10 @@
             "nullable": true,
             "description": "Its short name, else the letters it shows, else null."
           },
+          "invited": {
+            "type": "boolean",
+            "description": "Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids."
+          },
           "interested": {
             "type": "number",
             "description": "How many candidates picked it."
@@ -60118,6 +60503,7 @@
           "chapter_id",
           "name",
           "mark_text",
+          "invited",
           "interested",
           "bids",
           "bids_out",

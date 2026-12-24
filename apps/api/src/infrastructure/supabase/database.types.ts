@@ -95,6 +95,7 @@ import type {
   ContactEmails,
   CorpusCandidate,
   CorpusSource,
+  CouncilChapterInviteRow,
   CouncilChapterRow,
   CouncilCheckInResult,
   CouncilEvent,
@@ -103,6 +104,7 @@ import type {
   CouncilEventCount,
   CouncilEventGoing,
   CouncilEventPerson,
+  CouncilInvitePick,
   CouncilJobRole,
   CouncilOfficerRow,
   CouncilPnmAccessLogRow,
@@ -390,11 +392,13 @@ export interface Database {
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
       contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
+      council_chapter_invites: TableDefinition<CouncilChapterInviteRow>;
       council_chapters: TableDefinition<CouncilChapterRow>;
       council_event_chapters: TableDefinition<CouncilEventChapterRow>;
       council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
       council_event_going: TableDefinition<CouncilEventGoing>;
       council_events: TableDefinition<CouncilEvent>;
+      council_invite_picks: TableDefinition<CouncilInvitePick>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
@@ -514,6 +518,14 @@ export interface Database {
       };
     };
     Functions: {
+      /**
+       * `20261224180051` (#9071). A founder's own council invites, as links
+       * that wait on the new chapter's answer.
+       */
+      accept_council_chapter_invites: {
+        Args: { p_chapter_id: string; p_email: string };
+        Returns: CouncilChapterRow[];
+      };
       /**
        * `20261128174419` (#6061 step 2). Activity's poll, sign-up and form
        * cards, the caller's votes and answers on them and every claim on the
@@ -813,6 +825,11 @@ export interface Database {
         Args: { p_chapter_id: string; p_labels: string[] };
         Returns: ChapterCouncilMatches;
       };
+      /** `20261224180051` (#8873). Whether anybody ever got into the chapter. */
+      chapter_was_used: {
+        Args: { p_chapter_id: string };
+        Returns: boolean;
+      };
       /**
        * `20261224075748` (#8969). What each chapter's people did, week by
        * week from the Monday of `p_from`, without `p_team`'s accounts.
@@ -934,6 +951,11 @@ export interface Database {
       claim_corpus_sources: {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
+      };
+      /** `20261224180051` (#9071). Chapter invites whose email is due, each claimed for one try. */
+      claim_council_chapter_invites: {
+        Args: { p_limit: number; p_invite_id?: string };
+        Returns: CouncilChapterInviteRow[];
       };
       /** `20261224062312` (#8916). Link notices that are due, each claimed for one try. */
       claim_council_link_notices: {

@@ -125,21 +125,18 @@ export function Opens() {
 export function Invites({ flow }: { flow: FindFlow }) {
   return (
     <Card>
-      {flow.invites.map(({ token, chapter_name: name, invited_by }, index) => {
-        const from = START_WORDS.inviteFrom(invited_by ?? null);
-        return (
-          <CardRow
-            key={token}
-            track="find-chapter: open an invite"
-            label={`${name}, ${from}`}
-            ruled={index > 0}
-            onClick={() => flow.openInvite(token)}
-          >
-            <RowWords title={name} detail={from} />
-            <Opens />
-          </CardRow>
-        );
-      })}
+      {flow.invites.map(({ id, name, from, open }, index) => (
+        <CardRow
+          key={id}
+          track="find-chapter: open an invite"
+          label={`${name}, ${from}`}
+          ruled={index > 0}
+          onClick={open}
+        >
+          <RowWords title={name} detail={from} />
+          <Opens />
+        </CardRow>
+      ))}
     </Card>
   );
 }

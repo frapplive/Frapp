@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   me: {} as Record<string, unknown>,
   active: null as string | null,
   link: null as { token: string } | null,
+  councils: [] as unknown[],
+  decide: vi.fn<(answer: unknown) => Promise<unknown>>(),
   house: null as unknown,
   chapters: { data: [] } as Record<string, unknown>,
   funnel: vi.fn(),
@@ -83,6 +85,17 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
     isSuccess: false,
   }),
 }));
+vi.mock("@repo/hooks/needs-you", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNeedsYouRead: ({ enabled }: { enabled: boolean }) => ({
+    data: enabled ? { council_invites: state.councils } : undefined,
+    isPending: !enabled,
+  }),
+}));
+vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDecideChapterCouncil: () => ({ mutateAsync: state.decide }),
+}));
 vi.mock("@repo/hooks/use-start-funnel", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useStartFunnel: (options: unknown) => {
@@ -133,7 +146,7 @@ import {
   holdFoundingChoice,
   type FoundingChoice,
 } from "@repo/hooks/founding";
-import { START_WORDS } from "@repo/validation";
+import { COUNCIL_INVITE_WORDS, START_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { channelPath, HOME_PATH } from "../../shell/places";
@@ -245,6 +258,8 @@ describe("starting a chapter on the phone", () => {
     state.active = null;
     state.chapters = { data: [], isPending: false, isFetching: false };
     state.link = { token: "tok-1" };
+    state.councils = [];
+    state.decide.mockResolvedValue({});
     state.me = {
       id: "u-casey",
       display_name: "Casey Cartwright",
@@ -357,6 +372,50 @@ describe("starting a chapter on the phone", () => {
     expect(state.sendPhoto).toHaveBeenCalledOnce();
     await press(START_WORDS.later);
     expect(router.replace).toHaveBeenCalledExactlyOnceWith(GENERAL);
+  });
+
+  describe("a council that invited it (#9071)", () => {
+    const IFC = "Cyprus-Rhodes IFC";
+    beforeEach(() => {
+      state.councils = [
+        { link_id: "link-1", council_name: IFC, recruits: true },
+      ];
+    });
+    async function asked() {
+      await setUp();
+      for (let beat = 0; beat < 5; beat += 1) await wait(timing.setUpBeat);
+      expect(words()).toContain(COUNCIL_INVITE_WORDS.title(IFC));
+      expect(words()).toContain(COUNCIL_INVITE_WORDS.sees(true));
+    }
+
+    it("is joined with one press, and its flag goes up", async () => {
+      await asked();
+      expect(house().council).toBeNull();
+      await press(COUNCIL_INVITE_WORDS.join);
+      expect(state.decide).toHaveBeenCalledExactlyOnceWith({
+        linkId: "link-1",
+        status: "accepted",
+      });
+      expect(words()).toContain(START_WORDS.isReady(KTG));
+      expect(house().council).toBe(IFC);
+    });
+
+    it("is left for later by Not now", async () => {
+      await asked();
+      await press(COUNCIL_INVITE_WORDS.later);
+      expect(words()).toContain(START_WORDS.isReady(KTG));
+      expect(state.decide).not.toHaveBeenCalled();
+      expect(house().council).toBeNull();
+    });
+
+    it("is left for later by Android's back", async () => {
+      Platform.OS = "android";
+      await asked();
+      expect(await pressBack()).toBe(true);
+      expect(words()).toContain(START_WORDS.isReady(KTG));
+      expect(state.decide).not.toHaveBeenCalled();
+      expect(router.replace).not.toHaveBeenCalled();
+    });
   });
 
   describe("its logo", () => {

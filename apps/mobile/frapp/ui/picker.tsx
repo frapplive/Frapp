@@ -327,9 +327,11 @@ export function PickerList<T extends string>({
   onPick,
   beside = false,
   inline = false,
+  fills = false,
   checked,
   search,
   empty,
+  note,
   label,
 }: {
   value: T | null;
@@ -356,6 +358,10 @@ export function PickerList<T extends string>({
    * start at that edge and add no inset of their own.
    */
   inline?: boolean;
+  /** The list takes all the room under its search line, in a tall sheet. */
+  fills?: boolean;
+  /** Said over the list: part of it couldn't be loaded. */
+  note?: string | null;
 }) {
   const [query, setQuery] = useState("");
   // The held option that was pressed, which then says why it is held.
@@ -457,9 +463,18 @@ export function PickerList<T extends string>({
           />
         </View>
       ) : null}
+      {note ? (
+        <View style={styles.none}>
+          <EmptyLine line={note} />
+        </View>
+      ) : null}
       {/* With a search line the list keeps one height, so the sheet holds
           still while what is typed narrows it. */}
-      <View style={searches ? styles.listSearched : undefined}>
+      <View
+        style={
+          fills ? styles.fills : searches ? styles.listSearched : undefined
+        }
+      >
         {shown.length === 0 ? (
           emptyLine ? (
             <View style={styles.none}>
@@ -545,6 +560,7 @@ const styles = StyleSheet.create({
   // sheet's edge, as the options do.
   none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   listSearched: { height: size.pickerList },
+  fills: { flex: 1 },
   // The pill keeps its own width; the view only gives the bubble a place.
   // Never past what holds it: a long value is cut inside the pill.
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },

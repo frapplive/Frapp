@@ -131,6 +131,16 @@ export interface SendCouncilAskEmailParams {
   answerUrl: string;
 }
 
+/** A council's invite to a chapter that isn't on Frapp yet (#9071). */
+export interface SendCouncilChapterInviteEmailParams {
+  to: string;
+  councilName: string;
+  chapterName: string;
+  reminder: boolean;
+  /** Find your chapter, which lists the invite for this address. */
+  setUpUrl: string;
+}
+
 /** A new suggestion or a report on the board (#8869), to the team. */
 export interface SendSuggestionEmailParams {
   mail: ClaimedSuggestionMail;
@@ -220,6 +230,10 @@ export interface IEmailProvider {
   ): Promise<boolean>;
   /** An invite or a request to join, and its reminders (#8916). Same contract. */
   sendCouncilAskEmail(params: SendCouncilAskEmailParams): Promise<boolean>;
+  /** A council invites a chapter that isn't on Frapp (#9071). Same contract. */
+  sendCouncilChapterInviteEmail(
+    params: SendCouncilChapterInviteEmailParams,
+  ): Promise<boolean>;
   /** The suggestions board's email to the Frapp team (#8869). Same contract. */
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean>;
   /** A council shares with a school address (#8827). Same contract. */

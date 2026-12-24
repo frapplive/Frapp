@@ -173,8 +173,10 @@ export function ChapterRows({
           meta={councilChapterLine(chapter, ended)}
           track="Open chapter"
           trailing={
-            <Text style={styles.words}>
-              {WORDS.joinedCount(chapter.joined)}
+            <Text style={chapter.invited ? styles.quiet : styles.words}>
+              {chapter.invited
+                ? WORDS.invited
+                : WORDS.joinedCount(chapter.joined)}
             </Text>
           }
           onOpen={() => onOpen(chapter.chapter_id)}

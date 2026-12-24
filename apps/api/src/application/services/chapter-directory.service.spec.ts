@@ -24,6 +24,9 @@ describe('ChapterDirectoryService.search', () => {
     const repo = {
       search: jest.fn().mockResolvedValue(rows),
       findLinkedIds: jest.fn().mockResolvedValue(new Set(linked)),
+      findAtUniversity: jest.fn(),
+      findByIds: jest.fn(),
+      findLinkedChapters: jest.fn(),
       findOrgNameById: jest.fn(),
       createRequest: jest.fn(),
     } satisfies IChapterDirectoryRepository;
