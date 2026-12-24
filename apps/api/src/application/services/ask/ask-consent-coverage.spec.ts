@@ -10,9 +10,9 @@ type Row = AiConsentSheetDataKind['key'];
  * Which rows of the AI sheet name the data each Ask tool puts in front of the
  * model (#4787). Every tool Ask can run is listed here by class, so a tool
  * added to either list fails below until someone decides which row
- * covers it. Data no row's label names needs the label widened or a new row
- * (`ai-consent-sheet.ts` says when that is a new version), and the privacy
- * policy's Frapp Intelligence section changes with it.
+ * covers it. Data no row's label names needs the label widened or a new row,
+ * and the privacy policy's Frapp Intelligence section changes with it. Members
+ * are not asked again for it (`ai-consent-sheet.ts`).
  */
 const TOOL_ROWS: Record<string, readonly Row[]> = {
   // People, tasks, events and standing (`agent/tools-chapter`).
