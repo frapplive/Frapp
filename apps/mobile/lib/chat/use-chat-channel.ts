@@ -180,7 +180,7 @@ import {
 } from "./use-staged-photos";
 export type { StagedPhoto };
 
-export interface SendOptions {
+interface SendOptions {
   /**
    * The message this one replies to: the one the member answered, a reply
    * included (#8205).

@@ -27,7 +27,7 @@ export type JumpNotice = {
 };
 
 /** The words for a jump's move, or `null` where there is nothing to say. */
-export function jumpNotice(move: JumpMove | null): JumpNotice | null {
+function jumpNotice(move: JumpMove | null): JumpNotice | null {
   if (!move) return null;
   switch (move.kind) {
     case "wait":

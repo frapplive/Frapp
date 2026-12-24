@@ -37,7 +37,7 @@ export function selectOpenTasks(
 }
 
 /** The posting's due, as the board's rows say it: "Due Friday". */
-export function openTaskDue(posting: OpenTask, now: Date): string | null {
+function openTaskDue(posting: OpenTask, now: Date): string | null {
   return formatDueLabel(posting.due_at ?? posting.due_date, now);
 }
 
@@ -108,6 +108,3 @@ export function claimedTaskId(data: unknown): string | null {
   const id = (data as { id?: unknown }).id;
   return typeof id === "string" ? id : null;
 }
-
-/** Said when Give it back didn't land. */
-export const RELEASE_FAILED = "Couldn't give that task back.";
