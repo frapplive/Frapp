@@ -59,6 +59,8 @@ describe("decide", () => {
   it("is blocked, not idle, when the try failed before its deploy job, which no other alert reports", async () => {
     const runs = [run({ display_title: deployTitle(SHA), conclusion: "failure" })];
     assert.equal((await ask({ runs, diedEarly: async () => true })).action, "blocked");
+    // A newer commit still gets its own try, which is what the alert says to wait for.
+    assert.equal((await ask({ runs: [run({ conclusion: "failure" })], diedEarly: async () => true })).action, "deploy");
     const cancelled = [run({ display_title: deployTitle(SHA), conclusion: "cancelled" })];
     assert.equal((await ask({ runs: cancelled, diedEarly: () => assert.fail("asked") })).action, "idle");
   });
@@ -166,6 +168,13 @@ describe("main", () => {
       await go(gh, { resolve: picked });
       assert.equal(gh.calls.length, writes, `${id} ${conclusion} ${login}`);
     }
+  });
+
+  it("asks for a deploy by hand only when the next merge can't try again", async () => {
+    const bodyOf = async (gh, resolve) => (await go(gh, { resolve }), gh.calls[0].sent.body);
+    const died = run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure" });
+    assert.match(await bodyOf(github({ runs: [died], jobs: [{ name: "Validate the SHA", conclusion: "failure" }] }), picked), /The next merge tries again/);
+    assert.doesNotMatch(await bodyOf(github(), refused("rolled-back")), /tries again/);
   });
 
   it("raises one alert while no commit can be picked, stays quiet while it is open, and closes it after", async () => {

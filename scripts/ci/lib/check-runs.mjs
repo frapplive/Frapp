@@ -58,12 +58,25 @@ export function latestRunsByName(checkRuns) {
  * PR and, since #5195, on a merge queue entry whose own files don't reach
  * them, so it is the usual evidence for a gated job on a queued commit. A
  * commit's own required job can legitimately skip.
+ *
+ * For the same reason a run that hasn't finished gives way to a pass from
+ * another check suite: the queue's pass stands while `main`'s push run repeats
+ * the check. That push run can wait minutes for the one ahead of it, and until
+ * it starts it has no check runs, so a commit read as green, then as running,
+ * then as green again. #9062: Deploy on merge picked one in the first gap and
+ * Deploy production refused it 40 seconds later. A repeat that ends red still
+ * refuses. A re-run is in the same suite as the run it repeats, so it is waited for.
  */
 export function deployEvidenceByName(checkRuns) {
   const all = Array.isArray(checkRuns) ? checkRuns : [];
   const latest = latestRunsByName(all);
-  const ran = latestRunsByName(all.filter((run) => run?.conclusion !== "skipped"));
-  for (const [name, run] of ran) latest.set(name, run);
+  const ran = all.filter((run) => run?.conclusion !== "skipped");
+  const finished = latestRunsByName(ran.filter((run) => run?.status === "completed"));
+  for (const [name, run] of latestRunsByName(ran)) {
+    const before = run.status === "completed" ? null : finished.get(name);
+    const stands = before?.conclusion === "success" && before.check_suite?.id !== run.check_suite?.id;
+    latest.set(name, stands ? before : run);
+  }
   return latest;
 }
 

@@ -337,6 +337,36 @@ describe("deploy evidence on a queue-tested commit", () => {
     assert.deepEqual(verdict.failing, ["api-tests (failure)"]);
   });
 
+  it("reads one commit the same before, during and after main repeats what the queue passed (#9062)", () => {
+    const suite = (id, run) => ({ ...run, check_suite: { id } });
+    const passed = ["changes", "api-tests", "migration-order"].map((name) => suite(1, queue(name, "success")));
+    const repeat = (name, status, conclusion = null) => suite(2, { name, status, conclusion, started_at: at(45) });
+    const verdict = (...repeats) => classifyRequiredChecks({ checkRuns: [...passed, ...repeats], required: passed.map(({ name }) => name) });
+
+    // main's run waits for the one ahead of it, and has no check runs yet.
+    assert.equal(verdict().ok, true);
+    assert.equal(verdict(repeat("migration-order", "queued")).ok, true);
+    assert.equal(verdict(repeat("changes", "in_progress")).ok, true);
+    assert.equal(verdict(repeat("changes", "completed", "success"), suite(2, pushSkip("api-tests"))).ok, true);
+    // A repeat that ends red still refuses.
+    assert.deepEqual(verdict(repeat("changes", "completed", "failure")).failing, ["changes (failure)"]);
+  });
+
+  it("waits for an unfinished run when no other suite passed the check", () => {
+    const suite = (id, run) => ({ ...run, check_suite: { id } });
+    const running = { name: "api-tests", status: "in_progress", conclusion: null, started_at: at(45) };
+    for (const [why, earlier] of [
+      ["nothing ran before", []],
+      ["a re-run of the queue's own check", [suite(2, queue("api-tests", "success"))]],
+      ["the queue's run failed", [suite(1, queue("api-tests", "failure"))]],
+      ["the queue's run was cancelled", [suite(1, queue("api-tests", "cancelled"))]],
+      ["the queue skipped it", [suite(1, queue("api-tests", "skipped"))]],
+    ]) {
+      const verdict = classifyRequiredChecks({ checkRuns: [...earlier, suite(2, running)], required: ["api-tests"] });
+      assert.deepEqual(verdict.pending, ["api-tests (in_progress)"], why);
+    }
+  });
+
   it("still takes the newest of the runs that ran, so a red re-run is not masked", () => {
     const verdict = classifyRequiredChecks({
       checkRuns: [queue("api-tests", "success", 20), queue("api-tests", "failure", 30), pushSkip("api-tests"), queue("web-tests", "success")],
