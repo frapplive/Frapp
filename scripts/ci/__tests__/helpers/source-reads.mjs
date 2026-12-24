@@ -80,11 +80,11 @@ const TOP = String.raw`(?:\.claude|\.github|apps|docs|help|packages|scripts|spec
  * Every repo path `text` names from the root, as a file to read: a plain-quoted
  * `"packages/…"`, a template that joins one onto a root (`${ROOT}/scripts/…`), or
  * the segments of a `join(ROOT, "scripts", "pglite")`. A backticked `spec/…` is how
- * prose cites a file, so it is not one.
+ * prose cites a file, and `${SITE_URL}/help/…` is a web address, so neither is one.
  */
 export function rootReads(text) {
   const body = code(text);
-  const out = [...body.matchAll(new RegExp(`(?:["']|\`\\$\\{\\w+\\}/)(${TOP}/[^"'\`\\s$]*)["'\`]`, "g"))].map((m) => m[1]);
+  const out = [...body.matchAll(new RegExp(`(?:["']|\`\\$\\{(?!\\w*URL\\})\\w+\\}/)(${TOP}/[^"'\`\\s$]*)["'\`]`, "g"))].map((m) => m[1]);
   for (const m of body.matchAll(/,((?:\s*["'][\w./-]+["']\s*,?)+)\s*\)/g)) {
     const path = [...m[1].matchAll(/["']([\w./-]+)["']/g)].map((segment) => segment[1]).join("/");
     if (new RegExp(`^${TOP}(?:/|$)`).test(path)) out.push(path);
