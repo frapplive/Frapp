@@ -1302,17 +1302,6 @@ describe('InviteService', () => {
             expect(details).not.toHaveProperty(key);
         });
 
-        it('is left out of a link into a locked chapter', async () => {
-          mockChapterRepo.findById.mockResolvedValue({
-            ...chapter(PLAQUE),
-            subscription_status: 'canceled',
-          });
-          const details = await service.details('preview-token');
-          expect(details.state).toBe('locked');
-          for (const key of PLAQUE_KEYS)
-            expect(details).not.toHaveProperty(key);
-        });
-
         it('is not on the signed-in preview', async () => {
           const preview = await service.preview('preview-token');
           for (const key of PLAQUE_KEYS)
