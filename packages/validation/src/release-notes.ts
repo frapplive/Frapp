@@ -110,6 +110,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Opening a chat photo while you type puts the keyboard away.",
       "A chat you open from a notification no longer opens under a sheet or photo you left up.",
       "A push about billing, hours to approve, your suggestion or a vote on bids opens it when you tap it.",
+      "Resources and New minutes now show their full name at the top of the page.",
     ],
   },
   {
