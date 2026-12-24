@@ -1,0 +1,15 @@
+"use client";
+
+import { useMarkNotificationScreensSeen } from "@repo/hooks";
+import { usePageVisible } from "./use-page-visible";
+
+/**
+ * Reads the notifications about a view while it is open and the tab shows
+ * (`spec/behavior/notifications.md` § How an in-app row is marked read), for
+ * a view inside Settings, whose address the shell's `seen-screens.ts` can't
+ * tell from the rest of it.
+ */
+export function ReadNotices({ screen }: { screen: string }) {
+  useMarkNotificationScreensSeen([screen], { enabled: usePageVisible() });
+  return null;
+}

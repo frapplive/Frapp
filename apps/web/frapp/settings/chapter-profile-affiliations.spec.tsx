@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,10 +7,13 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   data: null as Record<string, unknown> | null,
   failed: false,
+  seen: vi.fn(),
   link: vi.fn(),
   decideSchool: vi.fn(),
   request: vi.fn(),
   decideCouncil: vi.fn(),
+  mine: [] as Array<{ school: { id: string } }>,
+  patch: vi.fn(),
   schools: [] as Array<Record<string, unknown>>,
   offline: false,
 }));
@@ -52,6 +56,7 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useMarkNotificationScreensSeen: state.seen,
   useDebouncedValue: (value: unknown) => value,
   useSchoolSearch: (query: string) => ({
     data: query.length >= 2 ? state.schools : undefined,
@@ -60,6 +65,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
+import { COUNCIL_ASK_WORDS, SCHOOL_STEP_COPY } from "@repo/validation";
 import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 
 const school = (status: string) => ({
@@ -73,10 +81,33 @@ const council = (
   link: Record<string, unknown> | null,
   offered = false,
 ) => ({
-  council: { id, name, council_type: "ifc", verified: true },
+  council: {
+    id,
+    name,
+    council_type: "ifc",
+    verified: true,
+    school_id: "school-1",
+    recruits: true,
+  },
   offered,
   link,
 });
+
+/** The officer's own schools, and an invite's answer, through the client. */
+function Providers({ children }: { children: React.ReactNode }) {
+  const [queries] = useState(() => new QueryClient());
+  const client = {
+    GET: async (path: string) => ({
+      data: path === "/v1/schools/mine" ? state.mine : undefined,
+    }),
+    PATCH: state.patch,
+  };
+  return (
+    <FrappClientProvider client={client as never} chapterId="chapter-1">
+      <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+    </FrappClientProvider>
+  );
+}
 
 const READER = ["members:view", "chapter-config:view"];
 const OFFICER = [...READER, "chapter-config:manage"];
@@ -104,6 +135,8 @@ describe("Chapter profile › School and council", () => {
           id: "l-3",
           status: "proposed",
           proposed_by_side: "council",
+          asked_by: null,
+          created_at: "2026-12-23T12:00:00",
         }),
       ],
     };
@@ -116,18 +149,20 @@ describe("Chapter profile › School and council", () => {
       fn.mockReset().mockResolvedValue({});
     }
     state.schools = [];
+    state.mine = [{ school: { id: "school-1" } }];
+    state.patch.mockReset().mockResolvedValue({ data: {} });
     toast.mockReset();
   });
 
   it("draws nothing for a member the read refuses", () => {
     state.permissions = ["members:view"];
-    const { container } = render(<SchoolAndCouncil />);
+    const { container } = render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(container).toBeEmptyDOMElement();
   });
 
   it("shows a reader the school and councils as facts, with no steps", () => {
     state.permissions = READER;
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(screen.getByText("Northfield University")).toBeInTheDocument();
     expect(screen.getByText("Panhellenic")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ask to join/ })).toBeNull();
@@ -137,8 +172,15 @@ describe("Chapter profile › School and council", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("reads the notices about its councils while it is open (#8916)", () => {
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    expect(state.seen).toHaveBeenCalledWith(["council_link"], {
+      enabled: true,
+    });
+  });
+
   it("lists suggested councils first, each with where its link stands", () => {
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     const names = screen
       .getAllByRole("listitem")
       .map((row) => row.textContent ?? "");
@@ -147,43 +189,106 @@ describe("Chapter profile › School and council", () => {
     expect(councils[1]).toMatch(/Interfraternity Council/);
   });
 
-  it("asks to join a council", async () => {
-    const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+  const askToJoin = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(
       screen.getByRole("button", {
         name: "Ask to join: Interfraternity Council",
       }),
     );
+    return screen.findByRole("dialog", {
+      name: "Ask to join Interfraternity Council?",
+    });
+  };
+
+  it("asks to join a council, once it says what the council will see", async () => {
+    const user = userEvent.setup();
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    const dialog = await askToJoin(user);
+    expect(state.request).not.toHaveBeenCalled();
+    expect(dialog).toHaveTextContent(COUNCIL_ASK_WORDS.sees(true));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Ask to join" }),
+    );
     expect(state.request).toHaveBeenCalledWith("c-1");
   });
 
-  it("answers a council's invitation", async () => {
+  it("takes an officer's school email first when none is confirmed (#8916)", async () => {
+    state.mine = [];
     const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    await askToJoin(user);
+    expect(
+      await screen.findByRole("textbox", { name: SCHOOL_STEP_COPY.emailLabel }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: SCHOOL_STEP_COPY.sendCode }),
+    ).toBeInTheDocument();
+    expect(state.request).not.toHaveBeenCalled();
+  });
+
+  it("answers a council's invitation in the question Needs you opens", async () => {
+    const user = userEvent.setup();
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     await user.click(
-      screen.getByRole("button", { name: "Decline: Multicultural Council" }),
+      screen.getByRole("button", { name: "Answer: Multicultural Council" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Join Multicultural Council?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Decline" }));
+    await waitFor(() =>
+      expect(state.patch).toHaveBeenCalledWith(
+        "/v1/chapter/affiliations/councils/{linkId}",
+        {
+          params: { path: { linkId: "l-3" } },
+          body: { status: "declined" },
+        },
+      ),
+    );
+  });
+
+  it("cancels its own request in one press", async () => {
+    state.data = {
+      schools: [school("active")],
+      councils: [
+        council("c-4", "Interfraternity Council", {
+          id: "l-4",
+          status: "proposed",
+          proposed_by_side: "chapter",
+          asked_by: null,
+          created_at: "2026-12-23T12:00:00",
+        }),
+      ],
+    };
+    const user = userEvent.setup();
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    await user.click(
+      screen.getByRole("button", {
+        name: "Cancel request: Interfraternity Council",
+      }),
     );
     expect(state.decideCouncil).toHaveBeenCalledWith({
-      linkId: "l-3",
-      status: "declined",
+      linkId: "l-4",
+      status: "ended",
     });
   });
 
   it("still answers and leaves a council while the chapter is chat only, and asks none (#8877)", async () => {
     plan.chatOnly = true;
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(screen.queryByRole("button", { name: /^Ask to join/ })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Leave council: Panhellenic" }),
+    ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Accept: Multicultural Council" }),
+      screen.getByRole("button", { name: "Answer: Multicultural Council" }),
     );
-    expect(state.decideCouncil).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /^Leave/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Join" })).toBeEnabled();
   });
 
   it("asks before leaving a council, from a quiet button, not a one-item menu", async () => {
     const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Leave council: Panhellenic" }),
@@ -203,7 +308,7 @@ describe("Chapter profile › School and council", () => {
 
   it("asks before unlinking the school", async () => {
     const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     await user.click(
       screen.getByRole("button", {
         name: "Unlink school: Northfield University",
@@ -224,7 +329,7 @@ describe("Chapter profile › School and council", () => {
   it("confirms or declines the school Frapp proposed, and holds councils until then", async () => {
     state.data = { schools: [school("proposed")], councils: [] };
     const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(
       screen.getByText("Confirm your school to see its councils."),
     ).toBeInTheDocument();
@@ -246,7 +351,7 @@ describe("Chapter profile › School and council", () => {
       { id: "school-9", name: "Westbrook College", short_name: "WC" },
     ];
     const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
     expect(
       screen.getByText("Your chapter isn't linked to a school yet."),
     ).toBeInTheDocument();
@@ -262,12 +367,11 @@ describe("Chapter profile › School and council", () => {
   it("says a failed step in the API's words", async () => {
     state.request.mockRejectedValue(new TypeError("Failed to fetch"));
     const user = userEvent.setup();
-    render(<SchoolAndCouncil />);
+    render(<SchoolAndCouncil />, { wrapper: Providers });
+    const dialog = await askToJoin(user);
     await user.click(
-      screen.getByRole("button", {
-        name: "Ask to join: Interfraternity Council",
-      }),
+      within(dialog).getByRole("button", { name: "Ask to join" }),
     );
-    expect(toast).toHaveBeenCalled();
+    await waitFor(() => expect(toast).toHaveBeenCalled());
   });
 });
