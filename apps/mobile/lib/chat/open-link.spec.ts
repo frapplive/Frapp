@@ -123,7 +123,7 @@ describe("openMessageLink", () => {
     it("keeps the browser for an address the phone would open without its record", async () => {
       for (const link of [
         "https://app.frapp.live/documents?document=d1",
-        "https://app.frapp.live/members?tab=alumni",
+        "https://app.frapp.live/events?event=e1&edit=1",
         "https://app.frapp.live/chat?message=m1",
       ]) {
         await openMessageLink(link, IN_APP);

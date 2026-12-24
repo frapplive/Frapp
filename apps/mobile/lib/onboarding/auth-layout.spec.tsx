@@ -43,10 +43,7 @@ const launch = vi.hoisted(() => ({ launchFromSignIn: vi.fn() }));
 vi.mock("@/lib/chat/last-channel", () => launch);
 
 import AuthLayout, { unstable_settings } from "@/app/(auth)/_layout";
-import {
-  clearPendingCheckIn,
-  rememberPendingCheckIn,
-} from "@/lib/events/pending-check-in";
+import { clearPendingLink, rememberPendingLink } from "@/lib/links/pending-link";
 import { landingThenPath } from "@/frapp/shell/land-in-app";
 
 describe("(auth) layout", () => {
@@ -73,7 +70,7 @@ describe("(auth) layout", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
-    clearPendingCheckIn();
+    clearPendingLink();
   });
 
   it("anchors on sign-in, so backing out of a deep link lands there", () => {
@@ -193,8 +190,8 @@ describe("(auth) layout", () => {
       expect(launch.launchFromSignIn).toHaveBeenCalledTimes(1);
     });
 
-    it("opens onto the event of a check-in link they signed in for (#4767)", () => {
-      rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    it("opens onto the link they signed in for (#4767, #6050)", () => {
+      rememberPendingLink("/event?id=event-1");
       expect(visit("/sign-in", "sign-in", "tabs")).toMatchObject({
         to: landingThenPath("/event?id=event-1"),
         opens: true,
