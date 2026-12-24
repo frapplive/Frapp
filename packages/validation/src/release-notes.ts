@@ -82,6 +82,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Edit a message and link a task right away: the link is kept when you save.",
       "Photos sent together stay in the order you picked them.",
       "Councils can copy officers' emails, and officers can turn theirs off in Settings.",
+      "Pressing \"Recruitment cards stopped\" opens the setting that picks the channel.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
