@@ -180,7 +180,7 @@ vi.mock("@repo/hooks/use-task-row-menu", async (importOriginal) => {
 });
 vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
-  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+  useClaimOpenTask: () => ({ mutateAsync: state.claim, isPending: false }),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
@@ -917,13 +917,10 @@ describe("Tasks (#7004)", () => {
 
   it("claims from Up for grabs, and opens what was claimed", async () => {
     state.open = [posting("o-1", "Set up chairs")];
-    state.claim.mockImplementation(
-      (_id: string, options: { onSuccess: (data: unknown) => void }) =>
-        options.onSuccess({ id: "t-new" }),
-    );
+    state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
     await userEvent.click(screen.getByRole("button", { name: "Claim" }));
-    expect(state.claim).toHaveBeenCalledWith("o-1", expect.anything());
+    expect(state.claim).toHaveBeenCalledWith("o-1");
     expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
   });
 

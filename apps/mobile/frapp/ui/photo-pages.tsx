@@ -195,9 +195,11 @@ function Pages({
     icon: action.symbol,
     onSelect: action.onPress,
   }));
+  // The place leads: a narrow phone cuts the line from its end, and the end
+  // of a date is what a member can do without (#8638).
   const line = [
-    meta,
     total > 1 ? MESSAGE_WORDS.photoPlace(index + 1, total) : null,
+    meta,
   ]
     .filter(Boolean)
     .join(" · ");

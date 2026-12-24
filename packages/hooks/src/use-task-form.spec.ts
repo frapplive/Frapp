@@ -107,6 +107,24 @@ describe("New task", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("puts the step still being typed on the card and back in a refused draft (#8774)", async () => {
+    const typed = { ...filled, steps: ["Buy soap"] };
+    const stage = vi.fn();
+    const chat = { channelId: "c-1", post: vi.fn(), stage };
+    const { hook } = open({ chat });
+    act(() => hook.result.current.update(filled));
+    await act(async () => hook.result.current.onAction(typed));
+    expect(stage.mock.calls[0]![0].draft.steps).toEqual(["Buy soap"]);
+
+    api.create.mockRejectedValue(new TypeError("Failed to fetch"));
+    const first = open();
+    act(() => first.hook.result.current.update(filled));
+    await act(async () => first.hook.result.current.onAction(typed));
+    expect(first.hook.result.current.failure).not.toBeNull();
+    first.hook.unmount();
+    expect(open().hook.result.current.draft.steps).toEqual(["Buy soap"]);
+  });
+
   it("takes the waiting card out once its task is given to several at once", async () => {
     const stage = vi.fn();
     const { hook } = open({
@@ -257,6 +275,18 @@ describe("Edit", () => {
     await act(async () => hook.result.current.form.onAction());
     await act(async () => hook.result.current.question.onPick("series"));
     expect(JSON.stringify(api.update.mock.calls[0])).toContain("series");
+  });
+
+  it("puts a step still being typed back when the save is refused (#8774)", async () => {
+    api.update.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { hook } = open();
+    rename(hook);
+    const { draft } = hook.result.current.form;
+    await act(async () =>
+      hook.result.current.form.onAction({ ...draft, steps: ["Buy soap"] }),
+    );
+    hook.unmount();
+    expect(open().hook.result.current.form.draft.steps).toEqual(["Buy soap"]);
   });
 });
 
