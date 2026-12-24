@@ -154,7 +154,12 @@ export class UserService {
       this.photoUrls.signRow(user, user.id),
       this.nameLockForDisplay(user),
     ]);
-    return { ...signed, display_name_locked: locked };
+    return {
+      ...signed,
+      // What the apps before contact emails show as theirs (#8949).
+      alumni_email: user.alumni_email ?? user.contact_email ?? null,
+      display_name_locked: locked,
+    };
   }
 
   /**

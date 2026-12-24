@@ -42,9 +42,11 @@ describe('ContactEmailService', () => {
         id: 'code-1',
         expires_at: '2026-12-23T00:10:00Z',
       }),
-      findLatestCode: jest
-        .fn()
-        .mockResolvedValue({ id: 'code-1', code_salt: 'salt' }),
+      findLatestCode: jest.fn().mockResolvedValue({
+        id: 'code-1',
+        email: 'later@example.test',
+        code_salt: 'salt',
+      }),
       confirmCode: jest.fn().mockResolvedValue({ ok: true, ...both }),
       discardCode: jest.fn().mockResolvedValue(undefined),
       remove: jest.fn().mockResolvedValue(none),
@@ -193,5 +195,24 @@ describe('ContactEmailService', () => {
     await expect(
       refusalCode(service.prefer(USER_ID, 'someone@example.test')),
     ).resolves.toBe(CONTACT_EMAIL_REFUSAL.notAdded);
+  });
+
+  it('proves an address without adding it', async () => {
+    codes.confirmCode.mockResolvedValue({ ok: false, reason: 'limit' });
+    await expect(service.proveCode(USER_ID, '123456')).resolves.toBe(
+      'later@example.test',
+    );
+    expect(codes.confirmCode).toHaveBeenCalledWith(
+      expect.objectContaining({ maxEmails: 0 }),
+    );
+    // Spent: the same code proves nothing twice.
+    expect(codes.discardCode).toHaveBeenCalledWith(USER_ID, 'code-1');
+
+    codes.discardCode.mockClear();
+    codes.confirmCode.mockResolvedValue({ ok: false, reason: 'wrong_code' });
+    await expect(
+      refusalCode(service.proveCode(USER_ID, '000000')),
+    ).resolves.toBe(CONTACT_EMAIL_REFUSAL.wrongCode);
+    expect(codes.discardCode).not.toHaveBeenCalled();
   });
 });

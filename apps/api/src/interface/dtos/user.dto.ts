@@ -480,3 +480,9 @@ export class ContactEmailsDto {
   })
   contact_emails: string[];
 }
+
+/** The email for after graduation, for the apps before contact emails (#8949). */
+export class AlumniEmailDto {
+  @ApiProperty({ type: String, nullable: true })
+  alumni_email: string | null;
+}

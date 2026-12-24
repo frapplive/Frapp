@@ -54,6 +54,11 @@ export interface User {
   contact_email?: string | null;
   /** Emails they added beside `email`, each proved by a code. */
   contact_emails?: string[];
+  /**
+   * What an active member gave the setting contact emails replaced: shown to
+   * nobody, and dropped with `alumni-email.service.ts` (#8949).
+   */
+  alumni_email?: string | null;
   display_name: string;
   /**
    * First and last name (2026-12-07), kept beside `display_name`: the member

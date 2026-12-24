@@ -22,6 +22,7 @@ import {
 import type { ContactEmails } from '#domain/entities/user.entity';
 import {
   CONTACT_EMAIL_REPOSITORY,
+  type ConfirmContactEmailCodeResult,
   type IContactEmailRepository,
 } from '#domain/repositories/contact-email.repository.interface';
 import {
@@ -53,6 +54,25 @@ function invalid(
     code: CONTACT_EMAIL_REFUSAL[reason],
     message: CONTACT_EMAIL_REFUSAL_COPY[reason],
   });
+}
+
+/** Why a typed code didn't work. */
+function refused(reason: ConfirmContactEmailCodeResult['reason']): Error {
+  switch (reason) {
+    case 'expired':
+      return invalid('expired');
+    case 'wrong_code':
+      return invalid('wrongCode');
+    case 'limit':
+      return invalid('limit');
+    case 'too_many_attempts':
+      return new RateLimitedError({
+        code: CONTACT_EMAIL_REFUSAL.tooManyAttempts,
+        message: CONTACT_EMAIL_REFUSAL_COPY.tooManyAttempts,
+      });
+    default:
+      return invalid('noCode');
+  }
 }
 
 /**
@@ -145,6 +165,27 @@ export class ContactEmailService {
 
   /** Checks the typed code and, on a match, adds its address. */
   async confirmCode(userId: string, code: string): Promise<ContactEmails> {
+    const { result } = await this.check(userId, code, CONTACT_EMAILS_MAX);
+    if (!result.ok) throw refused(result.reason);
+    return {
+      contact_email: result.contact_email ?? null,
+      contact_emails: result.contact_emails ?? [],
+    };
+  }
+
+  /**
+   * Checks the typed code and answers its address without adding it, for
+   * `alumni-email.service.ts`. With no room to add to, a right code answers
+   * `limit`, and only a right one gets that far.
+   */
+  async proveCode(userId: string, code: string): Promise<string> {
+    const { latest, result } = await this.check(userId, code, 0);
+    if (!result.ok && result.reason !== 'limit') throw refused(result.reason);
+    await this.codes.discardCode(userId, latest.id);
+    return latest.email;
+  }
+
+  private async check(userId: string, code: string, maxEmails: number) {
     const latest = await this.codes.findLatestCode(userId);
     if (!latest) throw invalid('noCode');
     const result = await this.codes.confirmCode({
@@ -152,29 +193,9 @@ export class ContactEmailService {
       codeId: latest.id,
       codeHash: hashSchoolCode(latest.code_salt, code.trim()),
       maxAttempts: SCHOOL_CODE_MAX_ATTEMPTS,
-      maxEmails: CONTACT_EMAILS_MAX,
+      maxEmails,
     });
-    if (result.ok) {
-      return {
-        contact_email: result.contact_email ?? null,
-        contact_emails: result.contact_emails ?? [],
-      };
-    }
-    switch (result.reason) {
-      case 'expired':
-        throw invalid('expired');
-      case 'wrong_code':
-        throw invalid('wrongCode');
-      case 'limit':
-        throw invalid('limit');
-      case 'too_many_attempts':
-        throw new RateLimitedError({
-          code: CONTACT_EMAIL_REFUSAL.tooManyAttempts,
-          message: CONTACT_EMAIL_REFUSAL_COPY.tooManyAttempts,
-        });
-      default:
-        throw invalid('noCode');
-    }
+    return { latest, result };
   }
 
   /** Takes an address off the account. Repeating it changes nothing. */
