@@ -54,12 +54,12 @@ const council = {
   name: 'Interfraternity Council',
   council_type: 'ifc',
   council_school_id: 'school',
-  council_verified_at: '2026-12-23T18:00:00Z',
+  council_verified_at: '2026-12-23T18:00:00Z' as string | null,
 };
 
 function setup({
   invites = [] as CouncilChapterInviteRow[],
-  onFrapp = {},
+  onFrapp = {} as Record<string, string>,
   links = [] as { chapter_id: string }[],
   listing = council,
 } = {}) {
