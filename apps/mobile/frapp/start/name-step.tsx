@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { StyleSheet, Text, type TextInput, View } from "react-native";
+import { StyleSheet, type TextInput, View } from "react-native";
 import { pingOf, yourFrame } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
 import type { HouseView, HouseYou } from "@repo/house-scene/view";
@@ -8,7 +8,7 @@ import {
   REAL_NAME_COPY,
   START_WORDS,
 } from "@repo/validation";
-import { font, opacity, radius, space } from "../theme";
+import { opacity, space } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
@@ -53,6 +53,7 @@ export function NameStep({
   /** The account's menu, where there is no other way out of it. */
   menu?: readonly MenuEntry[];
 }) {
+  const first = useRef<TextInput>(null);
   const last = useRef<TextInput>(null);
   const { asks, name, ready, keepOld } = named;
   useFailureToast(named.failure, {
@@ -65,24 +66,27 @@ export function NameStep({
   const view = room(
     yourFrame({ ...name, photo: photo.print ?? named.photo }, waiting),
   );
-  const title = asks || !named.shown ? START_WORDS.nameTitle : named.shown;
+  const title = waiting
+    ? START_WORDS.waitingOn
+    : asks || !named.shown
+      ? START_WORDS.nameTitle
+      : named.shown;
   const hasPhoto = photo.picked || named.photo !== null;
 
   return (
     <Stage
       step="name"
-      label={
-        waiting ? `${START_WORDS.waitingOn}${START_WORDS.you}` : String(title)
-      }
+      label={waiting ? `${title}${START_WORDS.you}` : title}
       view={{ ...view, look: "you" }}
       back={doing ? null : back}
       menu={menu}
     >
-      <Says title={waiting ? <WaitingOnYou accent={view.accent} /> : title} />
+      <Says title={title} you={waiting ? pingOf(view.accent) : null} />
       {asks ? (
         <View style={styles.boxes}>
           <Box label={REAL_NAME_COPY.firstLabel} wrong={named.lineFor("first")}>
             <TextField
+              ref={first}
               value={name.first}
               disabled={!named.known || doing}
               maxLength={DISPLAY_NAME_MAX_LENGTH}
@@ -108,9 +112,15 @@ export function NameStep({
               autoCorrect={false}
               textContentType="familyName"
               returnKeyType="done"
+              // With a name still to give, the keyboard stays up to give it.
+              submitBehavior={ready ? "blurAndSubmit" : "submit"}
               onChangeText={(next) => named.type("last", next)}
               onBlur={() => named.leaveBox("last")}
-              onSubmitEditing={press}
+              onSubmitEditing={() => {
+                if (ready) return press();
+                named.leaveBox("last");
+                if (named.unfinished === "first") first.current?.focus();
+              }}
             />
           </Box>
         </View>
@@ -165,25 +175,9 @@ function Box({ children, ...field }: Parameters<typeof Field>[0]) {
   );
 }
 
-/** "Waiting on @you", the reader drawn as a chat draws a ping of them. */
-function WaitingOnYou({ accent }: { accent: string }) {
-  const ping = pingOf(accent);
-  return (
-    <>
-      {START_WORDS.waitingOn}
-      <Text
-        style={[styles.ping, { color: ping.ink, backgroundColor: ping.tint }]}
-      >
-        {START_WORDS.you}
-      </Text>
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   boxes: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
   box: { flex: 1 },
   // Its place is kept, so the boxes stay where they are being typed in.
   notYet: { opacity: opacity.hidden },
-  ping: { fontFamily: font.semibold, borderRadius: radius.chip },
 });

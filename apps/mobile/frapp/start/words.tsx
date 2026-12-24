@@ -9,7 +9,7 @@ import {
 import * as WebBrowser from "expo-web-browser";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
-import { color, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { pressState, pressTag } from "../ui/press-name";
 import { useSays } from "../ui/says";
 import { Aside } from "./stage";
@@ -22,22 +22,37 @@ const NARROW = 350;
  * keyboard, which leaves the house and the field, unless they are what the
  * field is about (`stays`: where a code went), and there a narrow phone drops
  * the title too.
+ *
+ * `you` ends the title with the reader, drawn as a chat draws a ping of them:
+ * a view of its own, since text inside text gets no round corners and no pad.
  */
 export function Says({
   title,
+  you = null,
   line,
   stays = false,
 }: {
-  title: ReactNode;
+  title: string;
+  you?: { ink: string; tint: string } | null;
   line?: string | null;
   stays?: boolean;
 }) {
   const narrow = useWindowDimensions().width <= NARROW;
-  const heading = (
-    <Text
+  const type = [styles.title, (stays || narrow) && styles.titleSmall];
+  const heading = you ? (
+    <View
+      accessible
       accessibilityRole="header"
-      style={[styles.title, (stays || narrow) && styles.titleSmall]}
+      accessibilityLabel={`${title}${START_WORDS.you}`}
+      style={styles.titleWithYou}
     >
+      <Text style={type}>{title.trimEnd()}</Text>
+      <View style={[styles.you, { backgroundColor: you.tint }]}>
+        <Text style={[type, { color: you.ink }]}>{START_WORDS.you}</Text>
+      </View>
+    </View>
+  ) : (
+    <Text accessibilityRole="header" style={type}>
       {title}
     </Text>
   );
@@ -195,6 +210,15 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   titleSmall: { ...text("heading") },
+  // A word's space between the two, and the ping under them on a line of its
+  // own where the phone's text is too large for both.
+  titleWithYou: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    columnGap: space[1.5],
+  },
+  you: { paddingHorizontal: space[1], borderRadius: radius.chip },
   // Closer to the title it is about than one thing is to the next.
   under: { marginTop: -space[2.5] },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },

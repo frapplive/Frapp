@@ -133,6 +133,13 @@ describe("who you are", () => {
     expect(onAction).not.toHaveBeenCalled();
   });
 
+  it("goes back to the first name on Enter in the last, while that is still to give", async () => {
+    draw({ named: { ready: false, unfinished: "first" } });
+    await userEvent.type(box(REAL_NAME_COPY.lastLabel), "{Enter}");
+    expect(box(REAL_NAME_COPY.firstLabel)).toHaveFocus();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(said.view?.you).toEqual({

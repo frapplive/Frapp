@@ -1433,11 +1433,6 @@ export const timing = {
    */
   houseLaunchWait: 1500,
   /**
-   * The phone: how long a chapter's own house is waited for in the dark. After
-   * it Frapp's stands in: another house is better than none.
-   */
-  houseDarkWait: 3000,
-  /**
    * The screens before the app. How long a step that has just come up takes no
    * tap: the second half of a double tap was meant for the step before it.
    */
@@ -1456,9 +1451,10 @@ export const timing = {
   joinTold: 1000,
   /**
    * The web: how long the app has to have had nothing loading before the house
-   * over it lifts, and the longest it stays, however long the app takes.
+   * over it lifts.
    */
   houseLifts: 120,
+  /** The longest the house stays for the app, however long the app takes. */
   houseStays: 4000,
   /**
    * The web: the longest a room waits for the street to be drawn, when Apple or
@@ -1485,10 +1481,15 @@ export const timing = {
   /** How long "Copied" is read before the app opens. */
   copiedThenIn: 900,
   /**
-   * The phone: how long the last step's field stays, out of sight, while the
-   * next step's takes the keyboard from it, so the keyboard never goes down.
+   * The phone: how long the last step's field stays, out of sight, after a
+   * step with nothing to type in has asked it to let go of the keyboard.
    */
   fieldRelay: 400,
+  /**
+   * The phone: the longest the house waits for the keyboard a step opens, to
+   * move once and not twice. A phone with keys of its own never opens one.
+   */
+  keyboardComes: 1000,
   /**
    * The phone: how long the keyboard takes to come to rest, before what it
    * moved is measured.

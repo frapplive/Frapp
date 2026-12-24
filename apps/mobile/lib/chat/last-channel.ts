@@ -160,12 +160,14 @@ let launchJumpOwed = true;
 // A notification tap decided where this launch goes. Only a fresh process
 // clears it.
 let launchTapped = false;
-// The member has just signed in here, so there may be no last channel.
+// The member has just signed in or joined here, so there may be no last
+// channel.
 let launchSignedIn = false;
 
 /**
- * Signing in is a launch of its own: the app opens on the last channel this
- * phone had for the account, or, with none, on the one the chapter lands in.
+ * Signing in or joining is a launch of its own: the app opens on the last
+ * channel this phone had for the account, or, with none, on the one the
+ * chapter lands in.
  */
 export function launchFromSignIn(): void {
   launchStartedAt = Date.now();
@@ -173,7 +175,7 @@ export function launchFromSignIn(): void {
   launchSignedIn = true;
 }
 
-/** Whether this launch came from signing in (`launchFromSignIn`). */
+/** Whether this launch came from signing in or joining (`launchFromSignIn`). */
 export function launchedFromSignIn(): boolean {
   return launchSignedIn;
 }

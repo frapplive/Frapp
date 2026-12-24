@@ -137,9 +137,12 @@ export function NameStep({
                 autoCorrect="off"
                 enterKeyHint="done"
                 // Return asks for the button, so it says what is wrong here
-                // as leaving the box does.
+                // as leaving the box does, and goes back to a first name that
+                // is still to give.
                 onKeyDown={(event) => {
                   if (event.key === "Enter") named.leaveBox("last");
+                  if (named.unfinished === "first")
+                    goesOn(event, first.current);
                 }}
                 onChange={(event) => named.type("last", event.target.value)}
                 onBlur={() => named.leaveBox("last")}

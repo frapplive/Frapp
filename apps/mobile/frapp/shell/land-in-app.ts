@@ -5,7 +5,10 @@ import {
   useNavigation,
   type useRouter,
 } from "expo-router";
-import { standAsideForLanding } from "@/lib/chat/last-channel";
+import {
+  launchFromSignIn,
+  standAsideForLanding,
+} from "@/lib/chat/last-channel";
 import { HOME_PATH, isOwnPath, isTabPath } from "./places";
 
 /** The slice of expo-router's router `landInApp` calls. */
@@ -35,10 +38,11 @@ export function landingPath(path?: string | null): string {
  * decides, so a page pushed or anchored from out here lands before that
  * stack exists: on the emulator the stack came up as the page alone, with no
  * tabs under it, both for a replace then a push and for one replace with
- * `withAnchor` (#8168). A tab's own path is gone to straight, and no path is
- * Chat home.
+ * `withAnchor` (#8168). A tab's own path is gone to straight. With no path the
+ * app opens as it does on signing in, on the channel the chapter lands in.
  */
 export function landInApp(router: LandingRouter, path?: string | null): void {
+  if (!path) launchFromSignIn();
   router.replace(landingPath(path));
 }
 

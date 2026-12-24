@@ -44,6 +44,8 @@ vi.mock("@repo/hooks/use-house", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHouse: () => ({ data: undefined }),
 }));
+// What the app opens on, read ahead (`app-ahead.spec.tsx`).
+vi.mock("../app-ahead", () => ({ AppAhead: () => null }));
 vi.mock("../leaving", () => ({
   useLeaving: () => ({
     menu: [{ label: "Sign out", onSelect: vi.fn() }],

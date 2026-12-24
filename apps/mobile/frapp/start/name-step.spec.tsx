@@ -33,13 +33,14 @@ vi.mock("@/lib/keyboard", () => ({
   }),
 }));
 
-import { roomOfAChapter } from "@repo/hooks/start-house";
+import { Text } from "react-native";
+import { pingOf, roomOfAChapter } from "@repo/hooks/start-house";
 import type { NameStepState } from "@repo/hooks/use-name-step";
 import { NICKNAME_COPY, REAL_NAME_COPY, START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
-import { size, space } from "../theme";
+import { radius, size, space } from "../theme";
 import { FrappUi } from "../ui/provider";
 import type { HeldPhoto } from "./held-photo";
 import { NameStep } from "./name-step";
@@ -105,6 +106,7 @@ describe("who you are", () => {
   const leaveBox = vi.fn();
   /** What each box is when a ref reaches it. */
   const nodes: Record<string, { focus: () => void }> = {
+    [REAL_NAME_COPY.firstLabel]: { focus: vi.fn() },
     [REAL_NAME_COPY.lastLabel]: { focus: vi.fn() },
   };
 
@@ -127,6 +129,7 @@ describe("who you are", () => {
                 known: true,
                 asks: true,
                 ready: true,
+                unfinished: null,
                 name: { first: "Casey", last: "Rowe" },
                 shown: "Casey Rowe",
                 photo: null,
@@ -204,6 +207,21 @@ describe("who you are", () => {
       expect(onAction).not.toHaveBeenCalled();
     });
 
+    it("goes back to a first name that is still to give, and stays at a last one that is", () => {
+      const ends = () => box(REAL_NAME_COPY.lastLabel);
+      draw({ named: { ready: false, unfinished: "first" } });
+      expect(ends().submitBehavior).toBe("submit");
+      act(() => ends().onSubmitEditing());
+      expect(leaveBox).toHaveBeenCalledWith("last");
+      expect(nodes[REAL_NAME_COPY.firstLabel]!.focus).toHaveBeenCalledTimes(1);
+      act(() => tree!.unmount());
+
+      draw({ named: { ready: false, unfinished: "last" } });
+      act(() => ends().onSubmitEditing());
+      expect(nodes[REAL_NAME_COPY.firstLabel]!.focus).toHaveBeenCalledTimes(1);
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
     it.each([
       { width: 320, height: 568, top: 20, keyboard: 253 },
       { width: 390, height: 844, top: 47, keyboard: 336 },
@@ -237,14 +255,24 @@ describe("who you are", () => {
       photo: "data:image/jpeg;base64,AAAA",
       waiting: true,
     });
-    // Drawn as a ping of them, and read out as one line.
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityLabel ===
-          `${START_WORDS.waitingOn}${START_WORDS.you}`,
-      ).length,
-    ).toBeGreaterThan(0);
+    // Read out as one line, and drawn as a ping of them. The round corners are
+    // a view's: a phone draws text inside text on a hard square.
+    const heading = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "header",
+    );
+    expect(heading.props.accessibilityLabel).toBe(
+      `${START_WORDS.waitingOn}${START_WORDS.you}`,
+    );
+    const { ink, tint } = pingOf(house.view.accent as string);
+    const ping = heading.find(
+      (node) => flatStyle(node.props.style).backgroundColor === tint,
+    );
+    expect(ping.type as unknown).toBe("View");
+    expect(flatStyle(ping.props.style).borderRadius).toBe(radius.chip);
+    expect(flatStyle(ping.findByType(Text).props.style).color).toBe(ink);
+    expect(screenText(tree!)).toContain(START_WORDS.you);
   });
 
   it("is only their name and the button where the name is theirs already", async () => {

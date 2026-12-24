@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   claimLaunchJump,
+  launchedFromSignIn,
   resetChatLaunchForTests,
 } from "@/lib/chat/last-channel";
 import { landInApp, landingThenPath, useLandingThen } from "./land-in-app";
@@ -38,6 +39,23 @@ describe("landInApp", () => {
     landInApp(router, null);
     expect(router.replace).toHaveBeenCalledTimes(2);
     expect(router.replace).toHaveBeenCalledWith(HOME_PATH);
+  });
+
+  // Joining takes longer than the launch window, and stopped at the channel
+  // list, while web went on to the chapter's channel.
+  it("goes on to the chapter's channel with no page, however late", () => {
+    vi.useFakeTimers();
+    try {
+      resetChatLaunchForTests();
+      vi.advanceTimersByTime(60_000);
+      landInApp(fakeRouter(), channelPath("ch-general"));
+      expect(launchedFromSignIn()).toBe(false);
+      landInApp(fakeRouter());
+      expect(launchedFromSignIn()).toBe(true);
+      expect(claimLaunchJump()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

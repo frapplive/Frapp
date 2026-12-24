@@ -79,17 +79,16 @@ export function useLaunchChannel(open: (channelId: string) => void): boolean {
       setHolding(false);
       return;
     }
-    void readLastChannel(viewerId, chapterId)
-      .then((stored) => {
-        const target = (
-          launchedFromSignIn() ? landingChannelId : lastChannelLandingId
-        )(listRef.current, stored);
-        if (target && inFront.current) openRef.current(target);
-      })
-      .finally(() => {
-        // After the push, so the list is already covered when it shows.
-        setHolding(false);
-      });
+    void readLastChannel(viewerId, chapterId).then((stored) => {
+      const target = (
+        launchedFromSignIn() ? landingChannelId : lastChannelLandingId
+      )(listRef.current, stored);
+      // The channel takes the focus as it covers the list, which is what lets
+      // the list show (above): let go here, and what is over the channels
+      // pushes them down in front of the member first.
+      if (target && inFront.current) openRef.current(target);
+      else setHolding(false);
+    });
     // Launch-only: the claim makes later runs no-ops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listAnswered, viewerId]);

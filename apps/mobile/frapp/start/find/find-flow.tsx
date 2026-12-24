@@ -31,8 +31,7 @@ const WAITS = { typing: timing.searchDebounce, slow: timing.searchSlow };
  */
 export const startCouncilUrl = () => `${webAppOrigin()}/start-council`;
 
-/** The steps typed at with the keyboard up. */
-const TYPED: readonly FindStep[] = ["paste", ...TYPED_STEPS];
+const TYPED: readonly FindStep[] = TYPED_STEPS;
 
 /**
  * Find your chapter (`useFindFlow`), on `/join` with no invite in hand: the
@@ -79,12 +78,18 @@ function Finding({ starts }: { starts: string }) {
   }, [status, router]);
 
   const { step, title, otherAccount } = flow;
+  // A member's field waits to be tapped, with their invites over it.
+  const typed =
+    flow.known &&
+    !flow.failure &&
+    (step === "paste" ? !flow.member : TYPED.includes(step));
   return (
     <>
       <Stage
         step={step}
         label={title.label}
         view={flow.house}
+        typed={typed}
         back={flow.back}
         menu={leaving.menu}
         above={<Above flow={flow} leaving={leaving} />}
@@ -105,7 +110,7 @@ function Finding({ starts }: { starts: string }) {
             {title.shown ? (
               <Says title={title.label} line={title.line} />
             ) : null}
-            <FieldRelay at={step} typed={TYPED.includes(step)}>
+            <FieldRelay at={step}>
               {(at) => <Asked at={at as FindStep} flow={flow} />}
             </FieldRelay>
             {step === "find" ? (
