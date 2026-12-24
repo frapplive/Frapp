@@ -11,12 +11,10 @@ import { FILE_KIND_WORD } from "./resources-browse";
 import type { SettingMatch } from "./settings-search";
 
 /**
- * What Find lists, built from the channel list and one `/v1/search` payload:
- * web's Find dialog (`apps/web/components/layout/find-dialog.tsx`) and the
- * phone's Search screen (`apps/mobile/components/search/search-screen.tsx`,
- * #5139; inside the Ask field from #4904 until then). Pure, so the ranking,
- * the per-group caps and every date hint are testable without rendering
- * either. Each result names what it is (`target`); where that opens is the
+ * What Find lists, built from the channel list and one `/v1/search` payload,
+ * for web's search dialog and the phone's Search screen, which read it
+ * through `useFind`. Pure, so the ranking, the per-group caps and every date
+ * hint are testable without rendering either. Each result names what it is (`target`); where that opens is the
  * client's own routing.
  *
  * **Group order is Channels, Settings, Members, Messages, Events, Backwork,
