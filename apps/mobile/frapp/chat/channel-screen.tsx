@@ -184,11 +184,11 @@ import { JumpLine, Timeline } from "./timeline";
  * by web's rules (`useMessageJump`).
  *
  * Forward in a message's sheet asks only where (#7028), and the message
- * then waits above the composer of the conversation picked: this one, or
+ * then waits in the composer of the conversation picked: this one, or
  * one pushed over it (`useForward`). A task, event, document or posted
  * minutes sent here with Send in chat waits in the box as a card (#8187).
  *
- * Reply and Edit in the sheet (#6990) stage the message above the composer,
+ * Reply and Edit in the sheet (#6990) put the message in the composer,
  * as web's conversation does: a reply goes with the next send, and an edit
  * saves through the channel's own `edit`. One thing waits at a time, so a
  * reply or an edit gives up a waiting forward, and a forward arriving
@@ -757,8 +757,8 @@ function Conversation({
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
-  // A staged reply goes with it and its strip closes; if the outbox
-  // refuses the send, the reply goes back up with the words.
+  // A reply goes with it, out of the box; if the outbox refuses the send,
+  // the reply goes back with the words.
   const { send, edit } = chat;
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {

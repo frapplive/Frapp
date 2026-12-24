@@ -201,6 +201,9 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
 // What the header's menu opens beside it has its own specs; here, the rows.
 // Delete channel's typed-name dialog is drawn for real: where it lands after
 // is this screen's (`useConversationMenu`'s `onDeleted`).
+vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
+vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
+vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
 // What the screen hands the plus's GIF; the plus itself is real.
 const gifWire = vi.hoisted(() => ({
   takeReply: null as
@@ -218,9 +221,6 @@ vi.mock("./composer-attach", async (importOriginal) => {
     },
   };
 });
-vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
-vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
-vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
 /** On, the names and the roster catch-up are the real hooks (#8288). */
 const liveRoster = vi.hoisted(() => ({ on: false }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
@@ -455,6 +455,7 @@ vi.mock("@repo/hooks", async () => {
     // Today's rows the sheet gained (#7590): the GIF star's reads and the
     // moderation forms' hooks, which a closed form still calls.
     useGifFavorites: () => ({ isStarred: () => false }),
+    useAutoplayGifs: () => true,
     useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),
     useMemberByUserId: () => ({ data: undefined }),
     useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
@@ -2636,6 +2637,16 @@ describe("a channel on the phone", () => {
       await press(MESSAGE_MENU_WORDS.reply);
       await press(COMPOSER_WORDS.send);
       expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
+      // Send again carries it.
+      await press(COMPOSER_WORDS.send);
+      const root = (state.chat.messages as ChatMessage[])[0]!.id;
+      expect(
+        vi
+          .mocked(state.chat.send as (...args: unknown[]) => unknown)
+          .mock.calls.map(
+            (call) => (call[1] as { replyToId: string }).replyToId,
+          ),
+      ).toEqual([root, root]);
     });
 
     it("gives up a waiting forward when a reply is started", async () => {
@@ -2749,6 +2760,58 @@ describe("a channel on the phone", () => {
       await act(async () => land());
       expect(held()).toContain(MESSAGE_MENU_WORDS.reply);
       expect(held()).toContain(MESSAGE_MENU_WORDS.mention);
+    });
+
+    it("offers no Reply in the photo viewer either while an edit is saving", async () => {
+      let land = () => undefined as void;
+      const photo = message("u1", "The dock", "2026-12-04T18:07:00Z", {
+        attachment_count: 1,
+      });
+      state.chat = {
+        ...state.chat,
+        messages: [...(state.chat.messages as ChatMessage[]), photo],
+        edit: vi.fn(() => new Promise<void>((resolve) => (land = resolve))),
+      };
+      state.attachments = {
+        [photo.id]: [
+          {
+            id: "a1",
+            message_id: photo.id,
+            filename: "IMG_1.jpg",
+            content_type: "image/jpeg",
+            download_url: "https://storage.example.test/a1",
+          },
+        ],
+      };
+      await draw();
+      const viewerReply = () =>
+        tree!.root.findAll((node) => node.props.photos && node.props.onGoTo)[0]!
+          .props.onReply as unknown;
+      expect(viewerReply()).toBeTypeOf("function");
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      await act(async () => field().props.onChangeText("Count me out"));
+      await press(COMPOSER_WORDS.saveEdit);
+      expect(viewerReply()).toBeUndefined();
+      await act(async () => land());
+      expect(viewerReply()).toBeTypeOf("function");
+    });
+
+    it("keeps a GIF as a card with nothing waiting", async () => {
+      await draw();
+      let staged = false;
+      await act(async () => {
+        staged = gifWire.stage!({
+          provider: "giphy",
+          id: "g1",
+          title: "Dancing",
+          url: "https://media.example.test/g1.gif",
+          width: 200,
+          height: 100,
+          token: "t",
+        } as never);
+      });
+      expect(staged).toBe(true);
     });
 
     it("sends a GIF as the staged reply, giving the reply back if it couldn't queue", async () => {

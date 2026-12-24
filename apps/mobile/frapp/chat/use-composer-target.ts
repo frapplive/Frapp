@@ -18,8 +18,8 @@ type Reply = Extract<ComposerTarget, { kind: "reply" }>;
 
 /**
  * What waits in this conversation's composer: a reply or an edit (#6990), a
- * forward (#7028), or a Frapp answer to post here (#7370). One slot, as
- * web's conversation keeps, so starting one is what gives up another.
+ * forward (#7028), or a Frapp answer to post here (#7370). One slot, so
+ * starting one is what gives up another.
  *
  * A card from the plus isn't in it: it waits underneath
  * (`useComposerCard`), and shows again once the slot is empty.
@@ -85,14 +85,15 @@ export function useComposerTarget({
     [replace],
   );
 
-  // A reply or an edit goes when its message is deleted underneath it.
+  // A reply or an edit goes when its message is deleted underneath it: only
+  // that one, since an answer can arrive in the same draw.
   if (
     (target?.kind === "reply" || target?.kind === "edit") &&
     messages.some(
       (message) => message.id === target.messageId && message.is_deleted,
     )
   ) {
-    setTarget(null);
+    setTarget((waiting) => (waiting === target ? null : waiting));
   }
 
   // Read at a press, which can come before the next draw.
@@ -100,24 +101,27 @@ export function useComposerTarget({
   useEffect(() => {
     now.current = target;
   }, [target]);
+  // The reply on its way out, so a second press before the draw takes
+  // nothing.
+  const taken = useRef<Reply | null>(null);
   /** The reply a send carries (#8205), out of the box as it goes. */
   const takeReply = useCallback((): Reply | null => {
     const waiting = now.current;
-    if (waiting?.kind !== "reply") return null;
-    now.current = null;
+    if (waiting?.kind !== "reply" || waiting === taken.current) return null;
+    taken.current = waiting;
     setTarget(null);
     return waiting;
   }, []);
   /** Puts back the reply of a send that couldn't queue, if nothing waits. */
-  const giveBack = useCallback(
-    (reply: Reply) => setTarget((waiting) => waiting ?? reply),
-    [],
-  );
+  const giveBack = useCallback((reply: Reply) => {
+    taken.current = null;
+    setTarget((waiting) => waiting ?? reply);
+  }, []);
   const isWaiting = useCallback(() => now.current !== null, []);
 
-  // While a forward or an edit is on its way it stays until the answer:
-  // nothing else can be started over it, so a remove never looks like a
-  // cancel the request didn't hear.
+  // A forward or an edit on its way stays until its answer. The screen
+  // offers no Reply, Edit or Forward meanwhile (`isOut`), so a remove never
+  // looks like a cancel the request didn't hear.
   const [out, setOut] = useState(0);
   const whileOut = useCallback(<T>(work: Promise<T>) => {
     setOut((count) => count + 1);
