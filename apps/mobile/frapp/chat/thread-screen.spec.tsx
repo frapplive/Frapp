@@ -773,6 +773,22 @@ describe("a thread on the phone", () => {
       expect(state.refreshedMentions).toEqual(["I can take five"]);
     });
 
+    it("closes an edit whose message is deleted underneath it", async () => {
+      await draw();
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      state.thread = {
+        ...state.thread,
+        messages: (state.thread.messages as ChatMessage[]).map((one) =>
+          one.id === "m2" ? { ...one, is_deleted: true } : one,
+        ),
+      };
+      await act(async () => tree!.update(screen("m1", null)));
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("");
+    });
+
     it("offers no Edit on the first message where the member can only reply, as web's", async () => {
       // A read-only channel takes replies in a thread but no posts.
       state.channels = [
