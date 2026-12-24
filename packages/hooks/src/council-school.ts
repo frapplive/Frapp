@@ -47,7 +47,6 @@ export const COUNCIL_SCHOOL_WORDS = {
   change: "Change what they see",
   stop: "Stop sharing",
   stopTitle: (name: string) => `Stop sharing with ${name}?`,
-  stopLine: "Their page closes right away.",
   stopFailed: "Couldn't stop sharing",
   notEmailed: "Not emailed yet",
   notOpened: "Not opened yet",
@@ -120,7 +119,7 @@ export function schoolPieceGroups(
 
 /** In the empty address field: it is someone else's, so not "you@". */
 export function schoolSharePlaceholder(domains: readonly string[]): string {
-  return `name@${domains[0] ?? "school.edu"}`;
+  return `name@${domains.length === 1 ? domains[0] : "school.edu"}`;
 }
 
 /**

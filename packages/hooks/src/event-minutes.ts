@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { formatClockShort } from "@repo/formatting";
 import {
+  MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   isNumberedSpeaker,
@@ -43,7 +44,7 @@ import {
   type MinutesDraftTasks,
   SUGGESTION_KIND_COPY,
 } from "@repo/validation";
-import { useMeetingsOn } from "./chapter-gates";
+import { useChatOnly, useMeetingsOn } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import type { EventPage } from "./event-page";
 import { useComingUpTracking } from "./coming-up-tracking";
@@ -659,7 +660,9 @@ function usePostedMinutesAnswer(
             postedBy,
             postedWhen(posted.posted_at, posted.event_start_time, now),
           )
-        : MINUTES_PAGE_COPY.postedBy(postedBy, "").trim(),
+        : posted.status === "draft"
+          ? MINUTES_NOT_YET_COPY.draftRow
+          : MINUTES_PAGE_COPY.postedBy(postedBy, "").trim(),
       canEdit: !!posted.can_edit,
       summary: { yours, inShort, comingUp },
       notes,
@@ -699,6 +702,21 @@ function usePostedMinutesAnswer(
     canMake,
   ]);
   return answer;
+}
+
+/**
+ * A chat only chapter changes no minutes (#8877), so a draft with words in it
+ * reads as posted minutes do, under "Draft", rather than in the editor.
+ */
+function readsDraft(
+  meeting: MeetingMinutes | undefined,
+  chatOnly: boolean,
+): boolean {
+  return (
+    chatOnly &&
+    meeting?.status === "draft" &&
+    !isMeetingContentEmpty(readMeetingContent(meeting.content))
+  );
 }
 
 /**
@@ -747,7 +765,11 @@ export function useEventMinutes(
       );
   const read = useMeeting(postedRow?.id ?? draftRow?.id ?? null);
   const meeting = read.data;
-  const posted = meeting?.status === "posted" ? meeting : null;
+  const chatOnly = useChatOnly();
+  const posted =
+    meeting?.status === "posted" || readsDraft(meeting, chatOnly)
+      ? (meeting ?? null)
+      : null;
   // A draft being written by Frapp keeps its drafting steps (3B5) until it
   // is ready; an empty one keeps its start card.
   const drafting = useMeetingDraft(draftRow?.id ?? null, {
@@ -898,8 +920,13 @@ export function useMeetingMinutes(
   const chapterRead = chapter.data !== undefined;
   const read = useMeeting(on ? meetingId : null);
   const meeting = read.data;
+  const chatOnly = useChatOnly();
   const posted =
-    meeting?.status === "posted" && !meeting.event_id ? meeting : null;
+    meeting &&
+    !meeting.event_id &&
+    (meeting.status === "posted" || readsDraft(meeting, chatOnly))
+      ? meeting
+      : null;
   const answer = usePostedMinutesAnswer(posted, {
     withSummary,
     nowMs,

@@ -36,6 +36,7 @@ import {
   type FeatureEventInput,
 } from '../decorators/feature-event.decorator';
 import { RequireModule } from '../decorators/module.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { StartStudySessionDto, StudySessionDto } from '../dtos/study-hours.dto';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -97,6 +98,7 @@ export class StudySessionController {
   }
 
   @Delete(':id')
+  @FreeTier()
   @HttpCode(204)
   @ApiOperation({
     summary: 'Take a session off its member’s study hours',

@@ -37,6 +37,7 @@ What someone changing a push, the notification list or a notification setting ha
 - A tap on another chapter's push switches to that chapter first, and only then marks the row read and opens it (Paul, 2026-11-09). A refused switch marks nothing and opens the list.
 - A target that a phone doesn't know, or that lacks its id, opens the list. It never guesses.
 - A vote on bids opens from its notice even for a member with no Recruitment, because a chapter can let a role vote that can't open Recruitment (#7674).
+- A billing notice opens Plan and billing, which is in Settings, so no place gates it (#8877).
 - On a row that opens chat, `senderId` is the person whose message or reaction it is, because the list hides the row when that person is blocked. Name anyone else on such a row under another key, as the join row does with `memberUserId`.
 
 ## Priority Levels

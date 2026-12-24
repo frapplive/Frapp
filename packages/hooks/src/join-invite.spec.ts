@@ -101,7 +101,7 @@ describe("joinInviteFrom", () => {
     expect(invite.houseState).toBe("lit");
   });
 
-  it.each(["expired", "used", "off", "locked"] as const)(
+  it.each(["expired", "used", "off"] as const)(
     "expired: a %s link is grey, with no counts",
     (state) => {
       // Even if a house came, a dead link never draws it.

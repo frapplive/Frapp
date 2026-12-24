@@ -188,7 +188,6 @@ describe("a web address opens its phone screen (#6050)", () => {
     for (const link of [
       `${ORIGIN}/join?t=abc`,
       `${ORIGIN}/backwork`,
-      `${ORIGIN}/settings?tab=roles`,
       "https://example.com/events?event=e1",
       "not a url",
     ]) {
@@ -200,7 +199,7 @@ describe("a web address opens its phone screen (#6050)", () => {
   // them (#6460): an event's and a check-in's on the event's screen.
   it("opens an event or check-in link on the event's screen", () => {
     for (const [link, out] of [
-      [`${ORIGIN}/check-in?event=e1&t=x`, "/event?id=e1&t=x"],
+      [`${ORIGIN}/check-in?event=e1&t=x`, "/event?id=e1"],
       ["frapp://event-details?id=e1", "/event?id=e1"],
       ["/event-details?id=e1", "/event?id=e1"],
       [`${ORIGIN}/events?event=e1`, "/event?id=e1"],

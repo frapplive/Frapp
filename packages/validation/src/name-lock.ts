@@ -14,7 +14,7 @@ export const NAME_LOCK_COPY = {
   /** Under the member's own name on Profile and Your room while it is locked. */
   lockedLine: "Your chapter's officers set names.",
   /** The API's 403 for a rename it refuses. */
-  refusal: "Your chapter's officers set names, so ask one to change yours.",
+  refusal: "Ask an officer to change your name.",
 } as const;
 
 /**

@@ -1,7 +1,9 @@
 import { APP_LINK_PATHS, NATIVE_APP_ID } from "@repo/validation";
 
 /**
- * The two files that let an invite link open the app (#4002).
+ * The two files that let a Frapp link open the app: an invite (#4002), a
+ * check-in code, and every dashboard page the app has a screen for (#6050,
+ * `APP_LINK_PATHS`).
  *
  * iOS opens `app.frapp.live/join?…` in the app only when this origin serves
  * `/.well-known/apple-app-site-association` naming `<Team ID>.live.frapp.mobile`
@@ -26,11 +28,22 @@ import { APP_LINK_PATHS, NATIVE_APP_ID } from "@repo/validation";
  * prerendered (`dynamic = "force-static"`), so serving it runs no function.
  */
 
-/** What each claimed path is for, as the file says it to a reader. */
-const APP_LINK_COMMENTS: Record<(typeof APP_LINK_PATHS)[number], string> = {
+/** What a claimed path is for, as the file says it to a reader. */
+const APP_LINK_COMMENTS: Readonly<Record<string, string>> = {
   "/join": "An invite link opens the app's join step (#4002)",
   "/check-in": "The check-in code a phone camera reads opens check-in",
 };
+const DASHBOARD_PAGE_COMMENT = "This page opens on its own screen in the app";
+
+/**
+ * The parameter every Google Calendar sign-in comes back with, on whichever
+ * page the API's `GOOGLE_CALENDAR_WEB_RETURNS` names. The web asks for Linked
+ * apps, which the app doesn't claim, but the API still offers `/events`, which
+ * it does. The return holds a one-time code only the browser that asked for it
+ * can spend, and iOS hands a claimed address to the app even when another site
+ * redirects to it, so a return stays in the browser wherever it lands.
+ */
+export const GOOGLE_CALENDAR_RETURN_MARK = "gcal";
 
 /** An Apple Team ID: ten uppercase letters and digits. */
 function validTeamId(raw: string | undefined): string | null {
@@ -60,7 +73,8 @@ function validFingerprints(raw: string | undefined): string[] {
 /**
  * `apple-app-site-association`, or null when the Team ID isn't set.
  *
- * `components` is the iOS 13+ form (the app's floor is far above it). Each path
+ * `components` is the iOS 13+ form (the app's floor is far above it), read in
+ * order, first match wins, so what stays in the browser comes first. Each path
  * is matched exactly, with any query, so `/join?token=…` opens the app and
  * `/joined` or `/join/x` would not.
  */
@@ -74,10 +88,19 @@ export function appleAppSiteAssociation(
       details: [
         {
           appIDs: [`${teamId}.${NATIVE_APP_ID}`],
-          components: APP_LINK_PATHS.map((path) => ({
-            "/": path,
-            comment: APP_LINK_COMMENTS[path],
-          })),
+          components: [
+            {
+              "/": "*",
+              "?": { [GOOGLE_CALENDAR_RETURN_MARK]: "?*" },
+              exclude: true,
+              comment:
+                "A Google Calendar sign-in finishes in the browser it started in",
+            },
+            ...APP_LINK_PATHS.map((path) => ({
+              "/": path,
+              comment: APP_LINK_COMMENTS[path] ?? DASHBOARD_PAGE_COMMENT,
+            })),
+          ],
         },
       ],
     },

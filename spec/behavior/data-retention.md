@@ -6,7 +6,7 @@ A line marked *(untested)* is built but no test pins it.
 
 ## Chapter Cancellation
 
-- A canceled chapter keeps all its data, read-only, with no end date, and gets full access back the moment it pays again. Nothing deletes a chapter's data because it was canceled *(untested)*. The one exception the Terms reserve is under Inactive Chapter Cleanup, and it isn't built.
+- A canceled chapter keeps all its data with no end date. It keeps chat, can read the rest ([`billing.md` § When a chapter isn't paying](billing.md#when-a-chapter-isnt-paying)), and gets full access back the moment it pays again. Nothing deletes a chapter's data because it was canceled *(untested)*. The one exception the Terms reserve is under Inactive Chapter Cleanup, and it isn't built.
 - A member's own notification settings and analytics events stay writable in a locked chapter on purpose, because they are the person's settings, not the chapter's content *(untested)*.
 
 ## Individual Account Deletion
@@ -53,6 +53,7 @@ A line marked *(untested)* is built but no test pins it.
 ### What stays, on purpose
 
 - History stays under "Deleted User": points, attendance and excuses, messages, service entries, poll votes, reactions, invoices, and suggestions with their comments. Only points, messages and suggestions are tested.
+- Their rows on a council event's sign-in sheet stay under "Deleted User", so what their chapter sent still adds up. Being picked to go, and the council roles they filled, are deleted ([`council-events.md`](council-events.md#deleting)).
 - Moderation reports stay, both those the person filed and those about them, with the reported words. Otherwise anyone could clear a report by deleting their account. Reports of AI answers are different: those the person made or is quoted in are deleted.
 - Blocks other members placed on the person stay, and only the person's own block list goes. Their messages stay too, so dropping those blocks would show them again to the people who blocked them.
 - A reported message's files are kept, even after the sender deletes the message, until every report on it resolves.
@@ -77,7 +78,7 @@ A line marked *(untested)* is built but no test pins it.
 ### Why it cannot be implemented as written
 
 - `chapters` has no record of when it was canceled (#1559). When one is added, it has to follow the `last_stripe_webhook_at` ordering and be filled in for old rows with the date it ships, so no chapter is eligible at once.
-- Don't use lack of activity as the sign-in test. A canceled chapter is read-only, so its members leave almost no writes even when they read it every week.
+- Don't use lack of activity as the sign-in test. A canceled chapter can change nothing outside chat, so its members may leave almost no writes even when they read it every week.
 - An abandoned checkout and a former paying chapter are both stored as `canceled`, so status alone can't tell them apart.
 
 ### What deletion would have to reach

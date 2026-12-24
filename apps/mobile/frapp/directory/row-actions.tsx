@@ -98,11 +98,7 @@ export function useDirectoryRowActions(dir: Directory): {
       <BlockDialog
         target={
           blocking
-            ? {
-                userId: blocking.member.user_id,
-                name: blocking.name,
-                inDirectory: true,
-              }
+            ? { userId: blocking.member.user_id, name: blocking.name }
             : null
         }
         onClose={() => setBlocking(null)}

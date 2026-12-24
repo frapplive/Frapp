@@ -14,6 +14,7 @@ import {
   type SubscriptionWebhookObject,
   type InvoiceWebhookObject,
   type PaymentIntentWebhookObject,
+  type SubscriptionTerms,
 } from '#domain/adapters/billing.interface';
 import { HANDLED_WEBHOOK_EVENT_TYPES } from '../../infrastructure/billing/stripe-webhook-events';
 import { FinancialInvoiceService } from './financial-invoice.service';
@@ -27,15 +28,18 @@ import type {
   Chapter,
   SubscriptionStatus,
 } from '#domain/entities/chapter.entity';
-import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
-import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
-import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
-import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
-import { SystemRoleKeys } from '#domain/constants/permissions';
-import type { BillingInterval, BillingPortalFlow } from '@repo/validation';
-import { NotificationService } from './notification.service';
+import {
+  worksUntil,
+  type BillingInterval,
+  type BillingPortalFlow,
+} from '@repo/validation';
+import { AnalyticsService } from './analytics.service';
+import {
+  BillingReminderService,
+  type BillingContact,
+} from './billing-reminder.service';
 import { ActivationService } from './activation.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
@@ -51,6 +55,7 @@ import {
   InvalidInputError,
   NotFoundError,
   UnavailableError,
+  ServerError,
 } from '#domain/errors/domain-error';
 
 /** What Plan and billing reads. */
@@ -70,6 +75,9 @@ export type ChapterBillingStatus = Pick<
   next_charge_on: string | null;
   /** The last day of a plan that was canceled, `YYYY-MM-DD`. */
   ends_on: string | null;
+  /** The day an unpaid chapter goes chat only, `YYYY-MM-DD`. */
+  works_until: string | null;
+  contact: BillingContact | null;
 };
 
 export interface CreateCheckoutInput {
@@ -166,6 +174,24 @@ function awaitsSubscription(
   );
 }
 
+/** Whether the stored copy says what Stripe says. Dates compare as instants. */
+function sameTerms(
+  chapter: Chapter,
+  terms: Partial<SubscriptionTerms>,
+): boolean {
+  const at = (value: string | null | undefined) =>
+    value ? Date.parse(value) : null;
+  return (
+    Object.keys(terms).length === 0 ||
+    (terms.billing_interval === (chapter.billing_interval ?? null) &&
+      at(terms.current_period_end) === at(chapter.current_period_end) &&
+      at(terms.subscription_ends_at) === at(chapter.subscription_ends_at) &&
+      terms.first_charge_pending === (chapter.first_charge_pending ?? false) &&
+      (terms.card_on_file === undefined ||
+        terms.card_on_file === (chapter.card_on_file ?? false)))
+  );
+}
+
 const ALREADY_SUBSCRIBED =
   'Chapter already has an active subscription. Manage it from the billing portal.';
 
@@ -181,13 +207,10 @@ export class BillingService {
     private readonly billingProvider: IBillingProvider,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
-    @Inject(MEMBER_REPOSITORY)
-    private readonly memberRepo: IMemberRepository,
-    @Inject(ROLE_REPOSITORY)
-    private readonly roleRepo: IRoleRepository,
     @Inject(STRIPE_WEBHOOK_EVENT_REPOSITORY)
     private readonly webhookEventRepo: IStripeWebhookEventRepository,
-    private readonly notificationService: NotificationService,
+    private readonly reminders: BillingReminderService,
+    private readonly analytics: AnalyticsService,
     private readonly financialInvoiceService: FinancialInvoiceService,
     private readonly activation: ActivationService,
   ) {}
@@ -195,15 +218,27 @@ export class BillingService {
   async getChapterBillingStatus(
     chapterId: string,
   ): Promise<ChapterBillingStatus> {
-    const chapter = await this.chapterRepo.findById(chapterId);
+    const [chapter, contact] = await Promise.all([
+      this.chapterRepo.findById(chapterId),
+      this.reminders.contactOf(chapterId).catch((error: unknown) => {
+        // One row on the page: the plan still shows without it.
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'billing-contact',
+          message: `Could not read chapter ${chapterId}'s billing contact`,
+          error,
+        });
+        return null;
+      }),
+    ]);
     if (!chapter) {
       throw new NotFoundError('Chapter not found');
     }
 
-    return this.billingStatusOf(chapter);
+    return { ...this.planOf(chapter), contact };
   }
 
-  private billingStatusOf(chapter: Chapter): ChapterBillingStatus {
+  private planOf(chapter: Chapter): Omit<ChapterBillingStatus, 'contact'> {
     const endsAt = chapter.subscription_ends_at ?? null;
     return {
       subscription_status: chapter.subscription_status,
@@ -218,6 +253,7 @@ export class BillingService {
         awaitsSubscription(chapter) || (chapter.first_charge_pending ?? false),
       next_charge_on: endsAt ? null : billingDay(chapter.current_period_end),
       ends_on: lastBillingDay(endsAt),
+      works_until: billingDay(worksUntil(chapter)?.toISOString()),
     };
   }
 
@@ -281,6 +317,82 @@ export class BillingService {
   }
 
   /**
+   * Reads every chapter's subscription back from Stripe and corrects a copy
+   * that no longer matches, so an event Stripe never delivered costs a day at
+   * most. A correction is reported, because it means one was lost.
+   */
+  async checkSubscriptions(): Promise<{ corrected: number; failed: number }> {
+    let corrected = 0;
+    let failed = 0;
+    for (const { id } of await this.chapterRepo.findBilled()) {
+      try {
+        if (await this.checkSubscription(id)) corrected += 1;
+      } catch (error) {
+        failed += 1;
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'billing-check-subscription',
+          message: `Could not check chapter ${id}'s subscription against Stripe; tomorrow's check tries again`,
+          error,
+        });
+      }
+    }
+    return { corrected, failed };
+  }
+
+  private async checkSubscription(chapterId: string): Promise<boolean> {
+    // Before the read, so an event that lands during it still counts as newer.
+    const readAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+    const chapter = await this.chapterRepo.findById(chapterId);
+    if (!chapter?.subscription_id) return false;
+    let live = await this.billingProvider.getSubscription(
+      chapter.subscription_id,
+    );
+    if (!live) {
+      throw new ServerError(
+        `Stripe has no subscription ${chapter.subscription_id}`,
+      );
+    }
+    // Paused with a card means the event that said a card was added is lost.
+    if (live.status === 'paused' && subscriptionTerms(live).card_on_file) {
+      live = await this.billingProvider.collect(live.id);
+    }
+    const status = this.mapStripeStatus(live.status ?? '');
+    if (!status) {
+      throw new ServerError(
+        `Unknown Stripe subscription status: ${live.status}`,
+      );
+    }
+    const terms = subscriptionTerms(live);
+    if (status === 'canceled') {
+      if (chapter.subscription_status === 'canceled') return false;
+      terms.subscription_ends_at ??= chapter.subscription_ends_at ?? readAt;
+    }
+    if (status === chapter.subscription_status && sameTerms(chapter, terms)) {
+      return false;
+    }
+    const applied = await this.chapterRepo.applySubscriptionWebhook(
+      chapter.id,
+      readAt,
+      {
+        subscription_status: status,
+        ...terms,
+        past_due_since: status === 'past_due' ? readAt : null,
+      },
+    );
+    // A newer event got there first, and it is the better copy.
+    if (!applied) return false;
+    reportCaughtFailure(this.logger, {
+      level: 'warning',
+      site: 'billing-copy-corrected',
+      message: `Chapter ${chapter.id}'s copy of its subscription was out of date (${chapter.subscription_status}, now ${status}); a Stripe event was lost`,
+      error: new Error('A Stripe subscription event was lost'),
+    });
+    await this.afterStatusChange(applied);
+    return true;
+  }
+
+  /**
    * Monthly or yearly, before the first charge. Nothing is charged and the
    * date stays. After it, a switch costs money, so it goes through Stripe's
    * own page, which says how much.
@@ -314,12 +426,8 @@ export class BillingService {
         live,
         interval,
       );
-      return this.billingStatusOf(
-        await this.chapterRepo.update(
-          chapterId,
-          subscriptionTerms(subscription),
-        ),
-      );
+      await this.chapterRepo.update(chapterId, subscriptionTerms(subscription));
+      return await this.getChapterBillingStatus(chapterId);
     } catch (error) {
       if (error instanceof InvalidInputError) throw error;
       throw this.stripeUnavailable(
@@ -778,6 +886,7 @@ export class BillingService {
     // Stripe replays the event.
     await this.activation.record(chapterId, 'activation-checkout-completed');
 
+    await this.afterStatusChange(applied);
     this.logger.log(`Chapter ${chapterId} activated via checkout`);
   }
 
@@ -1004,19 +1113,7 @@ export class BillingService {
     );
     if (!applied) return;
 
-    // Notify from the committed row (#1979): old ≠ new on the UPDATE, not
-    // snapshot ≠ newStatus. Two concurrent past_due events that both read
-    // active therefore produce one president alert. Lost CAS returned null
-    // above. Sequential repeated past_due has previous === applied. Missing
-    // previous (a test double, or a row the RPC did not decorate) does not
-    // notify — duplicate URGENT alerts are the failure this gate exists to
-    // prevent.
-    if (this.committedStatusChanged(applied)) {
-      await this.notifyChapterPresident(
-        chapter.id,
-        applied.subscription_status,
-      );
-    }
+    await this.afterStatusChange(applied);
 
     this.logger.log(
       `Chapter ${chapter.id} subscription updated to ${newStatus}`,
@@ -1055,13 +1152,7 @@ export class BillingService {
     );
     if (!applied) return;
 
-    // Same committed-row gate as subscription.updated (#1979).
-    if (this.committedStatusChanged(applied)) {
-      await this.notifyChapterPresident(
-        chapter.id,
-        applied.subscription_status,
-      );
-    }
+    await this.afterStatusChange(applied);
 
     this.logger.log(`Chapter ${chapter.id} subscription canceled`);
   }
@@ -1124,6 +1215,7 @@ export class BillingService {
         'A newer Stripe event was applied meanwhile; retry shortly',
       );
     }
+    await this.afterStatusChange(applied);
   }
 
   private async handleInvoicePaid(event: WebhookEvent): Promise<void> {
@@ -1175,16 +1267,7 @@ export class BillingService {
         : null) ?? { activate_if: ['past_due', 'incomplete'] },
     );
     if (!applied) return;
-
-    if (
-      applied.subscription_status === 'active' &&
-      (chapter.subscription_status === 'past_due' ||
-        chapter.subscription_status === 'incomplete')
-    ) {
-      // Activation via payment is expected and intentionally silent — president
-      // status-change alerts are limited to the subscription updated/deleted paths.
-      this.logger.log(`Chapter ${chapter.id} activated via invoice payment`);
-    }
+    await this.afterStatusChange(applied);
   }
 
   /**
@@ -1424,51 +1507,20 @@ export class BillingService {
   }
 
   /**
-   * President-notify keys off the RPC's pre-UPDATE status, not the handler
-   * snapshot (#1979). Absent `previous_subscription_status` is fail-closed:
-   * skip the alert rather than risk a duplicate URGENT.
+   * After a change is stored: a chapter that owes, or whose plan is over,
+   * hears right away, whatever the hour, and the move is recorded. The previous status is the one the database held under
+   * its lock (#1979), so two deliveries of one change record it once.
    */
-  private committedStatusChanged(applied: AppliedSubscriptionWebhook): boolean {
-    return (
-      applied.previous_subscription_status != null &&
-      applied.previous_subscription_status !== applied.subscription_status
-    );
-  }
-
-  private async notifyChapterPresident(
-    chapterId: string,
-    newStatus: string,
+  private async afterStatusChange(
+    applied: AppliedSubscriptionWebhook,
   ): Promise<void> {
-    try {
-      const presidentRole = await this.roleRepo.findByChapterAndSystemKey(
-        chapterId,
-        SystemRoleKeys.PRESIDENT,
-      );
-      if (!presidentRole) return;
-
-      const members = await this.memberRepo.findByChapter(chapterId);
-      const president = members.find((m) =>
-        m.role_ids.includes(presidentRole.id),
-      );
-      if (!president) return;
-
-      await this.notificationService.notifyUser(president.user_id, chapterId, {
-        title: 'Subscription Status Changed',
-        body: `Your chapter subscription is now ${newStatus}`,
-        priority: 'URGENT',
-        category: 'billing',
-        data: { target: { screen: 'billing' } },
-      });
-    } catch (error) {
-      // `error`: the URGENT notice to the one person who acts on a
-      // subscription change is lost, and nothing sends it again (#4096).
-      reportCaughtFailure(this.logger, {
-        level: 'error',
-        site: 'billing-president-notify',
-        message: `Failed to notify president for chapter ${chapterId}`,
-        error,
-      });
-    }
+    const from = applied.previous_subscription_status;
+    if (from == null || from === applied.subscription_status) return;
+    await this.analytics.trackForChapter('billing-status-changed', applied.id, {
+      from,
+      to: applied.subscription_status,
+    });
+    await this.reminders.sendFor(applied);
   }
 
   /** Stripe `event.created` (Unix seconds) as an ISO timestamp. */

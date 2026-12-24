@@ -62,6 +62,7 @@ import { S } from "../ui/symbol";
 import { AccountPage } from "./account-page";
 import { AppearanceSettings } from "./appearance";
 import { ChapterProfilePage } from "./chapter-profile-page";
+import { PageLock } from "./page-lock";
 import { ChapterChatPage } from "./chapter-chat-page";
 import { CalendarPage } from "./calendar-page";
 import { MeetingsPage } from "./meetings-page";
@@ -568,18 +569,19 @@ function OpenPage({
   item?: string;
 }) {
   const Built = BUILT_PAGE_VIEWS[page.id]!;
+  // Members locks two of its lists and not itself, so it does that inside.
   return (
-    // Keyed by its list, so a search that lands on the list opens it even
-    // while the page is already showing. Study hours moves between its list
-    // and a person by itself, and keeps the week it was on.
-    <Built
-      key={
-        view === "study-hours" ? view : `${view ?? "page"}:${item ?? ""}`
-      }
-      context={context}
-      view={view}
-      item={item}
-    />
+    <PageLock page={page.id}>
+      {/* Keyed by its list, so a search that lands on the list opens it even
+      while the page is already showing. Study hours moves between its list
+      and a person by itself, and keeps the week it was on. */}
+      <Built
+        key={view === "study-hours" ? view : `${view ?? "page"}:${item ?? ""}`}
+        context={context}
+        view={view}
+        item={item}
+      />
+    </PageLock>
   );
 }
 

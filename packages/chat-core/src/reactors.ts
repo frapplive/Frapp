@@ -1,6 +1,30 @@
 import { joinNames } from "@repo/validation";
 import { emojiFromActionType, type ReactionState } from "./types";
 
+/** One emoji's reaction on a message: who reacted, in stored order. */
+export interface ReactionEntry {
+  emoji: string;
+  /** The stored action: `reaction:` and the emoji. */
+  action: string;
+  users: readonly string[];
+}
+
+/**
+ * The reactions a message draws, one per emoji in stored order: what the
+ * chips under it show on both apps, and what {@link reactorTabs} lists. An
+ * emoji nobody holds any more is left out.
+ */
+export function reactionEntries(
+  reactions: ReactionState | null | undefined,
+): ReactionEntry[] {
+  return Object.entries(reactions ?? {}).flatMap(([action, users]) => {
+    const emoji = emojiFromActionType(action);
+    return emoji && Array.isArray(users) && users.length > 0
+      ? [{ emoji, action, users }]
+      : [];
+  });
+}
+
 /**
  * Who reacted to a message, as the phone's who-reacted sheet lists them
  * (#6635): an All tab, then one tab per emoji in the order the chips draw.
@@ -37,12 +61,10 @@ export function reactorTabs(
 ): ReactorTab[] {
   const emojiTabs: ReactorTab[] = [];
   const everyone = new Map<string, string[]>();
-  for (const [actionType, userIds] of Object.entries(reactions ?? {})) {
-    const emoji = emojiFromActionType(actionType);
-    if (!emoji || !Array.isArray(userIds) || userIds.length === 0) continue;
-    const unique = [...new Set(userIds)];
+  for (const { emoji, action, users } of reactionEntries(reactions)) {
+    const unique = [...new Set(users)];
     emojiTabs.push({
-      key: actionType,
+      key: action,
       emoji,
       rows: viewerFirst(unique, viewerId).map((userId) => ({
         userId,

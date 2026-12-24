@@ -141,9 +141,10 @@ export const WEB_FLIP_MAP = Object.freeze({
   "/chat-admin": redirect("/settings/chapter/chat?tab=chat&view=channels", {
     by: { channel: CHANNEL_SETTINGS },
   }),
-  // Member check-in is cut (Paul, 2026-11-30): the QR opens the event's
-  // page (#7412).
-  "/check-in": redirect("/events", { by: { event: "/events?event=:event" } }),
+  // A chapter's own events have no member check-in (Paul, 2026-11-30), so
+  // their old QR opens the event's page (#7412). The page here is a council
+  // event's (#8909), and sends any other visit to Calendar.
+  "/check-in": { kind: "home", by: { event: "/events?event=:event" } },
   // The import is gone (#8715); a bookmark or an old notice opens Chat's page.
   "/discord-import": redirect("/settings/chapter/chat?tab=chat"),
   "/documents": HOME,

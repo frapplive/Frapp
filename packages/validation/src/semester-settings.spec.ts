@@ -66,14 +66,7 @@ describe("the Semester page's rules (#6028)", () => {
       "End Fall 2026 and start a new semester?",
     );
     expect(
-      SEMESTER_SETTINGS_COPY.confirmBody(
-        "Fall 2026",
-        "May 9 – December 15, 2026",
-        "December 16",
-        null,
-      ),
-    ).toBe(
-      "Fall 2026, May 9 – December 15, 2026, is archived and standings count from December 16. Points already awarded are kept.",
-    );
+      SEMESTER_SETTINGS_COPY.confirmBody("Fall 2026", "December 16", null),
+    ).toBe("Fall 2026 is archived and standings count from December 16.");
   });
 });

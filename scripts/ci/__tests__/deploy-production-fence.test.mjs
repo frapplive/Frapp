@@ -1290,7 +1290,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
   it("matches the workflow the alert names", () => {
     assert.equal(WORKFLOW_FILE, ".github/workflows/deploy-production.yml");
     assert.equal(WORKFLOW_LABEL, workflowKeys(CALLER).get("name"));
-    assert.equal(WORKFLOW_LABEL, "Deploy production", "migration-snapshot.yml triggers on this name");
+    assert.equal(WORKFLOW_LABEL, "Deploy production");
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");
   });
 

@@ -88,6 +88,17 @@ describe("ownFacts (R9bBeside, R9bPhones)", () => {
     });
     expect(facts.at(-1)).toMatchObject({ key: "email", value: "a@b.edu" });
   });
+  it("shows no address nobody can write to, as your card does", () => {
+    const email = (address: string) =>
+      ownFacts({
+        profile: { email: address },
+        phoneShown: "",
+        className: null,
+        ...words,
+      }).find((fact) => fact.key === "email")?.value;
+    expect(email("k7q2@privaterelay.appleid.com")).toBe("Hidden by Apple");
+    expect(email("abc@users.invalid")).toBeUndefined();
+  });
   const now = new Date("2026-12-10T12:00:00Z");
   it("leads with company and city from the graduation year on", () => {
     const facts = ownFacts({

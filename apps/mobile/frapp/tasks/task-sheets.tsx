@@ -150,7 +150,6 @@ export function AskMoreTimeSheet({
       }}
     >
       <View style={styles.sheet}>
-        <Text style={styles.meta}>{TASK_PAGE_WORDS.askHint}</Text>
         {draft ? (
           <View style={styles.due}>
             <DateField

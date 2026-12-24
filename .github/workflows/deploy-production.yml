@@ -134,9 +134,9 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # anyone to Approve.
 #
 # ── Names other things depend on ────────────────────────────────────────────
-# `migration-snapshot.yml` triggers on this workflow's NAME, "Deploy
-# production", and the `download-migration-snapshot` action reads this FILE's
-# runs. `scripts/ci/deploy-alert.mjs` names this file and reads the job `deploy`.
+# The `download-migration-snapshot` action reads this FILE's runs and finds the
+# `deploy` job by its `name:`, and `deploy-on-merge.mjs` finds `next-deploy` by
+# its. `scripts/ci/deploy-alert.mjs` names this file and reads the job `deploy`.
 # Renaming any of them breaks those silently.
 
 on:
@@ -426,6 +426,30 @@ jobs:
       scope: ${{ inputs.scope }}
       version: ${{ needs.validate.outputs.version }}
 
+  # The database may have moved, so publish what it holds now for the pull
+  # request gates (`download-migration-snapshot`). After a failed or cancelled
+  # deploy too: it may have migrated first.
+  #
+  # Dispatched here and in `next-deploy`, not left to a `workflow_run` trigger:
+  # when Deploy on merge starts this run with `GITHUB_TOKEN`, its end starts no
+  # other workflow (2026-12-23: four such deploys, no snapshot after any of
+  # them). A `workflow_dispatch` is one of the few events that token may start
+  # a run with.
+  snapshot:
+    name: Publish the migration snapshot for pull requests
+    needs: deploy
+    if: ${{ always() && needs.deploy.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch Migration snapshot on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run migration-snapshot.yml --repo "$REPO" --ref main
+
   # Tagging is a separate job only because `workflow_call` cannot be a step. It
   # carries no `environment:`, so it costs no second approval click.
   #
@@ -569,13 +593,8 @@ jobs:
     needs: [validate, deploy, release, mobile-plan]
     if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && needs.mobile-plan.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (needs.mobile-plan.outputs.build == 'ios' || needs.mobile-plan.outputs.build == 'android' || needs.mobile-plan.outputs.build == 'all') }}
     uses: ./.github/workflows/_mobile-build.yml
-    # A called job gets at most what its caller grants. `actions: write` is
-    # for the called `snapshot` job alone, which dispatches the migration
-    # snapshot publish; `ios`, `android`, `record`, `confirm` and
-    # `merge-record` each grant themselves `contents: read` only.
     permissions:
       contents: read
-      actions: write
     # EXPO_TOKEN and the base-sync App's pair are `automation` secrets, which
     # GitHub releases to a called job only with `inherit` (#2804).
     secrets: inherit
@@ -1013,3 +1032,21 @@ jobs:
             esac
             exit 1
           fi
+
+  # Last, after every other job: merges that landed during this deploy waited for
+  # it, and this starts the next one. Why a dispatch: see `snapshot`. Deploy on
+  # merge waits for this run to end before it picks.
+  next-deploy:
+    name: Start the next merge's deploy
+    needs: [validate, approve, deploy, snapshot, release, mobile-plan, mobile, walk, ota, mobile-outcome, desktop, app-review-seed, desktop-outcome, deploy-outcome]
+    if: ${{ always() && vars.PRODUCTION_AUTO_DEPLOY == 'on' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch Deploy on merge on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run deploy-on-merge.yml --repo "$REPO" --ref main

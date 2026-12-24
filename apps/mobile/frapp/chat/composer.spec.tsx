@@ -104,7 +104,8 @@ vi.mock("@repo/hooks", () => ({
     pollsEnabled: true,
     retry: vi.fn(),
   }),
-  paidWriteHold: () => ({ hold: null, loading: false }),
+  paidWriteHold: () => ({ hold: null, loading: false, chatOnly: false }),
+  useChatOnly: () => false,
   useRequestChatUploadUrls: () => ({ mutateAsync: vi.fn() }),
   useGifAvailability: () => ({
     available: state.gifsAvailable,

@@ -1,3 +1,4 @@
+import type { BillingReminder } from '../utils/billing-reminders';
 import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
 import type { ClaimedSuggestionMail } from '../entities/suggestion.entity';
@@ -34,7 +35,7 @@ export interface SendSchoolCodeEmailParams {
   validMinutes: number;
 }
 
-export interface SendAlumniEmailCodeParams {
+export interface SendContactEmailCodeParams {
   /** The address the code proves. */
   to: string;
   /** The six-digit code, the only copy outside the person's inbox. */
@@ -116,6 +117,15 @@ export interface SendCouncilSchoolShareEmailParams {
   pageUrl: string;
 }
 
+/** A date or a failed card on the chapter's plan (#8877), to its officers. */
+export interface SendBillingReminderEmailParams {
+  to: string;
+  chapterName: string;
+  reminder: BillingReminder;
+  /** Plan and billing on the web. */
+  billingUrl: string;
+}
+
 /** The marketing site's waitlist confirmation (#7520). */
 export interface SendWaitlistJoinedEmailParams {
   to: string;
@@ -136,8 +146,8 @@ export interface IEmailProvider {
    * `false` when the code didn't go out.
    */
   sendSchoolCodeEmail(params: SendSchoolCodeEmailParams): Promise<boolean>;
-  /** The code for an email after graduation (#8922). Same contract. */
-  sendAlumniEmailCode(params: SendAlumniEmailCodeParams): Promise<boolean>;
+  /** The code for an email a person adds (#8944). Same contract. */
+  sendContactEmailCode(params: SendContactEmailCodeParams): Promise<boolean>;
   /** The interest form's one-time code (#5977). Same contract. */
   sendInterestFormCodeEmail(
     params: SendInterestFormCodeEmailParams,
@@ -174,6 +184,10 @@ export interface IEmailProvider {
   /** A council shares with a school address (#8827). Same contract. */
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,
+  ): Promise<boolean>;
+  /** The chapter's plan needs its officers to know something (#8877). */
+  sendBillingReminderEmail(
+    params: SendBillingReminderEmailParams,
   ): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same

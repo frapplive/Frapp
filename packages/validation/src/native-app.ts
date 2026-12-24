@@ -32,24 +32,6 @@ export const STORE_LISTING_URLS: Readonly<Record<NativePlatform, string>> = {
 };
 
 /**
- * The paths on the dashboard origin the app claims as universal links (iOS)
- * and App Links (Android): the invite, and the event check-in code a phone's
- * camera reads (`./check-in-link`, 2026-11-13). Every other dashboard page
- * stays on the web (the phone dashboard suggests the app with a card it can
- * close). The web's `/.well-known` files publish these. iOS takes its paths
- * from the web's file, so a path added here reaches every iOS build with
- * `applinks:app.frapp.live` (0.11.0 on) at the next web deploy: add one only
- * once the installed builds have its route, or they open it on Chat home.
- * Android claims each path in `apps/mobile/app.json`'s `intentFilters`, which
- * is native, so a new Android path waits on the next native version
- * (`app.config.spec.ts` lists the ones waiting). The dashboard's other
- * addresses (`./web-addresses`), a message's link among them, wait on both:
- * the phone's `+native-intent` handler reads them (#6050), and when to claim
- * them is #6185.
- */
-export const APP_LINK_PATHS = ["/join", "/check-in"] as const;
-
-/**
  * Whether `url` is on one of `origins` (a caller's dashboard origin). The one
  * origin check behind every reader of the app's own links (`appLinkParams`,
  * `./frapp-link`, and the phone's `lib/links/web-address-link.ts`), so they

@@ -240,7 +240,7 @@ export const MEETING_DRAFT_FAILURE_COPY: Readonly<
   Record<MeetingDraftFailure, string>
 > = {
   chapter_off:
-    "Drafting from notes is turned off for your chapter. The president can turn it on in Chapter settings.",
+    "Drafting is off for your chapter. Your notes are saved, and you can write the minutes yourself below.",
   consent_required: "Turn on Frapp Intelligence to draft from your notes.",
   spend_limit:
     "Your chapter has reached its AI limit for now. Your notes are saved, and you can write the minutes yourself below.",

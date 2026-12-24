@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   APP_LINK_PATHS,
+  DASHBOARD_APP_LINK_PATHS,
   PRODUCTION_API_ORIGIN as SHARED_PRODUCTION_API_ORIGIN,
   PRODUCTION_APP_ORIGIN as SHARED_PRODUCTION_APP_ORIGIN,
 } from "@repo/validation";
@@ -1695,15 +1696,33 @@ describe("media picker dependencies (#2296, #2464)", () => {
 describe("invite links open the app (#4002)", () => {
   // The binary's half of universal links and App Links. The web's half is
   // `/.well-known/apple-app-site-association` and `assetlinks.json` on
-  // app.frapp.live, which claim `APP_LINK_PATHS` (the invite and the
-  // check-in code); the two must agree, except a path whose Android claim
-  // waits on the next native version (an intent filter is in the binary, and
-  // a change to it would stop the installed version getting updates over the
-  // air). Such a path goes in ANDROID_CLAIMS_LATER until that version; its web
-  // page hands off with Open in Frapp meanwhile. iOS reads its paths from the
-  // web's file, so it needs no build for a new one. Empty since 0.13.0, which
-  // claimed `/check-in` (#4763).
-  const ANDROID_CLAIMS_LATER: readonly string[] = [];
+  // app.frapp.live, which claim `APP_LINK_PATHS` (the invite, the check-in
+  // code and every dashboard page the app has a screen for, #6050); the two
+  // must agree, except a path whose Android claim waits on the next native
+  // version (an intent filter is in the binary, and a change to it would stop
+  // the installed version getting updates over the air). iOS reads its paths
+  // from the web's file, so it needs no build for a new one.
+  //
+  // Such a path goes in ANDROID_CLAIMS_LATER, whose test fails at the first
+  // version after `heldAt`: a wait nothing ends is how six native versions
+  // shipped without the pages #6185 had said yes to. After claiming them,
+  // `paths` is empty, and the next path to wait sets `heldAt` to the version
+  // it waits out.
+  const ANDROID_CLAIMS_LATER: { heldAt: string; paths: readonly string[] } = {
+    heldAt: "0.20.0",
+    paths: DASHBOARD_APP_LINK_PATHS,
+  };
+  it("claims every waiting path on Android with the next native version", () => {
+    if (ANDROID_CLAIMS_LATER.paths.length === 0) return;
+    const { expo } = JSON.parse(
+      readFileSync(new URL("./app.json", import.meta.url), "utf8"),
+    ) as { expo: { version: string } };
+    expect(
+      expo.version,
+      "This version is a new store build, so Android can claim the pages that waited for one. In app.json, add one entry to android.intentFilters[0].data for each path in APP_LINK_PATHS, as /join has, then empty ANDROID_CLAIMS_LATER.paths here (#6050).",
+    ).toBe(ANDROID_CLAIMS_LATER.heldAt);
+  });
+
   it("claims exactly the web's app-link paths on app.frapp.live, on both platforms", () => {
     const appJson = JSON.parse(
       readFileSync(new URL("./app.json", import.meta.url), "utf8"),
@@ -1731,13 +1750,13 @@ describe("invite links open the app (#4002)", () => {
       category: ["BROWSABLE", "DEFAULT"],
     });
     expect(filters[0]!.data).toEqual(
-      APP_LINK_PATHS.filter((path) => !ANDROID_CLAIMS_LATER.includes(path)).map(
-        (path) => ({
-          scheme: "https",
-          host: "app.frapp.live",
-          path,
-        }),
-      ),
+      APP_LINK_PATHS.filter(
+        (path) => !ANDROID_CLAIMS_LATER.paths.includes(path),
+      ).map((path) => ({
+        scheme: "https",
+        host: "app.frapp.live",
+        path,
+      })),
     );
   });
 });

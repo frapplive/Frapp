@@ -544,11 +544,17 @@ export function withEventFormTiming(
   };
 }
 
+/** When a timed event is. A council's event (#8909) moves its times alike. */
+export type EventFormTimes = Pick<
+  EventFormDraft,
+  "date" | "endDate" | "startTime" | "endTime"
+>;
+
 /** The draft after its day moves: the end moves by as many days. */
-export function withEventFormDate(
-  draft: EventFormDraft,
+export function withEventFormDate<Draft extends EventFormTimes>(
+  draft: Draft,
   date: string,
-): EventFormDraft {
+): Draft {
   const from = eventDayNumber(draft.date);
   const to = eventDayNumber(date);
   const endDate =
@@ -563,10 +569,10 @@ export function withEventFormDate(
  * keeps its length, as the quick form's does; a longer one
  * keeps its end as set.
  */
-export function withEventFormStart(
-  draft: EventFormDraft,
+export function withEventFormStart<Draft extends EventFormTimes>(
+  draft: Draft,
   startTime: string,
-): EventFormDraft {
+): Draft {
   if (draft.endDate !== draft.date) return { ...draft, startTime };
   return {
     ...draft,
@@ -580,10 +586,10 @@ export function withEventFormStart(
  * before the start is the next morning, as a calendar's end picker rolls
  * past midnight; an end after the start brings it back to the same day.
  */
-export function withEventFormEnd(
-  draft: EventFormDraft,
+export function withEventFormEnd<Draft extends EventFormTimes>(
+  draft: Draft,
   endTime: string,
-): EventFormDraft {
+): Draft {
   const nextDay = addEventDays(draft.date, 1);
   const overnight = nextDay !== null && draft.endDate === nextDay;
   if (draft.endDate !== draft.date && !overnight) {
@@ -886,8 +892,7 @@ export const EVENT_FORM_WORDS = {
    * A maker's edit of their event once an officer gave it points or made
    * people required: who it reaches is the officer's now.
    */
-  officerSetWho:
-    "An officer set who must come, so only officers who manage events change who it's for",
+  officerSetWho: "Only officers who manage events can change this",
   points: POINTS_INPUT_PROBLEM,
   checkInOpens: CHECK_IN_OPENS_ERROR,
   seriesTitle: "Change which events?",
@@ -1342,7 +1347,7 @@ export function eventFormCardFor(body: EventFormBody): "card" | "notPostable" {
 
 /** What New event says once an event made from chat has no card there. */
 export function eventFormNoCardLine(name: string): string {
-  return `${name} is on the calendar. All-day, time-to-be-decided and calendar-only events aren't posted in chat.`;
+  return `${name} is on the calendar.`;
 }
 
 /**
@@ -1395,8 +1400,7 @@ export const EVENT_FORM_LABELS = {
   /** More options' Check-in rows (#7897), today's editor's. */
   checkInOpens: "Check-in opens, minutes early",
   zone: "Check-in zone",
-  zoneNote:
-    "Optional. Members must be inside it to check in. At least 3 points; don't repeat the first.",
+  zoneNote: "Optional. Members must be inside it to check in.",
   zoneName: "Zone name",
   zoneLat: (n: number) => `Point ${n} latitude`,
   zoneLng: (n: number) => `Point ${n} longitude`,

@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import {
   CALENDAR_WORDS,
   calendarTaskAccessibleLabel,
@@ -8,7 +9,9 @@ import {
   type ScheduleRow,
 } from "@repo/hooks";
 import { recordMentionToken } from "@repo/validation";
+import { asRoute } from "@/lib/href";
 import { openBodyLink } from "../chat/open-link";
+import { councilVisitPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useWarmRecord } from "@repo/hooks/place-reads";
@@ -46,16 +49,25 @@ export function ScheduleRowView({
   menu?: ReturnType<typeof useEventMenu>;
 }) {
   const warm = useWarmRecord();
+  const router = useRouter();
   if (row.kind === "event") {
+    const { council } = row.event;
     return (
       <TimeRow
-        menu={menu?.entriesFor(row.event)}
+        // A council's event is the council's to change, so it has no menu.
+        menu={council ? undefined : menu?.entriesFor(row.event)}
         time={row.time}
         color={row.color}
         title={row.event.name}
         meta={row.meta}
-        onOpen={() => openEvent(row.event.id)}
-        onPressIn={() => warm({ kind: "event", id: row.event.id })}
+        onOpen={() =>
+          council
+            ? router.push(asRoute(councilVisitPath(row.event.id)))
+            : openEvent(row.event.id)
+        }
+        onPressIn={
+          council ? undefined : () => warm({ kind: "event", id: row.event.id })
+        }
         outline={row.now}
         outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
         trailing={

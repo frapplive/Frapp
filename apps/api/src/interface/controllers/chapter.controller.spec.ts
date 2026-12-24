@@ -217,7 +217,11 @@ describe('ChapterController', () => {
     it('should call chapterService.update with correct parameters', async () => {
       const chapterId = 'chapter-1';
       const dto: UpdateChapterDto = { name: 'Updated Chapter' };
-      const expectedChapter = { id: chapterId, ...dto } as any;
+      const expectedChapter = {
+        id: chapterId,
+        subscription_status: 'active',
+        ...dto,
+      } as any;
 
       chapterService.update.mockResolvedValue({
         chapter: expectedChapter,
@@ -234,7 +238,12 @@ describe('ChapterController', () => {
         dto,
         'user-1',
       );
-      expect(result).toEqual({ ...expectedChapter, failedContrastChecks: [] });
+      expect(result).toEqual({
+        ...expectedChapter,
+        chat_only: false,
+        chat_only_since: null,
+        failedContrastChecks: [],
+      });
     });
 
     it('projects the write response onto the member-safe view (#930)', async () => {

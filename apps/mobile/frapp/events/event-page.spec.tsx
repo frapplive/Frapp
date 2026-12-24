@@ -25,12 +25,15 @@ const state = vi.hoisted(() => ({
   agenda: { visible: false } as unknown,
   removeMinutes: vi.fn(),
   permissions: [] as string[],
+  readOnly: null as { title: string; meta: string } | null,
   minutesBar: null as unknown,
   // The recorder is `event-recorder.spec.tsx`'s; here, what it hands over.
   recorder: {
     bar: undefined as ReactNode,
     holding: false,
     underWay: false,
+    coming: false,
+    here: false,
     recording: false,
     notes: undefined as ReactNode,
     status: undefined as ReactNode,
@@ -280,6 +283,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     useAskThreads: () => ({ startThread }),
+    useReadOnlyNotice: () => state.readOnly,
     EVENT_PEOPLE_SHOWN: 8,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
@@ -693,6 +697,7 @@ describe("an event's screen on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
+    state.readOnly = null;
     state.minutes = { status: "none" };
     state.people = { status: "ready", missed: [], came: [] };
     state.canAddEvents = false;
@@ -868,6 +873,16 @@ describe("an event's screen on the phone", () => {
       { eventId: "e1", userId: "d", decision: "APPROVED" },
       expect.anything(),
     );
+  });
+
+  it("opens on Read only while the chapter is chat only (#8877)", async () => {
+    state.readOnly = {
+      title: "Read only",
+      meta: "Northfield's plan ended October 31",
+    };
+    state.page = ready({ phase: "past" });
+    await draw();
+    expect(screenText(tree!)).toContain("Northfield's plan ended October 31");
   });
 
   it("draws no tabs when the meeting has no posted minutes", async () => {
@@ -2072,6 +2087,32 @@ describe("an event's screen on the phone", () => {
     expect(screenText(tree!)).not.toContain(MINUTES_BAR_WORDS.open);
     state.minutesBar = null;
     state.recorder = { ...state.recorder, holding: false, underWay: false };
+  });
+
+  it("stops saying Recording once it is ended here, whatever the server has heard, with no start card beside it (#8011)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
+    const before = state.recorder;
+    const says = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === RECORDING_SCREEN_WORDS.recording &&
+          node.props.accessible,
+      ).length > 0;
+    const startsElsewhere = () =>
+      tree!.root.find((node) => node.props.startElsewhere !== undefined).props
+        .startElsewhere;
+    await draw();
+    expect(says()).toBe(true);
+    expect(startsElsewhere()).toBe(false);
+    act(() => tree!.unmount());
+    // Ended with no connection: still here, and the server still counts it.
+    state.recorder = { ...before, underWay: true, coming: true, here: true };
+    await draw();
+    expect(says()).toBe(false);
+    expect(startsElsewhere()).toBe(true);
+    state.recorder = before;
+    state.liveRecordings = [];
   });
 
   // The review of #8045's bar: hiding Start minutes while another phone

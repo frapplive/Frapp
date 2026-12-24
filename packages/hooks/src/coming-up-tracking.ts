@@ -10,6 +10,7 @@ import {
 } from "@repo/validation";
 import { useEvents } from "./use-events";
 import { useTasks } from "./use-tasks";
+import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { usePermissionList } from "./use-user";
 import { useCanManageTasks } from "./use-meetings";
@@ -48,6 +49,7 @@ export function useComingUpTracking(
   const permissions = usePermissionList();
   const canManageTasks = useCanManageTasks();
   const modules = useCurrentChapter().data?.enabled_modules;
+  const chatOnly = useChatOnly();
   const tracking = useMemo(
     () =>
       comingUpTracking(dates, {
@@ -59,6 +61,7 @@ export function useComingUpTracking(
   return {
     tracking,
     canCreateEvents:
+      !chatOnly &&
       isModuleEnabled(modules, "events") &&
       canAll(EVENT_CREATE_PERMISSIONS, permissions),
     canManageTasks,

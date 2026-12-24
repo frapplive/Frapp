@@ -229,7 +229,6 @@ export function CouncilFormPage({
         track="council-form: remove code"
         words={{
           title: removing ? WORDS.removeCodeTitle(removing.name) : "",
-          body: WORDS.removeCodeLine,
           action: WORDS.removeCode,
         }}
         onOpenChange={() => setRemoving(null)}

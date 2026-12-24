@@ -11,12 +11,12 @@ import {
   PRESIDENCY_CLAIM_WORDS,
   RESTART_TO_UPDATE_WORDS,
 } from "@repo/validation";
-import type { RecorderState } from "@/lib/minutes/recorder/machine";
+import type { RecorderState } from "@repo/hooks/recorder-machine";
 
 const session = vi.hoisted(() => ({
   state: { phase: "idle", refusal: null } as unknown,
 }));
-vi.mock("@/lib/minutes/recorder/session", () => ({
+vi.mock("@repo/hooks/recorder-session", () => ({
   useMeetingRecorder: () => ({ state: session.state, recorder: null }),
 }));
 // A store, as the real one is, so a change redraws whatever reads it.
@@ -122,7 +122,7 @@ const RECORDING: RecorderState = {
   paused: null,
 };
 
-const OFFLINE_SENTENCE = "You're offline. Showing cached data.";
+const OFFLINE_SENTENCE = "You're offline.";
 
 /**
  * The app's status marks (Paul's picks, 2026-12-15: "Symbol beside the

@@ -45,6 +45,21 @@ import {
  */
 export type DirectoryList = "actives" | "new" | "alumni" | "all" | "invited";
 
+const DIRECTORY_LISTS: readonly DirectoryList[] = [
+  "actives",
+  "new",
+  "alumni",
+  "all",
+  "invited",
+];
+
+/** The list an address asks for (web's `?tab=`, the phone's `?list=`), if any. */
+export function directoryListAsked(
+  asked: string | null | undefined,
+): DirectoryList | undefined {
+  return DIRECTORY_LISTS.find((list) => list === asked);
+}
+
 /** The lists of people who aren't alumni: each offers Actives' sorts. */
 export function isCurrentList(list: DirectoryList): boolean {
   return list === "actives" || list === "new" || list === "all";
@@ -434,7 +449,9 @@ export function memberFacts(input: {
     birthday_month?: number | null;
     birthday_day?: number | null;
     phone?: string | null;
+    /** The one they prefer. */
     email?: string | null;
+    other_emails?: readonly string[];
     /**
      * When their membership was made in Frapp: "Member since March 2024",
      * as today's profile labels it. Not when they joined the chapter
@@ -514,6 +531,10 @@ export function memberFacts(input: {
   if (reach === "ok") push("email", DIRECTORY_WORDS.email, member.email);
   else if (reach === "hidden") {
     push("emailHidden", DIRECTORY_WORDS.email, DIRECTORY_WORDS.hiddenByApple);
+  }
+  // The others they share, after the preferred one (#8944).
+  for (const other of member.other_emails ?? []) {
+    push("email", DIRECTORY_WORDS.otherEmail, other);
   }
   push("since", DIRECTORY_WORDS.memberSince, monthAndYear(member.created_at));
   return facts;
@@ -858,6 +879,7 @@ export const DIRECTORY_WORDS = {
   call: "Call",
   text: "Text",
   email: "Email",
+  otherEmail: "Other email",
   worksAt: "Works at",
   livesIn: "Lives in",
   graduating: "Graduating",

@@ -4,7 +4,7 @@ import type { ComponentPropsWithRef } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
-import { LockedValue } from "./locked";
+import { LockedValue, useLock } from "./locked";
 import { pressAttributes } from "./press-name";
 
 /**
@@ -60,10 +60,11 @@ export function Switch({
   /** The viewer can't change it: why, or `true` for the plain reason. */
   locked?: string | boolean | null;
 }) {
-  if (locked) {
+  const lock = useLock(locked);
+  if (lock) {
     return (
       <LockedValue
-        why={typeof locked === "string" ? locked : null}
+        why={typeof lock === "string" ? lock : null}
         className={className}
       >
         {checked ? LOCKED_WORDS.on : LOCKED_WORDS.off}

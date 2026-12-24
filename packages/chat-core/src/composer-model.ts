@@ -4,6 +4,7 @@ import {
   COMPOSER_CARD_WORDS,
   COMPOSER_WORDS,
 } from "@repo/validation";
+import { composerCardThing, type ComposerCard } from "./composer-card";
 import type { ComposerTarget } from "./composer-target";
 import { failedUploadsLine } from "./failed-uploads-notice";
 
@@ -422,3 +423,37 @@ export const COMPOSER_AT_REST: ComposerInput = {
   roomLeft: 1,
   dictated: false,
 };
+
+/**
+ * The plus's Photo and GIF beside what waits in the box (#8187): one card a
+ * message, never with photos, so each is greyed until the card is sent, with
+ * why. Another GIF replaces a waiting GIF.
+ */
+export function plusMediaRows({
+  model,
+  cardWaiting,
+  photoOff = null,
+  gifOff = null,
+}: {
+  model: Pick<ComposerModel, "adds" | "addsCards" | "addsPhotos">;
+  cardWaiting: Pick<ComposerCard, "kind"> | null;
+  /** The app's own reason Photo can't be picked now, which comes first. */
+  photoOff?: string | null;
+  gifOff?: string | null;
+}): Record<"photo" | "gif", { disabled: boolean; detail?: string }> {
+  const sendFirst = cardWaiting
+    ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+    : undefined;
+  const gifAdds =
+    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
+  return {
+    photo: {
+      disabled: photoOff !== null || !model.addsPhotos,
+      detail: photoOff ?? sendFirst,
+    },
+    gif: {
+      disabled: gifOff !== null || !gifAdds,
+      detail: gifOff ?? (gifAdds ? undefined : sendFirst),
+    },
+  };
+}

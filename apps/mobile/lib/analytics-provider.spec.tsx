@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { useContext } from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { useGlobalSearchParams, usePathname } from "expo-router";
 import {
@@ -41,6 +41,9 @@ vi.mock("@repo/observability/identified-posthog", async (importOriginal) => {
 
 const { AnalyticsProvider, AnalyticsContext } = await import(
   "./analytics-provider"
+);
+const { noteLinkOpened, openedLinksWaiting, settleOpenedLinks } = await import(
+  "./links/link-opened"
 );
 
 function TrackButton({ eventName }: { eventName: string }) {
@@ -251,5 +254,68 @@ describe("mobile AnalyticsProvider screen views", () => {
     atPath("/event-details");
     view.rerender(tree());
     expect(screens()).toEqual([]);
+  });
+});
+
+// #6050: the router reads the link that opened the app before the chapter's
+// answer is in, so the event waits for it.
+describe("mobile AnalyticsProvider links that opened the app", () => {
+  let memory: ReturnType<typeof createMemoryPostHogAdapter>;
+  const sent = () =>
+    memory.calls.flatMap((c) =>
+      c.type === "capture" && c.event === "app-link-opened"
+        ? [c.properties]
+        : [],
+    );
+  const tree = () => (
+    <AnalyticsProvider>
+      <TrackButton eventName="logged-hours" />
+    </AnalyticsProvider>
+  );
+  const LINK = { page: "suggestions", opened: "asked", cold: true } as const;
+
+  beforeEach(() => {
+    harness.activeChapter = "chap-mobile";
+    harness.chapter.mockReset();
+    harness.optOut.mockReset();
+    settleOpenedLinks(true);
+    memory = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(memory.adapter);
+  });
+
+  afterEach(() => {
+    bindPostHogAdapterForTests(null);
+  });
+
+  it("records the link that started the app once the chapter allows it, and once", () => {
+    noteLinkOpened(LINK);
+    harness.chapter.mockReturnValue({ data: undefined });
+    const view = render(tree());
+    expect(sent()).toEqual([]);
+    expect(openedLinksWaiting()).toHaveLength(1);
+
+    harness.chapter.mockReturnValue({ data: { analytics_opt_out: false } });
+    view.rerender(tree());
+    expect(sent()).toEqual([LINK]);
+    view.rerender(tree());
+    expect(sent()).toHaveLength(1);
+  });
+
+  it("records a link opened while the app is running", () => {
+    harness.chapter.mockReturnValue({ data: { analytics_opt_out: false } });
+    render(tree());
+    const later = { page: "events", opened: "nearest", cold: false } as const;
+    act(() => noteLinkOpened(later));
+    expect(sent()).toEqual([later]);
+  });
+
+  it("drops it for a chapter that opted out, so a switch can't send it later", () => {
+    noteLinkOpened(LINK);
+    harness.chapter.mockReturnValue({ data: { analytics_opt_out: true } });
+    const view = render(tree());
+    harness.chapter.mockReturnValue({ data: { analytics_opt_out: false } });
+    view.rerender(tree());
+    expect(sent()).toEqual([]);
+    expect(openedLinksWaiting()).toEqual([]);
   });
 });

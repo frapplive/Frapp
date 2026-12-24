@@ -1,10 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { visibleReactions, type BlockState } from "./blocks";
-import { ALL_REACTORS_TAB, reactedByLabel, reactorTabs } from "./reactors";
+import {
+  ALL_REACTORS_TAB,
+  reactedByLabel,
+  reactionEntries,
+  reactorTabs,
+} from "./reactors";
 import { reactionActionType } from "./types";
 
 const thumbs = reactionActionType("👍");
 const party = reactionActionType("🎉");
+
+describe("reactionEntries", () => {
+  it("keeps the stored order, the stored action and who reacted", () => {
+    expect(reactionEntries({ [party]: ["b"], [thumbs]: ["a", "b"] })).toEqual([
+      { emoji: "🎉", action: party, users: ["b"] },
+      { emoji: "👍", action: thumbs, users: ["a", "b"] },
+    ]);
+  });
+
+  it("leaves out an emoji nobody holds, a vote, and a bad row", () => {
+    expect(
+      reactionEntries({
+        [thumbs]: [],
+        vote_yes: ["a"],
+        [party]: null as unknown as string[],
+      }),
+    ).toEqual([]);
+    expect(reactionEntries(null)).toEqual([]);
+  });
+});
 
 describe("reactorTabs", () => {
   it("has no tabs when nobody has reacted", () => {

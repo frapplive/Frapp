@@ -322,6 +322,7 @@ async function runMinutesNotesWith(
     {
       notifyUser: jest.fn().mockResolvedValue(undefined),
     } as unknown as NotificationService,
+    { findByUser: jest.fn().mockResolvedValue(null) } as never,
   );
 
   await service.request(chapterId, MEETING_ID, OFFICER.id, {

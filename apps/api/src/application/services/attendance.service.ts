@@ -16,6 +16,7 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventExcuseStatus } from '#domain/entities/event-excuse.entity';
 import { EVENT_CHECK_IN_SCREEN_REPOSITORY } from '#domain/repositories/event-check-in-screen.repository.interface';
 import type { IEventCheckInScreenRepository } from '#domain/repositories/event-check-in-screen.repository.interface';
+import { checkInTokenSecret } from './check-in-token-secret';
 import { RbacService } from './rbac.service';
 import {
   attendanceFor,
@@ -54,16 +55,7 @@ import {
   InvalidInputError,
   NotAllowedError,
   NotFoundError,
-  UnavailableError,
 } from '#domain/errors/domain-error';
-
-/**
- * Optional, like `ANALYTICS_HMAC_SALT`: absent, the rotating-token feature is
- * simply unavailable (mint returns 503, a supplied token is rejected) and plain
- * self check-in is unaffected — so local dev, tests and CI boot without it.
- * Provisioned per environment in Infisical; see `ENV_REFERENCE.md`.
- */
-const CHECK_IN_TOKEN_SECRET_VAR = 'EVENT_CHECK_IN_TOKEN_SECRET';
 
 /** What the scanner (s18) may send alongside a self check-in. */
 export interface CheckInOptions {
@@ -130,7 +122,7 @@ export const CHECK_IN_TOO_FAR =
  * email reads it (`infrastructure/email/invite-link.util.ts`), else production.
  * The web serves the same path as the fallback for a phone without the app,
  * so a host screen links to its own deployment. Read from the environment, as
- * this service reads its signing key (`requireTokenSecret`); `checkInLinkUrl`
+ * this service reads its signing key (`checkInTokenSecret`); `checkInLinkUrl`
  * trims a trailing slash.
  */
 function checkInLinkOrigin(): string {
@@ -233,25 +225,10 @@ export class AttendanceService {
 
     return mintCheckInToken(
       eventId,
-      this.requireTokenSecret(),
+      checkInTokenSecret(),
       Date.now(),
       checkInLinkOrigin(),
     );
-  }
-
-  /**
-   * A 503 rather than a silent fallback: with no secret there is no way to mint
-   * a code, and pretending otherwise would put an un-scannable screen in front
-   * of an officer with no explanation.
-   */
-  private requireTokenSecret(): string {
-    const secret = process.env[CHECK_IN_TOKEN_SECRET_VAR];
-    if (!secret) {
-      throw new UnavailableError(
-        'Rotating check-in codes are not configured for this environment',
-      );
-    }
-    return secret;
   }
 
   /**
@@ -483,7 +460,7 @@ export class AttendanceService {
     const located = zoned || anchors.length > 0;
 
     if (hasCode) {
-      const secret = this.requireTokenSecret();
+      const secret = checkInTokenSecret();
       const accepted =
         (options.token !== undefined &&
           verifyCheckInToken(

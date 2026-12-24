@@ -298,7 +298,7 @@ async function askOnFirstClose(win: BrowserWindow): Promise<void> {
   if (askingOnClose) return;
   askingOnClose = true;
   try {
-    const question = closeQuestion(app.getName(), process.platform);
+    const question = closeQuestion(app.getName());
     const { response } = await dialog.showMessageBox(win, {
       type: "question",
       title: app.getName(),

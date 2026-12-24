@@ -80,20 +80,16 @@ describe("canMentionSender", () => {
 });
 
 describe("senderTarget", () => {
-  it("says they stay in the directory only when the roster lists them", () => {
-    expect(senderTarget(message(), "Sam", () => true)).toEqual({
+  it("names the sender, or says this member", () => {
+    expect(senderTarget(message(), "Sam")).toEqual({
       userId: "sam",
       name: "Sam",
-      inDirectory: true,
     });
-    expect(senderTarget(message(), null, () => null)).toEqual({
+    expect(senderTarget(message(), null)).toEqual({
       userId: "sam",
       name: "this member",
-      inDirectory: false,
     });
-    expect(
-      senderTarget(message({ sender_id: null }), null, () => true),
-    ).toBeNull();
+    expect(senderTarget(message({ sender_id: null }), null)).toBeNull();
   });
 });
 

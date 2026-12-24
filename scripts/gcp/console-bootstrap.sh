@@ -349,10 +349,13 @@ step "Checking no console identity is granted anything on the production project
 # organization level, and looks for the console's service accounts (by
 # project id) and for its GitHub pool, default Compute Engine account and
 # Google-managed agents (all named by project number).
+# A binding on one resource is outside what this reads: a single secret,
+# bucket, dataset or service account. One such binding is allowed,
+# console-runtime's (frapp-internal/services/api-identities.mdx § Identities):
+# read on production's `answers` dataset, the lake's counts, which hold no
+# person, made by scripts/gcp/lake.sh (#8969).
 # The API projects' place in this project's metrics scope (#7866) is not a
 # grant on them, and nothing here reads it.
-# Not covered: a grant on one resource inside those projects (a single
-# secret, bucket or service account), which these policies do not list.
 #
 # The API projects come from .github/environments.json through the reader
 # every other script uses, so a new block in that file cannot change which

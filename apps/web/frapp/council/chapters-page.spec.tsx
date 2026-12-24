@@ -401,12 +401,10 @@ describe("a council's Chapters", () => {
     expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
   });
 
-  it("says when there are no chapters yet, and how they join", () => {
+  it("says when there are no chapters yet", () => {
     state.chapters.data = [];
     render(<ChaptersPage />);
-    expect(
-      screen.getByText(/No chapters yet\. Invite your school's/),
-    ).toBeTruthy();
+    expect(screen.getByText("No chapters yet")).toBeTruthy();
   });
 
   it("draws a skeleton while loading and a retry when the read fails", async () => {

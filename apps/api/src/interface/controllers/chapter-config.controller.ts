@@ -69,7 +69,6 @@ function configSection(body: unknown): string | null {
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_VIEW)
-@FreeTier()
 @Controller('chapters')
 export class ChapterConfigController {
   constructor(private readonly configService: ChapterConfigService) {}
@@ -86,7 +85,16 @@ export class ChapterConfigController {
     return this.configService.getConfig(chapterId);
   }
 
+  // The ones that are about chat, inviting people or privacy.
   @Patch(':id/config')
+  @FreeTier({
+    fields: [
+      'analytics_opt_out',
+      'birthday_channel_id',
+      'default_invite_role_id',
+      'nicknames_enabled',
+    ],
+  })
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
     summary: 'Update chapter config (writes the audit log)',

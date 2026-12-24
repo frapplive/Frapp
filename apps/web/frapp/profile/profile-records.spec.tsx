@@ -44,6 +44,16 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+/** Whether the open chapter is chat only (#8877). */
+const plan = vi.hoisted(() => ({ chatOnly: false }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => plan.chatOnly,
+  useReadOnlyNotice: () =>
+    plan.chatOnly
+      ? { title: "Read only", meta: "Northfield's plan ended October 31" }
+      : null,
+}));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -136,6 +146,10 @@ function dir() {
 function open() {
   return render(<ProfilePane dir={dir()} onClose={vi.fn()} />);
 }
+
+beforeEach(() => {
+  plan.chatOnly = false;
+});
 
 beforeEach(() => {
   state.modules = new Set(["points", "hours"]);
@@ -380,6 +394,15 @@ describe("Hours", () => {
 });
 
 describe("who may log and withdraw", () => {
+  it("shows no Log hours while the chapter is chat only (#8877)", async () => {
+    plan.chatOnly = true;
+    const user = userEvent.setup();
+    state.permissions = ["service:log"];
+    open();
+    await user.click(screen.getByRole("button", { name: HOURS }));
+    expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
+  });
+
   it("a member without service:log sees no Log hours, no Log it again, and no Withdraw", async () => {
     const user = userEvent.setup();
     state.permissions = [];

@@ -53,8 +53,10 @@ describe("AppFrame", () => {
   it("lights the row of the page being opened", () => {
     state.pathname = "/events";
     render(<AppFrame />);
+    // The frame draws a council's Calendar too, until it knows which it is.
     const lit = screen
       .getAllByRole("link", { name: "Calendar" })
+      .filter((link) => link.getAttribute("href") === "/events")
       .map((link) => link.getAttribute("aria-current"));
     expect(new Set(lit)).toEqual(new Set(["page"]));
     expect(

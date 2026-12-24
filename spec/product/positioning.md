@@ -47,7 +47,7 @@ _Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/594
 - **Unlimited members, no credit card.** Anyone can sign up, start a chapter, invite members and use everything without touching Stripe.
 - **The first 25 chapters are free through August 31, 2027.** The number is given out when a chapter starts and shown on its Plan and billing page.
 - **Every chapter after them gets everything for 30 days** (Paul, 2026-12-23).
-- **A chapter that isn't paying keeps chat.** "They keep chat only while not paying. Everything else is read only" (Paul, 2026-12-23). Recording and Frapp Intelligence are off until it pays. Built in [#8877](https://github.com/frapplive/Frapp/issues/8877); until then no chapter is locked when its free time ends.
+- **A chapter that isn't paying keeps chat.** "They keep chat only while not paying. Everything else is read only" (Paul, 2026-12-23). Recording and Frapp Intelligence are off until it pays. How: [`billing.md`](../behavior/billing.md#when-a-chapter-isnt-paying).
 
 _Changed 2026-12-23 (Paul): this section was "Free tier (the wedge)", a free product for good with chat, members, announcements, the audit log and chapter settings._
 

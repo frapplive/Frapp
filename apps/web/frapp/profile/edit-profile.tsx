@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   BIRTHDAY_MONTH_OPTIONS,
   OWN_PROFILE_WORDS as WORDS,
@@ -33,7 +33,11 @@ import {
   useFailureToast,
 } from "../ui/failure-toast";
 import { toast } from "../ui/toast";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import {
+  DraftRestored,
+  useLeaveWarning,
+  useUnsavedGuard,
+} from "../ui/unsaved-guard";
 import type { PhotoChange } from "./photo-change";
 
 /**
@@ -83,12 +87,7 @@ export function EditProfile({
   });
 
   // Closing the tab drops a kept draft with it.
-  useEffect(() => {
-    if (unsaved === undefined) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  useLeaveWarning(unsaved !== undefined);
 
   const cancel = () =>
     guard.attempt(() => {

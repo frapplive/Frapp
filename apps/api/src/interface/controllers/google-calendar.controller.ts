@@ -19,10 +19,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
-import {
-  FreeTier,
-  SubscriptionExempt,
-} from '../decorators/subscription.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -44,10 +41,8 @@ import {
  * writes nothing the member couldn't read in the app. Reading the connection
  * and Disconnect need only membership, so a member whose role loses the
  * permission can still see and end their own connection (one who leaves the
- * chapter is disconnected by the sync). `@FreeTier()`, as the
- * link is: the member's own state, not a paid feature. Disconnect is
- * `@SubscriptionExempt()` as member safety: the sync has no subscription
- * check, so a member must be able to stop it while the chapter is locked.
+ * chapter is disconnected by the sync). `@FreeTier()`, as the link is: the
+ * member's own way to read the calendar, which they can stop at any time.
  * Google's redirect lands on `GoogleCalendarCallbackController`, unguarded.
  */
 @ApiTags('Google Calendar')
@@ -112,7 +107,6 @@ export class GoogleCalendarController {
   }
 
   @Delete()
-  @SubscriptionExempt()
   @HttpCode(204)
   @ApiOperation({
     summary:

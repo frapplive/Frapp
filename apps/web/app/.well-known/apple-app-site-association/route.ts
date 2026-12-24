@@ -1,7 +1,7 @@
 import { appLinksResponse, appleAppSiteAssociation } from "@/lib/app-links";
 
-/** iOS universal links for invite and check-in links (#4002). Built in
- * `lib/app-links.ts`. */
+/** iOS universal links: which of this site's addresses open the app (#4002,
+ * #6050). Built in `lib/app-links.ts`. */
 export const dynamic = "force-static";
 
 export function GET(): Response {

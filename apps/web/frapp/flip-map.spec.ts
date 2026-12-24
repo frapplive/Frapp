@@ -353,7 +353,6 @@ describe("every old web address lands on a page of the new tree", () => {
     ["/activity?posting=p1", "/events?view=tasks&whose=chapter&posting=p1"],
     ["/check-in?event=e1", "/events?event=e1"],
     ["/check-in?event=e1&code=c", "/events?event=e1&code=c"],
-    ["/check-in", "/events"],
     [
       "/sign-up?redirectTo=%2Fjoin%3Ftoken%3Dt",
       "/sign-in?redirectTo=%2Fjoin%3Ftoken%3Dt",

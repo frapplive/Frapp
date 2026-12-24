@@ -34,14 +34,13 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
-import { AlumniEmailRow } from "./alumni-email";
+import { ContactEmails } from "./contact-email";
 import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Account in the new Frapp (3F3, #7445; R15Settings): how you
- * sign in, each way with its mark, then your email after graduation (#8922)
- * and the two ways out, Sign out and
- * Delete account. (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
+ * sign in, each way with its mark, then the emails you share (#8944)
+ * and the two ways out, Sign out and Delete account. (My invoices was taken out with dues, Paul 2026-12-14, #7928.)
  *
  * Google and Apple link and unlink here (#2223), as GitHub's sign-in
  * methods and Google's "Ways you sign in" do: Link on one you haven't added
@@ -63,11 +62,10 @@ export function AccountPage() {
         <SignInMethods />
       </section>
       <section
-        {...settingMark("alumni-email")}
+        {...settingMark("contact-emails")}
         className="fr:flex fr:flex-col fr:gap-1"
       >
-        <SectionHeader title={ACCOUNT_PAGE_WORDS.alumniEmail} />
-        <AlumniEmailRow />
+        <ContactEmails />
       </section>
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />

@@ -73,7 +73,7 @@ export function DayPane({
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
         {isToday ? CALENDAR_WORDS.nothingToday : CALENDAR_WORDS.nothingThisDay}
       </p>
-      {canGive || canCreate ? (
+      {(canGive || canCreate) && !hold.chatOnly ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
           {canGive ? (
             <NewButton

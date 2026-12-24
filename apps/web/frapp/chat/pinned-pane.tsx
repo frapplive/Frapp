@@ -30,7 +30,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { MessageFiles } from "./message-files";
-import { Words } from "./message-row";
+import { Words } from "./row-words";
 
 /**
  * A channel's pinned messages (R15Messages): beside the conversation, each

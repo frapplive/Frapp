@@ -24,6 +24,7 @@ import {
   CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import {
   AskConversationDto,
@@ -119,12 +120,14 @@ export class AskHistoryController {
 /**
  * Deleting kept chats (#7364). Its own controller, without `AiEnabledGuard`
  * or `ai:use`, so a member can delete what Frapp kept of theirs whatever the
- * server's AI setting is and whatever their role now holds. It deletes only
+ * server's AI setting is, whatever their role now holds and whatever the
+ * chapter pays. It deletes only
  * the caller's own chats, in the chapter they act in.
  */
 @ApiTags('AI')
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard)
+@FreeTier()
 @Controller('ai/ask/conversations')
 export class AskHistoryDeleteController {
   constructor(private readonly history: AskHistoryService) {}

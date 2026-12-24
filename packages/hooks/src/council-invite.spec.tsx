@@ -43,6 +43,7 @@ function setup() {
     ],
     reminders: [],
     bid_vote: null,
+    billing: null,
   });
   const { result } = renderHook(
     () => useCouncilInvite((notice) => void said.push(notice)),

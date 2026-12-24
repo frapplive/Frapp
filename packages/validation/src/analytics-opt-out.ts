@@ -1,6 +1,5 @@
 /**
- * Fourth client-side gate, alongside `can`, `isModuleEnabled`, and
- * `subscriptionWriteState`.
+ * A client-side gate, alongside `can` and `isModuleEnabled`.
  *
  * Mirrors the API's per-chapter analytics opt-out
  * (`chapters.analytics_opt_out`, `AnalyticsService`). **Shared,

@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { GET as aasaRoute } from "@/app/.well-known/apple-app-site-association/route";
 import { GET as assetLinksRoute } from "@/app/.well-known/assetlinks.json/route";
+import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
 import {
   androidAssetLinks,
   appLinksResponse,
   appleAppSiteAssociation,
+  GOOGLE_CALENDAR_RETURN_MARK,
 } from "./app-links";
 
 const PLAY_KEY =
@@ -13,27 +15,85 @@ const PLAY_KEY =
 const UPLOAD_KEY_BARE = "0f".repeat(32);
 
 describe("apple-app-site-association (#4002)", () => {
-  it("claims /join and /check-in for the Team ID's live.frapp.mobile", () => {
-    expect(appleAppSiteAssociation(" ABCDE12345 ")).toEqual({
-      applinks: {
-        details: [
-          {
-            appIDs: ["ABCDE12345.live.frapp.mobile"],
-            components: [
-              {
-                "/": "/join",
-                comment: "An invite link opens the app's join step (#4002)",
-              },
-              {
-                "/": "/check-in",
-                comment:
-                  "The check-in code a phone camera reads opens check-in",
-              },
-            ],
-          },
-        ],
-      },
-    });
+  type Component = {
+    "/": string;
+    "?"?: Record<string, string>;
+    exclude?: boolean;
+    comment: string;
+  };
+  const published = (): { appIDs: string[]; components: Component[] } => {
+    const file = appleAppSiteAssociation(" ABCDE12345 ") as {
+      applinks: { details: { appIDs: string[]; components: Component[] }[] };
+    };
+    expect(file.applinks.details).toHaveLength(1);
+    return file.applinks.details[0]!;
+  };
+
+  /** Whether iOS would open `address` in the app: Apple's order, first match wins. */
+  const opensApp = (address: string): boolean => {
+    const url = new URL(address, "https://app.frapp.live");
+    const glob = (pattern: string, value: string) =>
+      new RegExp(
+        `^${pattern
+          .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+          .replaceAll("*", ".*")
+          .replaceAll("?", ".")}$`,
+      ).test(value);
+    const match = published().components.find(
+      (component) =>
+        glob(component["/"], url.pathname) &&
+        Object.entries(component["?"] ?? {}).every(([name, pattern]) =>
+          glob(pattern, url.searchParams.get(name) ?? ""),
+        ),
+    );
+    return match !== undefined && match.exclude !== true;
+  };
+
+  it("names the Team ID's live.frapp.mobile, and says what each entry is for", () => {
+    const { appIDs, components } = published();
+    expect(appIDs).toEqual(["ABCDE12345.live.frapp.mobile"]);
+    for (const component of components) {
+      expect(component.comment, component["/"]).toBeTruthy();
+    }
+  });
+
+  it.each([
+    "/join?token=abc",
+    "/check-in?event=e1&t=x",
+    "/suggestions",
+    "/suggestions?suggestion=s1",
+    "/chat?channel=c1&message=m1",
+    "/events?event=e1",
+    "/members?member=m1",
+    "/documents?folder=f1",
+  ])("opens %s in the app", (address) => {
+    expect(opensApp(address)).toBe(true);
+  });
+
+  it.each([
+    // Never the whole site, nor a page the app has no screen for.
+    "/",
+    "/sign-in?redirectTo=%2Fsuggestions",
+    "/auth/callback?code=abc&next=%2Fchat",
+    "/desktop-sign-in",
+    "/found",
+    "/backwork",
+    "/meetings/m1/notes",
+    "/joined",
+    "/join/x",
+    // Where Google, Discord, Apple and Stripe send a browser back to.
+    "/settings/linked-apps?gcal=confirm&gcal_code=c&gcal_state=s",
+    "/preferences?section=apps&discord=confirm&handshake=h",
+    "/preferences?section=account&linking=google",
+    "/billing?checkout=success",
+    "/events?gcal=confirm&gcal_code=c&gcal_state=s",
+    "/events?gcal=denied",
+  ])("leaves %s in the browser", (address) => {
+    expect(opensApp(address)).toBe(false);
+  });
+
+  it("reads Google Calendar's return by the mark the web reads it by", () => {
+    expect(GOOGLE_CALENDAR_RETURN_PARAMS[0]).toBe(GOOGLE_CALENDAR_RETURN_MARK);
   });
 
   it.each([

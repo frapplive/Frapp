@@ -196,7 +196,7 @@ export function BlockedMembersScreen() {
   const note =
     blocked.status === "unavailable" && people.length > 0
       ? BLOCKED_MEMBERS_STALE
-      : blocked.scope;
+      : null;
 
   return (
     <Screen

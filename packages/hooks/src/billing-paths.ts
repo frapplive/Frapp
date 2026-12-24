@@ -1,3 +1,5 @@
+import { BILLING_SETTINGS_PATH } from "@repo/validation";
+
 /**
  * Plan and billing's addresses, with no React and no reads, so both the new
  * Settings (`./plan-billing-settings`, which re-exports these) and today's
@@ -11,7 +13,7 @@
  * (`settings-old-links.ts`), and either page runs the wait for Stripe's
  * webhook (#860; `./checkout-return`).
  */
-export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
+export { BILLING_SETTINGS_PATH };
 
 /**
  * Stripe's way back: Checkout's success and cancel URLs, the Portal's return
