@@ -1,19 +1,15 @@
 // @vitest-environment node
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { stamp } from "../../scripts/join-card.mjs";
 import house from "./house.json";
-
-const { stamp } = createRequire(import.meta.url)(
-  "../../scripts/join-card.cjs",
-) as { stamp: () => string };
 
 describe("the house drawn ahead of time for the join link's picture", () => {
   it("is the one packages/house-scene draws now", () => {
     expect(
       house.stamp,
-      "The house or its letters changed. Draw the pictures again, look at them, and commit them: node scripts/join-card.cjs, in apps/web",
+      "The house or its letters changed. Draw the pictures again, look at them, and commit them: node scripts/join-card.mjs, in apps/web",
     ).toBe(stamp());
   });
 

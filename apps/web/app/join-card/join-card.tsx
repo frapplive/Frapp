@@ -16,7 +16,7 @@ import drawing from "./house.json";
  * letters on its flag and its colour on its door.
  *
  * `next/og` has no canvas, so the house is drawn ahead of time
- * (`scripts/join-card.cjs`). Its picture is clear where the chapter's colour
+ * (`scripts/join-card.mjs`). Its picture is clear where the chapter's colour
  * goes: the colour is painted under it, and the letters go on top.
  *
  * Only the chapter's name, letters and colour and how many are in it are

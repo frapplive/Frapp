@@ -47,9 +47,6 @@ vi.mock("@/frapp/shell/status-marks", () => ({
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/ui/ask-host", () => ({ AskHost: "AskHost" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
-vi.mock("@/frapp/fonts", () => ({
-  FrappFonts: ({ children }: { children?: unknown }) => children ?? null,
-}));
 vi.mock("@/frapp/root/frapp-error", () => ({
   FrappLayoutError: "FrappLayoutError",
   frappStackScreenLayout: () => null,

@@ -70,9 +70,7 @@ async function drawAll() {
   const { chromium } = createRequire(join(MOBILE, "..", "web", "package.json"))(
     "@playwright/test",
   );
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-  });
+  const browser = await chromium.launch();
   for (const still of STILLS) await draw(browser, still);
   await browser.close();
   writeFileSync(

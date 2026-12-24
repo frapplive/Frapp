@@ -5,18 +5,20 @@
  * (`house.json`). `next/og` has no canvas to draw them on, so they are made
  * here, once. Run it by hand after the drawing in `packages/house-scene` or
  * the letters' font changes, which `app/join-card/house.spec.ts` tells you:
- * `node scripts/join-card.cjs`.
+ * `node scripts/join-card.mjs`.
  */
-const { createHash } = require("node:crypto");
-const { readFileSync, writeFileSync } = require("node:fs");
-const { join } = require("node:path");
-const { buildHouseCard } = require("@repo/house-scene/build-card");
+/* global document, window -- what is evaluated in the browser. */
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { buildHouseCard } from "@repo/house-scene/build-card";
 
-const CARD = join(__dirname, "..", "app", "join-card");
-const FONT = join(
-  __dirname,
-  "../../../packages/theme/fonts/Figtree-Letters.ttf",
-);
+const here = dirname(fileURLToPath(import.meta.url));
+const CARD = join(here, "..", "app", "join-card");
+const FONT = join(here, "../../../packages/theme/fonts/Figtree-Letters.ttf");
 
 /** 1200 by 630, laid out as on a computer: words down the left, and the house as big as fits beside them. */
 const LAYOUT = {
@@ -41,7 +43,7 @@ function characters(from, to) {
 }
 
 /** What the pictures are drawn from, as one short word: they are out of date once it changes. */
-const stamp = () =>
+export const stamp = () =>
   createHash("sha256")
     .update(buildHouseCard())
     .update(readFileSync(FONT))
@@ -61,10 +63,8 @@ async function widths([font, letters]) {
 }
 
 async function draw() {
-  const { chromium } = require("@playwright/test");
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-  });
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch();
   const page = await browser.newPage();
   await page.setContent("<!doctype html>");
   await page.addScriptTag({ content: buildHouseCard() });
@@ -91,6 +91,4 @@ async function draw() {
   );
 }
 
-module.exports = { stamp };
-
-if (require.main === module) void draw();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await draw();

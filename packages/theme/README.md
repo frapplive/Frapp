@@ -88,6 +88,11 @@ Figtree 400 or 700 face it is named for. Only 400 and 700 are vendored, because
 only those are used; add a weight when something uses it, not before, and don't
 move or rename these two without updating every consumer.
 
+`fonts/Figtree-Letters.ttf` is a third, for the letters on a chapter's flag in
+the picture of an invite link (`apps/web/app/join-card/`): Figtree at 900, and
+the Greek capitals it hasn't got from Inter (`fonts/OFL-Inter.txt`).
+`fonts/figtree-letters.py` made it and says how.
+
 **So: one typeface, three containers, each for a renderer that needs it.** The
 browser gets the variable `.woff2` through `next/font/local`, React Native gets
 `@expo-google-fonts/figtree`, and Satori gets these. Before vendoring a fourth

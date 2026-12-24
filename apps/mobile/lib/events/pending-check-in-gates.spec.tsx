@@ -47,11 +47,10 @@ vi.mock("@/frapp/start/start-layout", async () => {
   };
 });
 // The signed-in layout draws nothing here: these are the gates' specs.
-vi.mock("@/frapp/fonts", () => ({ FrappFonts: () => null }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-marks", () => ({
   StatusLayer: "StatusLayer",
-  StatusMarksProvider: "StatusMarksProvider",
+  StatusMarksProvider: () => null,
 }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/ui/ask-host", () => ({ AskHost: "AskHost" }));

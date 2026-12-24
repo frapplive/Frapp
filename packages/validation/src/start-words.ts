@@ -120,7 +120,7 @@ export const START_WORDS = {
   continue: "Continue",
   addLogo: "Add a logo",
   changeLogo: "Change logo",
-  /** Beside why, once the chapter is there and the logo isn't. */
+  /** Once the chapter is there and the logo isn't. */
   logoFailed: "The logo didn't upload. Add it from Settings.",
 
   /* You. */
@@ -129,6 +129,8 @@ export const START_WORDS = {
   lastName: "Last name",
   addPhoto: "Add a photo",
   changePhoto: "Change photo",
+  /** Once they are in the chapter and the photo isn't. */
+  photoFailed: "Your photo didn't upload. Add it from your profile.",
   asPresident: "You'll start as President.",
   /** Before the reader's own highlight, as a chat shows a mention of you. */
   waitingOn: "Waiting on ",

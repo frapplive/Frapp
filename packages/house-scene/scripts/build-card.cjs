@@ -1,7 +1,7 @@
 /**
  * The script that draws the house for the picture of an invite link
  * (`src/card.ts`), to be run in a browser by whoever keeps that picture
- * (`apps/web/scripts/join-card.cjs`).
+ * (`apps/web/scripts/join-card.mjs`).
  */
 const { join } = require("node:path");
 const { buildSync } = require("esbuild");
