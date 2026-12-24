@@ -109,6 +109,8 @@ describe("apps/web/proxy.ts", () => {
       "/schools",
       "/f",
       "/f/one/two",
+      "/from",
+      "/from/one/two",
       "/authors",
     ]) {
       expect(onNavigation(path), path).toBe(true);
@@ -116,7 +118,8 @@ describe("apps/web/proxy.ts", () => {
     }
 
     // Routes that answer without a page: a sign-in's return (the desktop
-    // app's too, #4841), a join link's picture, the phone apps' link files.
+    // app's too, #4841), a join link's picture, a chapter's shared link, the
+    // phone apps' link files.
     const handlers = readdirSync(join(__dirname, "../app"), {
       recursive: true,
       encoding: "utf8",
@@ -127,7 +130,7 @@ describe("apps/web/proxy.ts", () => {
 
     for (const path of [
       ...OPEN_PAGES.map(visitOf),
-      ...handlers,
+      ...handlers.map(visitOf),
       "/robots.txt",
       "/favicon.ico",
       "/icon.png",

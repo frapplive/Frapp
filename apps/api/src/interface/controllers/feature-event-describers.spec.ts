@@ -375,16 +375,26 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       [
         'a directory chapter',
         {
-          body: { directory_id: 'd1' },
+          body: { directory_id: 'd1', brought_by: 'alpha-at-state' },
           result: { id: 'c9', org_archetype: 'ifc' },
           signInMethod: 'google',
         },
-        { archetype: 'ifc', from_directory: true, sign_in_method: 'google' },
+        {
+          archetype: 'ifc',
+          from_directory: true,
+          from_link: true,
+          sign_in_method: 'google',
+        },
       ],
       [
         'an unknown stored archetype',
         { body: {}, result: { id: 'c9', org_archetype: 'toString' } },
-        { archetype: null, from_directory: false, sign_in_method: null },
+        {
+          archetype: null,
+          from_directory: false,
+          from_link: false,
+          sign_in_method: null,
+        },
       ],
       [
         'a second try at a chapter the first one made (#8873)',

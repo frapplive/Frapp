@@ -1,3 +1,4 @@
+import type { BillingPlan } from '@repo/validation';
 import type { BillingReminderKind } from '../utils/billing-reminders';
 import { billingReminderWords } from './billing-reminder-words';
 
@@ -18,9 +19,11 @@ const words = (
   kind: BillingReminderKind,
   interval: 'month' | 'year' = 'month',
   half_off = false,
+  plan: BillingPlan = 'pro',
+  charge_on: string | null = null,
 ) =>
   billingReminderWords(
-    { kind, on: '2027-08-31', interval, half_off },
+    { kind, on: '2027-08-31', plan, interval, half_off, charge_on },
     'Northfield',
   );
 
@@ -54,6 +57,24 @@ describe('billingReminderWords', () => {
       expect(email).toContain('Cancel plan');
     },
   );
+
+  it("says a council's own plan and price", () => {
+    expect(words('first_charge', 'month', false, 'council').email[0]).toBe(
+      'Northfield pays $99 for Frapp Council on August 31, 2027, then every month.',
+    );
+    expect(words('free_ending', 'month', false, 'council').email[0]).toContain(
+      'Frapp Council is $99 a month or $990 a year.',
+    );
+  });
+
+  it('names the day of the charge when free months put it later', () => {
+    const later = words('summer_ending', 'month', false, 'pro', '2027-10-31');
+    expect(later.title).toBe('Frapp is back August 31, 2027');
+    expect(later.line).toBe('The next charge is October 31, 2027.');
+    expect(later.email[0]).toBe(
+      'Northfield pays $39 for Frapp Pro on October 31, 2027, then every month.',
+    );
+  });
 
   it('says the half price month and what comes after it', () => {
     expect(words('summer_ending', 'month', true).email[0]).toBe(

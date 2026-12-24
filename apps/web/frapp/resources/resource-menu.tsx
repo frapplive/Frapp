@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  RESOURCE_MENU_SYMBOLS,
   UPLOAD_WORDS,
   fileMenu,
   folderMenu,
@@ -51,44 +52,25 @@ import {
 import { MoveResourceDialog } from "./resource-move";
 import { accessPath, folderPath, uploadPath } from "./resource-paths";
 
-/** Each row's symbol (R4Menus). */
-const ICONS: Record<ResourceMenuAction, ReactNode> = {
-  open: <S.expandPane />,
-  "open-in-drive": <S.drive />,
-  download: <S.download />,
-  "copy-link": <S.link />,
-  "send-in-chat": <S.message />,
-  details: <S.details />,
-  "new-version": <S.upload />,
-  "new-folder": <S.newFolder />,
-  "upload-here": <S.upload />,
-  rename: <S.edit />,
-  "rename-in-drive": <S.edit />,
-  move: <S.moveToFolder />,
-  star: <S.star />,
-  unstar: <S.unstar />,
-  pin: <S.pin />,
-  unpin: <S.unpin />,
-  access: <S.people />,
-  delete: <S.delete />,
-};
-
 /** The shared rows as the kit's entries, a line between groups. */
 function menuEntries(
   rows: readonly ResourceMenuRow[],
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {
-  return resourceMenuEntries(rows, act, (row, onSelect) => ({
-    label: row.label,
-    track: `Resource menu: ${row.action}`,
-    icon: ICONS[row.action],
-    onSelect,
-    trailing:
-      row.action === "open-in-drive" || row.action === "rename-in-drive" ? (
-        <S.opens aria-hidden />
-      ) : undefined,
-    danger: row.destructive,
-  }));
+  return resourceMenuEntries(rows, act, (row, onSelect) => {
+    const Icon = S[RESOURCE_MENU_SYMBOLS[row.action]];
+    return {
+      label: row.label,
+      track: `Resource menu: ${row.action}`,
+      icon: <Icon />,
+      onSelect,
+      trailing:
+        row.action === "open-in-drive" || row.action === "rename-in-drive" ? (
+          <S.opens aria-hidden />
+        ) : undefined,
+      danger: row.destructive,
+    };
+  });
 }
 
 /** Opens a page in a new tab, out of Frapp's reach. */

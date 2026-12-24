@@ -25,9 +25,8 @@ export type ChapterScope = "chapter" | "none" | "resolving";
  * `active_chapter_id` claim (the rollback playbook disables the claim hook, and
  * web's persisted store starts at null) still reads their chapter when they
  * have exactly one, because `ChapterGuard` resolves a sole membership
- * server-side. `apps/mobile/lib/auth-gate.ts` and the pane-state comment in
- * `apps/web/components/chat/chat-shell.tsx` record what went wrong when that
- * was treated as "no chapter".
+ * server-side. `apps/mobile/lib/auth-gate.ts` records what went wrong when
+ * that was treated as "no chapter".
  *
  * A list the server has answered wins over a refetch of it that failed, as
  * mobile's auth gate rules for the same read: a cached `[]` stays `none`. Only

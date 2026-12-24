@@ -285,7 +285,7 @@ export function MemberCard({
   );
 }
 
-export const MEMBER_MENU_ICONS = {
+const MEMBER_MENU_ICONS = {
   role: "people",
   adjust: "points",
   restore: "retry",
@@ -301,7 +301,7 @@ export const MEMBER_MENU_ICONS = {
 } as const satisfies Record<MemberMenuIcon, SymbolName>;
 
 /** The phone's toasts: the title, then why (`toastLine`). */
-export const MEMBER_SAY: MemberPageSay = {
+const MEMBER_SAY: MemberPageSay = {
   toast: tellAs("member-card: line"),
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };

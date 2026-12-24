@@ -232,11 +232,11 @@ describe("the Settings window", () => {
     expect(screen.getByText("chat page: blocked")).toBeInTheDocument();
   });
 
-  it("gives a council its profile, Roles and Logs under Chapter (#7695)", () => {
+  it("gives a council its profile, billing, Roles and Logs under Chapter (#7695)", () => {
     state.permissions = ["*"];
     state.council = true;
     render(<SettingsWindow area="personal" />);
-    // The User pages, then the council's three: what its routes serve.
+    // The User pages, then the council's own: what its routes serve.
     expect(
       list()
         .getAllByRole("button")
@@ -250,6 +250,7 @@ describe("the Settings window", () => {
       "Account",
       "Signed-in devices",
       "Council profile",
+      "Plan and billing",
       "Roles and permissions",
       "Logs",
     ]);

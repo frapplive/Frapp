@@ -15,12 +15,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { BillingService } from '../../application/services/billing.service';
+import { FreeMonthsService } from '../../application/services/free-months.service';
 import { PlanChangeService } from '../../application/services/plan-change.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
+import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { CurrentChapterId } from '../decorators/current-user.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -29,6 +31,7 @@ import {
   CreateCheckoutDto,
   CreatePortalDto,
   EndSummerOffDto,
+  FreeMonthsDto,
   SetBillingIntervalDto,
   TakePlanOfferDto,
 } from '../dtos/billing.dto';
@@ -43,11 +46,13 @@ import { assertDashboardReturnUrl } from '../http/dashboard-return-url';
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.BILLING_VIEW)
 @FreeTier()
+@TenantKinds('chapter', 'council')
 @Controller('billing')
 export class BillingController {
   constructor(
     private readonly billingService: BillingService,
     private readonly plan: PlanChangeService,
+    private readonly freeMonths: FreeMonthsService,
   ) {}
 
   @Get('status')
@@ -57,6 +62,18 @@ export class BillingController {
     @CurrentChapterId() chapterId: string,
   ): Promise<ChapterBillingStatusDto> {
     return this.billingService.getChapterBillingStatus(chapterId);
+  }
+
+  @Get('free-months')
+  @TenantKinds('chapter')
+  @ApiOperation({
+    summary: 'The link that brings a chapter in, and the free months it earned',
+  })
+  @ApiOkResponse({ type: FreeMonthsDto })
+  async getFreeMonths(
+    @CurrentChapterId() chapterId: string,
+  ): Promise<FreeMonthsDto> {
+    return this.freeMonths.list(chapterId);
   }
 
   @Post('checkout')

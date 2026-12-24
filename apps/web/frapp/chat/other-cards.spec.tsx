@@ -209,6 +209,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
     openThread: null,
     retry: vi.fn(),
     discard: vi.fn(),
+    replay: null,
     jumpTo: vi.fn(),
     act,
     memberCount: 47,

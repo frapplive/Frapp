@@ -591,7 +591,7 @@ export function useMemberPage<I>(
  * city. How a member who joined lately came in is two short facts
  * (`memberJoinFacts`), never a sentence (#7898 row 14).
  */
-export function memberLine(
+function memberLine(
   member: MemberPageMember,
   dir: Pick<Directory, "rowFor" | "titleOf">,
 ): string | null {

@@ -113,7 +113,7 @@ export interface FrappClientConfig {
 }
 
 /** One failed call, as {@link FrappClientConfig.onFailedRequest} hears it. */
-export type FailedRequest = {
+type FailedRequest = {
   route: string;
   method: string;
   status: number | null;

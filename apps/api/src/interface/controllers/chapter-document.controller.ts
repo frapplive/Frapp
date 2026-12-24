@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseBoolPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -287,7 +288,7 @@ export class ChapterDocumentController {
     @CurrentUser('id') userId: string,
     @Query('folder') folder?: string,
     @Query('search') search?: string,
-    @Query('minutes') minutes?: string,
+    @Query('minutes', new ParseBoolPipe({ optional: true })) minutes = false,
   ): Promise<ChapterDocumentDto[]> {
     const folderFilter =
       folder !== undefined
@@ -300,7 +301,7 @@ export class ChapterDocumentController {
         : undefined;
     return runWithEarlyReads(() =>
       this.chapterDocumentService.findByChapter(chapterId, userId, filter, {
-        minutes: minutes === 'true',
+        minutes,
       }),
     );
   }

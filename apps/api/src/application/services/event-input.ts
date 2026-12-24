@@ -460,7 +460,7 @@ export type EventMutationScope = 'instance' | 'series';
  * An attachment as a request sends it (#4934): a Frapp link's flat shape
  * (`FrappLinkInput`), normalized by `normalizeFrappLinks(…, 'event')`.
  */
-export type EventAttachmentInput = FrappLinkInput;
+type EventAttachmentInput = FrappLinkInput;
 
 /**
  * Normalize an inbound check-in zone to what the column stores.

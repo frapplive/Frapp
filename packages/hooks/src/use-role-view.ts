@@ -244,7 +244,7 @@ export function useRoleView(
 }
 
 /** The Tier picker's value for "outside the tiers". */
-export const ROLE_TIER_OUTSIDE = "outside";
+const ROLE_TIER_OUTSIDE = "outside";
 
 /**
  * The role's tier, as a picker: every tier the viewer reaches (and the one

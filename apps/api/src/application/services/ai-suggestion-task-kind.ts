@@ -129,7 +129,7 @@ export interface TaskSuggestionPayload {
 }
 
 /** What an action item says about the event it describes (#8159). */
-export interface TaskSuggestionEventHint {
+interface TaskSuggestionEventHint {
   name: string;
   /** `YYYY-MM-DD`, or null when the minutes named no day. */
   date: string | null;

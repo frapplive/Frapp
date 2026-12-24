@@ -5,14 +5,16 @@ import { MODULE_CATALOG } from "@repo/org-archetypes";
 import { formatDay } from "@repo/formatting";
 import {
   BILLING_NOTICE_TITLES,
+  BILLING_PLANS,
   can,
   dollars,
   FOUNDING_CHAPTER_COUNT,
-  FRAPP_PRO_PRICES,
-  HALF_OFF_MONTH_CENTS,
+  halfOffMonthCents,
   isBetaOffModule,
   isSubscriptionStatus,
+  planPrice,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type ChapterBillingStart,
   type PlanCancelReason,
@@ -58,24 +60,21 @@ export const PLAN_BILLING_WORDS = {
   cantOpen: "Your role can't open the chapter's plan and billing.",
   loading: "Loading the plan",
   loadFailed: "The plan didn't load",
-  pro: "Frapp Pro",
+  pro: BILLING_PLANS.pro.name,
   /** The phone names no plan: Apple was told so in review. */
-  proOnPhone: "Frapp",
+  nameOnPhone: "Frapp",
   noSubscription: "No subscription",
   subscription: "Subscription",
   founding: (number: number) =>
     `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
-  firstDays: "First 30 days",
   freeUntil: (day: string) => `Free until ${day}`,
   /** The phone's, which has no Add card beside it to say so. */
   freeNoCard: (day: string) => `Free until ${day} · no card added`,
   freeEnded: (day: string) => `Free period ended ${day}`,
   nothingToPay: "Nothing to pay",
-  /** What a plan costs: "$39". */
-  price: (interval: BillingInterval) =>
-    dollars(FRAPP_PRO_PRICES[interval].cents),
-  halfPrice: dollars(HALF_OFF_MONTH_CENTS),
-  paid: { month: "Frapp Pro, monthly", year: "Frapp Pro, yearly" },
+  halfPrice: (plan: BillingPlan) => dollars(halfOffMonthCents(plan)),
+  paid: (plan: BillingPlan, interval: BillingInterval) =>
+    `${BILLING_PLANS[plan].name}, ${interval === "month" ? "monthly" : "yearly"}`,
   charge: (price: string, day: string) => `${price} on ${day}`,
   /** "$19.50 on November 1, then $39". */
   thenPrice: (first: string, price: string) => `${first}, then ${price}`,
@@ -98,10 +97,8 @@ export const PLAN_BILLING_WORDS = {
   firstChargeValue: (day: string, price: string) => `${day} · ${price}`,
   today: "Today",
   pay: "Pay",
-  payChoice: {
-    month: "Monthly",
-    year: `Yearly, $${FRAPP_PRO_PRICES.year.cents / 100}`,
-  },
+  payChoice: (plan: BillingPlan, interval: BillingInterval) =>
+    interval === "month" ? "Monthly" : `Yearly, ${planPrice(plan, "year")}`,
   receipts: "Receipts",
   summerOff: "Summer off",
   summerOffFrom: (day: string) => `Summer off from ${day}`,
@@ -138,7 +135,8 @@ export const PLAN_BILLING_WORDS = {
   contactValue: (name: string, role: string) => `${name} · ${role}`,
   more: "More",
   modules: (count: number) => `${count} modules`,
-  closeBefore: "To close the chapter for good, write to",
+  closeBefore: (council: boolean) =>
+    `To close the ${council ? "council" : "chapter"} for good, write to`,
   /** The phone's one row in place of every Stripe control. */
   manageOnWebMeta: "Plan changes are made on the web dashboard.",
 } as const;
@@ -172,10 +170,17 @@ export const PLAN_MATRIX_WORDS = {
   notIncluded: (column: string) => `Not included in ${column}`,
 } as const;
 
-/** The plan the chapter is on: Frapp Pro only while it holds the subscription. */
-export function planName(status: SubscriptionStatus | null): string {
-  if (status === "active" || status === "past_due")
-    return PLAN_BILLING_WORDS.pro;
+/** The plan's own name, which the phone (`priced` false) never says. */
+const nameOf = (plan: BillingPlan, priced: boolean): string =>
+  priced ? BILLING_PLANS[plan].name : PLAN_BILLING_WORDS.nameOnPhone;
+
+/** The plan the chapter is on, named only while it holds the subscription. */
+export function planName(
+  status: SubscriptionStatus | null,
+  plan: BillingPlan = "pro",
+  priced = true,
+): string {
+  if (status === "active" || status === "past_due") return nameOf(plan, priced);
   if (status === "incomplete" || status === "canceled")
     return PLAN_BILLING_WORDS.noSubscription;
   return PLAN_BILLING_WORDS.subscription;
@@ -222,6 +227,8 @@ export function subscriptionStatusSymbol(
 
 /** What the chapter's subscription says, off `/v1/billing/status`. */
 export type PlanTerms = {
+  /** Which plan it pays for; an older API sold only one and doesn't say. */
+  plan?: BillingPlan;
   subscription_id?: string | null;
   billing_start?: ChapterBillingStart | null;
   founding_number?: number | null;
@@ -236,11 +243,20 @@ export type PlanTerms = {
   works_until?: string | null;
   /** The next charge is half price. */
   half_off_next?: boolean;
-  summer_off?: { state: SummerOffState; from: string; back_on: string } | null;
+  summer_off?: {
+    state: SummerOffState;
+    from: string;
+    back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after?: boolean;
+  } | null;
   offer?: PlanOffer | null;
   /** The last day if it were canceled now; `null` when that is today. */
   cancel_ends_on?: string | null;
 };
+
+const planOf = (terms: PlanTerms | undefined): BillingPlan =>
+  terms?.plan ?? "pro";
 
 /** Whether the chapter is chat only and since when, off its own record. */
 export type ChatOnly = { chatOnly: boolean; since: string | null };
@@ -267,9 +283,10 @@ export function planLines(
   if (summer?.state === "on" && back) {
     return {
       name: PLAN_BILLING_WORDS.summerOff,
-      meta: priced
-        ? PLAN_BILLING_WORDS.backAt(back, monthlyPrice(terms))
-        : PLAN_BILLING_WORDS.back(back),
+      meta:
+        priced && !summer.free_after
+          ? PLAN_BILLING_WORDS.backAt(back, monthlyPrice(terms))
+          : PLAN_BILLING_WORDS.back(back),
     };
   }
   if (chatOnly) {
@@ -299,14 +316,15 @@ export function planLines(
   }
 
   const interval = terms.billing_interval ?? "month";
-  const price = PLAN_BILLING_WORDS.price(interval);
+  const plan = planOf(terms);
+  const price = planPrice(plan, interval);
   const next = formatDay(terms.next_charge_on, now);
   if (pending && last) {
     return {
       name:
         terms.billing_start === "founding" && terms.founding_number
           ? PLAN_BILLING_WORDS.founding(terms.founding_number)
-          : PLAN_BILLING_WORDS.firstDays,
+          : nameOf(plan, priced),
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
@@ -318,20 +336,20 @@ export function planLines(
 
   if (!terms.subscription_id) {
     return {
-      name: PLAN_BILLING_WORDS.pro,
+      name: nameOf(plan, priced),
       meta: PLAN_BILLING_WORDS.nothingToPay,
     };
   }
   if (!next) return null;
   if (priced) {
     return {
-      name: PLAN_BILLING_WORDS.paid[interval],
+      name: PLAN_BILLING_WORDS.paid(plan, interval),
       meta: nextCharge(terms, next),
     };
   }
   const from = summer?.state === "taken" ? formatDay(summer.from, now) : null;
   return {
-    name: PLAN_BILLING_WORDS.proOnPhone,
+    name: PLAN_BILLING_WORDS.nameOnPhone,
     meta: from
       ? PLAN_BILLING_WORDS.summerOffFrom(from)
       : summer?.state === "open" && back
@@ -342,18 +360,20 @@ export function planLines(
 
 /** What a monthly plan's next charge is, and what follows a half price one. */
 function monthlyPrice(terms: PlanTerms | undefined): string {
-  const price = PLAN_BILLING_WORDS.price("month");
+  const plan = planOf(terms);
+  const price = planPrice(plan, "month");
   return terms?.half_off_next
-    ? PLAN_BILLING_WORDS.thenPrice(PLAN_BILLING_WORDS.halfPrice, price)
+    ? PLAN_BILLING_WORDS.thenPrice(PLAN_BILLING_WORDS.halfPrice(plan), price)
     : price;
 }
 
 /** "$39 on November 1", or "$19.50 on November 1, then $39". */
 function nextCharge(terms: PlanTerms, day: string): string {
-  const price = PLAN_BILLING_WORDS.price(terms.billing_interval ?? "month");
+  const plan = planOf(terms);
+  const price = planPrice(plan, terms.billing_interval ?? "month");
   return terms.half_off_next && terms.billing_interval !== "year"
     ? PLAN_BILLING_WORDS.thenPrice(
-        PLAN_BILLING_WORDS.charge(PLAN_BILLING_WORDS.halfPrice, day),
+        PLAN_BILLING_WORDS.charge(PLAN_BILLING_WORDS.halfPrice(plan), day),
         price,
       )
     : PLAN_BILLING_WORDS.charge(price, day);
@@ -413,12 +433,13 @@ export function cancelPlanLines(
   const next = formatDay(terms?.next_charge_on, now);
   const kind = terms?.offer ?? null;
   const summer = summerRow(terms, now);
-  const price = PLAN_BILLING_WORDS.price("month");
+  const plan = planOf(terms);
+  const price = planPrice(plan, "month");
   const meta =
     kind === "summer_off"
       ? summer?.meta
       : kind === "half_off" && next
-        ? `${PLAN_BILLING_WORDS.thenPrice(PLAN_BILLING_WORDS.charge(PLAN_BILLING_WORDS.halfPrice, next), price)} a month`
+        ? `${PLAN_BILLING_WORDS.thenPrice(PLAN_BILLING_WORDS.charge(PLAN_BILLING_WORDS.halfPrice(plan), next), price)} a month`
         : undefined;
   return {
     ends: !last
@@ -452,7 +473,7 @@ export type PlanAction = {
     | { to: "checkout" }
     | Extract<StripeHandoff, { to: "portal" }>
     | { to: "keep" }
-    | { to: "come_back" };
+    | { to: "come_back"; free: boolean };
   label: string;
   main: boolean;
   /** What a viewer without `billing:manage` reads; `null` where nothing is blocked. */
@@ -507,15 +528,18 @@ export function planAction(
     return portal(label, "update_card", { main: true, ask });
   }
   if (!terms) return null;
-  const own = (to: "keep" | "come_back", label: string): PlanAction => ({
-    to: { to },
+  const own = (to: PlanAction["to"], label: string): PlanAction => ({
+    to,
     label,
     main: false,
     ask: null,
   });
-  if (terms.ends_on) return own("keep", PLAN_BILLING_WORDS.keepPlan);
+  if (terms.ends_on) return own({ to: "keep" }, PLAN_BILLING_WORDS.keepPlan);
   if (terms.summer_off?.state === "on") {
-    return own("come_back", PLAN_BILLING_WORDS.comeBack);
+    return own(
+      { to: "come_back", free: Boolean(terms.summer_off.free_after) },
+      PLAN_BILLING_WORDS.comeBack,
+    );
   }
   // Going yearly charges at once, which a summer off just put away.
   if (terms.summer_off?.state === "taken") return null;
@@ -542,7 +566,7 @@ export function firstCharge(
     status === "active" ? formatDay(terms?.next_charge_on, now) : null;
   return PLAN_BILLING_WORDS.firstChargeValue(
     later ?? PLAN_BILLING_WORDS.today,
-    PLAN_BILLING_WORDS.price(interval),
+    planPrice(planOf(terms), interval),
   );
 }
 
@@ -637,6 +661,7 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
         subscription_status?: unknown;
         chat_only?: boolean;
         chat_only_since?: string | null;
+        kind?: string;
       }
     | undefined;
   const status = isSubscriptionStatus(data?.subscription_status)
@@ -685,7 +710,9 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
     chapterName: data?.name ?? null,
-    name: lines?.name ?? planName(status),
+    /** Its plan has no table of modules: those are a chapter's. */
+    council: data?.kind === "council",
+    name: lines?.name ?? planName(status, planOf(terms), priced),
     meta: lines ? lines.meta : subscriptionStatusLabel(shownStatus),
     contact: contact
       ? PLAN_BILLING_WORDS.contactValue(contact.name, contact.role)
@@ -717,8 +744,11 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     summer: summerRow(terms),
     /** What coming back during the summer off charges that day. */
     comeBackPrice: terms?.half_off_next
-      ? PLAN_BILLING_WORDS.halfPrice
-      : PLAN_BILLING_WORDS.price("month"),
+      ? PLAN_BILLING_WORDS.halfPrice(planOf(terms))
+      : planPrice(planOf(terms), "month"),
+    /** What each way to pay says. */
+    payChoice: (interval: BillingInterval) =>
+      PLAN_BILLING_WORDS.payChoice(planOf(terms), interval),
     /** What the cancel screen says. */
     cancel: cancelPlanLines(terms),
     /** Nothing to cancel until there is a card to charge. */
