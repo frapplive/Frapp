@@ -4,6 +4,7 @@ import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   calendarFilterCount,
+  clearCalendarFilters,
   useCalendarData,
   useCalendarSchedule,
   useNow,
@@ -215,6 +216,7 @@ export function CalendarScreen({
         onOverdue={() => setView("tasks")}
         onNew={newEvent}
         unmet={hold.hold}
+        onClearFilters={clearCalendarFilters(data)}
       />
     );
   } else {

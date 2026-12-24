@@ -13,6 +13,7 @@ import {
   type MinutesListRow,
   type ResourcesData,
   type ResourcesIndex,
+  type MinutesReads,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
@@ -23,6 +24,7 @@ import { Button } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { minutesOpeningRoute } from "./open-file";
 import type { useResourceMenu } from "./resource-menu";
@@ -48,6 +50,7 @@ export function ResourcesMinutes({
   menu,
   filtered,
   onClearFilter,
+  reads,
   reread,
 }: {
   list: MinutesList;
@@ -57,6 +60,8 @@ export function ResourcesMinutes({
   /** A search or a filter is narrowing the list. */
   filtered: boolean;
   onClearFilter: () => void;
+  /** Whether drafts and minutes to write are read yet. */
+  reads: MinutesReads;
   /** Reads the list again: Write minutes found them already started. */
   reread: () => void;
 }) {
@@ -138,6 +143,13 @@ export function ResourcesMinutes({
           label={MINUTES_LIST_WORDS.clearFilter}
           onClear={onClearFilter}
         />
+      ) : reads === "failed" ? (
+        <ErrorCard title={MINUTES_LIST_WORDS.cantLoad} onRetry={reread} />
+      ) : reads === "waiting" ? (
+        <Skeleton label={MINUTES_LIST_WORDS.loading}>
+          <SkeletonRow lead="thing" />
+          <SkeletonRow lead="thing" />
+        </Skeleton>
       ) : (
         <EmptyPlace place="minutes" />
       )}

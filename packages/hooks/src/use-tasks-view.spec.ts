@@ -12,6 +12,7 @@ import {
 import { toTaskRow } from "./task-page";
 import {
   taskRowLead,
+  tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -44,6 +45,13 @@ beforeEach(() => {
   for (const say of Object.values(toasts)) say.mockClear();
 });
 afterEach(cleanup);
+
+it("never says the chapter's board is clear to someone who can't see it (#9088)", () => {
+  expect(tasksEmptyPlace("chapter", { canManage: true })).toBe("chapterTasks");
+  expect(tasksEmptyPlace("chapter", { canManage: false })).toBe("openTasks");
+  expect(tasksEmptyPlace("given", { canManage: true })).toBe("givenTasks");
+  expect(tasksEmptyPlace("mine", { canManage: true })).toBe("myTasks");
+});
 
 describe("a section's rows", () => {
   const posting = (id: number) =>

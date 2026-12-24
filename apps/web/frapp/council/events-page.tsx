@@ -162,7 +162,7 @@ function CalendarPane({
       view === "past" ? (
         <EmptyPlace place="archive" />
       ) : (
-        <EmptyPlace place="councilEvents" onAdd={making ? undefined : onNew} />
+        <EmptyPlace place="councilEvents" onAdd={onNew} />
       );
   } else {
     body = months.map((month) => (

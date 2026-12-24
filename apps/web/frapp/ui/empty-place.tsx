@@ -71,7 +71,7 @@ export function EmptyPlace({
         type="button"
         tabIndex={-1}
         aria-hidden="true"
-        onClick={onAdd}
+        onClick={() => onAdd()}
         {...pressAttributes("Empty place picture")}
         className="fr:block fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0"
       >
@@ -86,7 +86,7 @@ export function EmptyPlace({
       size={row ? "small" : "base"}
       track={add}
       unmet={unmet}
-      onClick={opens ? undefined : onAdd}
+      onClick={opens ? undefined : () => onAdd()}
     >
       <S.plus aria-hidden="true" className="fr:size-icon-small" />
       {add}
@@ -98,16 +98,21 @@ export function EmptyPlace({
     return (
       <div
         className={cn(
-          "fr:flex fr:items-center fr:gap-4 fr:px-control-inset fr:py-2",
+          "fr:flex fr:flex-wrap fr:items-center fr:gap-x-4 fr:gap-y-2 fr:px-control-inset fr:py-2",
           className,
         )}
       >
         {picture}
-        <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-body fr:text-text">
+        {/* A narrow pane puts the button under the words, never over them. */}
+        <p className="fr:m-0 fr:min-w-empty-line fr:flex-1 fr:text-body fr:text-text">
           {words}
         </p>
-        {button}
-        {also}
+        {button || also ? (
+          <div className="fr:ms-auto fr:flex fr:items-center fr:gap-2">
+            {button}
+            {also}
+          </div>
+        ) : null}
       </div>
     );
   }

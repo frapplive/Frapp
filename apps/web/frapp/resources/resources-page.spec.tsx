@@ -78,6 +78,7 @@ const state = vi.hoisted(() => ({
   /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
+  minutesReads: "read" as "waiting" | "failed" | "read",
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
   /** The chapter's document types (#7900), and what Upload filed. */
@@ -343,6 +344,7 @@ afterEach(cleanup);
 beforeEach(() => {
   state.meetings = [];
   state.toWrite = [];
+  state.minutesReads = "read";
   state.startMinutes.mockReset();
 });
 
@@ -1932,5 +1934,32 @@ describe("Minutes as one dated list (R7Find)", () => {
     render(<ResourcesPage />);
     expect(screen.getByText(EMPTY_PLACES.minutes.line)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
+  });
+
+  it("never calls it empty before drafts are read, and says when they couldn't be (#9088)", () => {
+    state.data = resources({
+      folders: [folderRow("Minutes", { minutes_series_key: "root" })],
+      documents: [],
+    });
+    state.meetings = [];
+    state.toWrite = [];
+    state.minutesReads = "waiting";
+    const { rerender } = render(<ResourcesPage />);
+    expect(screen.queryByText(EMPTY_PLACES.minutes.line)).toBeNull();
+    state.minutesReads = "failed";
+    rerender(<ResourcesPage />);
+    expect(screen.queryByText(EMPTY_PLACES.minutes.line)).toBeNull();
+    expect(screen.getByText("Minutes didn't load")).toBeInTheDocument();
+  });
+
+  it("keeps Upload beside New minutes in an empty folder (#9088)", () => {
+    state.data = resources({
+      folders: [folderRow("Minutes", { minutes_series_key: "root" })],
+      documents: [],
+    });
+    state.meetings = [];
+    state.toWrite = [];
+    render(<ResourcesPage />);
+    expect(screen.getAllByRole("button", { name: "Upload" })).toHaveLength(1);
   });
 });

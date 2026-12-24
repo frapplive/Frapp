@@ -204,7 +204,11 @@ export function ResourcesPage() {
   const query = useDeferredValue(typed);
   const now = useNowDate();
   // The Minutes folder's dated list (R7Find), null anywhere else.
-  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+  const {
+    list: minutesList,
+    reads: minutesReads,
+    reread: rereadMinutes,
+  } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
@@ -222,6 +226,7 @@ export function ResourcesPage() {
   const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
   const opensUpload = newIntent !== null && newIntent !== NEW_MINUTES_INTENT;
   const uploadOver = place?.folder?.name ?? folderParam;
+  const upload = () => router.push(uploadPath(uploadOver));
   const settled = !!data.index || data.failed;
   useEffect(() => {
     if (opensUpload && settled) router.replace(uploadPath(uploadOver));
@@ -377,6 +382,7 @@ export function ResourcesPage() {
             data={data}
             menu={menu}
             filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reads={minutesReads}
             reread={rereadMinutes}
             onClearFilter={() => {
               setMinutesFilter("all");
@@ -385,6 +391,7 @@ export function ResourcesPage() {
             onNew={
               mayStartMinutes ? () => router.push(NEW_MINUTES_PATH) : undefined
             }
+            onUpload={mayUpload ? upload : undefined}
             onOpenPlace={open}
           />
         </>
@@ -518,12 +525,7 @@ export function ResourcesPage() {
               </Button>
             ) : undefined
           ) : mayUpload ? (
-            <Button
-              variant="main"
-              onClick={() =>
-                router.push(uploadPath(place?.folder?.name ?? folderParam))
-              }
-            >
+            <Button variant="main" onClick={upload}>
               {RESOURCES_WORDS.upload}
             </Button>
           ) : undefined

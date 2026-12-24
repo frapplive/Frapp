@@ -706,6 +706,8 @@ export const size = {
   emptyArtPhone: 264,
   emptyArtRow: 104,
   emptyArtRowPhone: 84,
+  /** The least its words keep beside it in a row: one long word. */
+  emptyLine: 80,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */

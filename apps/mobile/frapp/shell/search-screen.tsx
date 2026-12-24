@@ -302,7 +302,12 @@ export function SearchScreen() {
             />
           </Group>
         ) : null}
-        {find.lookedIn !== null ? <NothingFound query={find.letters} /> : null}
+        {find.lookedIn !== null ? (
+          <NothingFound
+            query={find.letters}
+            also={<Text style={styles.lookedIn}>{find.lookedIn}</Text>}
+          />
+        ) : null}
       </View>
     </Screen>
   );
@@ -324,4 +329,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: space[6],
   },
+  lookedIn: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

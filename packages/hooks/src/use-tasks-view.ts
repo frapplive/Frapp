@@ -26,6 +26,20 @@ import { useNudgeTasks } from "./use-task-nudges";
  */
 
 /**
+ * Which empty place a scope with nothing in it shows. Someone who can't manage
+ * tasks sees only what is up for grabs under Whole chapter, so nothing there
+ * doesn't mean the chapter's board is clear.
+ */
+export function tasksEmptyPlace(
+  scope: TaskViewScope,
+  { canManage }: Pick<CalendarTaskViewData, "canManage">,
+) {
+  if (scope === "mine") return "myTasks";
+  if (scope === "given") return "givenTasks";
+  return canManage ? "chapterTasks" : "openTasks";
+}
+
+/**
  * The rows a section draws and its Show all, kept for the visit. A held
  * posting past the first few opens the section whole, worked out each
  * render, so one a refetch adds later is still shown.

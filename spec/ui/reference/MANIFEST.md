@@ -11,14 +11,14 @@ The boards' look shipped on 2026-12-17. For a screen that is built, the screens 
 2. Read [Rulings after the boards](#rulings-after-the-boards) for that screen.
 3. Design a state no board draws from the [rulebook](../../../.claude/skills/ui-development/rulebook.md) and the existing components, and list it in your PR.
 
-| Status       | Meaning                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| picked       | Paul picked it. Built, unless its row says otherwise.                                                            |
-| context      | A study, a map, a parked look, or an onboarding flow mock whose look was replaced. Read it, don't copy its look. |
-| superseded   | Picked, then replaced by a later ruling. Don't build it.                                                         |
-| **planned**  | Picked or drawn, but not built. Build it only with the issue its row names.                                      |
-| proposed     | Drawn by an agent and waiting for Paul's yes. Don't build it. None today.                                        |
-| not exported | Not picked, or a capture with real members. Don't build it.                                                      |
+| Status | Meaning |
+| --- | --- |
+| picked | Paul picked it. Built, unless its row says otherwise. |
+| context | A study, a map, a parked look, or an onboarding flow mock whose look was replaced. Read it, don't copy its look. |
+| superseded | Picked, then replaced by a later ruling. Don't build it. |
+| **planned** | Picked or drawn, but not built. Build it only with the issue its row names. |
+| proposed | Drawn by an agent and waiting for Paul's yes. Don't build it. None today. |
+| not exported | Not picked, or a capture with real members. Don't build it. |
 
 A code comment that cites a canvas note, such as `s-r4-data`, means a note in the old text.
 
@@ -107,177 +107,177 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 ### Shell and every screen
 
-| Board                                                                  | Screen                                                           | Status  |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ------- |
-| [R10Find](app/R10Find.html) · [PNG](app/R10Find.png)                   | Search, before you type                                          | picked  |
-| [R10FindTyped](app/R10FindTyped.html) · [PNG](app/R10FindTyped.png)    | Search, typed                                                    | picked  |
-| [R10Bell](app/R10Bell.html) · [PNG](app/R10Bell.png)                   | Notifications, from the bell                                     | picked  |
-| [R10New](app/R10New.html) · [PNG](app/R10New.png)                      | New                                                              | picked  |
-| [R10ChapterWeb](app/R10ChapterWeb.html) · [PNG](app/R10ChapterWeb.png) | The chapter's menu, from its name                                | picked  |
-| [R10MenuB](app/R10MenuB.html) · [PNG](app/R10MenuB.png)                | Your menu                                                        | picked  |
-| [R10Phones](app/R10Phones.html) · [PNG](app/R10Phones.png)             | The shell on the phone                                           | picked  |
-| [R15Shell](app/R15Shell.html) · [PNG](app/R15Shell.png)                | Nothing found, an empty bell, a narrow window, the desktop frame | picked  |
-| [R15Empty](app/R15Empty.html) · [PNG](app/R15Empty.png)                | Empty states on every screen                                     | picked  |
-| [R15List](app/R15List.html) · [PNG](app/R15List.png)                   | List of the states drawn in round 15                             | context |
-| [R15Light](app/R15Light.html) · [PNG](app/R15Light.png)                | Light mode, parked until after the beta (#4641)                  | context |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R10Find](app/R10Find.html) · [PNG](app/R10Find.png) | Search, before you type | picked |
+| [R10FindTyped](app/R10FindTyped.html) · [PNG](app/R10FindTyped.png) | Search, typed | picked |
+| [R10Bell](app/R10Bell.html) · [PNG](app/R10Bell.png) | Notifications, from the bell | picked |
+| [R10New](app/R10New.html) · [PNG](app/R10New.png) | New | picked |
+| [R10ChapterWeb](app/R10ChapterWeb.html) · [PNG](app/R10ChapterWeb.png) | The chapter's menu, from its name | picked |
+| [R10MenuB](app/R10MenuB.html) · [PNG](app/R10MenuB.png) | Your menu | picked |
+| [R10Phones](app/R10Phones.html) · [PNG](app/R10Phones.png) | The shell on the phone | picked |
+| [R15Shell](app/R15Shell.html) · [PNG](app/R15Shell.png) | Nothing found, an empty bell, a narrow window, the desktop frame | picked |
+| [R15Empty](app/R15Empty.html) · [PNG](app/R15Empty.png) | Empty states on every screen | picked |
+| [R15List](app/R15List.html) · [PNG](app/R15List.png) | List of the states drawn in round 15 | context |
+| [R15Light](app/R15Light.html) · [PNG](app/R15Light.png) | Light mode, parked until after the beta (#4641) | context |
 
 ### Calendar, events and tasks
 
-| Board                                                            | Screen                                             | Status |
-| ---------------------------------------------------------------- | -------------------------------------------------- | ------ |
-| [R2Schedule](app/R2Schedule.html) · [PNG](app/R2Schedule.png)    | Calendar, Schedule                                 | picked |
-| [R2Month](app/R2Month.html) · [PNG](app/R2Month.png)             | Calendar, Month                                    | picked |
-| [R2Tasks](app/R2Tasks.html) · [PNG](app/R2Tasks.png)             | Calendar, Tasks                                    | picked |
-| [R2Given](app/R2Given.html) · [PNG](app/R2Given.png)             | Tasks you gave out                                 | picked |
-| [R2Phones](app/R2Phones.html) · [PNG](app/R2Phones.png)          | Calendar on the phone                              | picked |
-| [R3Event](app/R3Event.html) · [PNG](app/R3Event.png)             | An event while it is on                            | picked |
-| [R3EventPast](app/R3EventPast.html) · [PNG](app/R3EventPast.png) | A meeting afterwards                               | picked |
-| [R3Task](app/R3Task.html) · [PNG](app/R3Task.png)                | A task                                             | picked |
-| [R3Attend](app/R3Attend.html) · [PNG](app/R3Attend.png)          | Taking attendance                                  | picked |
-| [R3Phones](app/R3Phones.html) · [PNG](app/R3Phones.png)          | Event and task on the phone                        | picked |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R2Schedule](app/R2Schedule.html) · [PNG](app/R2Schedule.png) | Calendar, Schedule | picked |
+| [R2Month](app/R2Month.html) · [PNG](app/R2Month.png) | Calendar, Month | picked |
+| [R2Tasks](app/R2Tasks.html) · [PNG](app/R2Tasks.png) | Calendar, Tasks | picked |
+| [R2Given](app/R2Given.html) · [PNG](app/R2Given.png) | Tasks you gave out | picked |
+| [R2Phones](app/R2Phones.html) · [PNG](app/R2Phones.png) | Calendar on the phone | picked |
+| [R3Event](app/R3Event.html) · [PNG](app/R3Event.png) | An event while it is on | picked |
+| [R3EventPast](app/R3EventPast.html) · [PNG](app/R3EventPast.png) | A meeting afterwards | picked |
+| [R3Task](app/R3Task.html) · [PNG](app/R3Task.png) | A task | picked |
+| [R3Attend](app/R3Attend.html) · [PNG](app/R3Attend.png) | Taking attendance | picked |
+| [R3Phones](app/R3Phones.html) · [PNG](app/R3Phones.png) | Event and task on the phone | picked |
 | [R15Calendar](app/R15Calendar.html) · [PNG](app/R15Calendar.png) | New event, new task, repeats, asking to be excused | picked |
-| [R15Required](app/R15Required.html) · [PNG](app/R15Required.png) | The Required filter                                | picked |
+| [R15Required](app/R15Required.html) · [PNG](app/R15Required.png) | The Required filter | picked |
 
 ### Meetings and minutes
 
-| Board                                                            | Screen                                      | Status |
-| ---------------------------------------------------------------- | ------------------------------------------- | ------ |
-| [R7Meeting](app/R7Meeting.html) · [PNG](app/R7Meeting.png)       | A meeting: Summary                          | picked |
-| [R7Notes](app/R7Notes.html) · [PNG](app/R7Notes.png)             | A meeting: Notes                            | picked |
-| [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png)             | A draft before it is posted                 | picked |
-| [R7Find](app/R7Find.html) · [PNG](app/R7Find.png)                | Minutes in Resources                        | picked |
-| [R7Phones](app/R7Phones.html) · [PNG](app/R7Phones.png)          | Meetings on the phone                       | picked |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R7Meeting](app/R7Meeting.html) · [PNG](app/R7Meeting.png) | A meeting: Summary | picked |
+| [R7Notes](app/R7Notes.html) · [PNG](app/R7Notes.png) | A meeting: Notes | picked |
+| [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png) | A draft before it is posted | picked |
+| [R7Find](app/R7Find.html) · [PNG](app/R7Find.png) | Minutes in Resources | picked |
+| [R7Phones](app/R7Phones.html) · [PNG](app/R7Phones.png) | Meetings on the phone | picked |
 | [R15Meetings](app/R15Meetings.html) · [PNG](app/R15Meetings.png) | No minutes yet, editing, transcript, agenda | picked |
 
 ### Resources
 
-| Board                                                                  | Screen                                | Status                                                       |
-| ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
-| [R4Docs](app/R4Docs.html) · [PNG](app/R4Docs.png)                      | Resources, the top level              | picked                                                       |
-| [R4Folder](app/R4Folder.html) · [PNG](app/R4Folder.png)                | Inside a folder                       | picked                                                       |
-| [R4Inside](app/R4Inside.html) · [PNG](app/R4Inside.png)                | Inside a folder, a file's menu open   | picked                                                       |
-| [R4Search](app/R4Search.html) · [PNG](app/R4Search.png)                | A search                              | picked                                                       |
-| [R4File](app/R4File.html) · [PNG](app/R4File.png)                      | A file open                           | picked                                                       |
-| [R4FileWide](app/R4FileWide.html) · [PNG](app/R4FileWide.png)          | A file at full width                  | picked                                                       |
-| [R4Access](app/R4Access.html) · [PNG](app/R4Access.png)                | A folder's access list                | picked                                                       |
-| [R4Levels](app/R4Levels.html) · [PNG](app/R4Levels.png)                | What View, Edit and Manage allow      | picked                                                       |
-| [R4Menus](app/R4Menus.html) · [PNG](app/R4Menus.png)                   | Every menu                            | picked                                                       |
-| [R4Empty](app/R4Empty.html) · [PNG](app/R4Empty.png)                   | Day one                               | picked                                                       |
-| [R4Sync](app/R4Sync.html) · [PNG](app/R4Sync.png)                      | The Drive status symbol, open         | picked; the access lines are **planned** (#6598)             |
-| [R4SyncStates](app/R4SyncStates.html) · [PNG](app/R4SyncStates.png)    | The symbol's three states             | picked; the access lines are **planned** (#6598)             |
-| [R4AccessDrive](app/R4AccessDrive.html) · [PNG](app/R4AccessDrive.png) | A folder's list with Drive sync on    | **planned** (#6598)                                          |
-| [R4Link](app/R4Link.html) · [PNG](app/R4Link.png)                      | Linking a Google account              | **planned** (#6598)                                          |
-| [R4Phones](app/R4Phones.html) · [PNG](app/R4Phones.png)                | Resources on the phone                | picked                                                       |
-| [R4Phones2](app/R4Phones2.html) · [PNG](app/R4Phones2.png)             | Files and folders on the phone        | picked                                                       |
-| [R4Phones3](app/R4Phones3.html) · [PNG](app/R4Phones3.png)             | Drive status and day one on the phone | picked; the access and linking parts are **planned** (#6598) |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R4Docs](app/R4Docs.html) · [PNG](app/R4Docs.png) | Resources, the top level | picked |
+| [R4Folder](app/R4Folder.html) · [PNG](app/R4Folder.png) | Inside a folder | picked |
+| [R4Inside](app/R4Inside.html) · [PNG](app/R4Inside.png) | Inside a folder, a file's menu open | picked |
+| [R4Search](app/R4Search.html) · [PNG](app/R4Search.png) | A search | picked |
+| [R4File](app/R4File.html) · [PNG](app/R4File.png) | A file open | picked |
+| [R4FileWide](app/R4FileWide.html) · [PNG](app/R4FileWide.png) | A file at full width | picked |
+| [R4Access](app/R4Access.html) · [PNG](app/R4Access.png) | A folder's access list | picked |
+| [R4Levels](app/R4Levels.html) · [PNG](app/R4Levels.png) | What View, Edit and Manage allow | picked |
+| [R4Menus](app/R4Menus.html) · [PNG](app/R4Menus.png) | Every menu | picked |
+| [R4Empty](app/R4Empty.html) · [PNG](app/R4Empty.png) | Day one | picked |
+| [R4Sync](app/R4Sync.html) · [PNG](app/R4Sync.png) | The Drive status symbol, open | picked; the access lines are **planned** (#6598) |
+| [R4SyncStates](app/R4SyncStates.html) · [PNG](app/R4SyncStates.png) | The symbol's three states | picked; the access lines are **planned** (#6598) |
+| [R4AccessDrive](app/R4AccessDrive.html) · [PNG](app/R4AccessDrive.png) | A folder's list with Drive sync on | **planned** (#6598) |
+| [R4Link](app/R4Link.html) · [PNG](app/R4Link.png) | Linking a Google account | **planned** (#6598) |
+| [R4Phones](app/R4Phones.html) · [PNG](app/R4Phones.png) | Resources on the phone | picked |
+| [R4Phones2](app/R4Phones2.html) · [PNG](app/R4Phones2.png) | Files and folders on the phone | picked |
+| [R4Phones3](app/R4Phones3.html) · [PNG](app/R4Phones3.png) | Drive status and day one on the phone | picked; the access and linking parts are **planned** (#6598) |
 
 ### Messages and chat
 
-| Board                                                            | Screen                                                  | Status |
-| ---------------------------------------------------------------- | ------------------------------------------------------- | ------ |
-| [R6Chat](app/R6Chat.html) · [PNG](app/R6Chat.png)                | A channel                                               | picked |
-| [R6Menu](app/R6Menu.html) · [PNG](app/R6Menu.png)                | A message's menu                                        | picked |
-| [R6Thread](app/R6Thread.html) · [PNG](app/R6Thread.png)          | A thread                                                | picked |
-| [R6Cards](app/R6Cards.html) · [PNG](app/R6Cards.png)             | Event, poll and task cards                              | picked |
-| [R6Composer](app/R6Composer.html) · [PNG](app/R6Composer.png)    | The composer                                            | picked |
-| [R6Side](app/R6Side.html) · [PNG](app/R6Side.png)                | The channel list                                        | picked |
-| [R6DMs](app/R6DMs.html) · [PNG](app/R6DMs.png)                   | Direct messages                                         | picked |
-| [R6Phones](app/R6Phones.html) · [PNG](app/R6Phones.png)          | Messages and chat on the phone                          | picked |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R6Chat](app/R6Chat.html) · [PNG](app/R6Chat.png) | A channel | picked |
+| [R6Menu](app/R6Menu.html) · [PNG](app/R6Menu.png) | A message's menu | picked |
+| [R6Thread](app/R6Thread.html) · [PNG](app/R6Thread.png) | A thread | picked |
+| [R6Cards](app/R6Cards.html) · [PNG](app/R6Cards.png) | Event, poll and task cards | picked |
+| [R6Composer](app/R6Composer.html) · [PNG](app/R6Composer.png) | The composer | picked |
+| [R6Side](app/R6Side.html) · [PNG](app/R6Side.png) | The channel list | picked |
+| [R6DMs](app/R6DMs.html) · [PNG](app/R6DMs.png) | Direct messages | picked |
+| [R6Phones](app/R6Phones.html) · [PNG](app/R6Phones.png) | Messages and chat on the phone | picked |
 | [R15Messages](app/R15Messages.html) · [PNG](app/R15Messages.png) | Search, pinned, details, new channel, photo, send later | picked |
 
 ### Directory
 
-| Board                                                               | Screen                                          | Status |
-| ------------------------------------------------------------------- | ----------------------------------------------- | ------ |
-| [R8Dir](app/R8Dir.html) · [PNG](app/R8Dir.png)                      | Directory                                       | picked |
-| [R8Office](app/R8Office.html) · [PNG](app/R8Office.png)             | Sorted by office                                | picked |
-| [R8Member](app/R8Member.html) · [PNG](app/R8Member.png)             | A member                                        | picked |
-| [R8Exec](app/R8Exec.html) · [PNG](app/R8Exec.png)                   | A new member, as an exec                        | picked |
-| [R8Bulk](app/R8Bulk.html) · [PNG](app/R8Bulk.png)                   | A role for several members                      | picked |
-| [R8Phones](app/R8Phones.html) · [PNG](app/R8Phones.png)             | Directory on the phone                          | picked |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R8Dir](app/R8Dir.html) · [PNG](app/R8Dir.png) | Directory | picked |
+| [R8Office](app/R8Office.html) · [PNG](app/R8Office.png) | Sorted by office | picked |
+| [R8Member](app/R8Member.html) · [PNG](app/R8Member.png) | A member | picked |
+| [R8Exec](app/R8Exec.html) · [PNG](app/R8Exec.png) | A new member, as an exec | picked |
+| [R8Bulk](app/R8Bulk.html) · [PNG](app/R8Bulk.png) | A role for several members | picked |
+| [R8Phones](app/R8Phones.html) · [PNG](app/R8Phones.png) | Directory on the phone | picked |
 | [R15Directory](app/R15Directory.html) · [PNG](app/R15Directory.png) | Filters, invites, an alumnus, removing a member | picked |
 
 ### Profile
 
-| Board                                                         | Screen                                     | Status |
-| ------------------------------------------------------------- | ------------------------------------------ | ------ |
-| [R9bBeside](app/R9bBeside.html) · [PNG](app/R9bBeside.png)    | Profile                                    | picked |
-| [R9bStatus](app/R9bStatus.html) · [PNG](app/R9bStatus.png)    | Setting your status                        | picked |
-| [R9bRecord](app/R9bRecord.html) · [PNG](app/R9bRecord.png)    | Points                                     | picked |
-| [R9bHours](app/R9bHours.html) · [PNG](app/R9bHours.png)       | Hours                                      | picked |
-| [R9bEdit](app/R9bEdit.html) · [PNG](app/R9bEdit.png)          | Editing your profile                       | picked |
-| [R9bLeave](app/R9bLeave.html) · [PNG](app/R9bLeave.png)       | Cancel with unsaved changes                | picked |
-| [R9bDraft](app/R9bDraft.html) · [PNG](app/R9bDraft.png)       | Back to a kept draft                       | picked |
-| [R9bPhones](app/R9bPhones.html) · [PNG](app/R9bPhones.png)    | Profile on the phone                       | picked |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R9bBeside](app/R9bBeside.html) · [PNG](app/R9bBeside.png) | Profile | picked |
+| [R9bStatus](app/R9bStatus.html) · [PNG](app/R9bStatus.png) | Setting your status | picked |
+| [R9bRecord](app/R9bRecord.html) · [PNG](app/R9bRecord.png) | Points | picked |
+| [R9bHours](app/R9bHours.html) · [PNG](app/R9bHours.png) | Hours | picked |
+| [R9bEdit](app/R9bEdit.html) · [PNG](app/R9bEdit.png) | Editing your profile | picked |
+| [R9bLeave](app/R9bLeave.html) · [PNG](app/R9bLeave.png) | Cancel with unsaved changes | picked |
+| [R9bDraft](app/R9bDraft.html) · [PNG](app/R9bDraft.png) | Back to a kept draft | picked |
+| [R9bPhones](app/R9bPhones.html) · [PNG](app/R9bPhones.png) | Profile on the phone | picked |
 | [R15Profile](app/R15Profile.html) · [PNG](app/R15Profile.png) | Study hours, logging hours, the photo menu | picked |
 
 ### Settings
 
-| Board                                                            | Screen                                                | Status  |
-| ---------------------------------------------------------------- | ----------------------------------------------------- | ------- |
-| [R12You](app/R12You.html) · [PNG](app/R12You.png)                | Your settings                                         | picked  |
-| [R12Member](app/R12Member.html) · [PNG](app/R12Member.png)       | A member's settings                                   | picked  |
-| [R12Chapter](app/R12Chapter.html) · [PNG](app/R12Chapter.png)    | Chapter settings                                      | picked  |
-| [R12Chair](app/R12Chair.html) · [PNG](app/R12Chair.png)          | A committee chair's settings                          | picked  |
-| [R12Search](app/R12Search.html) · [PNG](app/R12Search.png)       | Settings search                                       | picked  |
-| [R12Phones](app/R12Phones.html) · [PNG](app/R12Phones.png)       | Settings on the phone                                 | picked  |
-| [R15Settings](app/R15Settings.html) · [PNG](app/R15Settings.png) | Account, linked apps, semester, roles, unsaved change | picked  |
-| [R12Map](app/R12Map.html) · [PNG](app/R12Map.png)                | Map of where each setting went                        | context |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R12You](app/R12You.html) · [PNG](app/R12You.png) | Your settings | picked |
+| [R12Member](app/R12Member.html) · [PNG](app/R12Member.png) | A member's settings | picked |
+| [R12Chapter](app/R12Chapter.html) · [PNG](app/R12Chapter.png) | Chapter settings | picked |
+| [R12Chair](app/R12Chair.html) · [PNG](app/R12Chair.png) | A committee chair's settings | picked |
+| [R12Search](app/R12Search.html) · [PNG](app/R12Search.png) | Settings search | picked |
+| [R12Phones](app/R12Phones.html) · [PNG](app/R12Phones.png) | Settings on the phone | picked |
+| [R15Settings](app/R15Settings.html) · [PNG](app/R15Settings.png) | Account, linked apps, semester, roles, unsaved change | picked |
+| [R12Map](app/R12Map.html) · [PNG](app/R12Map.png) | Map of where each setting went | context |
 
 ### Recruitment
 
-| Board                                                            | Screen                               | Status                                                                                                                                                                                                     |
-| ---------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [R14Board](app/R14Board.html) · [PNG](app/R14Board.png)          | The board                            | picked                                                                                                                                                                                                     |
-| [R14List](app/R14List.html) · [PNG](app/R14List.png)             | The list                             | picked; the checkboxes and giving many at once are **planned**                                                                                                                                             |
-| [R14Prospect](app/R14Prospect.html) · [PNG](app/R14Prospect.png) | A prospect beside the list           | picked                                                                                                                                                                                                     |
-| [R14Summary](app/R14Summary.html) · [PNG](app/R14Summary.png)    | The summary                          | picked                                                                                                                                                                                                     |
-| [R14Signups](app/R14Signups.html) · [PNG](app/R14Signups.png)    | Sign-ups, the form and its codes     | picked                                                                                                                                                                                                     |
-| [R14Phones](app/R14Phones.html) · [PNG](app/R14Phones.png)       | Recruitment on the phone             | picked; the vote (4) differs as R14Vote does; Prospects on attendance (5) is **planned** (#7674)                                                                                                           |
-| [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png)    | Bids out, accepted, expired, closing | closing and the vote's result line are picked, the line in new words: "voted to give Oscar a bid" or "voted not to" (#7674); the bids are superseded (#8823)                                               |
-| [R14Vote](app/R14Vote.html) · [PNG](app/R14Vote.png)             | The bid vote, on the chair's screen  | picked; the chips say the chapter's own rules, such as "67% to pass" and "Anonymous", the bar marks the quorum, and a name has no count of events, because attendance isn't recorded for prospects (#7674) |
-| [R14Attend](app/R14Attend.html) · [PNG](app/R14Attend.png)       | Prospects on an event's attendance   | **planned** (#7674)                                                                                                                                                                                        |
-| [R14Council](app/R14Council.html) · [PNG](app/R14Council.png)    | A council's view of every student    | **planned** (#7674)                                                                                                                                                                                        |
-| [R13Study](app/R13Study.html) · [PNG](app/R13Study.png)          | A study, no drawings                 | context                                                                                                                                                                                                    |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R14Board](app/R14Board.html) · [PNG](app/R14Board.png) | The board | picked |
+| [R14List](app/R14List.html) · [PNG](app/R14List.png) | The list | picked; the checkboxes and giving many at once are **planned** |
+| [R14Prospect](app/R14Prospect.html) · [PNG](app/R14Prospect.png) | A prospect beside the list | picked |
+| [R14Summary](app/R14Summary.html) · [PNG](app/R14Summary.png) | The summary | picked |
+| [R14Signups](app/R14Signups.html) · [PNG](app/R14Signups.png) | Sign-ups, the form and its codes | picked |
+| [R14Phones](app/R14Phones.html) · [PNG](app/R14Phones.png) | Recruitment on the phone | picked; the vote (4) differs as R14Vote does; Prospects on attendance (5) is **planned** (#7674) |
+| [R15Recruit](app/R15Recruit.html) · [PNG](app/R15Recruit.png) | Bids out, accepted, expired, closing | closing and the vote's result line are picked, the line in new words: "voted to give Oscar a bid" or "voted not to" (#7674); the bids are superseded (#8823) |
+| [R14Vote](app/R14Vote.html) · [PNG](app/R14Vote.png) | The bid vote, on the chair's screen | picked; the chips say the chapter's own rules, such as "67% to pass" and "Anonymous", the bar marks the quorum, and a name has no count of events, because attendance isn't recorded for prospects (#7674) |
+| [R14Attend](app/R14Attend.html) · [PNG](app/R14Attend.png) | Prospects on an event's attendance | **planned** (#7674) |
+| [R14Council](app/R14Council.html) · [PNG](app/R14Council.png) | A council's view of every student | **planned** (#7674) |
+| [R13Study](app/R13Study.html) · [PNG](app/R13Study.png) | A study, no drawings | context |
 
 ### Frapp Intelligence
 
-| Board                                                            | Screen                                        | Status |
-| ---------------------------------------------------------------- | --------------------------------------------- | ------ |
-| [R11Start](app/R11Start.html) · [PNG](app/R11Start.png)          | Before you ask                                | picked |
-| [R11Answer](app/R11Answer.html) · [PNG](app/R11Answer.png)       | An answer                                     | picked |
-| [R11Card](app/R11Card.html) · [PNG](app/R11Card.png)             | A request waiting for Confirm                 | picked |
-| [R11History](app/R11History.html) · [PNG](app/R11History.png)    | History                                       | picked |
-| [R11Channel](app/R11Channel.html) · [PNG](app/R11Channel.png)    | Asked from a channel                          | picked |
-| [R6AskSteps3](app/R6AskSteps3.html) · [PNG](app/R6AskSteps3.png) | The working steps, folded                     | picked |
-| [R11Phones](app/R11Phones.html) · [PNG](app/R11Phones.png)       | Frapp Intelligence on the phone               | picked |
-| [R15Ask](app/R15Ask.html) · [PNG](app/R15Ask.png)                | First time, no access, a limit, a failed read | picked |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [R11Start](app/R11Start.html) · [PNG](app/R11Start.png) | Before you ask | picked |
+| [R11Answer](app/R11Answer.html) · [PNG](app/R11Answer.png) | An answer | picked |
+| [R11Card](app/R11Card.html) · [PNG](app/R11Card.png) | A request waiting for Confirm | picked |
+| [R11History](app/R11History.html) · [PNG](app/R11History.png) | History | picked |
+| [R11Channel](app/R11Channel.html) · [PNG](app/R11Channel.png) | Asked from a channel | picked |
+| [R6AskSteps3](app/R6AskSteps3.html) · [PNG](app/R6AskSteps3.png) | The working steps, folded | picked |
+| [R11Phones](app/R11Phones.html) · [PNG](app/R11Phones.png) | Frapp Intelligence on the phone | picked |
+| [R15Ask](app/R15Ask.html) · [PNG](app/R15Ask.png) | First time, no access, a limit, a failed read | picked |
 
 ## The onboarding canvas
 
-| Board                                                                                   | Screen                                                      | Status                                                                |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png)                      | Every path, step by step                                    | superseded (#8984)                                                    |
-| [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png)                   | The invite, in the house                                    | superseded (#8984)                                                    |
-| [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png)                         | Joining from an invite                                      | superseded (#8984)                                                    |
-| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png)                      | Founding a chapter                                          | superseded (#8984)                                                    |
-| [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png)                            | A yes to a bid                                              | superseded (#8823)                                                    |
-| [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png)                      | Back on a new phone                                         | superseded (#8984); Use your old phone is **planned** (#6565)         |
-| [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png)                      | The officer's first-day checklist                           | **planned** (#6563)                                                   |
-| [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases                                          | superseded (#8984)                                                    |
-| [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png)    | New phone cases                                             | superseded (#8984); 2 and 3 are **planned** (#6565)                   |
-| [N-BidStates](onboarding/N-BidStates.html) · [PNG](onboarding/N-BidStates.png)          | Bid cases                                                   | superseded (#8823)                                                    |
-| [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png)       | Invite and first run on the web, sign-in on web and desktop | superseded (#8984); signing in with your phone is **planned** (#6565) |
-| [Main](onboarding/Main.html) · [PNG](onboarding/Main.png)                               | Overview, round 1                                           | context                                                               |
-| [A-Seat](onboarding/A-Seat.html) · [PNG](onboarding/A-Seat.png)                         | A seat saved for you                                        | context                                                               |
-| [A-States](onboarding/A-States.html) · [PNG](onboarding/A-States.png)                   | Other cases of the seat                                     | context                                                               |
-| [F-BringThemIn](onboarding/F-BringThemIn.html) · [PNG](onboarding/F-BringThemIn.png)    | Bringing the chapter in                                     | context                                                               |
-| [G-Found](onboarding/G-Found.html) · [PNG](onboarding/G-Found.png)                      | Founding                                                    | context                                                               |
-| [H-WebDesktop](onboarding/H-WebDesktop.html) · [PNG](onboarding/H-WebDesktop.png)       | Web and desktop codes                                       | context                                                               |
-| [I-Bid](onboarding/I-Bid.html) · [PNG](onboarding/I-Bid.png)                            | A bid                                                       | superseded (#8823)                                                    |
-| [I-BidStates](onboarding/I-BidStates.html) · [PNG](onboarding/I-BidStates.png)          | Bid cases                                                   | superseded (#8823)                                                    |
-| [J-NewPhone](onboarding/J-NewPhone.html) · [PNG](onboarding/J-NewPhone.png)             | A new phone                                                 | context                                                               |
-| [J-States](onboarding/J-States.html) · [PNG](onboarding/J-States.png)                   | New phone cases                                             | context                                                               |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | superseded (#8984) |
+| [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | superseded (#8984) |
+| [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | superseded (#8984) |
+| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | superseded (#8984) |
+| [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | superseded (#8823) |
+| [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | superseded (#8984); Use your old phone is **planned** (#6565) |
+| [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png) | The officer's first-day checklist | **planned** (#6563) |
+| [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases | superseded (#8984) |
+| [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png) | New phone cases | superseded (#8984); 2 and 3 are **planned** (#6565) |
+| [N-BidStates](onboarding/N-BidStates.html) · [PNG](onboarding/N-BidStates.png) | Bid cases | superseded (#8823) |
+| [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png) | Invite and first run on the web, sign-in on web and desktop | superseded (#8984); signing in with your phone is **planned** (#6565) |
+| [Main](onboarding/Main.html) · [PNG](onboarding/Main.png) | Overview, round 1 | context |
+| [A-Seat](onboarding/A-Seat.html) · [PNG](onboarding/A-Seat.png) | A seat saved for you | context |
+| [A-States](onboarding/A-States.html) · [PNG](onboarding/A-States.png) | Other cases of the seat | context |
+| [F-BringThemIn](onboarding/F-BringThemIn.html) · [PNG](onboarding/F-BringThemIn.png) | Bringing the chapter in | context |
+| [G-Found](onboarding/G-Found.html) · [PNG](onboarding/G-Found.png) | Founding | context |
+| [H-WebDesktop](onboarding/H-WebDesktop.html) · [PNG](onboarding/H-WebDesktop.png) | Web and desktop codes | context |
+| [I-Bid](onboarding/I-Bid.html) · [PNG](onboarding/I-Bid.png) | A bid | superseded (#8823) |
+| [I-BidStates](onboarding/I-BidStates.html) · [PNG](onboarding/I-BidStates.png) | Bid cases | superseded (#8823) |
+| [J-NewPhone](onboarding/J-NewPhone.html) · [PNG](onboarding/J-NewPhone.png) | A new phone | context |
+| [J-States](onboarding/J-States.html) · [PNG](onboarding/J-States.png) | New phone cases | context |
 
 The device list on N-PhoneStates draws a rough location. Don't show one ([`onboarding.md`](../../behavior/onboarding.md)).
 
@@ -285,23 +285,23 @@ The device list on N-PhoneStates draws a rough location. Don't show one ([`onboa
 
 Captured from the app's own components, not from a canvas. Paul had said yes to all of them by 2026-12-11, and all are built.
 
-| Board                                                                                                                              | Screen                               | Status                                                                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| [P3HPhotos](app/P3HPhotos.png)                                                                                                     | Photos                               | picked                                                                                                  |
-| [P3HAlbum](app/P3HAlbum.png)                                                                                                       | An album                             | picked                                                                                                  |
-| [P3HPhoneChapter](app/P3HPhoneChapter.png)                                                                                         | Photos on the chapter's page, phone  | picked                                                                                                  |
-| [P3HPhonePhotos](app/P3HPhonePhotos.png) · [P3HPhoneAlbum](app/P3HPhoneAlbum.png)                                                  | Photos and an album, phone           | picked                                                                                                  |
-| [P3HCouncil](app/P3HCouncil.png)                                                                                                   | A council's Chapters                 | picked                                                                                                  |
-| [P3HStartCouncil](app/P3HStartCouncil.png)                                                                                         | Start a council                      | superseded (#8757): a track of the house, in the same drawing as the rest of the screens before the app |
-| [P3HWhatsNew](app/P3HWhatsNew.png) · [P3HPhoneWhatsNew](app/P3HPhoneWhatsNew.png)                                                  | What's new                           | picked                                                                                                  |
-| [P3HError](app/P3HError.png) · [P3HNotFound](app/P3HNotFound.png) · [P3HLoading](app/P3HLoading.png)                               | Error, not found, loading            | picked                                                                                                  |
-| [P3HPhoneError](app/P3HPhoneError.png) · [P3HPhoneNotFound](app/P3HPhoneNotFound.png) · [P3HPhoneLoading](app/P3HPhoneLoading.png) | The same, phone                      | picked                                                                                                  |
-| [P3HPhoneArrange](app/P3HPhoneArrange.png)                                                                                         | Arrange channels, phone              | picked                                                                                                  |
-| [P3HBackworkUpload](app/P3HBackworkUpload.png)                                                                                     | Backwork upload                      | picked                                                                                                  |
-| [P3HDiscord](app/P3HDiscord.png) · [P3HDiscordChannels](app/P3HDiscordChannels.png)                                                | Discord import                       | picked                                                                                                  |
-| [P3HPhoneNotifications](app/P3HPhoneNotifications.png)                                                                             | Notification settings, phone         | picked                                                                                                  |
-| [P3HShellNotices](app/P3HShellNotices.png)                                                                                         | Desktop app and role preview notices | picked                                                                                                  |
-| [P3HGetTheApp](app/P3HGetTheApp.png)                                                                                               | Get the app, in a phone's browser    | picked                                                                                                  |
+| Board | Screen | Status |
+| --- | --- | --- |
+| [P3HPhotos](app/P3HPhotos.png) | Photos | picked |
+| [P3HAlbum](app/P3HAlbum.png) | An album | picked |
+| [P3HPhoneChapter](app/P3HPhoneChapter.png) | Photos on the chapter's page, phone | picked |
+| [P3HPhonePhotos](app/P3HPhonePhotos.png) · [P3HPhoneAlbum](app/P3HPhoneAlbum.png) | Photos and an album, phone | picked |
+| [P3HCouncil](app/P3HCouncil.png) | A council's Chapters | picked |
+| [P3HStartCouncil](app/P3HStartCouncil.png) | Start a council | superseded (#8757): a track of the house, in the same drawing as the rest of the screens before the app |
+| [P3HWhatsNew](app/P3HWhatsNew.png) · [P3HPhoneWhatsNew](app/P3HPhoneWhatsNew.png) | What's new | picked |
+| [P3HError](app/P3HError.png) · [P3HNotFound](app/P3HNotFound.png) · [P3HLoading](app/P3HLoading.png) | Error, not found, loading | picked |
+| [P3HPhoneError](app/P3HPhoneError.png) · [P3HPhoneNotFound](app/P3HPhoneNotFound.png) · [P3HPhoneLoading](app/P3HPhoneLoading.png) | The same, phone | picked |
+| [P3HPhoneArrange](app/P3HPhoneArrange.png) | Arrange channels, phone | picked |
+| [P3HBackworkUpload](app/P3HBackworkUpload.png) | Backwork upload | picked |
+| [P3HDiscord](app/P3HDiscord.png) · [P3HDiscordChannels](app/P3HDiscordChannels.png) | Discord import | picked |
+| [P3HPhoneNotifications](app/P3HPhoneNotifications.png) | Notification settings, phone | picked |
+| [P3HShellNotices](app/P3HShellNotices.png) | Desktop app and role preview notices | picked |
+| [P3HGetTheApp](app/P3HGetTheApp.png) | Get the app, in a phone's browser | picked |
 
 - Start a council is on web and the phone (Paul, 2026-12-23, #8757). It was on the web only.
 - A row on a council's Chapters is the mark and the name, with "Suspended" marked. The school is said once, in the header (2026-12-21).

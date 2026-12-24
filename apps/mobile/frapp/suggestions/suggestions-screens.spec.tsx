@@ -200,6 +200,12 @@ describe("the list (#8869)", () => {
     expect(field(WORDS.titleLabel)).toBeDefined();
   });
 
+  it("offers it to Frapp's team too, whose board opens on Unanswered (#9088)", async () => {
+    await draw(board({ team: true, suggestions: [] }), <SuggestionsScreen />);
+    expect(text()).not.toContain(WORDS.noneUnanswered);
+    expect(find(EMPTY_PLACES.suggestions.add)).toHaveLength(1);
+  });
+
   it("says why when it couldn't be read, and reads it again", async () => {
     const server = board();
     server.refuse("GET /v1/suggestions");

@@ -893,7 +893,7 @@ export function Conversation({
                 <ConversationSkeleton />
               ) : rows.length === 0 && thread.heldCount === 0 ? (
                 <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:px-pane-pad fr:pb-4">
-                  <EmptyPlace place="channel" />
+                  <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
                   {/* Someone writing the first message still shows. */}
                   {typing}
                 </div>

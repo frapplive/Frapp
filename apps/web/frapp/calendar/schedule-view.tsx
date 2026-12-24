@@ -11,6 +11,7 @@ import {
   type ScheduleDay,
   type ScheduleOverdue,
   type ScheduleRow,
+  clearCalendarFilters,
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
 import { calendarTaskMenuTarget } from "@repo/hooks/calendar-tasks";
@@ -24,7 +25,7 @@ import {
   useTaskPanel,
   useTaskPanelHref,
 } from "./calendar-panel";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FactSymbol } from "../ui/fact-symbol";
 import {
   DayGroup,
@@ -209,7 +210,17 @@ export function ScheduleView({
   const menu = useEventMenu();
   const today = localIsoDate(now);
   if (!data.tasksLoading && nothingOnSchedule(schedule)) {
-    return <EmptyPlace place="calendar" onAdd={onNew} unmet={unmet} />;
+    const clear = clearCalendarFilters(data);
+    return clear ? (
+      <NothingFound
+        query=""
+        line={CALENDAR_WORDS.nothingFits}
+        label={CALENDAR_WORDS.clearFilters}
+        onClear={clear}
+      />
+    ) : (
+      <EmptyPlace place="calendar" onAdd={onNew} unmet={unmet} />
+    );
   }
   return (
     <TaskMenuHost>

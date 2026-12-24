@@ -345,6 +345,17 @@ function draw() {
 }
 
 describe("Schedule", () => {
+  it("says when the filters hid everything, with the way back (#9088)", async () => {
+    const none = { events: [], tasks: [], birthdays: [] };
+    state.data = calendar({ showTasks: false }, none);
+    draw();
+    expect(screen.queryByText(EMPTY_PLACES.calendar.line)).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.clearFilters }),
+    );
+    expect(screen.getByText(EMPTY_PLACES.calendar.line)).toBeInTheDocument();
+  });
+
   it("says today is empty only once the tasks are read", () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({}, { ...none, tasksLoading: true });

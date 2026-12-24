@@ -2164,6 +2164,13 @@ describe("older history (#7421)", () => {
     expect(screen.getByText(EMPTY_PLACES.channel.line)).toBeTruthy();
   });
 
+  it("doesn't ask someone to say something where they can't post (#9088)", () => {
+    page.drawn = false;
+    render(<Conversation channel={{ ...CHANNEL, can_post: false }} />);
+    expect(screen.queryByText(EMPTY_PLACES.channel.line)).toBeNull();
+    expect(screen.getByText(EMPTY_PLACES.quietChannel.line)).toBeTruthy();
+  });
+
   it("says who is writing the first message of an empty conversation", () => {
     page.drawn = false;
     page.typingUsers = ["u2"];

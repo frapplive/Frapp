@@ -6,14 +6,14 @@ Frapp has one design system. The live screens are `apps/web/frapp` and `apps/mob
 
 The look is drawn, not written: the picked boards in [`../reference/`](../reference/MANIFEST.md) rank first ([`../README.md` § Precedence](../README.md#precedence)). The code holds every value. These pages hold what neither can: what a thing is for, and the rules for using it.
 
-| Page                                                                | Holds                                                               | The values or the code                        |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------- |
-| [`tokens.md`](tokens.md)                                            | What each group of tokens is for, and the rules                     | `packages/theme/src/tokens.ts`                |
-| [`frapp-ui.md`](frapp-ui.md)                                        | The components: what each is for, and its rules                     | `apps/web/frapp/ui/`, `apps/mobile/frapp/ui/` |
-| [`accent-engine.md`](accent-engine.md)                              | How a chapter's one colour becomes the roles the UI paints with     | `packages/chapter-theme/`                     |
-| [`iconography.md`](iconography.md)                                  | Icons: colour, labels, and one icon for each meaning                | `packages/theme/src/symbols.ts`               |
-| [`writing.md`](writing.md)                                          | Voice, and what a string must never say                             | The shared packages it names                  |
-| [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What a good Frapp screen does, and the defaults particular to Frapp | The `ui-development` skill                    |
+| Page                                                                                                                                            | Holds                                                                 | The values or the code                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| [`tokens.md`](tokens.md)                                                                                                                        | What each group of tokens is for, and the rules                       | `packages/theme/src/tokens.ts`                |
+| [`frapp-ui.md`](frapp-ui.md)                                                                                                                    | The components: what each is for, and its rules                       | `apps/web/frapp/ui/`, `apps/mobile/frapp/ui/` |
+| [`accent-engine.md`](accent-engine.md)                                                                                                          | How a chapter's one colour becomes the roles the UI paints with       | `packages/chapter-theme/`                     |
+| [`iconography.md`](iconography.md)                                                                                                              | Icons: colour, labels, and one icon for each meaning                  | `packages/theme/src/symbols.ts`               |
+| [`writing.md`](writing.md)                                                                                                                      | Voice, and what a string must never say                               | The shared packages it names                  |
+| [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What a good Frapp screen does, and the defaults particular to Frapp | The `ui-development` skill |
 
 - A few pieces of the old look still run at the root of each app until the sweep ([`../cutover.md` § The new tree's own root](../cutover.md#the-new-trees-own-root)). Never design from them.
 - A QR code is always dark on white, even on a dark screen, because a phone's camera has to read it.

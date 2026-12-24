@@ -15,6 +15,7 @@ import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
   taskRowLead,
+  tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -108,7 +109,7 @@ export function TasksView({
   } else if (sections.length === 0) {
     body = (
       <EmptyPlace
-        place={scope === "mine" ? "myTasks" : "chapterTasks"}
+        place={tasksEmptyPlace(scope, view)}
         onAdd={onNew}
         unmet={unmet}
       />

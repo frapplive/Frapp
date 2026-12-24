@@ -2765,6 +2765,16 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain(EMPTY_PLACES.channel.line);
   });
 
+  it("doesn't ask someone to say something where they can't post (#9088)", async () => {
+    state.channels = [
+      { id: "ch1", name: "general", type: "TEXT", can_post: false },
+    ];
+    state.chat = { ...state.chat, messages: [] };
+    await draw();
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.channel.line);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.quietChannel.line);
+  });
+
   it("says who is writing the first message of an empty conversation", async () => {
     state.chat = { ...state.chat, messages: [], typingUsers: ["u1"] };
     await draw();

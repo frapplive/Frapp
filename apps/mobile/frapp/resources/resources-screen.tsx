@@ -125,7 +125,11 @@ export function ResourcesScreen({
     `resources:${placeAddress}:minutes`,
     "all",
   );
-  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+  const {
+    list: minutesList,
+    reads: minutesReads,
+    reread: rereadMinutes,
+  } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
@@ -183,6 +187,7 @@ export function ResourcesScreen({
             data={data}
             menu={menu}
             filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reads={minutesReads}
             reread={rereadMinutes}
             onClearFilter={() => {
               setMinutesFilter("all");

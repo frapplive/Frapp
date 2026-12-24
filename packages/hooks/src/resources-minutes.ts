@@ -93,6 +93,8 @@ export const MINUTES_LIST_WORDS = {
   /** An option with its count: "Chapter 13". */
   filterOption: (label: string, count: number) =>
     `${label} ${count.toLocaleString("en-US")}`,
+  loading: "Loading minutes",
+  cantLoad: "Minutes didn't load",
   /** A search or a filter that leaves nothing. */
   noMatches: "Nothing here matches",
   clearFilter: "Show all minutes",
@@ -416,6 +418,8 @@ export function useMinutesMeetings(options?: { enabled?: boolean }): {
   meetings: readonly MeetingSummary[] | undefined;
   byId: ReadonlyMap<string, MeetingSummary>;
   settled: boolean;
+  /** The read failed, with nothing kept from before. */
+  failed: boolean;
   refetch: () => void;
 } {
   const on = useMeetingsOn();
@@ -430,6 +434,7 @@ export function useMinutesMeetings(options?: { enabled?: boolean }): {
     meetings,
     byId,
     settled: !enabled || meetings !== undefined || query.isError,
+    failed: enabled && meetings === undefined && query.isError,
     refetch: () => void query.refetch(),
   };
 }
@@ -489,6 +494,9 @@ export function minutesRowOpening(
     : { kind: "today", meetingId: row.meetingId };
 }
 
+/** How the reads behind the Minutes list stand. */
+export type MinutesReads = "waiting" | "failed" | "read";
+
 /**
  * The Minutes list for a place: the reads it needs (the minutes list, the
  * roster's names, and Activity's meetings with none for whoever records
@@ -506,7 +514,12 @@ export function useMinutesList({
   filter: MinutesListFilter;
   query: string;
   now: Date;
-}): { list: MinutesList | null; reread: () => void } {
+}): {
+  list: MinutesList | null;
+  /** Whether what isn't in the library yet (drafts, minutes to write) is read. */
+  reads: MinutesReads;
+  reread: () => void;
+} {
   const enabled = isMinutesPlace(place);
   const minutes = useMinutesMeetings({ enabled });
   const meetings = minutes.meetings;
@@ -544,8 +557,16 @@ export function useMinutesList({
       query,
     ],
   );
+  const activityFailed = records && !activity.data && activity.isError;
+  const activityWaits = enabled && records && !activity.data;
   return {
     list,
+    reads:
+      minutes.failed || activityFailed
+        ? "failed"
+        : minutes.settled && !activityWaits
+          ? "read"
+          : "waiting",
     reread: () => {
       minutes.refetch();
       if (records) void activity.refetch();

@@ -913,4 +913,15 @@ describe("the phone's Calendar", () => {
     await draw();
     expect(screenText(tree!)).toContain("The calendar couldn't load.");
   });
+
+  it("says when the filters hid everything, with the way back (#9088)", async () => {
+    state.data = calendar(
+      { showTasks: false },
+      { events: [], tasks: [], birthdays: [] },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Nothing fits these filters.");
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.calendar.line);
+    expect(named("Clear filters")).toBeDefined();
+  });
 });

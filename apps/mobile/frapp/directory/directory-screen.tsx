@@ -710,8 +710,7 @@ function Value({ words }: { words: string }) {
 /**
  * A search that looks through actives and alumni at once (R15Directory's
  * "Search on the phone"), in two short lists with the match lit. Nothing
- * found says what it looked through, and offers Invite someone to someone
- * who can invite.
+ * found offers the way back, and Invite someone to someone who can invite.
  */
 function SearchResults({
   dir,

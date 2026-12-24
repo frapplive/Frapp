@@ -39,7 +39,6 @@ export type ChatReportTab = {
   label: string;
   /** "Dismissed by …" on a resolved row. Unused on `open`. */
   resolvedVerb: string;
-  /** The tab at zero, as one line (empty-states plan rule 7). */
 };
 
 /** Open first: it is the queue, and the other three are its history. */

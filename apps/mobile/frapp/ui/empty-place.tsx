@@ -61,7 +61,7 @@ export function EmptyPlace({
         {...pressTag("Empty place picture")}
         accessible={false}
         importantForAccessibility="no"
-        onPress={onAdd}
+        onPress={() => onAdd()}
       >
         {art}
       </Pressable>
@@ -76,7 +76,7 @@ export function EmptyPlace({
       label={add}
       track={add}
       unmet={unmet}
-      onPress={onAdd}
+      onPress={() => onAdd()}
     />
   ) : null;
 
@@ -86,13 +86,8 @@ export function EmptyPlace({
       <Text style={row ? styles.rowLine : styles.pageLine}>
         {line ?? shown.line}
       </Text>
-      {row ? (
-        <>
-          {button}
-          {also}
-        </>
-      ) : button || also ? (
-        <View style={styles.buttons}>
+      {button || also ? (
+        <View style={row ? styles.rowButtons : styles.buttons}>
           {button}
           {also}
         </View>
@@ -154,10 +149,20 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    gap: space[3],
+    columnGap: space[3],
+    rowGap: space[2],
     paddingHorizontal: size.controlInset,
     paddingVertical: space[2],
   },
-  rowLine: { ...text("body"), color: color.text, flex: 1 },
+  // A small phone, or large text, puts the button under the words.
+  rowLine: {
+    ...text("body"),
+    color: color.text,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: size.emptyLine,
+  },
+  rowButtons: { flexDirection: "row", gap: space[2], marginLeft: "auto" },
 });

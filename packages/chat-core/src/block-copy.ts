@@ -143,10 +143,9 @@ export const BLOCK_FAILURE_BODY = "Nothing changed.";
 
 /**
  * The blocked-members list — the one place a block can always be undone
- * (`spec/behavior/chat/README.md` § Block). It says which chapter it lists, the
- * empty state included: "You haven't blocked anyone" would be false for a
- * member with blocks in another chapter. The empty state's body is each
- * client's own, because it names where that client offers Block.
+ * (`spec/behavior/chat/README.md` § Block). It says which chapter it lists, its
+ * empty place included (`EMPTY_PLACES.blocked`): "Nobody's in the doghouse"
+ * would be false for a member with blocks in another chapter.
  */
 export const BLOCKED_MEMBERS_TITLE = "Blocked members";
 export const BLOCKED_MEMBERS_ERROR_TITLE = "Couldn't load your blocked members";

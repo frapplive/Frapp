@@ -258,7 +258,7 @@ function Board({
         ) : items.length === 0 ? (
           query ? (
             <NothingFound query={query} onClear={() => onType("")} />
-          ) : view === "unanswered" ? (
+          ) : view === "unanswered" && !bare ? (
             <EmptyLine>{WORDS.noneUnanswered}</EmptyLine>
           ) : (
             <EmptyPlace place="suggestions" onAdd={onAdd} />

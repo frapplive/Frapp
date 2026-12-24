@@ -7,6 +7,7 @@ import {
   useCalendarMonth,
   type CalendarData,
   type MonthDay,
+  clearCalendarFilters,
 } from "@repo/hooks";
 import {
   formatWeekdayDay,
@@ -18,7 +19,7 @@ import { IconButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { MonthDots, type MonthDot, type MonthDotsDay } from "../ui/month-dots";
 import { LinkButton } from "../ui/section-header";
-import { Skeleton } from "../ui/states";
+import { EmptyLine, Skeleton } from "../ui/states";
 import { ScheduleDayView } from "./schedule-view";
 
 /** Sunday first: one letter each, as R2Phones draws them. */
@@ -96,11 +97,15 @@ export function MonthView({
     <ScheduleDayView
       entry={chosen}
       empty={
-        <EmptyPlace
-          place="day"
-          onAdd={onNew ? () => onNew(selected) : undefined}
-          unmet={unmet}
-        />
+        clearCalendarFilters(data) ? (
+          <EmptyLine line={CALENDAR_WORDS.nothingFits} />
+        ) : (
+          <EmptyPlace
+            place="day"
+            onAdd={onNew ? () => onNew(selected) : undefined}
+            unmet={unmet}
+          />
+        )
       }
       waiting={data.loading || data.tasksLoading}
     />

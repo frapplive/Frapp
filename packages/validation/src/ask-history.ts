@@ -168,7 +168,7 @@ export const ASK_THREADS_COPY = {
   row: "Frapp Intelligence, new thread",
   /** The threads under that row, spoken as a group. */
   rowsLabel: "Your latest threads",
-  /** Under the list, and under the empty state. */
+  /** Under the list. */
   kept: "Kept for 90 days. Nobody in your chapter can see these.",
   rename: "Rename",
   delete: "Delete thread",

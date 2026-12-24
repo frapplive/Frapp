@@ -11,6 +11,7 @@ import {
   useCalendarDay,
   useMyPermissions,
   useNow,
+  clearCalendarFilters,
 } from "@repo/hooks";
 import {
   EVENT_CREATE_PERMISSIONS,
@@ -23,7 +24,7 @@ import { useEventMenu } from "../events/event-menu";
 import { TaskMenuHost } from "../tasks/task-menu";
 import { newEventOnPath, newTaskOnPath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
@@ -70,7 +71,15 @@ export function DayPane({
 
   const newTask =
     canGive && !hold.chatOnly ? () => open(newTaskOnPath(day)) : undefined;
-  const empty = (
+  const clear = clearCalendarFilters(data);
+  const empty = clear ? (
+    <NothingFound
+      query=""
+      line={CALENDAR_WORDS.nothingFits}
+      label={CALENDAR_WORDS.clearFilters}
+      onClear={clear}
+    />
+  ) : (
     <EmptyPlace
       place="calendar"
       onAdd={

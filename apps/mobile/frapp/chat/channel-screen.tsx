@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused, useRouter } from "expo-router";
 import {
   NavigationContext,
@@ -887,7 +887,11 @@ function Conversation({
         <Waiting density={density} />
       ) : (
         <InRoom style={styles.emptyRoom}>
-          <EmptyPlace place="channel" />
+          {/* It scrolls: with the keyboard up, a small phone has less room
+              than the picture. */}
+          <ScrollView keyboardShouldPersistTaps="handled">
+            <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
+          </ScrollView>
           {/* Someone writing the first message still shows. */}
           {typing}
         </InRoom>

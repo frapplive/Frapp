@@ -19,7 +19,7 @@ import { color, size, space, text } from "../theme";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { useEventMenu } from "../events/event-menu";
-import { EmptyPlace } from "../ui/empty-place";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FactSymbol } from "../ui/fact-symbol";
 import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
 import { Face } from "../ui/face";
@@ -207,6 +207,7 @@ export function ScheduleView({
   onOverdue,
   onNew,
   unmet,
+  onClearFilters,
 }: {
   schedule: CalendarSchedule;
   /** The tasks aren't read yet (`tasksLoading`). */
@@ -215,10 +216,21 @@ export function ScheduleView({
   /** New event, for someone who may make one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;
+  /** While filters are on (`clearCalendarFilters`). */
+  onClearFilters?: () => void;
 }) {
   const { days, earlier, overdue } = schedule;
   if (!waiting && nothingOnSchedule(schedule)) {
-    return <EmptyPlace place="calendar" onAdd={onNew} unmet={unmet} />;
+    return onClearFilters ? (
+      <NothingFound
+        query=""
+        line={CALENDAR_WORDS.nothingFits}
+        label={CALENDAR_WORDS.clearFilters}
+        onClear={onClearFilters}
+      />
+    ) : (
+      <EmptyPlace place="calendar" onAdd={onNew} unmet={unmet} />
+    );
   }
   return (
     <View style={styles.days}>

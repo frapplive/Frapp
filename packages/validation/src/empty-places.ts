@@ -55,8 +55,18 @@ export const EMPTY_PLACES = {
     line: "The whole board's clear.",
     add: "New task",
   },
+  /** Tasks this person gave out, none still open. */
+  givenTasks: { art: "notes", line: "No errands out.", add: "New task" },
+  /** Whole chapter for a member: what is up for grabs, never the whole board. */
+  openTasks: {
+    art: "notes",
+    line: "Nothing up for grabs.",
+    add: "New task",
+  },
   messages: { art: "cans", line: "Is this thing on?", add: "New message" },
   channel: { art: "megaphone", line: "Say something. Anything." },
+  /** A channel this person can't post in. */
+  quietChannel: { art: "cricket", line: "It's quiet. Too quiet." },
   thread: { art: "cricket", line: "Crickets." },
   pinned: { art: "pins", line: "Nothing's made the board yet." },
   /** A channel's sign-up links. */
@@ -127,7 +137,11 @@ export const EMPTY_PLACES = {
     add: "Add address",
     row: true,
   },
-  blocked: { art: "doghouse", line: "Nobody's in the doghouse.", row: true },
+  blocked: {
+    art: "doghouse",
+    line: "Nobody's in this chapter's doghouse.",
+    row: true,
+  },
   tags: {
     art: "tags",
     line: "Nothing tagged yet.",

@@ -154,7 +154,7 @@ export function SuggestionsScreen() {
         ) : items.length === 0 ? (
           query ? (
             <NothingFound query={query} onClear={shutSearch} />
-          ) : view === "unanswered" ? (
+          ) : view === "unanswered" && !bare ? (
             <EmptyLine line={WORDS.noneUnanswered} />
           ) : (
             <EmptyPlace place="suggestions" onAdd={() => setAdding(true)} />

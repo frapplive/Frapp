@@ -138,6 +138,9 @@ export const CALENDAR_WORDS = {
   birthday: calendarBirthdayLabel,
   earlier: "Earlier this semester",
   nothingToday: "Nothing on today.",
+  /** Filters are on, and hid everything. */
+  nothingFits: "Nothing fits these filters.",
+  clearFilters: "Clear filters",
   loading: "Loading the calendar",
   cantLoad: "The calendar couldn't load.",
   previousMonth: "Previous month",
@@ -304,6 +307,15 @@ export function calendarFilterCount(picks: CalendarPicks): number {
     (picks.showTasks ? 0 : 1) +
     (picks.showBirthdays ? 0 : 1)
   );
+}
+
+/** The way back when the filters hid everything, or nothing with none on. */
+export function clearCalendarFilters({
+  picks,
+  setPicks,
+}: Pick<CalendarData, "picks" | "setPicks">): (() => void) | undefined {
+  if (calendarFilterCount(picks) === 0) return undefined;
+  return () => setPicks({ ...DEFAULT_CALENDAR_PICKS, scope: picks.scope });
 }
 
 /**

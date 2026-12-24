@@ -26,7 +26,8 @@ describe("EmptyPlace", () => {
     expect(screen.getByText(photos.line)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: photos.add }));
     await userEvent.click(picture(container)!);
-    expect(add).toHaveBeenCalledTimes(2);
+    // Never with the press itself, which a page would take for its day.
+    expect(add.mock.calls).toEqual([[], []]);
   });
 
   it("keeps the picture out of the keyboard's way and a screen reader's", () => {

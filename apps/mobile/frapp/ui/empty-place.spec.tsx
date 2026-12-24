@@ -43,9 +43,10 @@ describe("EmptyPlace on the phone", () => {
     const add = vi.fn();
     await draw(<EmptyPlace place="photos" onAdd={add} />);
     expect(screenText(tree!)).toContain(photos.line);
-    await act(async () => button(photos.add)!.props.onPress());
-    await act(async () => picture()!.props.onPress());
-    expect(add).toHaveBeenCalledTimes(2);
+    await act(async () => button(photos.add)!.props.onPress({}));
+    await act(async () => picture()!.props.onPress({}));
+    // Never with the press itself, which a page would take for its day.
+    expect(add.mock.calls).toEqual([[], []]);
   });
 
   it("offers nothing to someone who can't add", async () => {

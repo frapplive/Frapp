@@ -107,8 +107,8 @@ Paul approves store-facing words: the strip that offers the phone app on web, th
 
 Joining's last step on the phone (`START_WORDS` in `@repo/validation`), and Chat's card while push is off (`apps/mobile/frapp/chat/notifications-card.tsx`). When each shows: [`../mobile/patterns.md` § Push notifications](../mobile/patterns.md#push-notifications).
 
-| State                | Title                    | Copy                                                                                                                                |
+| State | Title | Copy |
 | -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Step                 | `Turn on notifications?` | `Mentions, event reminders and your tasks.` Gold `Turn on notifications`, and `Not now` under it.                                   |
-| Step, no prompt left | `Turn on notifications?` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask.                         |
-| Chat's card          | `Notifications are off`  | `Mentions, messages and new events don’t reach this phone.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |
+| Step | `Turn on notifications?` | `Mentions, event reminders and your tasks.` Gold `Turn on notifications`, and `Not now` under it. |
+| Step, no prompt left | `Turn on notifications?` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask. |
+| Chat's card | `Notifications are off` | `Mentions, messages and new events don’t reach this phone.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |
