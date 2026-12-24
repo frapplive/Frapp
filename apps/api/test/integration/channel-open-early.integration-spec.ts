@@ -446,6 +446,76 @@ describeIntegration('Opening a channel from its early read', () => {
     }
   });
 
+  it('answers a message’s files in the order they were sent (#8717)', async () => {
+    const messageId = randomUUID();
+    await seed('chat_messages', [
+      {
+        id: messageId,
+        channel_id: groupOnly,
+        sender_id: officer.id,
+        content: '',
+        type: 'TEXT',
+        metadata: { attachment_count: 8 },
+      },
+    ]);
+    const files = new SupabaseChatMessageAttachmentRepository(supabase);
+    const sent = Array.from({ length: 8 }, (_, n) => `photo-${n}.png`);
+    await files.createMany(
+      sent.map((filename) => ({
+        message_id: messageId,
+        channel_id: groupOnly,
+        bucket: 'chat-uploads',
+        storage_path: `chapters/${chapterId}/chat/${groupOnly}/${messageId}/${filename}`,
+        filename,
+        content_type: 'image/png',
+        byte_size: 10,
+      })),
+    );
+    // A row filled in later moves behind the others in the table.
+    for (const filename of ['photo-0.png', 'photo-3.png']) {
+      const { error } = await supabase
+        .from('chat_message_attachments')
+        .update({ thumbhash: 'aGFzaA==' })
+        .eq('message_id', messageId)
+        .eq('filename', filename);
+      if (error) throw error;
+    }
+    const early = (await earlyRows(viewer, groupOnly)).get(
+      sharedReadKeys.messageAttachments(groupOnly),
+    ) as CoveredRows;
+    const reads = [
+      await files.findByMessage(messageId, chapterId),
+      await files.findByMessages(groupOnly, [messageId], chapterId),
+      early.rows as { id: string; filename: string }[],
+    ];
+    for (const rows of reads) {
+      expect(rows.map((row) => row.filename)).toEqual(sent);
+    }
+
+    // So do the albums, which date a photo by its file.
+    const { data: albumId, error } = await supabase.rpc(
+      'set_channel_photo_album',
+      {
+        p_chapter_id: chapterId,
+        p_channel_id: groupOnly,
+        p_follow: true,
+        p_title: 'house',
+        p_user_id: officer.id,
+      },
+    );
+    if (error) throw error;
+    const { data: photos } = await supabase
+      .from('photo_album_photos')
+      .select('chat_attachment_id')
+      .eq('album_id', albumId as string)
+      .order('created_at')
+      .order('id');
+    const byId = new Map(reads[0].map((row) => [row.id, row.filename]));
+    expect(
+      photos?.map((photo) => byId.get(photo.chat_attachment_id as string)),
+    ).toEqual(sent);
+  });
+
   it('brings nothing for a caller outside the chapter, or a bad id', async () => {
     expect((await earlyRows(outsider, open)).size).toBe(0);
     expect((await earlyRows(viewer, 'not-an-id')).size).toBe(0);
