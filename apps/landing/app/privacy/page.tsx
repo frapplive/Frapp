@@ -44,8 +44,8 @@ const sections = [
         text: "When you fill in an interest form, the chapter gets your name, email, class year, phone number and answers. If a council runs recruitment at your school, it gets your contact details, your class year, which chapters you picked and which one you joined, and it can share them with the school. The chapters you pick on a council's form get your details too. Members can also add or invite you themselves, and keep notes and ratings about you.",
       },
       {
-        lead: "Council events.",
-        text: "When you check in at a council's event, the council sees your name, chapter and role.",
+        lead: "Councils.",
+        text: "If your chapter joins a council, the council can see its officers' names, roles and emails. When you check in at a council's event, the council sees your name, chapter and role.",
       },
       {
         lead: "Permissions.",
