@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { type GestureResponderEvent, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { type GestureResponderEvent, View } from "react-native";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   plusMediaRows,
@@ -81,10 +81,7 @@ export function useComposerPlus({
                   label: COMPOSER_WORDS.photo,
                   icon: "photo" as const,
                   ...media.photo,
-                  onSelect: () => {
-                    probe.churn();
-                    pickPhotos();
-                  },
+                  onSelect: pickPhotos,
                 },
               ]
             : []),
@@ -139,7 +136,6 @@ export function useComposerPlus({
       ) : null,
     opened: (
       <>
-        <ProbeChurn />
         <Menu
           at={menu.at}
           entries={entries}
@@ -161,43 +157,6 @@ export function useComposerPlus({
       </>
     ),
   };
-}
-
-/**
- * TEMPORARY, for one emulator run of #9010: for 150 ms after Photo is pressed,
- * about as long as its menu takes to close, 200 views come and go every frame.
- * Says "Pick lost" once a pick has failed.
- */
-const probe = { churn: () => undefined as void };
-function ProbeChurn() {
-  const [many, setMany] = useState(false);
-  const [lost, setLost] = useState(false);
-  useEffect(() => {
-    probe.churn = () => {
-      const until = Date.now() + 150;
-      const turn = (on: boolean) => {
-        const going = Date.now() < until;
-        setMany(going && on);
-        if (going) requestAnimationFrame(() => turn(!on));
-      };
-      turn(true);
-    };
-    (globalThis as { probeLost?: () => void }).probeLost = () => setLost(true);
-  }, []);
-  return (
-    <View collapsable={false}>
-      {lost ? <Text>Pick lost</Text> : null}
-      {many
-        ? Array.from({ length: 200 }, (_, index) => (
-            <View
-              key={index}
-              collapsable={false}
-              style={{ position: "absolute", width: 1, height: 1 }}
-            />
-          ))
-        : null}
-    </View>
-  );
 }
 
 /** Takes one photo into the box, which waits there like a picked one (#6503). */

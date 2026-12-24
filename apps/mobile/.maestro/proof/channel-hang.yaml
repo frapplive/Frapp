@@ -153,24 +153,6 @@ tags:
     notVisible: "Not sent"
     timeout: 15000
 - takeScreenshot: proof-04-sent
-# TEMPORARY, for one emulator run of #9010: the picker opened and left ten
-# times, each from the closing menu.
-- repeat:
-    times: 10
-    commands:
-      - tapOn: "Add to the message"
-      - extendedWaitUntil:
-          visible: "Photo"
-          timeout: 15000
-      - tapOn: "Photo"
-      - extendedWaitUntil:
-          visible: "Photo taken on .*"
-          timeout: 30000
-      - back
-      - extendedWaitUntil:
-          visible: "Add to the message"
-          timeout: 15000
-      - assertNotVisible: "Pick lost"
 # The photos mobile-emulator-proof.sh put in the gallery, picked as a member
 # picks them (#8707): the plus, Photo, Android's own photo picker, whose tiles
 # read "Photo taken on <when>". Two at once, because a pick asks for its upload

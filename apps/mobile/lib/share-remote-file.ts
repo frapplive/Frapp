@@ -140,9 +140,9 @@ export async function shareRemoteFile(
 
     const download = await downloadRemoteFile(file, folder);
     if (!download) return false;
-    if (!shouldPresent()) return true;
 
     if (onIos) {
+      if (!shouldPresent()) return true;
       // React Native's own share sheet, because it can exclude activities and
       // expo-sharing can't.
       await Share.share(
@@ -150,10 +150,14 @@ export async function shareRemoteFile(
         { excludedActivityTypes: EXCLUDED_IOS_ACTIVITIES },
       );
     } else {
-      await openShareSheet(download.uri, {
-        dialogTitle,
-        ...(file.mimeType ? { mimeType: file.mimeType } : {}),
-      });
+      await openShareSheet(
+        download.uri,
+        {
+          dialogTitle,
+          ...(file.mimeType ? { mimeType: file.mimeType } : {}),
+        },
+        shouldPresent,
+      );
     }
     return true;
   } catch {

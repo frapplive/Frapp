@@ -163,7 +163,6 @@ describe("shareDocumentFile", () => {
 
   it("shares through the Android chooser, typed and titled as the document", async () => {
     platform.OS = "android";
-    vi.stubGlobal("requestAnimationFrame", (next: () => void) => next());
 
     await expect(shareDocumentFile("doc-1", PDF, () => true)).resolves.toBe(
       true,
@@ -174,13 +173,18 @@ describe("shareDocumentFile", () => {
     );
   });
 
-  it("presents nothing once the screen has moved on", async () => {
-    await expect(shareDocumentFile("doc-1", PDF, () => false)).resolves.toBe(
-      true,
-    );
-    expect(fs.downloadAsync).toHaveBeenCalled();
-    expect(Share.share).not.toHaveBeenCalled();
-  });
+  it.each(["ios", "android"])(
+    "presents nothing once the screen has moved on, on %s",
+    async (os) => {
+      platform.OS = os;
+      await expect(shareDocumentFile("doc-1", PDF, () => false)).resolves.toBe(
+        true,
+      );
+      expect(fs.downloadAsync).toHaveBeenCalled();
+      expect(Share.share).not.toHaveBeenCalled();
+      expect(sharing.shareAsync).not.toHaveBeenCalled();
+    },
+  );
 
   it("downloads nothing without a link or a type the library takes", async () => {
     await expect(

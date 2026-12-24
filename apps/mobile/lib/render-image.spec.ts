@@ -69,6 +69,16 @@ describe("withImage", () => {
     },
   );
 
+  it("hands on a drawn picture that is small enough, without drawing it again", async () => {
+    const use = vi.fn();
+    const fit = { width: 40, height: 30, edge: 1000 };
+    await withImage(image as never, fit, use);
+    expect(use).toHaveBeenCalledWith(image);
+    expect(manipulate).not.toHaveBeenCalled();
+    // Whoever drew it frees it.
+    expect(image.release).not.toHaveBeenCalled();
+  });
+
   it("measures a picture and frees it", async () => {
     expect(await measureImage("file:///a.jpg")).toEqual({
       width: 40,

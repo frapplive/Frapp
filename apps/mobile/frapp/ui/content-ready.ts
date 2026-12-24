@@ -17,6 +17,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
+import { nextFrame } from "@/lib/next-frame";
 
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`
@@ -63,12 +64,6 @@ function send(move: MoveRecord): void {
 
 /** The one timer the new phone look runs. */
 export const phoneMoveTimer = createMoveTimer({ now, onMove: send });
-
-/** The next frame, or the next turn where there are no frames (tests). */
-export function nextFrame(run: () => void): void {
-  if (typeof requestAnimationFrame === "undefined") setTimeout(run, 0);
-  else requestAnimationFrame(() => run());
-}
 
 /** A stalled screen, told to Sentry (#8053). */
 function stalled(stall: StallRecord): void {
