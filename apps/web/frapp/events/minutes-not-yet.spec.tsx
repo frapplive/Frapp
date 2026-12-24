@@ -68,12 +68,15 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     saveStatus: "idle",
     unsaved: false,
     loadingNotes: false,
+    notesError: null,
+    retryNotes: vi.fn(),
     change: vi.fn(),
     canDraft: false,
     drafting: false,
     draft: vi.fn(async () => {}),
     addTranscript: vi.fn(async () => {}),
     canAddTranscript: true,
+    transcriptUnmet: null,
     addingTranscript: false,
     byHand: vi.fn(async () => "m9"),
     others: [],
@@ -471,6 +474,27 @@ describe("the start card", () => {
       screen.queryByRole("button", { name: "Upload a transcript" }),
     ).toBeNull();
     expect(screen.queryByText("Note-takers")).toBeNull();
+  });
+
+  it("draws Try again in place of a box whose saved notes didn't load (#8740)", async () => {
+    const retryNotes = vi.fn();
+    state.card = card({
+      notesError: Object.assign(new Error("no"), { status: 500 }),
+      retryNotes,
+      meetingId: "m1",
+    });
+    show({
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    });
+    expect(
+      screen.getByText(MINUTES_NOT_YET_COPY.notesLoadFailed),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText(MINUTES_NOT_YET_COPY.notesLabel)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retryNotes).toHaveBeenCalled();
   });
 
   it("takes no typing until the saved notes are read, which it would overwrite", () => {

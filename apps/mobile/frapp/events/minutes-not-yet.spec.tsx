@@ -80,12 +80,15 @@ function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
     saveStatus: "idle" as MinutesStartCard["saveStatus"],
     unsaved: false,
     loadingNotes: false,
+    notesError: null,
+    retryNotes: vi.fn(),
     change: vi.fn(),
     canDraft: false,
     drafting: false,
     draft: vi.fn(async () => undefined),
     addTranscript: vi.fn(async () => undefined),
     canAddTranscript: true,
+    transcriptUnmet: null,
     addingTranscript: false,
     byHand: vi.fn(async () => "m1"),
     others: [],
@@ -436,7 +439,10 @@ describe("a meeting with no minutes yet, on the phone", () => {
       role: "author",
       authorName: null,
     };
-    state.card = card({ canAddTranscript: false });
+    state.card = card({
+      canAddTranscript: false,
+      transcriptUnmet: MEETING_DRAFT_OFF_WORD,
+    });
     await draw();
     const [upload] = tree!.root.findAll(
       (node) =>
@@ -444,6 +450,33 @@ describe("a meeting with no minutes yet, on the phone", () => {
         node.props.unmet !== undefined,
     );
     expect(upload!.props.unmet).toBe(MEETING_DRAFT_OFF_WORD);
+  });
+
+  it("draws Try again in place of a box whose saved notes didn't load (#8740)", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
+    const retryNotes = vi.fn();
+    state.card = card({
+      notesError: Object.assign(new Error("no"), { status: 500 }),
+      retryNotes,
+    });
+    await draw();
+    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.notesLoadFailed);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === MINUTES_NOT_YET_COPY.notesLabel,
+      ),
+    ).toEqual([]);
+    const [again] = tree!.root.findAll(
+      (node) => node.props.label === "Try again" && node.props.onPress,
+    );
+    await act(async () => again!.props.onPress());
+    expect(retryNotes).toHaveBeenCalled();
   });
 
   it("opens the member's own draft from its row", async () => {

@@ -2,7 +2,7 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { HoldContent } from "../ui/content-ready";
-import { SkeletonLine } from "../ui/states";
+import { ErrorCard, SkeletonLine } from "../ui/states";
 import {
   useEffect,
   useLayoutEffect,
@@ -385,30 +385,40 @@ function StartCard({
         {author || !authorName ? COPY.heading : COPY.takingNotesFor(authorName)}
       </h2>
       <div className="fr:flex fr:flex-col fr:gap-1.5">
-        <TextArea
-          ref={box}
-          autoFocus={focusOnOpen}
-          aria-label={COPY.notesLabel}
-          placeholder={COPY.notesPlaceholder}
-          value={card.notes}
-          aria-busy={card.loadingNotes ? true : undefined}
-          // Words typed before the saved notes arrive would be saved over them.
-          disabled={card.loadingNotes}
-          onSelect={(event) => {
-            caret.current = selectionOf(event.currentTarget);
-          }}
-          onChange={(change) => {
-            caret.current = selectionOf(change.target);
-            card.clearProblem();
-            card.change(change.target.value);
-          }}
-        />
-        <p
-          aria-live="polite"
-          className="fr:m-0 fr:min-h-4 fr:text-meta fr:text-text-muted"
-        >
-          {status}
-        </p>
+        {card.notesError ? (
+          <ErrorCard
+            title={COPY.notesLoadFailed}
+            error={card.notesError}
+            onRetry={card.retryNotes}
+          />
+        ) : (
+          <>
+            <TextArea
+              ref={box}
+              autoFocus={focusOnOpen}
+              aria-label={COPY.notesLabel}
+              placeholder={COPY.notesPlaceholder}
+              value={card.notes}
+              aria-busy={card.loadingNotes ? true : undefined}
+              // Words typed before the saved notes arrive would be saved over them.
+              disabled={card.loadingNotes}
+              onSelect={(event) => {
+                caret.current = selectionOf(event.currentTarget);
+              }}
+              onChange={(change) => {
+                caret.current = selectionOf(change.target);
+                card.clearProblem();
+                card.change(change.target.value);
+              }}
+            />
+            <p
+              aria-live="polite"
+              className="fr:m-0 fr:min-h-4 fr:text-meta fr:text-text-muted"
+            >
+              {status}
+            </p>
+          </>
+        )}
       </div>
       {author ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
@@ -443,14 +453,7 @@ function StartCard({
             pending={
               card.addingTranscript || card.drafting || card.loadingNotes
             }
-            unmet={
-              card.canAddTranscript ||
-              card.addingTranscript ||
-              card.drafting ||
-              card.loadingNotes
-                ? null
-                : MEETING_DRAFT_OFF_WORD
-            }
+            unmet={card.transcriptUnmet}
             onClick={transcript.open}
           >
             {COPY.uploadTranscript}

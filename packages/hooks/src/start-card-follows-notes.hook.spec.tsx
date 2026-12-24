@@ -58,7 +58,7 @@ describe("the start card, when its notes are written somewhere else", () => {
 
   const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-  async function mount() {
+  async function mount({ loads = true } = {}) {
     const page = renderHook(
       () => ({
         card: useMinutesStartCard({
@@ -74,6 +74,7 @@ describe("the start card, when its notes are written somewhere else", () => {
     );
     await settle(10);
     expect(page.result.current.card.loadingNotes).toBe(false);
+    expect(page.result.current.card.notesError === null).toBe(loads);
     return page;
   }
   type Page = Awaited<ReturnType<typeof mount>>;
@@ -91,6 +92,20 @@ describe("the start card, when its notes are written somewhere else", () => {
     });
     await settle(10);
   };
+
+  it("gives no box over saved notes that couldn't be read, until they are (#8740)", async () => {
+    server.readsFail = true;
+    const page = await mount({ loads: false });
+    expect(page.result.current.card.canAddTranscript).toBe(false);
+    server.readsFail = false;
+    act(() => page.result.current.card.retryNotes());
+    await settle(10);
+    expect(page.result.current.card.notesError).toBeNull();
+    expect(page.result.current.card.notes).toBe("Dues talk");
+    type(page, "Dues talk, then crews");
+    await settle(NOTES_SAVE_AFTER_MS + 10);
+    expect(server.puts).toEqual(["Dues talk, then crews"]);
+  });
 
   it("keeps a transcript the head menu sent when the member types after it", async () => {
     const page = await mount();
