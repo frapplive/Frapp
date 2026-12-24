@@ -137,12 +137,12 @@ const REACH = touchReach(text("meta").lineHeight as number);
 
 /** "Used Frapp before? Try another sign-in": signs out, to the ways in. */
 export function AnotherSignIn({
-  who = null,
+  who,
   ask,
   leaving: { busy: held, out },
 }: {
   /** Whose account this is. */
-  who?: string | null;
+  who: string | null;
   ask: string;
   leaving: Leaving;
 }) {

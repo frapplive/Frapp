@@ -80,7 +80,7 @@ function Finding({ starts }: { starts: string }) {
     if (!TYPED.includes(step)) Keyboard.dismiss();
   }, [step]);
 
-  const title = titleOf(flow);
+  const { title, otherAccount } = flow;
   return (
     <>
       <Stage
@@ -124,44 +124,15 @@ function Finding({ starts }: { starts: string }) {
                 />
               </LaterPair>
             ) : null}
-            <SignedInAs flow={flow} leaving={leaving} />
+            {otherAccount ? (
+              <AnotherSignIn {...otherAccount} leaving={leaving} />
+            ) : null}
           </>
         ) : null}
       </Stage>
       {leaving.dialog}
     </>
   );
-}
-
-/** What the step is called, and whether its title is up. */
-function titleOf({ step, theirs, member, searching, failure }: Flow): {
-  label: string;
-  line?: string;
-  shown: boolean;
-} {
-  if (failure) return { label: START_WORDS.findTitle, shown: true };
-  switch (step) {
-    case "find":
-      // It steps away for the results.
-      return { label: START_WORDS.findTitle, shown: !searching };
-    case "on-frapp":
-      return {
-        label: START_WORDS.alreadyOn(theirs?.name ?? ""),
-        line: START_WORDS.alreadyOnLine,
-        shown: true,
-      };
-    case "paste":
-      return member
-        ? { label: START_WORDS.joinAnother, shown: true }
-        : { label: START_WORDS.pasteLink, shown: false };
-    case "kind":
-      return { label: START_WORDS.kindTitle, shown: true };
-    // The field's own label says these.
-    case "organization":
-    case "chapter":
-    case "school":
-      return { label: START_WORDS[step], shown: false };
-  }
 }
 
 /** The one thing a step asks for. */
@@ -196,30 +167,4 @@ function Above({ flow, leaving }: { flow: Flow; leaving: Leaving }) {
   if (step !== "find" && !flow.member) return null;
   if (flow.invites.length > 0) return <Invites flow={flow} />;
   return flow.relay ? <RelayCard leaving={leaving} /> : null;
-}
-
-/**
- * Which account this is, and another way in: someone who used Frapp before
- * may have come back with another address, and their chapter is there.
- */
-function SignedInAs({ flow, leaving }: { flow: Flow; leaving: Leaving }) {
-  const { email } = useAuthSession();
-  const { step, theirs, relay } = flow;
-  if (step === "on-frapp" && theirs) {
-    return (
-      <AnotherSignIn
-        ask={START_WORDS.alreadyIn(theirs.name)}
-        leaving={leaving}
-      />
-    );
-  }
-  // Apple's hidden address says it on its own card.
-  if (step !== "find" || relay) return null;
-  return (
-    <AnotherSignIn
-      who={email ? START_WORDS.signedInAs(email) : null}
-      ask={START_WORDS.usedBefore}
-      leaving={leaving}
-    />
-  );
 }

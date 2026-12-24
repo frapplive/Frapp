@@ -2,17 +2,17 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { isIdentityCollisionError } from "@repo/hooks/auth-error-copy";
+import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { IDENTITY_COLLISION_COPY } from "@/lib/auth/oauth";
 import {
   DESKTOP_AUTH_ERROR_PARAM,
   desktopAppName,
   desktopAuthLink,
 } from "@/lib/desktop/bridge";
-import { Button } from "../../ui/button";
-import { House } from "../house";
-import { JoinFrame, JoinHeading } from "../join/join-frame";
+import { Button } from "../ui/button";
+import { Stage } from "./stage";
+import { Says } from "./words";
 
 /** What the browser page says while it hands the sign-in to the desktop app. */
 export const DESKTOP_SIGN_IN_WORDS = {
@@ -25,8 +25,7 @@ export const DESKTOP_SIGN_IN_WORDS = {
 
 /**
  * The browser page a desktop app's Google or Apple sign-in ends on (ADR-29
- * decision 5, #4841), in the new look: the gold house sign-in draws, since
- * Frapp doesn't know the chapter here either. The provider returns to
+ * decision 5, #4841), at the house the sign-in started from. The provider returns to
  * `/auth/desktop`, which sends the browser here with the code under
  * `handoff`, never `code` (the route says why).
  *
@@ -84,8 +83,8 @@ function DesktopSignInFromAddress() {
 }
 
 /**
- * The house, the title and either the link into the app or, with no code
- * to hand over, why the sign-in didn't finish.
+ * The link into the app or, with no code to hand over, why the sign-in didn't
+ * finish.
  */
 export function DesktopSignInFrame({
   link,
@@ -106,26 +105,18 @@ export function DesktopSignInFrame({
       ? DESKTOP_SIGN_IN_WORDS.failedTitle
       : DESKTOP_SIGN_IN_WORDS.opening(appName);
   return (
-    <JoinFrame
-      label={title}
-      heading={
-        <JoinHeading gold eyebrow={SIGN_IN_WORDS.eyebrow} title={title} />
-      }
-      house={(width) => <House state="empty" width={width} />}
-      panel={
-        link === undefined ? null : link ? (
-          <>
-            <Button asChild variant="main" className="fr:w-full">
-              <a href={link}>{DESKTOP_SIGN_IN_WORDS.open(appName)}</a>
-            </Button>
-            <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
-              {DESKTOP_SIGN_IN_WORDS.closeTab}
-            </p>
-          </>
-        ) : (
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">{advice}</p>
-        )
-      }
-    />
+    <Stage step={title} label={title} view={FRAPP_HOUSE} brand>
+      <Says
+        title={title}
+        line={
+          link ? DESKTOP_SIGN_IN_WORDS.closeTab : link === null ? advice : null
+        }
+      />
+      {link ? (
+        <Button asChild variant="main" className="fr:w-full">
+          <a href={link}>{DESKTOP_SIGN_IN_WORDS.open(appName)}</a>
+        </Button>
+      ) : null}
+    </Stage>
   );
 }

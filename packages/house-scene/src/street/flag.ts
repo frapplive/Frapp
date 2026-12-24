@@ -10,15 +10,30 @@ const TOP = 17;
 /** How far it comes down where there is no room for it over the porch: out of sight behind the roof. */
 const STRUCK = 46;
 
+/** How far down the wind has the cloth, `u` of the way along it. */
+const blow = (u: number, time: number) => u * 5.2 - time * 3.1;
+const wave = (u: number, time: number) => Math.sin(blow(u, time)) * 2.1 * u;
+
+/** Its colour, and its letters: their middle and the line they stand on, how big they may be, and how far they reach. */
+export const FLAG = {
+  shade: 0.08,
+  z: 12,
+  cloth: { x: POLE, y: TOP - 3, width: WIDE, height: HIGH + 7 },
+  letters: {
+    x: 199,
+    y: (time: number) => TOP + HIGH * 0.7 + wave(0.5, time) + 0.6,
+    size: (letters: string) => (letters.length > 2 ? 9 : 11),
+    room: WIDE - 8,
+  },
+} as const;
+
 /** A chapter's house flies its own flag. */
 export function flag({ stage, state }: Parts): void {
   const { letters } = state;
   const struck = state.porch * (1 - (state.flies?.at ?? 1));
   if (!letters || struck > 0.99) return;
   const { ctx, time, tone } = stage;
-  const blow = (u: number) => u * 5.2 - time * 3.1;
-  const wave = (u: number) => Math.sin(blow(u)) * 2.1 * u;
-  stage.plane(12, () => {
+  stage.plane(FLAG.z, () => {
     ctx.translate(0, struck * STRUCK);
     ctx.fillStyle = PAPER.trimLight;
     ctx.fill(box(179.2, 15, 1.7, 36));
@@ -28,21 +43,21 @@ export function flag({ stage, state }: Parts): void {
     cloth.moveTo(POLE, TOP);
     for (let i = 1; i <= FOLDS; i++) {
       const u = i / FOLDS;
-      cloth.lineTo(POLE + WIDE * u, TOP + wave(u) + u * 1.2);
+      cloth.lineTo(POLE + WIDE * u, TOP + wave(u, time) + u * 1.2);
     }
     for (let i = FOLDS; i >= 0; i--) {
       const u = i / FOLDS;
-      cloth.lineTo(POLE + WIDE * u, TOP + HIGH + wave(u) + u * 1.2);
+      cloth.lineTo(POLE + WIDE * u, TOP + HIGH + wave(u, time) + u * 1.2);
     }
     cloth.closePath();
 
-    const colour = tone(0.08);
+    const colour = tone(FLAG.shade);
     sheet(stage, cloth, colour, 1.4, 0.3);
     ctx.save();
     ctx.clip(cloth);
     for (let i = 0; i < FOLDS; i++) {
       const u = i / FOLDS;
-      const turn = Math.cos(blow(u));
+      const turn = Math.cos(blow(u, time));
       ctx.fillStyle =
         turn > 0
           ? `rgba(255,255,255,${0.12 * turn * u})`
@@ -53,7 +68,8 @@ export function flag({ stage, state }: Parts): void {
 
     ctx.fillStyle = inkOn(colour);
     ctx.textAlign = "center";
-    stage.fit(letters, 900, letters.length > 2 ? 9 : 11, WIDE - 8);
-    ctx.fillText(letters, 199, TOP + HIGH * 0.7 + wave(0.5) + 0.6);
+    const { x, y, size, room } = FLAG.letters;
+    stage.fit(letters, 900, size(letters), room);
+    ctx.fillText(letters, x, y(time));
   });
 }

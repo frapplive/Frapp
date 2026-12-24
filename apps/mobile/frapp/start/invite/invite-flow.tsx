@@ -163,7 +163,7 @@ export function InviteFlow({ token }: { token: string }) {
       );
   }
   return (
-    <Stage step="reading" label={START_WORDS.brand} view={flow.street}>
+    <Stage step="reading" label={START_WORDS.brand} view={flow.whileReading}>
       {null}
     </Stage>
   );

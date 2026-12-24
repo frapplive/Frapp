@@ -271,6 +271,10 @@ describe("starting a chapter on the phone", () => {
       });
       await draw(null);
       expect(sentTo()).toBe("/join?chapter=Kappa%20Tau%20%26%20Gamma");
+      act(() => tree!.unmount());
+      state.status = "unauthenticated";
+      await draw(null);
+      expect(sentTo()).toBe("/join?chapter=Kappa%20Tau%20%26%20Gamma");
     });
 
     it("asks who is there first", async () => {

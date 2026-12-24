@@ -326,15 +326,35 @@ describe("the house behind it", () => {
       session: "out",
       door: { opened: () => false, open: notes("door") },
     });
-    expect(result.current.street).toMatchObject({
+    expect(result.current.whileReading).toMatchObject({
       place: "street",
       letters: null,
     });
     now({ session: "in" });
-    expect(result.current.street).toMatchObject({ place: "room", name: "" });
+    expect(result.current.whileReading).toMatchObject({
+      place: "room",
+      name: "",
+    });
     memberOf("other");
     now();
-    expect(result.current.street.place).toBe("street");
+    expect(result.current.whileReading.place).toBe("street");
+  });
+
+  it("is the chapter's as soon as its invite is read, and stays it as the account changes", () => {
+    const { result, now } = start({
+      session: "reading",
+      door: { opened: () => false, open: notes("door") },
+    });
+    expect(result.current.whileReading).toMatchObject({
+      place: "street",
+      letters: "KTG",
+    });
+    now({ session: "in" });
+    // Signing out drops what this browser has read, the invite with it.
+    reads(undefined);
+    now({ session: "out" });
+    expect(result.current.step).toBe("invite");
+    expect(result.current.street.letters).toBe("KTG");
   });
 
   it("goes up to the door with another link in hand", () => {

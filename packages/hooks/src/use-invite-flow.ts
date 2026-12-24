@@ -145,6 +145,10 @@ export function useInviteFlow(input: InviteFlowApp) {
   // neither may turn the room into another screen under them.
   const [held, setHeld] = useState<InviteDetails | null>(null);
   const [joined, setJoined] = useState(false);
+  // An app drops what it has read as the account changes. The house stays the
+  // invite's while that is read again.
+  const [read, setRead] = useState<InviteDetails | null>(null);
+  if (details.data && details.data !== read) setRead(details.data);
   const joining = useRef(false);
   const joiner = useRef<{
     photo: PhotoInHand | null;
@@ -158,7 +162,7 @@ export function useInviteFlow(input: InviteFlowApp) {
     if (failure !== null) setFailure(null);
   }
 
-  const invite = held ?? details.data ?? null;
+  const invite = held ?? details.data ?? read;
   const memberships =
     signedIn && Array.isArray(chapters.data) ? chapters.data : [];
   const isMember =
@@ -302,6 +306,9 @@ export function useInviteFlow(input: InviteFlowApp) {
   }
 
   const known = invite && inviteRoom(invite);
+  const outside = known
+    ? chapterOnTheStreet(known.room, invite.mark_text)
+    : FRAPP_HOUSE;
   const leave = (to: "home" | "find") => () => {
     app.current.forget();
     app.current.go[to]();
@@ -312,15 +319,25 @@ export function useInviteFlow(input: InviteFlowApp) {
     /** The invite, in words; null until it is read. */
     card: invite && inviteCardWords(invite),
     /** The house from outside, for every step but the room's. */
-    street: streetAt(),
+    street:
+      // Up to its door, with the other link in hand.
+      step === "paste" && known
+        ? ({ ...outside, place: "porch" } satisfies HouseView)
+        : outside,
+    /** Where they stand while it is being read. */
+    whileReading: whileReading(),
     /** The chapter's room, with your own frame as it stands. */
     room: (you: HouseYou): HouseView =>
       known
-        ? roomOfAChapter(known.room, {
-            people: known.people,
-            you,
-            isIn: joined,
-          })
+        ? {
+            ...roomOfAChapter(known.room, {
+              people: known.people,
+              you,
+              isIn: joined,
+            }),
+            // The same flag, for someone walked in from the street.
+            letters: outside.letters,
+          }
         : BARE_ROOM,
 
     /** A way in was used, or Continue: whoever is signed in is in the room. */
@@ -332,6 +349,8 @@ export function useInviteFlow(input: InviteFlowApp) {
 
     /** Something is on its way, and every button holds. */
     doing,
+    /** Joined, and what came of it is told: nothing is lost by leaving. */
+    told: mayTell,
     join: (who: Joiner, options?: { asNew?: boolean }) =>
       void join(who, options),
     /** Why the join failed, for the app's error toast. */
@@ -395,17 +414,11 @@ export function useInviteFlow(input: InviteFlowApp) {
     }
   }
 
-  function streetAt(): HouseView {
-    if (step === "reading") {
-      // Someone looking for their chapter is in the bare room already, and
-      // someone who has been through this door is on the way to its own.
-      const inside = signedIn && (opened || (!chaptersPending && !elsewhere));
-      return inside ? BARE_ROOM : FRAPP_HOUSE;
-    }
-    if (!known) return FRAPP_HOUSE;
-    const house = chapterOnTheStreet(known.room, invite?.mark_text);
-    // Up to the door, with the other link in hand.
-    return step === "paste" ? { ...house, place: "porch" } : house;
+  function whileReading(): HouseView {
+    // Someone looking for their chapter is in the bare room already, and
+    // someone who has been through this door is on the way to its own.
+    const inside = signedIn && (opened || (!chaptersPending && !elsewhere));
+    return inside ? BARE_ROOM : outside;
   }
 }
 

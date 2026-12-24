@@ -36,6 +36,7 @@ export function NameStep({
   onAction,
   agrees = false,
   back = null,
+  layers,
 }: {
   named: NameStepState;
   photo: HeldPhoto;
@@ -52,6 +53,8 @@ export function NameStep({
   /** The button agrees to the Terms, which stand beside it. */
   agrees?: boolean;
   back?: (() => void) | null;
+  /** What the button may have to ask first (`Stage`). */
+  layers?: ReactNode;
 }) {
   const { asks, name, ready, keepOld } = named;
   useFailureToast(named.failure, {
@@ -71,6 +74,7 @@ export function NameStep({
       label={waiting ? `${START_WORDS.waitingOn}${START_WORDS.you}` : title}
       view={{ ...view, look: "you" }}
       back={doing ? null : back}
+      layers={layers}
     >
       <Says
         title={waiting ? <WaitingOnYou accent={view.accent} /> : title}

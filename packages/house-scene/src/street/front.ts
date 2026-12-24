@@ -36,6 +36,23 @@ const DARK = { frapp: new Set([4, 9]), theirs: new Set([4]) };
 const COLUMNS = [126.5, 157.5, 195.5, 226.5];
 const BUSHES = [48, 72, 98, 262, 288, 312];
 const PORCH = 221.6;
+/** The chapter's colour on its door, and on the seal in its gable with its letters: their middle, how big they may be, and how far they reach. */
+export const DOOR = {
+  shade: 0.1,
+  z: 0,
+  leaf: { x: 169, y: 166, width: 22, height: 56 },
+} as const;
+export const SEAL = {
+  shade: 0.12,
+  z: -18,
+  disc: { x: 171.4, y: 75.4, width: 17.2, height: 17.2 },
+  letters: {
+    x: 180,
+    y: 84.5,
+    size: (letters: string) => (letters.length > 2 ? 6.4 : 8),
+    room: 14.4,
+  },
+} as const;
 /** How close you come to the columns before they thin out: they are past the edges of a computer's screen by then. */
 const BESIDE = 3;
 
@@ -133,13 +150,15 @@ export function house(parts: Parts): void {
       ctx.lineJoin = "round";
       ctx.stroke(gable);
       if (state.letters) {
-        const seal = tone(0.12);
-        sheet(stage, box(171.4, 75.4, 17.2, 17.2, 8.6), seal, 0.8, 0.3);
+        const seal = tone(SEAL.shade);
+        const { x, y, width, height } = SEAL.disc;
+        sheet(stage, box(x, y, width, height, width / 2), seal, 0.8, 0.3);
         ctx.fillStyle = inkOn(seal);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        stage.fit(state.letters, 700, state.letters.length > 2 ? 6.4 : 8, 14.4);
-        ctx.fillText(state.letters, 180, 84.5);
+        const { letters } = SEAL;
+        stage.fit(state.letters, 700, letters.size(state.letters), letters.room);
+        ctx.fillText(state.letters, letters.x, letters.y);
         ctx.textBaseline = "alphabetic";
       } else {
         stage.dot(180, 84, 8.6, PAPER.gold);
@@ -378,7 +397,7 @@ function leaf(parts: Parts): void {
     166,
     222,
     mixHex(
-      state.letters ? tone(0.1) : PAPER.gold,
+      state.letters ? tone(DOOR.shade) : PAPER.gold,
       state.letters ? tone(-0.4) : PAPER.goldDark,
       state.door * 0.55,
     ),

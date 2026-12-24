@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.raised,
   },
   rows: { flex: 1 },
-  hairline: { height: 1, backgroundColor: color.line },
+  hairline: { borderTopWidth: 1, borderTopColor: color.line },
   row: {
     flexDirection: "row",
     alignItems: "center",

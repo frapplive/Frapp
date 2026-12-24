@@ -97,9 +97,9 @@ export function sendCorner(side: number): number {
  * every text style carries the family for its weight: set type with
  * {@link text}, never `fontWeight`.
  *
- * `FrappFonts` (`./fonts.tsx`) registers them when the new tree mounts. The
- * light face is what a display title is set in; it ships like any other
- * JavaScript asset, over the air (#6444).
+ * The root layout registers them before anything mounts. The light face is
+ * what a display title is set in; it ships like any other JavaScript asset,
+ * over the air (#6444).
  */
 export const fontFaces = {
   Figtree_300Light,

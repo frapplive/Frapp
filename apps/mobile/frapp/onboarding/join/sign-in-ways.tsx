@@ -634,7 +634,6 @@ function CodeStep({
         value={code}
         length={EMAIL_CODE_LENGTH}
         label={EMAIL_CODE_COPY.codeLabel}
-        glow="gold"
         start={start}
         autoFocus
         invalid={error !== null}

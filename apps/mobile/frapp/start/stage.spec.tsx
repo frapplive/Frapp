@@ -275,7 +275,7 @@ describe("one step over the house", () => {
       const [event, heard] = vi.mocked(BackHandler.addEventListener).mock
         .calls[0]!;
       expect(event).toBe("hardwareBackPress");
-      expect(heard()).toBe(true);
+      expect(heard({} as never)).toBe(true);
       expect(back).toHaveBeenCalledTimes(2);
     });
 

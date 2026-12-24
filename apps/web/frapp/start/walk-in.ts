@@ -42,7 +42,8 @@ export function useWalkIn(inRoom: boolean, house: HouseStage): boolean {
   return outside;
 }
 
-function justLeft(): boolean {
+/** Back from Apple or Google, and not walked in yet. */
+export function justLeft(): boolean {
   try {
     const at = Number(sessionStorage.getItem(LEFT));
     return Date.now() - at < timing.providerReturns;

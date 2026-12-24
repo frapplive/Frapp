@@ -2,9 +2,6 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
-vi.mock("../fonts", () => ({
-  FrappFonts: ({ children }: { children: React.ReactNode }) => children,
-}));
 vi.mock("../ui/ask-host", () => ({ AskHost: () => null }));
 vi.mock("../house/house", () => ({
   HouseProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -12,25 +9,42 @@ vi.mock("../house/house", () => ({
 // The open route: it says what it hears of the frame.
 const route = vi.hoisted(() => ({
   mounts: 0,
+  throws: false,
   away: { words: false, through: null as (() => void) | null },
 }));
 vi.mock("expo-router", async () => {
-  const { useEffect } = await import("react");
+  const { createElement, useEffect } = await import("react");
+  function OpenScreen() {
+    route.away = useAway();
+    if (route.throws) throw new Error("This screen broke.");
+    return null;
+  }
   return {
     usePathname: () => "/sign-in",
-    useGlobalSearchParams: () => ({}),
     useRouter: () => ({}),
     Redirect: "Redirect",
-    Slot: () => {
-      route.away = useAway();
+    // As expo-router's does: the navigator, and the open screen in the layout
+    // it was given.
+    Slot: ({
+      screenLayout,
+    }: {
+      screenLayout: (screen: object) => React.ReactNode;
+    }) => {
       useEffect(() => {
         route.mounts += 1;
       }, []);
-      return null;
+      return screenLayout({
+        route: { name: "sign-in" },
+        navigation: { addListener: () => () => undefined },
+        children: createElement(OpenScreen),
+      });
     },
   };
 });
 
+import { useFonts } from "expo-font";
+import { ERROR_CARD_WORDS, FRAPP_ERROR_WORDS } from "@repo/validation";
+import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { timing } from "../theme";
 import { dismissToast, errorToast } from "../ui/toast";
@@ -56,11 +70,36 @@ describe("the frame of the screens before the app", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     route.mounts = 0;
+    route.throws = false;
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
     vi.useRealTimers();
+  });
+
+  // With nothing drawn, the router reads the address as the first file's:
+  // every cold start went by way of `/chapters`.
+  it("draws its routes from the first render, before anything has loaded", async () => {
+    vi.mocked(useFonts).mockReturnValue([false, null]);
+    await draw();
+    expect(route.mounts).toBe(1);
+    vi.mocked(useFonts).mockReturnValue([true, null]);
+    await draw();
+    expect(route.mounts).toBe(1);
+  });
+
+  it("keeps the open route under a screen that breaks, with a way to try again", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    route.throws = true;
+    await draw();
+    expect(screenText(tree!)).toContain(FRAPP_ERROR_WORDS.broke);
+    expect(route.mounts).toBe(1);
+    route.throws = false;
+    await pressByLabel(() => tree!).press(ERROR_CARD_WORDS.retry);
+    expect(screenText(tree!)).not.toContain(FRAPP_ERROR_WORDS.broke);
+    expect(route.mounts).toBe(1);
+    said.mockRestore();
   });
 
   it("covers the open screen and hides it from a screen reader, keeping it mounted", async () => {

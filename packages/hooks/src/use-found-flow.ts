@@ -26,8 +26,10 @@ import { failureLine } from "./error-copy";
 import {
   foundChapterBody,
   foundingChannelNames,
+  foundingChoiceIsComplete,
   foundingMarkChapter,
   foundingShareText,
+  heldFoundingChoice,
   holdFoundingChoice,
   isAlreadyOnFrapp,
   type FoundingChoice,
@@ -43,8 +45,12 @@ import {
   yourFrame,
   type RoomSoFar,
 } from "./start-house";
-import { useActiveChapterId } from "./use-frapp-client";
-import { useOnboardChapter } from "./use-chapters";
+import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  accessibleChaptersQuery,
+  useListChapters,
+  useOnboardChapter,
+} from "./use-chapters";
 import { useChannels } from "./use-chat";
 import type { CopyState } from "./use-copy-state";
 import { actionFailure } from "./use-failure-line";
@@ -123,6 +129,44 @@ type Held = { send: () => Promise<void> };
 
 export type FoundFlow = ReturnType<typeof useFoundFlow>;
 
+/** Where opening this page leads: into it, or on to where they belong. */
+export type FoundingStart =
+  | { to: "flow"; start: FoundingChoice }
+  /** Nothing is picked: Find your chapter asks. */
+  | { to: "find" }
+  /** They have a chapter, so there is none to start. */
+  | { to: "app" }
+  /** Not known yet. */
+  | { to: null };
+
+/**
+ * Who this page is for: someone with a chapter picked, and none yet. What was
+ * picked is kept only while the page is, so a page opened again after the
+ * chapter is made (a reload, Back from the app, a second tab) finds nothing
+ * picked, and asks whether there is a chapter before it sends anyone to look
+ * for one. Settled once: making the chapter changes the answer under them.
+ */
+export function useFoundingStart(
+  /** Null while it isn't known who is here. */
+  signedIn: boolean | null,
+): FoundingStart {
+  const [settled, setSettled] = useState<FoundingStart>(() => {
+    const start = heldFoundingChoice();
+    return start && foundingChoiceIsComplete(start)
+      ? { to: "flow", start }
+      : { to: null };
+  });
+  const open = settled.to === null;
+  const chapters = useListChapters({ enabled: open && signedIn === true });
+  if (!open || signedIn === null) return settled;
+  // An answer from before the chapter was made is asked again first.
+  if (signedIn && (chapters.isPending || chapters.isFetching)) return settled;
+  const theirs = signedIn && Array.isArray(chapters.data) ? chapters.data : [];
+  const next: FoundingStart = { to: theirs.length > 0 ? "app" : "find" };
+  setSettled(next);
+  return next;
+}
+
 export function useFoundFlow({
   app,
   records,
@@ -156,6 +200,7 @@ export function useFoundFlow({
   go: FoundGo;
 }) {
   const record = useStartFunnel({ app, enabled: records });
+  const client = useFrappClient();
   const queryClient = useQueryClient();
   const onboard = useOnboardChapter();
   const activeChapterId = useActiveChapterId();
@@ -175,6 +220,7 @@ export function useFoundFlow({
   const [out, setOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const making = useRef(false);
+  const tried = useRef(false);
   const looked = useRef(false);
 
   const choice = useMemo<FoundingChoice>(
@@ -276,11 +322,36 @@ export function useFoundFlow({
   useEffect(() => {
     enterRef.current = enter;
   });
+  // A browser can leave a page that has nothing to press.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (!leaving) return;
     const timer = setTimeout(() => enterRef.current(), waits.copied);
     return () => clearTimeout(timer);
   }, [leaving, waits.copied]);
+
+  /**
+   * Whether they got a chapter while this page was open, in another tab or on
+   * another phone: that one is theirs, and this would be a second.
+   */
+  async function hasOneNow() {
+    try {
+      const chapters = await queryClient.fetchQuery({
+        ...accessibleChaptersQuery(client),
+        staleTime: 0,
+      });
+      return chapters.length > 0;
+    } catch {
+      // Whatever is wrong, making the chapter says it.
+      return false;
+    }
+  }
 
   /**
    * The name first, so its founder is a person in it from the moment it
@@ -293,11 +364,23 @@ export function useFoundFlow({
     making.current = true;
     setFailed(null);
     setStep("setting-up");
+    // After a try that failed, the chapter may be this very one: the API says
+    // so, and it goes on from there.
     try {
-      if (!(await named.save())) {
+      const [saved, hasOne] = await Promise.all([
+        named.save(),
+        tried.current ? false : hasOneNow(),
+      ]);
+      if (hasOne) {
+        holdFoundingChoice(null);
+        go.intoApp(null);
+        return;
+      }
+      if (!saved) {
         setStep("name");
         return;
       }
+      tried.current = true;
       record({ step: "open-chapter", outcome: "reached" });
       let id: string | null;
       try {
@@ -322,6 +405,8 @@ export function useFoundFlow({
       // Each says so itself when it fails; neither keeps anyone waiting.
       void logo.send();
       void photo.send();
+      // They left while it was being made, and it is theirs all the same.
+      if (!here.current) go.intoApp(null);
     } finally {
       making.current = false;
     }
@@ -337,7 +422,7 @@ export function useFoundFlow({
       // Someone else started it meanwhile: on Find, its row now says so.
       holdFoundingChoice(null);
       say(START_WORDS.justOpened, "found-flow: already on Frapp");
-      go.toFind();
+      if (here.current) go.toFind();
       return;
     }
     setStep("name");

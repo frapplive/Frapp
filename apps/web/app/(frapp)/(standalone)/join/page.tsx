@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { JoinPage } from "@/frapp/onboarding/join/join-page";
 import {
   isLinkPreviewer,
   joinPreviewMetadata,
   originFromHeaders,
 } from "@/frapp/onboarding/join/invite-preview";
+import { FindPage } from "@/frapp/start/find/find-page";
+import { JoinPage } from "@/frapp/start/invite/join-page";
 
 /**
  * The tab's title, and with an invite in the URL the link's preview (#6562),
@@ -25,11 +26,7 @@ export async function generateMetadata({
   );
 }
 
-/**
- * Joining in the new Frapp (Cutover 4.2, #6560), served at `/join` to a
- * browser previewing the new app: an invite's house, or Find your chapter
- * (#8311), the page for an account with no chapter.
- */
+/** An invite's own house, or Find your chapter for someone without one. */
 export default function NewFrappJoinPage() {
-  return <JoinPage />;
+  return <JoinPage find={<FindPage />} />;
 }

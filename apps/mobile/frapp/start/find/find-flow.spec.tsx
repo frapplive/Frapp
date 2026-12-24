@@ -259,6 +259,17 @@ describe("finding your chapter on the phone", () => {
     expect(words()).toBe("");
   });
 
+  it("still has a link's search once they have signed in", async () => {
+    state.status = "unauthenticated";
+    vi.mocked(useLocalSearchParams).mockReturnValue({ chapter: KTG });
+    await draw();
+    act(() => tree!.unmount());
+    state.status = "authenticated";
+    vi.mocked(useLocalSearchParams).mockReturnValue({});
+    await draw();
+    expect(field(START_WORDS.findTitle).props.value).toBe(KTG);
+  });
+
   it("is only the room until it is known who it is for, with the way out", async () => {
     state.chapters = read(undefined);
     await draw();

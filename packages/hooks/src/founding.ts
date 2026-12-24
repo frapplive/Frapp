@@ -134,6 +134,11 @@ export type FoundingChoice = {
   /** The organization the row names, which decides the letters rule. */
   matchedOrgName: string | null;
   archetype: string;
+  /**
+   * The school's own id, where one described by hand picked it from the list
+   * and didn't type it. A directory row brings its own.
+   */
+  schoolId?: string | null;
 };
 
 /**
@@ -194,6 +199,7 @@ export function choiceByHand(fields: {
   org: string;
   chapter: string;
   school: string;
+  schoolId?: string | null;
   archetype: string;
 }): FoundingChoice {
   const named = withOrgName(EMPTY_CHAPTER_IDENTITY, fields.org.trim(), false);
@@ -207,6 +213,7 @@ export function choiceByHand(fields: {
     directoryId: null,
     matchedOrgName: null,
     archetype: getArchetype(fields.archetype).key,
+    schoolId: fields.schoolId ?? null,
   };
 }
 
@@ -229,6 +236,7 @@ export type FoundChapterBody = {
   university: string;
   org_archetype: string;
   directory_id?: string;
+  school_id?: string;
   accept_terms_privacy: true;
   branding: ChapterIdentityBranding & { show_greek_letters?: false };
 };
@@ -246,7 +254,11 @@ export function foundChapterBody(choice: FoundingChoice): FoundChapterBody {
     name: choice.identity.name.trim(),
     university: choice.identity.university.trim(),
     org_archetype: choice.archetype,
-    ...(choice.directoryId ? { directory_id: choice.directoryId } : {}),
+    ...(choice.directoryId
+      ? { directory_id: choice.directoryId }
+      : choice.schoolId
+        ? { school_id: choice.schoolId }
+        : {}),
     accept_terms_privacy: true,
     branding: {
       ...chapterIdentityBranding(choice.identity),

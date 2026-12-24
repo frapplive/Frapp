@@ -55,6 +55,8 @@ import { FrappClientProvider } from "./use-frapp-client";
 import { fakeStartFunnel } from "./test-start-funnel";
 import {
   FIND_KINDS,
+  type FindMemory,
+  type FindPlace,
   forgetFindFlow,
   searchToStartWith,
   useFindFlow,
@@ -143,15 +145,21 @@ describe("useFindFlow", () => {
       </FrappClientProvider>
     </QueryClientProvider>
   );
-  type Props = { userId: string | null; email: string; starts: string };
+  type Props = {
+    userId: string | null;
+    email: string;
+    starts: string;
+    memory?: FindMemory;
+  };
   function open(props: Partial<Props> = {}) {
     const { result, rerender, unmount } = renderHook(
-      ({ userId, email, starts }: Props) =>
+      ({ userId, email, starts, memory }: Props) =>
         useFindFlow({
           app: "mobile",
           account: { userId, email },
           offline: false,
           starts,
+          memory,
           waits: WAITS,
           go,
         }),
@@ -639,14 +647,82 @@ describe("useFindFlow", () => {
     });
   });
 
+  describe("a link opened before signing in", () => {
+    const signedOut = (starts: string) => open({ userId: null, starts });
+
+    it("is still what is searched for once they have, without the link's words", () => {
+      signedOut("Kappa Tau Gamma").unmount();
+      const page = open();
+      expect(page.now.query).toBe("Kappa Tau Gamma");
+      page.look("Kappa");
+      page.unmount();
+      expect(open().now.query).toBe("Kappa");
+    });
+
+    it("is the last one opened, and gives way to one opened since", () => {
+      signedOut("Kappa Tau Gamma").unmount();
+      signedOut("Zeta Beta Zeta").unmount();
+      expect(open().now.query).toBe("Zeta Beta Zeta");
+      expect(open({ starts: "Omega Chi" }).now.query).toBe("Omega Chi");
+    });
+
+    it("never takes the place of a page that was left, while it is read who is here", () => {
+      const first = open({ starts: "Kappa" });
+      first.look("Omega Chi");
+      first.unmount();
+      const page = open({ userId: null, starts: "Kappa" });
+      page.rerender({ userId: "u-casey" });
+      expect(page.now.query).toBe("Omega Chi");
+    });
+  });
+
+  describe("kept in a browser's tab, through a reload", () => {
+    function tab(stored: string | null = null) {
+      const memory: FindMemory = {
+        read: () => (stored ? (JSON.parse(stored) as FindPlace) : null),
+        write: (left) => {
+          stored = left && JSON.stringify(left);
+        },
+      };
+      return { memory, read: () => stored };
+    }
+
+    it("comes back to the step it was at, with what was typed", () => {
+      const { memory, read: kept } = tab();
+      const first = open({ memory });
+      first.look("Kappa Tau Gamma");
+      first.do((flow) => flow.addByHand());
+      first.do((flow) => flow.next());
+      first.do((flow) => flow.typeIn("Epsilon Chi"));
+      first.unmount();
+
+      const again = open({ memory: tab(kept()).memory });
+      expect(again.now.step).toBe("chapter");
+      expect(again.now.typedIn).toBe("Epsilon Chi");
+      expect(again.now.house).toMatchObject({ name: "Kappa Tau Gamma" });
+    });
+
+    it("starts afresh from one that an older build kept", () => {
+      const kept = (place: object) =>
+        tab(JSON.stringify({ userId: "u-casey", starts: "", place })).memory;
+      for (const place of [
+        { step: "gone", query: "Kappa", draft: null, theirs: null },
+        { step: "school", query: "Kappa", draft: null, theirs: null },
+        { step: "on-frapp", query: "Kappa", draft: null, theirs: null },
+      ]) {
+        const page = open({ memory: kept(place) });
+        expect(page.now.step).toBe("find");
+        expect(page.now.query).toBe("");
+        page.unmount();
+      }
+    });
+  });
+
   describe("invites waiting for the account", () => {
-    it("shows them until something is typed, and opens one", () => {
+    it("has them, and opens one", () => {
       reads.offers = read([INVITE]);
       const page = open();
       expect(page.now.invites).toEqual([INVITE]);
-      page.look("Kappa");
-      expect(page.now.invites).toEqual([]);
-      page.look("");
       page.do((flow) => flow.openInvite("tok-north"));
       expect(go.toInvite).toHaveBeenCalledWith("tok-north");
     });
@@ -655,11 +731,8 @@ describe("useFindFlow", () => {
   describe("signed in with an address Apple made up (#5775)", () => {
     const HIDDEN = { email: "x7@privaterelay.appleid.com" };
 
-    it("says so at rest", () => {
-      const page = open(HIDDEN);
-      expect(page.now.relay).toBe(true);
-      page.look("Kappa");
-      expect(page.now.relay).toBe(false);
+    it("says so", () => {
+      expect(open(HIDDEN).now.relay).toBe(true);
       expect(open().now.relay).toBe(false);
     });
 

@@ -18,7 +18,8 @@ import { AnalyticsProvider } from "@/lib/analytics-provider";
 import { ObservabilityIdentityProvider } from "@/lib/observability-identity-provider";
 import { AuthSessionProvider } from "@/lib/auth-session";
 import { KeyboardProviderGuarded } from "@/lib/keyboard";
-import { FIGTREE_FACES, FrappThemeProvider, useFrappTheme } from "@/lib/theme";
+import { fontFaces } from "@/frapp/theme";
+import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initMobilePostHog } from "@/lib/posthog/client";
 import { PressCapture } from "@/lib/posthog/press-capture";
@@ -130,14 +131,16 @@ function RootLayoutContent() {
 }
 
 function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts(FIGTREE_FACES);
+  const [fontsLoaded, fontError] = useFonts(fontFaces);
   const appMounted = Boolean(fontsLoaded || fontError);
 
   return (
     <>
       {/* The app mounts once Figtree is registered (a failed load falls back to
           the system face), under the launch logo, which covers it until its
-          first screen is ready. */}
+          first screen is ready. Every face, so no layout below waits for one:
+          a group of routes with nothing drawn in it has no open route, and
+          reads as its first file (`/chapters`, on a cold start at an invite). */}
       {appMounted ? <RootProviders /> : null}
       <LaunchCover appMounted={appMounted} />
     </>

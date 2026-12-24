@@ -78,12 +78,15 @@ export function Says({
 export function Later({
   label,
   onClick,
+  href,
   held = false,
   track,
   strong = false,
 }: {
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
+  /** Somewhere outside Frapp, in a tab of its own, instead of a press. */
+  href?: string;
   /** It can't be done yet, and its words say when. */
   held?: boolean;
   /** Its recorded name, where the label is built at runtime. */
@@ -92,24 +95,38 @@ export function Later({
   strong?: boolean;
 }) {
   const { beside } = useAround();
+  const className = cn(
+    // Its press is taller than its words, which sit close under the button.
+    "fr:-mt-1 fr:-mb-1.5 fr:min-h-touch fr:rounded-control fr:border-0 fr:bg-transparent fr:font-sans fr:text-label fr:font-medium fr:tabular-nums",
+    beside ? "fr:self-start fr:px-0" : "fr:self-center fr:px-4",
+    held
+      ? "fr:cursor-default fr:text-text-faint"
+      : cn(
+          "fr:cursor-pointer fr:hover:text-text fr:active:text-text",
+          strong ? "fr:text-text" : "fr:text-text-muted",
+        ),
+    FOCUS_CLASS,
+  );
+  if (href) {
+    return (
+      <a
+        {...pressAttributes(track ?? label)}
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={cn("fr:inline-flex fr:items-center fr:no-underline", className)}
+      >
+        {label}
+      </a>
+    );
+  }
   return (
     <button
       {...pressAttributes(track ?? label, held ? "greyed" : undefined)}
       type="button"
       disabled={held}
       onClick={onClick}
-      className={cn(
-        // Its press is taller than its words, which sit close under the button.
-        "fr:-mt-1 fr:-mb-1.5 fr:min-h-touch fr:rounded-control fr:border-0 fr:bg-transparent fr:font-sans fr:text-label fr:font-medium fr:tabular-nums",
-        beside ? "fr:self-start fr:px-0" : "fr:self-center fr:px-4",
-        held
-          ? "fr:cursor-default fr:text-text-faint"
-          : cn(
-              "fr:cursor-pointer fr:hover:text-text fr:active:text-text",
-              strong ? "fr:text-text" : "fr:text-text-muted",
-            ),
-        FOCUS_CLASS,
-      )}
+      className={className}
     >
       {label}
     </button>

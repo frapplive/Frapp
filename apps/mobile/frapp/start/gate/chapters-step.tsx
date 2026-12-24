@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Redirect, useRouter } from "expo-router";
 import {
   type ChapterOpened,
   useYourChapters,
@@ -42,9 +42,6 @@ export function ChaptersStep() {
     track: "your-chapters: open failed",
     retry: yours.tryAgain,
   });
-  useEffect(() => {
-    if (status === "unauthenticated") router.replace(SIGN_IN_FLOW_PATH);
-  }, [status, router]);
 
   const { opened, chapters, unread } = yours;
   const outer = useAway();
@@ -68,6 +65,8 @@ export function ChaptersStep() {
     return () => clearTimeout(timer);
   }, [opened, away]);
 
+  if (status === "unauthenticated")
+    return <Redirect href={SIGN_IN_FLOW_PATH} />;
   return (
     <AwayProvider value={away}>
       <Stage
