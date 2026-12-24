@@ -12,15 +12,15 @@ const wrap = vi.hoisted(
 vi.mock("@/frapp/root/frapp-root", () => ({ FrappRoot: wrap("root") }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: wrap("app-gate") }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: wrap("shell") }));
-const runtime = vi.hoisted(() => ({ linkFor: undefined as unknown }));
+const runtime = vi.hoisted(() => ({ openRow: undefined as unknown }));
 vi.mock("@/lib/desktop/desktop-runtime", () => ({
-  DesktopRuntime: ({ linkFor }: { linkFor?: unknown }) => {
-    runtime.linkFor = linkFor;
+  DesktopRuntime: ({ openRow }: { openRow?: unknown }) => {
+    runtime.openRow = openRow;
     return <span data-testid="desktop-runtime" />;
   },
 }));
 
-import { entryAddress } from "@/frapp/shell/bell";
+import { openEntry } from "@/frapp/shell/bell";
 import NewFrappLayout from "./layout";
 
 /**
@@ -56,6 +56,6 @@ describe("the new Frapp's layout", () => {
     expect(screen.getByTestId("root").contains(desktop)).toBe(true);
     expect(screen.getByTestId("app-gate").contains(desktop)).toBe(false);
     // A click opens what the new bell's entry opens, not today's address.
-    expect(runtime.linkFor).toBe(entryAddress);
+    expect(runtime.openRow).toBe(openEntry);
   });
 });

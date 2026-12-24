@@ -8,7 +8,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AskHost } from "@/frapp/ui/ask-host";
 import { useInFront } from "@/frapp/ui/in-front";
-import { Layer, LayerHost } from "@/frapp/ui/layer";
+import { isLayerOpen, Layer, LayerHost } from "@/frapp/ui/layer";
 import { Sheet } from "@/frapp/ui/sheet";
 import { ask } from "@/lib/ask";
 import { fakePages, fakeScreen } from "@/test/fake-screen";
@@ -79,6 +79,26 @@ describe("Layer, once another screen covers its own", () => {
     expect(
       host("layer-host-screen")[0]!.props.accessibilityElementsHidden,
     ).toBe(false);
+  });
+
+  it("tells what opens a page whether one is over the page in front", () => {
+    draw(
+      <>
+        <Layer onBack={vi.fn()}>
+          <Text>A sheet</Text>
+        </Layer>
+        <Layer onBack={vi.fn()}>
+          <Text>Its menu</Text>
+        </Layer>
+      </>,
+    );
+    expect(isLayerOpen()).toBe(true);
+    act(() => screen.blur());
+    expect(isLayerOpen()).toBe(false);
+    act(() => screen.focus());
+    expect(isLayerOpen()).toBe(true);
+    act(() => tree!.unmount());
+    expect(isLayerOpen()).toBe(false);
   });
 
   it("comes back as it was left", () => {
@@ -260,6 +280,8 @@ describe("Layer, drawn above the pages", () => {
     act(() => {
       answer = ask({ title: "Switch chapter?", confirmLabel: "Switch" });
     });
+    // No page would come up over either.
+    expect(isLayerOpen()).toBe(false);
     act(() => pages.push("channel-2"));
     expect(shown("passive-layer")).toEqual([true]);
     expect(shown()).toEqual([true]);

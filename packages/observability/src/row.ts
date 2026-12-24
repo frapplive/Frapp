@@ -1,6 +1,20 @@
 /** The kinds the web and the phone write; the API writes the rest. */
-export const CLIENT_ROW_KINDS = ["act", "screen", "shown", "fact"] as const;
+export const CLIENT_ROW_KINDS = [
+  "act",
+  "screen",
+  "shown",
+  "fact",
+  "check",
+] as const;
 export type ClientRowKind = (typeof CLIENT_ROW_KINDS)[number];
+
+/** What an open chat checks of itself (`chat-checks.ts` in `@repo/hooks`). */
+export const CHECKS = [
+  "mine-on-screen",
+  "messages-in-order",
+  "real-names",
+] as const;
+export type CheckName = (typeof CHECKS)[number];
 
 export const OUTCOMES = [
   "ok",
@@ -27,17 +41,18 @@ export interface Row {
   at: string;
   /**
    * `act` is one call an app made to the API, `screen` one screen opened,
-   * `shown` something the app put up (a sheet, a toast, an error card). Every
-   * night, `state` is how a chapter stands and `forget` is a deleted account.
+   * `shown` something the app put up (a sheet, a toast, an error card), and
+   * `check` something a screen found wrong with itself. Every night, `state` is
+   * how a chapter stands and `forget` is a deleted account.
    */
   kind: "request" | "job" | ClientRowKind | "state" | "forget";
   /**
-   * `POST /v1/tasks/{id}`, the job's own name, the screen, the thing shown, or
-   * the fact's.
+   * `POST /v1/tasks/{id}`, the job's own name, the screen, the thing shown, the
+   * fact's, or the check's.
    */
   name: string;
   outcome?: Outcome;
-  /** The refusal's code, or where something went wrong although it answered. */
+  /** The refusal's code, where something went wrong although it answered, or what a check found. */
   code?: string;
   ms?: number;
   person?: string;

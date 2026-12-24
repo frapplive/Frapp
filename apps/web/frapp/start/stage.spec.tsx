@@ -11,9 +11,12 @@ import {
   type HouseFrame,
   type HouseView,
 } from "@repo/house-scene/view";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { size, space, startShade, timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
-import { AwayProvider } from "./away";
+import { type Away, AwayProvider } from "./away";
+import { useContentReady } from "../ui/content-ready";
 import { TextField } from "../ui/field";
 import { FieldRelay, Stage, WithResults } from "./stage";
 import { leaveForProvider } from "./walk-in";
@@ -186,6 +189,69 @@ describe("a step over the house on the web", () => {
     act(() => void vi.advanceTimersByTime(timing.stepTakesTaps));
     fireEvent.click(screen.getByText("two"), { detail: 2 });
     expect(press).toHaveBeenCalledOnce();
+  });
+});
+
+/** Its row says how long somebody looked at a house with nothing said yet. */
+describe("a step as a screen", () => {
+  function At({ screen: name }: { screen: string }) {
+    useContentReady(name, `/${name}`);
+    return null;
+  }
+  const page = (
+    name: string,
+    words: string | null,
+    { away: put = "no", view = FRAPP_HOUSE as HouseView } = {} as {
+      away?: Away;
+      view?: HouseView;
+    },
+  ) => (
+    <AwayProvider value={put}>
+      <At screen={name} />
+      <Stage step={words ?? "reading"} label="Step" view={view}>
+        {words ? <p>{words}</p> : null}
+      </Stage>
+    </AwayProvider>
+  );
+  const passes = (ms: number) =>
+    act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => setRecorder(null));
+
+  it("is there once its words are up: read, walked to and not put away", async () => {
+    const { rows } = recordRows();
+    house.arrived = false;
+    const { rerender } = render(page("join", null, { view: ROOM }));
+    await passes(1_000);
+    rerender(page("join", "Name", { view: ROOM }));
+    await passes(1_000);
+    house.arrived = true;
+    rerender(page("join", "Name", { view: ROOM }));
+    await passes(1_000);
+    // Another step of it, and its words put away as they go in.
+    rerender(page("join", "Photo", { view: ROOM }));
+    rerender(page("join", "Photo", { view: ROOM, away: "through" }));
+    await passes(1_000);
+    const [row, ...more] = await rows();
+    expect(row).toMatchObject({ kind: "screen", name: "join", outcome: "ok" });
+    expect(row!.ms).toBeGreaterThanOrEqual(2_000);
+    expect(row!.ms).toBeLessThan(2_100);
+    expect(more).toEqual([]);
+  });
+
+  it("is none that never had words: whoever is signed in is sent on from sign-in", async () => {
+    const { rows } = recordRows();
+    const { rerender } = render(
+      page("sign-in", "Ways in", { away: "leaving" }),
+    );
+    await passes(500);
+    rerender(page("welcome", null));
+    await passes(500);
+    rerender(page("join", "Find your chapter"));
+    await passes(100);
+    expect(await rows()).toMatchObject([
+      { name: "join", outcome: "ok", facts: { start: "cold" } },
+    ]);
   });
 });
 

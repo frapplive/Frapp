@@ -34,6 +34,7 @@ describe("a row an app sent", () => {
       { kind: "screen", name: "tasks/[id]" },
       { kind: "shown", name: "sheet-opened" },
       { kind: "fact", name: "contact-email" },
+      { kind: "check", name: "mine-on-screen", code: "not-drawn" },
     ]) {
       expect(clientRow({ ...ROW, ...more })).toMatchObject(more);
     }
@@ -52,6 +53,10 @@ describe("a row an app sent", () => {
     ["a call in capitals", { ...ROW, name: "POST /V1/chat/reports" }],
     ["a call with a slash too many", { ...ROW, name: "GET /v1//rush" }],
     ["shown by nothing of ours", { ...ROW, kind: "shown", name: "a-word" }],
+    [
+      "a check that isn't one of ours",
+      { ...ROW, kind: "check", name: "a-word" },
+    ],
     ["a screen by its address", { ...ROW, kind: "screen", name: `t/${UUID}` }],
     ["a sentence for a name", { ...ROW, kind: "shown", name: "call Bob" }],
     ["no time", { ...ROW, at: "yesterday" }],

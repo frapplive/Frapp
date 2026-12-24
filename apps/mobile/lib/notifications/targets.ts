@@ -35,10 +35,10 @@
  * review or its request for more time) takes its phone pathname and parameter
  * name from `@repo/validation`'s `WEB_ADDRESSES`, the table a web link tapped
  * on the phone is opened from (#6191), so a rename there moves both doors at
- * once. Nothing checks the name a screen reads its parameter under: this
- * file's spec spells each destination out, so a rename fails it, and whoever
- * updates it must change the screen too. `lib/links/web-address-link.spec.ts`
- * checks every one of the table's phone pathnames against the route files.
+ * once. `where-they-land.spec.tsx` opens every push's path with expo-router's
+ * own reading of the route files, and holds each screen to reading what the
+ * path carries. `lib/links/web-address-link.spec.ts` checks every one of the
+ * table's phone pathnames against the route files.
  * A thread push (`threadTarget`) still spells `/chat-thread` and its
  * parameters out, as the link reader's thread does.
  *
@@ -208,6 +208,15 @@ const BILLING: NotificationTarget = {
 const STUDY: NotificationTarget = { pathname: "/study" };
 
 /**
+ * Hours a member logged, for whoever approves them: the flip map opens Waiting
+ * for review. Without `view`, Activity's push is the weekly recap's.
+ */
+const HOURS_TO_REVIEW: NotificationTarget = {
+  pathname: "/activity",
+  params: { view: "hours" },
+};
+
+/**
  * Where an unrecognized or malformed target lands. Always renderable.
  *
  * Exported because callers legitimately need to ask "did this resolve, or did
@@ -344,6 +353,9 @@ export function resolveNotificationTarget(
   // What study hours you owe opens your Hours on Study (#8758); the rest of
   // `service` is about hours you logged.
   if (screen === "service" && str(target, "view") === "study") return STUDY;
+  if (screen === "activity" && str(target, "view") === "hours") {
+    return HOURS_TO_REVIEW;
+  }
   const route = screen ? ROUTES[screen] : undefined;
   if (!route) return FALLBACK;
 

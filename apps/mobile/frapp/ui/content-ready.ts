@@ -59,7 +59,7 @@ function send(move: MoveRecord): void {
 export const phoneMoveTimer = createMoveTimer({ now, onMove: send });
 
 /** The next frame, or the next turn where there are no frames (tests). */
-export function nextFrame(run: () => void): void {
+function nextFrame(run: () => void): void {
   if (typeof requestAnimationFrame === "undefined") setTimeout(run, 0);
   else requestAnimationFrame(() => run());
 }
@@ -110,11 +110,17 @@ export function contentUncovered(): void {
  * The route's marker, mounted once over every new-look screen
  * (`shell/move-timer.tsx`): `screen` is a route name (`moveScreenFor`),
  * `of` what re-arms it (the route with its parameters), never sent.
+ * `unmarked` is `of` without the marks a screen takes off its own route, which
+ * re-arm nothing as they go.
  */
-export function useContentReady(screen: string, of: string): void {
+export function useContentReady(
+  screen: string,
+  of: string,
+  unmarked = of,
+): void {
   useEffect(() => {
-    gate.arm(screen, of);
-  }, [screen, of]);
+    gate.arm(screen, of, unmarked);
+  }, [screen, of, unmarked]);
 }
 
 /**
@@ -123,7 +129,7 @@ export function useContentReady(screen: string, of: string): void {
  * holds the one on top. A layout effect, so a skeleton drawn in the same
  * commit as the route's marker holds before the marker arms.
  */
-export function useHoldContent(): void {
-  const inFront = useInFront();
-  useLayoutEffect(() => (inFront ? gate.hold() : undefined), [inFront]);
+export function useHoldContent(showing = true): void {
+  const holds = useInFront() && showing;
+  useLayoutEffect(() => (holds ? gate.hold() : undefined), [holds]);
 }

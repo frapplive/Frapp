@@ -11,6 +11,7 @@ import { isOpenPage } from "@/lib/auth/open-pages";
 import { signInPath } from "@/lib/auth/redirect";
 import { readSession } from "@/lib/auth/request-token";
 import { signOutCurrentSession, signingOutHere } from "@/lib/auth/session";
+import { goOnTo } from "@/lib/go-on";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 
 /**
@@ -88,7 +89,7 @@ export async function signInFirst(): Promise<void> {
   }
   if (leaving || mayStaySignedOut()) return;
   const { pathname, search } = window.location;
-  window.location.replace(signInPath(`${pathname}${search}`));
+  goOnTo(signInPath(`${pathname}${search}`));
 }
 
 /**

@@ -210,6 +210,14 @@ interface SendOptions {
   keepDraft?: boolean;
   /** Told once the outbox holds the message (`sendMessage`'s). */
   onQueued?: () => void;
+  /** The id the message goes by here, for a caller that looks for it. */
+  clientMessageId?: string;
+  /**
+   * Told when the outbox refused a composer's message, whose row is off the
+   * list again. The answer doesn't say so: it is the composer's, and `true`
+   * too where the next message was already started.
+   */
+  onRefused?: () => void;
 }
 
 /**
@@ -344,7 +352,7 @@ export interface UseChatChannelResult {
    */
   sendGif: (
     gif: OutgoingGif,
-    opts?: { replyToId?: string | null },
+    opts?: { replyToId?: string | null; clientMessageId?: string },
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
   /**
    * The card waiting in the composer (#8187), sent with the words typed
@@ -354,6 +362,8 @@ export interface UseChatChannelResult {
   sendCard: (
     card: ComposerCard,
     note: CardNote | null,
+    /** A GIF's, as `send`'s: any other card is the server's message. */
+    clientMessageId?: string,
   ) => ReturnType<typeof sendComposerCard>;
   /**
    * The + sheet's New task form (#3865): chat-core's `postTask` into this
@@ -1117,7 +1127,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       ) {
         return false;
       }
-      const clientMessageId = randomClientId();
+      const clientMessageId = options?.clientMessageId ?? randomClientId();
       rememberLocalPhotos(
         clientMessageId,
         staged.map((photo) => ({
@@ -1185,6 +1195,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // go anywhere — but only onto the channel this send was actually for;
         // see the generation/channel guard above.
         forgetLocalPhotos(clientMessageId);
+        options?.onRefused?.();
         if (currentChannelIdRef.current === forChannelId) {
           if (
             latestDraftRef.current.trim() ||
@@ -1271,7 +1282,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   );
 
   const sendCard = useCallback(
-    (card: ComposerCard, note: CardNote | null) => {
+    (card: ComposerCard, note: CardNote | null, clientMessageId?: string) => {
       if (!channelId || !ctx) {
         return Promise.resolve({
           ok: false as const,
@@ -1291,6 +1302,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               gif,
               keepDraft: true,
               mentionPicks: note?.mentionPicks ?? null,
+              clientMessageId,
             }),
           ),
       );
@@ -1301,7 +1313,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const sendGif = useCallback(
     async (
       gif: OutgoingGif,
-      opts?: { replyToId?: string | null },
+      opts?: { replyToId?: string | null; clientMessageId?: string },
     ): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
       try {
@@ -1311,6 +1323,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           gif,
           replyToId: opts?.replyToId ?? null,
           keepDraft: true,
+          clientMessageId: opts?.clientMessageId,
         });
         return { ok: true };
       } catch (error) {

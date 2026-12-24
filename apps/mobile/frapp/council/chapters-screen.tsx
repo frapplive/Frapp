@@ -48,6 +48,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
 import { SectionHeader } from "../ui/section-header";
@@ -113,6 +114,7 @@ export function ChaptersScreen() {
   const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const invitesQuery = useCouncilChapterInvites({ enabled: view.invited });
   const [list, setList] = useState<CouncilChaptersList>("chapters");
+  useOpenedAgain(() => setList("chapters"));
   const onOfficers = view.officers && list === "officers";
   const officers = useCouncilOfficerList({ enabled: onOfficers });
   const steps = useCouncilChapterSteps({ held, tell });

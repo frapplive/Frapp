@@ -40,6 +40,8 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - The jump to the last channel happens once per app process and only at launch, and signing in or joining counts as one: a list that answers late, or a member who has already left chat home, gets no jump, and a notification tap that launched the app wins.
 - The jump lands rather than slides, and chat home holds its list behind the skeleton while the jump may still happen, so the list never flashes first.
 - A push for a channel while a channel is open replaces it instead of stacking a second, so back still reaches chat home. Over a thread it is pushed, so back returns to the thread, then its channel.
+- A push for the screen already in front opens no second copy of it. It goes back to its first tab or list and is read again, and what was typed on it stays.
+- With a sheet, a menu or a photo open, a push opens its screen over the one in front and replaces nothing, even where it is that same screen. The member sees it, and back returns to the sheet as it was left. A tab is never opened twice, so a push for the tab in front reads it again under the sheet.
 
 ### The launch logo
 - The native splash and the launch emblem are drawn at the same size, place and colour from one source (`lib/launch/launch-look.ts`, held to `app.json` by its spec), so the hand-off can't be seen.

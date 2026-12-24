@@ -55,6 +55,12 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "activity" }))).toEqual({
       pathname: "/activity",
     });
+    // Hours a member logged, for whoever approves them.
+    expect(
+      resolveNotificationTarget(
+        payload({ screen: "activity", view: "hours", entryId: "h1" }),
+      ),
+    ).toEqual({ pathname: "/activity", params: { view: "hours" } });
     // A recruitment follow-up or interest-form submission (#5934, #5977).
     expect(
       resolveNotificationTarget(payload({ screen: "rush", candidateId: "p1" })),

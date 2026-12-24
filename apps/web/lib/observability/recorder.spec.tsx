@@ -1,5 +1,5 @@
 import { captureException } from "@sentry/nextjs";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render } from "@testing-library/react";
 import { putSignedUpload } from "@repo/hooks/put-signed-upload";
@@ -107,8 +107,14 @@ async function draw(children: React.ReactNode = null) {
   return page;
 }
 
+/** How old the page is as a test starts, however long this worker has run. */
+const PAGE_AGE_MS = 3_000;
+
 let people = 0;
 beforeEach(() => {
+  const clock = performance.now.bind(performance);
+  const opened = clock() - PAGE_AGE_MS;
+  vi.spyOn(performance, "now").mockImplementation(() => clock() - opened);
   show("visible");
   // A page's own: one that has just sent its rows waits a minute.
   startRecorder();
@@ -141,8 +147,14 @@ afterEach(async () => {
 /** The rows about what the member did, without those of the reads around it. */
 const shown = (rows: ClientRow[]) => rows.filter((row) => row.kind !== "act");
 
-function Page({ loading }: { loading: boolean }) {
-  useContentReady("tasks", `/tasks?${auth.user}`);
+function Page({
+  screen = "tasks",
+  loading,
+}: {
+  screen?: string;
+  loading: boolean;
+}) {
+  useContentReady(screen, `/${screen}?${auth.user}`);
   return loading ? (
     <Skeleton label="Loading">
       <span />
@@ -151,15 +163,57 @@ function Page({ loading }: { loading: boolean }) {
 }
 
 describe("one row each, from the app's own code", () => {
-  it("a screen, with how long until its content", async () => {
+  it("a screen, with how long until its content: a start's from when the page began", async () => {
     const page = await draw(<Page loading />);
     await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
     page.rerender(tree(<Page loading={false} />));
     await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
     const [row, ...more] = shown(await sent());
     expect(more).toEqual([]);
-    expect(row).toMatchObject({ kind: "screen", name: "tasks", outcome: "ok" });
-    expect(row!.ms).toBeGreaterThanOrEqual(50);
+    expect(row).toMatchObject({
+      kind: "screen",
+      name: "tasks",
+      outcome: "ok",
+      facts: { start: "cold" },
+    });
+    expect(row!.ms).toBeGreaterThanOrEqual(PAGE_AGE_MS + 50);
+  });
+
+  it("a start that went on from the welcome into the app, whose root reads the session again: one visit", async () => {
+    const root = (screen: string, loading: boolean) => (
+      <Fragment key={screen}>
+        {tree(<Page screen={screen} loading={loading} />)}
+      </Fragment>
+    );
+    const page = render(root("welcome", true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    act(() => void toast({ line: "Saved" }));
+    page.rerender(root("chat", true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    page.rerender(root("chat", false));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    const rows = shown(await sent());
+    expect(rows).toMatchObject([
+      { name: "toast-shown", screen: "welcome" },
+      { kind: "screen", name: "chat", outcome: "ok", facts: { start: "cold" } },
+    ]);
+    expect(rows[1]!.ms).toBeGreaterThanOrEqual(PAGE_AGE_MS + 100);
+    expect(new Set(rows.map(({ visit }) => visit)).size).toBe(1);
+  });
+
+  it("a screen that waited with no connection, saying so", async () => {
+    const page = await draw(<Page loading />);
+    const line = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    act(() => void window.dispatchEvent(new Event("offline")));
+    line.mockReturnValue(true);
+    act(() => void window.dispatchEvent(new Event("online")));
+    page.rerender(tree(<Page loading={false} />));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    getRecorder()?.upload()({ outcome: "ok" });
+    const [row, since] = shown(await sent());
+    expect(row).toMatchObject({ outcome: "ok", facts: { offline: true } });
+    expect(since).toMatchObject({ name: "upload", outcome: "ok" });
+    expect(since?.facts?.offline).toBeUndefined();
   });
 
   it("a toast", async () => {

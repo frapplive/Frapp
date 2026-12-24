@@ -28,6 +28,10 @@ export const QUIET_ROUTES = [
   "/v1/suggestions/:id/reports",
   "/v1/suggestions/:id/block",
   "/v1/events/:eventId/excuses",
+  // Marking a notification read never says whose it was, so that this one was a
+  // quiet feature's can't show by its row being missing.
+  "/v1/notifications/read",
+  "/v1/notifications/:id/read",
 ];
 
 type Body = Readonly<Record<string, unknown>>;
@@ -87,9 +91,13 @@ export function isQuietEvent(
 const QUIET_NAME =
   /(?:^|[^a-z])(?:bid|ballot|excuse|rush|recruit|pnm|interest|prospect|candidate|moderation|report(?!s(?:$|[^a-z]))|(?:un)?block)/i;
 
-/** Pages of theirs, and names on them, that don't say so. */
+/**
+ * Pages of theirs, and names on them, that don't say so. The last: a list that
+ * the phone's Settings opens from Chat, which is Blocked members, or from
+ * Chapter chat, which is the report queue. Its channels go by the same name.
+ */
 const QUIET_PAGE =
-  /^(?:(?:f|withdraw|school)(?:\/|$)|(?:council-form|school-page|school-section|withdraw-page)(?:$|[/:]))/;
+  /^(?:(?:f|withdraw|school)(?:\/|$)|(?:council-form|school-page|school-section|withdraw-page)(?:$|[/:])|settings-page\/(?:chat|chapter-chat)\/(?:.+\/)?view(?:\/|$))/;
 
 /**
  * Their sheets and toasts whose wording doesn't say so. The whole wording, in
@@ -152,6 +160,9 @@ export const offersQuietChoice = (sheet: string): boolean =>
  */
 export const QUIET_VISIT = "quiet";
 
+/** The fact a pressed notification leaves, whose category can be a quiet feature's. */
+export const NOTIFICATION_OPENED = "notification-opened";
+
 /** Whether a row is about a quiet feature, by everything on it that has a name. */
 export function isQuietRow({
   kind,
@@ -172,9 +183,12 @@ export function isQuietRow({
         (value) => typeof value === "string" && isQuietName(value),
       );
     case "fact":
-      return isQuietEvent(name, facts);
+      return (
+        isQuietEvent(name, facts) ||
+        (name === NOTIFICATION_OPENED && isQuietName(String(facts.category)))
+      );
     default:
-      // Its request says for itself (`isQuietRequest`).
+      // A request says for itself (`isQuietRequest`), and a check by its screen.
       return false;
   }
 }

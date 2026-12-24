@@ -9,9 +9,16 @@ describe("moveScreenFor on the phone (#7604)", () => {
     [route("(tabs)"), {}, "home"],
     [route("channel"), { channel: "5f0c" }, "channel"],
     [route("thread"), { channel: "5f0c", thread: "aa" }, "thread/channel"],
-    [route("settings-page"), { page: "members" }, "settings-page/page"],
+    [route("settings-page"), { page: "billing" }, "settings-page/billing"],
+    [
+      route("settings-page"),
+      { page: "roles", view: "role", item: "r-rec" },
+      "settings-page/roles/item/view",
+    ],
     [route("event"), { id: "8c1e" }, "event/id"],
     [route("[...missing]"), { missing: ["jane-doe"] }, "[missing]"],
+    [["(auth)", "sign-in"], {}, "sign-in"],
+    [["(auth)", "chapters"], {}, "choose-chapter"],
   ])("names %j %j as %s", (segments, params, screen) => {
     const named = moveScreenFor(segments, "/somewhere", params);
     expect(named.screen).toBe(screen);
@@ -19,7 +26,11 @@ describe("moveScreenFor on the phone (#7604)", () => {
   });
 
   it("never names a route by a value it was opened with, or the words a catch-all caught", () => {
-    const { screen } = moveScreenFor(route("[...missing]"), "/jane-doe/5f0c2a", {});
+    const { screen } = moveScreenFor(
+      route("[...missing]"),
+      "/jane-doe/5f0c2a",
+      {},
+    );
     expect(screen).not.toMatch(/jane|5f0c/);
   });
 
@@ -28,12 +39,50 @@ describe("moveScreenFor on the phone (#7604)", () => {
       page: "members",
       "jane-doe": "1",
     });
-    expect(screen).toBe("settings-page/page");
+    expect(screen).toBe("settings-page/members");
+  });
+
+  it.each([["jane-doe"], [["billing", "jane-doe"]], ["Billing"], [""]])(
+    "names a page of Settings only when it is one of ours: not %j",
+    (page) => {
+      const { screen } = moveScreenFor(
+        route("settings-page"),
+        "/settings-page",
+        { page },
+      );
+      expect(screen).toBe(page ? "settings-page/page" : "settings-page");
+    },
+  );
+
+  it("names no other route by a value, though it is a page's", () => {
+    const { screen } = moveScreenFor(route("event"), "/event", {
+      id: "billing",
+      page: "billing",
+    });
+    expect(screen).toBe("event/id/page");
   });
 
   it("re-arms on another conversation in the same route", () => {
-    expect(moveScreenFor(route("channel"), "/channel", { channel: "a" }).of).not.toBe(
+    expect(
+      moveScreenFor(route("channel"), "/channel", { channel: "a" }).of,
+    ).not.toBe(
       moveScreenFor(route("channel"), "/channel", { channel: "b" }).of,
     );
+  });
+
+  it.each([
+    ["channel", { channel: "a" }, { message: "9" }],
+    ["channel", { channel: "a" }, { landing: "1" }],
+    ["channel", { channel: "a" }, { resume: "1" }],
+    ["thread", { channel: "a", thread: "b" }, { message: "9" }],
+    ["photo-album", { album: "a" }, { add: "1" }],
+    ["directory", {}, { new: "1" }],
+    ["(tabs)", {}, { then: "/event?id=e" }],
+  ])("says what %s %j is once it took %j off", (name, params, marks) => {
+    const at = (opened: Record<string, string>) =>
+      moveScreenFor(route(name), `/${name}`, opened);
+    const { of, unmarked } = at({ ...params, ...marks });
+    expect(unmarked).toBe(at(params).of);
+    expect(unmarked).not.toBe(of);
   });
 });
