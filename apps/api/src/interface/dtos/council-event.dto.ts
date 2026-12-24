@@ -3,7 +3,6 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
   IsISO8601,
@@ -53,6 +52,7 @@ import type {
   CouncilEventView,
 } from '../../application/services/council-event-views';
 import type { CouncilEventPerson } from '#domain/entities/council-event.entity';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 
 /** More chapters than any council has. */
 const PICKED_CHAPTERS_MAX = 200;
@@ -140,7 +140,7 @@ export class SaveCouncilEventDto implements CouncilEventInput {
 /** `PUT /v1/council/events/{id}/check-in`. */
 export class SetCouncilCheckInDto {
   @ApiProperty()
-  @IsBoolean()
+  @IsStrictBoolean()
   open: boolean;
 }
 
@@ -435,7 +435,7 @@ export class AddCouncilEventGoingDto {
 
 export class AnswerCouncilEventPickDto {
   @ApiProperty({ description: "The caller can't make it." })
-  @IsBoolean()
+  @IsStrictBoolean()
   cant: boolean;
 }
 

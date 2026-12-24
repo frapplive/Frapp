@@ -72,7 +72,12 @@ describe("a scan", () => {
     const { result } = scan();
     await waitFor(() => expect(result.current.at).toBe("here"));
     expect(sent("/v1/council-check-ins/mine")).toEqual([
-      [expect.anything(), { body: { event_id: "event-1", pass: "pass-1" } }],
+      [
+        expect.anything(),
+        expect.objectContaining({
+          body: { event_id: "event-1", pass: "pass-1" },
+        }),
+      ],
     ]);
   });
 

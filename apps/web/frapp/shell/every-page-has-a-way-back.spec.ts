@@ -75,6 +75,10 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // What a council shares with its school (#8827): one page for someone who
   // belongs to no space.
   "/school": "The school's page, with no shell around it.",
+  // The big screen's code for a council event (#8909): a projector's page,
+  // opened from a link on a slide by whoever is at the computer.
+  "/event-code/[key]":
+    "A council event's code for the room, with no shell around it.",
   // Sign-in (Cutover 4.6, #6564): before the app, outside the shell; it goes
   // forward by signing in, and the email code and password have their own
   // Back to the ways in.

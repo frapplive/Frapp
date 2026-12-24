@@ -98,6 +98,8 @@ const PUBLIC: Readonly<Record<string, string>> = {
   "/school":
     "What councils share with someone at the school (#8827), opened from its " +
     "email; the page asks for the sign-in.",
+  "/event-code/[key]":
+    "The code a council event's people scan (#8909), full screen for the room.",
 };
 
 /**

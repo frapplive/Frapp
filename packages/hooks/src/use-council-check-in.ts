@@ -117,8 +117,9 @@ export function useCouncilScan({
   const queryClient = useQueryClient();
   const started = useQuery({
     queryKey: ["council-scan", eventId, token],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error } = await client.POST("/v1/council-check-ins/start", {
+        signal,
         body: { event_id: eventId, token },
       });
       if (error) throw error;
@@ -134,8 +135,9 @@ export function useCouncilScan({
   const start = kept ?? started.data;
   const mine = useQuery({
     queryKey: ["council-scan", eventId, "mine", start?.pass],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const { data, error } = await client.POST("/v1/council-check-ins/mine", {
+        signal,
         body: { event_id: eventId, pass: start!.pass },
       });
       if (error) throw error;
