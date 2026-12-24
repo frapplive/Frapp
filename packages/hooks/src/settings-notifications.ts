@@ -74,6 +74,8 @@ const CATEGORY_ROW_LABELS: Readonly<Record<NotificationCategoryKey, string>> = {
   points: "Points you earn or lose",
   service: "Service hours approved or sent back",
   billing: "Invoices, dues and payments",
+  // Named for what sets it off: "New members" didn't say what the switch
+  // does (#4008).
   members: "Someone joins the chapter",
   reactions: "Reactions to your messages",
   recap: "Weekly recap on Sunday morning",
