@@ -81,6 +81,7 @@ try {
                                  'past_due_since', past_due_since,
                                  'billing_start', billing_start,
                                  'first_charge_pending', first_charge_pending,
+                                 'summer_off_from', summer_off_from,
                                  'enabled_modules', enabled_modules,
                                  'kind', kind) as row
          from chapters where id = $1`,

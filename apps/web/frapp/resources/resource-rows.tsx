@@ -168,7 +168,7 @@ export function ResourceRow({
                 className={
                   menuOpen
                     ? "fr:flex"
-                    : "fr:hidden fr:group-hover:flex fr:group-focus-within:flex fr:pointer-coarse:flex"
+                    : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
                 }
               >
                 <MoreMenu

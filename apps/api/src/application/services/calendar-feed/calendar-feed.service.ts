@@ -450,7 +450,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
   }
 
   private linkFor(base: string, token: string): CalendarFeedLink {
-    // The token rides in the query, not the path: the API's request log and
+    // The token rides in the query, not the path: the API's own logs and
     // Sentry keep a request's path and drop its query, so the credential
     // never lands in either.
     const url = `${base}/v1/calendar-feed/feed.ics?${new URLSearchParams({

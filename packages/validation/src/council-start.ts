@@ -1,8 +1,5 @@
 /** The words on a council's own pages, on web and phone. */
 
-/** The officer setup checklist's heading in a council's chat. */
-export const COUNCIL_SETUP_TITLE = "Set up your council";
-
 export const COUNCIL_HOME_COPY = {
   pending: "Pending approval",
   invite: "Invite delegates",

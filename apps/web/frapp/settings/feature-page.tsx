@@ -1,7 +1,7 @@
 "use client";
 
 import { failureLine } from "@repo/hooks/error-copy";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   FEATURE_PAGE_WORDS,
@@ -17,7 +17,7 @@ import {
 } from "@repo/hooks";
 import type { ModuleSettings } from "@repo/hooks/module-settings";
 import { moduleSettingId, settingMark } from "@repo/hooks/settings-search";
-import { goWithinPage } from "@/lib/address/address";
+import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -84,7 +84,7 @@ export function FeaturePage({
   opened?: FeatureView;
 }) {
   const page = featurePage(id);
-  const router = useRouter();
+  const replace = useReplaceAddress();
   const pathname = usePathname();
   const params = useSearchParams();
   const tab = featureTabFrom(page, params.get("tab"));
@@ -134,7 +134,7 @@ export function FeaturePage({
         query.set("tab", next);
         // In place, as the window moves between its pages (#7605).
         const href = `${pathname}?${query.toString()}`;
-        if (!goWithinPage(href, "replace")) router.replace(href);
+        replace(href);
       }}
       tabs={tabs.map((each) => ({
         value: each.id!,

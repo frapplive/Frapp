@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Pane } from "../ui/pane";
 
 interface PaneProps {
   back: { to: string } | null;
@@ -53,11 +55,11 @@ vi.mock("../ask/ask-panel", () => ({
 }));
 vi.mock("./new-pane", () => ({
   NewPane: ({ back, onClose }: PaneProps) => (
-    <section aria-label="New" data-back={back?.to ?? ""}>
+    <Pane aria-label="New" data-back={back?.to ?? ""}>
       <button type="button" onClick={onClose}>
         Close New
       </button>
-    </section>
+    </Pane>
   ),
 }));
 vi.mock("../ui/window", () => ({ Window: pass }));
@@ -233,7 +235,7 @@ describe("FrappShell", () => {
       expect(newPane()).toBeNull();
     });
 
-    it("gives the focus back to what opened it, and leaves it where the member put it", () => {
+    it("gives the focus back to what opened it, and leaves it where the member put it", async () => {
       render(shell());
       const at = (name: string) => {
         const button = screen.getByRole("button", { name });
@@ -245,7 +247,7 @@ describe("FrappShell", () => {
       at("Close New");
       press("Close New");
       expect(newPane()).toBeNull();
-      expect(opener).toHaveFocus();
+      await waitFor(() => expect(opener).toHaveFocus());
 
       press("New");
       const ask = at("Ask");
@@ -347,5 +349,26 @@ describe("FrappShell", () => {
     routerPush.mockClear();
     find.onOpenChannel!("ch1");
     expect(routerPush).toHaveBeenCalledWith("/chat?channel=ch1");
+  });
+
+  it("skips the sidebar with the first Tab, and moves the focus to the page (#8630)", async () => {
+    render(
+      <FrappShell>
+        <button type="button">On the page</button>
+      </FrappShell>,
+    );
+    await userEvent.tab();
+    const skip = screen.getByRole("link", { name: "Skip to content" });
+    expect(document.activeElement).toBe(skip);
+    const before = window.location.href;
+    await userEvent.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+    expect(window.location.href).toBe(before);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "On the page" }),
+    );
+    // The page's ground takes no focus from a press once it is left.
+    expect(screen.getByRole("main").hasAttribute("tabindex")).toBe(false);
   });
 });

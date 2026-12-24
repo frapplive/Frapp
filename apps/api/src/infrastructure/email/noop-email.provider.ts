@@ -8,6 +8,7 @@ import type {
   SendInviteEmailParams,
   SendBillingReminderEmailParams,
   SendCouncilAskEmailParams,
+  SendPlanCanceledEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
@@ -119,6 +120,13 @@ export class NoopEmailProvider implements IEmailProvider {
   sendCouncilAskEmail(params: SendCouncilAskEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) council ask from ${params.askedBy}: ${params.councilName}, ${params.chapterName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendPlanCanceledEmail(params: SendPlanCanceledEmailParams): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) plan canceled: ${params.chapterName}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

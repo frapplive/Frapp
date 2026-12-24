@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
+import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
 import type {
   ActivityCardReads,
   ActivityItemRead,
@@ -284,6 +285,12 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** What an officer said on the cancel screen. */
+export type PlanCancellationRow = PlanCancellation & {
+  created_at: string;
+  emailed_at: string | null;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -413,6 +420,8 @@ export interface Database {
       open_tasks: TableDefinition<OpenTask>;
       photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
       photo_albums: TableDefinition<PhotoAlbum>;
+      /** `20261224035629` (#8877): what officers said when canceling. */
+      plan_cancellations: TableDefinition<PlanCancellationRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -887,7 +896,7 @@ export interface Database {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
       };
-      /** `20261224031245` (#8916). Link notices that are due, each claimed for one try. */
+      /** `20261224062312` (#8916). Link notices that are due, each claimed for one try. */
       claim_council_link_notices: {
         Args: { p_limit: number; p_link_id?: string };
         Returns: CouncilChapterRow[];

@@ -125,11 +125,7 @@ describe("/events' forms", () => {
     ["new=task", ["events:create", "members:view"], "Calendar"],
     ["event=e1&edit=1", OFFICER, "Edit event form"],
     ["event=e1&edit=1", ["events:create", "members:view"], "Event beside"],
-    [
-      "event=e1&full=1&edit=1",
-      ["events:create", "members:view"],
-      "Event page",
-    ],
+    ["event=e1&full=1&edit=1", ["events:create", "members:view"], "Event page"],
     // Whoever made the event opens its Edit too (Paul, 2026-12-16).
     [
       "event=e1&edit=1",
@@ -189,7 +185,7 @@ describe("a task beside Calendar's list", () => {
       "/events?day=2026-12-15&view=tasks&task=t0",
     );
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.push).toHaveBeenLastCalledWith(
+    expect(state.replace).toHaveBeenLastCalledWith(
       "/events?day=2026-12-15&view=tasks",
     );
   });
@@ -259,7 +255,7 @@ describe("a posting beside Calendar's list", () => {
     state.push.mockClear();
     render(<EventsPlace />);
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.push).toHaveBeenLastCalledWith(
+    expect(state.replace).toHaveBeenLastCalledWith(
       "/events?view=tasks&whose=chapter",
     );
   });
@@ -309,7 +305,7 @@ describe("an event beside Calendar's list", () => {
       "/events?day=2026-12-18&task=t2",
     );
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-18");
+    expect(state.replace).toHaveBeenLastCalledWith("/events?day=2026-12-18");
   });
 
   it("goes back to the panel after Edit, or to the own page it came from", () => {
@@ -318,12 +314,12 @@ describe("an event beside Calendar's list", () => {
     state.params = new URLSearchParams("event=e1&edit=1");
     render(<EventsPlace />);
     fireEvent.click(screen.getByText("Edit event form"));
-    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1");
+    expect(state.replace).toHaveBeenLastCalledWith("/events?event=e1");
     cleanup();
     state.params = new URLSearchParams("event=e1&full=1&edit=1");
     render(<EventsPlace />);
     fireEvent.click(screen.getByText("Edit event form"));
-    expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
+    expect(state.replace).toHaveBeenLastCalledWith("/events?event=e1&full=1");
   });
 });
 
@@ -337,7 +333,7 @@ describe("a day beside Calendar's Month", () => {
     expect(screen.getByText("Calendar")).toBeTruthy();
     expect(screen.getByText("Day beside 2026-12-08")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.push).toHaveBeenLastCalledWith("/events");
+    expect(state.replace).toHaveBeenLastCalledWith("/events");
   });
 
   it("opens New task with Due set to day and returns to /events?day=D on Cancel", () => {

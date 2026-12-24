@@ -47,6 +47,8 @@ export const SHELL_PLACE_NAMES: Record<ShellPlace, string> = {
 
 /** The shell's own words, the same on both apps. */
 export const SHELL_WORDS = {
+  /** Web's first Tab: past the sidebar to the page. */
+  skipToContent: "Skip to content",
   /** The web sidebar's fold over the Directory and Recruitment. */
   more: "More",
   switchChapter: "Switch chapter",

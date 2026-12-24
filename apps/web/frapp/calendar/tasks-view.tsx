@@ -20,9 +20,9 @@ import {
   useTaskRowClaim,
   useTasksViewSection,
 } from "@repo/hooks/use-tasks-view";
-import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
+import { useCalendarMoves } from "./calendar-moves";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
@@ -372,10 +372,10 @@ function OpenRow({
   row: Extract<TaskViewRow, { kind: "open" }>;
   held: boolean;
 }) {
-  const router = useRouter();
+  const { open } = useCalendarMoves();
   const { claim, claiming } = useTaskRowClaim({
     toasts: TOASTS,
-    openTask: (id) => router.push(taskPagePath(id)),
+    openTask: (id) => open(taskPagePath(id)),
   });
   const hold = usePaidWriteHold();
   const hrefOf = usePostingPanelHref();

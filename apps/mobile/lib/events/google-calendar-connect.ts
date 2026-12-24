@@ -14,8 +14,6 @@ import {
 } from "@repo/hooks";
 import { appAlert } from "@/lib/ask";
 
-export { GOOGLE_CALENDAR_WEB } from "@repo/hooks";
-
 /**
  * Sign-ins this app has already finished, by return address and by sign-in.
  * Kept for the life of the process, not a screen: `Linking.useURL` hands

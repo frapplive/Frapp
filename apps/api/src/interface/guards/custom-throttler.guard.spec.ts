@@ -12,7 +12,6 @@ import { createHmac } from 'node:crypto';
 import {
   CustomThrottlerGuard,
   JWKS_REFRESH_INTERVAL_MS,
-  READ_THROTTLE_METHODS,
   THROTTLED_MESSAGE,
   UNVERIFIED_BEARER_LIMIT,
   UNVERIFIED_BEARER_THROTTLER,
@@ -24,6 +23,7 @@ import {
   AuthRejectedException,
   INVALID_TOKEN_MESSAGE,
 } from './auth-rejected.exception';
+import { READ_METHODS } from '../http/read-methods';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { WebhookController } from '../controllers/webhook.controller';
 import { ReportController } from '../controllers/report.controller';
@@ -1208,7 +1208,7 @@ describe('CustomThrottlerGuard', () => {
      * produce, and the test would still pass.
      */
     const bucketFor = (method: string): 'read' | 'write' =>
-      READ_THROTTLE_METHODS.has(method) ? 'read' : 'write';
+      READ_METHODS.has(method) ? 'read' : 'write';
 
     const route = (
       r: string,

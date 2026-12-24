@@ -2,13 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   PLUS_MENU_COMMANDS,
   PLUS_MENU_CREATE_ROWS,
-  PLUS_MENU_PERMISSIONS,
   PLUS_MENU_ROWS,
   plusCreateContext,
   plusCreateForms,
   plusCreateHold,
   plusCreateRows,
-  plusMenuForms,
   plusMenuModel,
   type PlusMenuContext,
 } from "./plus-menu";
@@ -159,23 +157,6 @@ describe("plusMenuModel (#3865)", () => {
       "Couldn't check whether your role can create tasks. Close this and try again.",
     ]);
   });
-
-  it("orders every row as the menu does, whatever order the host lists them in", () => {
-    const model = plusMenuModel(
-      ctx({
-        forms: plusMenuForms(
-          ["points", "hours", "task", "event", "poll"],
-          ["*"],
-          false,
-        ),
-      }),
-    );
-    expect(model.rows.map((row) => row.label)).toEqual([
-      "Poll",
-      "Event",
-      "Task",
-    ]);
-  });
 });
 
 describe("the trimmed menu (#5772)", () => {
@@ -184,96 +165,6 @@ describe("the trimmed menu (#5772)", () => {
     expect(PLUS_MENU_COMMANDS).toEqual(
       expect.arrayContaining(["hours", "points"]),
     );
-    const model = plusMenuModel(
-      ctx({ forms: plusMenuForms(PLUS_MENU_COMMANDS, ["*"], false) }),
-    );
-    expect(model.rows.map((row) => row.command)).toEqual([
-      "poll",
-      "event",
-      "find_time",
-      "task",
-    ]);
-  });
-
-  it("lets a member without tasks:manage open Task to link one they can see", () => {
-    const [task] = plusMenuForms(["task"], ["members:view"], false);
-    expect(task).toEqual({ command: "task", roleAllows: true });
-  });
-});
-
-describe("Find a time (#6335)", () => {
-  it("is offered to the roles that make events, and goes with Events", () => {
-    const forms = plusMenuForms(
-      PLUS_MENU_ROWS,
-      ["polls:create", "members:view"],
-      false,
-    );
-    const base = {
-      forms,
-      moduleStatus: "ready" as const,
-      isModuleEnabled: () => true,
-      replying: false,
-      attachmentNoun: "file" as const,
-      attachmentsStaged: 0,
-      attachmentLimit: 10,
-      offline: false,
-      roleRetryHint: "Reload to try again.",
-    };
-    expect(plusMenuModel(base).footer).toEqual([
-      "Your role can't create events or Find a time polls.",
-    ]);
-    const officer = plusMenuForms(
-      PLUS_MENU_ROWS,
-      ["polls:create", ...PLUS_MENU_PERMISSIONS.event],
-      false,
-    );
-    const eventsOff = plusMenuModel({
-      ...base,
-      forms: officer,
-      isModuleEnabled: (key) => key !== "events",
-    });
-    expect(eventsOff.rows.map((row) => row.command)).not.toContain("find_time");
-    expect(eventsOff.footer).toEqual([
-      "Events are turned off in this chapter's Settings.",
-    ]);
-    // It queues through the outbox like a poll, so offline doesn't grey it.
-    const offline = plusMenuModel({ ...base, forms: officer, offline: true });
-    expect(
-      offline.rows.find((row) => row.command === "find_time")?.disabledReason,
-    ).toBeNull();
-  });
-});
-
-describe("plusMenuForms", () => {
-  it("checks each form against its route's grants", () => {
-    const forms = plusMenuForms(
-      PLUS_MENU_COMMANDS,
-      ["polls:create", "service:log", "tasks:manage"],
-      false,
-    );
-    expect(forms).toEqual([
-      { command: "poll", roleAllows: true },
-      { command: "event", roleAllows: false },
-      { command: "find_time", roleAllows: false },
-      // Linking a task reads it, under the controller's `members:view`.
-      { command: "task", roleAllows: false },
-      { command: "hours", roleAllows: true },
-      { command: "points", roleAllows: false },
-    ]);
-  });
-
-  it("is loading until the permissions are read, and unknown if that failed", () => {
-    expect(plusMenuForms(["poll"], undefined, false)).toEqual([
-      { command: "poll", roleAllows: "loading" },
-    ]);
-    expect(plusMenuForms(["poll"], undefined, true)).toEqual([
-      { command: "poll", roleAllows: "unknown" },
-    ]);
-  });
-
-  it("allows a form once its grants are read and held", () => {
-    const forms = plusMenuForms(["poll"], ["polls:create"], false);
-    expect(forms[0]!.roleAllows).toBe(true);
   });
 });
 

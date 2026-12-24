@@ -49,7 +49,9 @@
  *
  * What stable runs is the same kind of consumer: the API moves at every merge,
  * and stable's web app and phone update only at Promote. The release it runs is
- * compared, and the one Roll back would put it on.
+ * compared, and the one Roll back would put it on. A route removed before any
+ * stable release called it passes here, so Promote and Roll back ask the same
+ * of the release they would give out (`contractBreaks`, #8990).
  *
  * With nothing to compare it passes and says it compared against nothing, and
  * needs no oasdiff. With builds listed, nothing reads as a skipped green
@@ -79,12 +81,12 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
-import { releases, stableReleases } from "./ci/lib/release-rings.mjs";
+import { stableReleases } from "./ci/lib/release-rings.mjs";
 import { compareRegistries, parseRegistry } from "./ci/lib/shipped-builds-registry.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -92,6 +94,8 @@ const SPEC_PATH = "apps/api/openapi.json";
 const OASDIFF_BIN = path.join(REPO_ROOT, ".cache", "oasdiff", "oasdiff");
 const IGNORE_PATH = "apps/mobile/store/api-breaking-ignore.txt";
 const STABLE = "[stable]";
+/** The level `--fail-on ERR` fails on, as oasdiff's JSON has it. */
+const OASDIFF_ERR = 3;
 
 function getArg(name) {
   const idx = process.argv.indexOf(name);
@@ -129,8 +133,8 @@ function specAtRef(ref) {
  *
  * @returns {{ status: "clean" | "breaking" | "error", output: string }}
  */
-export function runOasdiff({ bin, basePath, headPath, ignorePath }) {
-  const args = ["breaking", basePath, headPath, "--format", "text", "--fail-on", "ERR"];
+export function runOasdiff({ bin, basePath, headPath, ignorePath, format = "text" }) {
+  const args = ["breaking", basePath, headPath, "--format", format, "--fail-on", "ERR"];
   if (ignorePath) args.push("--err-ignore", ignorePath);
   try {
     const output = execFileSync(bin, args, {
@@ -198,6 +202,33 @@ export function waiverLines(text, { onStable = false } = {}) {
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#") && line.startsWith(STABLE) === onStable)
     .map((line) => (onStable ? line.slice(STABLE.length).trim() : line));
+}
+
+/**
+ * What the apps built at commit `from` may call that the API at commit `to`
+ * dropped or changed, one line each. Throws when it can't compare, so that
+ * never reads as no break. No waiver counts: each was written after looking at
+ * other builds than this one.
+ */
+export function contractBreaks({ from, to, bin = OASDIFF_BIN, specAt = specAtRef, oasdiff = runOasdiff }) {
+  const dir = mkdtempSync(path.join(tmpdir(), "oasdiff-release-"));
+  try {
+    const [basePath, headPath] = [from, to].map((ref, i) => {
+      const spec = specAt(ref);
+      if (spec === null) throw new Error(`Cannot read ${SPEC_PATH} at ${ref}.`);
+      const file = path.join(dir, `${i}.json`);
+      writeFileSync(file, spec, "utf8");
+      return file;
+    });
+    const { status, output } = oasdiff({ bin, basePath, headPath, format: "json" });
+    if (status === "error") throw new Error(`oasdiff failed to compare the API of ${from} with that of ${to} (${output.replace(/\s+/g, " ")}).`);
+    if (status === "clean") return [];
+    return JSON.parse(output)
+      .filter(({ level }) => level === OASDIFF_ERR)
+      .map(({ operation, path: route, text }) => `${operation} ${route} ${text}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -504,15 +535,16 @@ function main() {
     return 2;
   }
   const git = (args) => execFileSync("git", args, { cwd: REPO_ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  // Every deploy leaves a tag, so none at all means they weren't fetched, and stable's would be missing in silence.
-  if (releases({ git }).length === 0) {
-    console.log("::error::This checkout has no v* tags, so what stable runs can't be read. Fetch them (git fetch --tags), then re-run.");
+  // Every Promote leaves a tag, so none at all means they weren't fetched.
+  const stable = stableReleases({ git });
+  if (stable.length === 0) {
+    console.log("::error::This checkout has no stable/v* tags, so what stable runs can't be read. Fetch them (git fetch --tags), then re-run.");
     return 2;
   }
   const ignorePath = path.join(REPO_ROOT, IGNORE_PATH);
   return checkShipped({
     registryText,
-    stable: stableReleases({ git }),
+    stable,
     registryLabel: shipped,
     baseRegistryText,
     baseLabel: `${shipped} at the base (${registryBase?.slice(0, 12)})`,

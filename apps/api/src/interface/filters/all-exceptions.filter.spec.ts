@@ -19,13 +19,15 @@ import { authRejected } from '../guards/auth-rejected.exception';
 import { AuthFailureSpikeDetector } from '../../infrastructure/observability/auth-failure-spike';
 import { runWithRequestLogStore } from '../../infrastructure/observability/request-als';
 import {
-  captureSentryErrorCorrelated,
-  enqueueSanitizedLog,
-} from '../../infrastructure/analytics/posthog-runtime';
+  currentTrips,
+  runCountingTrips,
+} from '../../infrastructure/observability/request-trips';
+import { captureSentryErrorCorrelated } from '../../infrastructure/analytics/posthog-runtime';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'sentry-event-1'),
   captureMessage: jest.fn(),
+  getIsolationScope: () => ({ setSDKProcessingMetadata: jest.fn() }),
   getTraceData: jest.fn(() => ({
     'sentry-trace': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-1',
   })),
@@ -44,7 +46,6 @@ function reportedContext(): {
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
-  enqueueSanitizedLog: jest.fn(),
 }));
 
 const SALT = 'filter-spec-salt';
@@ -113,6 +114,7 @@ describe('AllExceptionsFilter', () => {
       requestId: 'req-abc',
       method: 'POST',
       url: '/v1/chapters/join?invite=secret-code',
+      headers: {},
       ip: CLIENT_IP,
       ips: [],
       ...overrides,
@@ -197,18 +199,42 @@ describe('AllExceptionsFilter', () => {
     expect(event.originHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('carries raw user and chapter ids in the internal record', () => {
-    // spec/behavior/observability.md keeps these raw in *internal* logs and
-    // pseudonymizes only at external boundaries.
+  it('names the user and chapter by their codes, never their ids', () => {
+    // The same request id can be on the request's row, which holds only codes.
     new AllExceptionsFilter().catch(
       new ForbiddenException(),
       host({ appUser: { id: USER_ID }, chapterId: CHAPTER_ID }),
     );
 
-    expect(securityEvents()[0]).toMatchObject({
-      userId: USER_ID,
-      chapterId: CHAPTER_ID,
+    const [event] = securityEvents();
+    expect(event.person).toMatch(/^[0-9a-f]{64}$/);
+    expect(event.chapter).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(event)).not.toContain(USER_ID);
+  });
+
+  it('says how many addresses the request came through, never which', () => {
+    const headers = { 'x-forwarded-for': `${CLIENT_IP}, 10.0.0.1` };
+    new AllExceptionsFilter().catch(
+      new ForbiddenException(),
+      host({ headers }),
+    );
+
+    const [event] = securityEvents();
+    expect(event.xffCount).toBe(2);
+    expect(JSON.stringify(event)).not.toContain(CLIENT_IP);
+  });
+
+  it('answers even when where it was thrown cannot be read', () => {
+    const exception = new ForbiddenException('No');
+    Object.defineProperty(exception, 'stack', {
+      get: () => {
+        throw new Error('unreadable');
+      },
     });
+    new AllExceptionsFilter().catch(exception, host());
+
+    expect(captured.status).toBe(403);
+    expect(captured.json).toMatchObject({ message: 'No' });
   });
 
   it('omits the origin hash when no salt is configured', () => {
@@ -262,6 +288,20 @@ describe('AllExceptionsFilter', () => {
     expect(spike).toMatchObject({ count: 3, threshold: 3 });
   });
 
+  it('leaves the address off a spike on a quiet feature', () => {
+    const filter = new AllExceptionsFilter(
+      new AuthFailureSpikeDetector({ threshold: 1, windowMs: 60_000 }),
+    );
+    const quiet = { route: { path: '/v1/chat/blocks/:userId' } };
+    filter.catch(new UnauthorizedException(), host(quiet));
+
+    const [, context] = jest.mocked(Sentry.captureMessage).mock.calls[0];
+    expect(context).toMatchObject({ tags: { failure_count: '1' } });
+    expect(JSON.stringify([context, securityEvents()])).not.toMatch(
+      /[0-9a-f]{64}/,
+    );
+  });
+
   // The detector counts by the address the throttler counts under
   // (`clientAddress`): an IPv6 caller by its /64, since a device may pick a
   // fresh address inside it for every request.
@@ -307,13 +347,24 @@ describe('AllExceptionsFilter', () => {
     };
 
     it('records which refusal it was, and the client, never the token', () => {
-      new AllExceptionsFilter().catch(
-        authRejected('Invalid or expired token', 'token_rejected', {
-          authErrorCode: 'bad_jwt',
-          tokenExpired: true,
-        }),
-        host(mobile),
-      );
+      const facts = runCountingTrips(() => {
+        new AllExceptionsFilter().catch(
+          authRejected('Invalid or expired token', 'token_rejected', {
+            authErrorCode: 'bad_jwt',
+            tokenExpired: true,
+          }),
+          host(mobile),
+        );
+        return currentTrips()!.row.facts;
+      });
+      expect(facts).toEqual({
+        'security-event': {
+          kind: 'auth_failure',
+          reason: 'token_rejected',
+          auth_error_code: 'bad_jwt',
+          token_expired: true,
+        },
+      });
 
       const [event] = securityEvents();
       expect(event).toMatchObject({
@@ -325,18 +376,6 @@ describe('AllExceptionsFilter', () => {
         clientVersion: 'ios/0.10.3+15',
       });
       expect(JSON.stringify(event)).not.toContain(TOKEN);
-
-      const [record] = jest.mocked(enqueueSanitizedLog).mock.calls[0] as [
-        { attributes: Record<string, unknown> },
-      ];
-      expect(record.attributes).toMatchObject({
-        reason: 'token_rejected',
-        auth_error_code: 'bad_jwt',
-        token_expired: true,
-        client_app: 'mobile',
-        client_version: 'ios/0.10.3+15',
-      });
-      expect(JSON.stringify(record)).not.toContain(TOKEN);
       // The response body is the guard's, unchanged: no reason, no code.
       expect(captured.json).toEqual({
         statusCode: 401,
@@ -897,7 +936,7 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
-  describe('PostHog correlation marker and sanitized logs', () => {
+  describe('PostHog correlation marker', () => {
     it('emits sentry-error-correlated on 5xx with allowlisted fields only', () => {
       process.env.DEPLOYED_GIT_COMMIT = '0ca478e91051abcd';
       new AllExceptionsFilter().catch(
@@ -914,7 +953,7 @@ describe('AllExceptionsFilter', () => {
         sentry_event_id: 'sentry-event-1',
         trace_id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         request_id: 'req-abc',
-        route: '/v1/chapters/join',
+        route: 'POST (unmatched)',
         status_class: '5xx',
         release: '0ca478e91051abcd',
       });
@@ -922,14 +961,6 @@ describe('AllExceptionsFilter', () => {
       expect(JSON.stringify(properties)).not.toContain(USER_ID);
       expect(JSON.stringify(properties)).not.toContain('secret-code');
       delete process.env.DEPLOYED_GIT_COMMIT;
-
-      expect(enqueueSanitizedLog).toHaveBeenCalled();
-      const [record] = jest.mocked(enqueueSanitizedLog).mock.calls[0] as [
-        { attributes: Record<string, unknown> },
-      ];
-      expect(record.attributes.user_hash).toMatch(/^[0-9a-f]{64}$/);
-      expect(record.attributes.user_hash).not.toBe(USER_ID);
-      expect(JSON.stringify(record)).not.toContain('database exploded');
     });
 
     it('omits status_class for a status outside 100–599 rather than calling it 5xx (#2434)', () => {
@@ -942,12 +973,6 @@ describe('AllExceptionsFilter', () => {
       const [, properties] = jest.mocked(captureSentryErrorCorrelated).mock
         .calls[0];
       expect(properties.status_class).toBeUndefined();
-
-      expect(enqueueSanitizedLog).toHaveBeenCalledTimes(1);
-      const [record] = jest.mocked(enqueueSanitizedLog).mock.calls[0];
-      expect(record.body).toBe('error');
-      expect(record.attributes.status_code).toBe(999);
-      expect(record.attributes).not.toHaveProperty('status_class');
     });
 
     it('does not emit the marker on 4xx', () => {
@@ -955,59 +980,13 @@ describe('AllExceptionsFilter', () => {
       expect(captureSentryErrorCorrelated).not.toHaveBeenCalled();
     });
 
-    it('emits a sanitized request log for an unmatched 404 (#2078)', () => {
-      new AllExceptionsFilter().catch(
-        new NotFoundException('Cannot GET /v1/ws8-synthetic-no-content'),
-        host({
-          method: 'GET',
-          url: '/v1/ws8-synthetic-no-content?email=member@example.com',
-        }),
-      );
-
-      expect(enqueueSanitizedLog).toHaveBeenCalledTimes(1);
-      const [record] = jest.mocked(enqueueSanitizedLog).mock.calls[0];
-      expect(record.body).toBe('request');
-      expect(record.attributes).toMatchObject({
-        request_id: 'req-abc',
-        method: 'GET',
-        path: '/v1/ws8-synthetic-no-content',
-        status_code: 404,
-        status_class: '4xx',
-      });
-      const serialized = JSON.stringify(record);
-      expect(serialized).not.toContain('member@example.com');
-      expect(serialized).not.toContain('Cannot GET');
-      expect(serialized).not.toContain('?');
-      expect(serialized).not.toContain(CLIENT_IP);
-      expect(captured.log[0]).toContain('/v1/ws8-synthetic-no-content');
-      expect(captured.log[0]).not.toContain('member@example.com');
-    });
-
-    it('does not emit a second request log for a matched-route 404', () => {
-      new AllExceptionsFilter().catch(
-        new NotFoundException('No such chapter'),
-        host({ route: { path: '/v1/chapters/:id' } }),
-      );
-
-      expect(enqueueSanitizedLog).not.toHaveBeenCalled();
-    });
-
-    it('does not emit a request log for a security 4xx (security_event already covers it)', () => {
-      new AllExceptionsFilter().catch(new ForbiddenException(), host());
-
-      expect(enqueueSanitizedLog).toHaveBeenCalledTimes(1);
-      const [record] = jest.mocked(enqueueSanitizedLog).mock.calls[0] as [
-        { body: string },
-      ];
-      expect(record.body).toBe('security_event');
-    });
-
-    it('keeps raw user ids on the internal 5xx log', () => {
+    it('names the user on the 5xx log by code, not id', () => {
       new AllExceptionsFilter().catch(
         new Error('boom'),
         host({ appUser: { id: USER_ID } }),
       );
-      expect(captured.error[0]).toContain(USER_ID);
+      expect(captured.error[0]).not.toContain(USER_ID);
+      expect(captured.error[0]).toMatch(/"person":"[0-9a-f]{64}"/);
     });
   });
 
@@ -1055,13 +1034,6 @@ describe('AllExceptionsFilter', () => {
         const { level, tags = {} } = reportedContext();
         expect(level).toBe('warning');
         expect(tags.status_code).toBe('503');
-
-        expect(enqueueSanitizedLog).toHaveBeenCalledWith(
-          expect.objectContaining({
-            body: 'error',
-            severity: 'WARN',
-          }),
-        );
       },
     );
 
@@ -1082,12 +1054,6 @@ describe('AllExceptionsFilter', () => {
       expect(captured.warn).toHaveLength(0);
       expect(reportedContext().level).toBe('error');
       expect(reportedContext().tags?.status_code).toBe('500');
-      expect(enqueueSanitizedLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          body: 'error',
-          severity: 'ERROR',
-        }),
-      );
     });
 
     it.each([
@@ -1108,7 +1074,6 @@ describe('AllExceptionsFilter', () => {
         expect(captured.warn).toHaveLength(0);
         expect(Sentry.captureException).not.toHaveBeenCalled();
         expect(captureSentryErrorCorrelated).not.toHaveBeenCalled();
-        expect(enqueueSanitizedLog).not.toHaveBeenCalled();
       },
     );
 
@@ -1137,12 +1102,6 @@ describe('AllExceptionsFilter', () => {
         expect(captured.warn).toHaveLength(0);
         expect(reportedContext().level).toBe('error');
         expect(reportedContext().tags?.status_code).toBe('500');
-        expect(enqueueSanitizedLog).toHaveBeenCalledWith(
-          expect.objectContaining({
-            body: 'error',
-            severity: 'ERROR',
-          }),
-        );
       },
     );
   });

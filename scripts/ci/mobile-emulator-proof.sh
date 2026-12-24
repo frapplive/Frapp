@@ -146,10 +146,10 @@ for i in $(seq 1 "$REPEATS"); do
   fi
   echo "FRAPP_IDLE_ON $on" | tee "$run/idle-on.log"
   # What the app asked the API during this run, by method, path and status
-  # (the API's request log, http-request-log.ts), so the job log shows
-  # whether the list's reads (unread counts, notification preferences) ran.
+  # (its LOG_REQUEST_TRIPS lines, request-trips.middleware.ts), so the job
+  # log shows whether the list's reads (unread counts, notification preferences) ran.
   tail -n "+$(( api_from + 1 ))" /tmp/web-walk-api.log 2>/dev/null \
-    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"statusCode":([0-9]+).*/\1 \2 \3/p' \
+    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"status":([0-9]+).*/\1 \2 \3/p' \
     | sort | uniq -c | sort -rn >"$run/api.txt" || true
   echo "::group::${run##*/}: API requests (count, method, path, status)"
   cat "$run/api.txt"

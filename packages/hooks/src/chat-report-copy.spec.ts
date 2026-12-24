@@ -1,12 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { formatDay, formatTimestampFull } from "@repo/formatting";
+import { formatDay } from "@repo/formatting";
 import {
   CHAT_REPORT_TABS,
   chatReportActionLabel,
   chatReportCopy,
   messageExcerpt,
   reportAge,
-  reportDistinction,
   reportedMessageSubject,
 } from "./chat-report-copy";
 
@@ -81,26 +80,18 @@ describe("messageExcerpt", () => {
 });
 
 describe("row accessible names", () => {
-  const FILED = "2026-09-22T11:55:00Z";
-  const filed = formatTimestampFull(FILED);
-  const report = reportDistinction({
-    reason: "harassment",
-    createdAt: FILED,
-    hasNote: true,
-  });
-
-  it("starts with the visible label and names the message and the report it acts on", () => {
+  it("starts with the visible label and names the message and the reason", () => {
     const subject = reportedMessageSubject("Harper Lane", "go away");
-    expect(chatReportActionLabel.dismissed(subject, report)).toBe(
-      `Dismiss report on message from Harper Lane, “go away” (Harassment, reported ${filed}, with a reporter's note)`,
+    expect(chatReportActionLabel.dismissed(subject, "Harassment")).toBe(
+      "Dismiss report on message from Harper Lane, “go away” (Harassment)",
     );
-    expect(chatReportActionLabel.remove(subject, report)).toBe(
-      `Remove message from Harper Lane, “go away” (Harassment, reported ${filed}, with a reporter's note)`,
+    expect(chatReportActionLabel.remove(subject, "Harassment")).toBe(
+      "Remove message from Harper Lane, “go away” (Harassment)",
     );
-    expect(chatReportActionLabel.reviewed(subject, report)).toMatch(
+    expect(chatReportActionLabel.reviewed(subject, "Harassment")).toMatch(
       /^Mark reviewed/,
     );
-    expect(chatReportActionLabel.actioned(subject, report)).toMatch(
+    expect(chatReportActionLabel.actioned(subject, "Harassment")).toMatch(
       /^Mark actioned/,
     );
   });
@@ -109,57 +100,6 @@ describe("row accessible names", () => {
     expect(reportedMessageSubject("old_handle", null)).toBe(
       "message from old_handle with no text",
     );
-  });
-
-  it("tells two reports on one message apart by reason, filing time and note", () => {
-    // Two members reported the same message: author and excerpt match, so
-    // the subject does too. The report's own details are what differ.
-    const subject = reportedMessageSubject("Harper Lane", "go away");
-    const names = [
-      reportDistinction({
-        reason: "harassment",
-        createdAt: FILED,
-        hasNote: false,
-      }),
-      reportDistinction({ reason: "spam", createdAt: FILED, hasNote: false }),
-      reportDistinction({
-        reason: "harassment",
-        createdAt: "2026-09-22T10:00:00Z",
-        hasNote: false,
-      }),
-      reportDistinction({
-        reason: "harassment",
-        createdAt: FILED,
-        hasNote: true,
-      }),
-    ].map((details) => chatReportActionLabel.dismissed(subject, details));
-    expect(new Set(names).size).toBe(names.length);
-  });
-
-  it("uses the absolute filing time, so two reports filed a minute apart differ where their ages would not", () => {
-    // Both read "5 minutes ago" for a stretch of every minute; the time does
-    // not. It names the minute, without seconds.
-    const a = reportDistinction({
-      reason: "spam",
-      createdAt: "2026-09-22T11:55:10Z",
-      hasNote: false,
-    });
-    const b = reportDistinction({
-      reason: "spam",
-      createdAt: "2026-09-22T11:56:10Z",
-      hasNote: false,
-    });
-    expect(a).not.toBe(b);
-  });
-
-  it("leaves the time out when the timestamp could not be read", () => {
-    expect(
-      reportDistinction({
-        reason: "spam",
-        createdAt: "not a date",
-        hasNote: false,
-      }),
-    ).toBe("Spam");
   });
 });
 

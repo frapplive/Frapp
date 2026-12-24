@@ -78,6 +78,49 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['the year', { body: { interval: 'year' } }, { interval: 'year' }],
     ],
   },
+  'BillingController.cancel': {
+    'plan-canceled': [
+      [
+        'a reason, never the words',
+        {
+          body: { reason: 'missing_something', comment: 'secret' },
+          result: { subscription_status: 'active' },
+        },
+        { reason: 'missing_something', at_once: false },
+      ],
+      [
+        'none, and at once',
+        { body: {}, result: { subscription_status: 'canceled' } },
+        { reason: 'none', at_once: true },
+      ],
+    ],
+  },
+  'BillingController.takeOffer': {
+    'plan-offer-taken': [
+      [
+        'on the cancel screen',
+        {
+          body: {
+            offer: 'half_off',
+            while_canceling: true,
+            reason: 'too_expensive',
+          },
+        },
+        { offer: 'half_off', while_canceling: true, reason: 'too_expensive' },
+      ],
+      [
+        'on its own',
+        { body: { offer: 'summer_off' } },
+        { offer: 'summer_off', while_canceling: false, reason: 'none' },
+      ],
+    ],
+  },
+  'BillingController.endSummerOff': {
+    'summer-off-ended': [
+      ['before it began', { body: {} }, { paid: false }],
+      ['during it', { body: { pay_today: true } }, { paid: true }],
+    ],
+  },
   'AttendanceController.checkIn': {
     'attendance-checked-in': [
       [

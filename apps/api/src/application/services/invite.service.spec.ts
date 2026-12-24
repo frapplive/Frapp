@@ -240,6 +240,7 @@ describe('InviteService', () => {
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
       sendBillingReminderEmail: jest.fn(),
       sendJoinRequestEmail: jest.fn(),
+      sendPlanCanceledEmail: jest.fn(),
     };
     mockConfig = { get: jest.fn().mockReturnValue(undefined) };
 

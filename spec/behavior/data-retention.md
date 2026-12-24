@@ -109,6 +109,14 @@ A line marked *(untested)* is built but no test pins it.
 - Events say what someone did, never what they wrote: no message, document or transcript text and no personal details.
 - The deletion workflow in PostHog finds people, not hashes, so events from an account that never got a person profile are not deleted. Anyone who stops before having a chapter is in that group, with what the [start funnel](observability.md#start-funnel) recorded. The API can confirm only that the forget was delivered. An end-to-end deletion is still unproven (#709).
 
+### Our own rows
+
+- The API's rows ([`observability.md` § Records](observability.md#records)) are lines in Google's log, which keeps them for 30 days. Deleting an account doesn't reach them; they age out.
+- A chapter's opt-out covers them, by the same rule as events: a row that names no chapter is dropped only when every chapter the person is in has opted out. The API holds the list in memory, and reads it again every minute and before it answers a chapter's save, so the choice holds from then on.
+- While the API can't tell who opted out (it has just started, or the list couldn't be read after a save), a row names no chapter and nobody.
+- While a deploy swaps one copy of the API for the next, the other copy can take up to a minute to hear of a save.
+- The deploy test's own chapter is opted out by a database rule and leaves rows all the same, because they are how a deploy check proves that rows arrive.
+
 ### Replay, dual-capture, and production ingest
 
 - The chapter opt-out covers session replay as well as events. Replay stays off until chat and documents are proven masked and Paul approves it.

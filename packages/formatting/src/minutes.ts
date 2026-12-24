@@ -12,8 +12,7 @@
  *   (#5579): sessions, weeks, the service stats and stepper, the Directory's
  *   hours standing, the profile's figures. "1h 5m", never "1.1 hrs" or "1.5 h".
  *
- * Do not fold either into {@link formatPaddedStopwatch} / {@link formatTimer}
- * or into {@link formatClock}.
+ * Do not fold either into `formatTimer` or a time-of-day formatter.
  */
 
 /**

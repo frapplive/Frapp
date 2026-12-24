@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { goWithinPage } from "@/lib/address/address";
+import { useReplaceAddress } from "./use-replace-address";
 import {
   CHAT_CHANNEL_PARAM,
   chatDeepLink,
@@ -157,12 +158,12 @@ export function useGoToConversation(): (
   mode?: "push" | "replace",
 ) => void {
   const router = useRouter();
+  const replace = useReplaceAddress();
   return useCallback(
     (address, mode = "push") => {
-      if (goWithinPage(address, mode)) return;
-      if (mode === "push") router.push(address);
-      else router.replace(address);
+      if (mode === "replace") replace(address);
+      else if (!goWithinPage(address)) router.push(address);
     },
-    [router],
+    [router, replace],
   );
 }

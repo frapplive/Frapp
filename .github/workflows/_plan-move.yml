@@ -68,6 +68,13 @@ jobs:
           TARGET_ENVIRONMENT: production
         run: node scripts/ci/provider-ids.mjs
 
+      # Compares a release's API calls with the API. Without it the plan stops a Promote, and a
+      # rollback goes on and says it wasn't compared.
+      - name: Install oasdiff
+        continue-on-error: true
+        timeout-minutes: 2
+        run: bash scripts/install-oasdiff.sh
+
       - name: Plan
         id: plan
         env:

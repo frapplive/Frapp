@@ -54,6 +54,8 @@ export type ChapterPlanState = {
   past_due_since?: string | null;
   billing_start?: ChapterBillingStart | null;
   first_charge_pending?: boolean | null;
+  /** When the summer off it took begins or began. */
+  summer_off_from?: string | null;
 };
 
 /** How long everything keeps working after a charge fails (Paul, 2026-12-23). */
@@ -75,6 +77,27 @@ export function worksUntil(chapter: ChapterPlanState): Date | null {
 }
 
 /**
+ * When a summer off that begins at `from` is over: August 1 of that year, at
+ * the hour Stripe charges, 6 in the morning in New York.
+ */
+export function summerOffEnds(from: string | Date): Date {
+  return new Date(Date.UTC(new Date(from).getUTCFullYear(), 7, 1, 10));
+}
+
+/** Whether the chapter is on its summer off now: nothing to pay, chat only. */
+export function isSummerOff(
+  chapter: Pick<ChapterPlanState, "summer_off_from">,
+  now: number = Date.now(),
+): boolean {
+  const from = Date.parse(chapter.summer_off_from ?? "");
+  return (
+    !Number.isNaN(from) &&
+    now >= from &&
+    now < summerOffEnds(new Date(from)).getTime()
+  );
+}
+
+/**
  * Whether the chapter is chat only now. One that owes with no known date
  * keeps everything, so a missing date never locks a chapter out.
  */
@@ -82,7 +105,9 @@ export function isChatOnly(
   chapter: ChapterPlanState,
   now: number = Date.now(),
 ): boolean {
-  if (chapter.subscription_status === "active") return false;
+  if (chapter.subscription_status === "active") {
+    return isSummerOff(chapter, now);
+  }
   if (chapter.subscription_status !== "past_due") return true;
   const until = worksUntil(chapter);
   return until !== null && now >= until.getTime();
@@ -98,18 +123,22 @@ export type SubscriptionRefusal = {
   reason: string;
 };
 
+const CANCELED_REFUSAL: SubscriptionRefusal = {
+  code: "chapter.subscription.canceled",
+  reason: "Chapter subscription is canceled; this chapter is read-only.",
+};
+
 /**
  * Every refusal `ChapterGuard` can throw for a chat only chapter, by its
- * status. Installed builds match these sentences byte for byte
+ * status; one on its summer off is `active` and gets the canceled one, which
+ * installed builds know. Installed builds match these sentences byte for byte
  * ({@link subscriptionRefusalFromServerMessage}), so they stay as they are.
  */
 export const SUBSCRIPTION_REFUSALS: Readonly<
-  Record<Exclude<SubscriptionStatus, "active">, SubscriptionRefusal>
+  Record<SubscriptionStatus, SubscriptionRefusal>
 > = {
-  canceled: {
-    code: "chapter.subscription.canceled",
-    reason: "Chapter subscription is canceled; this chapter is read-only.",
-  },
+  active: CANCELED_REFUSAL,
+  canceled: CANCELED_REFUSAL,
   past_due: {
     code: "chapter.subscription.write_locked",
     reason:
