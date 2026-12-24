@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { unpinWithUndo } from "./unpin-with-undo";
 
-const setPinned = vi.fn(async (_id: string, _pinned: boolean) => undefined);
+const setPinned =
+  vi.fn<(messageId: string, pinned: boolean) => Promise<undefined>>();
 const toast = vi.fn();
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
