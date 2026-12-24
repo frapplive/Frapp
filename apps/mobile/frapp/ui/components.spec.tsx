@@ -2320,7 +2320,7 @@ describe("the header", () => {
     expect(headings).toHaveLength(1);
     // The page keeps its name in the buttons', and one left edge.
     expect(order()).toContain("More for Recruitment");
-    expect(flat(headings[0]!.props.style).paddingHorizontal).toBe(
+    expect(flatStyle(headings[0]!.props.style).paddingHorizontal).toBe(
       size.screenInset,
     );
   });
