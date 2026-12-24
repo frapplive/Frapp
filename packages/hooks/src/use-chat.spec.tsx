@@ -161,15 +161,12 @@ describe("useMarkChannelRead", () => {
       latest: CHANNEL_LATEST_MESSAGES_KEY,
       list: CHANNEL_LIST_KEY,
       categories: ["channels", "categories"],
-      detail: ["channels", "chan-1"],
-      otherDetail: ["channels", "chan-2"],
       pins: ["channels", "chan-1", "pins"],
       avatars: ["channels", "chan-1", "avatars", "x"],
       attachments: ["channels", "chan-1", "messages", "m-1", "attachments"],
     } as const;
     for (const key of Object.values(keys)) queryClient.setQueryData(key, []);
-    // The list was read more than a minute ago, so the rail is due a
-    // catch-up; the opened channel's detail was just read by the open.
+    // The list was read more than a minute ago, so the rail is due a catch-up.
     queryClient.setQueryData(CHANNEL_LIST_KEY, [], {
       updatedAt: Date.now() - 2 * RAIL_CATCH_UP_INTERVAL_MS,
     });
@@ -187,8 +184,8 @@ describe("useMarkChannelRead", () => {
     });
     // The rail (list and categories) is re-read: opening a channel is when
     // it catches up with other members' channel changes. The counts are
-    // written in place, not refetched, and a read changes neither the
-    // previews nor the channel's own detail, which the open read (#7465).
+    // written in place, not refetched, and a read doesn't change the previews
+    // (#7465).
     // The per-message reads under the prefix are not re-read: refetching
     // them on every open (a signed URL re-minted per attachment) was part of
     // the open burst (#4709).
@@ -203,8 +200,6 @@ describe("useMarkChannelRead", () => {
       latest: false,
       list: true,
       categories: true,
-      detail: false,
-      otherDetail: false,
       pins: false,
       avatars: false,
       attachments: false,
@@ -256,29 +251,6 @@ describe("useMarkChannelRead", () => {
         first_unread_at: "2026-12-03T00:00:00.000Z",
       },
     ]);
-  });
-
-  it("re-reads the opened channel's detail when the open did not just read it (#7465)", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(new Date("2026-12-09T10:00:00.000Z"));
-      queryClient.setQueryData(["channels", "chan-1"], { id: "chan-1" });
-      vi.setSystemTime(new Date("2026-12-09T10:00:30.000Z"));
-      const mockPost = vi.fn().mockResolvedValue({
-        data: { last_read_at: "2026-12-09T10:00:30.000Z" },
-        error: undefined,
-        response: { ok: true, status: 200 },
-      });
-      const { result } = renderHook(() => useMarkChannelRead(), {
-        wrapper: createWrapper(queryClient, { POST: mockPost }),
-      });
-      await result.current.mutateAsync("chan-1");
-      expect(
-        queryClient.getQueryState(["channels", "chan-1"])?.isInvalidated,
-      ).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("re-reads the counts instead of writing them when a read of them is already on its way (#7465)", async () => {

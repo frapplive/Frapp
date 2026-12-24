@@ -200,7 +200,6 @@ const WEB_PLUMBING_MODULES = [
   "backwork-bulk/fields",
   "backwork-bulk/finish",
   "backwork-bulk/geometry",
-  "backwork-bulk/handoff",
   "backwork-bulk/pdf",
   "backwork-bulk/assemble",
   "backwork-bulk/flatten-page",

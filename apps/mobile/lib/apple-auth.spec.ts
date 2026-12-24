@@ -29,6 +29,9 @@ describe("native Apple auth", () => {
       throw new Error("should not load");
     });
     setAppleAuthLoaderForTests(loader);
+    await expect(signInWithNativeApple({ auth: {} } as never)).resolves.toBe(
+      "unavailable",
+    );
     expect(loader).not.toHaveBeenCalled();
   });
 

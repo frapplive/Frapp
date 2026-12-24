@@ -10,7 +10,6 @@
  * state is worked out from every phone the member has signed in.
  */
 
-import { BIRTHDAY_MONTH_NAMES } from "./birthday";
 import { canAllOfAny, MEMBER_JOINED_AUDIENCE } from "./permissions";
 
 /**
@@ -168,35 +167,4 @@ export function phoneReachStateLabel(state: PhoneReachState): string {
     case "web_only":
       return "Web only";
   }
-}
-
-/**
- * "November 18", with the year only when it isn't this year ("December 10,
- * 2025"): written out, month first, as the app writes dates.
- */
-function writtenDate(date: Date, now: Date): string {
-  const day = `${BIRTHDAY_MONTH_NAMES[date.getMonth()]} ${date.getDate()}`;
-  return date.getFullYear() === now.getFullYear()
-    ? day
-    : `${day}, ${date.getFullYear()}`;
-}
-
-/** "Last opened November 18", or `null` when web only or the date is bad. */
-export function phoneReachLastOpened(
-  reach: PhoneReach,
-  now: Date = new Date(),
-): string | null {
-  if (!reach.last_opened_at) return null;
-  const at = new Date(reach.last_opened_at);
-  if (Number.isNaN(at.getTime())) return null;
-  return `Last opened ${writtenDate(at, now)}`;
-}
-
-/** "8 of 42 members can't get notifications", for the filtered list. */
-export function phoneReachCountLine(
-  reaches: readonly PhoneReach[],
-  memberCount: number,
-): string {
-  const unreachable = reaches.filter(isUnreachable).length;
-  return `${unreachable} of ${memberCount} ${memberCount === 1 ? "member" : "members"} can't get notifications`;
 }

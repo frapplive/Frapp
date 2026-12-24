@@ -100,8 +100,7 @@ export type CalendarTask = CalendarOwnTask | CalendarAssignedTask;
 
 /**
  * Anything on the calendar that isn't an event, filed by day: a task, or a
- * member's birthday (#4959). The day lists and the layer toggles take them
- * together, so every view that draws a task draws a birthday beside it.
+ * member's birthday (#4959). A month cell takes them together, so every view that draws a task draws a birthday beside it.
  */
 export type CalendarItem = CalendarTask | CalendarBirthday;
 

@@ -6,14 +6,13 @@
  * kind's, in `./record-mention`. This file holds:
  *
  * - what is a task's alone: its reminders and its ranking in the `+` list;
- * - the task-only reads the legacy chat and the API's reminders use, since
- *   the legacy renderers draw only a task as a chip and only a task mention
+ * - the task-only reads the API's reminders use, since only a task mention
  *   reminds anyone;
  * - the `+` query itself ({@link activeTaskMentionQuery}) and the draft a
- *   pick writes ({@link draftWithTaskPick}). Tasks had them first and the
- *   legacy composers call them by these names, but the new chat opens every
- *   kind's list and writes every kind's pick with them, so a change to
- *   either changes how events and documents are picked too.
+ *   pick writes ({@link draftWithTaskPick}). Tasks had them first, hence the
+ *   names, but chat opens every kind's list and writes every kind's pick with
+ *   them, so a change to either changes how events and documents are picked
+ *   too.
  */
 
 import {
@@ -181,16 +180,6 @@ export function taskMentionSuggestions<T extends TaskMentionCandidate>(
       return a.title.localeCompare(b.title);
     })
     .slice(0, TASK_MENTION_SUGGESTIONS_MAX);
-}
-
-/**
- * A task pick as the legacy phone composer keeps it beside its plain-text
- * draft. The new chat keeps every kind's picks as `RecordMentionPick`.
- */
-export interface TaskMentionPick {
-  task_id: string;
-  /** What the draft shows: `+` and the title. */
-  label: string;
 }
 
 /** A draft with the query at `active` replaced by the pick's label and a space. */

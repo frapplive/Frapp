@@ -75,8 +75,6 @@ export const MINUTES_READ_COPY = {
   attendance: "Attendance",
   attendanceNone: "Not taken",
   attended: (count: number) => `${count} attended`,
-  /** The jump bar's label, for a screen reader. */
-  jumpLabel: "Jump to a section",
   /** The ⋯ menu, in the order both apps draw it. */
   menu: {
     label: "More",
@@ -208,7 +206,7 @@ export function minutesReadSections(
 
 /**
  * What a long text section counts, wherever it is drawn with a number (the
- * jump bar, the new look's Notes rows): an announcement per line, a topic
+ * Notes rows): an announcement per line, a topic
  * per heading of the notes. Null for a section with nothing to count.
  */
 export function minutesSectionCount(

@@ -29,17 +29,3 @@ export function isPhoneNumber(value: string): boolean {
   const digits = trimmed.replace(/\D/g, "").length;
   return digits >= PHONE_MIN_DIGITS && digits <= PHONE_MAX_DIGITS;
 }
-
-/**
- * The number a `tel:` or `sms:` link carries: its digits, keeping a leading
- * `+`. Null when there is nothing to dial.
- */
-export function phoneDialString(
-  value: string | null | undefined,
-): string | null {
-  if (!value) return null;
-  const trimmed = value.trim();
-  const digits = trimmed.replace(/\D/g, "");
-  if (digits.length === 0) return null;
-  return trimmed.startsWith("+") ? `+${digits}` : digits;
-}
