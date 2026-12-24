@@ -295,7 +295,7 @@ export interface Database {
       backwork_departments: TableDefinition<BackworkDepartment>;
       backwork_professors: TableDefinition<BackworkProfessor>;
       backwork_resources: TableDefinition<BackworkResource>;
-      /** `20261223234042` (#8877): the billing reminders already sent. */
+      /** `20261224011701` (#8877): the billing reminders already sent. */
       billing_reminders: TableDefinition<BillingReminderRow>;
       birthday_posts: TableDefinition<BirthdayPost>;
       calendar_feeds: TableDefinition<CalendarFeed>;
