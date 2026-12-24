@@ -42,6 +42,7 @@ import {
 import {
   SUGGESTION_TITLE_MAX,
   SUGGESTION_WORDS as WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { SuggestionScreen } from "@/frapp/suggestions/suggestion-screen";
 import { SuggestionsScreen } from "@/frapp/suggestions/suggestions-screen";
@@ -193,9 +194,9 @@ describe("the list (#8869)", () => {
 
   it("offers the first one to a board with none, and nothing to sort", async () => {
     await draw(board({ suggestions: [] }), <SuggestionsScreen />);
-    expect(text()).toContain(WORDS.none);
+    expect(text()).toContain(EMPTY_PLACES.suggestions.line);
     expect(find("Search suggestions")).toHaveLength(0);
-    await press(WORDS.first);
+    await press(EMPTY_PLACES.suggestions.add);
     expect(field(WORDS.titleLabel)).toBeDefined();
   });
 

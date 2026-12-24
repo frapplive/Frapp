@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
 import type { CouncilJob } from "@repo/validation";
 
@@ -632,7 +633,7 @@ describe("a council's Chapters", () => {
   it("says when there are no chapters yet", () => {
     state.chapters.data = [];
     render(<ChaptersPage />);
-    expect(screen.getByText("No chapters yet")).toBeTruthy();
+    expect(screen.getByText(EMPTY_PLACES.chapters.line)).toBeTruthy();
   });
 
   it("draws a skeleton while loading and a retry when the read fails", async () => {

@@ -78,10 +78,11 @@ import {
   useGoToConversation,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
+import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
 import { Pane } from "../ui/pane";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { errorToast, tellAs, toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
@@ -891,8 +892,8 @@ export function Conversation({
                 (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
                 <ConversationSkeleton />
               ) : rows.length === 0 && thread.heldCount === 0 ? (
-                <div className="fr:flex fr:flex-1 fr:flex-col fr:justify-end fr:gap-3 fr:px-pane-pad fr:pb-4">
-                  <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
+                <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-3 fr:overflow-y-auto fr:px-pane-pad fr:pb-4">
+                  <EmptyPlace place="channel" />
                   {/* Someone writing the first message still shows. */}
                   {typing}
                 </div>

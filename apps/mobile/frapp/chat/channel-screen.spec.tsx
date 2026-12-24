@@ -800,6 +800,7 @@ import {
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
   taskMentionToken,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import {
   DELETE_MESSAGE_CONFIRM_LABEL,
@@ -2761,13 +2762,13 @@ describe("a channel on the phone", () => {
   it("says when a channel has nothing in it yet", async () => {
     state.chat = { ...state.chat, messages: [] };
     await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.channel.line);
   });
 
   it("says who is writing the first message of an empty conversation", async () => {
     state.chat = { ...state.chat, messages: [], typingUsers: ["u1"] };
     await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.channel.line);
     const row = tree!.root.find((node) => node.props.testID === "typing-row");
     expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
   });
@@ -3930,7 +3931,7 @@ describe("a channel on the phone", () => {
     state.hideDeleted = true;
     await draw();
     expect(state.chat.loadOlder).toHaveBeenCalled();
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.empty);
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.channel.line);
   });
 
   it("says a channel the member can no longer read is gone, with no composer", async () => {

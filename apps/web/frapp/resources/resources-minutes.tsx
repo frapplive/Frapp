@@ -24,9 +24,9 @@ import {
   MEETING_NOTES_COPY,
 } from "@repo/validation";
 import { Button } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Group } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { SectionHeader } from "../ui/section-header";
 import { errorToast } from "../ui/toast";
 import type { useResourceMenu } from "./resource-menu";
 import { DriveMark, FileLead, ResourceRow } from "./resource-rows";
@@ -52,6 +52,7 @@ export function ResourcesMinutes({
   menu,
   filtered,
   onClearFilter,
+  onNew,
   onOpenPlace,
   reread,
 }: {
@@ -62,6 +63,8 @@ export function ResourcesMinutes({
   /** A search or a filter is narrowing the list. */
   filtered: boolean;
   onClearFilter: () => void;
+  /** New minutes, for someone who may start some. */
+  onNew?: () => void;
   onOpenPlace: (key: string) => void;
   /** Reads the list again: Write minutes found them already started. */
   reread: () => void;
@@ -138,24 +141,16 @@ export function ResourcesMinutes({
     list.files.length;
   return (
     <>
-      {shown === 0 && !filtered ? (
-        <Group>
-          <EmptyLine>{MINUTES_LIST_WORDS.empty}</EmptyLine>
-        </Group>
-      ) : null}
-      {shown === 0 && filtered ? (
-        <Group>
-          <EmptyLine
-            action={
-              <LinkButton onClick={onClearFilter}>
-                {MINUTES_LIST_WORDS.clearFilter}
-              </LinkButton>
-            }
-          >
-            {MINUTES_LIST_WORDS.noMatches}
-          </EmptyLine>
-        </Group>
-      ) : null}
+      {shown > 0 ? null : filtered ? (
+        <NothingFound
+          query=""
+          line={MINUTES_LIST_WORDS.noMatches}
+          label={MINUTES_LIST_WORDS.clearFilter}
+          onClear={onClearFilter}
+        />
+      ) : (
+        <EmptyPlace place="minutes" onAdd={onNew} />
+      )}
 
       {list.notPosted.length > 0 ? (
         <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">

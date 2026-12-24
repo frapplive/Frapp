@@ -34,6 +34,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { S } from "../ui/symbol";
 import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
@@ -245,7 +246,13 @@ export function InterestFormView({ item }: { item?: string }) {
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={WORDS.form.questions} />
         {editor.questions.length === 0 ? (
-          <EmptyLine>{WORDS.noQuestions}</EmptyLine>
+          <Group>
+            <EmptyPlace
+              place="questions"
+              onAdd={manage ? () => setStep(NEW_QUESTION) : undefined}
+              unmet={addQuestionUnmet(editor, isOffline)}
+            />
+          </Group>
         ) : (
           <Group>
             {editor.questions.map((question) => (
@@ -265,7 +272,7 @@ export function InterestFormView({ item }: { item?: string }) {
           </Group>
         )}
         <Footnote>{WORDS.form.questionsHint}</Footnote>
-        {manage ? (
+        {manage && editor.questions.length > 0 ? (
           <div className="fr:mt-2">
             <Button
               onClick={() => setStep(NEW_QUESTION)}

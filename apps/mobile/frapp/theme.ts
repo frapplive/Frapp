@@ -48,6 +48,7 @@ export {
   composerAnatomy,
   curve,
   emoji,
+  emptyPiece,
   eventTypeColor,
   faceTint,
   glass,

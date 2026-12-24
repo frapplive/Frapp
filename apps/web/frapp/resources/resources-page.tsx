@@ -329,9 +329,15 @@ export function ResourcesPage() {
     }
   }
 
+  const uploadBackwork =
+    backwork.uploads && !chatOnly
+      ? () => router.push(BACKWORK_UPLOAD_PATH)
+      : undefined;
   let body;
   if (view === "backwork") {
-    body = <BackworkView viewer={backwork} hold={hold} />;
+    body = (
+      <BackworkView viewer={backwork} hold={hold} onUpload={uploadBackwork} />
+    );
   } else if (data.failed) {
     body = (
       <ErrorCard
@@ -356,7 +362,7 @@ export function ResourcesPage() {
       </EmptyLine>
     );
   } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
+    body = <ResourcesEmpty viewer={data.viewer} />;
   } else {
     const list =
       minutesList &&
@@ -376,6 +382,9 @@ export function ResourcesPage() {
               setMinutesFilter("all");
               setTyped("");
             }}
+            onNew={
+              mayStartMinutes ? () => router.push(NEW_MINUTES_PATH) : undefined
+            }
             onOpenPlace={open}
           />
         </>
@@ -386,6 +395,7 @@ export function ResourcesPage() {
           place={place ?? null}
           query={query}
           menu={menu}
+          onClear={() => setTyped("")}
         />
       ) : place ? (
         <ResourcesPlaceList
@@ -502,12 +512,8 @@ export function ResourcesPage() {
         more={headerShape === "menu" ? headerMenu : undefined}
         action={
           view === "backwork" ? (
-            backwork.uploads && !chatOnly ? (
-              <Button
-                variant="main"
-                unmet={hold}
-                onClick={() => router.push(BACKWORK_UPLOAD_PATH)}
-              >
+            uploadBackwork ? (
+              <Button variant="main" unmet={hold} onClick={uploadBackwork}>
                 {BACKWORK_WORDS.upload}
               </Button>
             ) : undefined

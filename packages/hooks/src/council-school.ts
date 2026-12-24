@@ -26,7 +26,6 @@ export const COUNCIL_SCHOOL_WORDS = {
   loading: "Loading the school's addresses",
   cantLoad: "The school's addresses didn't load",
   add: "Add address",
-  none: "Nobody at the school has a page yet",
   // Adding one, and changing it
   addTitle: "Add a school address",
   address: "School address",

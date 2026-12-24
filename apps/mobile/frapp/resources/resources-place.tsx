@@ -9,6 +9,7 @@ import {
   resourceAudienceOpen,
   resourceFileRowMeta,
   resourceFolderLine,
+  mayUploadHere,
   resourcePath,
   useNowDate,
   type ResourceDocumentRow,
@@ -20,10 +21,10 @@ import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { EmptyPlace } from "../ui/empty-place";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
-import { resourcesPath } from "../shell/places";
+import { resourceUploadPath, resourcesPath } from "../shell/places";
 import type { useResourceMenu } from "./resource-menu";
 import {
   AudienceMark,
@@ -120,11 +121,23 @@ export function ResourcesPlaceList({
       />
     );
   }
+  if (place.folders.length === 0 && place.files.length === 0) {
+    return (
+      <EmptyPlace
+        place="folder"
+        onAdd={
+          mayUploadHere(place, data.viewer)
+            ? () =>
+                router.push(
+                  asRoute(resourceUploadPath(place.folder?.name ?? null)),
+                )
+            : undefined
+        }
+      />
+    );
+  }
   return (
     <Group>
-      {place.folders.length === 0 && place.files.length === 0 ? (
-        <EmptyLine line={RESOURCES_WORDS.emptyFolder} />
-      ) : null}
       {place.folders.map((inside) => (
         <ResourceFolderRow
           key={inside.key}

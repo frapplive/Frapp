@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { localIsoDate } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
@@ -348,10 +349,10 @@ describe("Schedule", () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({}, { ...none, tasksLoading: true });
     const drawn = draw();
-    expect(screen.queryByText("Nothing on today.")).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.calendar.line)).toBeNull();
     state.data = calendar({}, none);
     drawn.rerender(<CalendarPage />);
-    expect(screen.getByText("Nothing on today.")).toBeTruthy();
+    expect(screen.getByText(EMPTY_PLACES.calendar.line)).toBeTruthy();
   });
 
   it("opens on Today with its tasks, the overdue row, and Mine's events", () => {

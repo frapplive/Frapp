@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { Alert } from "react-native";
 
@@ -426,7 +427,7 @@ describe("the phone's Chapter › Chat", () => {
     it("says an empty status", async () => {
       state.reports = { open: [] };
       await draw(<ReportQueueScreen />);
-      expect(screenText(tree!)).toContain("No open reports.");
+      expect(screenText(tree!)).toContain(EMPTY_PLACES.reports.line);
     });
   });
 });

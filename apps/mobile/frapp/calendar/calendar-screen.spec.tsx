@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { CalendarData, CalendarPicks, CalendarTask } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
 
@@ -397,11 +398,11 @@ describe("the phone's Calendar", () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({}, { ...none, tasksLoading: true });
     await draw();
-    expect(screenText(tree!)).not.toContain("Nothing on today.");
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.calendar.line);
     act(() => tree?.unmount());
     state.data = calendar({}, none);
     await draw();
-    expect(screenText(tree!)).toContain("Nothing on today.");
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.calendar.line);
   });
 
   it("offers New event to who may make one, and New task on Tasks (#7008)", async () => {

@@ -15,7 +15,6 @@ import {
   SHELL_WORDS,
   askAboutLabel,
   newCountLabel,
-  nothingForLine,
   searchPlaceholder,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -25,6 +24,7 @@ import { WithMark } from "../ask/wordmark";
 import { openNewSetting } from "../settings/settings-list";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
+import { NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -286,14 +286,6 @@ export function SearchScreen() {
             {SEARCH_WORDS.searching}
           </Text>
         ) : null}
-        {find.lookedIn !== null ? (
-          <View style={styles.missed}>
-            <Text style={styles.missedTitle}>
-              {nothingForLine(find.letters)}
-            </Text>
-            <Text style={styles.missedLine}>{find.lookedIn}</Text>
-          </View>
-        ) : null}
         {mayAsk && !find.idle ? (
           <Group>
             <Row
@@ -310,6 +302,7 @@ export function SearchScreen() {
             />
           </Group>
         ) : null}
+        {find.lookedIn !== null ? <NothingFound query={find.letters} /> : null}
       </View>
     </Screen>
   );
@@ -331,12 +324,4 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: space[6],
   },
-  missed: {
-    alignItems: "center",
-    gap: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[8],
-  },
-  missedTitle: { ...text("body", "semibold"), color: color.text },
-  missedLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

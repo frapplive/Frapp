@@ -149,8 +149,6 @@ export const BLOCK_FAILURE_BODY = "Nothing changed.";
  * client's own, because it names where that client offers Block.
  */
 export const BLOCKED_MEMBERS_TITLE = "Blocked members";
-export const BLOCKED_MEMBERS_EMPTY_TITLE =
-  "You haven't blocked anyone in this chapter";
 export const BLOCKED_MEMBERS_ERROR_TITLE = "Couldn't load your blocked members";
 /** The first read is parked until the device is online; a tap cannot help. */
 export const BLOCKED_MEMBERS_OFFLINE_BODY =

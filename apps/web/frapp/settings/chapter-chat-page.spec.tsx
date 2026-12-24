@@ -85,7 +85,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { modulePermissions } from "@repo/hooks/module-settings";
-import { SYSTEM_SENDER_ID } from "@repo/validation";
+import { SYSTEM_SENDER_ID, EMPTY_PLACES } from "@repo/validation";
 import {
   ANNOUNCEMENTS_CHANNEL as ANNOUNCE,
   GENERAL_CHANNEL as GENERAL,
@@ -435,7 +435,7 @@ describe("Chapter › Chat", () => {
       state.reports = { open: [report()], dismissed: [] };
       render(<ChapterChatPage view="reports" />);
       await userEvent.click(screen.getByRole("radio", { name: "Dismissed" }));
-      expect(screen.getByText("No dismissed reports.")).toBeInTheDocument();
+      expect(screen.getByText(EMPTY_PLACES.records.line)).toBeInTheDocument();
     });
 
     it("says a failed read with a retry", () => {

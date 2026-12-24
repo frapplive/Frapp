@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { suggestionsEmptyLine } from "@repo/hooks/suggestions-board";
 import {
   useSuggestionBoard,
   useSuggestionUpvote,
@@ -14,11 +13,11 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { ActionBar } from "../ui/action-bar";
 import { useAndroidBack } from "../ui/android-back";
 import { IconButton } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
@@ -81,13 +80,16 @@ export function SuggestionsScreen() {
         keep={`suggestions:${view}`}
         onScroll={loadMore}
         bar={
-          <ActionBar
-            main={{
-              label: WORDS.add,
-              symbol: "plus",
-              onPress: () => setAdding(true),
-            }}
-          />
+          // The empty place's own button makes the first one.
+          bare ? undefined : (
+            <ActionBar
+              main={{
+                label: WORDS.add,
+                symbol: "plus",
+                onPress: () => setAdding(true),
+              }}
+            />
+          )
         }
         header={
           <Header
@@ -150,17 +152,13 @@ export function SuggestionsScreen() {
             onRetry={() => void read.refetch()}
           />
         ) : items.length === 0 ? (
-          <EmptyLine
-            line={suggestionsEmptyLine(view, query)}
-            action={
-              total === 0 ? (
-                <LinkButton
-                  label={WORDS.first}
-                  onPress={() => setAdding(true)}
-                />
-              ) : undefined
-            }
-          />
+          query ? (
+            <NothingFound query={query} onClear={shutSearch} />
+          ) : view === "unanswered" ? (
+            <EmptyLine line={WORDS.noneUnanswered} />
+          ) : (
+            <EmptyPlace place="suggestions" onAdd={() => setAdding(true)} />
+          )
         ) : (
           <>
             <Group>

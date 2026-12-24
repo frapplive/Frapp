@@ -10,7 +10,7 @@ import type {
   StudySessionEntry,
   StudyWeekRead,
 } from "@repo/hooks/study-hours";
-import { eventWebHref } from "@repo/validation";
+import { eventWebHref, EMPTY_PLACES } from "@repo/validation";
 
 /**
  * Settings › Points and hours › Study hours (#8758), for whoever holds
@@ -559,7 +559,7 @@ describe("who owes hours", () => {
   it("offers Add people when nobody owes any, but not for a week that's over", async () => {
     state.weeks = {};
     render(<StudyHoursView />);
-    expect(screen.getByText("Nobody owes hours.")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.owedHours.line)).toBeInTheDocument();
     // The title's, and the empty list's own.
     expect(screen.getAllByRole("button", { name: "Add people" })).toHaveLength(
       2,

@@ -167,7 +167,7 @@ export function ResourcesScreen({
       />
     );
   } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
+    body = <ResourcesEmpty viewer={data.viewer} />;
   } else {
     const list =
       minutesList && place && isMinutesPlace(place) && !selecting ? (
@@ -198,6 +198,7 @@ export function ResourcesScreen({
           query={query}
           menu={menu}
           now={now}
+          onClear={() => setTyped("")}
         />
       ) : place ? (
         <ResourcesPlaceList

@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { isValidElement, type ReactNode, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useMainActionTaken } from "@repo/hooks/main-action";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import {
   backLabel,
@@ -118,7 +119,10 @@ type HeaderProps = {
    * recording, an update) leads the buttons by itself (`useHeaderMarks`).
    */
   status?: ReactNode;
-  /** The one worded action: a base (36) main button ("Save", "Done"). */
+  /**
+   * The one worded action: a base (36) main button ("Save", "Done"). An empty
+   * screen draws its own instead (`EmptyPlace`).
+   */
   action?: ReactNode;
   /** The page's menu: the same entries a long press on the thing opens. */
   more?: readonly MenuEntry[];
@@ -194,7 +198,7 @@ export function Header({
   search,
   filter,
   status,
-  action,
+  action: screenAction,
   more,
   moreIsSettings,
   floating = false,
@@ -207,6 +211,12 @@ export function Header({
   // The app's one status mark, drawn with the buttons on the header in
   // front (`../shell/status-marks.tsx`).
   const marks = useHeaderMarks();
+  // An empty screen's own button is the one white button while it shows. A
+  // round + isn't white, and stays where it always is.
+  const taken = useMainActionTaken();
+  const round =
+    isValidElement(screenAction) && screenAction.type === IconButton;
+  const action = taken && !round ? undefined : screenAction;
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;

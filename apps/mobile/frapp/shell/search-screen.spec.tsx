@@ -408,15 +408,12 @@ describe("the phone's search", () => {
     expect(said).not.toContain("Nothing for");
   });
 
-  it("repeats the word on a miss, says what was looked through, and offers the question", async () => {
+  it("repeats the word on a miss, and offers the question", async () => {
     state.search.data = { payload: {} };
     await draw();
     await type("zzzz");
     const said = screenText(tree!);
     expect(said).toContain('Nothing for "zzzz"');
-    expect(said).toContain(
-      "Looked in channels, settings, messages, people, events and documents",
-    );
     await press('Ask Frapp Intelligence about "zzzz"');
     expect(vi.mocked(router.replace).mock.calls).toEqual([
       [askThreadPath("t-new")],
@@ -466,8 +463,7 @@ describe("the phone's search", () => {
     await type("zzzz");
     expect(state.asked.every((query) => query === "")).toBe(true);
     const said = screenText(tree!);
-    // Files are matched on the phone, over what the member may open.
-    expect(said).toContain("Looked in channels, settings and documents");
+    expect(said).toContain('Nothing for "zzzz"');
     expect(said).not.toContain("People");
     expect(said).not.toContain("Ask Frapp Intelligence");
   });

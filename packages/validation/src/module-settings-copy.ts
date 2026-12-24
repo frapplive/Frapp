@@ -202,7 +202,6 @@ export const RUSH_SETTINGS_COPY = {
   tags: {
     title: "Tags",
     hint: "Labels members put on prospects.",
-    none: "No tags yet.",
     add: "Add a tag",
     newTag: "New tag",
     full: (max: number) => `A chapter can have up to ${max} tags.`,

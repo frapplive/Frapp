@@ -9,6 +9,7 @@ import {
   calendarFilterCount,
   calendarMonth,
   calendarSchedule,
+  nothingOnSchedule,
   readCalendarEvent,
   readCalendarEvents,
   readCalendarTypes,
@@ -148,6 +149,16 @@ describe("calendarSchedule", () => {
       rows: [],
     });
     expect(schedule.overdue).toBeNull();
+  });
+
+  it("holds nothing only with no event, no task and nothing overdue (#9088)", () => {
+    const nothing = (over: Partial<CalendarScheduleInput>) =>
+      nothingOnSchedule(calendarSchedule(input(over)));
+    expect(nothing({})).toBe(true);
+    expect(nothing({ events: events([eventRow("mine", 2, 20)]) })).toBe(false);
+    expect(nothing({ tasks: [task("late", -3, { state: "overdue" })] })).toBe(
+      false,
+    );
   });
 
   it("shows under Mine only what invites the viewer, and the rest under Whole chapter", () => {

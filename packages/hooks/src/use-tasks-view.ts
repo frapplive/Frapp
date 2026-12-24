@@ -25,16 +25,6 @@ import { useNudgeTasks } from "./use-task-nudges";
  * each scope lists is `calendarTaskView`; the tick is `useTaskTicks`.
  */
 
-/** What the view says when its scope lists nothing. */
-export function tasksViewNothing(
-  scope: TaskViewScope,
-  view: Pick<CalendarTaskViewData, "canManage">,
-): string {
-  return scope === "chapter" && !view.canManage
-    ? TASK_VIEW_WORDS.nothing.memberChapter
-    : TASK_VIEW_WORDS.nothing[scope];
-}
-
 /**
  * The rows a section draws and its Show all, kept for the visit. A held
  * posting past the first few opens the section whole, worked out each

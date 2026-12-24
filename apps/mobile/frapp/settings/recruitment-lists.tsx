@@ -29,6 +29,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
@@ -36,7 +37,7 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -153,7 +154,10 @@ export function TagsScreen() {
   const tags = useRecruitmentTags({ tell });
   const { setRenaming, nameEditor, deleting, setDeleting, confirmDelete } =
     useTagEditing(tags);
+  // The empty list's button puts the line to type the first tag in its place.
+  const [adding, setAdding] = useState(false);
   const manage = tags.access.manage;
+  const none = tags.tags.length === 0 && !adding;
 
   let body = null;
   if (tags.pipeline.isError) {
@@ -169,8 +173,14 @@ export function TagsScreen() {
       <View style={styles.stack}>
         {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
         <GroupNote>{WORDS.tags.hint}</GroupNote>
-        {tags.tags.length === 0 && !manage ? (
-          <EmptyLine line={WORDS.tags.none} />
+        {none ? (
+          <Group>
+            <EmptyPlace
+              place="tags"
+              onAdd={manage ? () => setAdding(true) : undefined}
+              unmet={isOffline ? OFFLINE_WORD : null}
+            />
+          </Group>
         ) : (
           <Group>
             {tags.tags.map((tag) => (
@@ -195,6 +205,7 @@ export function TagsScreen() {
             ))}
             {manage && !tags.full ? (
               <AddLine
+                autoFocus={adding}
                 label={WORDS.tags.add}
                 placeholder={WORDS.tags.add}
                 maxLength={RUSH_TAG_LABEL_MAX}

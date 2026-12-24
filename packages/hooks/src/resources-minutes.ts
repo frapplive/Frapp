@@ -93,8 +93,6 @@ export const MINUTES_LIST_WORDS = {
   /** An option with its count: "Chapter 13". */
   filterOption: (label: string, count: number) =>
     `${label} ${count.toLocaleString("en-US")}`,
-  /** Nothing yet: the folder holds no minutes and nothing waits. */
-  empty: "No minutes yet. Minutes are filed here once they're posted.",
   /** A search or a filter that leaves nothing. */
   noMatches: "Nothing here matches",
   clearFilter: "Show all minutes",

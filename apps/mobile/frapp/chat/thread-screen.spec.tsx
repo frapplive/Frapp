@@ -345,6 +345,7 @@ import {
   MESSAGE_WORDS,
   REACTORS_WORDS,
   SIDE_PANE_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
@@ -1047,7 +1048,7 @@ describe("a thread on the phone", () => {
       messages: [],
     };
     await draw();
-    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noReplies);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.thread.line);
   });
 
   describe("opened at a reply (#8577)", () => {

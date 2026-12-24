@@ -14,7 +14,6 @@ import { createFrappClient } from "@repo/api-sdk";
 import {
   FrappClientProvider,
   HIDDEN_CONVERSATIONS_LABEL,
-  MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
 } from "@repo/hooks";
 import {
@@ -29,6 +28,7 @@ import {
   ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { ChatPage, MessagesPage } from "./chat-pages";
@@ -345,12 +345,16 @@ describe("the pencil in Messages' header (R6DMs)", () => {
 });
 
 describe("Messages with nothing in it (R15Empty)", () => {
-  it("says so in one line, with the way to start a conversation", async () => {
-    page.channels = [];
+  it("shows its empty place, with the way to start a conversation", async () => {
+    // The chapter's channels are no conversation.
+    page.channels = [{ id: "general", name: "general", type: "TEXT" }];
     render(<MessagesPage />);
-    expect(screen.getByText(MESSAGES_PAGE_WORDS.none)).toBeInTheDocument();
-    // The line's own link, beside the pencil in the header (R15Empty).
-    await userEvent.click(screen.getByText(MESSAGES_EMPTY_COPY.action));
+    expect(screen.getByText(EMPTY_PLACES.messages.line)).toBeInTheDocument();
+    // The pencil in the header, then the empty place's own.
+    const [, own] = screen.getAllByRole("button", {
+      name: EMPTY_PLACES.messages.add,
+    });
+    await userEvent.click(own!);
     expect(page.pushAddress).toHaveBeenCalledWith({ new: "1" });
   });
 });

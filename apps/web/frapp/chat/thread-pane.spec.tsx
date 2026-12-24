@@ -39,6 +39,7 @@ import {
   backLabel,
   closeLabel,
   moreLabel,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { scrollWithin } from "../ui/scroll-within";
 import { Composer } from "./composer";
@@ -757,7 +758,7 @@ describe("the thread pane", () => {
   it("says when nobody has replied yet", () => {
     thread.current.messages = [];
     pane();
-    expect(screen.getByText(SIDE_PANE_WORDS.noReplies)).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.thread.line)).toBeInTheDocument();
   });
 
   it("offers Forward in a reply's More, and hands the message to the conversation's picker (#6524)", async () => {

@@ -47,7 +47,7 @@ vi.mock("@/frapp/council/council-notice", () => ({
 import { FrappClientProvider } from "@repo/hooks";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-import { moreLabel } from "@repo/validation";
+import { moreLabel, EMPTY_PLACES } from "@repo/validation";
 import { CouncilEventFormScreen } from "@/frapp/council/event-form-screen";
 import {
   CouncilEventChapterScreen,
@@ -198,7 +198,7 @@ describe("a council's Calendar on the phone", () => {
     await press(/^Hazing prevention/);
     expect(h.nav).toHaveBeenCalledWith(expect.stringContaining("e1"));
     await press(WORDS.past);
-    expect(said()).toContain(WORDS.nonePast);
+    expect(said()).toContain(EMPTY_PLACES.archive.line);
   });
 
   it("gives New event only to the officers who run it", async () => {

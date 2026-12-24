@@ -11,7 +11,7 @@ import {
   type createRecorder,
   type PressedNotification,
 } from "@repo/observability/identified-posthog";
-import { NOTIFICATIONS_WORDS } from "@repo/validation";
+import { NOTIFICATIONS_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 
 type Row = {
@@ -134,10 +134,9 @@ describe("the bell", () => {
     );
   });
 
-  it("tells someone new what will land here", async () => {
+  it("shows its empty place, with nothing to mark read", async () => {
     const { panel } = await openBell();
-    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingYet);
-    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingYetLine);
+    expect(panel).toHaveTextContent(EMPTY_PLACES.notifications.line);
     expect(
       within(panel).getByRole("button", {
         name: NOTIFICATIONS_WORDS.markAllRead,

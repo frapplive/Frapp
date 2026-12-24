@@ -15,6 +15,7 @@ import {
 } from "@repo/formatting";
 import { color, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { MonthDots, type MonthDot, type MonthDotsDay } from "../ui/month-dots";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton } from "../ui/states";
@@ -54,6 +55,8 @@ export function MonthView({
   onMonth,
   selected,
   onSelect,
+  onNew,
+  unmet,
 }: {
   data: CalendarData;
   now: Date;
@@ -61,6 +64,9 @@ export function MonthView({
   onMonth: (month: string) => void;
   selected: string;
   onSelect: (day: string) => void;
+  /** New event on a day, for someone who may make one, and what stops it. */
+  onNew?: (day: string) => void;
+  unmet?: string | null;
 }) {
   const grid = useCalendarMonth(data, now, month);
   const days: MonthDotsDay[][] = grid.weeks.map((week) =>
@@ -89,7 +95,13 @@ export function MonthView({
   const day = (
     <ScheduleDayView
       entry={chosen}
-      empty={CALENDAR_WORDS.nothingThisDay}
+      empty={
+        <EmptyPlace
+          place="day"
+          onAdd={onNew ? () => onNew(selected) : undefined}
+          unmet={unmet}
+        />
+      }
       waiting={data.loading || data.tasksLoading}
     />
   );

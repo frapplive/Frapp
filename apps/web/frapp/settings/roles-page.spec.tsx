@@ -85,7 +85,11 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
-import { PRESIDENCY_CLAIM_WORDS, pickRoleColor } from "@repo/validation";
+import {
+  PRESIDENCY_CLAIM_WORDS,
+  pickRoleColor,
+  EMPTY_PLACES,
+} from "@repo/validation";
 import { act, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
@@ -947,7 +951,7 @@ describe("Roles and permissions", () => {
     it("says so with no groups", () => {
       state.groups = [];
       render(<RolesPage context={context()} view="groups" />);
-      expect(screen.getByText(ROLES_GROUPS_EMPTY)).toBeInTheDocument();
+      expect(screen.getByText(EMPTY_PLACES.groups.line)).toBeInTheDocument();
     });
   });
 

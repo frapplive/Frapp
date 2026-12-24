@@ -91,20 +91,21 @@ value. `apps/web/components/` and `apps/mobile/components/` are legacy: no page 
 flip, so never import, copy or cite them (the few root pieces still live are listed in
 [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)).
 
-| Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
-| ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `filter-button.tsx` `FilterButton`       |
-| A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
-| Row and action menu          | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                      | `menu.tsx` `Menu`, `MoreMenu`, `MenuSheet`, `LongPress`          |
-| A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
-| Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
-| Grouped list                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                    | `row.tsx` `Group`, `Row`; `section-header.tsx`                   |
-| Loading, empty, error        | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                 | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                |
-| A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |
-| A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
-| Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
-| A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                    |
-| Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`   |
+| Job                                 | Web (`apps/web/frapp/ui/`)                                     | Phone (`apps/mobile/frapp/ui/`)                                              |
+| ----------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| A page's header and actions         | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`    | `header.tsx` `Header`, `filter-button.tsx` `FilterButton`                    |
+| A record or a create form           | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`    | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
+| Row and action menu                 | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                   | `menu.tsx` `Menu`, `MoreMenu`, `MenuSheet`, `LongPress`                      |
+| A pick from options                 | `picker.tsx` `Picker`                                          | `picker.tsx` `Picker`, `PickerList`                                          |
+| Date and time                       | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`     | `date-field.tsx` `DateField`, `TimeField`                                    |
+| Grouped list                        | `row.tsx` `Group`, `Row`; `section-header.tsx`                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                               |
+| Loading, error, a plain line        | `states.tsx` `Skeleton`, `ErrorCard`, `EmptyLine`              | `states.tsx` `Skeleton`, `ErrorCard`, `EmptyLine`                            |
+| Nothing here yet, nothing found     | `empty-place.tsx` `EmptyPlace`, `NothingFound`                 | `empty-place.tsx` `EmptyPlace`, `NothingFound`                               |
+| A failed action                     | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast` | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`               |
+| A question or a destructive confirm | `dialog.tsx` `Dialog`                                          | `dialog.tsx` `Dialog`                                                        |
+| Unsaved work                        | `unsaved-guard.tsx` `useUnsavedGuard`                          | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`                   |
+| A page's views, a short pick        | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                  | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                                |
+| Filtering a list                    | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips` | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`               |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).
@@ -141,12 +142,12 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 
 ## Architecture overview
 
-| Layer                | Location                                                                 | Notes                                                                                                                                         |
-| -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
-| Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
-| Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                             |
-| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                     |
+| Layer         | Location                                                                                                    | Notes                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/theme` | `packages/theme/src/tokens.ts`                                                                              | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
+| Web           | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/`                   | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                                                                                                                                                                                                                                                                                        |
+| Landing       | `apps/landing/app/`, `apps/landing/components/`                                                             | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                                                                                                                                                                                                                                                                                                     |
+| Phone         | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                                                                                                                                                                                                                                                                                                 |
 
 Where each page and tab goes, and the shell's tables, are in
 [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).

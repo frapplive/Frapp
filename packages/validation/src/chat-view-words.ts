@@ -431,8 +431,6 @@ export const CHANNEL_VIEW_WORDS = {
   failed: "The messages didn't load",
   olderFailed: "Older messages didn't load.",
   tryAgain: "Try again",
-  /** A conversation with nothing in it yet. */
-  empty: "No messages yet.",
   /** A channel the member's chapter list no longer has. */
   gone: "This conversation isn't here anymore.",
   /** The conversation's region, for a screen reader. */
@@ -675,7 +673,6 @@ export const CREATE_CARD_WORDS = {
 export const MESSAGES_PAGE_WORDS = {
   title: "Messages",
   search: "Search people and conversations",
-  none: "No conversations yet.",
   noMatch: "No conversations match.",
   loading: "Loading your conversations",
   failed: "Your conversations didn't load",
@@ -789,7 +786,6 @@ export const LINKS_PANE_WORDS = {
   links: "Links",
   linksLoading: "Loading the links",
   linksFailed: "Couldn't load links. Try again in a moment.",
-  noLinks: "No sign-up links in this channel.",
   markDone: "Mark done",
   done: "Done",
 } as const;
@@ -812,8 +808,6 @@ export const SIDE_PANE_WORDS = {
   threadPlaceholder: "Reply in the thread",
   threadLoading: "Loading the thread",
   threadFailed: "The thread didn't load",
-  /** A thread with nothing in it yet, under its first message. */
-  noReplies: "No replies yet.",
   earlierReplies: "Load earlier replies",
   earlierFailed: "Earlier replies didn't load.",
   /** The thread's "...": whether its replies notify you. */
@@ -863,7 +857,6 @@ export const SIDE_PANE_WORDS = {
   pinned: "Pinned",
   pinnedLoading: "Loading the pinned messages",
   pinnedFailed: "The pinned messages didn't load",
-  noPins: "Nothing is pinned yet.",
   goToMessage: "Go to the message",
   /** What a pin's "..." is for, for a screen reader. */
   pinOf: (name: string) => `${name}'s pinned message`,

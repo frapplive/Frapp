@@ -138,8 +138,6 @@ export const CALENDAR_WORDS = {
   birthday: calendarBirthdayLabel,
   earlier: "Earlier this semester",
   nothingToday: "Nothing on today.",
-  nothingRequired: "No required events this semester.",
-  nothingThisDay: "Nothing on this day.",
   loading: "Loading the calendar",
   cantLoad: "The calendar couldn't load.",
   previousMonth: "Previous month",
@@ -1033,6 +1031,15 @@ export function useCalendarData(
 }
 
 export type CalendarData = ReturnType<typeof useCalendarData>;
+
+/** Whether Schedule has nothing at all: no day with a row, nothing overdue. */
+export function nothingOnSchedule(schedule: CalendarSchedule): boolean {
+  return (
+    schedule.overdue === null &&
+    schedule.earlier.length === 0 &&
+    schedule.days.every((entry) => entry.rows.length === 0)
+  );
+}
 
 /** Schedule from {@link useCalendarData}'s answer. */
 export function useCalendarSchedule(

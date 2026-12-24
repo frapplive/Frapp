@@ -106,6 +106,7 @@ import {
   deleteAlbumConfirm,
   PHOTOS_COPY,
   removeAlbumPhotoConfirm,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { AlbumScreen } from "@/frapp/photos/album-screen";
 import { PhotosScreen } from "@/frapp/photos/photos-screen";
@@ -232,7 +233,7 @@ describe("Photos on the phone", () => {
   it("says when there are no albums yet", async () => {
     h.albums = [];
     await draw(<PhotosScreen />);
-    expect(text()).toContain(PHOTOS_COPY.emptyChapter);
+    expect(text()).toContain(EMPTY_PLACES.photos.line);
   });
 
   it("says Photos didn't load, with a retry", async () => {
@@ -356,7 +357,7 @@ describe("An album on the phone", () => {
   it("says an empty album has no photos yet", async () => {
     h.album = album({ photos: [], cover_photo_id: null });
     await drawAlbum();
-    expect(text()).toContain(PHOTOS_COPY.emptyAlbum);
+    expect(text()).toContain(EMPTY_PLACES.album.line);
   });
 
   it("says an album deleted elsewhere is gone", async () => {

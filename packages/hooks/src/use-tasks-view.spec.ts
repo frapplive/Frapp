@@ -12,7 +12,6 @@ import {
 import { toTaskRow } from "./task-page";
 import {
   taskRowLead,
-  tasksViewNothing,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -45,18 +44,6 @@ beforeEach(() => {
   for (const say of Object.values(toasts)) say.mockClear();
 });
 afterEach(cleanup);
-
-it("says what a scope with nothing in it is missing, a member's chapter apart", () => {
-  const nothing = TASK_VIEW_WORDS.nothing;
-  expect(tasksViewNothing("mine", { canManage: false })).toBe(nothing.mine);
-  expect(tasksViewNothing("given", { canManage: true })).toBe(nothing.given);
-  expect(tasksViewNothing("chapter", { canManage: true })).toBe(
-    nothing.chapter,
-  );
-  expect(tasksViewNothing("chapter", { canManage: false })).toBe(
-    nothing.memberChapter,
-  );
-});
 
 describe("a section's rows", () => {
   const posting = (id: number) =>

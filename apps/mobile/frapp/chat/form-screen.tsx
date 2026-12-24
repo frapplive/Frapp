@@ -37,6 +37,7 @@ import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { emojiText } from "../ui/emoji";
+import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -443,7 +444,7 @@ function FormResponsesScreen({
     body = (
       <>
         {total === 0 ? (
-          <EmptyLine line={FORM_RESPONSES_WORDS.noneYet} />
+          <EmptyPlace place="responses" />
         ) : view === "summary" ? (
           <View style={styles.questions}>
             {(responses.summary ?? []).map(

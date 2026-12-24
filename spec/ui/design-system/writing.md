@@ -48,8 +48,15 @@ An error says three things: what failed, why if that is known, and what to do ne
 
 ## 4. Empty state pattern
 
-What an empty place shows is [`frapp-ui.md` § EmptyLine](frapp-ui.md#emptyline).
-Its line is worded like this:
+What an empty place shows is [`frapp-ui.md` § EmptyPlace](frapp-ui.md#emptyplace), and what stays a plain line is [§ EmptyLine](frapp-ui.md#emptyline).
+
+A place's line is a joke about the place, in a few words (Paul, 2026-12-24: "fun stuff", and "It doesn't need to be narration PLEASE"): "Suspiciously free." on an empty calendar.
+
+- It never explains: not what the page is for, what will show up there, or what to press.
+- It holds for anyone, years in or new, in any organization, and never teases the reader.
+- What failed, is gone or isn't theirs is never a joke.
+
+A plain line, and a search's:
 
 - One sentence, two at most, ending in a period.
 - A search or filter that matched nothing offers the way back as its link: `Clear search`, `Clear filters`.
@@ -100,8 +107,8 @@ Paul approves store-facing words: the strip that offers the phone app on web, th
 
 Joining's last step on the phone (`START_WORDS` in `@repo/validation`), and Chat's card while push is off (`apps/mobile/frapp/chat/notifications-card.tsx`). When each shows: [`../mobile/patterns.md` § Push notifications](../mobile/patterns.md#push-notifications).
 
-| State | Title | Copy |
-|---|---|---|
-| Step | `Turn on notifications?` | `Mentions, event reminders and your tasks.` Gold `Turn on notifications`, and `Not now` under it. |
-| Step, no prompt left | `Turn on notifications?` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask. |
-| Chat's card | `Notifications are off` | `Mentions, messages and new events don’t reach this phone.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |
+| State                | Title                    | Copy                                                                                                                                |
+| -------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Step                 | `Turn on notifications?` | `Mentions, event reminders and your tasks.` Gold `Turn on notifications`, and `Not now` under it.                                   |
+| Step, no prompt left | `Turn on notifications?` | As above, with the gold button reading `Open Settings`. Stored as a deferral, so Chat's card can still ask.                         |
+| Chat's card          | `Notifications are off`  | `Mentions, messages and new events don’t reach this phone.` Action `Turn on` (`Open Settings` when no prompt is left), and a close. |

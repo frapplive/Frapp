@@ -99,13 +99,14 @@ import {
   type TabKey,
 } from "../shell/places";
 import { color, size, space, text } from "../theme";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { errorToast, tellAs, toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
@@ -886,7 +887,7 @@ function Conversation({
         <Waiting density={density} />
       ) : (
         <InRoom style={styles.emptyRoom}>
-          <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />
+          <EmptyPlace place="channel" />
           {/* Someone writing the first message still shows. */}
           {typing}
         </InRoom>
