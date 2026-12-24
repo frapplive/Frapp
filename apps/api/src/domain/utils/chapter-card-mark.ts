@@ -28,6 +28,8 @@ export function directoryCardMarkText(row: {
 }): string | null {
   return chapterCardMarkText({
     name: row.org_name,
-    branding: { greek_letters: row.org_letters },
+    branding: {
+      greek_letters: row.org_letters,
+    },
   });
 }
