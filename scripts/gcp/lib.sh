@@ -330,3 +330,16 @@ apply_policy() {
   done
   echo "created: $display"
 }
+
+# The lake's BigQuery (scripts/gcp/lake.sh). Every one of its datasets is in
+# the US multi-region, and a query has to say so.
+lake_bq() { bq --headless --quiet --project_id="$PROJECT_ID" --location=US "$@"; }
+
+LAKE_SCHEDULE_NAME="Frapp lake, hourly"
+# Prints the name of the scheduled query that runs the lake, or nothing.
+lake_schedule() {
+  lake_bq ls --transfer_config --transfer_location=us --format=json | python3 -c '
+import json, sys
+found = sys.stdin.read().strip() or "[]"
+print(next((c["name"] for c in json.loads(found) if c.get("displayName") == sys.argv[1]), ""))' "$LAKE_SCHEDULE_NAME"
+}

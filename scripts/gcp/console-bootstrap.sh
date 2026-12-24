@@ -356,7 +356,9 @@ step "Checking no console identity is granted anything on the staging or product
 # The API projects' place in this project's metrics scope (#7866) is not a
 # grant on them, and nothing here reads it.
 # Not covered: a grant on one resource inside those projects (a single
-# secret, bucket or service account), which these policies do not list.
+# secret, bucket or service account), which these policies do not list. The one
+# made on purpose is scripts/gcp/lake.sh's: console-runtime reads `answers`,
+# the lake's counts, which hold no person.
 #
 # The API projects come from .github/environments.json through the reader
 # every other script uses, so a new block in that file cannot change which
