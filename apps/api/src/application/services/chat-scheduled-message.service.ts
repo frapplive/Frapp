@@ -21,7 +21,6 @@ import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
-import { freeTierWriteAllowed } from '#domain/constants/subscription-grace';
 import type {
   ChatScheduledAttachment,
   ChatScheduledMessage,
@@ -312,23 +311,6 @@ export class ChatScheduledMessageService {
       if (posted) {
         await this.repo.removeSent(row);
         return { outcome: 'sent', message: posted };
-      }
-      // `ChapterGuard`'s billing lock, which a live post meets on its way in
-      // and the sweep never passes through.
-      const chapter = await this.chapterRepo.findById(row.chapter_id);
-      if (
-        chapter &&
-        !freeTierWriteAllowed(
-          chapter.subscription_status,
-          chapter.past_due_since,
-        )
-      ) {
-        await this.fail(row, 'chapter_locked');
-        return {
-          outcome: 'failed',
-          reason: 'chapter_locked',
-          cause: new NotAllowedError('This chapter is read-only'),
-        };
       }
       ({ message } = await this.chatSends.sendMessage({
         chapter_id: row.chapter_id,

@@ -640,10 +640,10 @@ describe("the plus's Event on the phone", () => {
   });
 
   it("is held by the plan, the connection and the role, as the plus is", async () => {
-    state.paidHold = "Payment past due";
+    state.paidHold = "Read only";
     await ui.draw();
     await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
-    expect(create_().props.accessibilityHint).toBe("Payment past due");
+    expect(create_().props.accessibilityHint).toBe("Read only");
     await ui.press(COMPOSER_CARD_WORDS.addToMessage);
     expect(state.postEvent).not.toHaveBeenCalled();
 

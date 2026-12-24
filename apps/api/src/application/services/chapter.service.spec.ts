@@ -144,6 +144,7 @@ describe('ChapterService', () => {
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn(),
+      findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
       wasUsed: jest.fn().mockResolvedValue(false),
@@ -555,10 +556,7 @@ describe('ChapterService', () => {
         expect(JSON.stringify(result)).not.toContain('SENSITIVE');
       });
 
-      it('still delivers the entitlement mirror the client gate reads', async () => {
-        // If this fails, every client silently renders grace-window
-        // affordances while the server hard-locks the same writes —
-        // `isWithinSubscriptionGrace(null)` fails open.
+      it('still delivers what installed clients read of the subscription', async () => {
         mockChapterRepo.findById.mockResolvedValue(populatedChapter());
 
         const result = await service.findByIdWithLogoUrl('ch-1');

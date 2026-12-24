@@ -146,6 +146,8 @@ export type ShellAccess = {
   kind?: TenantKind;
   /** A council's recruitment model, once read. Unread counts as running one. */
   recruitmentModel?: RecruitmentModel | null;
+  /** The chapter isn't paying: everything outside chat is read only (#8877). */
+  chatOnly?: boolean;
 };
 
 /**

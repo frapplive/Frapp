@@ -18,6 +18,7 @@ import { RbacService } from '../../application/services/rbac.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
@@ -37,6 +38,7 @@ import { ChatMessageDto } from '../dtos/chat.dto';
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
 @RequireModule('polls')
+@FreeTier()
 @Controller()
 export class PollController {
   constructor(

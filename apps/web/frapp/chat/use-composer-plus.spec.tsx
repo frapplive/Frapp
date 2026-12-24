@@ -4,6 +4,7 @@ import { useComposerPlus } from "./use-composer-plus";
 
 const page = vi.hoisted(() => ({
   offline: false,
+  chatOnly: false,
   permissions: [] as string[],
   capture: vi.fn(),
 }));
@@ -18,6 +19,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChannels: () => ({ data: undefined }),
   useChapterRoster: () => ({ data: [] }),
+  useChatOnly: () => page.chatOnly,
   useMyPermissions: () => ({
     data: { permissions: page.permissions },
     isError: false,
@@ -39,6 +41,7 @@ const open = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   page.offline = false;
+  page.chatOnly = false;
   page.permissions = [];
 });
 
@@ -63,6 +66,13 @@ describe("useComposerPlus", () => {
     expect(task()).toBe(false);
     page.permissions = ["tasks:manage", "members:view"];
     expect(task()).toBe(true);
+  });
+
+  it("keeps the poll alone in a chapter that is chat only", () => {
+    page.chatOnly = true;
+    expect(
+      open().result.current.create.context.forms.map((form) => form.command),
+    ).toEqual(["poll"]);
   });
 
   it("says when the app is offline, in the plus and in slash commands", () => {

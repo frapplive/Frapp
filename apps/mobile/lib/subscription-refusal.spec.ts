@@ -217,7 +217,6 @@ describe("SUBSCRIPTION_REFUSAL_COPY", () => {
 
   it("names the blocked action per surface rather than sharing one string", () => {
     expect(SUBSCRIPTION_REFUSAL_COPY.task).toMatch(/task/i);
-    expect(SUBSCRIPTION_REFUSAL_COPY.checkIn).toMatch(/check-in/i);
     expect(SUBSCRIPTION_REFUSAL_COPY.serviceHours).toMatch(/service hours/i);
     expect(SUBSCRIPTION_REFUSAL_COPY.document).toMatch(/documents/i);
     expect(new Set(all).size).toBe(all.length);

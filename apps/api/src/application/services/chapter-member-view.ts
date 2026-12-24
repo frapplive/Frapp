@@ -1,4 +1,6 @@
+import { isChatOnly, worksUntil } from '@repo/validation';
 import { Chapter } from '#domain/entities/chapter.entity';
+import { billingDay, lastBillingDay } from '#domain/utils/billing-day';
 
 /**
  * The `chapters` columns any member of that chapter may read (#930).
@@ -19,14 +21,12 @@ import { Chapter } from '#domain/entities/chapter.entity';
  * property is acceptance criterion #4 on the issue, not a stylistic
  * preference.
  *
- * ## Two entries here are load-bearing and must not be "cleaned up"
+ * ## What it adds
  *
- * `subscription_status` and `past_due_since` are what the client-side
- * subscription gate reads (`use-subscription-write-state.ts`). Dropping them
- * would not throw anywhere: `isWithinSubscriptionGrace(null)` **fails open**,
- * so every client would render grace-window affordances indefinitely while the
- * server hard-locked the same writes. `chapter-member-view.spec.ts` pins both
- * for exactly this reason.
+ * `chat_only` and the day it began (#8877): whether the chapter pays decides
+ * what every member can do, so it is worked out here, on the server's clock.
+ * `past_due_since` stays for installed builds, which work it out themselves
+ * and fail open without it.
  *
  * ## Where the excluded columns are still available
  *
@@ -47,7 +47,7 @@ export const CHAPTER_MEMBER_VIEW_FIELDS = [
   'id',
   'name',
   'university',
-  // Entitlement mirror — see the docblock above before removing either.
+  // Read by installed builds; see the docblock above.
   'subscription_status',
   'past_due_since',
   'accent_color',
@@ -80,7 +80,42 @@ export type ChapterMemberViewField =
   (typeof CHAPTER_MEMBER_VIEW_FIELDS)[number];
 
 /** A `Chapter` narrowed to the columns a chapter member may read. */
-export type ChapterMemberView = Pick<Chapter, ChapterMemberViewField>;
+export type ChapterMemberView = Pick<Chapter, ChapterMemberViewField> &
+  ChatOnlyView;
+
+/** Whether everything but chat is read only, and since which day. */
+export type ChatOnlyView = {
+  chat_only: boolean;
+  /** `YYYY-MM-DD`; null while everything works, or when nobody knows. */
+  chat_only_since: string | null;
+};
+
+/**
+ * The last day everything worked for a chapter that owes: the day its three
+ * more ran out, or its last whole one when it had none.
+ */
+function lastPastDueDay(chapter: Chapter): string | null {
+  const until = worksUntil(chapter);
+  if (!until) return null;
+  const hadMore = until.getTime() > Date.parse(chapter.past_due_since ?? '');
+  return (hadMore ? billingDay : lastBillingDay)(until.toISOString());
+}
+
+export function chatOnlyView(
+  chapter: Chapter,
+  now: Date = new Date(),
+): ChatOnlyView {
+  if (!isChatOnly(chapter, now.getTime())) {
+    return { chat_only: false, chat_only_since: null };
+  }
+  return {
+    chat_only: true,
+    chat_only_since:
+      chapter.subscription_status === 'canceled'
+        ? lastBillingDay(chapter.subscription_ends_at)
+        : lastPastDueDay(chapter),
+  };
+}
 
 /**
  * Project a full chapter row onto the member-safe view.
@@ -97,5 +132,5 @@ export function toChapterMemberView(chapter: Chapter): ChapterMemberView {
       view[field] = chapter[field];
     }
   }
-  return view as ChapterMemberView;
+  return { ...view, ...chatOnlyView(chapter) } as ChapterMemberView;
 }

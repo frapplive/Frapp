@@ -48,14 +48,20 @@ const ACTIONS: Partial<
  * which the phone's + reads too.
  */
 function useNewActions(): NewActionKey[] {
-  const { permissions, enabledModules, kind } = useShellAccess().access;
+  const { permissions, enabledModules, kind, chatOnly } =
+    useShellAccess().access;
   const council = kind === "council";
   return useMemo(() => {
     const available = new Set(
-      availableNewActions({ permissions, enabledModules, council }),
+      availableNewActions({
+        permissions,
+        enabledModules,
+        council,
+        chatOnly,
+      }),
     );
     return WEB_NEW_ACTIONS.filter((key) => available.has(key) && ACTIONS[key]);
-  }, [permissions, enabledModules, council]);
+  }, [permissions, enabledModules, council, chatOnly]);
 }
 
 /**

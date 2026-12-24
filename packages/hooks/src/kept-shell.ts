@@ -73,7 +73,7 @@ export function keptRowBuild(part: string, build: string): string | null {
   return part === KEPT_HOME_PART ? null : build;
 }
 
-/** The chapter as the shell draws it. Nothing about billing. */
+/** The chapter as the shell draws it. Nothing about what it pays. */
 export type KeptChapter = {
   name: string;
   logo_url?: string | null;
@@ -83,6 +83,8 @@ export type KeptChapter = {
   kind?: unknown;
   /** A council's recruitment model; `null` for a chapter. */
   recruitment_model?: unknown;
+  /** Everything outside chat is read only, so New offers none of it. */
+  chat_only?: boolean;
 };
 
 /** A channel category as the channel list heads its sections. */

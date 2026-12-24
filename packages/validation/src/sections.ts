@@ -97,12 +97,21 @@ export type NewActionAccess = {
    * chapter route and refuses a council.
    */
   council?: boolean;
+  /** Everything outside chat is read only (#8877). */
+  chatOnly?: boolean;
   /**
    * `false` when the viewer's roles leave them out of study hours (#8816):
    * the server starts no timer for them.
    */
   studyHours?: boolean;
 };
+
+/** What a chat only chapter can still start: chat, inviting and looking. */
+const CHAT_ONLY_ACTIONS: ReadonlySet<NewActionKey> = new Set([
+  "search",
+  "invite",
+  "message",
+]);
 
 /**
  * The actions this member can use in this chapter, in the shared order:
@@ -114,6 +123,7 @@ export function availableNewActions({
   permissions,
   enabledModules,
   council = false,
+  chatOnly = false,
   studyHours = true,
 }: NewActionAccess): NewActionKey[] {
   const on = (key: string) => isModuleEnabled(enabledModules, key);
@@ -142,5 +152,7 @@ export function availableNewActions({
     study: on("hours") && studyHours && can("members:view", permissions),
     upload: on("documents") && can("chapter_docs:upload", permissions),
   };
-  return NEW_ACTION_ORDER.filter((key) => allowed[key]);
+  return NEW_ACTION_ORDER.filter(
+    (key) => allowed[key] && (!chatOnly || CHAT_ONLY_ACTIONS.has(key)),
+  );
 }

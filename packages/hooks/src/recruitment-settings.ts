@@ -23,6 +23,7 @@ import {
   type RushBidVoteNamesSeenBy,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { savedOrSaid } from "./saved-or-said";
 import {
@@ -167,9 +168,11 @@ export function recruitmentAccess(
 }
 
 export function useRecruitmentAccess(): RecruitmentAccess {
-  return recruitmentAccess(
+  const chatOnly = useChatOnly();
+  const access = recruitmentAccess(
     useMyPermissions().data?.permissions as string[] | undefined,
   );
+  return { ...access, manage: access.manage && !chatOnly };
 }
 
 // ── Rules: the follow-up days ───────────────────────────────────────────────

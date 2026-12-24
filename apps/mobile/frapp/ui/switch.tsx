@@ -2,7 +2,7 @@ import { Platform, StyleSheet, Switch as NativeSwitch } from "react-native";
 import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity } from "../theme";
-import { LockedValue } from "./locked";
+import { LockedValue, useLock } from "./locked";
 import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 
@@ -42,9 +42,10 @@ export function Switch({
   locked?: string | boolean | null;
 }) {
   const accent = useAccent();
-  if (locked) {
+  const lock = useLock(locked);
+  if (lock) {
     return (
-      <LockedValue why={typeof locked === "string" ? locked : null}>
+      <LockedValue why={typeof lock === "string" ? lock : null}>
         {checked ? LOCKED_WORDS.on : LOCKED_WORDS.off}
       </LockedValue>
     );

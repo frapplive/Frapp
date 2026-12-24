@@ -45,6 +45,7 @@ import {
   cutChips,
   type ChipCut,
 } from "./member-assignments";
+import { useChatOnly } from "./chapter-gates";
 import { useStandings } from "./standings";
 import { useChannels, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
@@ -490,8 +491,11 @@ export function useMemberPage<I>(
 
   // Restore extension requests (#6096), for whoever manages tasks, while the
   // member is blocked from asking: the list 403s anyone else.
+  const chatOnly = useChatOnly();
   const managesTasks =
-    options.tasksOn === true && can("tasks:manage", permissions ?? []);
+    !chatOnly &&
+    options.tasksOn === true &&
+    can("tasks:manage", permissions ?? []);
   const blocked = useBlockedFromExtensions({ enabled: managesTasks });
   const blockedFromExtensions =
     managesTasks &&
@@ -503,6 +507,7 @@ export function useMemberPage<I>(
   const canAdjust =
     member !== null &&
     memberHistoryAsked(member, dir) &&
+    !chatOnly &&
     ledgerAccess(permissions).canAdjust;
 
   // Which build the member gets (#7336). Offered by officers who are on beta
@@ -1021,12 +1026,13 @@ export function useMemberMessage(input: {
  */
 export function useMemberPointsHistory(userId: string, shows: boolean) {
   const access = ledgerAccess(useMyPermissions().data?.permissions);
+  const chatOnly = useChatOnly();
   const on = shows && access.canView;
   const read = useMemberPoints(userId, "semester", { enabled: on });
   const words = usePointWords();
   return {
     shown: on,
-    canAdjust: on && access.canAdjust,
+    canAdjust: on && access.canAdjust && !chatOnly,
     read,
     lines: pointsRecord(read.data, new Date(), words).lines,
   };

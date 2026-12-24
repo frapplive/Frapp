@@ -140,6 +140,7 @@ describe('RbacService', () => {
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn(),
+      findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
       wasUsed: jest.fn().mockResolvedValue(false),

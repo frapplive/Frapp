@@ -6,6 +6,7 @@ import {
   backworkViewer,
   isMinutesPlace,
   isResourcesDayOne,
+  mayUploadDocuments,
   movableFiles,
   placeFromAddress,
   resourcesViews,
@@ -18,7 +19,6 @@ import {
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
   RESOURCES_HEADER_LABELS,
-  mayUploadDocuments,
   minutesFilterRows,
   resourcesHeaderActions,
   resourcesHeaderEntries,
@@ -31,6 +31,7 @@ import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { resourceUploadPath } from "../shell/places";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button, IconButton } from "../ui/button";
@@ -93,7 +94,7 @@ export function ResourcesScreen({
   const { access } = useShellAccess();
   const views = resourcesViews(access);
   const backwork = backworkViewer(access.permissions);
-  const { hold } = usePaidWriteHold();
+  const { hold, chatOnly } = usePaidWriteHold();
   const data = useResourcesData({ enabled: views.includes("documents") });
   const library = useResourceSearchLibrary(data.index);
   const now = useNowDate();
@@ -229,7 +230,7 @@ export function ResourcesScreen({
   // placeholder) and no Backwork clean-up, so neither is offered here.
   const headerActions = resourcesHeaderActions({
     view,
-    manages: data.viewer.manages,
+    manages: data.viewer.manages && !chatOnly,
     atTop: !place,
     inMinutes: !!place && isMinutesPlace(place),
     mayStartMinutes: false,
@@ -317,7 +318,10 @@ export function ResourcesScreen({
         />
       }
     >
-      <View style={styles.body}>{body}</View>
+      <View style={styles.body}>
+        <ReadOnlyRow />
+        {body}
+      </View>
       {menu.dialogs}
     </Screen>
   );

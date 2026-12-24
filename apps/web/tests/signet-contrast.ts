@@ -24,7 +24,7 @@ import { ACCENT_SUBTLE_HOVER_MIX, signetDarkTokens } from "@repo/theme/signet";
  * once.
  *
  * A test helper rather than a component recipe, so it sits in `tests/`
- * alongside `chapter-subscription.ts` rather than under `components/`.
+ * alongside `network.ts` rather than under `components/`.
  */
 
 /**

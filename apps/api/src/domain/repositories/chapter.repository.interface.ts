@@ -35,8 +35,6 @@ export type AppliedSubscriptionWebhook = Chapter & {
 export interface ChapterBirthdayChannel {
   id: string;
   birthday_channel_id: string;
-  subscription_status: Chapter['subscription_status'];
-  past_due_since: string | null;
 }
 
 /** A chapter as the weekly recap push reads it (#4985). */
@@ -126,6 +124,11 @@ export interface IChapterRepository {
    */
   findAwaitingSubscription(): Promise<Chapter[]>;
   /**
+   * Every chapter that pays, will or did (#8877), across chapters on purpose:
+   * the daily check against Stripe and the billing reminders read it.
+   */
+  findBilled(): Promise<Chapter[]>;
+  /**
    * Compare-and-set a subscription webhook onto the chapter (#731 / #1979).
    *
    * Updates only while `last_stripe_webhook_at` is null or `<= eventAt`.
@@ -134,8 +137,8 @@ export interface IChapterRepository {
    * events are allowed through (Stripe `event.created` is whole seconds).
    *
    * A win returns the committed row plus the `subscription_status` that was
-   * live when the UPDATE locked it. President-notify uses that pair (old ≠ new),
-   * not the handler's pre-CAS snapshot.
+   * live when the UPDATE locked it. The card-failed notice uses that pair
+   * (old ≠ new), not the handler's pre-CAS snapshot.
    */
   applySubscriptionWebhook(
     chapterId: string,

@@ -15,7 +15,10 @@ vi.mock("./use-frapp-client", async () => {
 vi.mock("./use-chapters", () => ({
   useCurrentChapter: () => ({ data: undefined }),
 }));
-vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => true }));
+vi.mock("./chapter-gates", () => ({
+  useMeetingsOn: () => true,
+  useChatOnly: () => false,
+}));
 vi.mock("./use-user", () => ({
   useViewerUserId: () => "me",
   usePermissionList: () => ["meetings:record"],

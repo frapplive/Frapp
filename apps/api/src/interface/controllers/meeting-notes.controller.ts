@@ -23,6 +23,7 @@ import { MeetingNotesService } from '../../application/services/meeting-notes.se
 import { AiEnabledGuard } from '../guards/ai-enabled.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
+import { FreeTier } from '../decorators/subscription.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
   CurrentChapterId,
@@ -114,6 +115,7 @@ export class MeetingNotesController {
     return this.notes.add(chapterId, id, userId, dto.user_id);
   }
 
+  @FreeTier()
   @Delete('meetings/:id/note-takers/:userId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({

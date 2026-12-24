@@ -62,8 +62,11 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/events",
   useSearchParams: () => state.params,
 }));
+vi.mock("../shell/read-only-row", () => ({
+  ReadOnlyRow: () => null,
+}));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: null, loading: false, chatOnly: false }),
 }));
 vi.mock("../ui/scroll-within", () => ({ scrollWithin: () => {} }));
 // Tasks: the real sections, over 60 seeded reads, for an officer.

@@ -1,3 +1,4 @@
+import type { BillingReminder } from '../utils/billing-reminders';
 import type { CouncilReviewDecision, SchoolPiece } from '@repo/validation';
 import type { CouncilReviewFacts } from '../entities/council-review.entity';
 import type { ClaimedSuggestionMail } from '../entities/suggestion.entity';
@@ -116,6 +117,15 @@ export interface SendCouncilSchoolShareEmailParams {
   pageUrl: string;
 }
 
+/** A date or a failed card on the chapter's plan (#8877), to its officers. */
+export interface SendBillingReminderEmailParams {
+  to: string;
+  chapterName: string;
+  reminder: BillingReminder;
+  /** Plan and billing on the web. */
+  billingUrl: string;
+}
+
 /** The marketing site's waitlist confirmation (#7520). */
 export interface SendWaitlistJoinedEmailParams {
   to: string;
@@ -174,6 +184,10 @@ export interface IEmailProvider {
   /** A council shares with a school address (#8827). Same contract. */
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,
+  ): Promise<boolean>;
+  /** The chapter's plan needs its officers to know something (#8877). */
+  sendBillingReminderEmail(
+    params: SendBillingReminderEmailParams,
   ): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same

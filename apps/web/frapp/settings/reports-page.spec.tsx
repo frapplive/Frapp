@@ -14,7 +14,6 @@ const state = vi.hoisted(() => ({
   attendance: vi.fn(),
   roster: vi.fn(),
   semesterStart: "2026-01-12" as string | null | undefined,
-  hold: null as string | null,
   offline: false,
   exportRows: vi.fn(),
   download: vi.fn(),
@@ -40,9 +39,6 @@ vi.mock("@repo/hooks/use-feature-module", () => ({
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
-}));
-vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("./reports-export", () => ({
   exportReportRows: state.exportRows,
@@ -126,7 +122,6 @@ describe("Chapter › Reports and data", () => {
     state.config = { analytics_opt_out: false };
     state.configFailed = false;
     state.semesterStart = "2026-01-12";
-    state.hold = null;
     state.offline = false;
     for (const fn of [
       state.patch,
@@ -311,8 +306,8 @@ describe("Chapter › Reports and data", () => {
     ).toBeInTheDocument();
   });
 
-  it("holds Generate while the subscription doesn't allow it", async () => {
-    state.hold = "Payment past due";
+  it("holds Generate while offline", async () => {
+    state.offline = true;
     draw("roster");
     await userEvent.click(
       screen.getByRole("button", { name: "Generate report" }),

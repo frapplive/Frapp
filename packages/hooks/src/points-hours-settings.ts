@@ -26,6 +26,7 @@ import {
   useSetChapterGoals,
   type GoalSet,
 } from "./chapter-goals";
+import { useChatOnly } from "./chapter-gates";
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
 import { failureLine } from "./error-copy";
 import { savedOrSaid } from "./saved-or-said";
@@ -270,7 +271,9 @@ export function pointsHoursAccess(
 
 function usePointsHoursAccess() {
   const granted = useMyPermissions().data?.permissions;
-  return pointsHoursAccess(granted as string[] | undefined);
+  const chatOnly = useChatOnly();
+  const access = pointsHoursAccess(granted as string[] | undefined);
+  return { ...access, manages: access.manages && !chatOnly };
 }
 
 /**

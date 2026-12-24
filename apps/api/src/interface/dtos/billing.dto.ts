@@ -67,6 +67,17 @@ export class SetBillingIntervalDto {
 }
 
 /** `GET /v1/billing/status`: what the chapter's plan is, for `billing:view`. */
+export class BillingContactDto {
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ description: "The role's name in this chapter." })
+  role: string;
+}
+
 export class ChapterBillingStatusDto {
   @ApiProperty({ enum: SUBSCRIPTION_STATUSES })
   subscription_status: SubscriptionStatus;
@@ -135,4 +146,21 @@ export class ChapterBillingStatusDto {
       'The last day of a plan that was canceled (US Eastern). Null while it renews.',
   })
   ends_on: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing.',
+  })
+  works_until: string | null;
+
+  @ApiProperty({
+    type: BillingContactDto,
+    nullable: true,
+    description:
+      'Who hears about the plan first: the treasurer, or the president while the chapter has none.',
+  })
+  contact: BillingContactDto | null;
 }

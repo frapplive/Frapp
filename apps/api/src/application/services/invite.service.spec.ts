@@ -237,6 +237,7 @@ describe('InviteService', () => {
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
+      sendBillingReminderEmail: jest.fn(),
     };
     mockConfig = { get: jest.fn().mockReturnValue(undefined) };
 
@@ -278,6 +279,7 @@ describe('InviteService', () => {
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn(),
+      findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
       findCouncilBySchoolAndType: jest.fn(),
       wasUsed: jest.fn().mockResolvedValue(false),
@@ -1273,14 +1275,13 @@ describe('InviteService', () => {
         ).rejects.toBeInstanceOf(NotFoundError);
       });
 
-      it('reads a working link into a locked chapter as locked, not live', async () => {
+      it('reads a working link into a chapter that is not paying as live', async () => {
         mockChapterRepo.findById.mockResolvedValue({
           ...chapter({}),
           subscription_status: 'canceled',
         });
         await expect(service.details('preview-token')).resolves.toMatchObject({
-          state: 'locked',
-          member_count: 0,
+          state: 'live',
         });
       });
 
@@ -1345,22 +1346,6 @@ describe('InviteService', () => {
             service.askForNewLink('preview-token', 'asker'),
           ).resolves.toBeUndefined();
           expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
-        });
-
-        it('tells the sender the chapter is locked, not that the link died', async () => {
-          mockInviteRepo.findByToken.mockResolvedValue(invite());
-          mockChapterRepo.findById.mockResolvedValue({
-            ...chapter({}),
-            subscription_status: 'canceled',
-          });
-          await service.askForNewLink('preview-token', 'asker');
-          expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
-            'ch-1',
-            [dead.created_by],
-            expect.objectContaining({
-              title: 'Jake Morris tried to join with your invite',
-            }),
-          );
         });
 
         it('refuses a link that still works', async () => {
@@ -1552,137 +1537,31 @@ describe('InviteService', () => {
     });
   });
 
-  describe('redeem into a chapter under the subscription hard lock (#1546)', () => {
-    const liveInvite = (): Invite =>
-      inviteRow({
-        id: 'inv-locked',
-        token: 'locked-token',
-        expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      });
-    const lockedChapter = (overrides: Partial<Chapter>): Chapter =>
-      ({
-        id: 'ch-1',
-        default_invite_role_id: null,
-        subscription_status: 'active',
-        past_due_since: null,
-        ...overrides,
-      }) as Chapter;
+  // Inviting is part of chat, which a chapter keeps while it isn't paying.
+  describe('redeem into a chapter that is not paying (#8877)', () => {
+    it.each(['canceled', 'past_due', 'incomplete'] as const)(
+      'lets a new member in when %s',
+      async (subscription_status) => {
+        arrangeRedeem({
+          invite: inviteRow({
+            id: 'inv-unpaid',
+            token: 'unpaid-token',
+            expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+          }),
+          member: memberFixture({ id: 'member-x', user_id: 'user-2' }),
+        });
+        mockChapterRepo.findById.mockResolvedValue({
+          id: 'ch-1',
+          default_invite_role_id: null,
+          subscription_status,
+          past_due_since: '2020-01-01T00:00:00.000Z',
+        } as Chapter);
 
-    beforeEach(() => {
-      arrangeRedeem({
-        invite: liveInvite(),
-        member: memberFixture({ id: 'member-x', user_id: 'user-2' }),
-      });
-    });
-
-    it('refuses a canceled chapter with 403 and leaves the token unconsumed', async () => {
-      mockChapterRepo.findById.mockResolvedValue(
-        lockedChapter({ subscription_status: 'canceled' }),
-      );
-
-      await expect(
-        service.redeem('locked-token', 'user-2'),
-      ).rejects.toMatchObject({
-        status: 403,
-        body: expect.objectContaining({
-          code: 'chapter.subscription.canceled',
-        }),
-      });
-      // The token survives: the chapter may recover inside its lifetime.
-      expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
-      expect(mockMemberRepo.create).not.toHaveBeenCalled();
-      expect(mockActivation.record).not.toHaveBeenCalled();
-      expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
-    });
-
-    it('refuses a past_due chapter whose 3-day grace window has run out', async () => {
-      const fourDaysAgo = new Date(
-        Date.now() - 4 * 24 * 60 * 60 * 1000,
-      ).toISOString();
-      mockChapterRepo.findById.mockResolvedValue(
-        lockedChapter({
-          subscription_status: 'past_due',
-          past_due_since: fourDaysAgo,
-        }),
-      );
-
-      await expect(
-        service.redeem('locked-token', 'user-2'),
-      ).rejects.toMatchObject({
-        status: 403,
-        body: expect.objectContaining({
-          code: 'chapter.subscription.write_locked',
-        }),
-      });
-      expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
-    });
-
-    it('still admits a past_due chapter inside its grace window — the same rule as the guard', async () => {
-      const oneDayAgo = new Date(
-        Date.now() - 24 * 60 * 60 * 1000,
-      ).toISOString();
-      mockChapterRepo.findById.mockResolvedValue(
-        lockedChapter({
-          subscription_status: 'past_due',
-          past_due_since: oneDayAgo,
-        }),
-      );
-
-      await expect(
-        service.redeem('locked-token', 'user-2'),
-      ).resolves.toMatchObject({ chapterId: 'ch-1' });
-      expect(mockMemberRepo.create).toHaveBeenCalled();
-    });
-
-    it('admits an incomplete (never-paid) chapter — minting is free-tier there too', async () => {
-      mockChapterRepo.findById.mockResolvedValue(
-        lockedChapter({ subscription_status: 'incomplete' }),
-      );
-
-      await expect(
-        service.redeem('locked-token', 'user-2'),
-      ).resolves.toMatchObject({ chapterId: 'ch-1' });
-    });
-
-    it('still answers 409 to an existing member of a locked chapter — their next action is different', async () => {
-      mockChapterRepo.findById.mockResolvedValue(
-        lockedChapter({ subscription_status: 'canceled' }),
-      );
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
-        memberFixture({
-          id: 'member-existing',
-          user_id: 'user-2',
-          has_completed_onboarding: true,
-        }),
-      );
-
-      await expect(
-        service.redeem('locked-token', 'user-2'),
-      ).rejects.toMatchObject({
-        status: 409,
-      });
-      expect(mockChapterRepo.findById).not.toHaveBeenCalled();
-    });
-
-    it('checks the lock only after the token itself is valid', async () => {
-      // A dead token is a 410 regardless of the chapter's state: the caller's
-      // next action ("ask for a new invite") is the same either way, and the
-      // chapter is never even loaded.
-      mockInviteRepo.findByToken.mockResolvedValue({
-        ...liveInvite(),
-        used_at: '2024-01-02',
-      });
-      mockChapterRepo.findById.mockResolvedValue(
-        lockedChapter({ subscription_status: 'canceled' }),
-      );
-
-      await expect(
-        service.redeem('locked-token', 'user-2'),
-      ).rejects.toMatchObject({
-        status: 410,
-      });
-      expect(mockChapterRepo.findById).not.toHaveBeenCalled();
-    });
+        await expect(
+          service.redeem('unpaid-token', 'user-2'),
+        ).resolves.toMatchObject({ chapterId: 'ch-1' });
+      },
+    );
   });
 
   // #2302: every member accepts the Terms before they can post. The rule lives
@@ -1890,24 +1769,6 @@ describe('InviteService', () => {
       await expect(
         service.redeem('terms-token', 'user-2'),
       ).rejects.toBeInstanceOf(ConflictError);
-      expect(mockLegalAcceptance.requireOrAccept).not.toHaveBeenCalled();
-    });
-
-    it('answers a locked chapter with its lock, not a request for the checkbox', async () => {
-      mockChapterRepo.findById.mockResolvedValue({
-        id: 'ch-1',
-        default_invite_role_id: null,
-        subscription_status: 'canceled',
-        past_due_since: null,
-      } as Chapter);
-
-      await expect(
-        service.redeem('terms-token', 'user-2'),
-      ).rejects.toMatchObject({
-        body: expect.objectContaining({
-          code: 'chapter.subscription.canceled',
-        }),
-      });
       expect(mockLegalAcceptance.requireOrAccept).not.toHaveBeenCalled();
     });
   });

@@ -61,16 +61,6 @@ export function deadInviteCopy(
         body: `An officer turned this link off. Ask ${whom} for a new one.`,
         ask,
       };
-    case "locked":
-      // Nothing is wrong with the link: the chapter can't take new members
-      // while its subscription is inactive, and the same link works once
-      // it's restored. The button tells the sender someone tried.
-      return {
-        title: "This chapter isn't taking new members right now",
-        sent,
-        body: `Its Frapp subscription is inactive. Let ${whom} know, and this same link works once it's restored.`,
-        ask: first ? `Let ${first} know` : "Let them know",
-      };
     default:
       return {
         title: "This invite has expired",
@@ -82,26 +72,19 @@ export function deadInviteCopy(
 }
 
 /** Under the Ask button before it's pressed, and what replaces it after. */
-export function askForNewLinkCopy(
-  details: Pick<InviteDetails, "invited_by" | "state">,
-): {
+export function askForNewLinkCopy(details: Pick<InviteDetails, "invited_by">): {
   hint: string;
   sent: string;
   signedOutHint: string;
 } {
   const first = inviterFirstName(details);
-  const locked = details.state === "locked";
   return {
     hint: first
       ? `${first} gets a notification with your name.`
       : "They get a notification with your name.",
-    sent: locked
-      ? first
-        ? `Done. ${first} knows you tried to join, and this link works once the chapter is restored.`
-        : "Done. They know you tried to join, and this link works once the chapter is restored."
-      : first
-        ? `Asked. ${first} got a notification with your name and can send you a new link.`
-        : "Asked. They got a notification with your name and can send you a new link.",
+    sent: first
+      ? `Asked. ${first} got a notification with your name and can send you a new link.`
+      : "Asked. They got a notification with your name and can send you a new link.",
     signedOutHint: first
       ? `Sign in first, so ${first} knows who's asking.`
       : "Sign in first, so they know who's asking.",

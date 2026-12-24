@@ -25,9 +25,13 @@ const state = vi.hoisted(() => ({
   createFolder: vi.fn(),
   permissions: ["backwork:upload"] as string[],
   hold: null as string | null,
+  chatOnly: false,
   backwork: [] as unknown[],
   drafts: [] as unknown[],
-  fetchBackwork: vi.fn(async (id: string) => ({ id, downloadUrl: "https://files.test/a" })),
+  fetchBackwork: vi.fn(async (id: string) => ({
+    id,
+    downloadUrl: "https://files.test/a",
+  })),
   /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
@@ -45,8 +49,22 @@ vi.mock("@/frapp/shell/use-shell-access", () => ({
     places: new Set(),
   }),
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
+}));
+vi.mock("@/frapp/shell/read-only-row", async () => {
+  const { Text } = await import("react-native");
+  return {
+    ReadOnlyRow: () => (state.chatOnly ? <Text>Read only</Text> : null),
+  };
+});
 vi.mock("@/frapp/chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+  usePaidWriteHold: () => ({
+    hold: state.hold,
+    loading: false,
+    chatOnly: state.chatOnly,
+  }),
 }));
 // Backwork's reads, at their own path so the shared view's reads are these.
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
@@ -111,9 +129,16 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMoveDocuments: () => mutation(state.move),
     useCreateDocumentFolder: () => mutation(state.createFolder),
     useGoogleDriveStatus: () => ({
-      data: { available: true, service_account_email: null, picker: null, connection: null },
+      data: {
+        available: true,
+        service_account_email: null,
+        picker: null,
+        connection: null,
+      },
     }),
-    useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
+    useDocumentFolders: () => ({
+      refetch: vi.fn(async () => ({ data: undefined })),
+    }),
     useSyncGoogleDrive: () => mutation(vi.fn()),
     useConnectGoogleDrive: () => mutation(vi.fn()),
   };
@@ -140,7 +165,10 @@ import { drawnSymbols } from "@/test/symbols";
 
 function library() {
   const folders = [
-    folderRow("Chapter files", { drive_folder_id: "d", who_can_see: ["tier:officers"] }),
+    folderRow("Chapter files", {
+      drive_folder_id: "d",
+      who_can_see: ["tier:officers"],
+    }),
     folderRow("Chapter files / Committees", {
       drive_folder_id: "d-c",
       who_can_see: ["tier:officers"],
@@ -176,6 +204,7 @@ describe("the phone's Resources", () => {
     state.data = resources(library());
     state.permissions = ["backwork:upload"];
     state.hold = null;
+    state.chatOnly = false;
     state.drafts = [];
     state.backwork = [
       {
@@ -201,7 +230,10 @@ describe("the phone's Resources", () => {
     tree = undefined;
   });
 
-  const draw = async (folderKey: string | null = null, type: string | null = null) => {
+  const draw = async (
+    folderKey: string | null = null,
+    type: string | null = null,
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
@@ -220,7 +252,9 @@ describe("the phone's Resources", () => {
   const press = async (start: string) => {
     const node = named(start);
     if (!node) throw new Error(`Nothing to press named "${start}"`);
-    await act(async () => node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }));
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
   const longPress = async (start: string) => {
     const node = named(start);
@@ -333,7 +367,11 @@ describe("the phone's Resources", () => {
 
   it("says it didn't load, with Try again", async () => {
     const retry = vi.fn();
-    state.data = resources(library(), true, { index: null, failed: true, retry });
+    state.data = resources(library(), true, {
+      index: null,
+      failed: true,
+      retry,
+    });
     await draw();
     expect(screenText(tree!)).toContain("Resources didn't load");
     await press("Try again");
@@ -352,7 +390,7 @@ describe("the phone's Resources", () => {
     expect(state.deleteFile).not.toHaveBeenCalled();
   });
 
-  it("shows a file's \"...\", which opens the same sheet as a long press (#7900)", async () => {
+  it('shows a file\'s "...", which opens the same sheet as a long press (#7900)', async () => {
     await draw("folder-3");
     await press("More for Rush budget");
     const text = screenText(tree!);
@@ -437,6 +475,13 @@ describe("the phone's Resources", () => {
     expect(named("Show fewer")).toBeDefined();
   });
 
+  it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", async () => {
+    state.chatOnly = true;
+    await draw();
+    expect(screenText(tree!)).toContain("Read only");
+    expect(named("New folder")).toBeUndefined();
+  });
+
   it("offers Upload in the header, over the place it stands in (3C6)", async () => {
     await draw("folder-3");
     await press("Upload");
@@ -478,7 +523,11 @@ describe("the phone's Resources", () => {
   it("opens a new top-level folder's Who can see and edit straight away (#7891)", async () => {
     await draw();
     await press("New folder");
-    await makeFolder("Rush", { id: "folder-new", name: "Rush", my_level: "manage" });
+    await makeFolder("Rush", {
+      id: "folder-new",
+      name: "Rush",
+      my_level: "manage",
+    });
     expect(state.createFolder).toHaveBeenCalledWith(
       { name: "Rush" },
       expect.anything(),
@@ -489,7 +538,11 @@ describe("the phone's Resources", () => {
   it("opens no access editor for a top-level folder its maker doesn't manage (#7891)", async () => {
     await draw();
     await press("New folder");
-    await makeFolder("Rush", { id: "folder-new", name: "Rush", my_level: "edit" });
+    await makeFolder("Rush", {
+      id: "folder-new",
+      name: "Rush",
+      my_level: "edit",
+    });
     expect(state.createFolder).toHaveBeenCalledWith(
       { name: "Rush" },
       expect.anything(),
@@ -541,10 +594,13 @@ describe("the phone's Resources", () => {
       const text = screenText(tree!);
       expect(text).toContain("1 file");
       expect(
-        tree!.root.findAll((node) => node.props.placeholder === "Search 1 file").length,
+        tree!.root.findAll((node) => node.props.placeholder === "Search 1 file")
+          .length,
       ).toBeGreaterThan(0);
       expect(text).toContain("Midterm 2");
-      expect(text).toContain("MATH 1010 · Mathematics · Midterm 2 · Student Copy · Fall 2025");
+      expect(text).toContain(
+        "MATH 1010 · Mathematics · Midterm 2 · Student Copy · Fall 2025",
+      );
       await press("Midterm 2");
       expect(state.fetchBackwork).toHaveBeenCalledWith("bw-1");
       expect(shareDocumentFile).toHaveBeenCalledWith(
@@ -584,13 +640,20 @@ describe("the phone's Resources", () => {
     it("presents only the latest tap's share sheet", async () => {
       state.backwork = [
         ...state.backwork,
-        { ...(state.backwork[0] as object), id: "bw-2", title: "Final 1", storage_path: "chapters/c/backwork/bw-2/f.pdf" },
+        {
+          ...(state.backwork[0] as object),
+          id: "bw-2",
+          title: "Final 1",
+          storage_path: "chapters/c/backwork/bw-2/f.pdf",
+        },
       ];
       const asked: Array<() => boolean> = [];
-      vi.mocked(shareDocumentFile).mockImplementation(async (_id, _read, shouldPresent) => {
-        asked.push(shouldPresent);
-        return true;
-      });
+      vi.mocked(shareDocumentFile).mockImplementation(
+        async (_id, _read, shouldPresent) => {
+          asked.push(shouldPresent);
+          return true;
+        },
+      );
       // The first file's link arrives only after the second tap.
       type Read = { id: string; downloadUrl: string };
       let release: (value: Read) => void = () => {};
@@ -601,7 +664,9 @@ describe("the phone's Resources", () => {
       await press("Backwork");
       await press("Midterm 2");
       await press("Final 1");
-      await act(async () => release({ id: "bw-1", downloadUrl: "https://files.test/a" }));
+      await act(async () =>
+        release({ id: "bw-1", downloadUrl: "https://files.test/a" }),
+      );
       expect(asked).toHaveLength(2);
       // The second's sheet was asked for first; the first, once its link
       // came, is not presented over it.
@@ -610,7 +675,7 @@ describe("the phone's Resources", () => {
 
     it("greys an admin's Delete on a lapsed chapter", async () => {
       state.permissions = ["backwork:upload", "backwork:admin"];
-      state.hold = "Payment past due";
+      state.hold = "Read only";
       await draw();
       await press("Backwork");
       await longPress("Midterm 2");
@@ -646,7 +711,9 @@ describe("the phone's Resources", () => {
       expect(text).toContain("6 decisions · 18 action items");
       expect(text).toContain("3 decisions");
       expect(text).not.toContain("Posted by");
-      expect(text.indexOf("November 29")).toBeLessThan(text.indexOf("November 23"));
+      expect(text.indexOf("November 29")).toBeLessThan(
+        text.indexOf("November 23"),
+      );
       expect(text).toContain("Spring minutes.pdf");
       expect(named("Chapter,")).toBeDefined();
       // The series folder keeps its row, and its menu, under Series.
@@ -669,7 +736,11 @@ describe("the phone's Resources", () => {
       expect(text.indexOf("6 decisions · 18 action items")).toBeLessThan(
         text.indexOf("Formal moved to the Saturday"),
       );
-      expect(named("Chapter, Sunday, November 29, 6 decisions · 18 action items, Formal moved to the Saturday")).toBeDefined();
+      expect(
+        named(
+          "Chapter, Sunday, November 29, 6 decisions · 18 action items, Formal moved to the Saturday",
+        ),
+      ).toBeDefined();
     });
 
     it("opens posted minutes at their meeting and a draft in the editor", async () => {
@@ -694,7 +765,11 @@ describe("the phone's Resources", () => {
     });
 
     it("starts minutes on a meeting with none with Write minutes", async () => {
-      state.startMinutes.mockResolvedValue({ id: "m-new", eventName: "x", existing: false });
+      state.startMinutes.mockResolvedValue({
+        id: "m-new",
+        eventName: "x",
+        existing: false,
+      });
       await draw("folder-1");
       await press("Write minutes");
       expect(state.startMinutes).toHaveBeenCalledWith({
@@ -712,7 +787,9 @@ describe("the phone's Resources", () => {
         (node) => node.props.label === "Meetings" && !!node.props.options,
       );
       expect(
-        (picker.props.options as { label: string }[]).map((option) => option.label),
+        (picker.props.options as { label: string }[]).map(
+          (option) => option.label,
+        ),
       ).toEqual(["All 4", "Chapter 1", "Exec 2", "Committees 1"]);
       await act(async () => picker.props.onChange("exec"));
       const text = screenText(tree!);

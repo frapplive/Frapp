@@ -101,6 +101,8 @@ export interface SubscriptionWebhookObject {
   // one a cancel sends.
   cancel_at?: number | null;
   cancel_at_period_end?: boolean;
+  /** When it did end, one canceled at once included. */
+  ended_at?: number | null;
   // Since API version 2025-03-31.basil the period is on the item, not the
   // subscription (#3281). A Frapp Pro subscription has exactly one.
   items?: {
@@ -161,6 +163,7 @@ export function subscriptionTerms(
       BILLING_INTERVALS.find((known) => known === interval) ?? null,
     current_period_end: periodEnd,
     subscription_ends_at:
+      iso(subscription.ended_at) ??
       iso(subscription.cancel_at) ??
       (subscription.cancel_at_period_end ? periodEnd : null),
     first_charge_pending:

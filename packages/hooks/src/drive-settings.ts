@@ -2,6 +2,7 @@
 
 import { can } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { useChatOnly } from "./chapter-gates";
 import { failureLine } from "./error-copy";
 import { DRIVE_STATUS_WORDS, driveFolderLine } from "./google-drive-line";
 import {
@@ -85,6 +86,7 @@ export function useDriveSettings({
 }) {
   const granted = useMyPermissions().data?.permissions;
   const manages = canManageDrive(granted as string[] | undefined);
+  const chatOnly = useChatOnly();
   const status = useGoogleDriveStatus({ enabled: enabled && manages });
   const disconnect = useDisconnectGoogleDrive();
   const connection = status.data?.connection ?? null;
@@ -93,6 +95,8 @@ export function useDriveSettings({
   });
   return {
     manages,
+    /** Connect: not while the chapter is chat only, which can disconnect. */
+    canConnect: manages && !chatOnly,
     /** The connected folder's row in Documents, for Who sees its files. */
     rootFolder: driveRootFolder(folders.data, connection),
     status,

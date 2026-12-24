@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
+  chatOnly: false,
   data: null as Record<string, unknown> | null,
   link: vi.fn(),
   decideSchool: vi.fn(),
@@ -25,7 +26,9 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useCurrentChapter: () => ({ data: { org_archetype: "ifc" } }),
+  useCurrentChapter: () => ({
+    data: { org_archetype: "ifc", chat_only: state.chatOnly },
+  }),
 }));
 vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -63,6 +66,7 @@ describe("the phone's School and council", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.permissions = OFFICER;
+    state.chatOnly = false;
     state.data = {
       schools: [
         {
@@ -159,6 +163,12 @@ describe("the phone's School and council", () => {
     expect(state.request).toHaveBeenCalledWith("c-1");
   });
 
+  it("still leaves a council while the chapter is chat only, and asks none (#8877)", async () => {
+    state.chatOnly = true;
+    await draw();
+    expect(has("Ask to join: Interfraternity Council")).toBe(false);
+    expect(has("Leave council: Panhellenic")).toBe(true);
+  });
   it("asks before leaving a council", async () => {
     await draw();
     await press("Leave council: Panhellenic");

@@ -144,6 +144,8 @@ export function DriveScreen() {
     );
   } else if (drive.status.data && !drive.available) {
     body = <GroupNote>{WORDS.unavailable}</GroupNote>;
+  } else if (drive.status.data && !connection && !drive.canConnect) {
+    body = <GroupNote>{WORDS.notConnected}</GroupNote>;
   } else if (drive.status.data && !connection) {
     body = (
       <View style={styles.stack}>
@@ -200,11 +202,7 @@ export function DriveScreen() {
             />
           ) : null}
         </Group>
-        <Button
-          symbol="opens"
-          label={WORDS.openFolder}
-          onPress={openFolder}
-        />
+        <Button symbol="opens" label={WORDS.openFolder} onPress={openFolder} />
       </View>
     );
   }
