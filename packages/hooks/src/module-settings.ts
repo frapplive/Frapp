@@ -23,11 +23,6 @@ import type { TierRow, TieredRole } from "./role-tiers";
 /** The `?page=` prefix of a permission's page, opened from a Who can row. */
 const WHO_CAN_PAGE_PREFIX = "can-";
 
-/** The page a Who can row opens: `can-events:create`. */
-export function whoCanPageId(permission: string): string {
-  return `${WHO_CAN_PAGE_PREFIX}${permission}`;
-}
-
 /** The permission a Who can page is about, or `null` for any other page. */
 export function permissionOfWhoCanPage(
   page: string | null | undefined,
@@ -119,11 +114,6 @@ export const MODULE_GOAL_METRICS: Readonly<
   points: ["points"],
   hours: ["service"],
 };
-
-/** The page a Goals row opens: `goal-points`. */
-export function goalPageId(metric: GoalMetric): string {
-  return `goal-${metric}`;
-}
 
 /** The measure a goal page is about, or `null` for any other page. */
 export function goalMetricOfPage(

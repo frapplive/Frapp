@@ -77,7 +77,7 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 
 import { APP_GATE_WORDS, NO_ACCESS_WORDS } from "@repo/validation";
-import { accessHoldFor, endAccessHold } from "@repo/hooks/access-hold";
+import { accessHold, endAccessHold } from "@repo/hooks/access-hold";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
 import { AppGate } from "@/frapp/gate/app-gate";
@@ -320,7 +320,7 @@ describe("the new Frapp's gate on the phone", () => {
         tree = create(gate());
       });
     const redraw = () => act(() => tree!.update(gate()));
-    const held = () => accessHoldFor("/v1/channels") !== null;
+    const held = () => accessHold() !== null;
 
     beforeEach(() => {
       endAccessHold(true);

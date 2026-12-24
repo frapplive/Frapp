@@ -26,6 +26,7 @@ import {
 } from '#domain/repositories/member.repository.interface';
 import type { Member } from '#domain/entities/member.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { recordEvent } from '../../infrastructure/observability/rows';
 import { NotAllowedError } from '#domain/errors/domain-error';
 
 /** Same shape ChapterGuard / billing use; identity refuses to HMAC anything else. */
@@ -108,6 +109,8 @@ export interface TrackOptions {
  *  - Enforce the per-chapter opt-out as defense in depth before any
  *    server-originated event is sent.
  *  - Propagate account deletion to the provider's "deleted users" list.
+ *  - Leave each event as a row of our own too (`recordEvent`), which decides
+ *    for itself whom it may name and whether the chapter opted out.
  *
  * Canonical behavior: `spec/behavior/data-retention.md`
  * (#analytics-events-pseudonymous).
@@ -226,6 +229,7 @@ export class AnalyticsService {
       name: eventName,
       properties: options.properties,
     });
+    recordEvent(eventName, { userId, chapterId: options.chapterId }, options);
     const distinctId = this.getDistinctId(userId);
     if (!distinctId) return;
 
@@ -393,8 +397,7 @@ export class AnalyticsService {
       eventName,
       chapterId,
       (salt) => hashChapterIdForAnalytics(salt, chapterId),
-      withApp(properties, 'api'),
-      properties,
+      { properties, app: 'api' },
     );
   }
 
@@ -424,8 +427,7 @@ export class AnalyticsService {
       eventName,
       chapterId,
       (salt) => hashInviteVisitForAnalytics(salt, visitId),
-      withApp(options.properties, options.app, options.appVersion),
-      options.properties,
+      options,
     );
   }
 
@@ -441,16 +443,19 @@ export class AnalyticsService {
     eventName: string,
     chapterId: string,
     distinctIdFor: (salt: string) => string,
-    stamped: AnalyticsProperties | undefined,
-    ownProperties: AnalyticsProperties | undefined,
+    options: Omit<TrackOptions, 'chapterId'>,
   ): Promise<void> {
-    assertContentFreeProperties({ name: eventName, properties: ownProperties });
+    assertContentFreeProperties({
+      name: eventName,
+      properties: options.properties,
+    });
+    recordEvent(eventName, { chapterId }, options);
     if (!this.salt) return;
 
     const event: AnalyticsEvent = {
       name: eventName,
       distinctId: distinctIdFor(this.salt),
-      properties: stamped,
+      properties: withApp(options.properties, options.app, options.appVersion),
     };
 
     try {

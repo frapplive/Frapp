@@ -240,4 +240,38 @@ test.describe("The app, walked on a real stack", () => {
     }
     expect(faults).toEqual([]);
   });
+
+  // Only a browser shows this: what is hidden can't take the focus, so a bar
+  // that goes while the focus moves into it drops the keyboard's place.
+  test("the keyboard reaches a message's bar, and gets its place back from a thread", async ({
+    page,
+  }) => {
+    const sidebar = await openNewLook(page);
+    await sidebar.getByRole("button", { name: /^general\b/ }).click();
+    await settled(page, /^chat\/channel$/);
+
+    await page.getByRole("textbox", { name: /^Message # general/ }).focus();
+    const inRow = page.locator('[class~="fr:group"]:focus-within');
+    await expect(async () => {
+      await page.keyboard.press("Shift+Tab");
+      await expect(inRow).not.toHaveCount(0, { timeout: 100 });
+    }).toPass({ intervals: [0] });
+
+    const thread = page.getByRole("button", { name: "Reply in a thread" });
+    const onThread = thread.and(page.locator(":focus"));
+    for (let tabs = 0; tabs < 20 && !(await onThread.count()); tabs += 1) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator("body:focus"), "the focus is lost").toHaveCount(
+        0,
+      );
+    }
+    await expect(onThread).toBeVisible();
+
+    await page.keyboard.press("Enter");
+    const pane = page.getByRole("region", { name: /thread/i });
+    await expect(pane).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(pane).toBeHidden();
+    await expect(inRow).not.toHaveCount(0);
+  });
 });

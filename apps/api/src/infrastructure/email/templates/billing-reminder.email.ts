@@ -18,6 +18,7 @@ export function billingReminderEmail(
     blocks: [
       ...words.email.map((text) => ({ kind: 'line' as const, text })),
       { kind: 'button', label: words.button, url: params.billingUrl },
+      ...(words.note ? [{ kind: 'note' as const, text: words.note }] : []),
     ],
     footer: emailFooter(named),
   };

@@ -74,7 +74,10 @@ describe("subscriptionRefusalFromServerMessage", () => {
         "Chapter subscription is not active; complete checkout to use this feature.",
       ),
     ).toBe("chapter.subscription.required");
-    expect(Object.keys(SUBSCRIPTION_REFUSALS)).toHaveLength(3);
+    expect(
+      new Set(Object.values(SUBSCRIPTION_REFUSALS).map(({ code }) => code))
+        .size,
+    ).toBe(3);
   });
 
   it("does not match on a prefix, which would claim a BillingService 400", () => {

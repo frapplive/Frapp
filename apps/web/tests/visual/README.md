@@ -164,8 +164,8 @@ exported. In CI the job has no Supabase credentials, so the merged
 
 These make Next.js finish its boot handshake and point at no real service. The
 env also sets `SUPABASE_AUTH_BYPASS=true`, which tells the proxy
-(`apps/web/proxy.ts`) to skip auth redirects so protected routes render their
-actual pages instead of `/sign-in`. Real deployments always receive production
+(`apps/web/proxy.ts`) to skip auth redirects. A page that needs a session still
+leaves for `/sign-in` in the browser (`signInFirst`). Real deployments always receive production
 values via Vercel + Infisical and never set the bypass flag.
 
 If you export real values locally (`.env.local` or the shell), those win — the

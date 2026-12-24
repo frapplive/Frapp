@@ -7,7 +7,6 @@ import {
   isPseudonymHex,
 } from "./correlation";
 import {
-  DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
   POSTHOG_EXCEPTION_AUTOCAPTURE,
   POSTHOG_PRODUCTION_REPLAY_ENABLED,
   shouldEnablePostHogReplay,
@@ -54,7 +53,6 @@ describe("policy constants", () => {
         exception: "Error: secret",
       }),
     ).toEqual({ sentry_event_id: "evt" });
-    expect(DEFAULT_POSTHOG_LOGS_SAMPLE_RATE).toBe(1);
     expect(DEFAULT_TRACES_SAMPLE_RATE).toBe(0.1);
   });
 

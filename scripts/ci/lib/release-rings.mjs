@@ -41,24 +41,20 @@ export function isAncestor({ git = runGit, sha, of }) {
 /** Every commit a rollback took back. */
 export const takenBack = ({ git }) => new Set(releases({ git, kind: TAKEN_BACK_TAGS }).map(({ sha }) => sha));
 
-/** The newest release in `history` that is older than `sha` and was never taken back, or undefined. */
-export function releaseBefore({ git, sha, history }) {
+/** The releases in `history` that are older than `sha` and were never taken back, in its order. An iterator: each one asks git. */
+export function releasesBefore({ git, sha, history }) {
   const bad = takenBack({ git });
-  return history.find((release) => release.sha !== sha && !bad.has(release.sha) && isAncestor({ git, sha: release.sha, of: sha }));
+  return history.values().filter((release) => release.sha !== sha && !bad.has(release.sha) && isAncestor({ git, sha: release.sha, of: sha }));
 }
 
 /**
  * The releases an API change must not break on stable: the one it runs, and the one Roll back would
- * put it on. Until the first Promote that is one release, the last made before Promote existed:
- * everybody had each deploy until then, so an API change was free to break the one before.
+ * put it on. None without the `stable/` tags.
  */
 export function stableReleases({ git }) {
   const [now] = releases({ git, kind: STABLE_TAGS, sort: "-creatordate" });
-  if (!now) {
-    const last = releases({ git }).find(({ sha }) => git(["ls-tree", "--name-only", sha, "--", ".github/workflows/promote.yml"]).trim() === "");
-    return last ? [last] : [];
-  }
-  const previous = releaseBefore({ git, sha: now.sha, history: releases({ git, kind: STABLE_TAGS }) });
+  if (!now) return [];
+  const [previous] = releasesBefore({ git, sha: now.sha, history: releases({ git, kind: STABLE_TAGS }) });
   return previous ? [now, previous] : [now];
 }
 

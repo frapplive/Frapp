@@ -3,18 +3,15 @@
  *
  * A `YYYY-MM-DD` string has no time or offset. `new Date(value)` reads it as
  * **UTC midnight**, which renders as the previous calendar day west of
- * Greenwich. `formatClock` and `parseInstant` in `instant.ts` both parse
- * through `new Date(value)`, so both carry that defect. A bare `date` column
- * takes {@link formatBareDateMedium}, {@link formatBareDateShort}, or a house
- * display helper, never `formatClock` or `parseInstant`.
+ * Greenwich. `parseInstant` in `instant.ts` parses through `new Date(value)`,
+ * so it carries that defect. A bare `date` column takes
+ * {@link formatBareDateMedium} or a house display helper, never `parseInstant`.
  *
- * Two *parsers* stay distinct on purpose — and {@link formatBareDateMedium}
- * and {@link formatBareDateShort} at the foot of this file are the cluster's
- * formatters over them:
+ * Two *parsers* stay distinct on purpose, with {@link formatBareDateMedium} at
+ * the foot of this file as the cluster's formatter:
  * - {@link parseBareDateLocalNoon} — `T12:00:00` (no Z). Local noon, which is
  *   the submitted calendar day in every zone, UTC−12 to UTC+14. Mobile
- *   service hours, invoices, task due dates, and {@link formatBareDateMedium} /
- *   {@link formatBareDateShort}.
+ *   service hours, invoices, task due dates, and {@link formatBareDateMedium}.
  * - {@link parseBareDateLocalMidnight} — `T00:00:00` (no Z). Local midnight,
  *   for when the *instant* matters, not only the day: a search "from this
  *   date", where noon would drop the morning's messages.
@@ -73,25 +70,6 @@ export function formatBareDateMedium(
 ): string {
   return formatParsed(value, {
     month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-/**
- * A bare `YYYY-MM-DD` `date` column rendered short enough for a chip
- * (`"Sep 1, 2026"` in an English locale), or `"—"` when the value is missing
- * or unparseable. Parses bare dates at local noon via
- * {@link parseInstantOrBareLocalNoon} so the stored calendar day holds in
- * every zone. For a date a member picked as a filter's bound, such as
- * Documents' and chat search's custom range (`dateFilterLabel`), where the
- * stored `YYYY-MM-DD` would read as a database value.
- */
-export function formatBareDateShort(
-  value: string | null | undefined,
-): string {
-  return formatParsed(value, {
-    month: "short",
     day: "numeric",
     year: "numeric",
   });

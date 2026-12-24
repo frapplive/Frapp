@@ -3,11 +3,13 @@
 import {
   createContext,
   useContext,
+  useImperativeHandle,
   useRef,
   type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
 } from "react";
 import { cn } from "./cn";
+import { useFocusBack } from "./use-focus-back";
 import { useKeptScroll } from "./use-kept-scroll";
 
 const PANE_WIDTH_CLASSES = {
@@ -91,13 +93,18 @@ export function Pane({
   width = "fill",
   hidden = false,
   className,
+  ref,
   ...props
 }: ComponentPropsWithRef<"section"> & {
   width?: PaneWidth;
 }) {
+  const box = useRef<HTMLElement>(null);
+  useImperativeHandle(ref, () => box.current!, []);
+  useFocusBack(box);
   return (
     <PaneWidthContext value={width}>
       <section
+        ref={box}
         hidden={hidden}
         className={cn(
           // A hidden pane stays mounted (a conversation under its thread in a

@@ -126,6 +126,7 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
+import { trackNewestRead } from "@repo/chat-core/newest-read";
 import {
   sendComposerCard,
   type ComposerCard,
@@ -161,7 +162,6 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
-import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
@@ -254,6 +254,8 @@ export interface UseChatChannelResult {
   reload: () => void;
   /** A read of the newest page is in flight (the first, or a `reload`). */
   isReloading: boolean;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
   isCatchingUp: boolean;
   /**
@@ -567,20 +569,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     // for the whole cold read (3 s on prod that evening, the read queued
     // behind the resume burst). Kept, the rows paint at once and the
     // realtime join's backfill reads what arrived since (`mergeSincePage`).
-    // Chat home reads ahead into this same key with the same life
-    // (`prefetch-channel.ts`, #3699).
+    // A tapped notification starts this read, with the same life, before the
+    // screen is up, and this query joins it (`tapped-chat.ts`, #8982).
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
-      const read = chatRealtime.beginNewestRead(channelId);
-      try {
-        const newest = await pager.readNewest(channelId);
-        read.complete(newestConfirmed(newest)?.id ?? null);
-        return newest;
-      } catch (error) {
-        read.fail();
-        throw error;
-      }
+      return trackNewestRead(channelId, () => pager.readNewest(channelId));
     },
   });
 
@@ -589,15 +583,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     void refetch();
   }, [refetch]);
 
-  // A page chat home read ahead (#3699) paints at once, then is read again
-  // here behind the rows already shown: nothing kept it current while no
-  // thread had the channel open, and this read, through the pager, is the one
-  // that records where a short channel's history starts.
-  const hasData = query.data !== undefined;
-  useEffect(() => {
-    if (channelId && hasData && takeReadAhead(channelId)) void refetch();
-  }, [channelId, hasData, refetch]);
-  // The same for a copy kept from an earlier visit, once it is old.
+  // A copy kept from an earlier visit paints at once, and once it is old is
+  // read again here behind the rows already shown.
   const isCatchingUp = useKeptChannel(channelId, query);
 
   // Older history (#2772), one page per call, merged into the same cache the
@@ -1594,6 +1581,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     loadError: query.error ?? null,
     reload,
     isReloading: query.isFetching,
+    isReadingNewest: query.isFetching && query.failureCount === 0,
     isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,

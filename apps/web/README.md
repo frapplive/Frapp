@@ -57,9 +57,9 @@ one the signed-out Playwright run in CI (`npm run test:floor`) actually takes: w
 `SUPABASE_AUTH_BYPASS=true` and `NODE_ENV !== "production"`, it returns `null`
 before reading either var. That run is *not* an example of the missing-vars path
 — `playwright.config.ts` injects stand-in values for both, so neither is missing.
-Debug a floor run that lands on `/sign-in` by checking whether the bypass flag
-reached the dev server, not whether the Supabase vars are set. That redirect is
-precisely what `responsive-floor.spec.ts`'s `toHaveURL` assertion exists to catch.
+The flag covers the proxy only: with no session, a page that needs one still
+leaves for `/sign-in` in the browser (`signInFirst` in
+`lib/auth/rejected-session.ts`), so the signed-in floors sign in first.
 
 ### Browser tests (375px responsive floor)
 

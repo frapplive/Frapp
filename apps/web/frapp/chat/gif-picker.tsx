@@ -432,7 +432,7 @@ function StarButton({
         // holds the keyboard's focus, as the message toolbar shows.
         starred
           ? "fr:grid"
-          : "fr:hidden fr:group-hover:grid fr:group-focus-within:grid",
+          : "fr:hidden fr:group-hover:grid fr:group-focus-visible-within:grid",
         FOCUS_CLASS,
       )}
     >

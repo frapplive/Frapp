@@ -30,7 +30,6 @@ import {
   channelOwnQuery,
   forgetGoneQueries,
   isChannelGone,
-  isChannelGoneError,
   markChannelBack,
   markChannelGone,
   type GoneQuery,
@@ -223,7 +222,7 @@ export function invalidateChannelSet(
 
 /**
  * A channel the server no longer has for this member (#5936): deleted here,
- * refused by Realtime, or its own read answered 403 or 404. Its own reads stop
+ * or refused by Realtime. Its own reads stop
  * (`forgetGoneQueries`), and the channel set is read again around them, so the
  * rail drops it without one more request for the channel itself. Read stamps
  * skip it from now on (`isChannelGone`).
@@ -233,39 +232,6 @@ export function forgetChannel(queryClient: QueryClient, channelId: string) {
   const own = channelOwnQuery(channelId);
   forgetGoneQueries(queryClient, own);
   invalidateChannelSet(queryClient, { except: own });
-}
-
-export function useChannel(
-  id: string,
-  options?: {
-    /**
-     * Off while a screen shows the channel is gone (#5936): read again on
-     * every return to the app, it would only answer 404 again.
-     */
-    refetchOnWindowFocus?: boolean;
-  },
-) {
-  const client = useFrappClient();
-  return useQuery({
-    queryKey: ["channels", id],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/channels/{id}", {
-        signal,
-        params: { path: { id } },
-      });
-      if (error) {
-        if (isChannelGoneError(error)) markChannelGone(id);
-        throw error;
-      }
-      markChannelBack(id);
-      return data;
-    },
-    staleTime: 60_000,
-    enabled: !!id,
-    ...(options?.refetchOnWindowFocus === false
-      ? { refetchOnWindowFocus: false }
-      : {}),
-  });
 }
 
 export function usePinnedMessages(channelId: string) {
@@ -1035,8 +1001,7 @@ export function useLeaveChannel() {
  *
  * `chat_channels` is not in the Realtime publication, so nothing is pushed:
  * the answer, which is what `GET /v1/channels/{id}` answers, is written into
- * this client's own channel caches (the list and the channel's own read), so
- * the header and the list change without a reload. Other members see the new
+ * this client's channel list, so the header and the list change without a reload. Other members see the new
  * name on their next list read.
  */
 export function useNameGroupConversation() {
@@ -1064,9 +1029,6 @@ export function useNameGroupConversation() {
               row?.id === id ? { ...row, name } : row,
             )
           : list,
-      );
-      queryClient.setQueryData(["channels", id], (channel: unknown) =>
-        channel && typeof channel === "object" ? { ...channel, name } : channel,
       );
     },
   });
@@ -1097,13 +1059,6 @@ export type MarkChannelReadVariables = string | { id: string; previous: true };
 function stampedChannelId(variables: MarkChannelReadVariables): string {
   return typeof variables === "string" ? variables : variables.id;
 }
-
-/**
- * How fresh the opened channel's detail must be for a read stamp to leave it:
- * the SDK's channel-open hold (`CHANNEL_OPEN_HOLD_MS`), inside which the
- * detail came from the open itself (#7465).
- */
-const OPEN_DETAIL_FRESH_MS = 10_000;
 
 /** How often a read stamp re-reads the channel list and categories (#7465). */
 export const RAIL_CATCH_UP_INTERVAL_MS = 60_000;
@@ -1206,16 +1161,6 @@ export function useMarkChannelRead() {
       // Other channels' counts move by their own paths (Realtime, focus).
       // The latest-message previews are not refetched: a read changes none.
       if (data) markChannelReadInCounts(queryClient, id, data.last_read_at);
-      // The opened channel's detail is re-read unless the open just read it
-      // (#7465): a channel locked or made read-only since it was last read
-      // must not keep its composer.
-      const detail = queryClient.getQueryState(["channels", id]);
-      if (detail && Date.now() - detail.dataUpdatedAt > OPEN_DETAIL_FRESH_MS) {
-        void queryClient.invalidateQueries({
-          queryKey: ["channels", id],
-          exact: true,
-        });
-      }
       // Opening a channel is also the routine moment the rail catches up
       // with channels other members created, renamed or locked, so the list
       // and its categories are re-read, at most once a minute and not when

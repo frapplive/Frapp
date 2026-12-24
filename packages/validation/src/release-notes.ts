@@ -62,6 +62,21 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-24",
+    title: "New in this update",
+    changes: [
+      "Billing lets a chapter that pays monthly take June and July off.",
+    ],
+    web: [
+      "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
+      "A chat you have open stays open when the channel list fails to refresh.",
+      "Points and tasks sent with /points and /task take the member you pick from the @ list.",
+    ],
+    phone: [
+      "A chat opened from a notification shows its message sooner.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "New in this update",
     changes: [

@@ -42,6 +42,7 @@ import {
   usePanelBack,
   usePanelDayBack,
 } from "../calendar/calendar-panel";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -168,6 +169,7 @@ export function EventPage({
   narrow?: boolean;
 }) {
   const router = useRouter();
+  const go = useCalendarMoves();
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar. Opened from another page, either
@@ -356,7 +358,7 @@ export function EventPage({
   const expand = docked ? (
     <IconButton
       label={EVENT_PAGE_WORDS.fullPage}
-      onClick={() => router.push(eventFullPagePath(eventId))}
+      onClick={() => go.open(eventFullPagePath(eventId))}
     >
       <S.expandPane />
     </IconButton>

@@ -107,6 +107,7 @@ import {
   sendComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import { trackNewestRead } from "@repo/chat-core/newest-read";
 import {
   dispatchSlashCommand,
   postHours,
@@ -149,6 +150,8 @@ export interface UseChatChannelResult {
   messages: ChatMessage[];
   isLoading: boolean;
   loadError: Error | null;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
   isCatchingUp: boolean;
   /**
@@ -513,15 +516,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
-      const read = chatRealtime.beginNewestRead(channelId);
-      let newest: ChannelCache;
-      try {
-        newest = await pager.readNewest(channelId);
-      } catch (error) {
-        read.fail();
-        throw error;
-      }
-      read.complete(newestConfirmed(newest)?.id ?? null);
+      const newest = await trackNewestRead(channelId, () =>
+        pager.readNewest(channelId),
+      );
       // Re-merge the viewer's persisted heavy-command rows: `recorded`
       // (#1789), and `unconfirmed` with its Retry (#1909). The server never
       // wrote either, so the page never carries them, and the rebuild that
@@ -1109,6 +1106,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     messages,
     isLoading: query.isPending,
     loadError: query.error ?? null,
+    isReadingNewest: query.isFetching && query.failureCount === 0,
     isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,

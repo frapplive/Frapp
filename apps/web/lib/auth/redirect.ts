@@ -12,6 +12,11 @@ function isAuthRoutePath(pathname: string): boolean {
   );
 }
 
+/** Sign-in, with the address to open afterwards kept in `redirectTo`. */
+export function signInPath(redirectTo: string): string {
+  return `/sign-in?${new URLSearchParams({ redirectTo })}`;
+}
+
 /** The path Google and Apple send the member back to (`app/auth/callback/route.ts`). */
 export const AUTH_CALLBACK_PATH = "/auth/callback";
 

@@ -1,5 +1,3 @@
-import { parseBareDateLocalNoon } from "./bare-date";
-import { dayDelta } from "./calendar-days";
 import { localIsoDate } from "./local-date";
 
 /**
@@ -31,9 +29,7 @@ export type DateLean = "ahead" | "back" | "nearest";
  *   with an optional year, `Nov 14 2027`;
  * - numbers, month first, `11/14` or `11-14`, with an optional year,
  *   `11/14/27` or `11/14 2027`;
- * - `2027-11-14`, what the API takes and what a prefill carries;
- * - its own output ({@link formatDateEntry}), so a shown value reads back to
- *   the date it shows.
+ * - `2027-11-14`, what the API takes and what a prefill carries.
  *
  * Month-first is the one locale assumption: the product is for US chapters.
  * A date that names its year is taken as written, past or not, as the date
@@ -135,54 +131,6 @@ export function parseDateEntry(
   }
 
   return null;
-}
-
-/**
- * How a date field shows a held date, written out the way the owner reads
- * dates everywhere else (2026-11-07: no abbreviations): `Today`, `Tomorrow`,
- * `Yesterday`, the weekday within six days (`Friday`), otherwise the month
- * and day (`November 14`), with the year outside the current one or where
- * the same text typed back would land in another year (`March 14, 2027`).
- *
- * Every form it writes reads back through {@link parseDateEntry} with the same
- * `lean` to the date it shows, so leaving the field never moves the date. That
- * is the test each form passes before it is used: a weekday that would read
- * back as another week, or a month and day that would read back as another
- * year, falls through to the next, longer form.
- *
- * English, in every locale, like the names the parser reads. Formatting in
- * the browser's locale would write `"sábado"` into a field that could not
- * read it back.
- */
-export function formatDateEntry(
-  entry: string,
-  now: Date,
-  lean: DateLean = "ahead",
-): string {
-  const [isoDate = entry, time] = entry.split("T");
-  const day = formatDateDay(isoDate, now, lean);
-  if (!time || !TIME_OF_DAY.test(time)) return day;
-  return `${day} · ${formatDueTimeLabel(time)}`;
-}
-
-function formatDateDay(isoDate: string, now: Date, lean: DateLean): string {
-  const at = parseBareDateLocalNoon(isoDate);
-  if (!at) return isoDate;
-  const offset = dayDelta(now, at);
-  if (offset === 0) return "Today";
-  if (offset === 1) return "Tomorrow";
-  if (offset === -1) return "Yesterday";
-  const readsBack = (text: string) =>
-    parseDateEntry(text, now, lean) === isoDate;
-  if (Math.abs(offset) <= 6) {
-    const weekday = capitalized(WEEKDAYS[at.getDay()]!);
-    if (readsBack(weekday)) return weekday;
-  }
-  const monthDay = `${capitalized(MONTHS[at.getMonth()]!)} ${at.getDate()}`;
-  if (at.getFullYear() === now.getFullYear() && readsBack(monthDay)) {
-    return monthDay;
-  }
-  return `${monthDay}, ${at.getFullYear()}`;
 }
 
 /**
@@ -393,10 +341,6 @@ export function dueEntryFromTask(task: {
   // An empty entry is a task with no due date (#5761).
   if (!at || Number.isNaN(at.getTime())) return task.due_date ?? "";
   return `${localIsoDate(at)}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
-}
-
-function capitalized(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
 const MONTHS = [

@@ -10,12 +10,12 @@ import {
 } from "@repo/hooks/use-find-flow";
 import { timing } from "@repo/theme/tokens";
 import { ERROR_CARD_WORDS, START_WORDS } from "@repo/validation";
+import { signInPath } from "@/lib/auth/redirect";
 import { useNetwork } from "@/lib/providers/network-provider";
 import {
   FOUND_PATH,
   HOME_PATH,
   JOIN_PATH,
-  SIGN_IN_PATH,
   START_COUNCIL_PATH,
 } from "../../routes";
 import { Button } from "../../ui/button";
@@ -149,7 +149,7 @@ function signInFor(starts: string): string {
   const back = starts
     ? `${JOIN_PATH}?chapter=${encodeURIComponent(starts)}`
     : JOIN_PATH;
-  return `${SIGN_IN_PATH}?redirectTo=${encodeURIComponent(back)}`;
+  return signInPath(back);
 }
 
 /** The one thing a step asks for. */

@@ -37,22 +37,6 @@ export const POLL_CLOSE_CHOICES: readonly {
   { id: "never", label: "Doesn't close", minutes: null },
 ];
 
-/**
- * What More options is set to, for mobile's collapsed row: "Closes in 1 day"
- * or "Doesn't close", then "more than one choice" when that is on (#3793).
- */
-export function pollCloseSummary(
-  choice: PollCloseChoice,
-  multiple = false,
-): string {
-  const found =
-    POLL_CLOSE_CHOICES.find((each) => each.id === choice) ??
-    POLL_CLOSE_CHOICES.find((each) => each.id === DEFAULT_POLL_CLOSE)!;
-  const closes =
-    found.minutes === null ? found.label : `Closes in ${found.label}`;
-  return multiple ? `${closes} · more than one choice` : closes;
-}
-
 /** A day, as web's `/poll` closes when it isn't told otherwise. */
 export const DEFAULT_POLL_CLOSE: PollCloseChoice = "1d";
 
@@ -195,21 +179,6 @@ export function setPollOption(
       row.key === key ? { ...row, text } : row,
     ),
   };
-}
-
-/** Moves one row up (`-1`) or down (`1`); a move off either end does nothing. */
-export function movePollOption(
-  draft: PollDraft,
-  key: string,
-  step: -1 | 1,
-): PollDraft {
-  const index = draft.options.findIndex((row) => row.key === key);
-  const target = index + step;
-  if (index < 0) return draft;
-  if (target < 0 || target >= draft.options.length) return draft;
-  const options = [...draft.options];
-  [options[index], options[target]] = [options[target]!, options[index]!];
-  return { ...draft, options };
 }
 
 /**

@@ -20,8 +20,8 @@ export type MeetingEventLike = {
 /**
  * A Standards hearing has no minutes in Frapp: it is never recorded and never
  * drafted, and its minutes are written by hand outside Frapp (§ Standards
- * meetings). The phone's + neither picks nor lists an event whose name reads
- * as one, so one tap can't land on a hearing.
+ * meetings). This reads an event's name for one. New minutes doesn't ask it
+ * yet, so it lists and can pick a hearing (#9005).
  */
 const HEARING_NAME = /\bstandards?\b|\bhearing\b|\bj[- ]?board\b/i;
 
@@ -73,29 +73,5 @@ export function likelyMeeting<T extends MeetingEventLike>(
       .filter((event) => Date.parse(event.start_time) <= now)
       .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time))[0] ??
     null
-  );
-}
-
-/**
- * The meeting in the room now, as the phone's Record meeting and New minutes
- * read it (#5287): one whose check-in window is open. Of two, the one whose
- * start is nearest now, so the meeting about to start beats the one that
- * just ended within its grace, and a short meeting beats an all-day event
- * whose window spans it. Never a hearing.
- *
- * Null means nothing on the calendar is in the room right now. Whether the
- * meeting already has minutes is the caller's to say.
- */
-export function meetingInTheRoom<T extends MeetingEventLike>(
-  events: readonly T[],
-  now: number,
-): T | null {
-  const distance = (event: T) => Math.abs(Date.parse(event.start_time) - now);
-  return (
-    events
-      .filter(
-        (event) => !looksLikeHearing(event.name) && meetingIsOn(event, now),
-      )
-      .sort((a, b) => distance(a) - distance(b))[0] ?? null
   );
 }

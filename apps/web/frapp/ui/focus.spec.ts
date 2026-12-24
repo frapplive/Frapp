@@ -2,6 +2,7 @@
 import { fileURLToPath } from "node:url";
 import type { AcceptedPlugin, Rule } from "postcss";
 import { describe, expect, it } from "vitest";
+import { TOOLBAR_HIDDEN_CLASS } from "../chat/row-toolbar";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "./focus";
 
 /**
@@ -23,7 +24,7 @@ async function compiled(classes: string): Promise<Rule[]> {
     { from: fileURLToPath(new URL("./focus.css", import.meta.url)) },
   );
   const rules: Rule[] = [];
-  root.walkRules(/^\.fr/, (rule) => void rules.push(rule));
+  root.walkRules(/^(:is\(:where\()?\.fr/, (rule) => void rules.push(rule));
   return rules;
 }
 
@@ -65,4 +66,22 @@ describe.each([
       "outline-width": "3px",
     });
   }, 30_000);
+});
+
+// Paul, 2026-11-06: a click held a message's action bar open (#8632).
+describe("what shows on hover, for someone on a keyboard", () => {
+  it.each([
+    ["the message's bar", TOOLBAR_HIDDEN_CLASS],
+    ["a control over its own row", "fr:focus-visible-within:opacity-shown"],
+  ])(
+    "%s shows for the keyboard's focus, and lets go after a mouse",
+    async (_what, classes) => {
+      const rules = await compiled(classes);
+      expect(rules).toHaveLength(classes.split(" ").length);
+      const css = rules.map(String).join("\n");
+      expect(css).toContain(":not(:has(:focus:not(:focus-visible)))");
+      expect(css).toContain('[data-last-input="pointer"]');
+    },
+    30_000,
+  );
 });

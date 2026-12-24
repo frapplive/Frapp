@@ -32,6 +32,7 @@ const captureMessage = jest.mocked(Sentry.captureMessage);
 import { ExpoPushProvider, redactPushTokens } from './expo-push.provider';
 import type { PushTarget } from '#domain/adapters/notification.interface';
 import { resetCaughtFailureThrottle } from '../observability/caught-failure-throttle';
+import { rowsWritten } from '#test/helpers/written-rows';
 
 const VALID_A = 'ExponentPushToken[aaaaaaaaaaaaaaaaaaaaaa]';
 const VALID_B = 'ExponentPushToken[bbbbbbbbbbbbbbbbbbbbbb]';
@@ -110,15 +111,16 @@ describe('ExpoPushProvider', () => {
         { status: 'ok', id: 'r-2' },
       ]);
 
-      await provider.sendToUser(to(VALID_A, VALID_B), {
-        title: 'Hi',
-        body: 'There',
-        priority: 'URGENT',
-        category: 'announcements',
-      });
+      const [row] = await rowsWritten(() =>
+        provider.sendToUser(to(VALID_A, VALID_B), {
+          title: 'Hi',
+          body: 'There',
+          priority: 'URGENT',
+          category: 'announcements',
+        }),
+      );
 
-      const record = recordFrom(logSpy);
-      expect(record).toMatchObject({
+      expect(recordFrom(logSpy)).toMatchObject({
         event: 'push_delivery',
         priority: 'URGENT',
         category: 'announcements',
@@ -130,6 +132,16 @@ describe('ExpoPushProvider', () => {
         failures: 0,
         failureRate: 0,
         errorCodes: {},
+      });
+      expect(row.name).toBe('push-delivery');
+      expect(JSON.parse(row.facts!)).toEqual({
+        priority: 'URGENT',
+        category: 'announcements',
+        attempted: 2,
+        accepted: 2,
+        invalid_tokens: 0,
+        ticket_errors: 0,
+        provider_errors: 0,
       });
       expect(warnSpy).not.toHaveBeenCalled();
     });
@@ -1241,7 +1253,10 @@ describe('ExpoPushProvider', () => {
         },
       });
 
-      const result = await provider.checkReceipts(tickets);
+      let result!: Awaited<ReturnType<typeof provider.checkReceipts>>;
+      const [row] = await rowsWritten(async () => {
+        result = await provider.checkReceipts(tickets);
+      });
 
       // `r-later` had no receipt yet: not read, asked for again next sweep.
       expect(result.read.sort()).toEqual(['r-big', 'r-gone', 'r-ok']);
@@ -1267,6 +1282,13 @@ describe('ExpoPushProvider', () => {
           errorCodes: { DeviceNotRegistered: 1, MessageTooBig: 1 },
         }),
       ]);
+      expect(row.name).toBe('push-receipt');
+      expect(JSON.parse(row.facts!)).toEqual({
+        category: 'tasks',
+        checked: 3,
+        ok: 1,
+        errors: 2,
+      });
       const logged = JSON.stringify([
         ...warnSpy.mock.calls,
         ...logSpy.mock.calls,

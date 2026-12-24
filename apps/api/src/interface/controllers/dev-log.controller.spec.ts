@@ -12,7 +12,6 @@ import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider
 import { DevLogModule } from '../../modules/dev-log/dev-log.module';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

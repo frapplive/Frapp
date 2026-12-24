@@ -5,7 +5,7 @@ import type {
   CustomFieldVisibility,
 } from "./chapter-config";
 import { keyFromLabel } from "./custom-field-key";
-import { MEMBER_FIELDS_COPY, moveId } from "./people-settings-copy";
+import { MEMBER_FIELDS_COPY } from "./people-settings-copy";
 
 /**
  * The rules behind both apps' Member fields pages (#6029): web's
@@ -126,27 +126,6 @@ export function addChoice(choices: readonly string[], typed: string): string[] {
     return [...choices];
   }
   return [...choices, next];
-}
-
-/** Why an option can't be added, or `null` when it can. */
-export function choiceProblem(
-  choices: readonly string[],
-  typed: string,
-): string | null {
-  const lower = typed.trim().toLowerCase();
-  return choices.some((choice) => choice.toLowerCase() === lower)
-    ? `“${typed.trim()}” is already an option.`
-    : null;
-}
-
-/** One option a place up or down, or `null` at an end. */
-export function moveChoice(
-  choices: readonly string[],
-  index: number,
-  by: -1 | 1,
-): string[] | null {
-  const choice = choices[index];
-  return choice === undefined ? null : moveId(choices, choice, by);
 }
 
 /** A field's stored options with new choices, for `PATCH`. */

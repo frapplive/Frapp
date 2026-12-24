@@ -12336,6 +12336,184 @@
         ]
       }
     },
+    "/v1/billing/cancel": {
+      "post": {
+        "operationId": "BillingController_cancel_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel the chapter's plan",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/keep": {
+      "post": {
+        "operationId": "BillingController_keep_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take back a cancel before the plan ends",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/offer": {
+      "post": {
+        "operationId": "BillingController_takeOffer_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakePlanOfferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take half off one month, or the summer off",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/summer-off/end": {
+      "post": {
+        "operationId": "BillingController_endSummerOff_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSummerOffDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give the summer off up, before it begins or during it",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/webhooks/stripe": {
       "post": {
         "operationId": "WebhookController_handleStripeWebhook_v1",
@@ -33690,6 +33868,12 @@
             "nullable": true,
             "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
+          "chat_only_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise."
+          },
           "accent_color": {
             "type": "string",
             "nullable": true
@@ -33780,6 +33964,7 @@
           "past_due_since",
           "chat_only",
           "chat_only_since",
+          "chat_only_until",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -33885,6 +34070,12 @@
             "nullable": true,
             "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
+          "chat_only_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise."
+          },
           "accent_color": {
             "type": "string",
             "nullable": true
@@ -33985,6 +34176,7 @@
           "past_due_since",
           "chat_only",
           "chat_only_since",
+          "chat_only_until",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -34073,6 +34265,12 @@
             "format": "date",
             "nullable": true,
             "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
+          },
+          "chat_only_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -34171,6 +34369,7 @@
           "past_due_since",
           "chat_only",
           "chat_only_since",
+          "chat_only_until",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -44593,6 +44792,35 @@
           "created_at"
         ]
       },
+      "SummerOffDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "taken",
+              "on"
+            ],
+            "description": "Whether the chapter can take one now, took one that has not begun, or is on it."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Its first day, chat only and not paid for (US Eastern)."
+          },
+          "back_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day of the next charge, when everything is back."
+          }
+        },
+        "required": [
+          "state",
+          "from",
+          "back_on"
+        ]
+      },
       "BillingContactDto": {
         "type": "object",
         "properties": {
@@ -44690,6 +44918,35 @@
             "nullable": true,
             "description": "The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing."
           },
+          "half_off_next": {
+            "type": "boolean",
+            "description": "Whether the next charge is half price."
+          },
+          "summer_off": {
+            "nullable": true,
+            "description": "The summer off a monthly chapter took, or can take now. Null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SummerOffDto"
+              }
+            ]
+          },
+          "offer": {
+            "type": "string",
+            "enum": [
+              "half_off",
+              "summer_off"
+            ],
+            "nullable": true,
+            "description": "What the cancel screen offers instead, if anything."
+          },
+          "cancel_ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day of the plan if it were canceled now (US Eastern). Null when it would end at once."
+          },
           "contact": {
             "nullable": true,
             "description": "Who hears about the plan first: the treasurer, or the president while the chapter has none.",
@@ -44714,6 +44971,10 @@
           "next_charge_on",
           "ends_on",
           "works_until",
+          "half_off_next",
+          "summer_off",
+          "offer",
+          "cancel_ends_on",
           "contact"
         ]
       },
@@ -44788,6 +45049,70 @@
         "required": [
           "interval"
         ]
+      },
+      "CancelPlanDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "too_expensive",
+              "not_using",
+              "missing_something",
+              "switching"
+            ],
+            "description": "Why, if they said."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "In their words. Frapp's team reads it."
+          }
+        }
+      },
+      "TakePlanOfferDto": {
+        "type": "object",
+        "properties": {
+          "offer": {
+            "type": "string",
+            "enum": [
+              "half_off",
+              "summer_off"
+            ],
+            "description": "Half off the next month, offered while canceling, or the summer off, open on its own too."
+          },
+          "while_canceling": {
+            "type": "boolean",
+            "description": "Taken on the cancel screen in place of canceling."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "too_expensive",
+              "not_using",
+              "missing_something",
+              "switching"
+            ],
+            "description": "Why they were canceling, if they said."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "In their words. Frapp's team reads it."
+          }
+        },
+        "required": [
+          "offer"
+        ]
+      },
+      "EndSummerOffDto": {
+        "type": "object",
+        "properties": {
+          "pay_today": {
+            "type": "boolean",
+            "description": "Agrees to pay for a month today, which coming back during the summer off needs."
+          }
+        }
       },
       "TransitionInvoiceStatusDto": {
         "type": "object",

@@ -174,11 +174,11 @@ describe("DayPane", () => {
     );
 
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.push).toHaveBeenLastCalledWith("/events");
+    expect(state.replace).toHaveBeenLastCalledWith("/events");
 
-    state.push.mockClear();
+    state.replace.mockClear();
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.push).toHaveBeenLastCalledWith("/events");
+    expect(state.replace).toHaveBeenLastCalledWith("/events");
   });
 
   it("draws a weekday back crumb on an item opened with day, returning to /events?day=D", async () => {
@@ -201,7 +201,7 @@ describe("DayPane", () => {
 
     const backButton = screen.getByRole("button", { name: "Back to Tuesday" });
     await userEvent.click(backButton);
-    expect(state.push).toHaveBeenLastCalledWith(`/events?day=${TODAY}`);
+    expect(state.replace).toHaveBeenLastCalledWith(`/events?day=${TODAY}`);
   });
 
   it("draws DayArt, Nothing on this day / today, and permission-gated New buttons", async () => {

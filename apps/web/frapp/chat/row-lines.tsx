@@ -76,7 +76,7 @@ export function LineRow({
               COMPACT_GUTTER_CLASS,
               "fr:h-6 fr:items-center",
               !startsRun &&
-                "fr:opacity-hidden fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
+                "fr:opacity-hidden fr:group-hover:opacity-shown fr:group-focus-visible-within:opacity-shown fr:pointer-coarse:opacity-shown",
             )}
           >
             {formatTimeOfDay(message.created_at)}

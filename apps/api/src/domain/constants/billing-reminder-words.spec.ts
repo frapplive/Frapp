@@ -9,12 +9,20 @@ const KINDS: BillingReminderKind[] = [
   'card_failed',
   'plan_ending',
   'plan_ended',
+  'summer_open',
+  'summer_ending',
+  'come_back',
 ];
 
 const words = (
   kind: BillingReminderKind,
   interval: 'month' | 'year' = 'month',
-) => billingReminderWords({ kind, on: '2027-08-31', interval }, 'Northfield');
+  half_off = false,
+) =>
+  billingReminderWords(
+    { kind, on: '2027-08-31', interval, half_off },
+    'Northfield',
+  );
 
 describe('billingReminderWords', () => {
   it.each(KINDS)('names no price in the %s push', (kind) => {
@@ -36,6 +44,7 @@ describe('billingReminderWords', () => {
   it.each([
     ['first_charge', 'month', '$39'],
     ['renewal', 'year', '$390'],
+    ['summer_ending', 'month', '$39'],
   ] as const)(
     'says what a %s costs, when, and how to stop it',
     (kind, interval, cost) => {
@@ -45,4 +54,16 @@ describe('billingReminderWords', () => {
       expect(email).toContain('Cancel plan');
     },
   );
+
+  it('says the half price month and what comes after it', () => {
+    expect(words('summer_ending', 'month', true).email[0]).toBe(
+      'Northfield pays $19.50 for Frapp Pro on August 31, 2027, then $39 every month.',
+    );
+  });
+
+  it('sends no push that advertises, and says how to stop the email', () => {
+    const { line, note } = words('come_back');
+    expect(line).toBeNull();
+    expect(note).toContain('Reply to this email to stop');
+  });
 });

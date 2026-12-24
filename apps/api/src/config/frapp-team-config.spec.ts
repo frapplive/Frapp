@@ -1,4 +1,8 @@
-import { frappTeamEmails, validateFrappTeamEnv } from './frapp-team-config';
+import {
+  frappTeamEmails,
+  teamAccountEmails,
+  validateFrappTeamEnv,
+} from './frapp-team-config';
 
 describe('FRAPP_TEAM_EMAILS', () => {
   it('reads addresses in any case, with spaces around the commas', () => {
@@ -20,5 +24,14 @@ describe('FRAPP_TEAM_EMAILS', () => {
     });
     expect(problem).toContain('FRAPP_TEAM_EMAILS');
     expect(problem).not.toContain('example.com');
+  });
+});
+
+describe('TEAM_ACCOUNT_EMAILS', () => {
+  it('is read the same way, and is nobody when unset', () => {
+    expect(
+      teamAccountEmails({ TEAM_ACCOUNT_EMAILS: ' One@Example.com,,two@e.co ' }),
+    ).toEqual(['one@example.com', 'two@e.co']);
+    expect(teamAccountEmails({})).toEqual([]);
   });
 });
