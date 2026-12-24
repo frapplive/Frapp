@@ -4,13 +4,13 @@ import {
   PostingEditScreen,
   TaskEditScreen,
 } from "@/frapp/tasks/task-form-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import {
   POSTING_ID_PARAM,
   TASK_ID_PARAM,
   postingPath,
   taskPath,
 } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { asRoute } from "@/lib/href";
 import { firstParam } from "@/lib/route-params";
 
@@ -41,7 +41,7 @@ export default function NewFrappTaskEdit() {
       />
     );
   }
-  if (!taskId) return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
+  if (!taskId) return <GoneScreen line={TASK_PAGE_WORDS.gone} />;
   return (
     <TaskEditScreen
       key={taskId}

@@ -6,6 +6,7 @@ import {
   POINTS_LEDGER_WORDS,
   adjustDraftUnmet,
   adjustMemberOptions,
+  changedAdjustDraft,
   ledgerAccess,
   ledgerEmptyLine,
   ledgerLines,
@@ -19,6 +20,7 @@ import {
   cardOffersReview,
   ledgerExportRows,
   pendingEntries,
+  type AdjustDraft,
 } from "./points-tools";
 
 const POINTS = { point: "point", points: "points" };
@@ -332,5 +334,28 @@ describe("ledgerExportRows (#7897 row 13)", () => {
         Time: "",
       },
     ]);
+  });
+});
+
+describe("changedAdjustDraft (#8589)", () => {
+  const draft: AdjustDraft = {
+    member: "u1",
+    amount: "10",
+    category: "MANUAL",
+    reason: "",
+  };
+  const fine = changedAdjustDraft(draft, { category: "FINE" });
+
+  it("puts the minus in the box under Fine, picked or typed", () => {
+    expect(fine.amount).toBe("-10");
+    expect(changedAdjustDraft(fine, { amount: "" }).amount).toBe("");
+    expect(changedAdjustDraft(fine, { amount: "5" }).amount).toBe("-5");
+    expect(changedAdjustDraft(fine, { amount: "-5" }).amount).toBe("-5");
+    expect(changedAdjustDraft(fine, { reason: "Late" }).amount).toBe("-10");
+  });
+
+  it("drops it going back to Adjustment, where a minus typed stays", () => {
+    expect(changedAdjustDraft(fine, { category: "MANUAL" }).amount).toBe("10");
+    expect(changedAdjustDraft(draft, { amount: "-5" }).amount).toBe("-5");
   });
 });

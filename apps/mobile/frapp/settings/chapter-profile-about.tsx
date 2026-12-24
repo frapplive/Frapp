@@ -128,11 +128,15 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
   const { next } = typeSwitch;
   return (
     <>
+      {/* First: a council's invite is answered here, and its notice opens
+          this page (#8916). The type under it is picked once. */}
+      <SchoolAndCouncil />
       <ConfigGate settings={settings} rows={5}>
         {settings.canManage ? null : <ReadOnlyLine />}
         <View testID={settingTestId("organization-type")}>
+          <SectionHeader title={WORDS.organizationType} />
           <Choices<ArchetypeKey>
-            label={WORDS.type}
+            label={WORDS.organizationType}
             value={settings.archetype.key}
             options={CHAPTER_TYPE_OPTIONS}
             editable={settings.canManage && !isOffline && !patch.isPending}
@@ -157,8 +161,6 @@ export function TypeScreen({ settings }: { settings: ChapterProfileSettings }) {
           }
         />
       </ConfigGate>
-      {/* The school and its councils (#7712), under the type, as web's. */}
-      <SchoolAndCouncil />
     </>
   );
 }

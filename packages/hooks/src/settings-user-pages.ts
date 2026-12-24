@@ -36,10 +36,6 @@ export const GOOGLE_CALENDAR_CONNECT_COPY = {
  * subscription): copying it, the apps it opens in, and making a new one.
  */
 export const CALENDAR_LINK_COPY = {
-  copied:
-    "Link copied. Paste it where your calendar app adds a calendar by URL.",
-  copyFailedTitle: "Copy failed",
-  copyFailedLine: "Try again, or add it to a calendar app instead.",
   resetTitle: "Reset your calendar link?",
   resetLine: "Your current link stops working.",
   resetConfirm: "Reset link",
@@ -109,17 +105,10 @@ export const ACCOUNT_PAGE_WORDS = {
   contactEmailRemove: "Remove",
   contactEmailField: "Email",
   contactEmailPlaceholder: "you@example.com",
-  contactEmailNeeded: "Email needed",
   contactEmailSendCode: "Send code",
-  contactEmailCode: "6-digit code",
-  contactEmailCodeNeeded: "Code needed",
   contactEmailConfirm: "Confirm",
-  contactEmailResend: "Send a new code",
-  contactEmailAnother: "Use another email",
   contactEmailSaved: "Email added",
   contactEmailRemoveTitle: "Remove this email?",
-  /** Send code's hover word while the last code is too recent. */
-  contactEmailWait: "Wait to resend",
   contactEmailRemoved: "Email removed",
   contactEmailSendFailed: "Couldn't send the code",
   contactEmailConfirmFailed: "Couldn't check the code",

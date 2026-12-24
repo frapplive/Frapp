@@ -832,6 +832,43 @@ describe('PointsService', () => {
       );
     });
 
+    it('stores a fine sent without a minus as points taken away (#8589)', async () => {
+      const fine = {
+        chapterId: 'ch-1',
+        targetUserId: 'user-2',
+        adminUserId: 'admin-1',
+        amount: 10,
+        category: 'FINE' as const,
+        reason: 'Late to meeting',
+        clientMessageId: 'cmid-fine',
+      };
+      const stored: PointTransaction = {
+        id: 'pt-new',
+        chapter_id: 'ch-1',
+        user_id: 'user-2',
+        amount: -10,
+        category: 'FINE',
+        description: 'Late to meeting',
+        metadata: { adjusted_by: 'admin-1', reason: 'Late to meeting' },
+        client_message_id: 'cmid-fine',
+        created_at: '2026-02-26T20:00:00.000Z',
+      };
+      mockPointTxnRepo.create.mockResolvedValue(stored);
+
+      await service.adjustPoints(fine);
+      expect(mockPointTxnRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: -10, category: 'FINE' }),
+      );
+
+      // Its retry, unsigned too, is the same fine and not a conflict.
+      mockPointTxnRepo.create.mockClear();
+      mockPointTxnRepo.findByClientMessageId.mockResolvedValue(stored);
+      await expect(service.adjustPoints(fine)).resolves.toMatchObject({
+        id: 'pt-new',
+      });
+      expect(mockPointTxnRepo.create).not.toHaveBeenCalled();
+    });
+
     it('should notify user when points are deducted (fine)', async () => {
       const created: PointTransaction = {
         id: 'pt-new',

@@ -118,7 +118,7 @@ export function IdentityView({
 }
 
 /**
- * School and council: the organization's type. Switching resets modules
+ * School and council, then the organization's type. Switching resets modules
  * and vocabulary to the new type's defaults, so it asks first
  * (`CHAPTER_TAB_COPY.typeConfirm*`); roles and identity stay.
  */
@@ -135,11 +135,18 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
   const { next } = typeSwitch;
   return (
     <>
+      {/* First: a council's invite is answered here, and its notice opens
+          this page (#8916). The type under it is picked once. */}
+      <SchoolAndCouncil />
       <ConfigGate settings={settings} rows={5}>
         {settings.canManage ? null : <ReadOnlyLine />}
-        <div {...settingMark("organization-type")}>
+        <div
+          {...settingMark("organization-type")}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          <SectionHeader title={WORDS.organizationType} />
           <Choices<ArchetypeKey>
-            label={WORDS.type}
+            label={WORDS.organizationType}
             value={settings.archetype.key}
             options={CHAPTER_TYPE_OPTIONS}
             editable={settings.canManage && !isOffline && !patch.isPending}
@@ -166,8 +173,6 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
           }
         />
       </ConfigGate>
-      {/* The school and its councils (#7712), under the type. */}
-      <SchoolAndCouncil />
     </>
   );
 }

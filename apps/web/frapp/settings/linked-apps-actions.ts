@@ -21,6 +21,7 @@ import {
   useUnlinkDiscordAuthor,
   failureLine,
 } from "@repo/hooks";
+import { NothingToCopy } from "@repo/hooks/use-copy-state";
 import { DISCORD_ROUTES_WRITE_FOR_MEMBERS } from "@/lib/discord-error-copy";
 import {
   useDiscordLinkReturn,
@@ -28,7 +29,7 @@ import {
   useRefreshDiscordThreads,
 } from "@/lib/linked-apps/returns";
 import { errorToast, toast } from "../ui/toast";
-import { writeClipboard } from "../ui/copy";
+import { useCopying } from "../ui/copy";
 
 /**
  * What Settings › Linked apps does in the new Frapp (3F3, #7445), apart from
@@ -101,6 +102,13 @@ export function useGoogleCalendarRow() {
   };
 }
 
+/** The link just asked for, or the toast that says it couldn't be had. */
+function madeUrl(url: string | undefined): string {
+  if (url) return url;
+  errorToast({ line: CALENDAR_LINK_COPY.loadFailed });
+  throw new NothingToCopy();
+}
+
 /**
  * Calendar apps: the member's private subscription link. Made the first
  * time it is asked for (Copy, or the ⋯), never when the page opens.
@@ -111,19 +119,16 @@ export function useCalendarLinkRow() {
   const resetMutation = useResetCalendarFeedLink();
   const apps = link.data ? calendarAppLinks(link.data) : null;
 
-  async function copy() {
+  const copying = useCopying();
+  const copy = () => {
     setWanted(true);
-    const url = link.data?.url ?? (await link.refetch()).data?.url;
-    if (!url) return;
-    try {
-      await writeClipboard(url, "Copy calendar link");
-      toast({ line: CALENDAR_LINK_COPY.copied });
-    } catch {
-      errorToast({
-        line: `${CALENDAR_LINK_COPY.copyFailedTitle}. ${CALENDAR_LINK_COPY.copyFailedLine}`,
-      });
-    }
-  }
+    const known = link.data?.url;
+    void copying.copy(
+      "link",
+      () => known ?? link.refetch().then(({ data }) => madeUrl(data?.url)),
+      "Copy calendar link",
+    );
+  };
 
   /** Called once the member has said yes to the dialog. */
   async function reset() {
@@ -143,6 +148,7 @@ export function useCalendarLinkRow() {
     apps,
     want: () => setWanted(true),
     copy,
+    copyShown: copying.shownFor("link"),
     reset,
     resetting: resetMutation.isPending,
   };

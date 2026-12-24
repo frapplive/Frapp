@@ -6,8 +6,8 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
 } from "@repo/validation";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { CHAT_THREAD_PARAM } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -33,7 +33,7 @@ export default function NewFrappThread() {
     [navigation],
   );
   if (!channelId || !rootId)
-    return <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />;
+    return <GoneScreen line={CHANNEL_VIEW_WORDS.gone} />;
   return (
     <ThreadScreen
       channelId={channelId}

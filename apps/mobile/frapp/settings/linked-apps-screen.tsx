@@ -1,4 +1,5 @@
 import { failureLine } from "@repo/hooks/error-copy";
+import { NothingToCopy } from "@repo/hooks/use-copy-state";
 import { useState, type ReactNode } from "react";
 import { Linking, StyleSheet, View } from "react-native";
 import {
@@ -25,7 +26,8 @@ import { settingsPageRoute } from "../shell/places";
 import { color, space } from "../theme";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
-import { copyText } from "../ui/copy";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
 import { MenuSheet, MoreMenu, type MenuEntry } from "../ui/menu";
@@ -324,16 +326,17 @@ function CalendarAppsRow() {
     return { url: data.url, apps: calendarAppLinks(data) };
   }
 
-  async function copy() {
-    const got = await url();
-    if (!got) return;
-    copyText(
-      got.url,
-      CALENDAR_LINK_COPY.copied,
+  const copying = useCopying();
+  const copy = () =>
+    void copying.copy(
+      "link",
+      async () => {
+        const got = await url();
+        if (!got) throw new NothingToCopy();
+        return got.url;
+      },
       "Copy calendar link",
-      `${CALENDAR_LINK_COPY.copyFailedTitle}. ${CALENDAR_LINK_COPY.copyFailedLine}`,
     );
-  }
 
   async function add(app: "apple" | "outlook" | "outlookWork") {
     const got = await url();
@@ -365,11 +368,11 @@ function CalendarAppsRow() {
         meta={LINKED_APPS_WORDS.calendarAppsLine}
         trailing={
           <View style={styles.trailing}>
-            <Button
-              size="small"
+            <CopyWordsButton
               label={LINKED_APPS_WORDS.copyLink}
+              shown={copying.shownFor("link")}
               pending={link.isFetching}
-              onPress={() => void copy()}
+              onCopy={copy}
             />
             <MoreMenu
               size="small"

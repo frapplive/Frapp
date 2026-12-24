@@ -34,6 +34,10 @@ import { MemberController } from '../controllers/member.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
 import { ActController } from '../controllers/act.controller';
 import { ChatHintController } from '../controllers/chat-hint.controller';
+import {
+  ChapterAffiliationController,
+  CouncilChaptersController,
+} from '../controllers/affiliation.controller';
 import { CouncilCheckInController } from '../controllers/council-event.controller';
 import { EventController } from '../controllers/event.controller';
 import { AskController } from '../controllers/ask.controller';
@@ -1268,6 +1272,20 @@ describe('CustomThrottlerGuard', () => {
         CouncilCheckInController,
         CouncilCheckInController.prototype.typed,
         600,
+      ),
+      route(
+        'POST /council/chapters',
+        CouncilChaptersController,
+        CouncilChaptersController.prototype.invite,
+        60,
+        60 * 60_000,
+      ),
+      route(
+        'POST /chapter/affiliations/councils',
+        ChapterAffiliationController,
+        ChapterAffiliationController.prototype.requestCouncil,
+        10,
+        60 * 60_000,
       ),
       route('POST /events', EventController, EV.create, 10),
       route('PATCH /events/:id', EventController, EV.update, 10),
