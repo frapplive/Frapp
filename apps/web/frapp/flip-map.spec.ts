@@ -14,7 +14,9 @@ import {
   settingsPageById,
   settingsPagePath,
 } from "@repo/hooks/settings-pages";
+import { spaceLink } from "@repo/validation";
 import nextConfig from "../next.config.js";
+import { resolveRedirectPath } from "@/lib/auth/redirect";
 import { rootTarget } from "@/lib/auth/root-redirect";
 import { answeredHere } from "@/lib/release-ring.js";
 import {
@@ -342,6 +344,23 @@ describe("every old web address lands on a page of the new tree", () => {
     expect(root).toEqual({ kind: "redirect", to: HOME_PATH });
     expect(rootTarget(new URLSearchParams(), true)).toBe(HOME_PATH);
     expect(served(HOME_PATH)).toBe(true);
+  });
+
+  // The council emails' button. The gate reads the parameter off the page
+  // `/` sends to, so what this drops the app never sees (#8973).
+  it("keeps an email's council on the way from /, signed in or not", () => {
+    const emailed = new URL(spaceLink("https://app.example", "/", "c1"));
+    expect(rootTarget(emailed.searchParams, true)).toBe(
+      `${HOME_PATH}?space=c1`,
+    );
+    const signIn = new URL(
+      rootTarget(emailed.searchParams, false),
+      "https://app.example",
+    );
+    expect(signIn.pathname).toBe("/sign-in");
+    expect(resolveRedirectPath(signIn.searchParams.get("redirectTo"))).toBe(
+      `${HOME_PATH}?space=c1`,
+    );
   });
 
   // What the walks above can't see: an address carrying more than one key,

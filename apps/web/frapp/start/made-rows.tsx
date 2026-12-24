@@ -1,13 +1,10 @@
 "use client";
 
-import type { CouncilRow } from "@repo/hooks/use-council-flow";
-import type { FoundRow } from "@repo/hooks/use-found-flow";
+import type { MadeRow } from "@repo/hooks/use-made-rows";
 import { MarkTick } from "../ui/choice-mark";
 import { cn } from "../ui/cn";
 import { Spinner } from "../ui/spinner";
 import { useAround } from "./stage";
-
-type MadeRow = FoundRow | CouncilRow;
 
 /** What a new chapter or council gets, each one ticked when it has it. */
 export function MadeRows({ rows }: { rows: readonly MadeRow[] }) {

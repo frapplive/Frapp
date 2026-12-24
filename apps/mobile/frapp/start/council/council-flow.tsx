@@ -88,7 +88,7 @@ export function CouncilFlow() {
     offline: useConnection().isOffline,
     waits: WAITS,
     calls,
-    say: (line, track) => errorToast({ line, track }),
+    say: (line, track, retry) => errorToast({ line, track, retry }),
     go,
   });
   useFailureToast(flow.startFailure, {
@@ -184,6 +184,7 @@ function Asked({ at, flow }: { at: CouncilStep; flow: Flow }) {
             }
             pending={flow.busy}
             action={START_WORDS.sendCode}
+            track="start-council: send the code"
             onAction={flow.sendToSchool}
           />
           <SchoolMissing />
@@ -220,6 +221,7 @@ function Asked({ at, flow }: { at: CouncilStep; flow: Flow }) {
             flow.nameEnough ? null : START_WORDS.needed(START_WORDS.councilName)
           }
           action={START_WORDS.continue}
+          track="start-council: name it"
           onAction={flow.toYou}
         />
       );

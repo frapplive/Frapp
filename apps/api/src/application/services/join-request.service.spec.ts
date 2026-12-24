@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import {
   assertContentFreeProperties,
@@ -60,6 +61,9 @@ function setup() {
   };
   const reviews = {
     find: jest.fn().mockResolvedValue({ started_by: STARTER }),
+    findFacts: jest
+      .fn()
+      .mockResolvedValue({ started_by_email: 'jordan@northfield.edu' }),
   };
   const email = { sendJoinRequestEmail: jest.fn().mockResolvedValue(true) };
   const invites = {
@@ -91,6 +95,7 @@ function setup() {
     requests,
     schools,
     users,
+    reviews,
     email,
     invites,
     notifications,
@@ -126,7 +131,7 @@ describe('JoinRequestService (#8757)', () => {
       );
       expect(email.sendJoinRequestEmail).toHaveBeenCalledWith(
         expect.objectContaining({
-          to: 'jordan@example.com',
+          to: 'jordan@northfield.edu',
           councilUrl: expect.stringMatching(
             /\/members\?tab=invited&space=council-1$/,
           ) as string,
@@ -150,6 +155,47 @@ describe('JoinRequestService (#8757)', () => {
       expect(notifications.notifyMembers).not.toHaveBeenCalled();
       expect(email.sendJoinRequestEmail).not.toHaveBeenCalled();
       expect(analytics.trackForChapter).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['jordan@example.com', 'jordan@example.com'],
+      ['x1@privaterelay.appleid.com', null],
+    ])(
+      "writes to %s, a starter's own address, only where mail reaches it",
+      async (own, to) => {
+        const { service, reviews, users, email } = setup();
+        reviews.findFacts.mockResolvedValue({ started_by_email: null });
+        users.findById.mockResolvedValue({ display_name: 'Jo', email: own });
+
+        await service.ask(SCHOOL, COUNCIL, ASKER);
+        await afterAnswer();
+
+        expect(
+          email.sendJoinRequestEmail.mock.calls.map(([sent]) => sent.to),
+        ).toEqual(to ? [to] : []);
+      },
+    );
+
+    it.each([
+      [
+        'nobody is left to answer',
+        ({ rbac }: ReturnType<typeof setup>) =>
+          rbac.findUserIdsWithPermissions.mockResolvedValue([]),
+      ],
+      [
+        'the email is refused',
+        ({ email }: ReturnType<typeof setup>) =>
+          email.sendJoinRequestEmail.mockResolvedValue(false),
+      ],
+    ])('reports an ask when %s', async (_why, breaks) => {
+      const warned = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+      const made = setup();
+      breaks(made);
+
+      await made.service.ask(SCHOOL, COUNCIL, ASKER);
+      await afterAnswer();
+
+      expect(warned).toHaveBeenCalledTimes(1);
     });
 
     it("doesn't email a starter who can't invite any more", async () => {

@@ -18,14 +18,13 @@ export function TitlePick({ flow }: { flow: CouncilFlow }) {
           aria-labelledby={heading}
           className="fr:flex fr:flex-col fr:gap-1.5"
         >
-          <span id={heading} className="fr:text-meta fr:text-text-muted">
+          <span id={heading} className="fr:text-meta fr:text-text">
             {START_WORDS.title}
           </span>
-          <div className="fr:flex fr:flex-wrap fr:gap-1.5">
+          <div className="fr:flex fr:flex-wrap fr:gap-2">
             {flow.titles.map(({ key, name }) => (
               <Button
                 key={key}
-                size="small"
                 track="start-council: pick a title"
                 variant={flow.titleKey === key ? "main" : "quiet"}
                 aria-pressed={flow.titleKey === key}

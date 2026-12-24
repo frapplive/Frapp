@@ -57,7 +57,8 @@ export function useEmailCodeForm({
   send: Step<string, { email: string; resend_after_seconds: number }>;
   confirm: Step<string, unknown>;
   onConfirmed: () => void;
-  sayFailed: (line: string) => void;
+  /** `again` where nothing on the step would do it again. */
+  sayFailed: (line: string, again?: () => void) => void;
   /** An address to start from, there to be changed. */
   starts?: string;
 }) {
@@ -70,10 +71,10 @@ export function useEmailCodeForm({
   const [wrongCodes, setWrongCodes] = useState(0);
   const wait = useSendAgainCountdown(0);
 
-  const failed = (cause: unknown, what: string) => {
+  const failed = (cause: unknown, what: string, again?: () => void) => {
     const refusal = sentRefusalOf(cause, refusals);
     if (refusal) setError(refusal);
-    else sayFailed(toastLine(what, errorCopy(cause, what)));
+    else sayFailed(toastLine(what, errorCopy(cause, what)), again);
   };
 
   async function sendTo(address: string) {
@@ -103,9 +104,14 @@ export function useEmailCodeForm({
       wait.restart(0);
       onConfirmed();
     } catch (cause) {
-      failed(cause, words.confirmFailed);
-      // A dropped connection keeps the digits, so Confirm sends them again.
-      if (!canTryAgain(cause)) {
+      // A dropped connection keeps the digits, to be sent again.
+      const kept = canTryAgain(cause);
+      failed(
+        cause,
+        words.confirmFailed,
+        kept ? () => void check(value) : undefined,
+      );
+      if (!kept) {
         setCode("");
         setWrongCodes((count) => count + 1);
       }

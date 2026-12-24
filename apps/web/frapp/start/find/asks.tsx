@@ -74,6 +74,7 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
       onPick={flow.pickSchool}
       unmet={flow.enough ? null : START_WORDS.needed(label)}
       action={START_WORDS.next}
+      track="find-flow: next"
       onAction={flow.next}
     />
   );
@@ -92,6 +93,7 @@ export function WordsField({
   unmet,
   pending = false,
   action,
+  track,
   onAction,
 }: {
   /**
@@ -110,6 +112,8 @@ export function WordsField({
   unmet: string | null;
   pending?: boolean;
   action: string;
+  /** What a press on it is recorded as. */
+  track: string;
   onAction: () => void;
 }) {
   const { beside } = useAround();
@@ -191,6 +195,7 @@ export function WordsField({
       <Button
         type="submit"
         variant="main"
+        track={track}
         // As far from its field as a button under a line for what was refused.
         className="fr:mt-1.5 fr:w-full"
         pending={here && pending}

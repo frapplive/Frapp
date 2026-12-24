@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import {
   onlineManager,
@@ -41,20 +41,32 @@ describe("useCouncilFlow", () => {
   const mayLeave = vi.fn(async () => true);
 
   let queries = new QueryClient();
+  /** Both apps drop what they hold of a space once another one is theirs. */
+  function Space({ children }: { children: ReactNode }) {
+    const last = useRef(active);
+    useEffect(() => {
+      if (last.current && last.current !== active) queries.clear();
+      last.current = active;
+    });
+    return children;
+  }
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queries}>
       <FrappClientProvider client={client} chapterId={active}>
-        {children}
+        <Space>{children}</Space>
       </FrappClientProvider>
     </QueryClientProvider>
   );
 
+  let signedIn = true;
   function open(email = "casey@gmail.com") {
     const hook = renderHook(
       () =>
         useCouncilFlow({
           app: "web",
-          account: { userId: "u-casey", email },
+          account: signedIn
+            ? { userId: "u-casey", email }
+            : { userId: null, email: null },
           records: true,
           offline: false,
           waits: { typing: 0, beat: 0, longest: 2_000 },
@@ -92,6 +104,7 @@ describe("useCouncilFlow", () => {
   beforeEach(() => {
     ({ api, sent, funnel, client } = fakeCouncilApi());
     active = null;
+    signedIn = true;
     vi.clearAllMocks();
     mayLeave.mockImplementation(async () => true);
     selectChapter.mockImplementation(async (id) => {
@@ -176,6 +189,24 @@ describe("useCouncilFlow", () => {
       await page.do((flow) => flow.form.setCode("123"));
       expect(page.now.house.light).toBeGreaterThan(dark);
       await page.do((flow) => flow.form.check("123456"));
+      await page.until("councils");
+    });
+
+    it("sends the digits again from the toast after a dropped connection", async () => {
+      api.confirm = () => {
+        throw new TypeError("Failed to fetch");
+      };
+      const page = open();
+      await page.until("email");
+      await page.do((flow) => flow.typeEmail("casey@cru.edu"));
+      await page.do((flow) => flow.send());
+      await page.until("code");
+      await page.do((flow) => flow.form.setCode("123456"));
+      await page.do((flow) => flow.form.check("123456"));
+      await waitFor(() => expect(say).toHaveBeenCalled());
+      expect(page.now.form.code).toBe("123456");
+      api.confirm = () => undefined;
+      await page.do(() => say.mock.lastCall![2]());
       await page.until("councils");
     });
 
@@ -377,6 +408,31 @@ describe("useCouncilFlow", () => {
       expect(selectChapter).toHaveBeenCalledOnce();
     });
 
+    it("says who and what it came with to someone who has a chapter already", async () => {
+      active = "c-old";
+      queries.setQueryData(
+        ["channels"],
+        ["general", "exec", "social"].map((name) => ({
+          id: name,
+          name,
+          type: "PUBLIC",
+        })),
+      );
+      const page = open();
+      await page.until("councils");
+      await toYou(page);
+      await page.do((flow) => flow.start());
+      await page.until("waiting");
+      expect(page.now.rows.map(({ words, state }) => [words, state])).toEqual([
+        ["Casey Cartwright, President", "done"],
+        ["2 channels", "done"],
+      ]);
+      expect(page.now.house.seat).toEqual({
+        title: "President",
+        name: "Casey Cartwright",
+      });
+    });
+
     it("sends a title of their own", async () => {
       const page = open();
       await page.until("councils");
@@ -469,6 +525,26 @@ describe("useCouncilFlow", () => {
       expect(sent).toEqual([]);
       expect(funnel).not.toContain("start-open-council reached");
     });
+  });
+
+  it("waits to know who is here, with their schools already read", async () => {
+    api.mine = [provedAt(CRU, "casey@cru.edu")];
+    const before = open();
+    await before.until("councils");
+    before.unmount();
+    signedIn = false;
+    const page = open();
+    expect(page.now.known).toBe(false);
+    signedIn = true;
+    await page.until("councils");
+  });
+
+  it("records schools that couldn't be read", async () => {
+    vi.spyOn(client, "GET").mockImplementation((async () => ({
+      error: { status: 500 },
+    })) as never);
+    open();
+    await waitFor(() => expect(funnel).toContain("start-verify-school failed"));
   });
 
   it("can be asked again when the schools couldn't be read", async () => {

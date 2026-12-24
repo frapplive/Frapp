@@ -9,6 +9,8 @@
  * without Supabase env or with the CI auth bypass.
  */
 
+import { SPACE_LINK_PARAM } from "@repo/validation";
+
 /** What `app/auth/callback/route.ts` reads to finish or report a sign-in return. */
 export const AUTH_LINK_PARAMS = ["code", "error_code", "error"] as const;
 
@@ -30,8 +32,18 @@ export function authLinkTarget(query: URLSearchParams): string | null {
  * `frapp/routes.ts`, the flip map's `/`; `frapp/flip-map.spec.ts` holds the
  * three together); without one, the sign-in form, keeping the query so a
  * `/?redirectTo=…` still reaches the form that reads it.
+ *
+ * An email's `/?space=…` (`spaceLink`) keeps its council or chapter either
+ * way: the page after it is what reads it.
  */
 export function rootTarget(query: URLSearchParams, signedIn: boolean): string {
-  if (signedIn) return "/messages";
+  const space = query.get(SPACE_LINK_PARAM);
+  const home = space
+    ? `/messages?${new URLSearchParams({ [SPACE_LINK_PARAM]: space })}`
+    : "/messages";
+  if (signedIn) return home;
+  if (space) {
+    return `/sign-in?${new URLSearchParams({ redirectTo: home })}`;
+  }
   return query.size > 0 ? `/sign-in?${query}` : "/sign-in";
 }

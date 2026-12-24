@@ -5,12 +5,13 @@ import {
   type TypedStep,
 } from "@repo/hooks/use-find-flow";
 import { CHAPTER_NAME_MAX_LENGTH, START_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../../theme";
+import { color, space, text } from "../../theme";
 import { Button } from "../../ui/button";
 import { Field, SearchField, TextField } from "../../ui/field";
 import { pressState, pressTag } from "../../ui/press-name";
 import { touchReach } from "../../ui/touch";
 import type { Leaving } from "../leaving";
+import { Picks } from "../picks";
 import { Aside } from "../stage";
 import { Refused } from "../words";
 
@@ -77,6 +78,7 @@ export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
       onChange={flow.typeIn}
       unmet={flow.enough ? null : START_WORDS.needed(label)}
       action={START_WORDS.next}
+      track="find-flow: next"
       onAction={flow.next}
     />
   );
@@ -93,6 +95,7 @@ export function WordsField({
   unmet,
   pending = false,
   action,
+  track,
   onAction,
 }: {
   /**
@@ -109,6 +112,8 @@ export function WordsField({
   unmet: string | null;
   pending?: boolean;
   action: string;
+  /** What a press on it is recorded as. */
+  track: string;
   onAction: () => void;
 }) {
   return (
@@ -134,6 +139,7 @@ export function WordsField({
           wide
           variant="main"
           label={action}
+          track={track}
           pending={here && pending}
           unmet={here ? unmet : null}
           onPress={onAction}
@@ -146,33 +152,7 @@ export function WordsField({
 /** What kind of organization it is. A tap is the answer, and goes on. */
 export function Kinds({ flow }: { flow: FindFlow }) {
   return (
-    <View style={styles.kinds}>
-      {FIND_KINDS.map(({ value, label }) => (
-        <Pressable
-          key={value}
-          {...pressTag(label)}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ selected: flow.kind === value }}
-          onPress={() => flow.pickKind(value)}
-          style={({ pressed }) => [
-            styles.kind,
-            (pressed || flow.kind === value) && styles.kindOn,
-          ]}
-        >
-          {({ pressed }) => (
-            <Text
-              style={[
-                styles.kindWords,
-                (pressed || flow.kind === value) && styles.kindWordsOn,
-              ]}
-            >
-              {label}
-            </Text>
-          )}
-        </Pressable>
-      ))}
-    </View>
+    <Picks options={FIND_KINDS} picked={flow.kind} onPick={flow.pickKind} />
   );
 }
 
@@ -220,27 +200,6 @@ export function AnotherSignIn({
 const styles = StyleSheet.create({
   // As far from its field as a button under a line for what was refused.
   next: { marginTop: space[1.5] },
-  kinds: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: space[2],
-  },
-  kind: {
-    minHeight: size.touch,
-    justifyContent: "center",
-    paddingHorizontal: space[4],
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: color.controlEdge,
-    backgroundColor: color.onHouseButton,
-  },
-  kindOn: {
-    borderColor: color.mainButton,
-    backgroundColor: color.mainButton,
-  },
-  kindWords: { ...text("label", "semibold"), color: color.text },
-  kindWordsOn: { color: color.onMainButton },
   account: { alignItems: "center" },
   another: {
     flexDirection: "row",

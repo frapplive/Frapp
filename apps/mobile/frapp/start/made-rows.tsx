@@ -1,12 +1,9 @@
 import { StyleSheet, Text, View } from "react-native";
-import type { CouncilRow } from "@repo/hooks/use-council-flow";
-import type { FoundRow } from "@repo/hooks/use-found-flow";
+import type { MadeRow } from "@repo/hooks/use-made-rows";
 import { color, radius, size, space, text } from "../theme";
 import { useSays } from "../ui/says";
 import { Spinner } from "../ui/spinner";
 import { Symbol } from "../ui/symbol";
-
-type MadeRow = FoundRow | CouncilRow;
 
 /** What a new chapter or council gets, each one ticked when it has it. */
 export function MadeRows({ rows }: { rows: readonly MadeRow[] }) {

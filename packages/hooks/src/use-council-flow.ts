@@ -44,7 +44,6 @@ import { codeOf } from "@repo/api-sdk";
 import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { useEmailCodeForm } from "./email-code-form";
 import { errorCopy, failureLine } from "./error-copy";
-import { foundingChannelNames } from "./founding";
 import { councilRoom } from "./start-house";
 import { useChannels } from "./use-chat";
 import {
@@ -57,6 +56,7 @@ import {
 import { useDebouncedValue } from "./use-debounced-value";
 import { actionFailure } from "./use-failure-line";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { channelsMade, useMadeRows, youMade } from "./use-made-rows";
 import { useNameStep } from "./use-name-step";
 import {
   schoolsForDomainQuery,
@@ -70,6 +70,7 @@ import {
 import {
   startFailureOf,
   useStartFunnel,
+  useStartStepFailed,
   useStartStepReached,
 } from "./use-start-funnel";
 import { useTypedSchool, type FoundSchool } from "./use-typed-school";
@@ -89,16 +90,6 @@ export type CouncilStep =
   | "you"
   | "starting"
   | "waiting";
-
-/** One thing the new council gets, said while it is being made. */
-export type CouncilRow = {
-  key: "you" | "channels";
-  words: string;
-  /** The truth about it: `missed` is a read that failed. */
-  state: "doing" | "done" | "missed";
-  /** The whole of it for a screen reader, which can't see the mark. */
-  spoken: string;
-};
 
 export type CouncilCalls = {
   /** Makes a council this session's own space. False: it couldn't. */
@@ -142,6 +133,9 @@ const NOTHING: Draft = {
   ownTitle: "",
 };
 
+/** The council, and who started it: a new space forgets who they are. */
+type Made = { id: string; name: string; who: string };
+
 /** The school, and the address that proved it. */
 type Proved = { school: SchoolSummary; email: string | null };
 
@@ -151,8 +145,6 @@ type Campuses = {
   take: "mine" | "sign-in" | "send";
 };
 
-/** How many things a new council gets: a row each, and a tick each. */
-const GOTTEN = 2;
 const START_FAILED = "council-flow: start failed";
 
 /**
@@ -187,7 +179,7 @@ export function useCouncilFlow({
   waits: CouncilWaits;
   calls: CouncilCalls;
   /** Says a failure in a toast, recorded under `track`. */
-  say: (line: string, track: string) => void;
+  say: (line: string, track: string, again?: () => void) => void;
   go: CouncilGo;
 }) {
   const record = useStartFunnel({ app, enabled: records });
@@ -211,8 +203,8 @@ export function useCouncilFlow({
   const [typedSchool, setTypedSchool] = useState("");
   const [looking, setLooking] = useState(false);
   const [draft, setDraft] = useState<Draft>(NOTHING);
-  const [made, setMade] = useState<{ id: string; name: string } | null>(null);
-  const [ticked, setTicked] = useState(0);
+  const [made, setMade] = useState<Made | null>(null);
+  const [open, setOpen] = useState(false);
   const [entering, setEntering] = useState<string | null>(null);
   const [failed, setFailed] = useState<ActionFailure | null>(null);
   /** Its name, on the banner over the code. */
@@ -309,7 +301,8 @@ export function useCouncilFlow({
       },
     },
     onConfirmed: () => undefined,
-    sayFailed: (line) => say(line, "council-flow: school email failed"),
+    sayFailed: (line, again) =>
+      say(line, "council-flow: school email failed", again),
   });
 
   function schoolsFor(email: string) {
@@ -356,10 +349,11 @@ export function useCouncilFlow({
   });
   const schools = mine.data;
   useEffect(() => {
-    if (!schools || opened.current) return;
+    // What an earlier visit read answers before it is known who is here.
+    if (!signedIn || !schools || opened.current) return;
     opened.current = true;
     void beginRef.current(schools);
-  }, [schools]);
+  }, [schools, signedIn]);
 
   /** Whose address it is, then the code to it. */
   async function send() {
@@ -489,66 +483,27 @@ export function useCouncilFlow({
 
   /* The council itself. */
 
-  const open = made !== null && activeChapterId === made.id;
+  // The channel list is keyed without the space it is of, and an app drops
+  // what it holds of the last space a moment after the switch: reading the
+  // list waits for both.
+  const inside = made !== null && activeChapterId === made.id;
+  useEffect(() => {
+    if (!inside) return;
+    queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
+    setOpen(true);
+  }, [inside, queryClient]);
+  const who = made?.who ?? named.shown;
   const channels = useChannels({ enabled: open });
-  const count = channels.isSuccess
-    ? foundingChannelNames(channels.data).length
-    : null;
-  const things = [
-    {
-      key: "you" as const,
-      words: START_WORDS.asTitle(named.shown, title),
-      known: made !== null,
-      has: true,
-    },
-    {
-      key: "channels" as const,
-      words: count ? START_WORDS.channels(count) : START_WORDS.channelsNamed,
-      known: open && !channels.isPending,
-      has: !!count,
-    },
-  ];
-  const rows = things.map(({ key, words, has }, index): CouncilRow => {
-    const state = index >= ticked ? "doing" : has ? "done" : "missed";
-    return {
-      key,
-      words,
-      state,
-      spoken: `${words}, ${START_WORDS.rowState[state]}`,
-    };
+  const { rows } = useMadeRows({
+    things: [youMade(who, title, made !== null), channelsMade(open, channels)],
+    up: at === "starting",
+    made: made !== null,
+    waits,
+    done: () => setAt((now) => (now === "starting" ? "waiting" : now)),
   });
 
-  const next = things[ticked];
-  const due = at === "starting" && (next ? next.known : true);
-  useEffect(() => {
-    if (!due) return;
-    const timer = setTimeout(
-      () => {
-        if (ticked < GOTTEN) setTicked(ticked + 1);
-        else setAt("waiting");
-      },
-      ticked === 0 ? 0 : waits.beat,
-    );
-    return () => clearTimeout(timer);
-  }, [due, ticked, waits.beat]);
-  // A read that never answers doesn't keep anyone.
-  const isMade = made !== null;
-  useEffect(() => {
-    if (!isMade) return;
-    const timer = setTimeout(
-      () => setAt((now) => (now === "starting" ? "waiting" : now)),
-      waits.longest,
-    );
-    return () => clearTimeout(timer);
-  }, [isMade, waits.longest]);
-
-  /** Makes a council their space, and says so when it couldn't. */
-  async function select(id: string): Promise<boolean> {
-    if (!(await calls.selectChapter(id).catch(() => false))) return false;
-    // The channel list is keyed without the space it is of.
-    queryClient.removeQueries({ queryKey: CHANNEL_LIST_KEY });
-    return true;
-  }
+  /** Makes a council their space. False: it couldn't. */
+  const select = (id: string) => calls.selectChapter(id).catch(() => false);
 
   async function enter(council: { id: string; name: string }) {
     if (entering) return;
@@ -556,7 +511,7 @@ export function useCouncilFlow({
     const isOwn = made?.id === council.id;
     const may = isOwn || !calls.mayLeave || (await calls.mayLeave());
     if (may) {
-      if ((isOwn && open) || (await select(council.id))) {
+      if ((isOwn && inside) || (await select(council.id))) {
         return isOwn ? go.toSetup() : go.intoApp();
       }
       say(START_WORDS.openFailed(council.name), "council-flow: open failed");
@@ -612,7 +567,7 @@ export function useCouncilFlow({
       }
       record({ step: "open-council", outcome: "finished" });
       forgetCouncilFlow();
-      setMade({ id: council.id, name: council.name });
+      setMade({ id: council.id, name: council.name, who: named.shown });
       // It exists either way, and the last step's button goes into it.
       const selected = await select(council.id);
       if (!selected) setAt("waiting");
@@ -653,6 +608,13 @@ export function useCouncilFlow({
           ? ({ step: "describe-council" } as const)
           : null;
   useStartStepReached(record, funnelStep);
+  useStartStepFailed(
+    record,
+    "verify-school",
+    (at === null ? mine.error : null) ?? matches.error,
+    offline,
+  );
+  useStartStepFailed(record, "describe-council", councils.error, offline);
 
   // What keeps a step from being drawn at all, with a way to ask again.
   const lost =
@@ -872,7 +834,7 @@ export function useCouncilFlow({
           type,
           name,
           known: true,
-          seat: { title, name: named.shown },
+          seat: { title, name: who },
           started: made !== null,
           waiting: step === "waiting",
         });

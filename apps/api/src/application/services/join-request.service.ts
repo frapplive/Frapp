@@ -6,6 +6,7 @@ import {
   JOIN_REQUEST_INVITE_NOT_SENT_CODE,
   JOIN_REQUEST_WORDS as WORDS,
   spaceLink,
+  writableEmail,
 } from '@repo/validation';
 import {
   EMAIL_PROVIDER,
@@ -16,7 +17,11 @@ import type {
   OpenJoinRequest,
   SchoolCouncil,
 } from '#domain/entities/join-request.entity';
-import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
+import {
+  NotFoundError,
+  ServerError,
+  UnavailableError,
+} from '#domain/errors/domain-error';
 import {
   COUNCIL_REVIEW_REPOSITORY,
   type ICouncilReviewRepository,
@@ -179,25 +184,30 @@ export class JoinRequestService {
   /**
    * A notice to everyone who can invite, and an email to whoever started the
    * council: in its first days that is one person, who may have no phone app.
+   * It goes where the council's own emails go, the school address they proved.
    */
   private async tell(council: SchoolCouncil, askerId: string): Promise<void> {
-    const [asker, officers, review] = await Promise.all([
+    const [asker, officers, review, facts] = await Promise.all([
       this.users.findById(askerId),
       this.rbac.findUserIdsWithPermissions(council.id, [
         SystemPermissions.MEMBERS_INVITE,
       ]),
       this.reviews.find(council.id),
+      this.reviews.findFacts(council.id),
     ]);
     const title = WORDS.asked(
       asker?.display_name?.trim() || WORDS.someone,
       council.name,
     );
+    // Everyone who could answer has left or deleted their account.
+    if (officers.length === 0) throw new ServerError('Nobody in it can invite');
     const starterId = review?.started_by;
-    const starter =
+    const to =
       starterId && officers.includes(starterId)
-        ? await this.users.findById(starterId)
+        ? (writableEmail(facts?.started_by_email) ??
+          writableEmail((await this.users.findById(starterId))?.email))
         : null;
-    await Promise.all([
+    const [, sent] = await Promise.all([
       this.notifications.notifyMembers(council.id, officers, {
         title,
         body: WORDS.open,
@@ -205,9 +215,9 @@ export class JoinRequestService {
         category: 'members',
         data: { target: { screen: 'members', view: 'invited' } },
       }),
-      starter?.email
+      to
         ? this.email.sendJoinRequestEmail({
-            to: starter.email,
+            to,
             title,
             councilUrl: spaceLink(
               this.appOrigin,
@@ -215,8 +225,9 @@ export class JoinRequestService {
               council.id,
             ),
           })
-        : null,
+        : true,
     ]);
+    if (!sent) throw new ServerError('The email to its starter was refused');
   }
 
   private record(

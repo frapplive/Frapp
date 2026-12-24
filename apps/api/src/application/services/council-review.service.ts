@@ -112,9 +112,19 @@ export class CouncilReviewService {
     }
   }
 
-  /** Whether {@link started} ever ran for it: the council was made whole. */
+  /**
+   * Whether the council was ever made whole: {@link started} ran for it, or
+   * it was approved or asked a chapter to join, which one from before
+   * `started_title` was kept can say.
+   */
   async wasStarted(councilId: string): Promise<boolean> {
-    return (await this.reviews.find(councilId))?.started_title != null;
+    const review = await this.reviews.find(councilId);
+    if (review?.started_title != null || review?.status === 'approved') {
+      return true;
+    }
+    return (
+      (await this.affiliations.findLiveLinksForCouncil(councilId)).length > 0
+    );
   }
 
   /** Where the check stands, for the council's own members. */
