@@ -173,7 +173,7 @@ export function goalProblem(metric: GoalMetric, draft: string): string | null {
 }
 
 /** A typed goal as a number, `null` for none. */
-export function typedGoal(draft: string): number | null {
+function typedGoal(draft: string): number | null {
   const trimmed = draft.trim();
   return trimmed === "" ? null : Number(trimmed);
 }
@@ -225,11 +225,11 @@ export function limitsPatch(
   };
 }
 
-export function ratePatch(value: number): PatchChapterConfig {
+function ratePatch(value: number): PatchChapterConfig {
   return { service: { minutes_per_point: value } };
 }
 
-export function proofPatch(enabled: boolean): PatchChapterConfig {
+function proofPatch(enabled: boolean): PatchChapterConfig {
   return { workflows: [{ key: "wf_hours_receipt", enabled }] };
 }
 

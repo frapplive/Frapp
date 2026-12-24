@@ -93,7 +93,7 @@ export function canClaimRushSignup(
 }
 
 /** One row of the card. */
-export type RushSignupsCardRow = {
+type RushSignupsCardRow = {
   id: string;
   name: string;
   /** Class and referrer, or empty when they gave neither. */

@@ -84,7 +84,7 @@ export type DndDuration = "1h" | "8h" | "tomorrow" | null;
 export type LineDuration = "30m" | "1h" | "4h" | "today" | null;
 
 /** "Today" is the default "Clear after" (#3845). */
-export const DEFAULT_LINE_DURATION: LineDuration = "today";
+const DEFAULT_LINE_DURATION: LineDuration = "today";
 
 /**
  * The hour "Until tomorrow" ends at, in the device's local zone: 8:00 AM, the same
@@ -247,7 +247,7 @@ export const MEMBER_STATUS_HINT: Partial<Record<MemberStatus, string>> = {
  * first: on web, opening the submenu focuses it and Enter takes it; on mobile
  * it is the first choice under the row.
  */
-export const DND_DURATIONS: { duration: DndDuration; label: string }[] = [
+const DND_DURATIONS: { duration: DndDuration; label: string }[] = [
   { duration: null, label: "Until I turn it off" },
   { duration: "1h", label: "For 1 hour" },
   { duration: "8h", label: "For 8 hours" },
@@ -274,7 +274,7 @@ const DAY_TIME = new Intl.DateTimeFormat(undefined, {
 });
 
 /** A clock time in the device's zone: "8:00 AM". */
-export function clockTime(at: Date | number): string {
+function clockTime(at: Date | number): string {
   return TIME.format(at);
 }
 

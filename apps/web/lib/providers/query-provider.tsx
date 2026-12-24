@@ -41,7 +41,7 @@ const MUTATION_RETRIES = 2;
  *
  * `spec/ui/resilience/api-retry.md` § Reads, § Server busy.
  */
-export function retryQuery(failureCount: number, error: unknown): boolean {
+function retryQuery(failureCount: number, error: unknown): boolean {
   if (isAccessRefusal(error)) return false;
   if (isServerBusy(error)) return failureCount < BUSY_READ_RETRIES;
   if (failureCount >= QUERY_RETRIES) return false;

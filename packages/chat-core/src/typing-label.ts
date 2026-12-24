@@ -1,7 +1,7 @@
 import { firstNameOf, memberFallbackLabel } from "@repo/validation";
 
 /** One run of the typing row's words: a typist's name, or the words around. */
-export type TypingPart = { text: string; name: boolean };
+type TypingPart = { text: string; name: boolean };
 
 /** Who the typing row shows, and what it says. */
 export type TypingLine = {

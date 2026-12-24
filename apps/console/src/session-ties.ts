@@ -32,7 +32,7 @@ export const SILENT_SLOT_HOURS = 2;
  *   else's (a person's own chat on the issue), and is not tied. An answer has
  *   no issue, so it is never tied this way.
  */
-export const BOUND = "g.id = s.bound_session";
+const BOUND = "g.id = s.bound_session";
 const KEY = (text: string) => `substring(${text} from '${SESSION_ID}')`;
 /** Both name a Claude session, and not the same one. */
 const OTHER_SESSION = (one: string, other: string) => `(${KEY(one)} is not null and ${KEY(other)} is not null and ${KEY(one)} <> ${KEY(other)})`;
@@ -50,9 +50,9 @@ const SAME_ACCOUNT_AND_ISSUE =
 /** Every session of start `s`, as `g`, by the ties above: the running count and a plan's journey (journeys.ts) read it. */
 export const SESSION_OF = `(${BOUND} or ${LINKED} or ${SAME_ACCOUNT_AND_ISSUE})`;
 /** Which tie holds for a session, the surest first. */
-export const TIED_BY = `case when ${BOUND} then 'get_start' when ${LINKED} then 'link' else 'account_and_issue' end`;
+const TIED_BY = `case when ${BOUND} then 'get_start' when ${LINKED} then 'link' else 'account_and_issue' end`;
 /** Its branch's open pull request is in GitHub's merge queue: the work is done but for the merge. */
-export const QUEUED_PULL =
+const QUEUED_PULL =
   "exists (select 1 from console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and q.state = 'open' and g.branch is not null and d.head_ref = g.branch and d.auto_merge)";
 
 /** Start `s` builds: a build, or a resume of one. */
@@ -65,7 +65,7 @@ const BUILDS = "(s.kind = 'build' or (s.kind = 'resume' and s.resumes = 'build')
  * watches its pull request's checks, so it still runs). A resume (#6887)
  * picks up the earlier start's work, so a resumed build counts as a build.
  */
-export const STOPPED = `(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (not ${BUILDS} and g.state = 'waiting_for_review'))`;
+const STOPPED = `(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (not ${BUILDS} and g.state = 'waiting_for_review'))`;
 
 /**
  * For a session `g`: its work is not over. The same facts `isFinished`
@@ -88,7 +88,7 @@ export const WORK_NOT_OVER =
 
 
 /** A start older than this holds no slot, whatever its session says: the running count reads no further back. */
-export const RUNNING_DAYS = 3;
+const RUNNING_DAYS = 3;
 
 /**
  * A start holds a slot while it is running: Anthropic started it (not a test),

@@ -27,7 +27,7 @@ const TIMEOUT_MS = 5_000;
 /** A Google identity token is about a kilobyte; anything this long is not one. */
 const MOST_TOKEN = 8_192;
 
-export interface Identity {
+interface Identity {
   email: string;
 }
 

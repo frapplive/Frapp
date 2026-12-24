@@ -100,7 +100,7 @@ export function memberBirthdaysQuery(
 }
 
 /** The chapter's shared birthdays, from `GET /v1/members/birthdays`. */
-export function useMemberBirthdays() {
+function useMemberBirthdays() {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({

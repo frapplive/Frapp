@@ -76,7 +76,7 @@ const SwipeClaimContext = createContext<SwipeClaim | null>(null);
 export const SwipeClaimProvider = SwipeClaimContext.Provider;
 
 /** The enclosing swipe's claim, or `null` outside any swipe area. */
-export function useSwipeClaim(): SwipeClaim | null {
+function useSwipeClaim(): SwipeClaim | null {
   return useContext(SwipeClaimContext);
 }
 

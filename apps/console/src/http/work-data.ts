@@ -48,7 +48,7 @@ import { agoInline } from "./pages.js";
 import { count, ordinal } from "./text.js";
 import type { Placed } from "../starts.js";
 
-export const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
+const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
 
 /** A press's status (facts.ts `PressNow`) as the chip draws it. */
 export const chipOf = (said: PressNow): PressChip => ({ words: said.words, symbol: said.symbol, href: said.href, open: said.open });
@@ -104,14 +104,14 @@ export interface WorkInput {
 }
 
 /** What Start all says before the press when a yes it gives is an epic's go (#7017): "Also gives #10 a go for its steps' plans". */
-export const goNote = (issues: readonly number[]): string | null =>
+const goNote = (issues: readonly number[]): string | null =>
   issues.length ? `Also gives ${issues.map((one) => `#${one}`).join(", ")} ${issues.length === 1 ? "a go" : "goes"} for ${issues.length === 1 ? "its" : "their"} steps' plans` : null;
 
 /** "Start 3 builds": Start all's button (#7017). */
-export const startAllLabel = (count: number) => `Start ${count} ${count === 1 ? "build" : "builds"}`;
+const startAllLabel = (count: number) => `Start ${count} ${count === 1 ? "build" : "builds"}`;
 
 /** What the sections are called, and what an empty one says. */
-export const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: string }> = {
+const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: string }> = {
   needs_you: { title: "Needs you", empty: "Nothing needs you." },
   running: { title: "Running", empty: "Nothing is running." },
   up_next: { title: "Up next", empty: "Nothing is in line." },
@@ -119,7 +119,7 @@ export const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: stri
 };
 
 /** The word each symbol is said with, where the row's own state does not say more. */
-export const WORK_SYMBOL_WORD: Record<WorkSymbol, string> = {
+const WORK_SYMBOL_WORD: Record<WorkSymbol, string> = {
   plan: "Plan",
   pr_open: "Pull request open",
   pr_draft: "Draft",
@@ -315,7 +315,7 @@ const agentOf = (one: Piece): string | null => {
 };
 
 /** How long a start has run: "8 min", "1 h 10 min". */
-export function ranWords(from: Date, now: Date): string {
+function ranWords(from: Date, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 60_000));
   if (minutes < 1) return "just now";
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
@@ -329,7 +329,7 @@ const DOING: Partial<Record<RunningStart["kind"], string>> = { plan: "Planning",
  * state in a word, its plan step, where it runs and for how long, its checks, and when a start its account's limit paused
  * carries on. A pull request no agent is on still shows its checks. Null for a row with neither.
  */
-export function runOf(one: Piece, now: Date): WorkRun | null {
+function runOf(one: Piece, now: Date): WorkRun | null {
   const start = one.starts[0]?.start;
   const read = one.pull?.facts?.checks ?? null;
   const checks = read && read.total > 0 ? { passed: read.passed, total: read.total, running: read.running, failed: read.failed } : null;
@@ -564,7 +564,7 @@ function waitRow(key: string, parts: Pick<WorkRow, "number" | "title" | "href" |
 }
 
 /** Needs you's rows that are no piece of work (#7600), each with its one button. */
-export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader">): WorkRow[] {
+function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader">): WorkRow[] {
   const reader = { githubId: input.reader, owner: input.owner };
   return [
     ...waits.asks.map((card) =>

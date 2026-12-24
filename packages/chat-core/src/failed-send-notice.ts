@@ -18,7 +18,7 @@ export type FailedSendToasts = {
   dismiss: (id: number) => boolean;
 };
 
-export type FailedSend = {
+type FailedSend = {
   /** The target key as Send was pressed. */
   of: string;
   line: string;

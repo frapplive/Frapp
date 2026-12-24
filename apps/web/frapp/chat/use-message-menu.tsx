@@ -261,7 +261,7 @@ export function useMessageMenu({
 }
 
 /** Copies a message's link: it opens the conversation at that message. */
-export function copyLink(channelId: string, messageId: string) {
+function copyLink(channelId: string, messageId: string) {
   copyWords(
     `${window.location.origin}${chatDeepLink({ channelId, messageId })}`,
     MESSAGE_MENU_WORDS.linkCopied,

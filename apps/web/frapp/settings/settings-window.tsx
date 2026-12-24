@@ -206,7 +206,7 @@ const LIST_ROW_CLASSES = {
 } as const;
 
 /** The page a door or an address opens, among the ones this viewer has. */
-export function openedPage(
+function openedPage(
   pages: readonly SettingsPage[],
   area: SettingsArea,
   slug: string | undefined,

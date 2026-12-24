@@ -11,7 +11,7 @@ import { useAutoplayGifs } from "@repo/hooks";
  * dropped. Anything else is reported, since the GIF may now disagree with
  * its badge. Shared by today's phone chat and the new look's (#7570).
  */
-export function reportGifAnimationError(error: unknown) {
+function reportGifAnimationError(error: unknown) {
   if (error instanceof Error && error.message.includes("ViewNotFound")) return;
   Sentry.captureException(error, {
     level: "warning",

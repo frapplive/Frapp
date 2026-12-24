@@ -29,7 +29,7 @@ import type { ChatMessage, MessageGif } from "./types";
  * but a card's body lives in `payload`, so its `content` is not the member's
  * words to edit whichever way a client happens to draw it.
  */
-export const CARD_KINDS: ReadonlySet<string> = new Set([
+const CARD_KINDS: ReadonlySet<string> = new Set([
   "poll",
   "announcement",
   "system_audit",
@@ -469,7 +469,7 @@ export function canReportMessage(
 }
 
 /** Block, on its own: the rule {@link messageActionsFor} states. */
-export function canBlockSender(
+function canBlockSender(
   message: Pick<ChatMessage, "sender_id" | "_status" | "is_deleted">,
   viewerId: string | null,
   isMember: MemberLookup,

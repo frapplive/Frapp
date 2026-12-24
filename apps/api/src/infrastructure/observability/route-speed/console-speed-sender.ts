@@ -19,7 +19,7 @@ import type { MinuteReport, RouteSpeedRecorder } from './route-speed-recorder';
  */
 
 export const CONSOLE_ORIGIN = 'https://console.frapp.live';
-export const INGEST_PATH = '/ingest/api-speed';
+const INGEST_PATH = '/ingest/api-speed';
 /**
  * The most minutes kept for a console that can't be reached: half an hour
  * of a busy instance (a quiet one sends no report for an empty minute).

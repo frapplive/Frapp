@@ -37,7 +37,7 @@ import { BackLink, Footnote, opens, useRefuseOffline } from "./members-parts";
  * word for its order, where the classes are added, renamed, ordered and
  * deleted and the members are put in order.
  */
-export const ORDER_VIEW_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.sort}=${DIRECTORY_ORDER_SORT}`;
+const ORDER_VIEW_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.sort}=${DIRECTORY_ORDER_SORT}`;
 
 /**
  * Members and invites › Pledge class in the new Frapp (3F6, #7448), opened

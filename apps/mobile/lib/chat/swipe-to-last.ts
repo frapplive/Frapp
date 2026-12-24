@@ -19,9 +19,9 @@ import type { SwipeClaim } from "@/lib/swipe-claim";
  */
 
 /** How far the finger moves left before the swipe claims the touch. */
-export const SWIPE_ACTIVATE_PX = 24;
+const SWIPE_ACTIVATE_PX = 24;
 /** Vertical movement that hands the touch to the list's scroll instead. */
-export const SWIPE_VERTICAL_SLOP_PX = 16;
+const SWIPE_VERTICAL_SLOP_PX = 16;
 /** How far left a slow drag must end to count. */
 export const SWIPE_DISTANCE_PX = 72;
 /** How fast a short flick must move left to count, in points per second. */

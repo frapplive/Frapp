@@ -42,7 +42,7 @@ export interface LiveWork {
 const lowerFirst = (text: string) => text.replace(/^./, (letter) => letter.toLowerCase());
 
 /** "just now", "7 minutes ago", "5 hours ago", "2 days ago": a last call is minutes old, but a session can have started days ago. */
-export function minutesAgo(at: Date, now: Date): string {
+function minutesAgo(at: Date, now: Date): string {
   const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
   if (minutes < 1) return "just now";
   if (minutes < 120) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
@@ -195,7 +195,7 @@ export function quietFor(since: Date, now: Date): string {
 }
 
 /** The one control beside the line, where a person can act. */
-export type NowAction =
+type NowAction =
   /** Answer the plan's card, at `href` (where its card is answered: its issue's row on Work). */
   | { kind: "card"; plan: number; card: number | null; href?: string }
   /** Release the stuck claim, or start another agent. */

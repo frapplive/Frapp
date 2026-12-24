@@ -45,7 +45,7 @@ import { useChapterModules } from "./chapter-modules";
  * row, which forms hold a kept draft, and what opening one does. The
  * composer adds `replying` and the photos staged, as web's does.
  */
-export type ComposerCreate = {
+type ComposerCreate = {
   context: PlusCreateContext;
   drafts: ReadonlySet<CreateKind>;
   onOpen: (kind: CreateKind) => void;

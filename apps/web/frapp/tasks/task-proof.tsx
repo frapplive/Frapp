@@ -37,7 +37,7 @@ const PHOTO_SIZE_CLASSES = {
  * One stored photo; a quiet block while its link loads. With `onOpen` it is
  * a button that opens it large (#6770), named `label`.
  */
-export function TaskPhoto({
+function TaskPhoto({
   taskId,
   photo,
   size,

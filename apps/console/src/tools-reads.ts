@@ -76,7 +76,7 @@ async function sentry<T>(context: ToolContext, token: string, path: string): Pro
 }
 
 /** An issue's tags as `sentry_error` answers them: only these, never a user's, a URL or a device's. */
-export const SENTRY_TAGS = ["environment", "release", "level", "handled", "mechanism", "runtime", "runtime.name", "os.name", "browser.name", "transaction", "url.path"] as const;
+const SENTRY_TAGS = ["environment", "release", "level", "handled", "mechanism", "runtime", "runtime.name", "os.name", "browser.name", "transaction", "url.path"] as const;
 const FRAMES_MOST = 50;
 
 /** One stack frame: where it is, and nothing of what it held (no variables, no source lines, no absolute path). */
@@ -162,7 +162,7 @@ async function issueNamed(context: ToolContext, given: string): Promise<{ token:
  * device's `name` ("Sam's iPhone"), its ids, timezone, locale, boot time and battery are left out, as is every
  * other context (`user`, `trace`, `culture`, custom ones a caller set).
  */
-export const CONTEXT_FIELDS = {
+const CONTEXT_FIELDS = {
   device: ["family", "model", "model_id", "arch", "simulator", "memory_size", "free_memory", "usable_memory", "low_memory", "orientation", "thermal_state", "processor_count"],
   os: ["name", "version", "build"],
   app: ["app_name", "app_version", "app_build", "app_identifier", "in_foreground", "app_memory"],
@@ -192,7 +192,7 @@ export function contextsOf(event: unknown): Record<string, Record<string, string
 }
 
 /** The kinds of breadcrumb an agent can ask for, each from Sentry's category or type. */
-export const CRUMB_KINDS = ["navigation", "tap", "screen", "network", "console", "system", "other"] as const;
+const CRUMB_KINDS = ["navigation", "tap", "screen", "network", "console", "system", "other"] as const;
 export type CrumbKind = (typeof CRUMB_KINDS)[number];
 
 /** One breadcrumb as the console answers it: the kept fields only (`crumbOf`). */
@@ -215,7 +215,7 @@ export interface Crumb {
 }
 
 /** Which kind a breadcrumb is, by its category first and its type after. */
-export function kindOf(category: string, type: string): CrumbKind {
+function kindOf(category: string, type: string): CrumbKind {
   if (category === "ui.lifecycle") return "screen";
   if (category.startsWith("navigation")) return "navigation";
   if (category === "touch" || category.startsWith("ui.") || type === "user") return "tap";
@@ -329,7 +329,7 @@ export function crumbOf(raw: unknown): Crumb {
   }
 }
 
-export const CRUMBS_MOST = 100;
+const CRUMBS_MOST = 100;
 
 /** An event's breadcrumbs as `crumbOf` keeps them, the newest last: the `most` nearest the error, of the kinds asked. */
 export function crumbsOf(event: unknown, kinds: readonly CrumbKind[] | null, most: number): { crumbs: Crumb[]; total: number } {
@@ -372,7 +372,7 @@ function eventFacts(event: unknown) {
 }
 
 /** The event-list row's tags: these and no others (never a user's, a URL or a server's name). */
-export const EVENT_ROW_TAGS = ["environment", "release", "dist", "os", "os.name", "device", "device.family", "browser", "level", "handled", "transaction"] as const;
+const EVENT_ROW_TAGS = ["environment", "release", "dist", "os", "os.name", "device", "device.family", "browser", "level", "handled", "transaction"] as const;
 
 const sentryError = tool({
   name: "sentry_error",
@@ -485,7 +485,7 @@ const sentryEvent = tool({
   },
 });
 
-export const USAGE_CATEGORIES = ["error", "span", "transaction", "replay"] as const;
+const USAGE_CATEGORIES = ["error", "span", "transaction", "replay"] as const;
 type UsageCategory = (typeof USAGE_CATEGORIES)[number];
 /** Sentry's dataset for counting one category in one environment (events-stats), where it has one. */
 const DATASET: Partial<Record<UsageCategory, string>> = { error: "errors", span: "spans", transaction: "transactions" };
@@ -601,7 +601,7 @@ const sentryUsage = tool({
 // ── PostHog ──────────────────────────────────────────────────────────────────
 
 /** The one property `analytics_query` may group by, each as the HogQL that reads it: never a person's, never an id. */
-export const ANALYTICS_GROUPS = { event: "event", platform: "properties.$lib", app_version: "properties.$app_version", release: "properties.$app_build", none: null } as const;
+const ANALYTICS_GROUPS = { event: "event", platform: "properties.$lib", app_version: "properties.$app_version", release: "properties.$app_build", none: null } as const;
 type AnalyticsGroup = keyof typeof ANALYTICS_GROUPS;
 /** An event's name as PostHog writes it ("$pageview", "chat_message_sent"). */
 const EVENT_NAME = /^[$A-Za-z0-9_][A-Za-z0-9_ .:/-]{0,99}$/;
@@ -682,7 +682,7 @@ const analyticsQuery = tool({
 
 // ── The console's own records ────────────────────────────────────────────────
 
-export const RECORDS = ["audit", "meter", "starts", "slow_queries"] as const;
+const RECORDS = ["audit", "meter", "starts", "slow_queries"] as const;
 type Records = (typeof RECORDS)[number];
 /** What each record can be narrowed by. */
 const FILTERS: Record<Records, readonly ("since" | "account" | "person" | "issue")[]> = {

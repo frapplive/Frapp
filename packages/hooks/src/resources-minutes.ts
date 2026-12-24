@@ -66,7 +66,7 @@ import {
 /** The filter over the list (R7Find's switch, in the header's Filter). */
 export type MinutesListFilter = "all" | "chapter" | "exec" | "committee";
 
-export const MINUTES_LIST_FILTERS: readonly MinutesListFilter[] = [
+const MINUTES_LIST_FILTERS: readonly MinutesListFilter[] = [
   "all",
   "chapter",
   "exec",

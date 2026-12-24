@@ -200,7 +200,7 @@ export interface MinutesTypeValue {
 }
 
 /** What the minutes store of their kind, as the form's value. */
-export function minutesTypeValueOf(meeting: {
+function minutesTypeValueOf(meeting: {
   meeting_type: string;
   other_label?: string | null;
 }): MinutesTypeValue {
@@ -228,12 +228,12 @@ export interface MinutesDetailsDraft {
 }
 
 /** `YYYY-MM-DD` of a moment, on this device's clock. */
-export function localDayOf(iso: string): string {
+function localDayOf(iso: string): string {
   return localIsoDate(new Date(iso));
 }
 
 /** `HH:MM` of a moment, on this device's clock. */
-export function localClockOf(iso: string): string {
+function localClockOf(iso: string): string {
   return localClock(new Date(iso));
 }
 

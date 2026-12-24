@@ -28,19 +28,19 @@ export const MONITORING = "https://monitoring.googleapis.com/v3";
 /** The scoping project whose metrics scope holds both API projects (#7866). */
 export const SCOPING_PROJECT = "frapp-console";
 /** The API's Cloud Run service, the same name in both projects (scripts/gcp/bootstrap.sh). */
-export const API_SERVICE = "frapp-api";
+const API_SERVICE = "frapp-api";
 /** The API's Google Cloud projects (`.github/environments.json` `cloudRun.projectId`); api-load.spec.ts holds them to it. */
 export const API_PROJECTS: Readonly<Record<Env, string>> = { staging: "cs-project-6vw9f5xp", production: "cs-project-nyit2x59" };
-export const ENVS: readonly Env[] = ["staging", "production"];
+const ENVS: readonly Env[] = ["staging", "production"];
 /** The owner's step: the metrics scope and `monitoring.viewer` (#7866). */
 export const CLOUD_RUN_SETUP_ISSUE = 7866;
 
 /** How often Cloud Run is read, and how far back each read goes: the last few minutes are read again once complete. */
 export const LOAD_EVERY_MS = 10 * 60_000;
-export const LOAD_SPAN_MS = 15 * 60_000;
+const LOAD_SPAN_MS = 15 * 60_000;
 /** Kept: minutes a day past the 7-day view, hours 90 days. */
-export const LOAD_MINUTES_KEPT_DAYS = 8;
-export const LOAD_HOURS_KEPT_DAYS = 90;
+const LOAD_MINUTES_KEPT_DAYS = 8;
+const LOAD_HOURS_KEPT_DAYS = 90;
 /** A page of time series is followed at most this many times a metric, so a read is bounded in calls. */
 const MOST_PAGES = 3;
 
@@ -184,7 +184,7 @@ export function mergeDistributions(series: readonly TimeSeries[]): Map<number, M
 }
 
 /** A number metric's series summed per minute; `by` keeps a label's values apart (the response class). */
-export function sumSeries(series: readonly TimeSeries[], by?: string): Map<number, Map<string, number>> {
+function sumSeries(series: readonly TimeSeries[], by?: string): Map<number, Map<string, number>> {
   const out = new Map<number, Map<string, number>>();
   for (const one of series) {
     const label = by ? (one.metric?.labels?.[by] ?? "") : "";
@@ -302,9 +302,9 @@ export class NoFigures extends Error {}
 // ── PostHog: members active per hour ─────────────────────────────────────────
 
 /** The landing site's hosts: its visitors are not members, and it never names who they are. */
-export const LANDING_HOSTS = ["frapp.live", "www.frapp.live", "staging.frapp.live"] as const;
+const LANDING_HOSTS = ["frapp.live", "www.frapp.live", "staging.frapp.live"] as const;
 /** Hours read back each time, so the hour just ended is read once complete. */
-export const MEMBER_HOURS_READ = 26;
+const MEMBER_HOURS_READ = 26;
 
 /**
  * The HogQL for members active per hour in one environment: distinct people per hour among the events that environment
@@ -424,7 +424,7 @@ export async function storeLoadRead(db: Db, source: LoadSource, env: Env, at: Da
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
 /** A read's failure as stored: refused for the owner's step, failed otherwise. */
-export const failureOf = (error: unknown) => ({ refused: error instanceof LoadRefused, reason: reasonOf(error) });
+const failureOf = (error: unknown) => ({ refused: error instanceof LoadRefused, reason: reasonOf(error) });
 
 /** The Cloud Run pass, both environments, each on its own: one refused or failing never stops the other. Never throws. */
 export async function cloudRunPass(db: Db, options: LoadReadOptions & { log?: (line: string) => void } = {}): Promise<void> {
@@ -480,7 +480,7 @@ export async function pruneApiLoad(db: Db, now = new Date()): Promise<number> {
 export const DAY_STEP_MINUTES = 10;
 
 /** One step of the chart. */
-export interface LoadStep {
+interface LoadStep {
   at: Date;
   requests: number;
   failed: number;

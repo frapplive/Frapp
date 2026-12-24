@@ -105,7 +105,7 @@ const ASK_TRACE_OUTCOMES = [
 export type AskTraceOutcome = (typeof ASK_TRACE_OUTCOMES)[number];
 
 /** One call to the model within the turn. */
-export interface AskTraceModelStep {
+interface AskTraceModelStep {
   kind: 'model';
   /** Which round of the loop, from 0. */
   round: number;

@@ -17,7 +17,7 @@ import { putPhotoWithPreview } from "@/lib/photo-upload";
  * bitmap (about 48 MB for a 12 MP photo), so 50 at once would hold gigabytes;
  * the phone runs the same pool (`apps/mobile/lib/photos/add-photos.ts`).
  */
-export const UPLOADS_AT_ONCE = 4;
+const UPLOADS_AT_ONCE = 4;
 
 /** Run `work` over `items`, `limit` at a time, results in order. */
 async function inPool<T, R>(

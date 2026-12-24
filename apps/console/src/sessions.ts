@@ -36,7 +36,7 @@ interface SessionRow {
 }
 
 /** How stale `last_seen_at` may get before a request moves it: nothing reads it more finely (#7074). */
-export const SEEN_EVERY_MS = 60_000;
+const SEEN_EVERY_MS = 60_000;
 
 /**
  * The live session for a cookie's id. A plain read, so a page does not wait

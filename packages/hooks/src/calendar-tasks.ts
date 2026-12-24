@@ -39,9 +39,9 @@ import type { CalendarBirthday } from "./calendar-birthdays";
  * assignee's half done ("Waiting on an officer"); `confirmed` is an officer
  * having signed it off.
  */
-export type CalendarTaskState = "open" | "overdue" | "waiting" | "confirmed";
+type CalendarTaskState = "open" | "overdue" | "waiting" | "confirmed";
 
-export interface CalendarTaskAssignee {
+interface CalendarTaskAssignee {
   taskId: string;
   userId: string;
   /**

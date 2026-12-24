@@ -119,7 +119,7 @@ export type WhoCanRow = {
 };
 
 /** A tier on a permission's view: held or not, and why it can't change. */
-export type WhoCanTier = {
+type WhoCanTier = {
   tier: TierRow;
   held: boolean;
   /** Why the viewer can't switch it, or null when they can. */
@@ -128,7 +128,7 @@ export type WhoCanTier = {
 };
 
 /** A role holding the permission apart from its tier. */
-export type WhoCanRole = {
+type WhoCanRole = {
   role: TieredRole;
   hue: string | null;
   /** Everyone keeps it: the Member role's floor (#5728). */

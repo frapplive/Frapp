@@ -8,7 +8,7 @@ import { ChatTimeoutService } from '../services/chat-timeout.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /** Ended timeouts one tick reads. A crowd of them is rare; the next tick takes the rest. */
-export const TIMEOUT_SWEEP_BATCH = 100;
+const TIMEOUT_SWEEP_BATCH = 100;
 
 /**
  * Clears chat timeouts whose time has passed and tells each member they can
