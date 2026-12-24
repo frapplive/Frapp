@@ -194,7 +194,7 @@ console.log("\n=== Functional: the emails a member shares (#8944) ===");
     // The one-time move ran on an empty table during replay, so run it again
     // over an alumnus and an active member who each gave an address for later.
     const move = readFileSync(
-      join(REPO_ROOT, "supabase/migrations/20261224005913_contact_emails.sql"),
+      join(REPO_ROOT, "supabase/migrations/20261224022932_contact_emails.sql"),
       "utf8",
     ).match(/^update public\.users u$[\s\S]*?;$/m)[0];
     await db.exec(`

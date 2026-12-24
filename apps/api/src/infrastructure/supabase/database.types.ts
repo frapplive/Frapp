@@ -959,7 +959,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261224005913` (#8944). Checks a code against the account's open one
+       * `20261224022932` (#8944). Checks a code against the account's open one
        * and adds its address to `users.contact_emails` on a match. Answers
        * `{ ok, reason, contact_email, contact_emails }`.
        */
@@ -1702,7 +1702,7 @@ export interface Database {
         };
         Returns: PredictionStake;
       };
-      /** `20261224005913` (#8944). `p_email` null is the sign-in email. */
+      /** `20261224022932` (#8944). `p_email` null is the sign-in email. */
       prefer_contact_email: {
         Args: { p_user_id: string; p_email: string | null };
         Returns: ContactEmails[];
@@ -1994,7 +1994,7 @@ export interface Database {
         Args: { p_user_id: string };
         Returns: ReleaseRingParts[];
       };
-      /** `20261224005913` (#8944). A preferred one leaves the sign-in email. */
+      /** `20261224022932` (#8944). A preferred one leaves the sign-in email. */
       remove_contact_email: {
         Args: { p_user_id: string; p_email: string };
         Returns: ContactEmails[];
@@ -2533,7 +2533,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261224005913` (#8944). Counts the ceilings and stores a new code
+       * `20261224022932` (#8944). Counts the ceilings and stores a new code
        * for `users.contact_emails`. Answers
        * `{ ok, reason, id, expires_at, retry_after_seconds }`.
        */
