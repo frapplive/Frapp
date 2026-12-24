@@ -102,6 +102,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In chat on the phone, /title Rush week now posts a title, as it does on web.",
       "Send a document or a private event with a note, and its name shows once.",
       "Recruitment's name now reads in full at the top of its page.",
+      "On Android, photos you pick for a chat message arrive more reliably.",
+      "Opening a chat photo while you type puts the keyboard away.",
     ],
   },
   {
