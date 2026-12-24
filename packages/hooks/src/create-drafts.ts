@@ -230,12 +230,16 @@ export function useCreateDraft<T>(
    * starts blank rather than posting it twice, and comes back if the post
    * is refused. `onDone` runs only while this form is still showing: a post
    * answering after the member moved on leaves what they opened alone.
+   * `sent` is the draft that went, where the press added to the one on
+   * screen (a step still being typed, #8774).
    */
-  const send = async (run: () => Promise<ActionFailure | null>) => {
+  const send = async (
+    run: () => Promise<ActionFailure | null>,
+    sent: T = draft,
+  ) => {
     if (posting) return;
     setPosting(true);
     setFailure(null);
-    const sent = draft;
     drop();
     const refused = await run();
     if (
@@ -256,11 +260,12 @@ export function useCreateDraft<T>(
    * the card is made on Send there and carries this draft, so its pencil
    * opens the form again filled in. The form's kept draft (a new form's, or
    * an edit's changes) is let go, as a post lets it go: the card holds it.
+   * `sent` as `send` takes it.
    */
-  const stage = (place: (draft: T) => void) => {
+  const stage = (place: (draft: T) => void, sent: T = draft) => {
     drop();
     setTouched(false);
-    place(draft);
+    place(sent);
     onDone();
   };
   return {
