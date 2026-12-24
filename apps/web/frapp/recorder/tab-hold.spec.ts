@@ -62,8 +62,16 @@ class Channel {
 const settle = () => vi.advanceTimersByTimeAsync(5);
 const tabs: TabHold[] = [];
 const open = (busy = () => false) => {
-  const tab = { has: false, hold: null as unknown as TabHold };
-  tab.hold = holdRecorder({ busy, onChange: (held) => (tab.has = held) });
+  const heard = vi.spyOn(window, "addEventListener");
+  const tab = {
+    has: false,
+    hold: holdRecorder({ busy, onChange: (held) => (tab.has = held) }),
+    /** The member comes to this tab: they share one window here. */
+    comeTo: () => undefined as void,
+  };
+  const focus = heard.mock.calls.find(([type]) => type === "focus")![1];
+  tab.comeTo = () => (focus as () => void)();
+  heard.mockRestore();
   tabs.push(tab.hold);
   return tab;
 };
@@ -113,6 +121,21 @@ describe("which tab has the recorder", () => {
     only.hold.freed();
     await settle();
     expect(only.has).toBe(true);
+  });
+
+  it("stays with the tab they came back to before it was done", async () => {
+    let recording = true;
+    const first = open(() => recording);
+    await settle();
+    const second = open();
+    await settle();
+    // Back in the tab that records, to end the meeting there.
+    first.comeTo();
+    await settle();
+    recording = false;
+    first.hold.freed();
+    await settle();
+    expect([first.has, second.has]).toEqual([true, false]);
   });
 
   it("goes to the next tab when the one that has it closes", async () => {

@@ -61,7 +61,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - The notes pass uses the strongest model and reads every source whole, because Paul put quality before token cost (2026-11-17). The first pass still writes notes, as its fallback.
 - If one part of a long draft fails, the whole draft fails, so a missing hour never reads as a complete meeting.
 - The editor pass never writes a quote.
-- A finished draft goes in only at the version it was asked on. If the minutes changed meanwhile it waits for the officer.
+- A finished draft never writes over words already in the minutes. They stay, and the drafted text goes under them, because a recording's draft lands with nobody there to choose. It never goes into minutes already posted.
 - Earlier meetings are background only: never a source, never quoted, stored nowhere. Only meetings with the same audience that the officer can read are used, so nothing from a narrower meeting leaks. They carry no dates, because the server knows a start only in UTC and could name the wrong day.
 - What officers did with past suggestions is background only for a `tasks:manage` holder, and only while its change-log record still stands.
 - Text in notes or a transcript is never an instruction to the model, and never goes into a log, an error or an analytics event.
@@ -98,7 +98,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 ## Recording in the app
 
-- The phone's file is ADTS `.aac`, not `.m4a`, because an `.m4a` cut off by a crash can't be read at all. A browser writes WebM, or MP4 in pieces on Safari, and either one plays up to wherever it was cut.
+- The phone's file is ADTS `.aac`, not `.m4a`, because an `.m4a` cut off by a crash can't be read at all. A browser writes WebM where it can and MP4 otherwise (an older Safari), both in pieces. A cut-off one of each, made by Chrome, still plays up to the cut. Safari's own has not been checked.
 - Only Delete, the server's confirmation or the keep limit removes a recording from the phone or the browser that made it. Storage that can't be read clears nothing.
 - A pause the officer pressed survives a phone call, so the end of a call never restarts a recording they had paused.
 - Pressing Record is the officer's attestation that people were told, and is sent as `notice_confirmed` (Paul, 2026-12-15: a short notice, no script to read out).
@@ -106,7 +106,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - Record waits until the meeting's reads have answered, so a failed read never keeps a recording on the phone by mistake.
 - An iPhone's recorder and a browser's are watched for missed beats. Android's isn't, because it holds timers while the screen is off and would look stuck.
 - A recording that stopped itself (too long, or no space) isn't sent by itself. The officer decides.
-- Once a recording is transcribed the server asks for its draft itself, for whoever recorded it, so the minutes come whether or not a page is still open. It asks only while the minutes are empty: words someone typed meanwhile are never written over, and the officer asks from there.
+- Once a recording is transcribed the server asks for its draft itself, for whoever recorded it, so the minutes come whether or not a page is still open. When it can't be asked for, the officer is told as if the draft had failed. A draft that failed is asked for again from the meeting's page.
 
 ### In the browser
 

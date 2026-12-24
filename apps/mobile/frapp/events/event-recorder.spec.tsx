@@ -21,8 +21,17 @@ const state = vi.hoisted(() => ({
   meetingPending: false,
   permissions: ["meetings:record"] as string[] | undefined,
   permissionsFailed: false,
-  server: null as null | { available: boolean; blocked: string | null },
-  draftRead: null as null | { status: string },
+  server: null as null | {
+    available: boolean;
+    blocked: string | null;
+    status?: string;
+  },
+  draftRead: null as null | {
+    status: string;
+    failure?: string;
+    failure_message?: string;
+  },
+  askDraft: vi.fn(async () => ({})),
   meetingNotes: false,
   primary: null as { label: string; does: string } | null,
   actions: [] as { label: string; does: string }[],
@@ -71,6 +80,12 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
       !id || state.meetingPending
         ? undefined
         : { id, status: "draft", can_edit: true, event_id: "e1" },
+    refetch: async () => ({
+      data: {
+        updated_at: "2026-12-15T23:40:00Z",
+        event_start_time: "2026-12-15T17:00:00Z",
+      },
+    }),
   }),
   useMeetings: () => ({ data: [] }),
   useMeetingRecording: () => ({
@@ -79,6 +94,7 @@ vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
     isPending: false,
   }),
   useMeetingDraft: () => ({ data: state.draftRead }),
+  useRequestMeetingDraft: () => ({ mutateAsync: state.askDraft }),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -771,6 +787,30 @@ describe("a note taken while it records", () => {
     expect(typing()).toBe(true);
   });
 
+  it("keeps the notes on the page until the draft is in, with no more to add once it is being written", async () => {
+    state.meetingNotes = true;
+    state.notes = [note("saved")];
+    state.recorder = {
+      phase: "uploading",
+      subject,
+      seconds: 252,
+      sent: 1,
+      total: 4,
+    };
+    await draw("m1");
+    expect(screenText(tree!)).toContain("Kitchen crews vote");
+    expect(button(RECORDING_SCREEN_WORDS.addNote)).toBeDefined();
+    state.recorder = { phase: "idle", refusal: null };
+    state.server = { available: true, blocked: null, status: "ready" };
+    state.draftRead = { status: "drafting" };
+    await redraw("m1");
+    expect(screenText(tree!)).toContain("Kitchen crews vote");
+    expect(button(RECORDING_SCREEN_WORDS.addNote)).toBeUndefined();
+    state.draftRead = { status: "applied" };
+    await redraw("m1");
+    expect(recorder.notes).toBeUndefined();
+  });
+
   it("offers no note where notes can't be taken", async () => {
     state.recorder = recording;
     state.canNote = false;
@@ -803,6 +843,62 @@ describe("a recording that has stopped, above the page's tabs", () => {
     expect(state.run).toHaveBeenCalledWith("upload");
     await press("Delete");
     expect(state.run).toHaveBeenCalledWith("delete");
+  });
+
+  // The start card steps aside for a recording on its way (#8011): one
+  // opened meanwhile was taken away mid-sentence as the draft landed.
+  it("is coming from the press until its draft is in, and not while only kept", async () => {
+    state.meetingNotes = true;
+    const at = async (next: RecorderState) => {
+      state.recorder = next;
+      await (tree ? redraw("m1") : draw("m1"));
+      return { coming: recorder.coming, here: recorder.here };
+    };
+    const kept = { seconds: 252, bytes: 4, message: null } as const;
+    expect(await at({ phase: "starting", subject })).toEqual({
+      coming: true,
+      here: true,
+    });
+    expect(
+      await at({ phase: "recording", subject, seconds: 9, paused: null }),
+    ).toEqual({ coming: true, here: true });
+    expect(
+      await at({ phase: "kept", subject, reason: "upload_refused", ...kept }),
+    ).toEqual({ coming: false, here: true });
+    state.server = { available: true, blocked: null, status: "transcribing" };
+    expect(await at({ phase: "idle", refusal: null })).toEqual({
+      coming: true,
+      here: false,
+    });
+    state.server = { available: true, blocked: null, status: "ready" };
+    state.draftRead = { status: "applied" };
+    expect(await at({ phase: "idle", refusal: null })).toEqual({
+      coming: false,
+      here: false,
+    });
+  });
+
+  it("says why its draft failed and asks for it again, unless the start card does", async () => {
+    state.meetingNotes = true;
+    state.server = { available: true, blocked: null, status: "ready" };
+    state.draftRead = {
+      status: "failed",
+      failure: "failed",
+      failure_message: "Frapp couldn't draft these minutes.",
+    };
+    await draw("m1");
+    expect(screenText(tree!)).toContain("Frapp couldn't draft these minutes.");
+    await press("Draft the minutes");
+    expect(state.askDraft).toHaveBeenCalledWith({
+      id: "m1",
+      body: {
+        expected_updated_at: "2026-12-15T23:40:00Z",
+        meeting_date: "2026-12-15",
+      },
+    });
+    page.draftingShown = true;
+    await redraw("m1");
+    expect(recorder.status).toBeUndefined();
   });
 
   it("can stop a recording being sent", async () => {

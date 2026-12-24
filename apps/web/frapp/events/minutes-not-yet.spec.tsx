@@ -196,6 +196,30 @@ describe("a meeting with no posted minutes", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  // A card opened while the recording was sent was taken away mid-sentence
+  // when its draft landed (#8011).
+  it("has nothing to start while a recording is on its way, and is back if it isn't", () => {
+    const start = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    } as const;
+    const { rerender, container } = show(start);
+    expect(screen.getByRole("textbox")).toBeTruthy();
+    rerender(<MinutesNotYet event={EVENT} recordingComing />);
+    expect(container.textContent).toBe("");
+    // Its draft is said here, as any draft is.
+    state.notYet = { status: "drafting", meetingId: "m1" };
+    rerender(<MinutesNotYet event={EVENT} recordingComing />);
+    expect(
+      screen.getAllByText(MEETING_RECORDER_COPY.status.drafting).length,
+    ).toBeGreaterThan(0);
+    state.notYet = start;
+    rerender(<MinutesNotYet event={EVENT} />);
+    expect(screen.getByRole("textbox")).toBeTruthy();
+  });
+
   it("opens the member's own draft from its row", async () => {
     show({ status: "draft", meetingId: "m1" });
     expect(screen.getByText("Draft")).toBeTruthy();

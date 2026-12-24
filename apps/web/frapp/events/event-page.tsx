@@ -68,10 +68,10 @@ import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import {
   MinutesStaleBanner,
   useMinutesFailureToast,
-  useMinutesLeaveWarning,
 } from "../minutes/minutes-editor";
 import { ActionItemTaskPane } from "../tasks/task-form";
 import { toast } from "../ui/toast";
+import { useLeaveWarning } from "../ui/unsaved-guard";
 import { EventMinutes } from "./event-minutes";
 import { type EventRecorder, useEventRecorder } from "./event-recorder";
 import { EVENT_TABS_ID, EventTabs } from "./event-tabs";
@@ -219,7 +219,7 @@ export function EventPage({
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
   // asks first, as the editor does.
-  useMinutesLeaveWarning(!!draft?.editor.dirty);
+  useLeaveWarning(!!draft?.editor.dirty);
 
   // Recording lives on the page (Paul, 2026-12-15): the recorder is in its
   // top bar, its notes are the Notes tab (#8011).
@@ -235,9 +235,8 @@ export function EventPage({
   // Whether anyone is recording it, read while it is on, so everyone here
   // sees that it is (#8045). When it isn't this window, Record is not
   // offered here, and writing by hand still is.
-  const recordingNow = useEventRecordingNow(eventId, {
-    enabled: page.status === "ready" && page.phase === "live",
-  });
+  const live = page.status === "ready" && page.phase === "live";
+  const recordingNow = useEventRecordingNow(eventId, { enabled: live });
   const record =
     recordingNow && !recorder.recording && !recorder.holding
       ? undefined
@@ -247,10 +246,15 @@ export function EventPage({
   const start = useMinutesStartButton(page.status === "ready" ? page : null, {
     onRecord: record,
   });
-  // Once this reader's minutes are under way (this meeting's recording on its
-  // way to them, or their own draft with words in it) there is nothing left
-  // to start (Paul, 2026-12-16, #7990), as on the phone.
-  const minutesUnderWay = recorder.underWay || (!!start.draftId && !!draft);
+  // While it is on, once this reader's minutes are under way (this meeting's
+  // recording on its way to them, or their own draft with words in it) there
+  // is nothing left to start (Paul, 2026-12-16, #7990), as on the phone.
+  const minutesUnderWay =
+    live && (recorder.underWay || (!!start.draftId && !!draft));
+  // The header's Edit and Post step aside for the recorder, and for a
+  // recording on its way while the meeting is on, as the phone's bar does.
+  // Once it is over a draft can always be opened and posted.
+  const draftHeld = recorder.holding || (live && recorder.underWay);
   // The recorder's row under the top bar, where the bar has no room for it.
   const { ref: paneRef, width: paneWidth } =
     useElementWidth<HTMLElement>("border");
@@ -318,7 +322,7 @@ export function EventPage({
   const minutesParts = minutesMeeting
     ? minutesMenu.entriesFor(minutesMeeting, {
         posting: draft?.editor.posting,
-        without: draft && !recorder.underWay ? ["edit"] : [],
+        without: draft && !draftHeld ? ["edit"] : [],
       })
     : { rows: [], last: [] };
   const minutesRows: MenuEntry[] = askRow
@@ -384,8 +388,7 @@ export function EventPage({
         }
         back={docked ? dayBack : (dayBack ?? panelBack)}
         action={
-          // Post waits for the recording to be written into the minutes.
-          page.status === "ready" && draft && !recorder.underWay ? (
+          page.status === "ready" && draft && !draftHeld ? (
             <div className="fr:flex fr:items-center fr:gap-2">
               {expand}
               {loneButton}
@@ -418,9 +421,8 @@ export function EventPage({
                   : MINUTES_DRAFT_COPY.post}
               </Button>
             </div>
-          ) : heldEdit ? (
+          ) : heldEdit && !recorder.capsule ? (
             <div className="fr:flex fr:items-center fr:gap-2">
-              {capsule}
               {expand}
               {loneButton}
               <Button unmet={heldEdit}>{EVENT_PAGE_WORDS.edit}</Button>
@@ -443,9 +445,12 @@ export function EventPage({
         }
       />
       {recorderRow && recorder.capsule ? (
+        // The body's own scrollbar gutter, so the two line up at both edges.
+        // The gutter clips, so the top keeps room for a focused button's ring.
         <div
+          data-scroll-gutter
           className={cn(
-            "fr:shrink-0 fr:pb-3",
+            "fr:-mt-1 fr:shrink-0 fr:overflow-hidden fr:pt-1 fr:pb-3",
             paneEdgeClass(docked ? "side" : "fill"),
           )}
         >
@@ -466,10 +471,10 @@ export function EventPage({
           recorder={{
             status: recorder.status,
             notes: recorder.notes,
-            // This window says it in the top bar, and once it is stopped it is not being recorded.
-            recording: recordingNow && !recorder.holding,
+            // Recorded here, the top bar says it, and when it ends.
+            recording: recordingNow && !recorder.here,
             record,
-            holding: recorder.holding,
+            coming: recorder.coming,
             onShownTab: (tab) => {
               shownTab.current = tab;
             },
@@ -503,7 +508,7 @@ export function EventPage({
 /** What the recorder puts in the body (`event-recorder.tsx`). */
 type RecorderParts = Pick<
   EventRecorder,
-  "status" | "notes" | "holding" | "record"
+  "status" | "notes" | "coming" | "record"
 > & {
   /** Said at the head's right: someone is recording it, from anywhere. */
   recording: boolean;
@@ -705,7 +710,8 @@ function ReadyBody({
       {minutesComing ? null : (
         <EventMinutes
           // A study session keeps no minutes, so there is no card to start them.
-          startElsewhere={start.shown || recorder.holding || page.studySession}
+          startElsewhere={start.shown || page.studySession}
+          recordingComing={recorder.coming}
           onRecord={recorder.record}
           minutes={minutes}
           event={{

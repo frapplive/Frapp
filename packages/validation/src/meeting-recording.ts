@@ -269,10 +269,12 @@ export const MEETING_RECORDER_FORMAT = {
 export const MEETING_RECORDER_FILE_NAME = "Recorded in Frapp.aac";
 
 /**
- * What a browser's recorder makes (#8011), best first: Opus in WebM on Chrome,
- * Edge and Firefox, AAC in MPEG-4 on Safari. Each is written in pieces that
- * play up to wherever they were cut, as the phone's ADTS does, at the phone's
- * bitrate. The name follows the type, as `MEETING_RECORDER_FILE_NAME` does.
+ * What a browser's recorder is asked for (#8011), the first it can make: Opus
+ * in WebM, else MPEG-4 with whichever sound it puts in one (Chrome's is Opus,
+ * Safari's should be AAC). Both are written in pieces, at the phone's bitrate.
+ * Chrome's were decoded and sent through the server, a cut-off one included;
+ * no Safari or Firefox has made one yet. The name follows the type, as
+ * `MEETING_RECORDER_FILE_NAME` does.
  */
 export const BROWSER_RECORDER_FORMATS = [
   {
@@ -453,7 +455,7 @@ const recorderCopy = (on: {
       "A recording is being uploaded from another device. It shows here once it arrives.",
     transcribing: (seconds: number) =>
       `Transcribing ${recordingLengthInWords(seconds)} of audio. This takes a few minutes, and you can leave.`,
-    stopTranscribing: "Cancel",
+    stopTranscribing: "Stop transcribing",
     stopTranscribingTitle: "Stop transcribing?",
     stopTranscribingBody: "The recording is removed. Nothing is written out.",
     ready: (seconds: number) =>

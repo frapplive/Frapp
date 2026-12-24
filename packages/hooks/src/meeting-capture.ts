@@ -772,3 +772,88 @@ export function useRecordingScreen(meetingId: string) {
       }),
   };
 }
+
+export type RecordingScreen = ReturnType<typeof useRecordingScreen>;
+
+/** The notes the server doesn't hold and won't without a word from someone. */
+export const troubledNotes = (notes: readonly NoteRow[]): NoteRow[] =>
+  notes.filter((note) => note.state === "failed" || note.state === "refused");
+
+/** Says each note that didn't save once, to a screen reader. */
+export function useNotesNotSaved(
+  notes: readonly NoteRow[],
+  say: (line: string) => void,
+): void {
+  const said = useRef(new Set<number>());
+  useEffect(() => {
+    for (const note of troubledNotes(notes)) {
+      if (note.key === null || said.current.has(note.key)) continue;
+      said.current.add(note.key);
+      say(RECORDING_SCREEN_WORDS.noteNotSavedSaid(note.text));
+    }
+  }, [notes, say]);
+}
+
+/** One row of a recording's notes, as both apps list it. */
+export interface NoteListRow {
+  key: string;
+  label: string;
+  title: string;
+  time: string | null;
+  /** Not on the server yet: drawn quieter. */
+  quiet: boolean;
+  /** Why it isn't saved, under it. */
+  meta: string | undefined;
+  /** Its way to try again, for a save that didn't land. */
+  retry: (() => void) | null;
+  /**
+   * A refused one's menu. Trying it again would only be refused again: its
+   * words can be taken elsewhere, and the row cleared.
+   */
+  menu:
+    | {
+        label: string;
+        icon: "copy" | "delete";
+        danger?: boolean;
+        onSelect: () => void;
+      }[]
+    | undefined;
+}
+
+/** A recording's notes as rows; `copy` is the app's own `copyText`. */
+export function noteListRows(
+  screen: Pick<RecordingScreen, "notes" | "retry" | "remove">,
+  copy: (text: string, said: string, track: string) => unknown,
+): NoteListRow[] {
+  return screen.notes.map(({ key, time, text, state, why }, index) => ({
+    key: key === null ? `saved-${index}` : `mine-${key}`,
+    label: time ? `${time} ${text}` : text,
+    title: text,
+    time,
+    quiet: state !== "saved",
+    meta:
+      state === "refused"
+        ? (why ?? RECORDING_SCREEN_WORDS.noteNotSaved)
+        : state === "failed"
+          ? RECORDING_SCREEN_WORDS.noteNotSaved
+          : undefined,
+    retry: state === "failed" ? screen.retry : null,
+    menu:
+      state === "refused" && key !== null
+        ? [
+            {
+              label: RECORDING_SCREEN_WORDS.copyNote,
+              icon: "copy",
+              onSelect: () =>
+                void copy(text, RECORDING_SCREEN_WORDS.noteCopied, "Copy note"),
+            },
+            {
+              label: RECORDING_SCREEN_WORDS.removeNote,
+              icon: "delete",
+              danger: true,
+              onSelect: () => screen.remove(key),
+            },
+          ]
+        : undefined,
+  }));
+}

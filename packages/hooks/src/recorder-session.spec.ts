@@ -68,7 +68,18 @@ describe("isMeetingRecorderBusy", () => {
       getState.mockReturnValue({ phase, subject } as never);
       expect(isMeetingRecorderBusy(), phase).toBe(true);
     }
-    getState.mockReturnValue({ phase: "kept", subject } as never);
+    const kept = (reason: string, over = {}) =>
+      getState.mockReturnValue({
+        phase: "kept",
+        reason,
+        subject: { ...subject, ...over },
+      } as never);
+    // Stopped, and about to be sent by itself.
+    kept("stopped");
+    expect(isMeetingRecorderBusy()).toBe(true);
+    kept("stopped", { keepOnPhone: true });
+    expect(isMeetingRecorderBusy()).toBe(false);
+    kept("upload_failed");
     expect(isMeetingRecorderBusy()).toBe(false);
   });
 });

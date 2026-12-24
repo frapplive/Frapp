@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
     bar: undefined as ReactNode,
     holding: false,
     underWay: false,
+    coming: false,
+    here: false,
     recording: false,
     notes: undefined as ReactNode,
     status: undefined as ReactNode,
@@ -2072,6 +2074,32 @@ describe("an event's screen on the phone", () => {
     expect(screenText(tree!)).not.toContain(MINUTES_BAR_WORDS.open);
     state.minutesBar = null;
     state.recorder = { ...state.recorder, holding: false, underWay: false };
+  });
+
+  it("stops saying Recording once it is ended here, whatever the server has heard, with no start card beside it (#8011)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
+    const before = state.recorder;
+    const says = () =>
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === RECORDING_SCREEN_WORDS.recording &&
+          node.props.accessible,
+      ).length > 0;
+    const startsElsewhere = () =>
+      tree!.root.find((node) => node.props.startElsewhere !== undefined).props
+        .startElsewhere;
+    await draw();
+    expect(says()).toBe(true);
+    expect(startsElsewhere()).toBe(false);
+    act(() => tree!.unmount());
+    // Ended with no connection: still here, and the server still counts it.
+    state.recorder = { ...before, underWay: true, coming: true, here: true };
+    await draw();
+    expect(says()).toBe(false);
+    expect(startsElsewhere()).toBe(true);
+    state.recorder = before;
+    state.liveRecordings = [];
   });
 
   // The review of #8045's bar: hiding Start minutes while another phone

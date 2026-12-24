@@ -346,3 +346,20 @@ export function recorderReducer(
 export function recorderMeetingId(state: RecorderState): string | null {
   return state.phase === "idle" ? null : state.subject.meetingId;
 }
+
+/**
+ * The recorder is in the middle of something: a start, a recording, closing
+ * its file, or sending it. The moment between the last two counts, where a
+ * stopped recording is `kept` and about to be sent with no tap: whatever
+ * waits for the recorder to be done must not go ahead there.
+ */
+export function recorderIsBusy(state: RecorderState): boolean {
+  switch (state.phase) {
+    case "idle":
+      return false;
+    case "kept":
+      return state.reason === "stopped" && !state.subject.keepOnPhone;
+    default:
+      return true;
+  }
+}

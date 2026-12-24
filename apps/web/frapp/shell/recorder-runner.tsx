@@ -9,6 +9,7 @@ import {
   bindMeetingRecorder,
   isMeetingRecorderBusy,
   useMeetingRecorder,
+  useMeetingRecorderBusy,
 } from "@repo/hooks/recorder-session";
 import { useFrappUser } from "@/lib/auth/use-frapp-user";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
@@ -16,10 +17,11 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import {
   browserRecorder,
   browserRecorderStore,
-  openBrowserDevice,
+  loadBrowserDevice,
 } from "@/frapp/recorder/browser-recorder";
 import { holdRecorder, type TabHold } from "@/frapp/recorder/tab-hold";
 import { toast } from "../ui/toast";
+import { useLeaveWarning } from "../ui/unsaved-guard";
 
 const noTrack = () => {};
 
@@ -53,14 +55,8 @@ export default function RecorderRunner() {
     [],
   );
 
-  const { state, recorder } = useMeetingRecorder();
-  const busy = state.phase !== "idle" && state.phase !== "kept";
-  useEffect(() => {
-    if (!busy) return;
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [busy]);
+  const { recorder } = useMeetingRecorder();
+  useLeaveWarning(useMeetingRecorderBusy());
 
   // "Recording again", on whatever page the officer is on: what said the
   // microphone was gone is only on the meeting's.
@@ -82,36 +78,51 @@ function useHeldDevice(): RecorderDevice | null {
   const hold = useRef<TabHold | null>(null);
   useEffect(() => {
     let turn = 0;
-    const mine = holdRecorder({
-      busy: isMeetingRecorderBusy,
-      onChange: (has) => {
-        turn += 1;
-        const now = turn;
-        if (!has) {
-          setDevice(null);
-          return;
-        }
-        openBrowserDevice().then(
-          (opened) => {
-            if (turn === now) setDevice(opened);
-          },
-          // The browser keeps nothing here (a private window with storage
-          // blocked): Record isn't offered.
-          () => undefined,
-        );
-      },
-    });
-    hold.current = mine;
+    let over = false;
+    // Loaded before this tab asks for the recorder: one that held it and
+    // couldn't open it would hide what another tab kept.
+    const load = () => {
+      loadBrowserDevice().then(
+        (open) => {
+          if (over || hold.current) return;
+          hold.current = holdRecorder({
+            busy: isMeetingRecorderBusy,
+            onChange: (has) => {
+              turn += 1;
+              const now = turn;
+              if (!has) {
+                setDevice(null);
+                return;
+              }
+              open().then(
+                (opened) => {
+                  if (turn === now) setDevice(opened);
+                },
+                // The browser keeps nothing here (a private window with
+                // storage blocked): Record isn't offered.
+                () => undefined,
+              );
+            },
+          });
+        },
+        // The connection went first: again once it is back.
+        () => undefined,
+      );
+    };
+    load();
+    window.addEventListener("online", load);
     return () => {
+      over = true;
       turn += 1;
-      mine.stop();
+      window.removeEventListener("online", load);
+      hold.current?.stop();
+      hold.current = null;
     };
   }, []);
   // Done with a recording: another tab may have asked for it meanwhile.
-  const { state } = useMeetingRecorder();
-  const idle = state.phase === "idle" || state.phase === "kept";
+  const busy = useMeetingRecorderBusy();
   useEffect(() => {
-    if (idle) hold.current?.freed();
-  }, [idle]);
+    if (!busy) hold.current?.freed();
+  }, [busy]);
   return device;
 }

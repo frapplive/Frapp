@@ -2,7 +2,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  recorder: { phase: "idle", refusal: null } as { phase: string },
+  busy: false,
   signal: null as null | ((signal: { kind: string }) => void),
   hold: null as null | {
     busy: () => boolean;
@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   },
   freed: vi.fn(),
   stopped: vi.fn(),
+  load: vi.fn(),
   open: vi.fn(),
   runtime: [] as (object | null)[],
   bind: vi.fn(),
@@ -27,8 +28,9 @@ vi.mock("@/lib/providers/analytics-provider", async () => ({
 }));
 vi.mock("@repo/hooks/recorder-session", () => ({
   bindMeetingRecorder: state.bind,
-  isMeetingRecorderBusy: () => state.recorder.phase === "recording",
-  useMeetingRecorder: () => ({ state: state.recorder, recorder: SESSION }),
+  isMeetingRecorderBusy: () => state.busy,
+  useMeetingRecorderBusy: () => state.busy,
+  useMeetingRecorder: () => ({ recorder: SESSION }),
 }));
 const SESSION = {
   onSignal: (listener: NonNullable<typeof state.signal>) => {
@@ -44,7 +46,7 @@ vi.mock("@repo/hooks/recorder-runtime", () => ({
 vi.mock("@/frapp/recorder/browser-recorder", () => ({
   browserRecorder: {},
   browserRecorderStore: "store",
-  openBrowserDevice: state.open,
+  loadBrowserDevice: state.load,
 }));
 vi.mock("@/frapp/recorder/tab-hold", () => ({
   holdRecorder: (hold: NonNullable<typeof state.hold>) => {
@@ -59,6 +61,12 @@ import RecorderRunner from "./recorder-runner";
 
 /** The browser's recorder over every page (#8011). */
 const DEVICE = { a: "device" };
+/** Mounted, with the recorder's code loaded. */
+const run = async () => {
+  const view = render(<RecorderRunner />);
+  await act(async () => {});
+  return view;
+};
 const leaves = () => {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -67,15 +75,17 @@ const leaves = () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  state.recorder = { phase: "idle" };
+  state.busy = false;
   state.runtime = [];
+  state.hold = null;
+  state.load.mockResolvedValue(state.open);
   state.open.mockResolvedValue(DEVICE);
 });
 afterEach(cleanup);
 
 describe("the recorder this window runs", () => {
   it("has a microphone only while this tab holds the recorder", async () => {
-    render(<RecorderRunner />);
+    await run();
     expect(state.runtime.at(-1)).toBeNull();
     await act(async () => state.hold!.onChange(true));
     expect(state.runtime.at(-1)).toBe(DEVICE);
@@ -90,7 +100,7 @@ describe("the recorder this window runs", () => {
         opened = resolve;
       }),
     );
-    render(<RecorderRunner />);
+    await run();
     await act(async () => {
       state.hold!.onChange(true);
       state.hold!.onChange(false);
@@ -105,22 +115,20 @@ describe("the recorder this window runs", () => {
   it("asks before the tab closes on a recording, and never otherwise", () => {
     const { rerender } = render(<RecorderRunner />);
     expect(leaves()).toBe("goes");
-    for (const phase of ["starting", "recording", "saving", "uploading"]) {
-      state.recorder = { phase };
-      rerender(<RecorderRunner />);
-      expect(leaves(), phase).toBe("asks");
-    }
+    state.busy = true;
+    rerender(<RecorderRunner />);
+    expect(leaves()).toBe("asks");
     // One kept here is on the disk: closing loses nothing.
-    state.recorder = { phase: "kept" };
+    state.busy = false;
     rerender(<RecorderRunner />);
     expect(leaves()).toBe("goes");
   });
 
   it("tells the other tabs once it is done", async () => {
-    state.recorder = { phase: "recording" };
-    const { rerender } = render(<RecorderRunner />);
+    state.busy = true;
+    const { rerender } = await run();
     expect(state.freed).not.toHaveBeenCalled();
-    state.recorder = { phase: "idle" };
+    state.busy = false;
     rerender(<RecorderRunner />);
     expect(state.freed).toHaveBeenCalled();
   });
@@ -133,8 +141,21 @@ describe("the recorder this window runs", () => {
     });
   });
 
-  it("closes and keeps the recording when the member signs out", () => {
-    render(<RecorderRunner />).unmount();
+  // A tab handed the recorder offline with nothing loaded held it and showed
+  // none of what the other tab had kept (found by hand, #8011).
+  it("asks for the recorder only once it could open it, trying again online", async () => {
+    state.load.mockRejectedValueOnce(new Error("Loading chunk failed."));
+    await run();
+    expect(state.hold).toBeNull();
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(state.hold).not.toBeNull();
+    const first = state.hold;
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(state.hold).toBe(first);
+  });
+
+  it("closes and keeps the recording when the member signs out", async () => {
+    (await run()).unmount();
     expect(state.stopped).toHaveBeenCalled();
     expect(state.bind).toHaveBeenCalledWith(null, null, "store");
   });

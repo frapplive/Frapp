@@ -177,7 +177,7 @@ export function useRecorderRuntime({
     }
   }, [answered, chapterId, track]);
   const off = isBetaOffModule("meetings");
-  useLiveRecordingBeat(!off, host.platform);
+  useLiveRecordingBeat(!off, host.platform, isOffline);
   // The notes are keyed by `users.id`, not the sign-in's auth uid
   // (`noteDeskId`): read when a gap is written, so a late answer of who
   // this is never rebinds the recorder.

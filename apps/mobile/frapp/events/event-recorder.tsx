@@ -44,11 +44,20 @@ export interface EventRecorder {
    * 2026-12-16, #7990).
    */
   underWay: boolean;
+  /** Being recorded, sent or drafted, so the start card steps aside. */
+  coming: boolean;
+  /**
+   * This phone has the meeting's recording, so it says itself whether the
+   * meeting is still being recorded: the server hears of the end later, or,
+   * with no connection, not yet.
+   */
+  here: boolean;
   /** This phone is recording the meeting now. */
   recording: boolean;
   /**
    * The notes taken with the recording, for the Notes tab: while it
-   * records, and after it while something in them isn't saved.
+   * records, until its draft is in, and while something in them isn't
+   * saved.
    */
   notes: ReactNode | undefined;
   /**
@@ -131,11 +140,11 @@ export function useEventRecorder({
 
   // The note box, over the keyboard, in the bar's place.
   const [composing, setComposing] = useState(false);
-  const compose = screen.canNote ? () => setComposing(true) : undefined;
+  const compose = page.canAddNote ? () => setComposing(true) : undefined;
 
   return {
     bar:
-      composing && screen.canNote ? (
+      composing && page.canAddNote ? (
         <NoteComposer
           screen={screen}
           view={view}
@@ -163,6 +172,8 @@ export function useEventRecorder({
       ) : undefined,
     holding: page.holding,
     underWay: page.underWay,
+    coming: page.coming,
+    here: page.here,
     recording: page.recording,
     notes: page.notesOpen ? (
       <RecordingNotes screen={screen} onAdd={compose} />

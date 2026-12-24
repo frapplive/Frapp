@@ -34,7 +34,9 @@ export type RowAction =
   | "delete"
   | "open_settings"
   | "open_other"
-  | "stop_transcribing";
+  | "stop_transcribing"
+  // The page's own (`recorder-page.ts`): asks again for a draft that failed.
+  | "draft";
 
 export interface RowButton {
   label: string;

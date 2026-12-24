@@ -83,7 +83,12 @@ export function holdRecorder({
     ask();
   };
   const want = () => {
-    if (release || document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") return;
+    if (release) {
+      // The member is back in the tab that has it: nobody waits for it now.
+      owed = false;
+      return;
+    }
     ask();
     channel.postMessage("want");
   };

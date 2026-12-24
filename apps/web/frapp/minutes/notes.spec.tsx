@@ -41,7 +41,9 @@ const screenOf = (
 const show = (over: Parameters<typeof screenOf>[0]) => {
   const kept = screenOf(over);
   const onAdded = vi.fn();
-  render(<RecordingNotes screen={kept} onAdded={onAdded} />);
+  render(
+    <RecordingNotes screen={kept} canAdd={kept.canNote} onAdded={onAdded} />,
+  );
   return { ...kept, onAdded };
 };
 const field = () => screen.getByRole("textbox", { name: WORDS.addNoteLabel });
@@ -59,6 +61,12 @@ describe("the notes of a recording", () => {
       screen.getByText("Dues at 9").compareDocumentPosition(field()) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("is the list alone once a note can't be added", () => {
+    show({ canNote: false, notes: [note("Dues at 9")] });
+    expect(screen.getByText("Dues at 9")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("saves at Enter or the arrow, and leaves the caret for the next one", async () => {

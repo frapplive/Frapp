@@ -5,10 +5,11 @@ import { createBrowserDevice } from "./browser-device";
 
 /**
  * A browser's microphone as the shared recorder uses it (#8011). The browser
- * is stood in for here (that a real one's recorder makes audio the server
- * takes was proven apart, in Chrome); what these hold is what the device
- * decides: one file across microphones and pauses, a clock that is the
- * audio's own, and a microphone never left open.
+ * is stood in for here: that a real one's recording is taken by the server was
+ * proven by hand in Chrome alone, in both formats, and never in Safari or
+ * Firefox. What these hold is what the device decides: one file across
+ * microphones and pauses, a clock that is the audio's own, and a microphone
+ * never left open.
  */
 class Track extends EventTarget {
   readyState = "live";
@@ -35,7 +36,10 @@ const audio = { time: 0 };
 class Context extends EventTarget {
   static last: Context;
   state = "running";
-  sources = 0;
+  sources: { stream: Stream; into: unknown[]; unplugged: boolean }[] = [];
+  /** What the recorder records, and how loud what it hears is. */
+  into = { stream: {}, channelCount: 2 };
+  loudness = 0;
   constructor() {
     super();
     Context.last = this;
@@ -43,12 +47,25 @@ class Context extends EventTarget {
   get currentTime() {
     return audio.time;
   }
-  createMediaStreamDestination = () => ({ stream: {}, channelCount: 2 });
-  createAnalyser = () => ({ fftSize: 0, getFloatTimeDomainData: vi.fn() });
-  createMediaStreamSource = () => {
-    this.sources += 1;
-    return { connect: vi.fn(), disconnect: vi.fn() };
+  createMediaStreamDestination = () => this.into;
+  createAnalyser = () => ({
+    fftSize: 0,
+    getFloatTimeDomainData: (samples: Float32Array) =>
+      samples.fill(this.loudness),
+  });
+  createMediaStreamSource = (stream: Stream) => {
+    const source = { stream, into: [] as unknown[], unplugged: false };
+    this.sources.push(source);
+    return {
+      connect: (node: unknown) => source.into.push(node),
+      disconnect: () => (source.unplugged = true),
+    };
   };
+  /** The browser stops it (a call takes the sound), or runs it again. */
+  turn(state: "running" | "interrupted") {
+    this.state = state;
+    this.dispatchEvent(new Event("statechange"));
+  }
   resume = vi.fn(async () => {
     this.state = "running";
     this.dispatchEvent(new Event("statechange"));
@@ -63,14 +80,17 @@ class Recorder {
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onerror: (() => void) | null = null;
   onstop: (() => void) | null = null;
-  constructor() {
+  constructor(
+    readonly records: unknown,
+    readonly options: { mimeType: string },
+  ) {
     Recorder.last = this;
     Recorder.made += 1;
   }
   start = () => (this.state = "recording");
   pause = () => (this.state = "paused");
   resume = () => (this.state = "recording");
-  requestData = () => this.hand();
+  requestData = vi.fn(() => this.hand());
   stop = () => {
     this.state = "inactive";
     this.hand();
@@ -83,6 +103,8 @@ class Recorder {
 const mic = vi.hoisted(() => ({ ask: vi.fn(), active: true }));
 let files: Map<string, AudioFile>;
 let failWrites: boolean;
+/** Writes still on their way to the disk, for `settled` to wait for. */
+let writing: Promise<unknown>;
 let device: RecorderDevice;
 let devices: EventTarget & { getUserMedia: typeof mic.ask };
 
@@ -122,6 +144,7 @@ beforeEach(() => {
   vi.stubGlobal("MediaRecorder", Recorder);
   files = new Map();
   failWrites = false;
+  writing = Promise.resolve();
   const store: AudioStore = {
     get: (uri) => files.get(uri) ?? null,
     create: async (uri, mimeType) => {
@@ -132,7 +155,7 @@ beforeEach(() => {
       const file = files.get(uri)!;
       files.set(uri, { ...file, bytes: file.bytes + data.size, seconds });
     },
-    settled: async () => undefined,
+    settled: async () => void (await writing),
     read: async () => new Blob(),
     remove: (uri) => files.delete(uri),
     purge: vi.fn(),
@@ -181,14 +204,90 @@ describe("a recording", () => {
     expect(device.status()).toEqual({ isRecording: true, seconds: 0 });
     await second(10);
     expect(device.status()).toEqual({ isRecording: true, seconds: 10.5 });
+    audio.time += 0.5;
     device.pause();
+    // Really paused, not only shown so, and what it held is written down.
+    expect(Recorder.last.state).toBe("paused");
+    expect(Recorder.last.requestData).toHaveBeenCalledTimes(1);
+    expect(files.get(uri)?.seconds).toBe(11);
     await second(60);
-    expect(device.status()).toEqual({ isRecording: false, seconds: 10.5 });
+    expect(device.status()).toEqual({ isRecording: false, seconds: 11 });
     device.resume();
+    expect(Recorder.last.state).toBe("recording");
     await second(2);
-    expect(device.status()).toEqual({ isRecording: true, seconds: 12.5 });
-    expect(files.get(uri)?.seconds).toBe(12.5);
+    expect(device.status()).toEqual({ isRecording: true, seconds: 13 });
+    expect(files.get(uri)?.seconds).toBe(13);
     expect(Recorder.made).toBe(1);
+  });
+
+  it("records the microphone through its own node, in the format it names", async () => {
+    const stream = new Stream();
+    mic.ask.mockResolvedValueOnce(stream);
+    const { uri } = await begin();
+    const { sources, into } = Context.last;
+    expect(sources).toHaveLength(1);
+    expect(sources[0]!.stream).toBe(stream);
+    // Into what is recorded, not only into the level.
+    expect(sources[0]!.into).toContain(into);
+    expect(Recorder.last.records).toBe(into.stream);
+    expect(Recorder.last.options.mimeType).toBe("audio/webm;codecs=opus");
+    expect(files.get(uri)?.mimeType).toBe("audio/webm");
+  });
+
+  it("shows how loud the room is while it records, and nothing while it doesn't", async () => {
+    await begin();
+    Context.last.loudness = 0;
+    expect(device.level?.()).toBe(0);
+    Context.last.loudness = 0.05;
+    const quiet = device.level!()!;
+    Context.last.loudness = 0.2;
+    expect(device.level!()!).toBeGreaterThan(quiet);
+    device.pause();
+    expect(device.level?.()).toBeNull();
+  });
+
+  it("stops while the microphone is muted or the browser takes the sound, and carries on by itself", async () => {
+    const stream = new Stream();
+    mic.ask.mockResolvedValueOnce(stream);
+    await begin();
+    await second(2);
+    const { track } = stream;
+    for (const [go, back] of [
+      [
+        () => {
+          track.muted = true;
+          track.onmute?.();
+        },
+        () => {
+          track.muted = false;
+          track.onunmute?.();
+        },
+      ],
+      [
+        () => Context.last.turn("interrupted"),
+        () => Context.last.turn("running"),
+      ],
+    ] as const) {
+      const before = device.status()!.seconds;
+      go();
+      const lostAt = Date.now();
+      expect(Recorder.last.state).toBe("paused");
+      await second(4);
+      expect(device.status()).toEqual({
+        isRecording: false,
+        seconds: before,
+        since: lostAt,
+      });
+      back();
+      expect(Recorder.last.state).toBe("recording");
+      await second(1);
+      expect(device.status()).toEqual({
+        isRecording: true,
+        seconds: before + 1,
+      });
+    }
+    // The same microphone all along: none was asked for.
+    expect(mic.ask).toHaveBeenCalledTimes(1);
   });
 
   it("stands still when nothing more is written, so a stall is seen", async () => {
@@ -219,6 +318,9 @@ describe("a recording", () => {
     await settled();
     await second(2);
     expect(device.status()).toEqual({ isRecording: true, seconds: 5 });
+    const [old, next] = Context.last.sources;
+    expect(old!.unplugged).toBe(true);
+    expect(next!.into).toContain(Context.last.into);
     expect(files.size).toBe(1);
     expect(files.get(uri)?.seconds).toBe(5);
   });
@@ -285,5 +387,21 @@ describe("a recording", () => {
     expect(stream.track.stop).toHaveBeenCalled();
     expect(Context.last.close).toHaveBeenCalled();
     expect(device.status()).toBeNull();
+  });
+
+  it("isn't finished until its last piece is on the disk", async () => {
+    await begin();
+    await second(3);
+    let written!: () => void;
+    writing = new Promise<void>((resolve) => {
+      written = resolve;
+    });
+    const done = vi.fn();
+    const finishing = device.finish().then(done);
+    await settled();
+    expect(done).not.toHaveBeenCalled();
+    written();
+    await finishing;
+    expect(done).toHaveBeenCalled();
   });
 });

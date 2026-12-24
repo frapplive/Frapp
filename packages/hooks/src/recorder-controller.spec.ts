@@ -18,7 +18,7 @@ import {
   type RecorderStore,
   type StoredRecording,
 } from "./recorder-controller";
-import type { RecordingSubject } from "./recorder-machine";
+import { recorderIsBusy, type RecordingSubject } from "./recorder-machine";
 
 /**
  * The recorder walked through a secretary's evening without a phone
@@ -478,6 +478,41 @@ describe("in the middle of a meeting", () => {
     await flush();
     expect(h.disk.value).toMatchObject({ stage: "kept", seconds: 900 });
     expect(h.files.has(URI)).toBe(true);
+  });
+
+  it("asks the server nothing once its session has ended as it stopped, and sends when they are back", async () => {
+    // Another chapter picked in the second after End meeting: whatever is
+    // asked now is asked as that chapter, which refuses it for good.
+    const h = harness();
+    await h.controller.start(subject, true);
+    h.recordTo(900);
+    let closed!: () => void;
+    vi.mocked(h.device.finish).mockReturnValueOnce(
+      new Promise((resolve) => {
+        closed = resolve;
+      }),
+    );
+    const stopping = h.controller.stop();
+    h.controller.dispose();
+    closed();
+    await stopping;
+    await flush();
+    expect(h.api.start).not.toHaveBeenCalled();
+    expect(h.disk.value).toMatchObject({ stage: "kept", reason: "stopped" });
+  });
+
+  it("is busy without a break from its start until it is sent", async () => {
+    const h = harness();
+    const busy: boolean[] = [];
+    h.controller.subscribe(() =>
+      busy.push(recorderIsBusy(h.controller.getState())),
+    );
+    await h.controller.start(subject, true);
+    h.recordTo(900);
+    await h.controller.stop();
+    expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
+    expect(busy.pop()).toBe(false);
+    expect(busy).not.toContain(false);
   });
 });
 

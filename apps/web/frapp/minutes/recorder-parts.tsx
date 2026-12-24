@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { RECORDER_LEVEL_SAMPLES } from "@repo/hooks/recorder-row";
@@ -113,97 +113,98 @@ export function RecorderCapsule({
   onResume: () => void;
   onEnd: () => void;
 }) {
-  const end = (
-    <Button size="small" variant="main" onClick={onEnd}>
-      {RECORDING_SCREEN_WORDS.endMeeting}
-    </Button>
-  );
-  const resume = (
-    <IconButton
-      size="small"
-      surface="filled"
-      label={RECORDING_SCREEN_WORDS.resume}
-      onClick={onResume}
-    >
-      <S.play aria-hidden="true" />
-    </IconButton>
-  );
-  switch (view.kind) {
-    case "starting":
-    case "recording": {
-      const live = view.kind === "recording";
-      return (
-        <Capsule
-          row={row}
-          controls={
+  const live = view.kind === "recording";
+  const waits = view.kind === "starting";
+  const running = live || waits;
+  return (
+    <Capsule
+      row={row}
+      warn={view.kind === "taken" || view.kind === "stalled"}
+      // Resume is where Pause was, at the end, so a second press in the same
+      // place never ends the meeting. They are one button whose word and
+      // symbol change, so the keyboard's place stays on it.
+      controls={
+        <>
+          {running ? null : (
+            <Button size="small" variant="main" onClick={onEnd}>
+              {RECORDING_SCREEN_WORDS.endMeeting}
+            </Button>
+          )}
+          {view.kind === "stalled" ? null : (
             <IconButton
               size="small"
               surface="filled"
-              label={RECORDING_SCREEN_WORDS.pause}
+              label={
+                running
+                  ? RECORDING_SCREEN_WORDS.pause
+                  : RECORDING_SCREEN_WORDS.resume
+              }
               // Grey in its place until the microphone is open.
-              aria-disabled={!live}
-              onClick={live ? onPause : undefined}
+              aria-disabled={waits}
+              onClick={waits ? undefined : live ? onPause : onResume}
             >
-              <S.pause aria-hidden="true" />
+              {running ? (
+                <S.pause aria-hidden="true" />
+              ) : (
+                <S.play aria-hidden="true" />
+              )}
             </IconButton>
+          )}
+        </>
+      }
+    >
+      {view.kind === "taken" ? (
+        <Trouble>{RECORDING_SCREEN_WORDS.micInUse}</Trouble>
+      ) : view.kind === "stalled" ? (
+        <Trouble>{RECORDING_SCREEN_WORDS.micNotStarted}</Trouble>
+      ) : (
+        <LiveDot
+          tone={live ? "live" : "paused"}
+          label={
+            live
+              ? RECORDING_SCREEN_WORDS.recording
+              : waits
+                ? WEB_MEETING_RECORDER_COPY.checking
+                : RECORDING_SCREEN_WORDS.paused
           }
-        >
-          <LiveDot
-            tone={live ? "live" : "paused"}
-            label={
-              live
-                ? RECORDING_SCREEN_WORDS.recording
-                : WEB_MEETING_RECORDER_COPY.checking
-            }
-          />
-          <Clock>{view.clock}</Clock>
-          <Level
-            samples={live ? levels : null}
-            bars={row ? RECORDER_LEVEL_SAMPLES : LEVEL_BARS}
-          />
-        </Capsule>
-      );
-    }
-    case "paused":
-      return (
-        <Capsule
-          row={row}
-          // Resume is where Pause was, at the end, so a second press in the
-          // same place never ends the meeting.
-          controls={
-            <>
-              {end}
-              {resume}
-            </>
-          }
-        >
-          <LiveDot tone="paused" label={RECORDING_SCREEN_WORDS.paused} />
-          <Clock>{view.clock}</Clock>
-        </Capsule>
-      );
-    case "taken":
-      return (
-        <Capsule
-          row={row}
-          warn
-          controls={
-            <>
-              {end}
-              {resume}
-            </>
-          }
-        >
-          <Trouble>{RECORDING_SCREEN_WORDS.micInUse}</Trouble>
-          <Clock>{view.clock}</Clock>
-        </Capsule>
-      );
-    case "stalled":
-      return (
-        <Capsule row={row} warn controls={end}>
-          <Trouble>{RECORDING_SCREEN_WORDS.micNotStarted}</Trouble>
-        </Capsule>
-      );
-  }
+        />
+      )}
+      {view.kind === "stalled" ? null : <Clock>{view.clock}</Clock>}
+      {running ? (
+        <Level
+          samples={live ? levels : null}
+          bars={row ? RECORDER_LEVEL_SAMPLES : LEVEL_BARS}
+        />
+      ) : null}
+    </Capsule>
+  );
+}
+
+/**
+ * Keeps the keyboard's place while the recorder comes and goes: the notice's
+ * Record, End meeting and Undo each leave the page as they are pressed, and
+ * the focus would fall to the top of the window. It lands on the recorder as
+ * a whole, not on Pause, so a stray Space pauses nothing; and on the page it
+ * was in once the recorder goes.
+ */
+function useKeepsPlace(): RefObject<HTMLDivElement | null> {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const drawn = box.current;
+    const page = drawn?.closest<HTMLElement>("section");
+    // After the notice has gone, and given back a focus it had nowhere for.
+    const frame = requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body) drawn?.focus({ preventScroll: true });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (!page || !drawn?.contains(document.activeElement)) return;
+      page.tabIndex = -1;
+      page.focus({ preventScroll: true });
+    };
+  }, []);
+  return box;
 }
 
 function Capsule({
@@ -218,12 +219,15 @@ function Capsule({
   controls: ReactNode;
   children: ReactNode;
 }) {
+  const box = useKeepsPlace();
   return (
     <div
+      ref={box}
       role="group"
+      tabIndex={-1}
       aria-label={RECORDING_SCREEN_WORDS.recording}
       className={cn(
-        "fr:flex fr:h-control fr:items-center fr:gap-2.5 fr:rounded-full fr:border fr:pr-px fr:pl-3.5",
+        "fr:flex fr:h-control fr:outline-none fr:items-center fr:gap-2.5 fr:rounded-full fr:border fr:pr-px fr:pl-3.5",
         row ? "fr:w-full" : "fr:shrink-0",
         warn
           ? "fr:border-warn-edge fr:bg-warn-wash"

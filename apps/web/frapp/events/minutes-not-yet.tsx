@@ -42,6 +42,7 @@ import { S } from "../ui/symbol";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { errorToast, toast } from "../ui/toast";
+import { useLeaveWarning } from "../ui/unsaved-guard";
 import { StatusRow } from "../minutes/recorder-parts";
 import { useTranscriptPicker } from "./transcript-upload";
 
@@ -73,6 +74,7 @@ export function openMinutesEditor(meetingId: string): void {
 export function MinutesNotYet({
   event,
   startElsewhere = false,
+  recordingComing = false,
   onRecord,
 }: {
   event: MinutesEvent;
@@ -81,6 +83,12 @@ export function MinutesNotYet({
    * 2026-12-15: one way to start, no empty box), so no start card then.
    */
   startElsewhere?: boolean;
+  /**
+   * A recording is on its way to these minutes, so there is nothing to
+   * start: a card opened now would be taken away mid-sentence when its draft
+   * lands. Its words are kept, and it is back if the recording isn't.
+   */
+  recordingComing?: boolean;
   /**
    * Records the meeting on its page, handed the minutes being started;
    * undefined where this window can't.
@@ -105,8 +113,7 @@ export function MinutesNotYet({
         }
       : state;
   if (
-    startElsewhere &&
-    !startedHere &&
+    (recordingComing || (startElsewhere && !startedHere)) &&
     (shown.status === "start" || shown.status === "loading")
   ) {
     return null;
@@ -366,13 +373,7 @@ function StartCard({
 
   // Closing the tab with words still waiting to save asks first; leaving
   // inside the app sends them as the card goes (`useNotesAutosave`).
-  const unsaved = card.unsaved;
-  useEffect(() => {
-    if (!unsaved) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  useLeaveWarning(card.unsaved);
 
   const status = notesSaveStatusLine(card.saveStatus);
   return (

@@ -938,7 +938,8 @@ export function useMeetingRecording(
           queryClient.getQueryData<MeetingDraftState | null>(queryKey)
             ?.requested_at;
         const last = asked();
-        // Given up on after a few: minutes with words in them get no draft.
+        // Given up on after a few: the server may have refused to draft (a No
+        // to Frapp Intelligence since the recording), and nothing will show.
         for (
           let looks = 0;
           looks < DRAFT_LOOKS && asked() === last && !signal.aborted;

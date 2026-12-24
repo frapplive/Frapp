@@ -1438,7 +1438,10 @@ export class MeetingRecorderController {
 
   /** Sends the kept file, carrying on an earlier try where there was one. */
   private async sendKept(): Promise<void> {
-    if (this.state.phase !== "kept") return;
+    // Its session ended while the file was closing (another chapter, signed
+    // out): the server is asked as whoever is there now, so it would refuse
+    // this recording for good. Kept as stopped, it goes when they are back.
+    if (this.state.phase !== "kept" || this.disposed) return;
     this.cancelSendAgain();
     const recording = this.recording;
     const api = this.api;

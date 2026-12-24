@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { can } from "@repo/validation";
-import { RECORDING_SCREEN_WORDS, useRecordingScreen } from "./meeting-capture";
+import {
+  MEETING_DRAFT_FAILURE_COPY,
+  MINUTES_NOT_YET_COPY,
+  can,
+  isMeetingDraftFailure,
+  meetingLocalDay,
+} from "@repo/validation";
+import {
+  RECORDING_SCREEN_WORDS,
+  troubledNotes,
+  useRecordingScreen,
+  type RecordingScreen,
+} from "./meeting-capture";
+import { meetingDraftRefusal } from "./meeting-transcript";
 import {
   recorderBarLive,
   recorderBarView,
@@ -27,6 +39,7 @@ import {
   useMeetingDraft,
   useMeetingRecording,
   useMeetings,
+  useRequestMeetingDraft,
 } from "./use-meetings";
 import { useMyPermissions } from "./use-user";
 
@@ -42,11 +55,11 @@ export type RecorderToasts = FailureToasts & {
 export interface RecorderStatus {
   /** Its one row: "Sending recording 52%", "Drafting minutes". */
   steps: RecordingStatus | null;
-  /** What became of a recording kept on the device. */
+  /** What became of a recording kept on the device, or why no draft came. */
   line: string | null;
   /** The recording itself, where it stays on the device to play (#5289). */
   file: { uri: string; seconds: number } | null;
-  /** Its way on (Try again, Write it out). */
+  /** Its way on (Try again, Write it out, Draft the minutes). */
   button: RowButton | null;
   /** The quieter ones (Delete, Stop sending). */
   actions: RowButton[];
@@ -58,12 +71,18 @@ export interface RecorderPage {
   /** The room's level while it records, or null where it isn't read. */
   levels: readonly number[] | null;
   /** The notes taken with the recording, and the box that adds one. */
-  screen: ReturnType<typeof useRecordingScreen>;
+  screen: RecordingScreen;
   /**
-   * Whether the notes belong on the page: while it records, and after it
-   * while something in them isn't saved.
+   * Whether the notes belong on the page: while it records, while the
+   * recording is on its way to the draft, and after that while something in
+   * them isn't saved.
    */
   notesOpen: boolean;
+  /**
+   * Whether a note can still be added: not once the draft is being written,
+   * which would miss it.
+   */
+  canAddNote: boolean;
   /**
    * This device is starting, recording, saving or sending this meeting's
    * recording: nothing else starts its minutes meanwhile.
@@ -79,6 +98,12 @@ export interface RecorderPage {
    * 2026-12-16, #7990).
    */
   underWay: boolean;
+  /**
+   * The recording is being made, sent or drafted, so the page's start card
+   * steps aside for it. One only kept on the device isn't: its minutes can
+   * still be started from notes.
+   */
+  coming: boolean;
   /** This device is recording the meeting now. */
   recording: boolean;
   /** Null when there is nothing to say of a recording that has stopped. */
@@ -228,6 +253,38 @@ export function useRecorderPage({
   });
   const drafting =
     server?.status === "ready" && draftRead.data?.status === "drafting";
+  // A draft that failed under words already in the minutes has no start card
+  // to say so: its line and its way on are here.
+  const failedDraft =
+    server?.status === "ready" &&
+    !draftingShown &&
+    draftRead.data?.status === "failed"
+      ? draftRead.data
+      : null;
+  const askDraft = useRequestMeetingDraft();
+  const [redrafting, setRedrafting] = useState(false);
+  const draftAgain = async () => {
+    if (!meetingId || redrafting) return;
+    setRedrafting(true);
+    try {
+      // The version it is asked against, read now.
+      const fresh = await meeting.refetch({ throwOnError: true });
+      await askDraft.mutateAsync({
+        id: meetingId,
+        body: {
+          expected_updated_at: fresh.data!.updated_at,
+          meeting_date: meetingLocalDay(fresh.data!.event_start_time),
+        },
+      });
+    } catch (error) {
+      toasts.errorToast({
+        line: meetingDraftRefusal(error),
+        track: "event-recorder: draft again",
+      });
+    } finally {
+      setRedrafting(false);
+    }
+  };
   const steps = meetingId
     ? recordingStatus(meetingId, state, server, {
         drafting,
@@ -320,9 +377,7 @@ export function useRecorderPage({
   // was added: only a new one calls the toast off, so a note refused an
   // hour ago doesn't silence every note after it.
   const telling = useRef<number | null>(null);
-  const troubled = screen.notes.filter(
-    (note) => note.state === "failed" || note.state === "refused",
-  ).length;
+  const troubled = troubledNotes(screen.notes).length;
   useEffect(() => {
     if (telling.current === null) return;
     if (troubled > telling.current) {
@@ -366,13 +421,15 @@ export function useRecorderPage({
   // Waiting for a connection: it goes by itself once there is one, so no
   // Upload or Try again that could only fail meanwhile.
   const waiting = steps?.kind === "offline";
-  const button =
+  const button: RowButton | null =
     (kept || problem) &&
     row.primary &&
     row.primary.does !== "record" &&
     !(waiting && row.primary.does === "upload")
       ? row.primary
-      : null;
+      : failedDraft
+        ? { label: MINUTES_NOT_YET_COPY.draft, does: "draft" }
+        : null;
   const quiet =
     !view && (heldHere || shownSteps)
       ? row.actions
@@ -391,6 +448,13 @@ export function useRecorderPage({
 
   const live = ours?.phase === "recording";
   const { canNote } = screen;
+  const canAddNote = canNote && !drafting;
+  const holding =
+    !!ours &&
+    (ours.phase === "starting" ||
+      ours.phase === "recording" ||
+      ours.phase === "saving" ||
+      ours.phase === "uploading");
 
   return {
     view,
@@ -398,27 +462,31 @@ export function useRecorderPage({
     screen,
     notesOpen:
       (live && canNote) ||
+      (steps !== null && screen.notes.length > 0) ||
       (screen.unsaved && (canNote || screen.notes.length > 0)),
+    canAddNote,
     here: !!ours,
-    holding:
-      !!ours &&
-      (ours.phase === "starting" ||
-        ours.phase === "recording" ||
-        ours.phase === "saving" ||
-        ours.phase === "uploading"),
+    holding,
     underWay: !!ours || steps !== null,
+    coming: holding || steps !== null,
     recording: !!live,
     status:
       shownSteps || kept || button || quiet.length > 0
         ? {
             steps: shownSteps,
-            line: kept && row.view.text && !waiting ? row.view.text : null,
+            line:
+              kept && row.view.text && !waiting
+                ? row.view.text
+                : failedDraft && isMeetingDraftFailure(failedDraft.failure)
+                  ? (failedDraft.failure_message ??
+                    MEETING_DRAFT_FAILURE_COPY[failedDraft.failure])
+                  : null,
             file: kept ? row.keptFile : null,
             button,
             actions: quiet,
           }
         : null,
-    busy: row.busy,
+    busy: row.busy || redrafting,
     notice: {
       // The AI question is a sheet of its own: the notice steps aside for
       // it, and is back with the answer.
@@ -433,7 +501,7 @@ export function useRecorderPage({
       if (state.phase === "starting" && heldHere) return;
       void record(minutes);
     },
-    run: (does) => void row.run(does),
+    run: (does) => void (does === "draft" ? draftAgain() : row.run(does)),
     endMeeting: (how) => {
       if (how?.ask) {
         void row.finish({

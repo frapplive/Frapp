@@ -5,7 +5,7 @@ import {
   type RecorderIdentity,
   type RecorderStore,
 } from "./recorder-controller";
-import { IDLE, type RecorderState } from "./recorder-machine";
+import { IDLE, recorderIsBusy, type RecorderState } from "./recorder-machine";
 
 /**
  * The device's one meeting recorder, held outside the screens.
@@ -73,18 +73,23 @@ const controllerSnapshot = () => current?.controller ?? null;
 /**
  * Is the recorder in the middle of something a reload would cut off: asking
  * the server to start, recording (also in the background, with the phone
- * locked), closing the file, or uploading it? Read outside React by
- * the phone's `lib/updates/use-resume-updates.ts`, which never reloads into
- * an update then, and by the web's leave question
- * (`frapp/shell/recorder-host.tsx`).
+ * locked), closing the file, or uploading it (`recorderIsBusy`)? Read
+ * outside React by the phone's
+ * `lib/updates/use-resume-updates.ts`, which never reloads into an update
+ * then, and by the web's tab that holds the recorder
+ * (`apps/web/frapp/shell/recorder-runner.tsx`), which asks before it closes
+ * and isn't handed over meanwhile.
  */
 export function isMeetingRecorderBusy(): boolean {
-  const { phase } = snapshot();
-  return (
-    phase === "starting" ||
-    phase === "recording" ||
-    phase === "saving" ||
-    phase === "uploading"
+  return recorderIsBusy(snapshot());
+}
+
+/** `isMeetingRecorderBusy`, as a screen reads it. */
+export function useMeetingRecorderBusy(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    isMeetingRecorderBusy,
+    isMeetingRecorderBusy,
   );
 }
 

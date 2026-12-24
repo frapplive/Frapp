@@ -48,7 +48,9 @@ afterEach(() => vi.useRealTimers());
 
 describe("useLiveRecordingBeat", () => {
   it("says so when recording starts, every minute while it records, and once when it stops", async () => {
-    const { rerender } = renderHook(() => useLiveRecordingBeat(true, "ios"));
+    const { rerender } = renderHook(() =>
+      useLiveRecordingBeat(true, "ios", false),
+    );
     expect(harness.put).not.toHaveBeenCalled();
 
     harness.state.current = recording("mtg-1");
@@ -88,7 +90,9 @@ describe("useLiveRecordingBeat", () => {
       }),
     );
     harness.state.current = recording("mtg-1");
-    const { rerender } = renderHook(() => useLiveRecordingBeat(true, "ios"));
+    const { rerender } = renderHook(() =>
+      useLiveRecordingBeat(true, "ios", false),
+    );
     await act(async () => {});
     expect(harness.put).toHaveBeenCalledTimes(1);
     harness.state.current = { phase: "idle", refusal: null };
@@ -102,7 +106,7 @@ describe("useLiveRecordingBeat", () => {
 
   it("sends nothing while the meetings module is off", () => {
     harness.state.current = recording("mtg-1");
-    renderHook(() => useLiveRecordingBeat(false, "ios"));
+    renderHook(() => useLiveRecordingBeat(false, "ios", false));
     expect(harness.put).not.toHaveBeenCalled();
   });
   // The phone's own Recording mark is read from the same list everyone
@@ -116,7 +120,9 @@ describe("useLiveRecordingBeat", () => {
       return { response: { status: 204 } };
     });
     harness.reread.mockImplementation(async () => void order.push("reread"));
-    const { rerender } = renderHook(() => useLiveRecordingBeat(true, "ios"));
+    const { rerender } = renderHook(() =>
+      useLiveRecordingBeat(true, "ios", false),
+    );
     harness.state.current = recording("mtg-1");
     rerender();
     await act(async () => {});
@@ -133,7 +139,9 @@ describe("useLiveRecordingBeat", () => {
 
   it("asks to be watched only while an iPhone records, and says so at once on a pause (#8045)", async () => {
     harness.state.current = recording("mtg-1");
-    const { rerender } = renderHook(() => useLiveRecordingBeat(true, "ios"));
+    const { rerender } = renderHook(() =>
+      useLiveRecordingBeat(true, "ios", false),
+    );
     await act(async () => {});
     expect(harness.put.mock.calls.at(-1)![1].body).toEqual({ watched: true });
     harness.state.current = { ...recording("mtg-1"), paused: "user" };
@@ -166,7 +174,9 @@ describe("useLiveRecordingBeat", () => {
       .mockRejectedValueOnce(new TypeError("Network request failed"))
       .mockResolvedValueOnce({ response: { status: 503 } });
     harness.state.current = recording("mtg-1");
-    const { rerender } = renderHook(() => useLiveRecordingBeat(true, "ios"));
+    const { rerender } = renderHook(() =>
+      useLiveRecordingBeat(true, "ios", false),
+    );
     await act(async () => {});
     harness.state.current = { phase: "idle", refusal: null };
     rerender();
@@ -185,5 +195,29 @@ describe("useLiveRecordingBeat", () => {
     });
     expect(harness.del).toHaveBeenCalledTimes(3);
     expect(STOP_TRIES).toBeGreaterThan(3);
+  });
+
+  it("sends the stop the moment the device is back online, and reads again (#8011)", async () => {
+    harness.del.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    harness.state.current = recording("mtg-1");
+    const { rerender } = renderHook(
+      ({ offline }) => useLiveRecordingBeat(true, "web", offline),
+      { initialProps: { offline: true } },
+    );
+    await act(async () => {});
+    harness.state.current = { phase: "idle", refusal: null };
+    rerender({ offline: true });
+    await act(async () => {});
+    expect(harness.del).toHaveBeenCalledTimes(1);
+    const reads = harness.reread.mock.calls.length;
+    rerender({ offline: false });
+    await act(async () => {});
+    expect(harness.del).toHaveBeenCalledTimes(2);
+    expect(harness.reread.mock.calls.length).toBe(reads + 1);
+    // It landed: the minute's own try is off.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(LIVE_BEAT_MS * 2);
+    });
+    expect(harness.del).toHaveBeenCalledTimes(2);
   });
 });

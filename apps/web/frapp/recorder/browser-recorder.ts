@@ -40,11 +40,18 @@ export const browserRecorder: RecorderHost = {
   },
 };
 
-/** The microphone and the kept audio, loaded only by a tab that records. */
-export async function openBrowserDevice(): Promise<RecorderDevice> {
+/**
+ * Loads the code for the microphone and the kept audio, and hands back the way
+ * to open them. In two steps because a tab may be handed the recorder with no
+ * connection, by one that just ended a recording there: opening it then needs
+ * nothing more from the network.
+ */
+export async function loadBrowserDevice(): Promise<
+  () => Promise<RecorderDevice>
+> {
   const [{ createBrowserDevice }, { openAudioStore }] = await Promise.all([
     import("./browser-device"),
     import("./audio-store"),
   ]);
-  return createBrowserDevice(await openAudioStore());
+  return async () => createBrowserDevice(await openAudioStore());
 }

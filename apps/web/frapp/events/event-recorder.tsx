@@ -43,11 +43,20 @@ export interface EventRecorder {
    * is on nothing is left to start (Paul, 2026-12-16, #7990).
    */
   underWay: boolean;
+  /** Being recorded, sent or drafted, so the start card steps aside. */
+  coming: boolean;
+  /**
+   * This window has the meeting's recording, so it says itself whether the
+   * meeting is still being recorded: the server hears of the end later, or,
+   * with no connection, not yet.
+   */
+  here: boolean;
   /** This window is recording the meeting now. */
   recording: boolean;
   /**
    * The notes taken with the recording, for the Notes tab: while it
-   * records, and after it while something in them isn't saved.
+   * records, until its draft is in, and while something in them isn't
+   * saved.
    */
   notes: ReactNode | undefined;
   /** Above the tabs, once the recording has stopped: where it stands. */
@@ -140,9 +149,15 @@ export function useEventRecorder({
       : null,
     holding: page.holding,
     underWay: page.underWay,
+    coming: page.coming,
+    here: page.here,
     recording: page.recording,
     notes: page.notesOpen ? (
-      <RecordingNotes screen={page.screen} onAdded={page.noteAdded} />
+      <RecordingNotes
+        screen={page.screen}
+        canAdd={page.canAddNote}
+        onAdded={page.noteAdded}
+      />
     ) : undefined,
     status: status ? (
       <div className="fr:flex fr:flex-col fr:gap-2">
