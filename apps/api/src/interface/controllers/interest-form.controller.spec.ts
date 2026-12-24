@@ -18,6 +18,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import type { NotificationService } from '../../application/services/notification.service';
 import type { RbacService } from '../../application/services/rbac.service';
 import type { RushSignupsCardService } from '../../application/services/rush-signups-card.service';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -110,7 +111,7 @@ describe('PublicInterestFormController POST /v1/interest-forms/:slug/code', () =
 
     app = moduleRef.createNestApplication();
     configureApp(app, 'production');
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(async () => {

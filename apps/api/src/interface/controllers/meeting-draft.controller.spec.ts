@@ -12,6 +12,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
+import { listenForTests } from '#test/helpers/listen-app';
 
 const CHAPTER = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
@@ -69,7 +70,7 @@ describe('MeetingDraftController (#4312)', () => {
         .useValue({ canActivate: () => true });
       app = (await built.compile()).createNestApplication();
       configureApp(app);
-      await app.init();
+      await listenForTests(app);
     });
     beforeEach(() => discard.mockClear());
     afterAll(() => app.close());

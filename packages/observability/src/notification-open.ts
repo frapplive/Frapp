@@ -1,5 +1,5 @@
 /**
- * How long a chat opened from a notification keeps its member waiting for the
+ * How long a chat, or a thread in one, opened from a notification keeps its member waiting for the
  * message they tapped (#8982), as one span. Click to content (`move-timer.ts`)
  * can't say it: it starts at a touch inside the app, and it ends when no
  * skeleton shows, which on a chat kept from the last visit is before the new
@@ -22,6 +22,8 @@ export interface NotificationOpenRecord {
   heldBefore: boolean;
   /** The tap started the app. */
   launchedApp: boolean;
+  /** The message is a reply inside a thread (#9003). */
+  inThread: boolean;
 }
 
 export const NOTIFICATION_OPEN_SPAN_OP = "ui.notification_open";
@@ -35,5 +37,6 @@ export function notificationOpenSpanAttributes(
     "notification_open.wait_ms": open.waitMs,
     "notification_open.held_before": open.heldBefore,
     "notification_open.launched_app": open.launchedApp,
+    "notification_open.in_thread": open.inThread,
   };
 }

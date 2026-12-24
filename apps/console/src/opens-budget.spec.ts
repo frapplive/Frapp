@@ -44,7 +44,8 @@ const issue = (number: number, over: Partial<GithubIssue> = {}): GithubIssue => 
 const SAMPLE: Record<MovedRoute["id"], (ids: { lesson: number; call: number }) => string> = {
   find: () => "/find?q=Issue",
   work: () => "/work",
-  metrics: () => "/metrics",
+  members: () => "/members",
+  shipping: () => "/shipping",
   health: () => "/health",
   "health-access": () => "/health/access",
   "health-uptime": () => "/health/uptime",

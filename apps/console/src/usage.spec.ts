@@ -342,7 +342,7 @@ describe("the usage on the pages", () => {
       return { status: response.status, html, text: textOf(html) };
     };
 
-    // The Agents page shows what each agent is doing, not the accounts (#7402): their usage is on Starting agents and Metrics.
+    // The Agents page shows what each agent is doing, not the accounts (#7402): their usage is on Starting agents and Shipping.
     const accounts = async () => ((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts;
     const lines = (rows: AccountsData["accounts"], label: string) => rows.find((row) => row.label === label)?.lines.map((line) => line.text).join(" ") ?? "";
     const before = await accounts();

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Row } from '@repo/observability';
 import { isQuietEvent } from '#domain/constants/quiet-features';
+import type { LakeChapterWeek, LakeState } from '#domain/entities';
 import { readDeployedCommit } from './deployed-commit';
 import { pseudonymizeChapterId, pseudonymizeUserId } from './pseudonyms';
 import { reportCaughtFailure } from './report-caught-failure';
@@ -75,7 +76,8 @@ export function isRecordingOff(who: RowWho): boolean {
 }
 
 /**
- * The one place that decides what a row may say, and whether it is written.
+ * The one place that decides what a row may say, and whether it is written,
+ * for every row but the nightly count's (`NightRow`).
  *
  *  - Recording is off for whoever it is about ({@link isRecordingOff}): null.
  *  - A quiet feature (`quiet-features.ts`): the chapter, what happened and how
@@ -169,6 +171,10 @@ export function neverFails(step: () => void): void {
   }
 }
 
+/** A row as the marked line that is copied out of the log. */
+const lineOf = (row: Row) =>
+  `${JSON.stringify({ lake: 1, rows: JSON.stringify([row]) })}\n`;
+
 /** Bytes waiting in this process because the log reader is behind. */
 const MAX_BACKLOG_BYTES = 1_000_000;
 
@@ -177,9 +183,45 @@ export function writeRow(row: NewRow, who: RowWho): void {
   neverFails(() => {
     if (process.stdout.writableLength > MAX_BACKLOG_BYTES) return;
     const allowed = allowedRow(row, who);
-    if (!allowed) return;
-    const rows = JSON.stringify([allowed]);
-    process.stdout.write(`${JSON.stringify({ lake: 1, rows })}\n`);
+    if (allowed) process.stdout.write(lineOf(allowed));
+  });
+}
+
+type WithoutId<Chapter> = Chapter extends unknown ? Omit<Chapter, 'id'> : never;
+
+/**
+ * A row of the nightly count, which only `LakeStateService` writes. Its facts
+ * don't pass `cleanFacts`, which would drop a chapter's public name and every
+ * date. What the database puts in them is held to an exact list of keys by
+ * `scripts/pglite/tiers/lake-state.mjs`.
+ */
+export type NightRow = Pick<Row, 'id' | 'at' | 'name'> &
+  (
+    | { kind: 'forget'; person: string; facts?: undefined }
+    | {
+        kind: 'state';
+        chapter?: string;
+        facts:
+          | WithoutId<LakeState['chapters'][number]>
+          | {
+              week: string;
+              kinds: ({ kind: string } & LakeChapterWeek['kinds']['any'])[];
+            }
+          | { rows: number; team_left_out: boolean };
+      }
+  );
+
+/**
+ * Writes one row of the night, and resolves once stdout has taken it, so a long
+ * night never fills the backlog that makes `writeRow` give up a request's row.
+ * Unlike `writeRow` it throws: the job must know that the night isn't whole.
+ */
+export function writeNightRow({ facts, ...row }: NightRow): Promise<void> {
+  const line = lineOf({ ...row, facts: facts && JSON.stringify(facts) });
+  return new Promise((resolve, reject) => {
+    process.stdout.write(line, 'utf8', (error) =>
+      error ? reject(error) : resolve(),
+    );
   });
 }
 

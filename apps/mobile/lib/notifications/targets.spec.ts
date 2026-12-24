@@ -294,21 +294,25 @@ describe("tappedChat (#8982)", () => {
   it("is the channel and the message a chat push is about", () => {
     expect(
       chatOf({ screen: "chat", channelId: "c1" }, { messageId: "m9" }),
-    ).toEqual({ channelId: "c1", messageId: "m9" });
+    ).toEqual({ channelId: "c1", threadRootId: null, messageId: "m9" });
     // Several messages in one push name none.
     expect(chatOf({ screen: "chat", channelId: "c1" })).toEqual({
       channelId: "c1",
+      threadRootId: null,
       messageId: null,
     });
   });
 
-  it("is nothing for a thread's reply, which the thread reads, or any other screen", () => {
+  it("names the thread a reply is in", () => {
     expect(
       chatOf(
         { screen: "chat", channelId: "c1", threadRootId: "r1" },
         { messageId: "m9" },
       ),
-    ).toBeNull();
+    ).toEqual({ channelId: "c1", threadRootId: "r1", messageId: "m9" });
+  });
+
+  it("is nothing for any other screen", () => {
     expect(chatOf({ screen: "events", eventId: "e1" })).toBeNull();
     expect(chatOf({ screen: "a-later-screen" })).toBeNull();
   });

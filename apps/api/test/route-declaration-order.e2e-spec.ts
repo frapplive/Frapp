@@ -17,6 +17,7 @@ import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
 import { createGuardStubs, AllowAllGuard } from './helpers/guard-stubs.factory';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 const CHAPTER_ID = 'chapter-1';
@@ -139,7 +140,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(() => {

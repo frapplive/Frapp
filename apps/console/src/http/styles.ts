@@ -340,10 +340,10 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd .top{padding:0 8px 0 4px}
   .sd .top span:last-child{display:none}
   .sd .fx{display:none}
-  .rw{height:36px;padding:0 10px;font-size:14px}
+  .rw{height:36px;padding:0 7px;font-size:14px}
   .rw svg{display:none}
   .nv{flex:1 1 100%;order:2;min-width:0}
-  .sbp{flex-direction:row;gap:4px;overflow-x:auto;scrollbar-width:none}
+  .sbp{flex-direction:row;gap:2px;overflow-x:auto;scrollbar-width:none}
   .sbp::-webkit-scrollbar{display:none}
   .rw{white-space:nowrap}
   .rw.phone{display:flex}

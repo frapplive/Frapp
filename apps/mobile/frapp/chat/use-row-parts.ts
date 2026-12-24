@@ -72,9 +72,12 @@ export function useRowParts(
   // Read again when the day turns, so the time's day words move.
   useLocalDay();
   const chips = useMentionChips(message);
+  // Over a card, only the note: the words sent can also name what it shows.
+  const note = drawnCardNote(message, card);
+  const words = note ?? message.content;
   const parsed = useMemo(
-    () => (quiet ? null : parseMessageBody(message.content, chips)),
-    [quiet, message.content, chips],
+    () => (quiet ? null : parseMessageBody(words, chips)),
+    [quiet, words, chips],
   );
   // Not over a deleted reply, which no longer says anything (#8205).
   const quoting = quiet ? null : message.reply_to_id;
@@ -117,10 +120,10 @@ export function useRowParts(
       ? TOMBSTONE_TEXT
       : message.is_deleted
         ? MESSAGE_WORDS.deleted
-        : message.content,
+        : words,
     parsed,
     card,
-    note: drawnCardNote(message, card),
+    note,
     edited: !quiet && showsEditedMarker(message),
     pinned: !quiet && message.is_pinned,
     quote,

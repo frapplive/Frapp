@@ -20,7 +20,7 @@ interface ChartProps {
   /** The series in a fixed order, which fixes their colours: an account keeps its colour whatever is filtered out. */
   series: readonly string[];
   points: readonly ChartPoint[];
-  /** False where the page filters the series itself (Metrics' account filter, in the address): the chips only name the colours. */
+  /** False where the page filters the series itself (Shipping's account filter, in the address): the chips only name the colours. */
   filter?: boolean;
   /** A dashed line across the plot at this value, with its words at its right end. */
   goal?: { value: number; label: string };

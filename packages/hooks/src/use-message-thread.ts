@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
@@ -10,13 +17,10 @@ import {
 } from "@repo/chat-core/realtime-manager";
 import {
   applyThreadRealtimeRow,
-  backfillThreadReplies,
   chatFollowedThreadsKey,
   chatThreadKey,
   chatThreadRepliesKey,
   discardThreadReply,
-  fetchThread,
-  loadThreadReplies,
   markThreadRead,
   outgoingGifOf,
   sendThreadReply,
@@ -26,21 +30,19 @@ import {
 } from "@repo/chat-core/threads";
 import {
   normalizeRow,
-  type ChannelCache,
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
-import {
-  cacheFromPage,
-  emptyCache,
-  oldestConfirmed,
-  selectMessages,
-} from "@repo/chat-core/cache";
+import { cacheFromPage, selectMessages } from "@repo/chat-core/cache";
 import { memberThreadKeys } from "./member-threads";
+import {
+  readThreadPage,
+  threadHasOlder,
+  threadParentRead,
+  threadRepliesRead,
+  type ThreadActionsClient,
+} from "./thread-reads";
 import { useFrappClient } from "./use-frapp-client";
-
-/** The Supabase client an app reads a thread's reactions and votes with. */
-export type ThreadActionsClient = Parameters<typeof fetchThread>[3];
 
 /**
  * One open message thread (#3785): its parent, its replies, the viewer's
@@ -78,87 +80,34 @@ export function useMessageThread(
     () => chatThreadKey(channelId, rootId),
     [channelId, rootId],
   );
-  const [hasOlder, setHasOlder] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
 
   const [connection, setConnection] = useState<ConnectionStatus>("live");
   useEffect(() => chatRealtime.subscribeStatus(setConnection), []);
 
-  const meta = useQuery({
-    queryKey: metaKey,
-    queryFn: () => fetchThread(api, channelId, rootId, supabase),
-    // Every open reads afresh: nothing feeds a closed thread's cache.
-    staleTime: 0,
-  });
+  const meta = useQuery(threadParentRead(api, channelId, rootId, supabase));
 
-  // The first read of this mount sets "Load earlier replies"; every later one
-  // (a poll, a reconnect, a refocus) only fills the gap since the newest held
-  // reply, and never turns that control back on. A first read counts once it
-  // lands, and only for the cache it landed in: after a failed one, or a
-  // cache cleared under the open panel, a live reply's one-reply cache is
-  // read in full again rather than gap-filled alone (#7421).
-  const readInto = useRef<object | null>(null);
   const replies = useQuery({
-    queryKey: repliesKey,
-    queryFn: async () => {
-      const held = queryClient.getQueryData<ChannelCache>(repliesKey);
-      const query =
-        queryClient
-          .getQueryCache()
-          .find({ queryKey: repliesKey, exact: true }) ?? null;
-      const first = query === null || readInto.current !== query;
-      if (first && !held?.order.length) {
-        const page = await loadThreadReplies(
-          queryClient,
-          api,
-          channelId,
-          rootId,
-          undefined,
-          supabase,
-        );
-        setHasOlder(page.hasMore);
-      } else {
-        await backfillThreadReplies(
-          queryClient,
-          api,
-          channelId,
-          rootId,
-          supabase,
-        );
-        // Reopened over a cache this mount didn't page: older replies may
-        // remain. One read of them settles it now, rather than offering "Load
-        // earlier replies" that may load nothing (#4034).
-        if (first) {
-          const oldest = oldestConfirmed(
-            queryClient.getQueryData<ChannelCache>(repliesKey),
-          );
-          if (oldest) {
-            try {
-              const page = await loadThreadReplies(
-                queryClient,
-                api,
-                channelId,
-                rootId,
-                oldest.created_at,
-                supabase,
-              );
-              setHasOlder(page.hasMore);
-            } catch {
-              // The held replies still show; the control offers the rest.
-              setHasOlder(true);
-            }
-          }
-        }
-      }
-      readInto.current = query;
-      return queryClient.getQueryData<ChannelCache>(repliesKey) ?? emptyCache();
-    },
-    // A closed thread's cache missed whatever was posted meanwhile.
-    staleTime: 0,
+    ...threadRepliesRead(queryClient, api, channelId, rootId, supabase),
     // Polling fallback (rule 5): while the manager polls the channel, this
     // reads the thread's gap on the same beat.
     refetchInterval: connection === "polling" ? POLL_INTERVAL_MS : false,
   });
+  // Told by whichever read paged the cache, which may be one that went out
+  // before this thread was on screen (`readThreadAhead`).
+  const subscribeCache = useCallback(
+    (onChange: () => void) => queryClient.getQueryCache().subscribe(onChange),
+    [queryClient],
+  );
+  const readHasOlder = useCallback(
+    () => threadHasOlder(queryClient, channelId, rootId),
+    [queryClient, channelId, rootId],
+  );
+  const hasOlder = useSyncExternalStore(
+    subscribeCache,
+    readHasOlder,
+    readHasOlder,
+  );
 
   // Live rows, for as long as the panel is open.
   useEffect(
@@ -236,7 +185,7 @@ export function useMessageThread(
     // Resolves with the failure rather than rejecting, so a click handler
     // can say so (`void` on a rejection would be an unhandled one).
     try {
-      const page = await loadThreadReplies(
+      await readThreadPage(
         queryClient,
         api,
         channelId,
@@ -244,7 +193,6 @@ export function useMessageThread(
         oldest.created_at,
         supabase,
       );
-      setHasOlder(page.hasMore);
       return { error: null as string | null };
     } catch (error) {
       return {

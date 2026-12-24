@@ -62,7 +62,7 @@ describe("the sidebar", () => {
     const { browser } = await signedIn();
     // An issue's page, which marks the Roadmap.
     const html = await (await browser.get(SERVER_PAGE)).text();
-    expect(placesOf(html)).toEqual(["/work", "/roadmap", "/metrics", "/health", "/agents"]);
+    expect(placesOf(html)).toEqual(["/work", "/roadmap", "/members", "/health", "/shipping", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
@@ -209,7 +209,7 @@ describe("the addresses", () => {
 
   it("links to the Hub from no page (#7172)", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/roadmap", "/work", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
+    for (const path of ["/roadmap", "/work", "/members", "/shipping", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
       const response = await browser.get(path);
       expect([path, response.status]).toEqual([path, 200]);
       const html = await response.text();
@@ -223,6 +223,9 @@ describe("the addresses", () => {
     const cases: [string, string][] = [
       // `/work` itself is the Work page now (#7420), so an issues-list link from before #6861 lands there.
       ["/work/roadmap", "/roadmap"],
+      // Metrics became Shipping when Members came.
+      ["/metrics?days=7&account=Account+A", "/shipping?days=7&account=Account+A"],
+      ["/metrics.json?days=7", "/shipping.json?days=7"],
       ["/work/pulls", "/work"],
       ["/work/new", "/issues/new"],
       ["/work/issues/6861", "/issues/6861"],
