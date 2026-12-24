@@ -79,7 +79,6 @@ export function SendLater({
         open={picking}
         onOpenChange={setPicking}
         title={SCHEDULE_COPY.scheduleMessage}
-        line={SCHEDULE_COPY.onYourClock}
       >
         {/* Mounted while open, so each opening starts at tomorrow's 9. */}
         {picking ? (

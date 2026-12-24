@@ -373,7 +373,6 @@ export function ServiceHistoryView() {
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <Line>{SERVICE_HISTORY_WORDS.line}</Line>
       {history.reviewed.length > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           <Picker<string>
@@ -510,7 +509,6 @@ export function ServiceReviewView() {
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      <Line>{SERVICE_REVIEW_WORDS.line}</Line>
       {queue.pending.length === 0 ? (
         <EmptyLine>{SERVICE_REVIEW_WORDS.none}</EmptyLine>
       ) : (

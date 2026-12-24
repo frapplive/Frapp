@@ -89,12 +89,9 @@ export const RESOURCES_WORDS = {
   /** A folder named in the address that this member doesn't have. */
   noSuchFolder: "This folder isn't here, or you can't see it",
   backToDocuments: "Back to Documents",
-  /** Board R4Empty, for an officer. */
   noDocuments: "No documents yet",
-  dayOneOfficer: "Each folder carries its own list of who can see and edit it.",
   /** Board R4Phones3, for a member: nothing is offered. */
-  dayOneMember:
-    "Officers put the chapter's files here. Minutes are filed here once a meeting is written up.",
+  dayOneMember: "Officers put the chapter's files here.",
   drive: "Google Drive",
   driveLine: "The chapter's folder, copied here and kept in step",
   connect: "Connect",

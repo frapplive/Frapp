@@ -312,7 +312,7 @@ describe("states", () => {
     state.resources = [];
     render(<BackworkView viewer={MEMBER} hold={null} />);
     expect(screen.getByRole("heading", { name: "No backwork yet" })).toBeInTheDocument();
-    expect(screen.getByText(/so the chapter can study from them/)).toBeInTheDocument();
+    expect(screen.getByText(/notes and keys go here/)).toBeInTheDocument();
     cleanup();
     render(<BackworkView viewer={{ uploads: false, admin: true }} hold={null} />);
     expect(screen.getByText(/Members who upload put old exams/)).toBeInTheDocument();

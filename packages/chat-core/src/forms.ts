@@ -144,8 +144,7 @@ export function readFormPayload(message: ChatMessage): FormPayload | null {
 /** Close form asks first, in the same words on web and the phone. */
 export const CLOSE_FORM_LABEL = "Close form";
 export const CLOSE_FORM_CONFIRM_TITLE = "Close this form?";
-export const CLOSE_FORM_CONFIRM_BODY =
-  "Nobody can answer or change their answers after this. Answers already sent stay.";
+export const CLOSE_FORM_CONFIRM_BODY = "Nobody can answer after this.";
 export const CLOSE_FORM_CONFIRM_LABEL = "Close form";
 
 /**
@@ -155,7 +154,7 @@ export const CLOSE_FORM_CONFIRM_LABEL = "Close form";
  * responses view), not only who can read them today.
  */
 const FORM_PRIVACY_NOTE =
-  "Your answers aren't posted in the chat. Only you and the person who posted this form can see them.";
+  "Only you and the person who posted this can see your answers.";
 
 /**
  * The form page's line above the questions: the privacy note on an open
