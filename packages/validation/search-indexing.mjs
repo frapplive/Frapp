@@ -13,6 +13,9 @@
  * Off means every page says `noindex, nofollow` twice over: in its robots meta
  * tag, and in an `X-Robots-Tag` response header that also covers what has no
  * `<head>` (images, PDFs, the share card). Pages stay reachable by direct link.
+ * A search engine reads either only on a page it may open, so a hidden site's
+ * robots.txt has to let the search engines in: turned away, they can still list
+ * the page's bare address.
  *
  * Plain JavaScript, not TypeScript under `src/`, because `next.config.js`
  * imports it and Node loads that file without a TypeScript step (the package's
