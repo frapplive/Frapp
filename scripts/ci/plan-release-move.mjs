@@ -22,13 +22,25 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { unfinishedDeploys } from "./check-next-deploy.mjs";
 import { requireEnv } from "./lib/env.mjs";
+import { resilientFetch } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { HOSTS, STABLE_TAGS, isAncestor, releaseBefore, releases, servedCommit, takenBack } from "./lib/release-rings.mjs";
-import { readServedCommit } from "./plan-staging-deploy.mjs";
 import { DEFAULT_HEALTH_URL } from "./production-release-pin.mjs";
 import { SENTRY_ORG } from "./verify-sentry-sourcemaps.mjs";
 
 const NAMES = { api: "the API", beta: "beta's apps", stable: "stable's apps" };
+
+/** The commit `/health` reports, or null when it can't be read. `/health` answers even when degraded. */
+export async function readServedCommit(healthUrl, { fetchImpl = resilientFetch } = {}) {
+  try {
+    const response = await fetchImpl(healthUrl, { headers: { Accept: "application/json" } });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return typeof body?.commit === "string" ? body.commit : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * `{ tag, sha, from, newest, rings, taken, unproven }`. `served(what)` answers the commit `api`,

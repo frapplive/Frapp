@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { releaseBefore, releases, stableReleases } from "../lib/release-rings.mjs";
-import { planMove, summary } from "../plan-release-move.mjs";
+import { planMove, readServedCommit, summary } from "../plan-release-move.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "release-move-"));
 const git = (args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -173,4 +173,19 @@ it("the summary lists what is given or taken back", async () => {
   assert.match(promote, /What stable gets:\n\n- Ship v0\.11\.0\n- Ship v0\.10\.0\n\n\[New errors on beta/);
   const api = summary({ move: "api", git, ...(await plan("api", USUAL)) });
   assert.match(api, /### Put the API on v0\.10\.0[\s\S]*What is taken back:\n\n- Ship v0\.11\.0\n\nThe beta apps move with it/);
+});
+
+describe("readServedCommit", () => {
+  const response = (status, body) => ({ ok: status < 300, status, json: async () => body });
+
+  it("reads /health's commit", async () => {
+    const sha = "2".repeat(40);
+    assert.equal(await readServedCommit("u", { fetchImpl: async () => response(200, { commit: sha }) }), sha);
+  });
+
+  it("is null, never a throw, for a failed, empty or thrown read", async () => {
+    assert.equal(await readServedCommit("u", { fetchImpl: async () => response(503, {}) }), null);
+    assert.equal(await readServedCommit("u", { fetchImpl: async () => response(200, { status: "ok" }) }), null);
+    assert.equal(await readServedCommit("u", { fetchImpl: async () => { throw new Error("ECONNRESET"); } }), null);
+  });
 });
