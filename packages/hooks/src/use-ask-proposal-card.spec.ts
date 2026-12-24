@@ -354,16 +354,29 @@ describe("askCardShownAfter and askCardEditedTask", () => {
 });
 
 describe("askEventInvitees", () => {
-  // The members read, with their roles; an alumnus advises the Cabinet.
+  // The members read, with their roles; an alumnus advises the Cabinet. The
+  // chapter leaves Alumni out of events for everyone (#8816).
+  const rolesData = [
+    { id: "cab", name: "Cabinet", system_key: null },
+    { id: "act", name: "Actives", system_key: "MEMBER" },
+    { id: "new", name: "New member", system_key: "NEW_MEMBER" },
+    {
+      id: "alum",
+      name: "Alumni",
+      system_key: "ALUMNI",
+      included_in_events: false,
+    },
+  ];
   const members = [
-    { user_id: "u-me", role_ids: ["cab"] },
-    { user_id: "u-sam", role_ids: ["cab"] },
+    { user_id: "u-me", role_ids: ["act", "cab"] },
+    { user_id: "u-sam", role_ids: ["act", "cab"] },
     { user_id: "u-alex", role_ids: ["new"] },
-    { user_id: "u-old", role_ids: ["cab"], is_alumni: true },
-    { user_id: "u-gone", role_ids: [], is_alumni: true },
+    { user_id: "u-old", role_ids: ["alum", "cab"] },
+    { user_id: "u-gone", role_ids: ["alum"] },
+    { user_id: "u-none", role_ids: [] },
   ];
   const roleName = (id: string) =>
-    ({ cab: "Cabinet", new: "New member" })[id] ?? null;
+    rolesData.find((role) => role.id === id)?.name ?? null;
 
   it("names the role and every person it brings in, an alumnus who holds it too", () => {
     const invitees = askEventInvitees(
@@ -373,6 +386,7 @@ describe("askEventInvitees", () => {
       } as NewEvent,
       members,
       roleName,
+      rolesData,
     );
     expect(invitees).toEqual({
       roles: [{ id: "cab", name: "Cabinet" }],
@@ -381,7 +395,7 @@ describe("askEventInvitees", () => {
     });
   });
 
-  it("brings in everyone but a role set apart, and a person named on their own, never an alumnus by everyone alone", () => {
+  it("brings in everyone but a role set apart, a person named on their own, and nobody the chapter leaves out of everyone", () => {
     const invitees = askEventInvitees(
       {
         ...event,
@@ -393,13 +407,41 @@ describe("askEventInvitees", () => {
       } as NewEvent,
       members,
       roleName,
+      rolesData,
     );
     expect(invitees?.people).toEqual(["u-me", "u-sam", "u-alex"]);
     expect(invitees?.allRequired).toBe(false);
   });
 
+  it("brings in a role the card invites though everyone leaves it out", () => {
+    const asked = (data: unknown) =>
+      askEventInvitees(
+        {
+          ...event,
+          attendance: {
+            everyone: "optional",
+            off: ["alum"],
+            roles: { alum: "optional" },
+          },
+        } as NewEvent,
+        members,
+        roleName,
+        data,
+      );
+    expect(asked(rolesData)?.people).toEqual([
+      "u-me",
+      "u-sam",
+      "u-alex",
+      "u-old",
+      "u-gone",
+    ]);
+    expect(asked(rolesData)?.roles).toEqual([{ id: "alum", name: "Alumni" }]);
+    // Who everyone leaves out isn't known yet, so nobody is counted.
+    expect(asked(undefined)?.people).toEqual([]);
+  });
+
   it("draws nothing for a card with no invite list, or on the calendar only, which says it in words", () => {
-    expect(askEventInvitees(event, members, roleName)).toBeNull();
+    expect(askEventInvitees(event, members, roleName, rolesData)).toBeNull();
     expect(
       askEventInvitees(
         {
@@ -408,6 +450,7 @@ describe("askEventInvitees", () => {
         } as NewEvent,
         members,
         roleName,
+        rolesData,
       ),
     ).toBeNull();
     expect(askEventInvitedLine(event)).toBe(ACT_COPY.everyone_required);

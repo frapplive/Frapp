@@ -64,7 +64,7 @@ export function driveRootFolder<
 }
 
 /** Who may connect and disconnect: the Drive routes' permission. */
-export function canManageDrive(
+function canManageDrive(
   permissions: readonly string[] | null | undefined,
 ): boolean {
   return can("chapter_docs:manage", permissions ?? []);

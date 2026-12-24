@@ -160,7 +160,7 @@ export function composerStateTarget(
  * The card a "card" state holds: a poll made from the plus menu, waiting
  * in the box until Send. Built literally so both shells draw the same face.
  */
-export function composerStateCard(): ComposerCard {
+function composerStateCard(): ComposerCard {
   let id = 0;
   const message = buildPollMessage(
     { question: W.askQuestion, options: [...W.cardOptions], closesAt: null },
@@ -213,7 +213,7 @@ function state(
   };
 }
 
-export const COMPOSER_STATES: readonly ComposerState[] = [
+const COMPOSER_STATES: readonly ComposerState[] = [
   state(
     "at rest",
     {},

@@ -221,7 +221,7 @@ export function movedFrom(path: string): string | null {
  * `/pulls?tab=needs_fix` on the section that holds those rows, and the Roadmap's old Stuck list (`?show=stuck`) on
  * Needs you (#7646). Only these exact paths: `/pulls/123` stays the pull request's own page.
  */
-export function workFrom(path: string, search: URLSearchParams): string | null {
+function workFrom(path: string, search: URLSearchParams): string | null {
   // The Roadmap's Stuck list is gone (#7646): a link to it lands where everything stuck is.
   if (path === ROADMAP_PATH && search.get("show") === "stuck") return STUCK_HREF;
   if (path === "/queue") {

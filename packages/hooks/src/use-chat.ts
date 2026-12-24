@@ -203,7 +203,7 @@ export function invalidateChannelSummaries(queryClient: QueryClient): void {
  * to cover this, so the channel-set mutations name it explicitly.
  * Message-level and read-receipt mutations deliberately do NOT.
  */
-export function invalidateChannelSet(
+function invalidateChannelSet(
   queryClient: QueryClient,
   options?: {
     /** Reads to pass over, a deleted channel's own (`forgetChannel`). */
@@ -373,7 +373,7 @@ export function useCategoryFollowers(categoryId: string) {
  * else under `["channels", "categories"]`: for a write that moves a channel
  * between categories without touching the rest of the channel set.
  */
-export function invalidateCategoryFollowers(queryClient: QueryClient): void {
+function invalidateCategoryFollowers(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({
     queryKey: ["channels", "categories"],
     predicate: (query) =>
@@ -1089,7 +1089,7 @@ export function resetRailCatchUp(): void {
  * it: nothing unread, no mention, the new cursor (#7465). What the counts'
  * refetch would answer, written in place; no row, no change.
  */
-export function markChannelReadInCounts(
+function markChannelReadInCounts(
   queryClient: QueryClient,
   channelId: string,
   lastReadAt: string,

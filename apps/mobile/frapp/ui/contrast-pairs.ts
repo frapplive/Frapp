@@ -36,7 +36,7 @@ export type PhoneContrastPair = ContrastPair<TextToken>;
  * scrolls up there under a floating header.
  */
 const SMALLEST_STATUS_BAR = 20;
-export const WASH_DEPTHS = {
+const WASH_DEPTHS = {
   "the top of the wash": 0,
   "a header's depth": SMALLEST_STATUS_BAR,
   "a section header's depth": SMALLEST_STATUS_BAR + size.paneHeaderCompact,
@@ -95,7 +95,7 @@ function washAt(depth: number): Paint[][] {
  * be lighter; that case waits on the device run (#3545), where the system's
  * own glass dims what is under it.
  */
-export const MID_CONTENT = mixHex(color.ground, color.text, 0.5);
+const MID_CONTENT = mixHex(color.ground, color.text, 0.5);
 
 const pairs: PhoneContrastPair[] = [];
 const add = (

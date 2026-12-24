@@ -30,7 +30,7 @@ import { interleavedBullets } from './minutes-text';
  * more closely: one pass over an hour of talk keeps the headline items and
  * drops the rest.
  */
-export const DRAFT_PART_CHARS = 24_000;
+const DRAFT_PART_CHARS = 24_000;
 
 /** Where in the meeting a part sits, told to the model. */
 export interface MinutesDraftPart {
@@ -142,7 +142,7 @@ function lines(texts: readonly string[]): string {
  * a whole line, never mid-point (the verifier's own cut is a plain slice).
  * These are the notes a draft keeps when the notes pass wrote none.
  */
-export function notesOfParts(parts: readonly MeetingDraftOutput[]): string {
+function notesOfParts(parts: readonly MeetingDraftOutput[]): string {
   const joined = parts
     .map((part) => part.discussion_log.trim())
     .filter((text) => text.length > 0)

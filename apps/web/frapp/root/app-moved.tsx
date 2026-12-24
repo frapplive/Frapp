@@ -47,7 +47,7 @@ export function readMoved(data: unknown): boolean {
  * only an answer sets it, and a failed request changes nothing. It needs no
  * provider and no session, so it covers sign-in and the public pages too.
  */
-export function useAppMoved(): boolean {
+function useAppMoved(): boolean {
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     if (window.location.origin === PRODUCTION_APP_ORIGIN) return;
@@ -131,7 +131,7 @@ const WEB_MOVED_DEVICES = APP_MOVED_DEVICES.filter(
   (device) => device.key !== "web",
 );
 
-export function AppMovedNotice() {
+function AppMovedNotice() {
   const here = useMovedDevice();
   return (
     <GateFrame label={APP_MOVED_WORDS.title}>

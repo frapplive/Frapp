@@ -12,7 +12,7 @@ import { db, miss } from "../harness.mjs";
 //     unsafe, whoever writes it, and lets the same write through when it also
 //     unmarks the role;
 //   - `self_assign_role` joins only a marked role of the member's own chapter,
-//     never for an alum; leaves only a marked one (#5650: a role an officer
+//     never for a holder of a role left out of events (#8816); leaves only a marked one (#5650: a role an officer
 //     gave, or stopped offering, stays until an officer takes it off); keeps
 //     every other id where it was; and writes nothing for a no-op;
 //   - it takes the role's lock before the member's, the order `delete_role`
@@ -237,7 +237,10 @@ console.log(
       );
     }
 
-    // Alumni.
+    // Alumni, left out of events as a new chapter's are (#8816).
+    await rows(`update roles set included_in_events = false where id = $1`, [
+      R.alumni,
+    ]);
     await rows(
       `update roles set permissions = '{}', self_assignable = true where id = $1`,
       [R.intramurals],
@@ -245,8 +248,8 @@ console.log(
     const alum = await memberId(U[1]);
     const alumJoin = await assign(alum, R.intramurals, true);
     check(
-      "an alum can't join a role, so an event's role invite can't skip the alumni check-in rule",
-      alumJoin.outcome === "alumni" && same(await ids(U[1]), [R.alumni]),
+      "someone left out of events can't join a role, so an event's role invite can't bring them in",
+      alumJoin.outcome === "left_out" && same(await ids(U[1]), [R.alumni]),
       { alumJoin, after: await ids(U[1]) },
     );
     await db.exec(
@@ -254,7 +257,7 @@ console.log(
     );
     const alumLeave = await assign(alum, R.intramurals, false);
     check(
-      "an alum can still leave a marked role they picked before",
+      "someone left out of events can still leave a marked role they picked before",
       alumLeave.outcome === "ok" && same(await ids(U[1]), [R.alumni]),
       { alumLeave, after: await ids(U[1]) },
     );

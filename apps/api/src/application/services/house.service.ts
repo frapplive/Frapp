@@ -8,7 +8,7 @@ import { inviteStatus } from './invite.service';
 
 export type HouseClass = { id: string; name: string };
 
-export type HouseMember = {
+type HouseMember = {
   id: string;
   user_id: string;
   display_name: string;

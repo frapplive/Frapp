@@ -35,7 +35,7 @@ const NOTE: Record<string, string> = {
 };
 
 /** The anchor a domain's row has on Uptime. */
-export const uptimeHref = (key: string) => `${UPTIME_PATH}#uptime-${key}`;
+const uptimeHref = (key: string) => `${UPTIME_PATH}#uptime-${key}`;
 
 /** `GET /health/uptime.json`: each domain's state, its 30 days, its share up and its newest round trip. `grantIssue` is where a row that needs access is put right. */
 export function uptimeData(rows: readonly UptimeRow[], now: Date, grantIssue: number): UptimeData {

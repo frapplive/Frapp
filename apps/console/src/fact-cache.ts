@@ -22,7 +22,7 @@ import { itemOf, type Area, type Change, type Fact } from "./changes.js";
 /** The longest a read is kept when it does not say. */
 export const KEPT_MS = 60_000;
 /** How many reads are kept at once; the one used longest ago goes first. */
-export const KEPT_MOST = 500;
+const KEPT_MOST = 500;
 
 export interface KeptBy {
   /** The lists (areas) whose change makes this read stale. Empty for a read only its ceiling and `drop` end. */

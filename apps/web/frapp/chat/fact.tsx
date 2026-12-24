@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** A fact row's frame, for a row drawn without `Fact` (a list's first row). */
-export const FACT_ROW_CLASS =
+const FACT_ROW_CLASS =
   "fr:flex fr:min-h-row-compact fr:items-start fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2.5 fr:first:border-t-0";
 
 /**

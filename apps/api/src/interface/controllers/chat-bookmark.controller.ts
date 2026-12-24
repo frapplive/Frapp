@@ -30,7 +30,7 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 
-export const SAVED_MESSAGES_GONE = 'Saved messages are no longer in Frapp.';
+const SAVED_MESSAGES_GONE = 'Saved messages are no longer in Frapp.';
 
 /**
  * Kept only for the mobile builds already in the stores. Saved messages were

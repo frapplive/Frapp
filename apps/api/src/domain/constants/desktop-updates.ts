@@ -7,7 +7,7 @@
  * `GET /v1/desktop/updates/:file`. So the staging API can hand out nothing
  * from production's bucket, and the reverse.
  */
-export const DESKTOP_RELEASES_BUCKETS = {
+const DESKTOP_RELEASES_BUCKETS = {
   production: 'frapp-live-downloads',
   staging: 'frapp-live-downloads-staging',
 } as const;

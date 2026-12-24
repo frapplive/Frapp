@@ -37,7 +37,7 @@ export interface MemberPresence {
   line: string | null;
 }
 
-export const NO_PRESENCE: MemberPresence = { status: null, line: null };
+const NO_PRESENCE: MemberPresence = { status: null, line: null };
 
 /**
  * One member's dot and custom status line (#4633), `NO_PRESENCE` until the

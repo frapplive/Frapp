@@ -79,7 +79,7 @@ export function useTaskMention(taskId: string) {
  * reminder as the send returns, and no realtime carries a task's count, so a
  * sender's own chip asks again once the send has had time to land.
  */
-export const TASK_MENTION_REFRESH_AFTER_SEND_MS = 2_500;
+const TASK_MENTION_REFRESH_AFTER_SEND_MS = 2_500;
 
 /**
  * Call with a body just sent: when it mentions a task, the chapter's chips and

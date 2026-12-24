@@ -279,7 +279,8 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - `role_picks` come from the server's own resolve.
 
 ## Mentioning a task, an event or a document
-- The body holds no title, and every preview says "a task" (or event, or document), because one body serves every reader.
+- The body holds no title. A preview says "a task" (or event, or document), because one body serves every reader.
+- A push, a reaction notice, a reminder and the channel list know their reader, so they name an event to someone who may see it, by the event's own read rule. If that can't be read they say "an event" and still go out. A preview rewritten after an edit says "an event" to everyone.
 
 ## Imported archive messages
 

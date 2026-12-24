@@ -6,6 +6,13 @@ import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type { StoredReminderMessage } from '#domain/repositories/chat-message-reminder.repository.interface';
 import {
+  SPRING_LINE,
+  SPRING_TOKEN,
+  buildEventNames,
+  spring,
+} from '#test/helpers/chat-event-names.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
   InvalidInputError,
   NotAllowedError,
 } from '#domain/errors/domain-error';
@@ -54,7 +61,7 @@ const READS = {
   blockedUserIds: [] as string[],
 };
 
-function build() {
+function build(eventNames = buildEventNames().eventNames) {
   const reminderRepo = {
     upsert: jest.fn().mockImplementation((_u, messageId, _c, remindAt) =>
       Promise.resolve({
@@ -80,6 +87,7 @@ function build() {
     reminderRepo,
     channelAccess as never,
     userRepo as never,
+    eventNames,
   );
   return { service, reminderRepo, channelAccess, userRepo };
 }
@@ -172,6 +180,52 @@ describe('ChatReminderService', () => {
   });
 
   describe('listFor', () => {
+    it.each([
+      [
+        'names an event that invites the member',
+        BASE_ROLE.actives,
+        SPRING_LINE,
+      ],
+      [
+        'says "an event" of one that leaves them out',
+        BASE_ROLE.alumni,
+        'an event',
+      ],
+    ])('%s, in one read for every row', async (_label, role, preview) => {
+      const events = buildEventNames({ events: [spring()], roles: [role] });
+      const { service } = build(events.eventNames);
+
+      const rows = await service.listFor(
+        ['rem-1', 'rem-2', 'rem-3'].map((id) =>
+          stored({ id, message: message({ content: SPRING_TOKEN }) }),
+        ),
+        NOW.getTime(),
+        READS,
+      );
+
+      expect(rows.map((row) => row.preview)).toEqual([
+        preview,
+        preview,
+        preview,
+      ]);
+      expect(events.eventRepo.findByIds).toHaveBeenCalledTimes(1);
+      expect(events.memberRepo.findByUserAndChapter).toHaveBeenCalledTimes(1);
+    });
+
+    it('still lists them, with "an event", when the events can’t be read', async () => {
+      const events = buildEventNames({ roles: [BASE_ROLE.actives] });
+      events.eventRepo.findByIds.mockRejectedValue(new Error('down'));
+      const { service } = build(events.eventNames);
+
+      const [row] = await service.listFor(
+        [stored({ message: message({ content: SPRING_TOKEN }) })],
+        NOW.getTime(),
+        READS,
+      );
+
+      expect(row.preview).toBe('an event');
+    });
+
     it('lists the caller’s reminders from the member read and names the author', async () => {
       const { service } = build();
 

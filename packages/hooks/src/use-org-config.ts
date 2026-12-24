@@ -25,7 +25,7 @@ import type {
 } from "@repo/validation";
 
 /** A workflow row in the merged config: catalog presentation + chapter state. */
-export interface OrgWorkflow {
+interface OrgWorkflow {
   key: string;
   label: string;
   enabled: boolean;
@@ -37,7 +37,7 @@ export interface OrgWorkflow {
  * The singleton dues config returned by `GET /chapters/:id/config`. Sourced from
  * the shared zod schema so the web shape can't drift from the wire contract.
  */
-export type OrgDues = ChapterDuesConfig;
+type OrgDues = ChapterDuesConfig;
 
 /**
  * The singleton points anti-fraud policy returned by

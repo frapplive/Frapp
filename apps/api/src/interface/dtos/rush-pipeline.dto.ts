@@ -117,7 +117,7 @@ export class RushTagDto implements RushTag {
   created_at: string;
 }
 
-export class RushSignUpDto implements RushSignUp {
+class RushSignUpDto implements RushSignUp {
   @ApiProperty({
     format: 'date-time',
     description:
@@ -241,7 +241,7 @@ export class RushBidDto implements RushBidView {
   bid_invite_sent: null;
 }
 
-export class RushProspectInviteDto implements RushProspectInvite {
+class RushProspectInviteDto implements RushProspectInvite {
   @ApiProperty({ format: 'date-time' })
   sent_at: string;
 

@@ -14,7 +14,7 @@ export type FaceSize =
   | "card"
   | "stage"
   | "portrait";
-export type FaceShape = "person" | "thing" | "notice";
+type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
   /** Whose face, or what: read out, and the source of the initials. */

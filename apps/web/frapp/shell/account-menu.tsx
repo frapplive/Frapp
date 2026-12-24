@@ -27,7 +27,7 @@ import { PAGE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
 import { useShellAccess } from "./use-shell-access";
 
-export const ACCOUNT_MENU_WORDS = {
+const ACCOUNT_MENU_WORDS = {
   /** Under What's new while an entry waits to be read. */
   whatsNewUnread: "New since you last looked",
 } as const;

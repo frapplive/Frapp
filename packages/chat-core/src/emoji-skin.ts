@@ -9,7 +9,7 @@
  */
 
 /** The five tones, lightest first (U+1F3FB to U+1F3FF). */
-export const SKIN_TONE_MODIFIERS = [
+const SKIN_TONE_MODIFIERS = [
   "\u{1F3FB}",
   "\u{1F3FC}",
   "\u{1F3FD}",

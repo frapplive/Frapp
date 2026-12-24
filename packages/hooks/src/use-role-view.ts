@@ -1,8 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { hsvToHex, type Hsv } from "@repo/color";
 import {
+  ROLE_AREAS,
+  ROLE_AREA_FIELDS,
   ROLE_COLOR_PICKER_COPY,
   ROLE_COLOR_SWATCHES,
+  ROLE_INCLUSION_COPY,
   SELF_ASSIGNABLE_REFUSAL_COPY,
   SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
   commitRoleColorHex,
@@ -14,7 +17,10 @@ import {
   roleColorLabel,
   roleColorPickNote,
   roleColorPickerStart,
+  roleHasInclusionSwitches,
+  roleIncludes,
   selfAssignableRefusal,
+  type RoleArea,
   type RoleColorPick,
 } from "@repo/validation";
 import { useOverrideOverlay } from "./permission-overlay";
@@ -67,6 +73,54 @@ type RoleUpdateBody = Parameters<
   ReturnType<typeof useUpdateRole>["mutateAsync"]
 >[0]["body"];
 
+/** A field of a role that is one switch on its page. */
+type RoleSwitchField =
+  "mentionable" | "self_assignable" | (typeof ROLE_AREA_FIELDS)[RoleArea];
+
+/**
+ * The page's own switches (#8816): each shows its new position from the
+ * press and saves its own field, so flipping several in a row keeps every
+ * one. They save one after another, which leaves a switch flipped twice as
+ * it was last pressed; `save` resolves once the roles are read again, so
+ * dropping the flip then shows the saved role, and a refused one goes back.
+ */
+function useRoleFlips(
+  role: TieredRole,
+  save: (body: RoleUpdateBody) => Promise<unknown>,
+) {
+  const [flips, setFlips] = useState<
+    Partial<Record<RoleSwitchField, { on: boolean }>>
+  >({});
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const flip = (field: RoleSwitchField, on: boolean) => {
+    const pressed = { on };
+    setFlips((was) => ({ ...was, [field]: pressed }));
+    const done = () =>
+      setFlips((was) => {
+        if (was[field] !== pressed) return was;
+        const rest = { ...was };
+        delete rest[field];
+        return rest;
+      });
+    saving.current = saving.current
+      .then(() => save({ [field]: on }))
+      .then(done, done);
+  };
+  const shown: TieredRole = { ...role };
+  for (const [field, pressed] of Object.entries(flips)) {
+    shown[field as RoleSwitchField] = pressed.on;
+  }
+  return { shown, flip };
+}
+
+/** Each Included in row's glyph: its place's own, by name for both apps. */
+const ROLE_AREA_SYMBOLS = {
+  events: "calendar",
+  tasks: "task",
+  study_hours: "study",
+  points: "points",
+} as const satisfies Record<RoleArea, string>;
+
 /** Everything above a role page's drawing. */
 export function useRoleView(
   data: RolesPageData,
@@ -75,6 +129,8 @@ export function useRoleView(
 ) {
   const { roles, tiers, reach, canManage, memberCounts, holders } = data;
   const updateRole = useUpdateRole();
+  // The switches' own, so one saving doesn't hold Color.
+  const updateSwitch = useUpdateRole();
   const deleteRole = useDeleteRole();
   const [membersOpen, setMembersOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -92,14 +148,14 @@ export function useRoleView(
     : lockedWordFor({ canManage, reach }, editable);
   const writable = editable && !isOffline;
 
-  /** One field saved; a failure is said, then rethrown for the caller. */
-  const save = (body: RoleUpdateBody) =>
-    updateRole.mutateAsync({ id: role.id, body }).catch((error: unknown) => {
-      failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
-      throw error;
-    });
-  /** A save whose failure is said and goes no further (a picker, a switch). */
-  const saveQuietly = (body: RoleUpdateBody) => void save(body).catch(() => {});
+  const sayFailed = (error: unknown) =>
+    failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
+  /** A picker's save, whose failure is said and goes no further. */
+  const saveQuietly = (body: RoleUpdateBody) =>
+    void updateRole.mutateAsync({ id: role.id, body }).catch(sayFailed);
+  const { shown, flip } = useRoleFlips(role, (body) =>
+    updateSwitch.mutateAsync({ id: role.id, body }).catch(sayFailed),
+  );
 
   const remove = () => {
     setConfirming(false);
@@ -118,11 +174,24 @@ export function useRoleView(
 
   const pickRefusal = role.system_key
     ? null
-    : selfAssignableRefusal({
-        system_key: role.system_key,
-        tier_id: tier?.id ?? null,
-        permissions: role.permissions,
-      });
+    : selfAssignableRefusal({ ...shown, tier_id: tier?.id ?? null });
+
+  /**
+   * Included in (#8816): one switch per area, each saving its own field, or
+   * none where the role has no switches (Everyone, and a role members pick
+   * themselves).
+   */
+  const inclusions = roleHasInclusionSwitches(shown)
+    ? ROLE_AREAS.map((area) => ({
+        area,
+        symbol: ROLE_AREA_SYMBOLS[area],
+        title: ROLE_INCLUSION_COPY.rows[area],
+        /** The switch's own name: "Points" alone wouldn't say what it does. */
+        label: `${ROLE_INCLUSION_COPY.heading} ${ROLE_INCLUSION_COPY.rows[area]}`,
+        on: roleIncludes(shown, area),
+        set: (on: boolean) => flip(ROLE_AREA_FIELDS[area], on),
+      }))
+    : [];
 
   return {
     tier,
@@ -131,9 +200,11 @@ export function useRoleView(
     editable,
     lockedReason,
     writable,
-    /** A save is in flight: the switches and Color hold. */
-    saving: updateRole.isPending,
+    /** Offline, or a pick being saved: Color holds. */
+    colorHeld: isOffline || updateRole.isPending,
     saveQuietly,
+    mentionable: shown.mentionable,
+    setMentionable: (on: boolean) => flip("mentionable", on),
     /** A failed rename says "Couldn't rename X" in a toast (#7595). */
     rename: (name: string) =>
       savedOrSaid(
@@ -160,15 +231,15 @@ export function useRoleView(
     mentionWords: everyone
       ? ROLES_PAGE_WORDS.everyoneMention
       : ROLES_PAGE_WORDS.mention,
+    pickable: shown.self_assignable,
+    setPickable: (on: boolean) => flip("self_assignable", on),
     /** Non-chapter business: why a role can't be one yet, else what it means. */
     pickableMeta:
-      pickRefusal && !role.self_assignable
+      pickRefusal && !shown.self_assignable
         ? SELF_ASSIGNABLE_REFUSAL_COPY[pickRefusal]
         : SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
-    pickableDisabled:
-      !writable ||
-      updateRole.isPending ||
-      (!!pickRefusal && !role.self_assignable),
+    pickableDisabled: isOffline || (!!pickRefusal && !shown.self_assignable),
+    inclusions,
   };
 }
 

@@ -50,7 +50,7 @@ export function extensionDecidedLine(
   return null;
 }
 
-export const taskExtensionKeys = {
+const taskExtensionKeys = {
   blocked: (chapterId: string | null) =>
     ["task-extensions", chapterId, "blocked"] as const,
 };

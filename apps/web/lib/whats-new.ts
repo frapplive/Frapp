@@ -37,7 +37,7 @@ export const WHATS_NEW_SEEN_STORAGE_KEY = "frapp.web.whats-new-seen";
  * showed the newest entry, and this browser hasn't opened What's new since.
  * Holds that entry's `releaseNoteVersion`.
  */
-export const WHATS_NEW_QUIET_STORAGE_KEY = "frapp.web.whats-new-quiet";
+const WHATS_NEW_QUIET_STORAGE_KEY = "frapp.web.whats-new-quiet";
 
 export function readWhatsNewSeen(): string | null {
   try {

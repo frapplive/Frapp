@@ -39,7 +39,7 @@ export function useWarmSettingsPages(
  * next, without asking for all of them. Web's window and the phone's lists
  * both read it here.
  */
-export const WARM_ON_OPEN = 3;
+const WARM_ON_OPEN = 3;
 
 /**
  * The pages a list warms as it opens on `opened`: that page, then the first

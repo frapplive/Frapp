@@ -1,5 +1,4 @@
 import type { QueryKey } from "@tanstack/react-query";
-import { alumniRoleIdOf } from "@repo/validation";
 import { pickFields } from "./kept-rows";
 import type { KeptShellPartName } from "./kept-shell";
 import { accessibleChaptersKey, currentChapterQueryKey } from "./use-chapters";
@@ -7,7 +6,6 @@ import { categoriesQueryKey } from "./use-chat";
 import { chatSidebarKeys } from "./use-chat-sidebar";
 import { eventsQueryKey, keptEventList } from "./use-events";
 import { rosterQueryKey } from "./use-members";
-import { rolesQueryKey } from "./use-roles";
 import { keptCalendarTasks, taskKeys } from "./use-tasks";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -95,13 +93,6 @@ export const KEPT_SHELL_PARTS: readonly KeptShellPart[] = [
     keep: (data, _chapterId, viewerId) => keptCalendarTasks(data, viewerId),
   },
   { name: "roles", key: accessibleChaptersKey, keep: keptRoles },
-  // Which role is the alumni one: an alumnus is held to fewer events.
-  {
-    name: "alumni",
-    key: rolesQueryKey,
-    keep: (data) =>
-      Array.isArray(data) ? (alumniRoleIdOf(data) ?? null) : undefined,
-  },
   // The channel list's headings, and the member's own pins and folds, so the
   // kept channels stand where the live ones will.
   { name: "categories", key: categoriesQueryKey, keep: keptCategories },

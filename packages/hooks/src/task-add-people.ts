@@ -91,7 +91,7 @@ export function useTaskAddPeople(
   const who = useTaskWhoChoices({
     sets: false,
     enabled: forOfficer,
-    // An alumnus given it before they left is on it still.
+    // Someone given it who has since left the chapter is on it still.
     keep: { userIds: [...onTask] },
   });
   const choices = useMemo(
@@ -105,11 +105,11 @@ export function useTaskAddPeople(
   const lastSent = useRef<readonly string[]>([]);
   // Which opening of the finder is on screen, so an Add knows if its own went.
   const opening = useRef(0);
-  // A pick given the task meanwhile, or no longer active, neither counts nor
-  // goes: the API turns away the whole list for one person who left.
-  const active = new Set(who.directory.activeIds);
+  // A pick given the task meanwhile, or no longer in the chapter, neither
+  // counts nor goes: the API turns away the whole list for one who left.
+  const members = new Set(who.directory.people.map((person) => person.userId));
   const canGo = (userIds: Iterable<string>) =>
-    [...userIds].filter((userId) => !onTask.has(userId) && active.has(userId));
+    [...userIds].filter((userId) => !onTask.has(userId) && members.has(userId));
   const adding = canGo(picks);
 
   const toggle = useCallback(
@@ -150,7 +150,7 @@ export function useTaskAddPeople(
   return {
     offered:
       forOfficer &&
-      (who.loading || who.directory.activeIds.some((one) => !onTask.has(one))),
+      (who.loading || [...members].some((userId) => !onTask.has(userId))),
     choices,
     loading: who.loading,
     picked: (choice) => onTask.has(choice.id) || picks.has(choice.id),

@@ -26,6 +26,7 @@ import {
 } from "./role-assignment";
 import { COUNCIL_SCHOOL_REFUSAL, SCHOOL_SHARES_MAX } from "./council-school";
 import { subscriptionRefusalFromServerMessage } from "./subscription";
+import { TASK_AUDIENCE_COPY } from "./task-audience";
 import {
   SELF_ASSIGNABLE_REFUSAL_COPY,
   type SelfAssignableRefusal,
@@ -106,8 +107,9 @@ export function copyForErrorCode(code: string | null): string | null {
   }
   // Self-assignable roles (#4958): marking a role members can't safely pick.
   // `role.not_self_assignable` has no copy of its own: the API sends it for a
-  // refused join or leave, an alum's join, and two save races (one an
-  // officer's), each with its own sentence, read from SERVER_MESSAGE_COPY.
+  // refused join or leave, a join by someone left out of events, and two save
+  // races (one an officer's), each with its own sentence, read from
+  // SERVER_MESSAGE_COPY.
   if (code in SELF_ASSIGNABLE_REFUSAL_COPY) {
     return SELF_ASSIGNABLE_REFUSAL_COPY[code as SelfAssignableRefusal];
   }
@@ -201,14 +203,13 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
   [CARD_DECLINED_MESSAGE]: CARD_DECLINED_MESSAGE,
   // Self-assignable roles (#4958, `RbacService`), each sent with the code
   // `role.not_self_assignable` and already in its reader's words: a member's
-  // refused join or leave, an alum's join, a pick that raced an officer's
-  // change, and an officer's save that raced a mark.
+  // refused join or leave, a join by someone left out of events, a pick that
+  // raced an officer's change, and an officer's save that raced a mark.
   "Officers give this role. Ask one if you need it.":
     "Officers give this role. Ask one if you need it.",
   "Officers take this role away. Ask one if you need it gone.":
     "Officers take this role away. Ask one if you need it gone.",
-  "Alumni don't pick roles. Ask an officer if you need one.":
-    "Alumni don't pick roles. Ask an officer if you need one.",
+  "Ask an officer for this role.": "Ask an officer for this role.",
   "This role changed while you were saving. Reload and try again.":
     "This role changed while you were saving. Reload and try again.",
   "Members started picking this role while you were saving. Reload and try again.":
@@ -249,14 +250,16 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
     "A time was already scheduled for this. Open the event from the card.",
   "Link an event you made for this Find a time":
     "Only the event you just made can be linked to this Find a time.",
+  // Study hours, for someone a role's switch leaves out (#8816)
+  "You're not included in study hours.": "You're not included in study hours.",
+  "Someone picked isn't included in study hours.":
+    "Someone you picked isn't included in study hours.",
   // Check-in
   "Already checked in for this event": "You're already checked in.",
   "This event has an invalid check-in area; an officer needs to redraw it":
     "This event's check-in zone needs fixing. Ask an officer to redraw it.",
   "You need to be at the event to check in":
     "You need to be at the event to check in.",
-  "Alumni members cannot check in to chapter events":
-    "Alumni can't check in to chapter events.",
   "That check-in code is not valid for this event, or it has expired":
     "That code is wrong or has expired. Ask the host for the current one.",
   "You are not eligible to check in for this event":
@@ -411,6 +414,18 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
   "Service entry approval failed — entry is no longer eligible or points were already awarded":
     "These hours were already reviewed.",
   // Tasks and events
+  // Who a task is for (`TaskAudienceReader`): the set reaches nobody now, or
+  // someone picked, or a role added, has gone since the form was opened.
+  [TASK_AUDIENCE_COPY.nobodyInRole]: `${TASK_AUDIENCE_COPY.nobodyInRole}.`,
+  [TASK_AUDIENCE_COPY.nobodyInGroup]: `${TASK_AUDIENCE_COPY.nobodyInGroup}.`,
+  [TASK_AUDIENCE_COPY.nobodyInTier]: `${TASK_AUDIENCE_COPY.nobodyInTier}.`,
+  [TASK_AUDIENCE_COPY.nobodyInChapter]: `${TASK_AUDIENCE_COPY.nobodyInChapter}.`,
+  "Everyone you pick must be a member of the chapter":
+    "Someone you picked isn't in the chapter anymore.",
+  "That role isn't in this chapter": "That role isn't in the chapter anymore.",
+  "Assign it to a member of the chapter": "Pick someone who's in the chapter.",
+  "This task isn't up for grabs for you":
+    "This task isn't up for grabs for you.",
   "Only completed tasks can be rejected":
     "Only a task marked done can be sent back.",
   "Cannot reject a task that has already been confirmed and points awarded":

@@ -87,6 +87,10 @@ const role = (
     tier_id: tierId,
     permission_overrides: overrides,
     self_assignable: false,
+    included_in_events: true,
+    included_in_tasks: true,
+    included_in_study_hours: true,
+    included_in_points: true,
     created_at: '2026-11-11T00:00:00Z',
   };
 };

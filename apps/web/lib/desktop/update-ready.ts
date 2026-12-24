@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { desktopBridge } from "@/lib/desktop/bridge";
 
 /** How often the page asks the shell about its updating. */
-export const UPDATE_STATUS_POLL_MS = 60_000;
+const UPDATE_STATUS_POLL_MS = 60_000;
 
 /**
  * What the page offers about the desktop app's own version:
@@ -21,7 +21,7 @@ export type DesktopUpdate =
 type Status = { updates: boolean; ready: string | null; failing: boolean };
 
 /** Whether this shell reports its updating (a build from 2026-12-03 on). */
-export function shellReportsUpdates(): boolean {
+function shellReportsUpdates(): boolean {
   const bridge = desktopBridge();
   return typeof bridge?.updateStatus === "function" && typeof bridge.restartToUpdate === "function";
 }

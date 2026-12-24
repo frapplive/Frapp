@@ -1513,7 +1513,7 @@ export class ChannelLatestMessageDto {
 
   @ApiProperty({
     description:
-      'The message body, cut to its first 500 characters. Empty for a card or a file-only message.',
+      'The message body, cut to its first 500 characters, for a preview. Empty for a card or a file-only message. A record it mentions is in words: an event the caller may see by its name, any other as “a task”, “an event” or “a document”.',
   })
   content: string;
 

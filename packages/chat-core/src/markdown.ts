@@ -35,10 +35,7 @@ export { remarkRecordMentions } from "./markdown-record-mentions";
 
 // Only the combined check is exported, not its two halves: a renderer that
 // asked one of them would pay the other's parse.
-export {
-  MAX_MESSAGE_MARKDOWN_DEPTH,
-  remarkDepthCap,
-} from "./markdown-depth-cap";
+export { remarkDepthCap } from "./markdown-depth-cap";
 
 /**
  * Whether a body should skip remark's parse and render as its raw text,

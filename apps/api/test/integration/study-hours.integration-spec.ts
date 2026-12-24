@@ -40,7 +40,7 @@ describeIntegration('Study hours', () => {
     hours = new SupabaseStudyHoursRepository(supabase);
     sessions = new SupabaseStudySessionRepository(supabase);
     timer = new StudyTimerService(sessions, {
-      isAlumni: () => Promise.resolve(false),
+      isIncluded: () => Promise.resolve(true),
       memberHasAnyPermission: () => Promise.resolve(false),
     } as never);
 

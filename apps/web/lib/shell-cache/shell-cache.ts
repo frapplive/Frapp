@@ -53,8 +53,7 @@ export { SHELL_CACHE_PREFIX, clearShellCache } from "./shell-cache-clear";
  * has none and keeps its own rows. The sections' heights are the exception
  * (`keptRowBuild`).
  */
-export const SHELL_CACHE_BUILD =
-  process.env.NEXT_PUBLIC_SENTRY_RELEASE || "local";
+const SHELL_CACHE_BUILD = process.env.NEXT_PUBLIC_SENTRY_RELEASE || "local";
 
 /** The part name the identity row is stored under (never `["user","me"]`). */
 export const IDENTITY_PART = "me";

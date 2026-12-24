@@ -23,14 +23,26 @@ What someone changing events, the calendar or attendance has to know and can't g
   - Picked tiers are stored as picked, and the database turns them into role ids. An event that has ended keeps the audience it had.
   - Someone who isn't invited gets a 404 on every read, never a 403. `events:update` holders are exempt, so they can find what they need to edit.
   - Deleting a role takes it off its members but leaves its id on events. An id that matches nobody is expected.
-- <a id="limited-event-in-chat"></a>An event that leaves anyone out never posts its details card to chat, because Realtime sends the card to every reader of the channel. It posts a mention, and each reader's app draws it from that reader's own access. An edit that narrows the audience rewrites the cards already posted.
+- <a id="limited-event-in-chat"></a>An event that leaves anyone out, whoever [everyone leaves out](#who-everyone-leaves-out) included, never posts its details card to chat, because Realtime sends the card to every reader of the channel. It posts a mention, and each reader's app draws it from that reader's own access. An edit that narrows the audience rewrites the cards already posted.
 - Accepted: a push already on someone's phone can't be taken back when the audience narrows.
 - Sharing or inviting never changes who can read a channel.
+
+## Who everyone leaves out
+- An event for everyone doesn't invite whoever the roles' Events for everyone switches leave out, or members with no base role ([`rbac.md` § Included in](rbac.md#included-in)).
+- The switches are read when the event is made, and the answer is stored on it: `excluded_role_ids`, and `no_base_role` with `base_role_ids`. Every later check reads the event alone, so flipping a switch changes only events made after. Don't read the switches anywhere else.
+- The API writes the answer, not the form, so an event made in chat, from a suggestion or on an older phone build leaves out the same people.
+- An event that wasn't for everyone and is opened to everyone reads the switches then. Any other edit keeps who it was for.
+- Every meeting of a repeating event is for the same people as the first. A duplicate is a new event and reads the switches.
+- Naming a role, its tier or a person as Required or Optional invites them, and the same goes for members with no base role.
+- A member who makes an event for everyone that would leave them out is invited to it by name, or they couldn't open, change or delete it. The same holds when they edit it. An officer's edit can still take them off by name. An `events:update` holder isn't added, because they see every event.
+- Someone left out sees "Private event" where the event is shared in a channel they read, with no name, day or place. It shows nowhere else: not on Calendar, in search, in a link, in a notification, in a calendar feed or in Frapp Intelligence. `events:update` holders still see every event.
+- A chat notification still names the event for whoever it invites.
+- Events from before the switches (#8816) keep who they were for. Their alumni see them, and are held to nothing: not required, never absent, no check-in. `unheld_role_ids` says so on the event, and is empty on later ones.
 
 ## Dates, tentative and on the calendar only
 - The days of an all-day event have no time zone. Its `start_time` and `end_time` are the saving request's midnights, stored only so that range reads find the event. Never show them, and never send a "starts soon" reminder from them.
 - A save that sends times without `timing` makes the event a timed one, because only builds from before all-day events send that.
-- An event on the calendar only takes no attendance, carries no points and requires nobody, and it counts neither way in anyone's standing.
+- An event on the calendar only takes no attendance, carries no points and requires nobody, and it counts neither way in anyone's standing. It can still invite someone by name, which is how its maker keeps it when a switch leaves them out.
 
 ## Agenda and attachments
 - Once the meeting starts the agenda is locked, except check-offs, Tabled marks and New business (Paul, 2026-11-20).
@@ -48,7 +60,7 @@ What someone changing events, the calendar or attendance has to know and can't g
 - The reader's own access to the event decides what they see, whichever channel it shows in.
 
 ## Suggested agenda items
-- Suggestions are drawn only from the minutes of events with the same audience, and never from Standards, because everyone invited reads the agenda.
+- Suggestions are drawn only from the minutes of events with the same audience, and never from Standards, because everyone invited reads the agenda. A meeting everyone could see also counts for a later one for everyone that leaves some out, so a chapter's meetings still follow each other after a role is switched out. Never the other way round.
 - Each suggestion keeps the audience it was written for and is dropped when the event's audience changes.
 - Tabled items need no AI and still show when AI is off.
 - Adding a suggestion reuses its id as the item's id, so adding it twice makes one item.
@@ -74,7 +86,6 @@ What someone changing events, the calendar or attendance has to know and can't g
 - A member whose role no longer fits the event stays on the list while they have a mark, so a mark is never hidden from whoever could clear it.
 - <a id="who-came"></a>`events:view_attendance` reads who came to any event its holder can see (Paul, 2026-11-24). It never shows an excuse's reason, because that is the member's, and it writes nothing.
 - Changing an event's points later doesn't change what was already paid.
-- Alumni aren't counted absent unless the event names them or a role of theirs, because they can't check in or ask to be excused.
 - Setting a status through the older `PATCH` route moves no points.
 
 ## Excuses

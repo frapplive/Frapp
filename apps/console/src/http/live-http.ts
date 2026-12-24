@@ -19,7 +19,7 @@ import type { Live, LiveEvent } from "../live.js";
 import type { Session } from "../sessions.js";
 
 /** Where a page's stream is. */
-export const LIVE_PATH = "/live";
+const LIVE_PATH = "/live";
 
 interface LiveHost {
   config: ConsoleConfig;
@@ -33,7 +33,7 @@ interface LiveHost {
  * again for every event, as it is for every page, and a 503 when the
  * console holds as many streams as it can.
  */
-export function streamTo<T>(
+function streamTo<T>(
   { config, live, contentSecurityPolicy, send }: LiveHost,
   request: IncomingMessage,
   response: ServerResponse,

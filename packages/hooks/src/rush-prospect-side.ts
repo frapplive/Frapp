@@ -55,7 +55,7 @@ import {
  */
 
 /** A member the owner picker offers (`rushMemberOptions`). */
-export type RushProspectMember = { user_id: string; display_name: string };
+type RushProspectMember = { user_id: string; display_name: string };
 
 export type RushProspectSideProps = {
   candidate: RushPipelineCandidate;

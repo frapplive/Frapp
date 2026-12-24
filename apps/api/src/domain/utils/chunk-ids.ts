@@ -51,7 +51,7 @@ export const IN_FILTER_CHAR_BUDGET = 3_700;
  * spelled out here because the domain layer can't import the Supabase layer;
  * `supabase.utils.spec.ts` pins it to the URL a real builder writes.
  */
-export function encodedInListCost(value: string): number {
+function encodedInListCost(value: string): number {
   const quoted = `"${value.replace(/[\\"]/g, '\\$&')}"`;
   // `v=` is the two characters taken off.
   return new URLSearchParams({ v: `${quoted},` }).toString().length - 2;

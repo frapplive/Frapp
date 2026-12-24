@@ -59,7 +59,7 @@ export const EMPTY_SEMESTER_DRAFT: SemesterDraft = Object.freeze({
 });
 
 /** The kept-drafts form name the draft is kept under. */
-export const SEMESTER_DRAFT_FORM = "new-semester";
+const SEMESTER_DRAFT_FORM = "new-semester";
 
 /** Whether the officer has put anything in: a name, a day or the switch. */
 export function isDraftStarted(

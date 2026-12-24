@@ -18,6 +18,12 @@ import {
   NotAllowedError,
   NotFoundError,
 } from '#domain/errors/domain-error';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -54,7 +60,6 @@ describe('AttendanceMarkService', () => {
   let userRepo: { findDisplayIdentitiesByIds: jest.Mock };
   let rbac: {
     memberHasAnyPermission: jest.Mock;
-    getAlumniRoleId: jest.Mock;
     findUserIdsWithAnyPermissions: jest.Mock;
   };
   let excuses: { notifyDecision: jest.Mock };
@@ -206,7 +211,6 @@ describe('AttendanceMarkService', () => {
     };
     rbac = {
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
-      getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
       // The chapter has officers who can take any event's attendance.
       findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue(['organizer']),
     };
@@ -544,7 +548,31 @@ describe('AttendanceMarkService', () => {
       expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
     });
 
-    it("refuses an alumnus the event doesn't name, and someone not in the chapter", async () => {
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'refuses %s on a new event for everyone (#8816)',
+      async (_who, role_ids) => {
+        eventRepo.findById.mockResolvedValue(
+          eventStarted(5, newEventAudience()),
+        );
+        memberRepo.findByUserAndChapter.mockImplementation((userId: string) =>
+          Promise.resolve({
+            user_id: userId,
+            role_ids: userId === 'ben' ? role_ids : [BASE_ROLE.actives],
+          }),
+        );
+        await expect(
+          refusal(
+            service.setMark('evt-1', 'ch-1', 'ben', 'PRESENT', 'organizer'),
+          ),
+        ).resolves.toMatchObject({ code: 'attendance.mark.not_invited' });
+        expect(attendanceRepo.setMarkAtomic).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses an alum on an event from before the switches, and someone not in the chapter', async () => {
+      eventRepo.findById.mockResolvedValue(
+        eventStarted(5, olderEventAudience()),
+      );
       memberRepo.findByUserAndChapter.mockImplementation((userId: string) =>
         Promise.resolve(
           userId === 'alum'
@@ -982,6 +1010,9 @@ describe('AttendanceMarkService', () => {
 
   describe('markAllHere', () => {
     it('marks the invited ones and counts the rest', async () => {
+      eventRepo.findById.mockResolvedValue(
+        eventStarted(5, olderEventAudience()),
+      );
       memberRepo.findByChapter.mockResolvedValue(
         members(['organizer'], ['ben'], ['devin'], ['alum', ['role-alumni']]),
       );
@@ -1124,9 +1155,36 @@ describe('AttendanceMarkService', () => {
       });
     });
 
-    it("leaves out an alumnus the event doesn't name, and says who it holds to it", async () => {
+    it('lists nobody a new event for everyone leaves out, but someone it names (#8816)', async () => {
+      const [[, alumRoles], ...others] = LEFT_OUT_OF_EVENTS;
       eventRepo.findById.mockResolvedValue(
         eventStarted(5, {
+          ...newEventAudience(),
+          optional_user_ids: ['guest'],
+        }),
+      );
+      memberRepo.findByChapter.mockResolvedValue(
+        members(
+          ['organizer', [BASE_ROLE.actives]],
+          ['ben', [BASE_ROLE.newMember]],
+          ['guest', alumRoles],
+          ['alum', alumRoles],
+          ...others.map(([who, held]): [string, string[]] => [who, held]),
+        ),
+      );
+
+      const roster = await service.getRoster('evt-1', 'ch-1', 'organizer');
+      expect(roster.rows.map((r) => r.user_id).sort()).toEqual([
+        'ben',
+        'guest',
+        'organizer',
+      ]);
+    });
+
+    it("leaves out an alum an older event doesn't name, and says who it holds to it", async () => {
+      eventRepo.findById.mockResolvedValue(
+        eventStarted(5, {
+          ...olderEventAudience(),
           is_mandatory: false,
           required_user_ids: ['ben'],
         }),

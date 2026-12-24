@@ -21,7 +21,6 @@ export type KeptShellPartName =
   | "events"
   | "tasks"
   | "roles"
-  | "alumni"
   | "categories"
   | "arrangement";
 
@@ -110,7 +109,6 @@ export interface KeptShell {
   events: readonly unknown[] | null;
   tasks: readonly unknown[] | null;
   roleIds: readonly string[] | null;
-  alumniRoleId: string | null;
   categories: readonly KeptCategory[] | null;
   arrangement: KeptArrangement | null;
   home: HomeHeights | null;
@@ -137,7 +135,6 @@ export function keptShellFrom(
     events: list(row("events")),
     tasks: list(row("tasks")),
     roleIds: list(row("roles")) as readonly string[] | null,
-    alumniRoleId: (row("alumni") as string | null | undefined) ?? null,
     categories: list(row("categories")) as readonly KeptCategory[] | null,
     arrangement: (row("arrangement") as KeptArrangement | undefined) ?? null,
     home: keptHeights(row(KEPT_HOME_PART)),

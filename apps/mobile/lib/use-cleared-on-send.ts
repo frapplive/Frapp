@@ -53,7 +53,7 @@ const REPORT_WINDOW_MS = 60_000;
  * recurrence on a current build says which of the two paths above it took
  * (`spec/behavior/observability.md` § Composer Telemetry).
  */
-export const SENT_TEXT_RETURNED_EVENT = "composer-sent-text-returned";
+const SENT_TEXT_RETURNED_EVENT = "composer-sent-text-returned";
 /** Which box a report comes from. */
 export type ClearedOnSendSurface = "chat" | "ask";
 /** The shortest message, in code points, that gets a copy check at all. */

@@ -9,7 +9,7 @@ import { assertReminderWindow } from './reminder-window';
 import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 /** Whether a `YYYY-MM-DD` day exists: not "2026-02-30", which the column refuses. */
-export function isCalendarDay(day: string): boolean {
+function isCalendarDay(day: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) return false;
   const at = new Date(

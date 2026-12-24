@@ -48,6 +48,28 @@ describe("selfAssignableRefusal (#4958)", () => {
     );
   });
 
+  it("refuses a role that leaves its holders out of anything (#8816)", () => {
+    for (const field of [
+      "included_in_events",
+      "included_in_tasks",
+      "included_in_study_hours",
+      "included_in_points",
+    ]) {
+      expect(selfAssignableRefusal({ ...safe, [field]: false })).toBe(
+        "role.self_assignable_leaves_out",
+      );
+      expect(selfAssignableRefusal({ ...safe, [field]: true })).toBeNull();
+      // Said before a permission it also holds: the switch is the nearer one.
+      expect(
+        selfAssignableRefusal({
+          ...safe,
+          permissions: ["points:adjust"],
+          [field]: false,
+        }),
+      ).toBe("role.self_assignable_leaves_out");
+    }
+  });
+
   it("reads missing fields as empty, and an empty key as a key", () => {
     expect(selfAssignableRefusal({})).toBeNull();
     expect(selfAssignableRefusal({ system_key: "" })).toBe(
@@ -61,7 +83,7 @@ describe("refusal copy for role.not_self_assignable (#4958 review)", () => {
   // officer's save race never reads as a member's picker refusal.
   it.each([
     "Members started picking this role while you were saving. Reload and try again.",
-    "Alumni don't pick roles. Ask an officer if you need one.",
+    "Ask an officer for this role.",
     "Officers give this role. Ask one if you need it.",
   ])("keeps %s", (message) => {
     expect(

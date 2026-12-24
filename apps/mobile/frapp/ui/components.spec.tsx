@@ -1546,6 +1546,29 @@ describe("a switch", () => {
     );
     expect(tree!.root.findByType(NativeSwitch).props.disabled).toBe(true);
   });
+
+  it.each([
+    ["android", opacity.disabled],
+    // iOS dims its own.
+    ["ios", undefined],
+  ] as const)("held, it is dimmed on %s", async (os, dim) => {
+    const was = Platform.OS;
+    Platform.OS = os;
+    try {
+      await draw(
+        <Switch
+          label="Pin"
+          checked={false}
+          disabled
+          onCheckedChange={vi.fn()}
+        />,
+      );
+      const { style } = tree!.root.findByType(NativeSwitch).props;
+      expect(StyleSheet.flatten(style)?.opacity).toBe(dim);
+    } finally {
+      Platform.OS = was;
+    }
+  });
 });
 
 describe("the Filter button", () => {

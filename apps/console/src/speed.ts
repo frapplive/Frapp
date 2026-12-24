@@ -39,34 +39,34 @@ export type MemberSource = "members-web" | "members-mobile";
 export type Env = "staging" | "production";
 export type Range = "1h" | "6h" | "24h" | "7d";
 
-export const ENVS: readonly Env[] = ["staging", "production"];
-export const RANGES: readonly Range[] = ["1h", "6h", "24h", "7d"];
+const ENVS: readonly Env[] = ["staging", "production"];
+const RANGES: readonly Range[] = ["1h", "6h", "24h", "7d"];
 const RANGE_MS: Record<Range, number> = { "1h": 3_600_000, "6h": 6 * 3_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000 };
 
 /** A pass every five minutes, on the five-minute mark; the chart's points are five-minute windows. */
 export const WINDOW_MS = 300_000;
 /** Windows are kept this many days. */
-export const KEPT_DAYS = 31;
+const KEPT_DAYS = 31;
 /** The API's closed windows read on every pass, newest last: the one just closed and the two before it. */
-export const WINDOWS_READ = 3;
+const WINDOWS_READ = 3;
 /** How stale each range's summary may get before a pass reads it again. */
-export const REFRESH_MS: Record<Range, number> = { "1h": 0, "6h": 15 * 60_000, "24h": 30 * 60_000, "7d": 60 * 60_000 };
+const REFRESH_MS: Record<Range, number> = { "1h": 0, "6h": 15 * 60_000, "24h": 30 * 60_000, "7d": 60 * 60_000 };
 /** The routes kept per range: the most costly by calls × p95. */
-export const TOP_ROUTES = 50;
+const TOP_ROUTES = 50;
 /** The most rows asked of a provider in one answer: enough that the top 50 by cost are among them. */
 const ASKED_ROWS = 100;
 const TIMEOUT_MS = 10_000;
 const ROUTE_MOST = 200;
 
 /** The secret names a person stores; Health names the missing one, never a value. */
-export const KEY_NAMES: Record<Source, string> = { api: "SENTRY_API_TOKEN", web: "VERCEL_READ_TOKEN" };
+const KEY_NAMES: Record<Source, string> = { api: "SENTRY_API_TOKEN", web: "VERCEL_READ_TOKEN" };
 /** True for a read that did not happen because its key is not stored ("VERCEL_READ_TOKEN not stored"), not a refusal. */
 export const keyNotStored = (reason: string | null) => /^[A-Z_]+ not stored$/.test(reason ?? "");
 /** True for a read that did not happen for want of a key: not stored, or Secret Manager would not give it. Connecting one on Health mends either (#7401). */
 export const keyMissing = (reason: string | null) => keyNotStored(reason) || /^Can't read [A-Z_]+: /.test(reason ?? "");
 
 /** Sentry: the API's project id (frapp-api), as Sentry's events endpoint asks for it. */
-export const SENTRY_API_PROJECT = "4511001018040320";
+const SENTRY_API_PROJECT = "4511001018040320";
 /**
  * Sentry: the browser's and the phone's project ids (frapp-web, frapp-mobile), the numbers in each app's DSN
  * (`NEXT_PUBLIC_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_DSN` in apps/mobile/eas.json), and the ops their SDKs give a page load
@@ -77,7 +77,7 @@ export const MEMBER_PROJECTS: Record<MemberSource, { project: string; ops: reado
   "members-mobile": { project: "4511991231676416", ops: ["ui.load", "navigation"] },
 };
 /** The members' ranges: 24 hours, and 7 days for a kind with too few in a day (staging). */
-export const MEMBER_RANGES: readonly Range[] = ["24h", "7d"];
+const MEMBER_RANGES: readonly Range[] = ["24h", "7d"];
 export const MEMBER_SOURCES = Object.keys(MEMBER_PROJECTS) as MemberSource[];
 /**
  * The row an app's members' read keeps when Sentry timed nothing in its range: no times, so no reader draws it, but its
@@ -88,8 +88,8 @@ export const NOTHING_TIMED = "(nothing timed)";
 const SENTRY_EVENTS = `https://sentry.io/api/0/organizations/${SENTRY_ORG}/events/`;
 
 /** Vercel: the team and the web project (frapp-web), and the hostname each environment answers on. */
-export const VERCEL_TEAM = "team_j9XLIANou5EpvALrr4bM9Nee";
-export const VERCEL_WEB_PROJECT = "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T";
+const VERCEL_TEAM = "team_j9XLIANou5EpvALrr4bM9Nee";
+const VERCEL_WEB_PROJECT = "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T";
 export const WEB_HOSTS: Record<Env, string> = { staging: "app.staging.frapp.live", production: "app.frapp.live" };
 export const VERCEL_QUERY = `https://api.vercel.com/v2/observability/query?teamId=${VERCEL_TEAM}`;
 /** Vercel's bucket per range: five minutes for the last hour (those are the chart's windows), coarser beyond. */
@@ -107,14 +107,14 @@ export interface RouteSpeed {
 }
 
 /** Thrown for an answer that was not a success. Its message names the provider and status, never the token or the body. */
-export class SpeedRefused extends Error {
+class SpeedRefused extends Error {
   constructor(provider: "Sentry" | "Vercel", readonly status: number) {
     super(refusalWords(provider, status));
   }
 }
 
 /** Thrown when what was read could not be stored: the console's own fault, never the provider's. */
-export class StoreFailed extends Error {}
+class StoreFailed extends Error {}
 
 const routeOf = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim().slice(0, ROUTE_MOST) : null);
 const whole = (value: unknown) => {

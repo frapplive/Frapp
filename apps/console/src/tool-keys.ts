@@ -27,7 +27,7 @@ import { NotValid } from "./github-act.js";
 
 /** What a key may be: 8 to 100 visible ASCII characters (the table checks the same). */
 const KEY_SHAPE = /^[!-~]{8,100}$/;
-export const KEY_MOST = 100;
+const KEY_MOST = 100;
 /** How long a key's row is kept. */
 export const KEPT_MS = 24 * 3_600_000;
 /**

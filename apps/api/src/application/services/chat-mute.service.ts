@@ -348,7 +348,7 @@ export class ChatMuteService {
 }
 
 /** Mute rows as the API serves them: the channel. */
-export function entriesOf(rows: readonly ChatMute[]): ChatMuteEntry[] {
+function entriesOf(rows: readonly ChatMute[]): ChatMuteEntry[] {
   return rows.map((row) => ({
     channel_id: row.channel_id,
     reason: null,

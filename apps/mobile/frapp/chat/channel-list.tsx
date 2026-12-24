@@ -90,7 +90,7 @@ const FILTER_SYMBOL: Record<ChannelListFilterKind, SymbolName> = {
 };
 
 /** A channel, as far as the list reads it. */
-export type ListedChannel = {
+type ListedChannel = {
   id: string;
   name: string;
   type: string;

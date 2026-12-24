@@ -199,11 +199,7 @@ export function AskTurnsUnder({ rowKey }: { rowKey: string }) {
  * the question quoted, then the answer, with Post for everyone here
  * and Dismiss under it.
  */
-export const ChannelAskTurn = memo(function ChannelAskTurn({
-  id,
-}: {
-  id: string;
-}) {
+const ChannelAskTurn = memo(function ChannelAskTurn({ id }: { id: string }) {
   const core = useContext(CoreContext);
   const stage = useContext(StageContext);
   const exchange = useAskTurnIn(useContext(StoreContext), id);

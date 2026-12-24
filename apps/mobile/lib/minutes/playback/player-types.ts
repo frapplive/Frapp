@@ -3,7 +3,7 @@
  * structurally for the same reason as `recorder/native-types.ts`: naming the
  * package in a type would put it back in the web bundle's graph.
  */
-export interface NativePlayerStatus {
+interface NativePlayerStatus {
   playing: boolean;
   currentTime: number;
   duration: number;

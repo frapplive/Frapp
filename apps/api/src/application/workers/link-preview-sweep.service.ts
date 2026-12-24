@@ -37,13 +37,13 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
  * capped at 5 seconds and its image at another 5, so a tick of slow pages
  * still ends well inside a minute; ticks on one replica never overlap.
  */
-export const LINK_PREVIEW_BATCH = 5;
+const LINK_PREVIEW_BATCH = 5;
 /**
  * Waiting rows looked at per tick, so the batch can be shared out across
  * chapters: one chapter's burst of links (or of slow pages) takes one place
  * in a tick, not all five, and every other chapter's links still move.
  */
-export const LINK_PREVIEW_CANDIDATES = 50;
+const LINK_PREVIEW_CANDIDATES = 50;
 /** Gone rows whose image is deleted per read of them. */
 export const LINK_PREVIEW_GONE_BATCH = 20;
 /**

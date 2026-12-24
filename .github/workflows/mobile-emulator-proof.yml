@@ -58,6 +58,7 @@ on:
       - "scripts/ci/emulator-open-times.mjs"
       - "scripts/ci/emulator-base-apk.sh"
       - "scripts/ci/emulator-repack.mjs"
+      - "scripts/ci/emulator-screen-text.mjs"
       - "scripts/ci/walk-photo.mjs"
       - "scripts/ci/walk-arrived.mjs"
   workflow_dispatch:

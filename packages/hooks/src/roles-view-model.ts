@@ -48,7 +48,7 @@ export type RolesMoveToItem = {
 };
 
 /** One place a role can move to: a tier, or outside the tiers. */
-export type RolesMoveChoice = {
+type RolesMoveChoice = {
   key: string;
   label: string;
   onSelect: () => void;

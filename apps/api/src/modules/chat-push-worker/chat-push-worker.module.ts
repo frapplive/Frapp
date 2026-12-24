@@ -21,6 +21,7 @@ import { ChapterModule } from '../chapter/chapter.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { ChannelCacheModule } from '../channel-cache/channel-cache.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
+import { ChatEventNamesModule } from '../chat-event-names/chat-event-names.module';
 import { AuthModule } from '../auth/auth.module';
 import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 
@@ -55,6 +56,8 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     RbacModule,
     ChannelCacheModule,
     ChatBlockModule,
+    // Which recipients a push names a mentioned event to (#8816).
+    ChatEventNamesModule,
     // Whether a task's assignee reads the channel, for a reminder (#6485).
     ChannelAccessModule,
   ],
