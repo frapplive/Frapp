@@ -55,12 +55,13 @@ function codeLines(source) {
     .join("\n");
 }
 
-// One row per alert. deploy-alert.mjs and production-backup-freshness.mjs each
-// serve two workflows from one table, and sentry-sourcemaps-alert.mjs one alert
+// One row per alert. production-backup-freshness.mjs serves one alert per backup
+// job from one table, and sentry-sourcemaps-alert.mjs one alert
 // per project and environment.
 const FLAT = {
   "check-migration-drift": checkMigrationDrift,
   "clock-ahead-tests": clockAheadTests,
+  "deploy-alert": deployAlert,
   "deploy-on-merge": deployOnMerge,
   "pr-base-sync": prBaseSync,
   "production-auth-conformance": productionAuthConformance,
@@ -74,11 +75,6 @@ const FLAT = {
 };
 const ALERTS = [
   ...Object.entries(FLAT).map(([script, mod]) => ({ name: script, script, alert: mod.ALERT })),
-  ...Object.values(deployAlert.ALERT_CONFIGS).map((config) => ({
-    name: `deploy-alert:${config.name}`,
-    script: "deploy-alert",
-    alert: config.alert,
-  })),
   // One alert per app release workflow: Desktop release and Deploy production's.
   ...Object.values(mobileReleaseAlert.ALERT_CONFIGS).map((config) => ({
     name: `mobile-release-alert:${config.name}`,

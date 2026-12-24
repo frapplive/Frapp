@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { ALERT_CONFIGS } from "../deploy-alert.mjs";
+import { DEPLOY_JOB_NAME, WORKFLOW_FILE, WORKFLOW_LABEL } from "../deploy-alert.mjs";
 import { BETA_HOST } from "../../../apps/web/lib/release-ring.js";
 import { evaluate, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
@@ -1259,7 +1259,6 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(alert.name, "Report deploy outcome and alert on failure");
     assert.equal(alert.if, ALERT_IF);
     assert.match(alert.body, /run:\s*node scripts\/ci\/deploy-alert\.mjs/);
-    assert.equal(alert.env.get("ALERT_CONFIG"), "deploy-production");
     assert.equal(alert.env.get("DEPLOY_NEEDS"), "${{ toJSON(needs) }}");
     assert.equal(alert.env.get("HEAD_SHA"), VALIDATED_SHA);
     assert.equal(alert.env.get("RUN_ID"), "${{ github.run_id }}");
@@ -1290,15 +1289,11 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(sourcemaps.env.get("DEPLOY_SHA"), VALIDATED_SHA);
   });
 
-  it("matches the alert config it selects", () => {
-    const config = ALERT_CONFIGS["deploy-production"];
-    assert.equal(config.workflowFile, ".github/workflows/deploy-production.yml");
-    assert.equal(config.workflowLabel, workflowKeys(CALLER).get("name"));
-    assert.equal(config.workflowLabel, "Deploy production", "migration-snapshot.yml triggers on this name");
-    assert.equal(config.gateJob, null, "validate failing costs nothing and must never alert");
-    assert.deepEqual(config.deployJobs, ["deploy"]);
+  it("matches the workflow the alert names", () => {
+    assert.equal(WORKFLOW_FILE, ".github/workflows/deploy-production.yml");
+    assert.equal(WORKFLOW_LABEL, workflowKeys(CALLER).get("name"));
+    assert.equal(WORKFLOW_LABEL, "Deploy production", "migration-snapshot.yml triggers on this name");
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");
-    assert.ok(config.alert.labels.includes("P1"));
   });
 
   // A deploy job that never ran a step fails or cancels like one that broke.
@@ -1306,7 +1301,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
   // job's display name, not from an output of the called job: a failed call
   // may not carry its outputs back.
   it("files nothing for a deploy job that never started, found by the caller's job name", () => {
-    assert.equal(ALERT_CONFIGS["deploy-production"].quietWhenNeverStarted, callerJob("deploy").keys.get("name"));
+    assert.equal(DEPLOY_JOB_NAME, callerJob("deploy").keys.get("name"));
     assert.doesNotMatch(withoutComments(readFileSync(CALLER, "utf8")), /needs\.deploy\.outputs\.started/);
     assert.equal(workflowJobs(SHARED)[0].keys.get("outputs").has("started"), false);
   });
