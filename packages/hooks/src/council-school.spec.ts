@@ -69,6 +69,9 @@ describe("who a school address is", () => {
     expect(schoolSharePlaceholder(["northfield.edu"])).toBe(
       "name@northfield.edu",
     );
+    expect(schoolSharePlaceholder(["mwsu.edu", "northfield.edu"])).toBe(
+      "name@school.edu",
+    );
   });
 });
 

@@ -239,7 +239,7 @@ Winston deferred this ([answer 5](https://github.com/pdcarlson/Frapp/issues/4192
 
 ### Chapters with no school
 
-- A chapter with no school has no domain list. Its form accepts **any email**, verified by the same one-time code. A chapter whose school has no verified email domain yet counts as one with no school, until the domain is added (#8875).
+- A chapter with no school has no domain list. Its form accepts **any email**, verified by the same one-time code. A chapter whose school has no verified email domain yet counts as one with no school, until the domain is added (#8875). Most schools have one from the list in the repo ([`school-layer.md` § 2.1](../architecture/school-layer.md#21-schools), #8915).
 - The PNM is matched only within that chapter, so there is no master list and no `school_members` row.
 - The PNM reaches [their own view](#the-pnms-own-view) through the link in their confirmation email. That view shows just this chapter.
 - **When the chapter later joins a school,** candidates from a school domain are linked on the PNM's next form submission or sign-in, not before.
