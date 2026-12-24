@@ -218,12 +218,14 @@ export async function main({ env = process.env, fetchImpl = fetch, resolve = res
 }
 
 async function raiseBlocked({ reason, nextMergeTries = false, run, ...alert }) {
-  // Runs repeat hourly and on every merge: an alert that is already open says it.
+  // Runs repeat hourly and on every merge: an open alert that already gives this reason says it.
   const lookup = await findAlertIssuesDetailed(alert);
-  if (lookup.lookupOk && lookup.issues.some((issue) => issue.state === "open")) return { action: "unchanged" };
+  if (lookup.lookupOk && lookup.issues.some((issue) => issue.state === "open" && issue.body?.includes(reason))) return { action: "unchanged" };
   return raiseAlert({
     ...alert,
     lookup,
+    // What to do depends on the reason, so an alert raised before for another one is rewritten.
+    refreshBodyOnRaise: true,
     buildIssueBody: () =>
       `Merges to \`main\` reach production by themselves, and this one can't: ${reason}\n\n` +
       (nextMergeTries
@@ -231,7 +233,7 @@ async function raiseBlocked({ reason, nextMergeTries = false, run, ...alert }) {
           `with the commit pasted into \`sha\`.${run}`
         : `**What to do.** Dispatch Deploy production with the commit to ship pasted into \`sha\`. Its release tag ` +
           `clears this, and the next merge deploys by itself again. After a rollback, merge the revert or the fix first.${run}`),
-    buildCommentBody: () => `**Reopened.** ${reason}${run}`,
+    buildCommentBody: ({ reopened }) => `**${reopened ? "Reopened" : "Still blocked, for another reason"}.** ${reason}${run}`,
   });
 }
 

@@ -225,6 +225,20 @@ describe("validateDeploySha", () => {
     );
   });
 
+  // GitHub's default list leaves out the attempt a re-run replaced, so a red
+  // check being re-run on main would look like one the queue's pass covers.
+  it("reads every attempt, so re-running a red check on main doesn't hide it", async () => {
+    const { git } = makeGit();
+    const attempt = (id, minute, conclusion) =>
+      ({ name: "ci-a", check_suite: { id }, status: conclusion ? "completed" : "in_progress", conclusion, started_at: `2026-12-24T15:${minute}:00Z` });
+    const attempts = [attempt(1, "03", "success"), attempt(2, "14", "failure"), attempt(2, "20", null)];
+    const result = await validateDeploySha({
+      sha: SHA, repo: "o/r", token: "t", required, git, logger: quiet,
+      fetchImpl: async (url) => okJson({ check_runs: new URL(url).searchParams.get("filter") === "all" ? attempts : [attempts[0], attempts[2]] }),
+    });
+    assert.match(result.reason, /still running: ci-a/);
+  });
+
   it("rejects a merged commit whose CI is red", async () => {
     const { git } = makeGit();
     const result = await validateDeploySha({

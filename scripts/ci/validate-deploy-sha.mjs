@@ -359,7 +359,7 @@ export async function validateDeploySha({
 
   let checkRuns;
   try {
-    checkRuns = await fetchCheckRuns({ repo, sha, token, fetchImpl, retryOptions });
+    checkRuns = await fetchCheckRuns({ repo, sha, token, filter: "all", fetchImpl, retryOptions });
   } catch (error) {
     // Deliberately not a pass. An unreadable checks API means we do not know
     // whether CI was green, and "unknown" must not deploy.

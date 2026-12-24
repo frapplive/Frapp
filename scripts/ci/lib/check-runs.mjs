@@ -14,8 +14,8 @@ import { ghRequest } from "./github.mjs";
 // Success.
 export const ACCEPTED_CONCLUSIONS = new Set(["success", "skipped", "neutral"]);
 
-const CHECK_RUNS_PATH = (repo, sha, page) =>
-  `/repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`;
+const CHECK_RUNS_PATH = (repo, sha, filter, page) =>
+  `/repos/${repo}/commits/${sha}/check-runs?filter=${filter}&per_page=100&page=${page}`;
 
 function startedAt(run) {
   const value = run?.started_at ?? run?.completed_at;
@@ -65,14 +65,21 @@ export function latestRunsByName(checkRuns) {
  * it starts it has no check runs, so a commit read as green, then as running,
  * then as green again. #9062: Deploy on merge picked one in the first gap and
  * Deploy production refused it 40 seconds later. A repeat that ends red still
- * refuses. A re-run is in the same suite as the run it repeats, so it is waited for.
+ * refuses, and re-running it is waited for: the newest finished attempt is then
+ * the red one, not the queue's pass.
+ *
+ * `checkRuns` holds every attempt (`fetchCheckRuns` with `filter: "all"`). Only a
+ * suite's newest attempt at a check is judged. An older one says just whether a
+ * run that hasn't finished is repeating a red one, which GitHub's default list hides.
  */
 export function deployEvidenceByName(checkRuns) {
   const all = Array.isArray(checkRuns) ? checkRuns : [];
-  const latest = latestRunsByName(all);
-  const ran = all.filter((run) => run?.conclusion !== "skipped");
-  const finished = latestRunsByName(ran.filter((run) => run?.status === "completed"));
-  for (const [name, run] of latestRunsByName(ran)) {
+  const didRun = (run) => run?.conclusion !== "skipped";
+  const suites = Map.groupBy(all, (run) => run?.check_suite?.id ?? run);
+  const newest = [...suites.values()].flatMap((runs) => [...latestRunsByName(runs).values()]);
+  const latest = latestRunsByName(newest);
+  const finished = latestRunsByName(all.filter((run) => didRun(run) && run?.status === "completed"));
+  for (const [name, run] of latestRunsByName(newest.filter(didRun))) {
     const before = run.status === "completed" ? null : finished.get(name);
     const stands = before?.conclusion === "success" && before.check_suite?.id !== run.check_suite?.id;
     latest.set(name, stands ? before : run);
@@ -81,7 +88,8 @@ export function deployEvidenceByName(checkRuns) {
 }
 
 /**
- * Every check run recorded against `sha`, following pagination.
+ * The check runs recorded against `sha`, following pagination: each suite's newest
+ * attempt at a check, or with `filter: "all"` the attempts a re-run replaced as well.
  *
  * Paginated rather than a single 100-item page because this repo emits well
  * over 20 check runs per commit today and the required list is ~20 of them; a
@@ -95,13 +103,13 @@ export function deployEvidenceByName(checkRuns) {
  * itself, the inner loop's attempts would all share one 15s deadline: one
  * stalled page would refuse a green commit. `retryOptions` keeps tests offline.
  */
-export async function fetchCheckRuns({ repo, sha, token, fetchImpl = fetch, maxPages = 10, retryOptions }) {
+export async function fetchCheckRuns({ repo, sha, token, filter = "latest", fetchImpl = fetch, maxPages = 10, retryOptions }) {
   const runs = [];
   for (let page = 1; page <= maxPages; page += 1) {
     const result = await ghRequest({
       token,
       fetchImpl,
-      path: CHECK_RUNS_PATH(repo, sha, page),
+      path: CHECK_RUNS_PATH(repo, sha, filter, page),
       retry: true,
       retryOptions,
     });

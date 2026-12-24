@@ -170,11 +170,19 @@ describe("main", () => {
     }
   });
 
-  it("asks for a deploy by hand only when the next merge can't try again", async () => {
-    const bodyOf = async (gh, resolve) => (await go(gh, { resolve }), gh.calls[0].sent.body);
-    const died = run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure" });
-    assert.match(await bodyOf(github({ runs: [died], jobs: [{ name: "Validate the SHA", conclusion: "failure" }] }), picked), /The next merge tries again/);
-    assert.doesNotMatch(await bodyOf(github(), refused("rolled-back")), /tries again/);
+  it("asks for a deploy by hand only when the next merge can't try again, on a new alert and on one raised before", async () => {
+    const died = { runs: [run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure" })], jobs: [{ name: "Validate the SHA", conclusion: "failure" }] };
+    const before = (state) => [{ number: 7, title: ALERT.title, state, labels: [{ name: "incident" }], body: "What the last cause needed." }];
+    for (const [issues, comment] of [[[], null], [before("closed"), /^\*\*Reopened/], [before("open"), /^\*\*Still blocked/]]) {
+      for (const [cause, resolve, tries] of [[died, picked, true], [{}, refused("rolled-back"), false]]) {
+        const gh = github({ ...cause, issues });
+        await go(gh, { resolve });
+        assert.equal(/The next merge tries again/.test(gh.calls[0].sent.body), tries);
+        assert.doesNotMatch(gh.calls[0].sent.body, /What the last cause needed/);
+        if (comment) assert.match(gh.calls[1].sent.body, comment);
+        assert.equal(gh.calls.length, comment ? 2 : 1);
+      }
+    }
   });
 
   it("raises one alert while no commit can be picked, stays quiet while it is open, and closes it after", async () => {
@@ -183,7 +191,7 @@ describe("main", () => {
     assert.equal(raised.calls[0].sent.title, ALERT.title);
     assert.match(raised.calls[0].sent.body, /because rolled-back/);
 
-    const open = { issues: [{ number: 7, title: ALERT.title, state: "open", labels: [{ name: "incident" }], body: "" }] };
+    const open = { issues: [{ number: 7, title: ALERT.title, state: "open", labels: [{ name: "incident" }], body: raised.calls[0].sent.body }] };
     const again = github(open);
     await go(again, { resolve: refused("rolled-back") });
     assert.deepEqual(again.calls, []);
