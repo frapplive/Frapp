@@ -13,8 +13,8 @@ import { systemPathForWebLink } from "./web-address-link";
  * How much of a web link the app could open (`app-link-opened`):
  *
  * - `asked`: the screen the address names;
- * - `nearest`: no screen reads the whole address, so the record it names or
- *   its page's own screen;
+ * - `nearest`: no screen reads the whole address, so the record or the view it
+ *   names, or its page's own screen;
  * - `unread`: nothing here opens it, so it is the not-found screen.
  */
 export type LinkReading = "asked" | "nearest" | "unread";
@@ -82,6 +82,10 @@ function askedPath(url: URL, origins: readonly string[]): string | null {
   if (row) return row;
   const legacy = systemPathForWebLink(url.href, origins);
   if (legacy) return oldRoutePath(legacy) ?? legacy;
+  // The table answers for its own pages. Some share a path with a route from
+  // before the flip (`/events`, `/documents`), which would open the bare page
+  // and drop the event or file the address names.
+  if (webAddressRow(url.pathname)?.phone) return null;
   return oldRoutePath(`${url.pathname}${url.search}`);
 }
 
@@ -91,21 +95,26 @@ function askedPath(url: URL, origins: readonly string[]): string | null {
  * A link tapped inside the app stays a web page when the phone would drop part
  * of what it points at. One the system hands over can't: the app claims the
  * page (`APP_LINK_PATHS`), so the browser never sees the address, and the
- * alternative is the not-found screen. So the record it names opens without the
- * parts the phone lacks (a suggestion's Edit), and with no record, the page's
- * own screen (one of the board's lists). A page the phone has no screen for is
- * `null`: the app doesn't claim it.
+ * alternative is the not-found screen. So the first of the page's screens the
+ * address names opens, most specific first, without the parts that screen
+ * doesn't read: an event without its Edit, else Calendar's Tasks, else the
+ * page's own screen. A page the phone has no screen for is `null`: the app
+ * doesn't claim it.
  */
 function nearestPath(url: URL, origins: readonly string[]): string | null {
   const row = webAddressRow(url.pathname);
   if (!row?.phone) return null;
-  const ids = (row.ids ?? []).filter((name) =>
-    url.searchParams.get(name)?.trim(),
-  );
-  for (const keep of [ids, ...ids.map((name) => [name]), []]) {
+  for (const screen of [...(row.frapp ?? []), ...row.phone]) {
+    const when = screen.when ?? [];
+    if (!when.every((name) => url.searchParams.get(name))) continue;
+    const read = [
+      ...when,
+      ...Object.keys(screen.params ?? {}),
+      ...(screen.implied ?? []),
+    ];
     const closer = new URL(url.pathname, url.origin);
-    for (const name of keep) {
-      closer.searchParams.set(name, url.searchParams.get(name)!);
+    for (const [name, value] of url.searchParams) {
+      if (read.includes(name)) closer.searchParams.append(name, value);
     }
     const opened = askedPath(closer, origins);
     if (opened) return opened;

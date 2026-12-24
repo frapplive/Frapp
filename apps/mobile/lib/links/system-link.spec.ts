@@ -61,7 +61,26 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
     ["/suggestions?suggestion=s1&edit=1", "/suggestion?id=s1", "nearest"],
     // No record: the page's own screen.
     ["/suggestions?view=yours", "/suggestions", "nearest"],
-    ["/members?tab=alumni", "/directory", "nearest"],
+    ["/members?sort=name", "/directory", "asked"],
+    // A view the phone has, by the web's own address for it.
+    ["/members?tab=alumni", "/directory?list=alumni", "asked"],
+    ["/documents?view=backwork", "/resources?view=backwork", "asked"],
+    [
+      "/documents?view=backwork&panel=cleanup",
+      "/resources?view=backwork",
+      "nearest",
+    ],
+    ["/events?view=tasks&full=1", "/calendar?view=tasks", "nearest"],
+    // These share a path with a phone route from before the flip, which would
+    // open the bare page.
+    ["/events?event=e1&tab=notes", "/event?id=e1", "nearest"],
+    ["/events?event=e1&edit=1", "/event?id=e1", "nearest"],
+    ["/events?task=t1&full=1", "/task?id=t1", "nearest"],
+    // A day beside a task is only where Calendar stood.
+    ["/events?task=t1&day=2026-12-01", "/task?id=t1", "asked"],
+    ["/documents?document=d1&type=minutes", "/resource-file?id=d1", "nearest"],
+    ["/documents?folder=+&panel=upload", "/resources?folder=%20", "nearest"],
+    ["/rush?prospect=p1&view=board", "/prospect?prospect=p1", "nearest"],
     ["/recruitment?season=s1", "/council-recruitment", "nearest"],
     // An empty id names nothing.
     ["/suggestions?suggestion=%20&edit=1", "/suggestions", "nearest"],
@@ -69,6 +88,22 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
     const link = read(address);
     expect(link.path).toBe(opened);
     expect(link.web?.opened).toBe(reading);
+  });
+
+  it("keeps the record an address names, whatever else it carries", () => {
+    for (const row of WEB_ADDRESSES) {
+      if (!APP_LINK_PATHS.includes(row.path)) continue;
+      for (const id of row.ids ?? []) {
+        // One only another parameter gives a screen to (a chat message with no
+        // channel) names nothing by itself.
+        if (!read(`${row.path}?${id}=rec1`).path.includes("rec1")) continue;
+        for (const other of row.params) {
+          if (row.ids?.includes(other)) continue;
+          const address = `${row.path}?${id}=rec1&${other}=x`;
+          expect(read(address).path, address).toContain("rec1");
+        }
+      }
+    }
   });
 
   it("keeps an id as it was written", () => {

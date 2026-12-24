@@ -21,6 +21,11 @@ import { WEB_ADDRESSES } from "./web-addresses";
  * A claimed page's address has to open something in the app whatever its query
  * holds, because the browser never sees it: `apps/mobile/lib/links/system-link.ts`
  * opens the nearest screen when no screen reads the whole address.
+ *
+ * iOS gives a claim to every installed build, whether or not it has the screen.
+ * A build from before the page's screen, or a fresh install that hasn't taken
+ * its first update yet, opens the not-found screen for it. So before giving a
+ * page a phone screen here, check which builds members still run.
  */
 
 /**

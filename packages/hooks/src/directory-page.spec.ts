@@ -18,6 +18,7 @@ import {
   DIRECTORY_WORDS,
   type InvitedLineRow,
   directoryHeader,
+  directoryListAsked,
   directoryRowMenu,
 } from "./directory-page";
 
@@ -26,6 +27,17 @@ const member = (
   display_name: string,
   extra: Record<string, unknown> = {},
 ) => ({ user_id, display_name, role_ids: [] as string[], ...extra });
+
+describe("directoryListAsked", () => {
+  it("reads the list an address names, and nothing else", () => {
+    for (const list of ["actives", "new", "alumni", "all", "invited"]) {
+      expect(directoryListAsked(list)).toBe(list);
+    }
+    for (const other of ["pending", "", null, undefined]) {
+      expect(directoryListAsked(other)).toBeUndefined();
+    }
+  });
+});
 
 describe("directorySorts", () => {
   it("offers actives Name, Office, the class word, then the standings that are on", () => {
