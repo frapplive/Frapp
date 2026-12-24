@@ -45,7 +45,7 @@ vi.mock("@repo/house-scene", () => ({
 
 import { motion, timing } from "@repo/theme/tokens";
 import { Skeleton } from "../ui/states";
-import { HouseProvider, useHouse } from "./house";
+import { HouseProvider, useHouse, useHouseOverApp } from "./house";
 
 const FREE = { top: 40, right: 0, bottom: 40, left: 440 };
 const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room" };
@@ -57,6 +57,10 @@ function Page({ view = FRAPP_HOUSE }: { view?: HouseView | null }) {
 
 function Loading() {
   return <Skeleton label="Loading the chat">{null}</Skeleton>;
+}
+
+function App() {
+  return <p>{useHouseOverApp() ? "Under the house" : "In the clear"}</p>;
 }
 
 const settled = ({ place, room }: HouseView): HouseEvent => ({
@@ -145,6 +149,14 @@ describe("the house behind the pages before the app", () => {
       await wait(motion.context.duration);
       expect(canvas()).toBeNull();
       expect(scene.all[0]!.over).toBe(true);
+    });
+
+    it("tells the app when it is off it", async () => {
+      await leave(<App />);
+      await wait(timing.houseLifts);
+      expect(screen.getByText("Under the house")).toBeTruthy();
+      await wait(motion.context.duration);
+      expect(screen.getByText("In the clear")).toBeTruthy();
     });
 
     it("never stays longer than it may", async () => {
