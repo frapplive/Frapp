@@ -6,10 +6,11 @@ import { type ReactNode, useState } from "react";
 import { BackHandler, Keyboard, Text } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Dialog } from "@/frapp/ui/dialog";
+import { AskHost } from "@/frapp/ui/ask-host";
 import { useInFront } from "@/frapp/ui/in-front";
 import { Layer, LayerHost } from "@/frapp/ui/layer";
 import { Sheet } from "@/frapp/ui/sheet";
+import { ask } from "@/lib/ask";
 import { fakePages, fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";
 
@@ -225,28 +226,50 @@ describe("Layer, drawn above the pages", () => {
     expect(stepBack).not.toHaveBeenCalled();
   });
 
-  it("keeps a toast and the app's own question over every page", () => {
+  it("belongs to the screen that opened it, whichever page was in front then", () => {
     const close = vi.fn();
+    const screen = fakeScreen();
+    screen.blur();
+    pages.push("channel-2");
+    draw(
+      <NavigationContext.Provider value={screen.navigation as never}>
+        <Layer onBack={close}>
+          <Text>Not sent</Text>
+        </Layer>
+      </NavigationContext.Provider>,
+    );
+    expect(shown()).toEqual([false]);
+    act(() => {
+      pages.back();
+      screen.focus();
+    });
+    expect(shown()).toEqual([true]);
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("keeps a toast and the app's own question over every page", async () => {
     draw(
       <>
         <Layer passive>
           <Text>Message sent</Text>
         </Layer>
-        <Dialog
-          open
-          stays
-          title="Switch to Beta Chapter?"
-          actions={null}
-          onClose={close}
-        />
+        <AskHost />
       </>,
     );
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = ask({ title: "Switch chapter?", confirmLabel: "Switch" });
+    });
     act(() => pages.push("channel-2"));
     expect(shown("passive-layer")).toEqual([true]);
     expect(shown()).toEqual([true]);
-    act(() => pages.replace("channel-3"));
     act(() => pages.back());
+    act(() => pages.replace("channel-3"));
     expect(shown()).toEqual([true]);
-    expect(close).not.toHaveBeenCalled();
+    act(() => {
+      pressBack();
+    });
+    await expect(answer).resolves.toBe(false);
+    expect(shown()).toEqual([]);
   });
 });
