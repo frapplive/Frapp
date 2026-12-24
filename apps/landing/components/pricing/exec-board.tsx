@@ -12,24 +12,22 @@ const QUESTIONS = [
   {
     who: "GM",
     asks: "Will we get charged automatically in September 2027?",
-    answer: `No. Your treasurer has to add a card first, and it isn't charged before September 2027. After that it's ${MONTHLY_PRICE} or ${YEARLY_PRICE} a year until you cancel.`,
+    answer: "No, not unless your treasurer adds a card.",
   },
   {
     who: "AC",
     asks: "What if we don't pay, or stop paying?",
-    answer:
-      "You keep using chat, and you can still read your events, tasks and documents but not change them. Recording meetings and Frapp Intelligence turn off until you pay.",
+    answer: "You keep chat, and everything else is read only.",
   },
   {
     who: "LA",
     asks: "Can people run up the bill by asking Frapp a lot?",
-    answer:
-      "No. Each chapter gets a set amount of Frapp Intelligence a month. If you run out, it comes back on the 1st, and you type your own minutes until then.",
+    answer: "No. There's a monthly limit, so the price stays the same.",
   },
   {
     who: "TV",
     asks: `Are there still spots in the first ${FOUNDING_CHAPTER_COUNT}?`,
-    answer: `Yes. Your chapter gets one when you set it up. Once they're gone, a new chapter is free for 30 days, then it's ${MONTHLY_PRICE}.`,
+    answer: "Yes. Your chapter gets one when you set it up.",
   },
 ];
 

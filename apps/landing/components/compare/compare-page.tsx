@@ -157,10 +157,7 @@ export function ComparePage({ other }: { other: Other }) {
               <h3>
                 <Link href="/events">Required events</Link>
               </h3>
-              <p>
-                Mark a meeting required for the roles you choose. Attendance is
-                kept on the event.
-              </p>
+              <p>Mark a meeting required, and take attendance from one list.</p>
             </div>
             <div className="ob">
               <div className="mid" style={{ justifyContent: "space-between" }}>
@@ -205,10 +202,7 @@ export function ComparePage({ other }: { other: Other }) {
               <h3>
                 <Link href="/tasks">Tasks</Link>
               </h3>
-              <p>
-                For a committee, for one person, or for whoever claims it. Each
-                has a due date.
-              </p>
+              <p>For a committee, for one person, or for whoever claims it.</p>
             </div>
             <div>
               <div className="ob tk">
@@ -244,9 +238,8 @@ export function ComparePage({ other }: { other: Other }) {
               <Link href="/minutes">Meetings</Link>
             </h3>
             <p>
-              Record the meeting, and Frapp drafts the minutes. Everybody who
-              said they&apos;d do something gets a task when they&apos;re
-              posted.
+              Record the meeting, and Frapp drafts the minutes and pulls out the
+              tasks.
             </p>
             <FrappCard title="Frapp found four tasks in it">
               <div className="fr">

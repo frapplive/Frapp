@@ -33,9 +33,8 @@ export function SuggestionsRoom({
             for it
           </h2>
           <p className={words.say}>
-            Anybody in your chapter can sign in with their Frapp account and
-            suggest something, or comment on and upvote what other chapters
-            asked for. We read it and use it to develop Frapp.
+            You can suggest something, or comment on and upvote what other
+            chapters asked for. We use it to develop Frapp.
           </p>
         </div>
         <div className={styles.board}>

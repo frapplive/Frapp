@@ -95,7 +95,7 @@ export function Lobby({ startUrl }: { startUrl: string }) {
                 ))}
               </ul>
             </div>
-            <p>Recording is on iPhone for now, and Android is on the way</p>
+            <p>Android is on the way</p>
           </div>
         </div>
       </div>

@@ -18,9 +18,8 @@ export function TasksRoom() {
             What people said they&apos;d do turns into tasks
           </h2>
           <p className={words.say}>
-            When an officer posts the minutes, everybody who said they&apos;d do
-            something gets a task for it. The date goes on their calendar, and
-            your officers can see who&nbsp;has&nbsp;what.
+            The dates go on their calendars, and your officers can see
+            who&nbsp;has&nbsp;what.
           </p>
           <WallCalendar />
         </div>

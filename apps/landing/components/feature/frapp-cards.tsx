@@ -85,8 +85,7 @@ export function MoreTimeCard({ when }: { when?: string }) {
     <FrappCard title="Frapp approved one more day" when={when}>
       <div className="ft">Send grad dinner invitations</div>
       <div className="fs">
-        Miles asked for more time because of an exam on the due date. It is now
-        due a day later, and no officer had to step in.
+        Miles has an exam on the due date, so it&apos;s due a day later.
       </div>
     </FrappCard>
   );
@@ -135,10 +134,6 @@ const TaskSuggest = (
       From the notes: &quot;Jordan thinks the alumni house is free that weekend
       but nobody has asked.&quot;
     </div>
-    <div className="fs">
-      Jordan gets it once the minutes are posted, and the other three go out
-      with it.
-    </div>
   </FrappCard>
 );
 
@@ -173,11 +168,8 @@ const FromFile = (
 const Private = (
   <FrappCard key="private" title="Frapp checked who can open it">
     <div className="ft">
-      The recruitment budget is only open to the recruitment committee.
-    </div>
-    <div className="fs">
-      Frapp answers from it for them, and keeps it out of answers for everyone
-      else.
+      Only the recruitment committee can open the recruitment budget, so only
+      they get answers from it.
     </div>
   </FrappCard>
 );

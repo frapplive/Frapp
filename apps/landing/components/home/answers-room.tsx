@@ -166,10 +166,7 @@ export function AnswersRoom() {
           </div>
           <div className={styles.board} />
         </div>
-        <p className={styles.about}>
-          Frapp Intelligence is an AI that answers from what you can already
-          open.
-        </p>
+        <p className={styles.about}>Frapp Intelligence is the AI in Frapp.</p>
       </div>
     </Room>
   );

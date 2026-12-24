@@ -18,35 +18,33 @@ const sections = [
   {
     heading: "1. Contact",
     paragraphs: [
-      "Email team@frapp.live for anything about the Frapp mobile app or the web dashboard: sign-in trouble, a chapter that is not appearing, a billing question, or a bug. Include the email address on your Frapp account and, for a bug, what you were doing when it happened and which device you were using.",
+      "Email team@frapp.live about anything: trouble signing in, billing or a bug. Include the email address on your Frapp account.",
       "We aim to respond within two business days.",
     ],
   },
   {
-    heading: "2. Signing in and joining a chapter",
+    heading: "2. Joining a chapter",
     paragraphs: [
-      "Members join a chapter through an invite link or code issued by a chapter officer. Personal invites expire 7 days after they are created; if yours has expired or was already used, open it anyway and use the button there to ask for a new one, or ask an officer directly.",
-      "If an invite says the chapter is not accepting new members, the chapter's subscription is inactive. Only a chapter officer can restore it; the same invite works again once they do.",
+      "An officer in your chapter can send you an invite link or code. If yours doesn't work, ask for a new one.",
     ],
   },
   {
     heading: "3. Notifications",
     paragraphs: [
-      "Push notifications are optional. Turn them on or off in the app's Notifications settings, or in the device's system settings for Frapp. Quiet hours and notification categories live in the app. To mute one channel, right-click it on the web or hold it on your phone, then choose Notifications.",
+      "You can turn notifications off, set quiet hours or mute one channel in the app.",
     ],
   },
   {
     heading: "4. Deleting your account",
     paragraphs: [
-      "Signed-in members delete their Frapp account themselves. On the web, choose your name at the foot of the sidebar, then Settings. On your phone, open the Profile tab, tap the gear, then Settings. In Settings, open Account and choose Delete account. If you have not joined a chapter yet, Delete account is on the join screen in the phone app, or you can email team@frapp.live from the address on the account and we will delete it for you. If the app is asking you to accept updated Terms, Delete account is on that screen too. Deletion is irreversible.",
-      "That removes your profile, contact details and sign-in. What you added to your chapter stays as long as the chapter's data does, without your name on it. The Privacy Policy says what that covers.",
-      "If you cannot sign in, email team@frapp.live from the address on the account and we will complete the same deletion.",
+      "In Frapp, open Settings, then Account, and choose Delete account. If you can't get there, email team@frapp.live from the address on your account and we'll delete it for you.",
+      "This removes your profile, contact details and sign-in, and it can't be undone. What you added to your chapter stays, without your name on it.",
     ],
   },
   {
     heading: "5. Reporting a security issue",
     paragraphs: [
-      "If you believe you have found a security vulnerability, email team@frapp.live with the details rather than posting publicly. We will acknowledge the report and keep you informed as we investigate.",
+      "If you find a security vulnerability, email team@frapp.live instead of posting it publicly.",
     ],
   },
 ];

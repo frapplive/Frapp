@@ -938,7 +938,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 | --- | --- |
 | Is all user data encrypted in transit? | **Yes.** Every endpoint the binary calls is HTTPS: `api.frapp.live`, Supabase, Sentry, PostHog and Expo |
 | Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: Settings → Account → Delete account, on the phone and on the web, or Delete account on the phone's join screen and on the Terms prompt. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
-| Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since the landing site was renamed ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
+| Delete account URL | `https://frapp.live/support`; § 4 of that page gives the steps in the app, the email address, and what stays. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since the landing site was renamed ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
 | Independent security review | No |
 | Families policy | Not applicable. The app isn't in the Families program, and its target audience is adults (§ Android-specific) |
 

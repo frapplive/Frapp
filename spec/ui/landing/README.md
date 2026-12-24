@@ -103,7 +103,7 @@ Copy obeys [`../design-system/writing.md`](../design-system/writing.md), plus th
 
 - **No em dashes** in anything the site renders: page text, titles, descriptions, the JSON-LD. [`app/pages.spec.ts`](../../../apps/landing/app/pages.spec.ts) renders every page and fails on one, and `packages/validation/src/release-notes.spec.ts` holds the changelog's lines to it.
 - **"Free" and what comes after it go in one sentence**, so nobody reads the first half alone. A summer is never called free: the year covers it, or a chapter takes it off (`app/pages.spec.ts` checks).
-- **Say each fact once per page**, and never show an internal rule (Paul, 2026-12-02). A page does not explain how the site decides things.
+- **Say each fact once per page**, and never show an internal rule (Paul, 2026-12-02). A page does not explain how the site decides things, or how a feature works behind the scenes. Say what a person can do in one plain sentence and leave the rest to assumption; when a line isn't exactly true, shorten it until it is instead of adding a condition (Paul, 2026-12-23).
 - **No narrated directions.** Show the state.
 - **Nothing assumes who is reading.** No brother, sister or guys, "recruitment" where rush is only one chapter's word, and no "the house", which many chapters don't have.
 - **A meeting is a meeting**, never "chapter" or "new business" (Paul, 2026-12-23).

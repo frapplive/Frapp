@@ -239,7 +239,7 @@ describe("/pricing", () => {
 
   it("says what a chapter keeps when it doesn't pay: chat, and the rest to read", () => {
     expect(text(body)).toContain(
-      "You keep using chat, and you can still read your events, tasks and documents but not change them.",
+      "You keep chat, and everything else is read only.",
     );
   });
 });

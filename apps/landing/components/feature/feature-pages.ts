@@ -27,17 +27,17 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     aiLine: "You can be away for a day and still know what happened.",
     you: "Open Frapp when you get back.",
     frapp:
-      "Shows a few lines on what you missed, each one opening its message, and answers a question right where you asked it.",
+      "Tells you what you missed, and answers a question right where you asked it.",
   },
   events: {
     name: "Events",
     path: "/events",
     line: "Take attendance for the whole chapter from one list.",
-    sub: "Mark a meeting required, and whoever runs it marks each person here, late or excused. Anybody who can't make it asks to be excused in Frapp.",
+    sub: "Mark who's here, late or excused. Anybody who can't make it can ask to be excused.",
     aiLine: "Less to run before and after every meeting.",
     you: "Put the meeting on the calendar and mark it required.",
     frapp:
-      "Suggests the agenda from last week's minutes, gives points to the people who came when you ask, and notices what the chapter did this time last year.",
+      "Suggests the agenda, and remembers what the chapter did this time last year.",
   },
   tasks: {
     name: "Tasks",
@@ -47,17 +47,16 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     aiLine: "Frapp can set the task up for you.",
     you: "Say who has it and when it is due.",
     frapp:
-      "Sets a task up when you ask for one, gives out the ones named in the minutes, and approves one more day when the reason holds up.",
+      "Sets up the task, gives out the ones from the minutes, and can give somebody one more day.",
   },
   minutes: {
     name: "Meetings",
     path: "/minutes",
     line: "Record the meeting, and Frapp drafts the minutes.",
-    sub: "When an officer posts them, everybody who said they'd do something gets a task for it. You can write your own notes instead if you'd rather not record.",
+    sub: "Everybody who said they'd do something gets a task for it.",
     aiLine: "You check the minutes instead of writing them.",
-    you: "Hit Record on your phone, or take notes.",
-    frapp:
-      "Drafts the minutes, pulls out the tasks with the line each one came from, and lists every date the meeting named.",
+    you: "Hit Record, or take notes.",
+    frapp: "Drafts the minutes, and pulls out the tasks and the dates.",
   },
   documents: {
     name: "Documents",
@@ -66,8 +65,7 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     sub: "Folders for the whole chapter, or only for the people who need them.",
     aiLine: "Ask a question, and Frapp finds the file it's in.",
     you: "Upload the file once.",
-    frapp:
-      "Reads it, answers from it, and shows which file the answer came from.",
+    frapp: "Answers from it, and shows you the file.",
   },
   ask: {
     name: "Ask",
@@ -77,6 +75,6 @@ export const FEATURE_PAGES: Record<FeatureKey, FeaturePageCopy> = {
     aiLine: "Ask for it, and it is set up.",
     you: "Type what you want in one sentence.",
     frapp:
-      "Finds the answer with its source, or sets up the task, the event or the points and waits for your yes.",
+      "Finds the answer, or sets up the task or the event for you to approve.",
   },
 };

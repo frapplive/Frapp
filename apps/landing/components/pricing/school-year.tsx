@@ -187,8 +187,7 @@ export function SchoolYear() {
           </h2>
           <p className={`${words.say} ${words.beside}`}>
             The year costs the same as ten months. If you pay by the month, you
-            can take June and July off and pay nothing. You keep chat, and
-            everything else is read only until August 1.
+            can take June and July off.
           </p>
         </div>
         <LitOnceSeen className={styles.building}>

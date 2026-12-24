@@ -209,7 +209,7 @@ describe('the onboarding emails in the new look (#6566)', () => {
       [
         "You're on Northfield's list",
         'Northfield has your details and will be in touch about recruitment.',
-        'Your name, email, class year and phone also went to State IFC, which keeps one recruitment list for your school.',
+        'Your name, email, class year and phone also went to State IFC.',
         'Withdraw or delete my info: https://x/w',
         'The form: https://x/i',
         'Sent by Frapp for Northfield',
@@ -227,9 +227,9 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(renderEmail(content).text).toBe(
       [
         'Your details went to State IFC',
-        'Northfield has joined State IFC on Frapp. As the form you filled in said, your name, email, class year and phone now also go to State IFC, which keeps one recruitment list for your school.',
-        "The council sees which chapters you picked, and which one you join. It can share these details with staff at your school. Other chapters don't see that you signed up with Northfield.",
-        'To withdraw or delete your recruitment information, use the "Withdraw or delete my info" link in the confirmation email Northfield\'s form sent you.',
+        'Northfield has joined State IFC on Frapp, so your name, email, class year and phone now also go to State IFC.',
+        'The council sees which chapters you picked and which one you join, and can share these details with staff at your school.',
+        "You can withdraw or delete your answers from the link in Northfield's confirmation email.",
         'Sent by Frapp for Northfield',
       ].join('\n\n'),
     );
@@ -240,7 +240,9 @@ describe('the onboarding emails in the new look (#6566)', () => {
       interestFormPushedUpEmail({ to, chapterName: '', councilName: '' }),
     ).text;
     expect(pushed).toMatch(/^Your details went to the council\n/);
-    expect(pushed).toContain('signed up with the chapter.');
+    expect(pushed).toContain(
+      "from the link in the chapter's confirmation email.",
+    );
     expect(pushed).not.toMatch(/\S The (chapter|council)/);
     expect(
       renderEmail(

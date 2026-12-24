@@ -22,9 +22,8 @@ export function MeetingRoom() {
             Record your meetings and Frapp writes the minutes
           </h2>
           <p className={words.say}>
-            An officer hits Record on their phone. A few minutes after the
-            meeting, Frapp has a draft of what got decided, and somebody reads
-            it over before it&apos;s posted. The audio is deleted after that.
+            Somebody hits Record, and a few minutes after the meeting
+            there&apos;s a draft for you to read over.
           </p>
         </div>
         <div className={styles.front}>
@@ -63,9 +62,7 @@ export function MeetingRoom() {
         </div>
       </div>
       <Chairs />
-      <p className={styles.attendance}>
-        The attendance is saved with the meeting too. Two people were excused.
-      </p>
+      <p className={styles.attendance}>Attendance is saved with the meeting.</p>
     </Room>
   );
 }
