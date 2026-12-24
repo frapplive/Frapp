@@ -1,6 +1,3 @@
-import { PRODUCTION_APP_ORIGIN } from "./invite-token";
-import { appLinkParams } from "./native-app";
-
 /**
  * The check-in QR is a link (2026-11-13).
  *
@@ -8,30 +5,19 @@ import { appLinkParams } from "./native-app";
  * scanner could read, so a member had to open the app, find the event and tap
  * Scan before pointing anything at the screen. Now the code is an ordinary
  * `https://app.frapp.live/check-in?event=…&t=…` link, the way Venmo and Cash App
- * codes are: the phone's own camera reads it, and tapping the banner opens the
- * app straight into checking in (a universal link on iOS, an App Link on
- * Android). On a phone without the app, or one whose build does not claim the
- * path yet, the same address is a web page that checks in from the browser or
- * offers the app (`apps/web/app/check-in`).
+ * codes are, which the phone's own camera reads.
  *
- * One home for the shape, because three workspaces meet on it: the API mints
- * it (`apps/api/src/domain/utils/check-in-token.ts`), the app reads it from its
- * route's params or from the code its own Scan code reads
- * ({@link parseCheckInLink}), and the web page reads it from its search params.
+ * The API mints it (`apps/api/src/domain/utils/check-in-token.ts`). The app
+ * opens the event it names and leaves the token unread: an organizer marks who
+ * came, and no member checks in with a code (Paul, 2026-11-30).
  */
 
-/** The path the app claims and the web serves. Listed in `APP_LINK_PATHS`. */
+/** The path the app claims (`APP_LINK_PATHS`). */
 export const CHECK_IN_LINK_PATH = "/check-in";
 
 /** The search parameters the link carries. Short: they go into a QR code. */
 export const CHECK_IN_LINK_EVENT_PARAM = "event";
 export const CHECK_IN_LINK_TOKEN_PARAM = "t";
-
-/** What a check-in link names. */
-export interface CheckInLinkTarget {
-  eventId: string;
-  token: string;
-}
 
 /**
  * The link a host screen shows, on the dashboard origin the API is configured
@@ -50,39 +36,5 @@ export function checkInLinkUrl(
     `${base}${CHECK_IN_LINK_PATH}` +
     `?${CHECK_IN_LINK_EVENT_PARAM}=${encodeURIComponent(eventId)}` +
     `&${CHECK_IN_LINK_TOKEN_PARAM}=${encodeURIComponent(token)}`
-  );
-}
-
-/**
- * The target from a route's or a page's own parameters (expo-router hands a
- * repeated parameter over as an array; the first one counts), or null when
- * either is missing or blank.
- */
-export function checkInTargetFrom(
-  event: string | string[] | null | undefined,
-  token: string | string[] | null | undefined,
-): CheckInLinkTarget | null {
-  const eventId = (Array.isArray(event) ? event[0] : event)?.trim();
-  const value = (Array.isArray(token) ? token[0] : token)?.trim();
-  if (!eventId || !value) return null;
-  return { eventId, token: value };
-}
-
-/**
- * The event and token a scanned code names, or null for any other text: a
- * link on one of `origins` (the caller's dashboard origin) to the check-in
- * path with both parameters. The app's Scan code reads the same code the
- * phone's camera opens, so a code that isn't one of these (a poster, a menu,
- * another app's link) is not a check-in.
- */
-export function parseCheckInLink(
-  raw: string,
-  origins: readonly string[] = [PRODUCTION_APP_ORIGIN],
-): CheckInLinkTarget | null {
-  const params = appLinkParams(raw, origins, CHECK_IN_LINK_PATH);
-  if (!params) return null;
-  return checkInTargetFrom(
-    params.get(CHECK_IN_LINK_EVENT_PARAM),
-    params.get(CHECK_IN_LINK_TOKEN_PARAM),
   );
 }

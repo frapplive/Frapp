@@ -5,15 +5,15 @@
  * and Slack's do. The web's chat panel opens the shape (it is how a
  * notification or a search hit lands on a message), and the phone reads it
  * through the shared address table (`./web-addresses`, #6050), tapped inside
- * a message or handed over by the system. The app doesn't claim `/chat` as a
- * universal link yet: when it does is #6185.
+ * a message or handed over by the system (`./app-link-paths` says which
+ * addresses the system hands to the app).
  *
  * The parameter names live here: the phone mints and reads the link, and the
  * web's `chatDeepLink` (`apps/web/lib/chat/chat-links.ts`), which builds the
  * dashboard's own relative `/chat` links, reads its names from here too.
  */
 
-/** The path the web serves a message's link on. Not claimed by the app yet (#6185). */
+/** The path the web serves a message's link on. */
 export const CHAT_LINK_PATH = "/chat";
 export const CHAT_LINK_CHANNEL_PARAM = "channel";
 export const CHAT_LINK_MESSAGE_PARAM = "message";

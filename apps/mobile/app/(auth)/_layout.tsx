@@ -5,7 +5,7 @@ import {
   useAuthGateDestination,
   useChoosesChapter,
 } from "@/lib/onboarding/use-auth-gate";
-import { peekPendingCheckIn } from "@/lib/events/pending-check-in";
+import { peekPendingLink } from "@/lib/links/pending-link";
 import {
   CHOOSE_CHAPTER_PATH,
   DELIBERATE_START_PATHS,
@@ -17,8 +17,8 @@ import {
   isJoinFlowPath,
 } from "@/frapp/start/paths";
 import { StartLayout } from "@/frapp/start/start-layout";
-import { landingThenPath } from "@/frapp/shell/land-in-app";
-import { HOME_PATH, eventPath } from "@/frapp/shell/places";
+import { landingPath } from "@/frapp/shell/land-in-app";
+import { HOME_PATH } from "@/frapp/shell/places";
 
 /**
  * Pin the group's anchor to sign-in.
@@ -116,14 +116,14 @@ function whereTo(
     case "tabs": {
       if (isJoinFlowPath(pathname) || deliberate) return null;
       if (chooses) return CHOOSE_CHAPTER_PATH;
-      // A check-in link that sent a signed-out member to sign-in (#4767):
-      // open its event now instead of home, over Chat home, so the event's
-      // Back has somewhere in Frapp to go (`landInApp`). Only straight from
+      // A link that sent a signed-out member to sign-in (#4767, #6050): open
+      // it now instead of home, over Chat home when it isn't a tab, so Back
+      // has somewhere in Frapp to go (`landInApp`). Only straight from
       // sign-in: the welcome and founding end with their own navigation home,
-      // which would replace the event a moment after it opened.
-      const checkIn =
-        pathname === SIGN_IN_FLOW_PATH ? peekPendingCheckIn() : null;
-      return checkIn ? landingThenPath(eventPath(checkIn.eventId)) : HOME_PATH;
+      // which would replace it a moment after it opened.
+      return landingPath(
+        pathname === SIGN_IN_FLOW_PATH ? peekPendingLink() : null,
+      );
     }
   }
 }

@@ -284,6 +284,20 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).toContain("2 files · Everyone");
   });
 
+  // Web's `/documents?view=backwork`, tapped on the phone (#6050).
+  it("opens on Backwork for a link to it, over the view it was left on", async () => {
+    await draw();
+    await act(async () => tree!.unmount());
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ResourcesScreen folder={null} opensOn="backwork" />
+        </FrappUi>,
+      );
+    });
+    expect(keptList(tree!)).toBe("backwork");
+  });
+
   it("steps into a folder, pushed so Back steps out", async () => {
     await draw();
     await press("House");

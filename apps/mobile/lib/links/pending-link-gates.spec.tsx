@@ -4,16 +4,15 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { useGlobalSearchParams, usePathname } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  clearPendingCheckIn,
-  peekPendingCheckIn,
-  rememberPendingCheckIn,
-} from "@/lib/events/pending-check-in";
+  clearPendingLink,
+  peekPendingLink,
+  rememberPendingLink,
+} from "@/lib/links/pending-link";
 
 /**
- * A check-in link opened while signed out, across both gates (#4767): it
- * arrives as its event with the code (`/event?id=…&t=…`, as the flip map
- * opens today's `/check-in`), the `(app)` gate keeps it on its way to
- * sign-in, and the `(auth)` gate opens its event once signed in. Tested here because a spec under `app/` ships as a route
+ * A link opened while signed out, across both gates (#4767, #6050): the
+ * `(app)` gate keeps it on its way to sign-in, and the `(auth)` gate opens it
+ * once signed in. Tested here because a spec under `app/` ships as a route
  * module.
  */
 
@@ -91,124 +90,130 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  clearPendingCheckIn();
+  clearPendingLink();
 });
 
-describe("a check-in link opened while signed out (#4767)", () => {
-  it("is kept on the way to sign-in", () => {
-    vi.mocked(usePathname).mockReturnValue("/event");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({
-      id: "event-1",
-      t: "tok-1",
-    });
-    const tree = render(<AppLayout />);
+const EVENT = "/event?id=event-1";
+
+/** The `(app)` layout with this screen in front. */
+function drawApp(
+  pathname: string,
+  params: Record<string, string> = {},
+): ReactTestRenderer {
+  vi.mocked(usePathname).mockReturnValue(pathname);
+  vi.mocked(useGlobalSearchParams).mockReturnValue(params);
+  return render(<AppLayout />);
+}
+
+describe("a link opened while signed out (#4767, #6050)", () => {
+  it.each([
+    ["an event", "/event", { id: "event-1" }, EVENT],
+    ["a suggestion", "/suggestion", { id: "s1" }, "/suggestion?id=s1"],
+    ["a tab", "/calendar", { view: "tasks" }, "/calendar?view=tasks"],
+    ["a page with no record", "/whats-new", {}, "/whats-new"],
+  ])("keeps %s on the way to sign-in", (_, pathname, params, kept) => {
+    const tree = drawApp(pathname, params as Record<string, string>);
     expect(redirectTarget(tree)).toBe("/sign-in");
-    expect(peekPendingCheckIn()).toEqual({
-      eventId: "event-1",
-      token: "tok-1",
-    });
+    expect(peekPendingLink()).toBe(kept);
     act(() => tree.unmount());
   });
 
-  it("keeps nothing for another screen, or a check-in link with no code", () => {
-    vi.mocked(usePathname).mockReturnValue("/task");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({
-      id: "event-1",
-      t: "tok-1",
-    });
-    let tree = render(<AppLayout />);
-    expect(peekPendingCheckIn()).toBeNull();
-    act(() => tree.unmount());
-
-    vi.mocked(usePathname).mockReturnValue("/event");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "event-1" });
-    tree = render(<AppLayout />);
-    expect(peekPendingCheckIn()).toBeNull();
+  it("keeps nothing for the app opened from its icon", () => {
+    const tree = drawApp("/chat");
+    expect(redirectTarget(tree)).toBe("/sign-in");
+    expect(peekPendingLink()).toBeNull();
     act(() => tree.unmount());
   });
 
-  it("is dropped when a signed-in member is signed out on the check-in", () => {
-    vi.mocked(usePathname).mockReturnValue("/event");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({
-      id: "event-1",
-      t: "tok-1",
-    });
+  it("isn't replaced by sign-in, should this layout outlive the way there", () => {
+    const tree = drawApp("/event", { id: "event-1" });
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({});
+    act(() => tree.update(<AppLayout />));
+    expect(peekPendingLink()).toBe(EVENT);
+    act(() => tree.unmount());
+  });
+
+  it("leaves nothing of a signed-in member's for whoever signs in next", () => {
     gate.app = "tabs";
     gate.status = "authenticated";
-    const tree = render(<AppLayout />);
-    gate.app = "sign-in";
+    const tree = drawApp("/event", { id: "event-1" });
+    rememberPendingLink("/suggestion?id=s1");
     gate.status = "unauthenticated";
     act(() => tree.update(<AppLayout />));
+    gate.app = "sign-in";
+    act(() => tree.update(<AppLayout />));
     expect(redirectTarget(tree)).toBe("/sign-in");
-    expect(peekPendingCheckIn()).toBeNull();
+    expect(peekPendingLink()).toBeNull();
+    // Another draw on the way out keeps the screen they were on no more.
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "event-2" });
+    act(() => tree.update(<AppLayout />));
+    expect(peekPendingLink()).toBeNull();
     act(() => tree.unmount());
   });
 
-  it("is let go once its event opens signed in", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+  it("is let go once it opens signed in", () => {
+    rememberPendingLink(EVENT);
     gate.app = "tabs";
     gate.status = "authenticated";
-    vi.mocked(usePathname).mockReturnValue("/event");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ id: "event-1" });
-    const tree = render(<AppLayout />);
-    expect(peekPendingCheckIn()).toBeNull();
+    const tree = drawApp("/event", { id: "event-1" });
+    expect(peekPendingLink()).toBeNull();
     act(() => tree.unmount());
   });
 
-  it("is let go when Chat home lands carrying its event, before any detour the gate takes", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+  it("is let go when Chat home lands carrying it, before any detour the gate takes", () => {
+    rememberPendingLink(EVENT);
     gate.app = "tabs";
     gate.status = "authenticated";
-    vi.mocked(usePathname).mockReturnValue("/chat");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({
-      then: "/event?id=event-1",
-    });
-    const tree = render(<AppLayout />);
-    expect(peekPendingCheckIn()).toBeNull();
+    const tree = drawApp("/chat", { then: EVENT });
+    expect(peekPendingLink()).toBeNull();
     act(() => tree.unmount());
   });
 
-  it("is kept on a plain visit to Chat home", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+  it("is kept on a plain visit to Chat home, or to another page", () => {
+    rememberPendingLink(EVENT);
     gate.app = "tabs";
     gate.status = "authenticated";
-    vi.mocked(usePathname).mockReturnValue("/chat");
-    const tree = render(<AppLayout />);
-    expect(peekPendingCheckIn()).not.toBeNull();
-    act(() => tree.unmount());
-  });
-
-  it("keeps the time it was first kept across the gate's renders", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" }, 0);
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" }, 10_000);
-    expect(peekPendingCheckIn(15 * 60 * 1000 + 1)).toBeNull();
+    for (const pathname of ["/chat", "/whats-new"]) {
+      const tree = drawApp(pathname);
+      expect(peekPendingLink()).toBe(EVENT);
+      act(() => tree.unmount());
+    }
   });
 
   it("isn't opened from welcome, whose own finish goes home", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    rememberPendingLink(EVENT);
     vi.mocked(usePathname).mockReturnValue("/welcome");
     const tree = render(<AuthLayout />);
     expect(redirectTarget(tree)).toBeNull();
     act(() => tree.unmount());
   });
 
-  it("opens its event once signed in, instead of home, over Chat home", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+  it("opens once signed in, instead of home, over Chat home", () => {
+    rememberPendingLink(EVENT);
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
     // Chat home carries the event and pushes it, so the tabs are under it
     // (`landInApp`, #8168).
-    expect(redirectTarget(tree)).toBe(landingThenPath("/event?id=event-1"));
+    expect(redirectTarget(tree)).toBe(landingThenPath(EVENT));
+    act(() => tree.unmount());
+  });
+
+  it("opens a tab straight", () => {
+    rememberPendingLink("/calendar?view=tasks");
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
+    const tree = render(<AuthLayout />);
+    expect(redirectTarget(tree)).toBe("/calendar?view=tasks");
     act(() => tree.unmount());
   });
 
   it("waits while the member still has join, Terms or welcome ahead", () => {
-    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    rememberPendingLink(EVENT);
     gate.auth = "welcome";
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
     expect(redirectTarget(tree)).toBe("/welcome");
-    expect(peekPendingCheckIn()).not.toBeNull();
+    expect(peekPendingLink()).not.toBeNull();
     act(() => tree.unmount());
   });
 

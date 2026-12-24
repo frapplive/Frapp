@@ -26,6 +26,8 @@ export {
 // `isModuleEnabled`, and `subscriptionWriteState`.
 export * from "./analytics-opt-out";
 export * from "./api-error-codes";
+// Which dashboard links open the phone app (#4002, #6050).
+export * from "./app-link-paths";
 export * from "./app-moved";
 // Frapp Intelligence (#450): the request, the versioned stream format, and its copy.
 export * from "./ask";
