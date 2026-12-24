@@ -4,6 +4,7 @@ import {
   CAUGHT_FAILURE_REPORT_INTERVAL_MS,
   reportCaughtFailure,
 } from './report-caught-failure';
+import { currentTrips, runCountingTrips } from './request-trips';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(() => 'event-exception'),
@@ -184,6 +185,21 @@ describe('reportCaughtFailure', () => {
         'SupabaseQueryError:42703',
       ],
     });
+  });
+
+  it('names its site on the open row, lost work before a step recovered from', () => {
+    const { row } = runCountingTrips(() => {
+      for (const [level, site] of [
+        ['warning', 'push-receipts'],
+        ['error', 'reminder-insert'],
+        ['warning', 'late-warning'],
+        ['error', 'late-error'],
+      ] as const) {
+        reportCaughtFailure(logger(), { level, site, message: 'm' });
+      }
+      return currentTrips()!;
+    });
+    expect(row).toMatchObject({ code: 'reminder-insert', lost: true });
   });
 
   it('logs but does not report an invalid site id', () => {

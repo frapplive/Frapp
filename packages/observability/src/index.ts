@@ -21,6 +21,8 @@
  * `transpilePackages` and is not compiled into `dist`.
  */
 
+export type { Row } from "./row";
+
 export {
   createSentryScrubber,
   NO_PSEUDONYMS,
@@ -32,9 +34,7 @@ export type { ScrubbableEvent, SentryPseudonymizer } from "./sentry-scrubbing";
 
 export {
   DEFAULT_TRACES_SAMPLE_RATE,
-  parseSampleRate,
   parseTracesSampleRate,
-  formatSampleRateWarning,
 } from "./sample-rate";
 
 export {
@@ -62,7 +62,6 @@ export {
   SENTRY_ERROR_CORRELATED_EVENT,
   SENTRY_ERROR_CORRELATED_PROPERTY_KEYS,
   pickSentryErrorCorrelatedProperties,
-  DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
 } from "./policy";
 
 export {

@@ -12,11 +12,10 @@
  *
  * A domain error has the shape of a Nest `HttpException` (`status`,
  * `getStatus()`, `getResponse()`, `initMessage()`), because code outside the
- * filter reads that shape: `LoggingInterceptor` logs `err.status`, Sentry's
- * Nest tracing treats an error with those three methods as control flow, not
- * a failed span, and services that report a refusal as data call
- * `getStatus()` and `getResponse()`. Tell a refusal apart with
- * {@link isRefusal}, never `instanceof HttpException`, which misses it.
+ * filter reads that shape: Sentry's Nest tracing treats an error with those
+ * three methods as control flow, not a failed span, and services that report a
+ * refusal as data call `getStatus()` and `getResponse()`. Tell a refusal apart
+ * with {@link isRefusal}, never `instanceof HttpException`, which misses it.
  *
  * Each class takes what the Nest exception it replaces took, so converting a
  * throw is a rename and an import swap:

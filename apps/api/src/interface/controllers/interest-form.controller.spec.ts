@@ -20,7 +20,6 @@ import type { RbacService } from '../../application/services/rbac.service';
 import type { RushSignupsCardService } from '../../application/services/rush-signups-card.service';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

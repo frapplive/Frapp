@@ -19,7 +19,6 @@ import type { RouteMinute } from '../../infrastructure/observability/route-speed
 import { STAGING_APP_ORIGIN } from '../http/cors.options';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

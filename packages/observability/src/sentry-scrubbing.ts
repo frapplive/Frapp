@@ -775,7 +775,7 @@ export function createSentryScrubber(pseudonyms: SentryPseudonymizer): {
    * Sampling Context's `transaction`.
    *
    * Sentry Node's HTTP instrumentation names an outbound span
-   * `POST https://us.i.posthog.com/i/v1/logs`. {@link pathOnly} only reduces a
+   * `POST https://us.i.posthog.com/i/v1/analytics/events`. {@link pathOnly} only reduces a
    * bare target, so a method prefix left scheme+host in `redactFreeText`,
    * which keeps host by design (#2080). Peel the method, reduce the target
    * with the same parser as `request.url`, then put the method back.

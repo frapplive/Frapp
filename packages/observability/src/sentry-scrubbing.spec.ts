@@ -322,8 +322,8 @@ describe("browser path — no salt available", () => {
   });
 
   it("reduces HTTP-shaped span descriptions to method + path-only (#2080)", () => {
-    const ingest = "https://us.i.posthog.com/i/v1/logs";
-    const credentialled = "https://svc:s3cr3t@us.i.posthog.com/i/v1/logs?token=abc";
+    const ingest = "https://us.i.posthog.com/i/v1/analytics/events";
+    const credentialled = "https://svc:s3cr3t@us.i.posthog.com/i/v1/analytics/events?token=abc";
     const scrubbed = browser.scrubSentryTransaction({
       transaction: `POST ${ingest}`,
       spans: [
@@ -355,7 +355,7 @@ describe("browser path — no salt available", () => {
     expect(json).not.toContain(ingest);
     expect(json).not.toContain("s3cr3t");
     expect(json).not.toContain("token=abc");
-    expect(json).toContain("POST /i/v1/logs");
+    expect(json).toContain("POST /i/v1/analytics/events");
     // Span tree still survives — emptying it is the #896 failure mode.
     expect(
       (scrubbed as { spans?: unknown[] } | null)?.spans,
@@ -366,18 +366,18 @@ describe("browser path — no salt available", () => {
         spans?: { description?: string }[];
       } | null
     )?.spans;
-    expect(spans?.[0]?.description).toBe("POST /i/v1/logs");
-    expect(spans?.[1]?.description).toBe("POST /i/v1/logs");
+    expect(spans?.[0]?.description).toBe("POST /i/v1/analytics/events");
+    expect(spans?.[1]?.description).toBe("POST /i/v1/analytics/events");
     expect(
       (scrubbed as { transaction?: string } | null)?.transaction,
-    ).toBe("POST /i/v1/logs");
+    ).toBe("POST /i/v1/analytics/events");
     expect(
       (
         scrubbed as {
           contexts?: { trace?: { description?: string } };
         } | null
       )?.contexts?.trace?.description,
-    ).toBe("POST /i/v1/logs");
+    ).toBe("POST /i/v1/analytics/events");
   });
 });
 
