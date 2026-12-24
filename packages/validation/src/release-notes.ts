@@ -84,6 +84,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Your profile can carry a second email for after graduation, added in Settings under Account.",
       "Alumni can be filtered by a range of graduation years, and the exec board can copy their emails.",
       "Meeting minutes are drafted on their own once a recording ends.",
+      "Billing reminds your officers before the free period ends or a card is charged.",
     ],
     web: [
       "Text boxes on the web are now round and filled, like the ones on your phone.",
