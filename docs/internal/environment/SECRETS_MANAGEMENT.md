@@ -13,7 +13,7 @@ These are not in Infisical: GitHub environment secrets ([roster](../../ci-cd/age
 
 1. Each value is stored once per Infisical environment, under the same name in all of them. No `_STAGING` or `_PRODUCTION` suffix.
 2. Framework names such as `NEXT_PUBLIC_SUPABASE_URL` are references (`${SUPABASE_URL}`). Change the original and they follow.
-3. The environment slugs are `dev`, `staging` and `prod`. Infisical's screens say "Development" and "Production", but every tool takes the slug.
+3. The environment slugs are `dev` and `prod`. A leftover `staging` holds the deleted staging's values, and nothing reads it. Infisical's screens say "Development" and "Production", but every tool takes the slug.
 4. Local runs read Infisical `dev`: `npm run dev:stack`. No `.env.local` is needed ([`LOCAL_DEV.md`](./LOCAL_DEV.md)).
 
 ## A wrong or rejected value
@@ -42,7 +42,7 @@ Create one per row of [`ENV_REFERENCE.md` § Infisical Environments](./ENV_REFER
 
 ### 3. Add Canonical Values
 
-Add every value in [`ENV_REFERENCE.md` § Canonical Variables](./ENV_REFERENCE.md#canonical-variables--the-complete-grid), including "API-Only Settings" and "CD Secrets (Deploy Workflows Only)". Do `staging` first, then `prod` and `dev`.
+Add every value in [`ENV_REFERENCE.md` § Canonical Variables](./ENV_REFERENCE.md#canonical-variables--the-complete-grid), including "API-Only Settings" and "CD Secrets (Deploy Workflows Only)". Do `prod` first, then `dev`.
 
 ### 4. Add References
 
@@ -54,31 +54,30 @@ Put no `EXPO_PUBLIC_*` name in Infisical. Nothing syncs Infisical to EAS, so the
 
 #### How a sync decides what it pushes
 
-A sync copies every secret in one environment and path. There is no per-key filter. **Customize key names** looks like one, but it only adds a prefix or suffix. Both syncs use path `/`, so each copies its whole environment.
+A sync copies every secret in one environment and path. There is no per-key filter. **Customize key names** looks like one, but it only adds a prefix or suffix. The sync uses path `/`, so it copies its whole environment.
 
-#### Live syncs (2 total)
+#### The live sync
 
 As set up on 2026-11-16. If the dashboard differs, the dashboard is right: fix this table and its date.
 
 | Name | Infisical environment | Path | Destination |
 | ---- | --------------------- | ---- | ----------- |
-| `gcp-api-staging` | Staging (`staging`) | `/` | Secret Manager in `cs-project-6vw9f5xp` (nonprod) |
 | `gcp-api-production` | Production (`prod`) | `/` | Secret Manager in `cs-project-nyit2x59` (prod) |
 
-To see or edit them: Infisical → Integrations → **Secret Syncs**. To make one again, first add its connection under **App Connections**, then **Add Sync** with the values above.
+To see or edit it: Infisical → Integrations → **Secret Syncs**. To make one again, first add its connection under **App Connections**, then **Add Sync** with the values above.
 
 The developer console has its own Infisical project and its own sync into `frapp-console`: `frapp-internal/console/secrets.mdx`.
 
 **No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose.
 
-The API left Render on 2026-11-17. Removing the two old Render syncs (`render-api-production`, `render-api-staging`), the Render services, and Infisical's Render connection is Paul's open task, [#5887](https://github.com/frapplive/Frapp/issues/5887). Until it is closed, count a Render copy of every `staging` and `prod` value when a secret leaks.
+The API left Render on 2026-11-17. Removing the two old Render syncs (`render-api-production`, `render-api-staging`), the Render services, and Infisical's Render connection is Paul's open task, [#5887](https://github.com/frapplive/Frapp/issues/5887). Until it is closed, count a Render copy of every `prod` value when a secret leaks.
 
 #### Cloud Run API: synced to Secret Manager
 
-- The connections are `gcp-nonprod` and `gcp-prod`. Each uses Service Account Impersonation of the account that [`scripts/gcp/bootstrap.sh`](../../../scripts/gcp/bootstrap.sh) makes with `--infisical-org-id` (`frapp-internal/services/cloud-run-setup.mdx`).
-- Both syncs run automatically and have **secret deletion protection on**. Keep it on: a running revision is pinned to a secret's version, and deleting the secret would stop new copies of that revision from starting. So a value removed from Infisical stays in Secret Manager, and the next deploy leaves it out.
+- The connection is `gcp-prod`. It uses Service Account Impersonation of the account that [`scripts/gcp/bootstrap.sh`](../../../scripts/gcp/bootstrap.sh) makes with `--infisical-org-id` (`frapp-internal/services/cloud-run-setup.mdx`).
+- The sync runs automatically and has **secret deletion protection on**. Keep it on: a running revision is pinned to a secret's version, and deleting the secret would stop new copies of that revision from starting. So a value removed from Infisical stays in Secret Manager, and the next deploy leaves it out.
 - A change reaches the API only at its next deploy, which pins the current versions (`frapp-internal/services/api-identities.mdx` § Secrets).
-- The API doesn't read Infisical when it starts, on purpose (Paul, 2026-11-16). Infisical's free plan can't limit an identity to one environment, so staging's would also read production's values. Look at it again if production gets its own Infisical project or the plan gains custom roles.
+- The API doesn't read Infisical when it starts, on purpose (Paul, 2026-11-16). Infisical's free plan can't limit an identity to one environment, so the API's would also read every other environment's values. Look at it again if production gets its own Infisical project or the plan gains custom roles.
 
 #### GitHub Actions is not a sync
 
@@ -103,10 +102,10 @@ The deploy job reads Infisical, and [`deploy-vercel.mjs`](../../../scripts/ci/de
 
 #### Blast radius
 
-If an environment's secrets may have leaked, count every copy of every value at path `/`:
+If production's secrets may have leaked, count every copy of every value at path `/`:
 
 - Infisical
-- that environment's Secret Manager project, including its copy of the backup-bucket keys, which staging and production share
+- production's Secret Manager, including its copy of the backup-bucket keys
 - Render, until [#5887](https://github.com/frapplive/Frapp/issues/5887) is closed
 
 Rotate `SUPABASE_ACCESS_TOKEN` first. It works on Supabase's Management API.
@@ -175,8 +174,8 @@ Always the provider first, then Infisical, then a deploy.
 | ------ | ---- | --- |
 | Supabase service role key | Suspected leak | Regenerate in Supabase, update Infisical |
 | Stripe secret key | Suspected leak | Regenerate in Stripe, update Infisical |
-| Supabase access tokens | Every 90 days | Make a new one with the scope in [`ENV_REFERENCE.md` § CD Secrets](./ENV_REFERENCE.md#cd-secrets-deploy-workflows-only), a separate one per environment, and update Infisical |
-| R2 backup-bucket token | Suspected leak | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `staging` and `prod`, which hold the same pair. The syncs also copy it to both projects' Secret Manager |
+| Supabase access tokens | Every 90 days | Make a new one with the scope in [`ENV_REFERENCE.md` § CD Secrets](./ENV_REFERENCE.md#cd-secrets-deploy-workflows-only) and update Infisical |
+| R2 backup-bucket token | Suspected leak | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `prod`. The sync also copies it to Secret Manager |
 
 What picks up a change, and when:
 
@@ -206,7 +205,7 @@ An automatic rollback goes back to the `known-good` API revision, which still ho
 ## Audit
 
 - Infisical → Audit Log shows every secret access. Look for a pattern you don't expect.
-- Both syncs should report Synced. A Failed one is a real incident. `production-auth-conformance.yml` checks production's daily, and nothing checks staging's. It skips a sync stuck in Pending, so look yourself after a rotation.
+- The sync should report Synced. Failed is a real incident. `production-auth-conformance.yml` checks it daily. It skips a sync stuck in Pending, so look yourself after a rotation.
 
 ## Provider API token sanity checks (operations)
 

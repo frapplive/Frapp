@@ -57,7 +57,6 @@ What to know before adding one:
 
 - Assume every instance runs every tick. A job guards itself in the database, by claiming a row, by a compare-and-set update, or by a delete that is safe to repeat. Two instances do overlap during a deploy.
 - Jobs that run every minute first ask one database function, `scheduled_work_due`, whether there is work. When you widen what such a job reads, widen its line in that function too, or the new rows are never picked up.
-- Staging sleeps when nobody uses it. A database job wakes it only for the work named in `api_work_due` and `api_morning_work_due`, so a new time-critical job must be added there or it won't run on staging.
 - A job runs across every chapter, because it has no caller. Whatever it writes is tied to the chapter of the row it found.
 - A cron hour is UTC.
 
@@ -68,7 +67,7 @@ The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.
 ### 3.1 API (`apps/api`)
 
 - Architecture pattern: interface, then application, then infrastructure, with the domain innermost and importing none of them. dependency-cruiser enforces it: [`api-development` § Architecture](../../.claude/skills/api-development/SKILL.md#architecture).
-- Production runs one instance on purpose, and staging at most one. The rate limiter's counts and the push worker's cache live in that process's memory, so a second instance would double the limits and use stale channel data ([#2307](https://github.com/frapplive/Frapp/issues/2307), [#2917](https://github.com/frapplive/Frapp/issues/2917)). Settle both before raising it.
+- Production runs one instance on purpose. The rate limiter's counts and the push worker's cache live in that process's memory, so a second instance would double the limits and use stale channel data ([#2307](https://github.com/frapplive/Frapp/issues/2307), [#2917](https://github.com/frapplive/Frapp/issues/2917)). Settle both before raising it.
 - Its CPU stays on between requests, because the jobs and the Realtime subscription run then: `frapp-internal/services/api-server.mdx` § Shape.
 - TypeScript's `strict` is off in `apps/api/tsconfig.json`, with null checks turned on by themselves. Nest sets DTO fields without a constructor, and full strict refuses that.
 - A model provider's SDK is imported only in `infrastructure/ai/`.
@@ -93,9 +92,7 @@ The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.
 ### 3.4a Desktop (`apps/desktop`)
 
 - It loads the hosted web app and bundles none of it. A web change reaches members with no desktop release. Only a change to the shell needs one: `frapp-internal/releases/desktop-app.mdx`.
-- There are two apps, Frapp and Frapp Staging. Which one it is gets fixed at build time in `src/shared/variant.ts`.
 - To run the shell against your own web app: `npm start -w apps/desktop -- --app-url=http://localhost:3000`, or set `FRAPP_DESKTOP_APP_URL`. Both work only in an unpackaged run.
-- Never point one app at the other's environment. Sign-in finishes in the browser and would come back to the other app.
 - The script is named `start`, not `dev`, so that `npm run dev` at the root doesn't open a window.
 - Google and Apple sign-in happen in the default browser. The link back is accepted only when it matches a sign-in started in this app within the last ten minutes, because any web page can open such a link.
 - The web page reaches the computer only through `window.frappDesktop`, declared in `src/shared/bridge.ts`.

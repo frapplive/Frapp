@@ -16,7 +16,7 @@ import { consoleIds, providerIdsFor } from "../lib/environments.mjs";
  * member data and closed to the internet: the folder and name guards, the two
  * ways in, the one-machine public address rule, who may deploy, and the check
  * for a console identity among the project, folder and organization grants
- * that apply to the staging and production projects.
+ * that apply to the production project.
  */
 
 const repoRoot = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
@@ -264,15 +264,12 @@ test("the machine's identity holds project roles in the console project only", (
   assert.deepEqual(elsewhere, []);
 });
 
-test("the grants that apply to the staging and production projects are read, and a clean result passes", () => {
+test("the grants that apply to the production project are read, and a clean result passes", () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   const checks = r.calls.filter((c) => c.startsWith("projects get-ancestors-iam-policy "));
-  assert.deepEqual(
-    checks.map((c) => c.split(" ")[2]).sort(),
-    [providerIdsFor("staging").gcpProjectId, providerIdsFor("production").gcpProjectId].sort(),
-  );
-  assert.match(r.stdout, /cs-project-6vw9f5xp: none at project, folder or organization level/);
+  assert.deepEqual(checks.map((c) => c.split(" ")[2]), [providerIdsFor("production").gcpProjectId]);
+  assert.match(r.stdout, /cs-project-nyit2x59: none at project, folder or organization level/);
 });
 
 for (const [what, member] of [
@@ -311,7 +308,7 @@ test("the pool and provider names match the ones a deploy signs in with", () => 
   const pool = lib.match(/^GITHUB_POOL_ID="([^"]+)"$/m)?.[1];
   const provider = lib.match(/^GITHUB_PROVIDER_ID="([^"]+)"$/m)?.[1];
   assert.ok(pool && provider);
-  assert.ok(providerIdsFor("staging").cloudRunProvider.endsWith(`/workloadIdentityPools/${pool}/providers/${provider}`));
+  assert.ok(providerIdsFor("production").cloudRunProvider.endsWith(`/workloadIdentityPools/${pool}/providers/${provider}`));
 });
 
 test("--project-id names every resource after the given id", () => {

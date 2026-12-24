@@ -19,7 +19,7 @@ The seed links the login to a member inside its own transaction, so the login mu
 
 ## Seed a hosted project
 
-Staging takes the same commands as production, so try a change to the seed there first. `seed-demo.mjs` is in `scripts/demo/`; its header lists the variables each command reads.
+Production is the only hosted project, so try a change to the seed on your local stack first. `seed-demo.mjs` is in `scripts/demo/`; its header lists the variables each command reads.
 
 - `--namespace` is the chapter's identity. App Review's is `a9900000`. The local one is `c0ffee00`.
 - `--reviewer` seeds what [`apps/mobile/store/README.md` § Seed the reviewer's chapter](../../apps/mobile/store/README.md#seed-the-reviewers-chapter) promises Apple.

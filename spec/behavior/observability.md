@@ -8,9 +8,8 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Exceptions are counted only in Sentry, and analytics and replay live only in PostHog. PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.
 - A provider's dashboard setting counts as behaviour. One that disagrees with this page is a bug to fix, not a reason to rewrite the page.
 - Feature flags and analytics never decide what someone may do. Guards and permissions do.
-- Staging and production share one PostHog project, because the free plan allows one (Paul, 2026-12-02). Filter every insight by `environment`. The two environments hash with different salts, so the same person has a different id in each.
+- One PostHog project holds everything, because the free plan allows one (Paul, 2026-12-02). Filter every insight by `environment`: events up to the end of 2026 include staging's, which hashed with its own salt, so a person has a different id there.
 - PostHog's `reset()` clears `environment`, so a client registers it again after every reset.
-- Staging web keeps its own PostHog persistence name, because both sites share a project token and a `.frapp.live` cookie.
 - The analytics salt and a PostHog personal API key never go in a client bundle, because the salt would turn pseudonyms back into ids. A `phc_` project token may ship, because it can only write.
 - Named product events go through the API, which keys them and checks the chapter's opt-out. The client SDKs send only presses, route views, UI events, app lifecycle events and the `sentry-error-correlated` marker.
 - The landing site stays anonymous. It never asks for an identity, joins a chapter group or links a visitor to an account, and it reports errors to its own Sentry project.
@@ -41,7 +40,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ### What an event the API sends carries
 - `app` and the app version are labels, not authority, because any caller can set those headers. The desktop app reads as `web`.
-- A client payload that sets `app` or a `$` key is refused even where analytics isn't configured, so local runs fail the way staging does.
+- A client payload that sets `app` or a `$` key is refused even where analytics isn't configured, so local runs fail the way production does.
 - Activation events are keyed by the chapter and carry no person's id. Feature events are keyed by the member and carry the chapter as a group.
 
 ## Privacy and replay

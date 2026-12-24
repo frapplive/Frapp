@@ -4,7 +4,7 @@ description: >
   Gather runtime truth from provider APIs (GitHub, Supabase, Vercel, Infisical, Google Cloud) when
   investigating deployment state, CI failures, environment configuration, secret sync, or service
   health. Use before proposing any infrastructure change, when reviewing PRs that touch CI or
-  deploys, when debugging staging/production issues, or when checking whether secrets are in sync.
+  deploys, when debugging production issues, or when checking whether secrets are in sync.
 ---
 
 # Infrastructure Research
@@ -32,9 +32,8 @@ it has a tool for the question:
 - GitHub: the harness's tools ([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)).
 
 The `curl`, `gh`, and CLI recipes below are for laptops and Actions. These also work from a session:
-Infisical (which has no MCP), the local-stack Supabase commands, and the staging `/health` check
-when live-staging egress is on ([`live-verification`](../live-verification/SKILL.md)). GitHub access
-follows [`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy).
+Infisical (which has no MCP) and the local-stack Supabase commands. GitHub access follows
+[`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy).
 
 ## GitHub
 
@@ -177,7 +176,7 @@ things:
 
 - `app.infisical.com` on the environment's Allowed domains
   ([#1279](https://github.com/pdcarlson/Frapp/issues/1279);
-  [`CLOUD_SANDBOX.md` § What this does not unlock](../../../docs/internal/environment/CLOUD_SANDBOX.md#what-this-does-not-unlock)).
+  [`CLOUD_SANDBOX.md` § Never allow production](../../../docs/internal/environment/CLOUD_SANDBOX.md#never-allow-production)).
 - `INFISICAL_SERVICE_TOKEN` in the shell. CI doesn't carry this token; it uses machine-identity
   universal auth.
 
@@ -232,24 +231,9 @@ curl -fsS -H "Authorization: Bearer $tok" \
 `/api/v3/secrets/raw` is deprecated upstream but still works. If it starts returning 404, switch
 to `GET /api/v4/secrets?projectId=…`, which returns the same `secrets[].secretKey` shape.
 
-### Compare environments
+### Production's names
 
-Comparing staging with prod needs a token scoped to both. The ambient token isn't scoped to prod,
-so its `prod` column prints empty, which looks like "production has no keys". To compare:
-
-1. Mint a read token scoped to staging and prod.
-2. Confirm its scope with `/api/v2/service-token` before you trust either column.
-3. Run the comparison from a laptop. Never store that token in the agent env.
-
-```bash
-tok="$INFISICAL_SERVICE_TOKEN"; case "$tok" in st.*.*.*) tok="${tok%.*}";; esac
-for env in staging prod; do
-  echo "=== $env ==="
-  curl -fsS -H "Authorization: Bearer $tok" \
-    "https://app.infisical.com/api/v3/secrets/raw?workspaceId=${INFISICAL_PROJECT_ID}&environment=$env&secretPath=/" \
-    | python3 -c "import sys,json; [print(s['secretKey']) for s in json.load(sys.stdin).get('secrets',[])]" | sort
-done
-```
+The ambient token isn't scoped to `prod`, so a listing of it prints empty, which looks like "production has no keys". Confirm a token's scope with `/api/v2/service-token` before you trust an empty answer, and ask Paul for a presence check. Never store a token that reads `prod` in the agent env.
 
 ## Infisical sync map
 

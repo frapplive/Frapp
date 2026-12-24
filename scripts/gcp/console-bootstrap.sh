@@ -18,12 +18,12 @@
 # It is safe to run again: every step looks for what it would create first.
 # Nothing here holds a secret, and it creates no service account keys.
 #
-# The console serves staging and production, so it lives in neither: it gets
-# its own project in the Common folder, and this script grants nothing in the
-# nonprod or prod project. Its last step looks for a console identity among
-# the project, folder and organization grants that apply to those two
-# projects and stops if it finds one. It cannot see a grant made on a single
-# resource inside them (one secret, bucket or service account).
+# The console watches production from outside, so it lives in its own project
+# in the Common folder, and this script grants nothing in the prod project. Its
+# last step looks for a console identity among the project, folder and
+# organization grants that apply to that project and stops if it finds one. It
+# cannot see a grant made on a single resource inside it (one secret, bucket or
+# service account).
 #
 # What it sets up:
 #   - the project, in the Common folder, linked to the billing account;
@@ -56,7 +56,7 @@
 #     addition to the organization's sharing rule that admits Infisical's
 #     account here and nowhere else. The console's values live in an
 #     Infisical project of their own, so this sync carries nothing of
-#     staging's or production's.
+#     production's.
 #   - with --alert-email, an uptime check on https://console.frapp.live/healthz
 #     every minute from Google's checker regions, and one alert policy that
 #     emails that address when the check fails from more than one of them:
@@ -145,7 +145,7 @@ if ! gcloud projects describe "$PROJECT_ID" >/dev/null 2>&1; then
   fi
 fi
 # A project that is not directly in the Common folder is not the console's:
-# refuse it, so a mistyped id can never point this script at nonprod or prod.
+# refuse it, so a mistyped id can never point this script at the prod project.
 PROJECT_PARENT="$(gcloud projects describe "$PROJECT_ID" --format='value(parent.id)')"
 if [[ "$PROJECT_PARENT" != "$COMMON_FOLDER_ID" ]]; then
   echo "Project $PROJECT_ID sits under ${PROJECT_PARENT:-nothing}, not the Common folder ($COMMON_FOLDER_ID). Refusing to use it for the console." >&2
@@ -242,9 +242,9 @@ project_role "serviceAccount:$RUNTIME_SA" roles/secretmanager.secretAccessor
 project_role "serviceAccount:$RUNTIME_SA" roles/logging.logWriter
 project_role "serviceAccount:$RUNTIME_SA" roles/monitoring.metricWriter
 # Speed › API reads the API's Cloud Run metrics through this project's metrics
-# scope, which the owner adds the staging and production projects to by hand
+# scope, which the owner adds the production project to by hand
 # (#7513, #7866). The role is on this project only: a metrics scope shares
-# metrics, never logs or data, and puts no grant on an API project, so the
+# metrics, never logs or data, and puts no grant on the API project, so the
 # check at the end still finds none there.
 project_role "serviceAccount:$RUNTIME_SA" roles/monitoring.viewer
 
@@ -342,17 +342,13 @@ Project $PROJECT_ID, machine $MACHINE in $ZONE. Runbook: https://github.com/frap
   ALERTS="an email when \"$UPTIME_NAME\" fails"
 fi
 
-step "Checking no console identity is granted anything on the staging or production project"
+step "Checking no console identity is granted anything on the production project"
 # A console identity with a role there could reach member data, which this
 # project exists to prevent, so a hit stops the script. For each API project
 # this reads every grant that applies to it at project, folder and
 # organization level, and looks for the console's service accounts (by
 # project id) and for its GitHub pool, default Compute Engine account and
 # Google-managed agents (all named by project number).
-# A binding on one resource is outside what this reads. The one such binding
-# allowed is console-runtime's roles/run.viewer on staging's frapp-api service,
-# for Health's staging API row. It is made by hand and was not yet made when
-# this was written (#7380; frapp-internal/services/api-identities.mdx § Identities).
 # The API projects' place in this project's metrics scope (#7866) is not a
 # grant on them, and nothing here reads it.
 # Not covered: a grant on one resource inside those projects (a single

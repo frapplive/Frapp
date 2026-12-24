@@ -7,9 +7,8 @@
 // migrations to the wrong database under the right label.
 //
 // So the ref belongs somewhere the repo can assert against. A project ref is
-// not a secret — it is already published in frapp-internal/database/backups.mdx,
-// CLOUD_SANDBOX.md and the live-verification skill, and on its own it grants
-// nothing without `SUPABASE_ACCESS_TOKEN`. Naming it here costs no secrecy and
+// not a secret — it is already published in frapp-internal/database/backups.mdx
+// and CLOUD_SANDBOX.md, and on its own it grants nothing without `SUPABASE_ACCESS_TOKEN`. Naming it here costs no secrecy and
 // buys the fence in `run-migration.mjs`.
 //
 // Resolution is from THIS FILE's location, not `process.cwd()`, so a script

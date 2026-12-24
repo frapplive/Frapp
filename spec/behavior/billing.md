@@ -84,7 +84,6 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 
 - Every AI call is held against the caps at its worst-case cost before it is made, in one transaction, so two calls at once can't both take the last of a cap.
 - Defaults are $50 a month for a chapter and $10 a day for a member (Paul, 2026-11-18, once one long meeting could hold about $2.70). They are guards for the beta, not prices.
-- Staging alone is wider, $100 and $25 (Paul, 2026-11-18), because the team tries unfinished features there. This is a deliberate exception to "no per-environment special case". Any process that can't show it is staging gets the tighter caps.
 - Work that caches its input is held at the cache-write rate, and settled at the cache rates (#8421, 2026-12-20).
 - Indexing for Ask counts against the chapter and platform caps but no member's day, because a backfill would otherwise use up the day of whoever uploaded the file.
 - A hold nobody settled keeps counting in full after it expires, because the call may have run and been billed.

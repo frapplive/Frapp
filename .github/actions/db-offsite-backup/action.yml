@@ -2,10 +2,8 @@ name: Offsite database backup
 description: >
   Dump one Supabase project with the Supabase CLI and copy the dump to the
   offsite bucket under `<environment>/<label>/`, reading it straight back and
-  pruning prefixes past the retention window. The dump/upload/verify/prune
-  sequence used to be written out once, for staging, inside db-backup.yml;
-  extracting it is what lets a production job run the same code path rather
-  than a second copy with a hardcoded `staging/` prefix (#1435, #1383).
+  pruning prefixes past the retention window. The nightly backup and the one a
+  deploy takes before a migration run this same code (#1435, #1383).
 
   Expects the job to have ALREADY injected the environment's secrets (the
   `infisical-secrets` action): SUPABASE_PROJECT_REF, SUPABASE_ACCESS_TOKEN,

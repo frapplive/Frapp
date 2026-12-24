@@ -42,11 +42,11 @@ esac
 exit 0
 `;
 
-const NEG_URL = "https://www.googleapis.com/compute/v1/projects/nonprod-123/regions/us-east4/networkEndpointGroups/frapp-api-neg";
+const NEG_URL = "https://www.googleapis.com/compute/v1/projects/prod-456/regions/us-east5/networkEndpointGroups/frapp-api-neg";
 const CANDIDATE_NEG_URL = NEG_URL.replace("frapp-api-neg", "frapp-api-candidate-neg");
-const RERUN = { existing: "1", backends: NEG_URL, candidateBackends: CANDIDATE_NEG_URL, hostRules: "candidate.api-staging.frapp.live" };
+const RERUN = { existing: "1", backends: NEG_URL, candidateBackends: CANDIDATE_NEG_URL, hostRules: "candidate.api.frapp.live" };
 
-function run(args, { projectName, host = "api-staging.frapp.live", service = "1", existing = "0", backends = "", candidateBackends = "", hostRules = "", env = {} }) {
+function run(args, { projectName, host = "api.frapp.live", service = "1", existing = "0", backends = "", candidateBackends = "", hostRules = "", env = {} }) {
   const dir = mkdtempSync(join(tmpdir(), "gcp-lb-"));
   try {
     const log = join(dir, "calls.log");
@@ -81,40 +81,33 @@ function run(args, { projectName, host = "api-staging.frapp.live", service = "1"
 const call = (calls, text) => calls.find((c) => c.includes(text)) ?? "";
 const creates = (calls) => calls.filter((c) => / create /.test(c) || c.includes(" import "));
 
-test("staging answers on api-staging.frapp.live from the us-east4 service, proved by DNS", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod" });
+test("production answers on api.frapp.live from the us-east5 service, proved by DNS", () => {
+  const r = run(["production", "prod-456"], { projectName: "prod" });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(call(r.calls, "network-endpoint-groups create"), /--region=us-east4 .*--cloud-run-service=frapp-api/);
-  assert.match(call(r.calls, "add-backend"), /--network-endpoint-group=frapp-api-neg --network-endpoint-group-region=us-east4/);
-  assert.match(call(r.calls, "dns-authorizations create"), /--domain=api-staging\.frapp\.live/);
-  assert.match(call(r.calls, "certificates create"), /--domains=api-staging\.frapp\.live --dns-authorizations=frapp-api-dns-auth/);
-  assert.match(call(r.calls, "entries create"), /--hostname=api-staging\.frapp\.live/);
-  assert.ok(r.calls.every((c) => !c || c.includes("--project=nonprod-123") || c.startsWith("projects describe")));
-  assert.match(r.stdout, /challengeRecord:\s+CNAME _acme-challenge\.api-staging\.frapp\.live -> abc\.1\.authorize/);
-  assert.match(r.stdout, /cutoverRecord:\s+A api-staging\.frapp\.live -> 203\.0\.113\.7/);
-});
-
-test("production answers on api.frapp.live from the us-east5 service", () => {
-  const r = run(["production", "prod-456"], { projectName: "prod", host: "api.frapp.live" });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(call(r.calls, "network-endpoint-groups create"), /--region=us-east5 /);
-  assert.match(call(r.calls, "certificates create"), /--domains=api\.frapp\.live /);
+  assert.match(call(r.calls, "network-endpoint-groups create"), /--region=us-east5 .*--cloud-run-service=frapp-api/);
+  assert.match(call(r.calls, "add-backend"), /--network-endpoint-group=frapp-api-neg --network-endpoint-group-region=us-east5/);
+  assert.match(call(r.calls, "dns-authorizations create"), /--domain=api\.frapp\.live/);
+  assert.match(call(r.calls, "certificates create"), /--domains=api\.frapp\.live --dns-authorizations=frapp-api-dns-auth/);
+  assert.match(call(r.calls, "entries create"), /--hostname=api\.frapp\.live/);
+  assert.ok(r.calls.every((c) => !c || c.includes("--project=prod-456") || c.startsWith("projects describe")));
+  assert.match(r.stdout, /challengeRecord:\s+CNAME _acme-challenge\.api\.frapp\.live -> abc\.1\.authorize/);
+  assert.match(r.stdout, /cutoverRecord:\s+A api\.frapp\.live -> 203\.0\.113\.7/);
 });
 
 test("every request is logged at the balancer", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod" });
+  const r = run(["production", "prod-456"], { projectName: "prod" });
   assert.match(call(r.calls, "backend-services create"), /--enable-logging --logging-sample-rate=1\.0/);
 });
 
 test("both ports share one address, and port 80 only redirects", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod" });
+  const r = run(["production", "prod-456"], { projectName: "prod" });
   assert.match(call(r.calls, "forwarding-rules create frapp-api-https"), /--address=frapp-api-ip .*--ports=443/);
   assert.match(call(r.calls, "forwarding-rules create frapp-api-http "), /--address=frapp-api-ip .*--target-http-proxy=frapp-api-http --ports=80/);
   assert.match(call(r.calls, "target-http-proxies create"), /--url-map=frapp-api-http-redirect/);
 });
 
 test("a rerun creates nothing and keeps logging on", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod", ...RERUN });
+  const r = run(["production", "prod-456"], { projectName: "prod", ...RERUN });
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(creates(r.calls), []);
   assert.equal(call(r.calls, "add-backend"), "");
@@ -123,66 +116,63 @@ test("a rerun creates nothing and keeps logging on", () => {
 });
 
 test("a rerun attaches the backend an earlier run stopped before attaching", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod", ...RERUN, backends: "" });
+  const r = run(["production", "prod-456"], { projectName: "prod", ...RERUN, backends: "" });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(call(r.calls, "add-backend"), /--network-endpoint-group=frapp-api-neg --network-endpoint-group-region=us-east4/);
+  assert.match(call(r.calls, "add-backend"), /--network-endpoint-group=frapp-api-neg --network-endpoint-group-region=us-east5/);
 });
 
 test("candidate.<host> reaches the revision the deploy tags, with a wildcard proved by the same record", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod" });
+  const r = run(["production", "prod-456"], { projectName: "prod" });
   assert.equal(r.status, 0, r.stderr);
   // The tag the deploy checks a new revision on, not a copy of its name.
   assert.match(
     call(r.calls, "network-endpoint-groups create frapp-api-candidate-neg"),
-    new RegExp(`--region=us-east4 .*--cloud-run-service=frapp-api --cloud-run-tag=${CANDIDATE_TAG}$`),
+    new RegExp(`--region=us-east5 .*--cloud-run-service=frapp-api --cloud-run-tag=${CANDIDATE_TAG}$`),
   );
   assert.match(call(r.calls, "backend-services create frapp-api-candidate-backend"), /--enable-logging --logging-sample-rate=1\.0/);
   assert.match(call(r.calls, "add-backend frapp-api-candidate-backend"), /--network-endpoint-group=frapp-api-candidate-neg /);
   assert.match(
     call(r.calls, "add-path-matcher frapp-api "),
-    /--default-service=frapp-api-candidate-backend --new-hosts=candidate\.api-staging\.frapp\.live/,
+    /--default-service=frapp-api-candidate-backend --new-hosts=candidate\.api\.frapp\.live/,
   );
-  assert.match(call(r.calls, "certificates create frapp-api-candidate-cert"), /--domains=\*\.api-staging\.frapp\.live --dns-authorizations=frapp-api-dns-auth/);
-  assert.match(call(r.calls, "entries create frapp-api-candidate-host"), /--certificates=frapp-api-candidate-cert --hostname=candidate\.api-staging\.frapp\.live/);
+  assert.match(call(r.calls, "certificates create frapp-api-candidate-cert"), /--domains=\*\.api\.frapp\.live --dns-authorizations=frapp-api-dns-auth/);
+  assert.match(call(r.calls, "entries create frapp-api-candidate-host"), /--certificates=frapp-api-candidate-cert --hostname=candidate\.api\.frapp\.live/);
   // One challenge record covers both certificates; only an A record is new.
   assert.equal(r.calls.filter((c) => c.includes("dns-authorizations create")).length, 1);
-  assert.match(r.stdout, /candidateRecord:\s+A candidate\.api-staging\.frapp\.live -> 203\.0\.113\.7/);
+  assert.match(r.stdout, /candidateRecord:\s+A candidate\.api\.frapp\.live -> 203\.0\.113\.7/);
 });
 
 test("a rerun attaches the candidate backend and host rule an earlier run stopped before", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod", ...RERUN, candidateBackends: "", hostRules: "" });
+  const r = run(["production", "prod-456"], { projectName: "prod", ...RERUN, candidateBackends: "", hostRules: "" });
   assert.equal(r.status, 0, r.stderr);
   assert.match(call(r.calls, "add-backend frapp-api-candidate-backend"), /--network-endpoint-group=frapp-api-candidate-neg/);
-  assert.match(call(r.calls, "add-path-matcher"), /--new-hosts=candidate\.api-staging\.frapp\.live/);
+  assert.match(call(r.calls, "add-path-matcher"), /--new-hosts=candidate\.api\.frapp\.live/);
 });
 
 test("a proxy set in the caller's environment reaches gcloud unchanged", () => {
-  const r = run(["staging", "nonprod-123"], {
-    projectName: "nonprod",
+  const r = run(["production", "prod-456"], {
+    projectName: "prod",
     env: { HTTPS_PROXY: "http://proxy.example:3128", HTTP_PROXY: "http://proxy.example:3128" },
   });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.proxies.every((p) => p === "http://proxy.example:3128|http://proxy.example:3128"), r.proxies.join(","));
 });
 
-test("a project named for the other environment is refused before any change", () => {
-  const asStaging = run(["staging", "prod-456"], { projectName: "prod" });
-  assert.equal(asStaging.status, 1);
-  assert.deepEqual(creates(asStaging.calls), []);
-  const asProduction = run(["production", "nonprod-123"], { projectName: "nonprod" });
-  assert.equal(asProduction.status, 1);
-  assert.deepEqual(creates(asProduction.calls), []);
+test("a project that isn't named for production is refused before any change", () => {
+  const r = run(["production", "nonprod-123"], { projectName: "nonprod" });
+  assert.equal(r.status, 1);
+  assert.deepEqual(creates(r.calls), []);
 });
 
 test("with no Cloud Run service yet, it stops and says to deploy first", () => {
-  const r = run(["staging", "nonprod-123"], { projectName: "nonprod", service: "0" });
+  const r = run(["production", "prod-456"], { projectName: "prod", service: "0" });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /Let a deploy create it first/);
   assert.deepEqual(creates(r.calls), []);
 });
 
 test("a wrong argument count prints usage", () => {
-  const r = run(["staging"], { projectName: "nonprod" });
+  const r = run(["production"], { projectName: "prod" });
   assert.equal(r.status, 2);
   assert.match(r.stderr, /usage:/);
 });

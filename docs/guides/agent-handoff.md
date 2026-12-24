@@ -58,7 +58,7 @@ research a confirmed row again. If a row you would build on is refuted, say so a
 
 **Out of scope, and what must not change:** <...>
 
-**Rules:** `whoami` and `check_in` first. Plan, then stop until a person says yes. Staging data
+**Rules:** `whoami` and `check_in` first. Plan, then stop until a person says yes. Production data
 is real: no deletes or resets.
 ````
 

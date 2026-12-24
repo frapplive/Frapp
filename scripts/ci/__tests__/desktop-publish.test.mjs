@@ -576,7 +576,7 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const bucket = written("DESKTOP_BUCKET");
   // Deploy production's desktop job writes the same one.
   assert.equal(/^ +DESKTOP_BUCKET: (\S+)$/m.exec(deployProduction)?.[1], bucket);
-  assert.equal(/^  production: '([^']+)',$/m.exec(api)?.[1], bucket);
+  assert.equal(/^export const DESKTOP_RELEASES_BUCKET = '([^']+)';$/m.exec(api)?.[1], bucket);
   assert.match(gcp, new RegExp(`^DESKTOP_RELEASES_BUCKET_PRODUCTION="${bucket}"$`, "m"));
   assert.equal(/^export const DESKTOP_RELEASES_PREFIX = '([^']+)';$/m.exec(api)?.[1], PREFIX);
   assert.ok(api.includes(`const RELEASE_FILE = ${SERVED_FILE};`), "the API's file-name rule is SERVED_FILE");

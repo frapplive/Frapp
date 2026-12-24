@@ -22,15 +22,10 @@ It caches Node and the Docker images on disk. Without it every session pulls the
 ```
 public.ecr.aws
 *.cloudfront.net
-staging.frapp.live
-*.staging.frapp.live
-api-staging.frapp.live
-hnoyzpidbmizhbqaiity.supabase.co
 app.infisical.com
 ```
 
 - The first two are where `supabase start` pulls most of its images. The default list alone is not enough, and the pull fails with `403 Forbidden` / `Host not in allowlist`.
-- The next four are [live staging](#live-staging-egress). Without them the local stack still works.
 - `app.infisical.com` lets a session read secret names. The boundary there is the service token (`dev` and `staging`, read-only, never `prod`), not the network.
 - `nodejs.org` (Node 24) and `registry.npmjs.org` need no line. They come with the default list.
 - Never choose **Full**, though it also fixes image pulls: it opens production.
@@ -53,7 +48,7 @@ Files are cached between sessions for about 7 days. Running processes are not. S
 | ---- | ------ | ---- |
 | Once, cached, as root, in about 5 minutes | `scripts/cloud-sandbox-setup.sh` | Leaves the marker, installs Node 24 in `/opt/node24`, runs `npm ci`, pulls the Docker images |
 | Every session start | `.claude/hooks/session-start.sh` | Turns on the Git hooks, puts Node 24 on `PATH`, runs `npm ci` if turbo can't run, launches bringup |
-| Every session, in the background | `scripts/cloud-sandbox-up.sh` | Probes egress, builds `packages/*`, starts Docker and Supabase, applies migrations, writes the `.env.local` files, repairs database grants |
+| Every session, in the background | `scripts/cloud-sandbox-up.sh` | Builds `packages/*`, starts Docker and Supabase, applies migrations, writes the `.env.local` files, repairs database grants |
 
 - Bringup never writes to `node_modules`, because the session may be using it. It only reports a broken one, as `(dependencies)`.
 - A setup failure never stops a session. It is logged only in the web UI's setup log, which a session can't read.
@@ -165,55 +160,18 @@ Don't add grants for `anon` or `authenticated`, or `EXECUTE` on functions. Migra
 
 To check migrations with no Docker at all: `npm run check:pglite-migrations`.
 
-## Live staging egress
+## Never allow production
 
-These lines let a session reach deployed staging. How to use it: [`live-verification`](../../../.claude/skills/live-verification/SKILL.md).
+A session works against its own local stack. These lines open production, so none of them goes in the allowed domains:
 
-| Line | Reaches |
-| ---- | ------- |
-| `staging.frapp.live` | The landing site. `*.staging.frapp.live` doesn't cover it |
-| `*.staging.frapp.live` | `app.staging.frapp.live`, the web app |
-| `api-staging.frapp.live` | The API. It is beside `staging.frapp.live`, not under it, so it needs its own line |
-| `hnoyzpidbmizhbqaiity.supabase.co` | The `frapp-staging` Supabase project |
-
-If the staging project is ever replaced, change its ref here, in the environment's allowed domains, in [`.github/environments.json`](../../../.github/environments.json) and in `scripts/cloud-sandbox-egress-probe.sh`. The migration scripts read `environments.json` and refuse a project it doesn't name.
-
-### Enumerate, do not wildcard
-
-Production and staging share a parent domain on both services, so a wildcard opens production:
-
-| Never add | It also opens |
-| --------- | ------------- |
+| Never add | It opens |
+| --------- | -------- |
 | `*.frapp.live` | `app.frapp.live` and `api.frapp.live` |
-| `*.supabase.co` | `unttyvyfezddlyafcydh.supabase.co`, the production database project. Neither ref says which project it is |
+| `*.supabase.co` | `unttyvyfezddlyafcydh.supabase.co`, the production database project |
 
 Don't add a bare `frapp.live` or `supabase.co` either. Nobody has tested whether that covers subdomains.
 
-`*.staging.frapp.live` is allowed only because everything under it is staging. Don't count on a custom `*.` matching more than one label, whatever the Claude docs say: name the host.
-
-### What this does not unlock
-
-- **Signing in.** Egress only reaches the host. Staging landing still answers with Vercel's own login ([`live-verification` § Vercel Authentication](../../../.claude/skills/live-verification/SKILL.md#vercel-authentication)), and a signed-in check needs a staging test account ([§ Staging smoke credentials](../../../.claude/skills/live-verification/SKILL.md#staging-smoke-credentials)), never a real member's.
-- **Provider APIs.** Vercel, Sentry, PostHog and the Supabase Management API are blocked to direct calls, so a `403` there says nothing about a token. Use their MCP connectors, which skip this list. Infisical is the exception: no connector can read its secrets, so it is called directly. An environment outside the token's scope answers `200` with no secrets, not `403`.
-- **One deployment's own `*.vercel.app` address.** Only the staging hostnames are listed, and they can lag behind the newest build. Read the alias through the Vercel connector (`frapp-internal/services/vercel.mdx`).
-- **Safe writes.** A `POST` to staging is real.
-
-### Checking whether egress is live
-
-Bringup probes it first and writes `.cloud-sandbox-capabilities.json` at the repo root. Read that instead of probing by hand:
-
-```bash
-python3 -m json.tool .cloud-sandbox-capabilities.json
-
-# Again, after bringup or on a laptop
-bash scripts/cloud-sandbox-egress-probe.sh
-```
-
-- Read `probe_ok` first. `false` means the probe couldn't run. Its empty lists don't mean staging is blocked or production is safe. Run it again, or say "unknown".
-- `blocked` can also mean the host is down. Say "not reachable", and blame the allowlist only when the line is missing. `curl -sS "$HTTPS_PROXY/__agentproxy/status"` lists what the proxy refused.
-- `timeout`, `no_dns` and `unknown` are neither pass nor fail.
-- A `SECURITY` warning means a production host answered. Stop and report it: the allowlist has a wildcard or is set to Full. The probe checks three production hosts, not every one.
-- The first session in a container gets no `EGRESS:` line at its start. That doesn't mean the probe didn't run: read the file. If the file is missing, look in `/tmp/cloud-sandbox-up.log`.
+Vercel, Sentry, PostHog and the Supabase Management API are blocked to direct calls, so a `403` there says nothing about a token. Use their MCP connectors, which skip this list. Infisical is the exception: no connector can read its secrets, so it is called directly. An environment outside the token's scope answers `200` with no secrets, not `403`. `curl -sS "$HTTPS_PROXY/__agentproxy/status"` lists what the proxy refused.
 
 ## Blocked tooling — known list
 
@@ -226,5 +184,5 @@ What a session can't run, beyond the network rules above. Add to this list in th
 ## Still out of scope
 
 - **Push notifications, end to end.** Apple's push hosts are blocked. Google's (`fcm.googleapis.com`) is reachable, but a real push needs credentials and a device. Mark these checks blocked ([protocol](../../ci-cd/agent-infra.md#runtime-checks-blocked-protocol)).
-- **Live Realtime, Presence, and database access rules under a real sign-in** need the staging lines and a staging test account.
-- **Production.** Excluded on purpose, permanently.
+- **Live Realtime, Presence, and database access rules under a real sign-in.** The local stack is the only one a session may use for these.
+- **Production.** Excluded on purpose, permanently. Never point a test, Playwright, `curl` or a Supabase client at it to check a change: the members on it are real. If a task seems to need it, stop and ask Paul.

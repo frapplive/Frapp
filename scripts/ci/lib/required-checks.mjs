@@ -164,12 +164,12 @@ export const DOCS_CHECKS = [];
 // doesn't belong here: a PR cannot change that answer, so requiring one froze the
 // repo in #1373 (frapp-internal/releases/required-checks.mdx § Required Status Checks).
 export const DRIFT_CHECKS = [
-  // No migration this change introduces sorts before a version staging or
+  // No migration this change introduces sorts before a version
   // production has already applied; the Supabase CLI refuses that outright
   // (#1373). It reads only introduced migrations, so a PR can always answer it
   // (frapp-internal/database/migration-drift.mdx). ROLLOUT: same caveat as
   // ci-scripts-tests; a green run on a migration-free change proves only that the job
-  // starts, and the evidence both projects are readable is the
+  // starts, and the evidence production is readable is the
   // `migration-snapshot.yml` publish summary (#2518).
   "migration-order",
   // The migrations a PR adds apply to a disposable stack rebuilt at production's

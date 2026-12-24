@@ -53,8 +53,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - `frapp://event-details?id=<event id>` is a contract: `.ics` files exported before the calendar export was withdrawn carry it and live on in members' device calendars indefinitely, so the URL and its `id` param must always resolve. Nothing writes it any more.
 - A route of the app from before the flip keeps working through the flip map (`frapp/flip-map.ts`), which `+native-intent.tsx` applies to links from other apps.
 - An invite accepts the same query keys as web's `/join`, in the same order: `token`, then `invite`, then `code`.
-- `https://app.frapp.live/join` opens only a store or TestFlight build of the production app, and only while the web serves its two `.well-known` files for the path. The staging app claims its own dashboard's host, since `app.frapp.live` vouches only for production.
-- Every EAS profile carries the link claim, so an internal `preview` build opens production invite links against the staging API, where they are dead. This is accepted.
+- `https://app.frapp.live/join` opens only a store or TestFlight build of the production app, and only while the web serves its two `.well-known` files for the path.
 - An invite opened by an account that already has a chapter is taken once and marked handled, so s02 never replays it.
 - Each web dashboard address and its phone screen are one row of `@repo/validation`'s `web-addresses.ts`, which links tapped in a message, push targets and links from other apps all read, so a push opens where a web link to the same record does.
 - An address that would open its screen without what it points at stays in the browser.

@@ -76,7 +76,7 @@ Copy obeys [`../design-system/writing.md`](../design-system/writing.md), plus th
 
 ## Waitlist
 
-The form posts `{ email, siteVersion }` to `POST /v1/waitlist` on `NEXT_PUBLIC_API_URL` and keeps the returned token in local storage (`frapp.waitlist.token`), so `/joined` can add the school and organization through `POST /v1/waitlist/details`. A details call the API refuses with `waitlist.details.invalid` means the browser holds a token the API no longer knows; `/joined` then asks the visitor to join again. Rate limits are in [`../../behavior/README.md`](../../behavior/README.md). The API's CORS list admits `https://www.frapp.live` and `https://staging.frapp.live`; the apex only redirects.
+The form posts `{ email, siteVersion }` to `POST /v1/waitlist` on `NEXT_PUBLIC_API_URL` and keeps the returned token in local storage (`frapp.waitlist.token`), so `/joined` can add the school and organization through `POST /v1/waitlist/details`. A details call the API refuses with `waitlist.details.invalid` means the browser holds a token the API no longer knows; `/joined` then asks the visitor to join again. Rate limits are in [`../../behavior/README.md`](../../behavior/README.md). The API's CORS list admits `https://www.frapp.live`; the apex only redirects.
 
 ## Route facts
 

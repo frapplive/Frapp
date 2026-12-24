@@ -246,5 +246,5 @@ When a check needs something the sandbox can't reach, such as a push arriving on
 2. Link an issue for the gap, or file one per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).
 3. In the pull request, list each blocked check with its issue and what is still unproven.
 
-What a session can reach: [`CLOUD_SANDBOX.md` § Live staging egress](../internal/environment/CLOUD_SANDBOX.md#live-staging-egress).
+What a session can reach: [`CLOUD_SANDBOX.md` § Never allow production](../internal/environment/CLOUD_SANDBOX.md#never-allow-production).
 Add a newly found limit to [its list](../internal/environment/CLOUD_SANDBOX.md#blocked-tooling--known-list) in the pull request that finds it.
