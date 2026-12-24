@@ -10,17 +10,15 @@ vi.mock("./app-ahead", () => ({
     return null;
   },
 }));
-const house = vi.hoisted(() => ({ door: null as string | null }));
 vi.mock("../house/house", () => ({
-  HouseProvider: ({
-    door,
-    children,
-  }: {
-    door: string | null;
-    children: React.ReactNode;
-  }) => {
-    house.door = door;
-    return children;
+  HouseProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+const light = vi.hoisted(() => ({ heard: [] as string[] }));
+vi.mock("../house/door-light", () => ({
+  doorLight: {
+    ready: () => light.heard.push("ready"),
+    on: () => light.heard.push("on"),
+    notNeeded: () => light.heard.push("not needed"),
   },
 }));
 // The open route: it says what it hears of the frame.
@@ -89,6 +87,7 @@ describe("the frame of the screens before the app", () => {
     route.mounts = 0;
     route.throws = false;
     app.onIn = null;
+    light.heard = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -148,17 +147,29 @@ describe("the frame of the screens before the app", () => {
   });
 
   it("goes into the app once you are through its door and it has something to show", async () => {
-    await draw({ screen: "away" });
-    expect(house.door).toBeNull();
     await draw({ screen: "away", to: "/chat", opens: true });
     expect(redirects()).toEqual([]);
     expect(route.away.words).toBe(true);
-    expect(house.door).toBe("opening");
     act(() => route.away.through!());
-    expect(house.door).toBe("open");
     expect(redirects()).toEqual([]);
     act(() => app.onIn!());
     expect(redirects()).toEqual(["/chat"]);
+  });
+
+  it("has the door's light over the app from when they are sent in, and not before", async () => {
+    await draw({ screen: "away" });
+    expect(light.heard).toEqual([]);
+    await draw({ screen: "away", to: "/chat", opens: true });
+    act(() => route.away.through!());
+    expect(light.heard).toEqual(["ready"]);
+    act(() => app.onIn!());
+    expect(light.heard).toEqual(["ready", "on"]);
+  });
+
+  it("puts no light over an account that goes elsewhere", async () => {
+    await draw({ screen: "away", to: "/welcome" });
+    expect(redirects()).toEqual(["/welcome"]);
+    expect(light.heard).toEqual([]);
   });
 
   // The app's launch is timed from here. Started any sooner, a slow phone spent
