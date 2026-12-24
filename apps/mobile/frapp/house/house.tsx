@@ -45,7 +45,7 @@ const HouseContext = createContext<HouseBehind | null>(null);
  * shared canvas (`packages/house-scene`) in a WebView, and every word, field
  * and button is native, on top of it.
  *
- * Mounted once, by `JoinLayout`. The page loads when the first screen asks
+ * Mounted once, by `StartLayout`. The page loads when the first screen asks
  * for the house (`useHouse`) and stays until the member is in the app.
  */
 export function HouseProvider({ children }: { children: ReactNode }) {
