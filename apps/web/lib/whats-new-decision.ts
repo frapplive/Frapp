@@ -47,7 +47,8 @@ type Membership = { chapter_id: string };
  * time to open, it stands down if another dialog or menu is up or the address
  * is one it must not cover (`suppressedPrefixes`): the entry stays unread, the
  * account menu's What's new row carries a mark, and the next navigation tries
- * again.
+ * again. While the member can't see the app yet (`hidden`), its wait hasn't
+ * begun.
  *
  * The entry is recorded as seen when it opens, so a reload doesn't bring it
  * back, and on the account too (#4043): a browser whose account has already
@@ -59,6 +60,7 @@ type Membership = { chapter_id: string };
 export function useWhatsNewDecision(
   pathname: string | null,
   suppressedPrefixes: readonly string[],
+  hidden = false,
 ): { shown: readonly ReleaseNote[] | null; close: () => void } {
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
   const chaptersQuery = useAccessibleChapters();
@@ -120,7 +122,7 @@ export function useWhatsNewDecision(
   // The list's identity, not its contents, is what a caller passes anew.
   const suppressedKey = suppressedPrefixes.join("\n");
   useEffect(() => {
-    if (!pending) return;
+    if (!pending || hidden) return;
     const suppressed = suppressedKey.split("\n").filter(Boolean);
     if (
       suppressed.some(
@@ -149,7 +151,7 @@ export function useWhatsNewDecision(
       if (version) recordOnAccount(version);
     }, WHATS_NEW_OPEN_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [pending, pathname, suppressedKey, recordOnAccount]);
+  }, [pending, hidden, pathname, suppressedKey, recordOnAccount]);
 
   return { shown, close: () => setShown(null) };
 }

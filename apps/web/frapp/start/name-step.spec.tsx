@@ -145,6 +145,21 @@ describe("who you are", () => {
     expect(said.view?.you).toMatchObject({ initials: "CR", waiting: false });
   });
 
+  it("no longer says the chapter waits on them once they have pressed Join", () => {
+    // Out of sight and out of a screen reader's way, with its place kept.
+    const gone = () =>
+      screen.getByRole("heading").closest(".fr\\:invisible") !== null;
+    draw({ waiting: true });
+    expect(gone()).toBe(false);
+    cleanup();
+    draw({ waiting: true, doing: true });
+    expect(gone()).toBe(true);
+    cleanup();
+    // Setting up a chapter, nothing said it was waiting: its title stays.
+    draw({ doing: true });
+    expect(gone()).toBe(false);
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(said.view?.you).toEqual({

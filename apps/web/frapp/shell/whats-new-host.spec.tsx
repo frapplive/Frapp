@@ -26,8 +26,10 @@ const state = vi.hoisted(() => ({
   pathname: "/messages",
   record: vi.fn(),
   accountSeen: undefined as string | null | undefined,
+  house: false,
 }));
 
+vi.mock("../house/house", () => ({ useHouseOverApp: () => state.house }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.pathname }));
 vi.mock("next/link", () => ({
   default: ({
@@ -78,6 +80,7 @@ describe("WhatsNewHost", () => {
     resetWhatsNewForTests();
     state.pathname = "/messages";
     state.accountSeen = undefined;
+    state.house = false;
     state.record.mockReset();
   });
   afterEach(() => {
@@ -102,6 +105,19 @@ describe("WhatsNewHost", () => {
     const newest = releaseNoteVersion(RELEASE_NOTES[0]!);
     expect(readWhatsNewSeen()).toBe(newest);
     expect(state.record).toHaveBeenCalledWith(newest);
+  });
+
+  it("waits for the house to be off the app before its beat begins", async () => {
+    state.house = true;
+    const { rerender } = render(<WhatsNewHost />);
+    await wait();
+    await wait();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    state.house = false;
+    rerender(<WhatsNewHost />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await wait();
+    expect(screen.getByRole("dialog", { name: "What's new" })).toBeTruthy();
   });
 
   it("stands down on the notes themselves, and leaves What's new marked", async () => {

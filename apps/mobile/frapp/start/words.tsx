@@ -9,7 +9,7 @@ import {
 import * as WebBrowser from "expo-web-browser";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
-import { color, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "../theme";
 import { pressState, pressTag } from "../ui/press-name";
 import { useSays } from "../ui/says";
 import { Aside } from "./stage";
@@ -25,17 +25,22 @@ const NARROW = 350;
  *
  * `you` ends the title with the reader, drawn as a chat draws a ping of them:
  * a view of its own, since text inside text gets no round corners and no pad.
+ *
+ * `said` takes the words away and keeps their place: they were true until the
+ * reader did their part.
  */
 export function Says({
   title,
   you = null,
   line,
   stays = false,
+  said = false,
 }: {
   title: string;
   you?: { ink: string; tint: string } | null;
   line?: string | null;
   stays?: boolean;
+  said?: boolean;
 }) {
   const narrow = useWindowDimensions().width <= NARROW;
   const type = [styles.title, (stays || narrow) && styles.titleSmall];
@@ -67,7 +72,11 @@ export function Says({
   }
   return (
     <Aside>
-      <View style={styles.says}>
+      <View
+        style={[styles.says, said && styles.said]}
+        accessibilityElementsHidden={said}
+        importantForAccessibility={said ? "no-hide-descendants" : "auto"}
+      >
         {heading}
         {under}
       </View>
@@ -204,6 +213,7 @@ export function TermsLine() {
 
 const styles = StyleSheet.create({
   says: { gap: space[1] },
+  said: { opacity: opacity.hidden },
   title: {
     ...text("displaySmall", "semibold"),
     color: color.text,

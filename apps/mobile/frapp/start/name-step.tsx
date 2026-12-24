@@ -85,7 +85,11 @@ export function NameStep({
       back={doing ? null : back}
       menu={menu}
     >
-      <Says title={title} you={waiting ? pingOf(view.accent) : null} />
+      <Says
+        title={title}
+        you={waiting ? pingOf(view.accent) : null}
+        said={waiting && doing}
+      />
       {asks ? (
         <View style={styles.boxes}>
           <Box label={REAL_NAME_COPY.firstLabel} wrong={named.lineFor("first")}>
