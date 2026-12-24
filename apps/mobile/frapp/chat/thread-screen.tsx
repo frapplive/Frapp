@@ -7,6 +7,7 @@ import { classifyMessage } from "@repo/chat-core/blocks";
 import {
   type ComposerTarget,
   editTargetFor,
+  targetDeleted,
 } from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -285,14 +286,7 @@ function Thread({
     [],
   );
   // A message deleted underneath its edit takes the edit with it.
-  if (
-    editing !== null &&
-    reactable.some(
-      (message) => message.id === editing.messageId && message.is_deleted,
-    )
-  ) {
-    setEditing(null);
-  }
+  if (targetDeleted(editing, reactable)) setEditing(null);
   const { edit: editRow } = writes;
   const saveEdit = useCallback(
     (

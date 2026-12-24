@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { useRef, useState, type ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
+import type { ComposerSent } from "@repo/hooks/use-composer";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
@@ -184,7 +185,10 @@ function Harness({
   create,
 }: {
   uploadTo?: string | null;
-  onSend?: (text: string, attachments: unknown[]) => void;
+  onSend?: (
+    text: string,
+    attachments: unknown[],
+  ) => void | Promise<ComposerSent>;
   onSendGif?: (gif: unknown) => void;
   target?: ComposerTarget | null;
   create?: ComposerCreate;
@@ -1712,5 +1716,59 @@ describe("a waiting card's foot and its failed Send (#8279)", () => {
       .click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(toast.mock.calls[0]![0].retry).toEqual(expect.any(Function));
+  });
+});
+
+describe("a send that couldn't be queued (#9020)", () => {
+  const words = () => screen.getByRole("textbox");
+  /** Writes, attaches and sends; `answer` says whether it was queued. */
+  async function sent() {
+    const user = userEvent.setup();
+    let answer: (sent: ComposerSent) => void = () => undefined;
+    const onSend = vi.fn(
+      () => new Promise<ComposerSent>((resolve) => (answer = resolve)),
+    );
+    const { unmount } = render(<Harness onSend={onSend} />);
+    await user.type(words(), "The beach");
+    await user.upload(fileInput(), photo());
+    await waitFor(() =>
+      expect(send()).toHaveAttribute("aria-disabled", "false"),
+    );
+    await user.click(send());
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(words()).toHaveValue("");
+    expect(screen.queryByAltText("beach.png")).not.toBeInTheDocument();
+    return {
+      user,
+      unmount,
+      answer: (queued: boolean) =>
+        act(async () =>
+          answer(queued ? { queued } : { queued, giveBack: () => undefined }),
+        ),
+    };
+  }
+
+  it("puts the words and the photo back", async () => {
+    const { answer } = await sent();
+    await answer(false);
+    expect(words()).toHaveValue("The beach");
+    expect(screen.getByAltText("beach.png")).toBeInTheDocument();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("leaves the box empty once it was, and lets the photo go", async () => {
+    const { answer } = await sent();
+    await answer(true);
+    expect(words()).toHaveValue("");
+    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+  });
+
+  it("keeps what was written since, and lets the photo go", async () => {
+    const { user, answer } = await sent();
+    await user.type(words(), "Next");
+    await answer(false);
+    expect(words()).toHaveValue("Next");
+    expect(screen.queryByAltText("beach.png")).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
   });
 });

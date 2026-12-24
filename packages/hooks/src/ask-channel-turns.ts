@@ -215,7 +215,7 @@ export function useAskPostStage({
     start();
   }, [staged, answer, start]);
   // A staged turn that left the channel (dismissed, asked again, another
-  // conversation) takes the strip with it.
+  // conversation) takes its place in the box with it.
   if (staged && (!turn || turn.origin?.dismissed || offer?.kind !== "post")) {
     setStaged(null);
   }
@@ -305,7 +305,7 @@ export function askTurnPostState(
   }
 }
 
-/** The answer's first line of words, for the strip it waits in. */
+/** The answer's first line of words, for the box it waits in. */
 export function askStagedLine(answer: AskAnswer | null | undefined): string {
   const words = answer ? askPlainWords(answer) : "";
   return (
@@ -329,8 +329,8 @@ export interface AskPostInComposer {
 /**
  * "Post for everyone here" wired to a conversation's composer
  * (#7370), the same on web and the phone. Once the check comes back the
- * answer waits in the strip as `target` "ask" (`setTarget`); the strip's ×
- * (`cancel`), or another strip taking its place, drops it; and Send posts
+ * answer waits in the box as `target` "ask" (`setTarget`); its remove
+ * (`cancel`), or something else taking its place, drops it; and Send posts
  * it. Only once it has posted does `sendNote` send what was written with it
  * as a message after the card, the way Forward's note goes, and
  * `clearDraft` empty the box. A post that stops (refused, changed, given
@@ -356,7 +356,7 @@ export function useAskPostInComposer({
       : null;
   const waitingId = waiting?.id ?? null;
   const [shown, setShown] = useState<string | null>(null);
-  // The strip follows the answer waiting: set as the check comes back,
+  // The box follows the answer waiting: set as the check comes back,
   // cleared once it is posted or dropped. During render, as React's
   // "adjusting state when a prop changes" does, so the two never disagree
   // for a frame.
