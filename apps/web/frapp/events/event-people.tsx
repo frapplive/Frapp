@@ -20,8 +20,7 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * The event's people (R3Event). The organizer, once check-in opens, gets
  * "People · 50 required" with All, Here and Not here (Here counts Late; the
  * excused are neither); everyone else, and the organizer before it opens,
- * gets Who's coming (`spec/behavior/events.md` § Event page). The first
- * eight show, then "Show all N".
+ * gets Who's coming. The first eight show, then "Show all N".
  */
 export function EventPeople({ page }: { page: Ready }) {
   const { avatarTintFor } = useMemberDisplayNames();

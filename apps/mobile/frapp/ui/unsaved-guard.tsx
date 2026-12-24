@@ -45,10 +45,7 @@ export function useUnsavedGuard({
       line={line}
       actions={
         <>
-          <Button
-            label={UNSAVED_CHANGES_WORDS.keep}
-            onPress={keep}
-          />
+          <Button label={UNSAVED_CHANGES_WORDS.keep} onPress={keep} />
           <Button
             variant="quietDanger"
             label={UNSAVED_CHANGES_WORDS.discard}
@@ -65,7 +62,14 @@ export function useUnsavedGuard({
  * The mark on a form that opened with a kept draft in it: "Draft restored",
  * and the one way to throw it away.
  */
-export function DraftRestored({ onDiscard }: { onDiscard: () => void }) {
+export function DraftRestored({
+  onDiscard,
+  disabled,
+}: {
+  onDiscard: () => void;
+  /** While the draft is on its way out. */
+  disabled?: boolean;
+}) {
   return (
     <View style={styles.mark} accessibilityLiveRegion="polite">
       <Text style={styles.words}>{UNSAVED_CHANGES_WORDS.draftRestored}</Text>
@@ -79,6 +83,7 @@ export function DraftRestored({ onDiscard }: { onDiscard: () => void }) {
       <LinkButton
         size="meta"
         label={UNSAVED_CHANGES_WORDS.discard}
+        disabled={disabled}
         onPress={onDiscard}
       />
     </View>

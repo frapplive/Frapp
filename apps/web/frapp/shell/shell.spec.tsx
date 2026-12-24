@@ -329,6 +329,19 @@ describe("the notifications panel's pages, by kind", () => {
     }
   });
 
+  it("opens Recruitment's settings at the card channel when its cards stopped (#8526)", () => {
+    const row = {
+      id: "n",
+      title: "",
+      created_at: "",
+      data: { target: { screen: "rush_settings" } },
+    };
+    expect(notificationLook(row).kind).toBe("recruitment");
+    expect(entryAddress(row)).toBe(
+      "/settings/chapter/recruitment?setting=card-channel",
+    );
+  });
+
   it("opens a chapter's request on the council's Chapters (#8916)", () => {
     const row = {
       id: "n",

@@ -46,6 +46,7 @@ export function ReasonSheet({
       title={title}
       height="fit"
       changed={form.changed}
+      busy={pending}
       commit={{
         label: commit,
         track: "task-sheets: commit",
@@ -142,6 +143,7 @@ export function AskMoreTimeSheet({
       title={TASK_PAGE_WORDS.askTitle}
       height="fit"
       changed={ask.changed}
+      busy={ask.pending}
       commit={{
         label: TASK_PAGE_WORDS.send,
         unmet: ask.unmet,

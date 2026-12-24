@@ -54,9 +54,10 @@ export function MinutesDetailsSheet({
   return (
     <Sheet
       open
-      onClose={() => (details.saving ? undefined : onClose())}
+      onClose={onClose}
       title={details.eventFields ? WORDS.title : WORDS.typeTitle}
       changed={details.changed}
+      busy={details.saving}
       commit={{
         label: WORDS.save,
         pending: details.saving,

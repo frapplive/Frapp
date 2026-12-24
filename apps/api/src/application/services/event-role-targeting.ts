@@ -11,7 +11,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
- * `spec/behavior/events.md` § Attendance by role. The API's one door to the
+ * `spec/behavior/events.md` § Event Creation. The API's one door to the
  * rule in `@repo/validation` (`event-attendance.ts`): who an event is for,
  * read the same way by the read gate (list, detail, search, Activity, the
  * calendar feed),
@@ -157,7 +157,7 @@ async function resolveEventViewer(
 
 /**
  * Whether `userId` may see `event` through the read routes
- * (`spec/behavior/events.md` § Attendance by role), by
+ * (`spec/behavior/events.md` § Event Creation), by
  * {@link isEventVisibleWith}. A caller that can't see an event gets the same
  * 404 a nonexistent id does, so no response confirms a role-targeted event
  * exists. Someone who is not a member of the chapter sees no event that

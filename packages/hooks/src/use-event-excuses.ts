@@ -187,7 +187,7 @@ export function useDecideEventExcuse() {
 
 /**
  * Whether an event is required of the viewer, by default or by a role of
- * theirs (`spec/behavior/events.md` § Attendance by role): what a list row's
+ * theirs (`spec/behavior/events.md` § Event Creation): what a list row's
  * Mandatory chip says, and who is offered Can't make it. The server's rule
  * (`AttendanceService.requiresMember`), read off the event and the
  * memberships list, which the apps already hold, so it answers `false` while
