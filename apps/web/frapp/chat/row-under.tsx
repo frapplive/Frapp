@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatDensity } from "@repo/chat-core/density";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
@@ -121,7 +121,7 @@ export function UnderWords({
       {message._status === "failed" ? (
         <NotSentLine message={message} kit={kit} />
       ) : null}
-      {message._status === "unconfirmed" || message._status === "recorded" ? (
+      {writeWithoutCard(message) ? (
         <WriteLine message={message} kit={kit} />
       ) : null}
       {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (

@@ -163,6 +163,12 @@ describe("useFind", () => {
     expect(missed.current.failure?.line).toBe(SIDE_PANE_WORDS.searchTimedOut);
     missed.current.failure?.retry();
     expect(state.search.refetch).toHaveBeenCalledTimes(1);
+    // Its button dims in place: the answer on hand stays while it asks again.
+    state.search.isFetching = true;
+    const again = typing("zzzz").current;
+    expect(again.failure?.retrying).toBe(true);
+    expect(again.waiting).toBe(false);
+    state.search.isFetching = false;
     // Events were looked through to the end, so a miss there is a miss.
     act(() => missed.current.toggle("Events"));
     expect(missed.current.failure).toBeNull();

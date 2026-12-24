@@ -1431,6 +1431,45 @@ describe("asking Frapp from a channel's composer", () => {
     expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_note);
   });
 
+  it("keeps an edit open for what is typed while it saves (#8849)", async () => {
+    const user = userEvent.setup();
+    let answer!: () => void;
+    const onSaveEdit = vi.fn(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft=""
+        onDraftChange={() => undefined}
+        target={{ kind: "edit", messageId: "m1", text: "Ride list" }}
+        onCancelTarget={onCancelTarget}
+        onSend={vi.fn()}
+        onSaveEdit={onSaveEdit}
+        onForward={async () => undefined}
+        onTyping={() => undefined}
+        mentions={mentions}
+      />,
+    );
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox");
+    const save = () =>
+      user.click(screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }));
+    await user.type(field, " is up");
+    await save();
+    await user.type(field, ", eight seats");
+    await act(async () => answer());
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(field.value).toBe("Ride list is up, eight seats");
+    await save();
+    await act(async () => answer());
+    expect(onSaveEdit.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+      "Ride list is up",
+      "Ride list is up, eight seats",
+    ]);
+    expect(onCancelTarget).toHaveBeenCalledTimes(1);
+  });
+
   it("holds the field while a note is on its way, whatever is picked meanwhile (#8849)", async () => {
     const user = userEvent.setup();
     let answer!: () => void;

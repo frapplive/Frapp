@@ -2,13 +2,13 @@ import {
   FORWARDED_LABEL,
   FORWARDED_ORIGINAL_DELETED,
 } from "@repo/chat-core/forwarded";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { MESSAGE_WORDS } from "@repo/validation";
 import type { ForwardedFacts } from "./forwarded-card";
 import { spokenFiles } from "./message-files";
 import type { RowFilesState } from "./row-files";
 import type { RowReactions } from "./row-reactions";
-import { savedWithoutCard, type ThreadReplies } from "./row-under";
+import type { ThreadReplies } from "./row-under";
 import type { RowParts } from "./use-row-parts";
 
 /**
@@ -59,7 +59,7 @@ export function spokenRow(
         replies?.spoken,
         parts.sending ? MESSAGE_WORDS.sending : null,
         message._status === "failed" ? MESSAGE_WORDS.notSent : null,
-        savedWithoutCard(message) ? message._error : null,
+        writeWithoutCard(message) ? message._error : null,
       ];
   return said.filter(Boolean).join(", ");
 }

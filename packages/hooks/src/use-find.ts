@@ -165,8 +165,6 @@ export function useFind({
   // The typed words have reached the search but the debounce hasn't let them
   // go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
-  const waiting =
-    none && (settling || (running && search.isFetching) || files.loading);
   /** Whether this member is looking for this kind, with the chips as they are. */
   const looksFor = (group: FindGroup) =>
     !hidden.has(group) && (filter === "All" || filter === group);
@@ -177,6 +175,11 @@ export function useFind({
     (search.data?.timedOutSources ?? []).some((source) =>
       looksFor(SOURCE_GROUPS[source]),
     );
+  // A search cut short keeps its card while Try again runs, dimmed in place.
+  const waiting =
+    none &&
+    !cutShort &&
+    (settling || (running && search.isFetching) || files.loading);
   const failed =
     answered &&
     search.isError &&

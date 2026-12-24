@@ -511,8 +511,8 @@ export const SLASH_WORDS = {
   /** The answer was lost, so it may or may not have run. */
   unconfirmed: (token: string) =>
     `Couldn't confirm /${token} ran. Check before you send it again.`,
-  /** Its Retry had no answer either. */
-  stillUnconfirmed: "Still no answer. Retry again in a moment.",
+  /** Its Retry settled nothing either: no answer, or a refusal. */
+  stillUnconfirmed: "Still couldn't confirm these points.",
 } as const;
 
 /** The composer (R6Composer, R15Messages). */

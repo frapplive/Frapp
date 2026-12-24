@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { isOwnMessage } from "@repo/chat-core/message-actions";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
@@ -85,9 +85,8 @@ export function UnderWords({
       {message._status === "failed" ? (
         <NotSentLine message={message} kit={kit} own={own} />
       ) : null}
-      {savedWithoutCard(message) ? (
-        // No Retry, which would save it twice, and no Delete, since this is
-        // its only trace (`message-delivery.md`).
+      {writeWithoutCard(message) ? (
+        // No Retry: a form's write would be saved twice.
         <Text style={[styles.saved, own && styles.savedOwn]}>
           {message._error}
         </Text>
@@ -101,11 +100,6 @@ export function UnderWords({
       ) : null}
     </>
   );
-}
-
-/** A form's write whose card won't come: it is saved, or nobody knows. */
-export function savedWithoutCard(message: ChatMessage): boolean {
-  return message._status === "recorded" || message._status === "unconfirmed";
 }
 
 /** A forwarded message's card (#4864), with its GIF drawn as a row's is. */

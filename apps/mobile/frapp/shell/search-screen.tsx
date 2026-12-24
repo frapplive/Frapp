@@ -230,6 +230,24 @@ export function SearchScreen() {
             </Group>
           </View>
         ) : null}
+        {/* Over what was found, so a long list can't hide it. */}
+        {find.failure ? (
+          <ErrorCard
+            title={SEARCH_WORDS.failed}
+            error={find.failure.error}
+            body={find.failure.line}
+            retrying={find.failure.retrying}
+            onRetry={find.failure.retry}
+          />
+        ) : null}
+        {find.filesFailure ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoad}
+            error={find.filesFailure.error}
+            retrying={find.filesFailure.retrying}
+            onRetry={find.filesFailure.retry}
+          />
+        ) : null}
         {find.lettersMatches.length > 0 ? (
           <Group>
             {find.lettersMatches.map((channel) => (
@@ -267,23 +285,6 @@ export function SearchScreen() {
           <Text accessibilityLiveRegion="polite" style={styles.waiting}>
             {SEARCH_WORDS.searching}
           </Text>
-        ) : null}
-        {find.failure ? (
-          <ErrorCard
-            title={SEARCH_WORDS.failed}
-            error={find.failure.error}
-            body={find.failure.line}
-            retrying={find.failure.retrying}
-            onRetry={find.failure.retry}
-          />
-        ) : null}
-        {find.filesFailure ? (
-          <ErrorCard
-            title={RESOURCES_WORDS.cantLoad}
-            error={find.filesFailure.error}
-            retrying={find.filesFailure.retrying}
-            onRetry={find.filesFailure.retry}
-          />
         ) : null}
         {find.lookedIn !== null ? (
           <View style={styles.missed}>

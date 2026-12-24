@@ -286,6 +286,26 @@ export function FindDialog({
                   })}
                 </Command.Group>
               ) : null}
+              {/* Over what was found, so a long list can't hide it. */}
+              {find.failure ? (
+                <ErrorCard
+                  title={SEARCH_WORDS.failed}
+                  error={find.failure.error}
+                  body={find.failure.line}
+                  retrying={find.failure.retrying}
+                  onRetry={find.failure.retry}
+                  className="fr:m-2"
+                />
+              ) : null}
+              {find.filesFailure ? (
+                <ErrorCard
+                  title={RESOURCES_WORDS.cantLoad}
+                  error={find.filesFailure.error}
+                  retrying={find.filesFailure.retrying}
+                  onRetry={find.filesFailure.retry}
+                  className="fr:m-2"
+                />
+              ) : null}
               {find.lettersMatches.map((channel) => (
                 <ResultRow
                   key={channel.id}
@@ -324,25 +344,6 @@ export function FindDialog({
                 >
                   {SEARCH_WORDS.searching}
                 </p>
-              ) : null}
-              {find.failure ? (
-                <ErrorCard
-                  title={SEARCH_WORDS.failed}
-                  error={find.failure.error}
-                  body={find.failure.line}
-                  retrying={find.failure.retrying}
-                  onRetry={find.failure.retry}
-                  className="fr:m-2"
-                />
-              ) : null}
-              {find.filesFailure ? (
-                <ErrorCard
-                  title={RESOURCES_WORDS.cantLoad}
-                  error={find.filesFailure.error}
-                  retrying={find.filesFailure.retrying}
-                  onRetry={find.filesFailure.retry}
-                  className="fr:m-2"
-                />
               ) : null}
               {find.lookedIn !== null ? (
                 <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
