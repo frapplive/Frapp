@@ -286,7 +286,7 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
-/** `20261224043326` (#8877): who brought whom in. */
+/** `20261224071727` (#8877): who brought whom in. */
 export type ChapterReferralRow = ChapterReferral & {
   from_chapter_id: string;
 };
@@ -351,7 +351,7 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
-      /** `20261224043326` (#8877): which chapter brought which in. */
+      /** `20261224071727` (#8877): which chapter brought which in. */
       chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
@@ -434,7 +434,7 @@ export interface Database {
       photo_albums: TableDefinition<PhotoAlbum>;
       /** `20261224035629` (#8877): what officers said when canceling. */
       plan_cancellations: TableDefinition<PlanCancellationRow>;
-      /** `20261224043326` (#8877): free months given, and why. */
+      /** `20261224071727` (#8877): free months given, and why. */
       plan_credits: TableDefinition<PlanCreditRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
@@ -1976,7 +1976,7 @@ export interface Database {
           events: Event[];
         } | null;
       };
-      /** `20261224043326` (#8877). */
+      /** `20261224071727` (#8877). */
       record_chapter_referral: {
         Args: { p_new_chapter: string; p_slug: string };
         Returns: boolean;
