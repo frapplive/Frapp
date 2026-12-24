@@ -72,13 +72,9 @@ export const PLAN_BILLING_WORDS = {
   /** The phone's line for a plan that goes on, with no price. */
   renews: (day: string) => `Renews ${day}`,
   ends: (day: string) => `Ends ${day}`,
-  chatOnlyAfter: "Chat only after that",
-  /** A declined card, and a founding chapter's days after its free ones. */
-  worksUntil: (day: string) => `Everything works until ${day}`,
   cardFailed: BILLING_NOTICE_TITLES.card_failed,
   chatOnlySince: (day: string | null) =>
     day ? `Chat only since ${day}` : "Chat only",
-  everythingSaved: "Everything is saved",
   addCard: "Add card",
   goYearly: "Go yearly",
   change: "Change",
@@ -115,7 +111,6 @@ export const PLAN_BILLING_WORDS = {
   more: "More",
   modules: (count: number) => `${count} modules`,
   closeBefore: "To close the chapter for good, write to",
-  closeAfter: "Its history is kept, locked for editing.",
   /** The phone's one row in place of every Stripe control. */
   manageOnWebMeta: "Plan changes are made on the web dashboard.",
 } as const;
@@ -200,7 +195,7 @@ const NOT_CHAT_ONLY: ChatOnly = { chatOnly: false, since: null };
 
 /**
  * How the plan reads (#8877): that the chapter is chat only, what it owes and
- * how long everything works, the day a canceled plan ends, the days it
+ * its last day, the day a canceled plan ends, the days it
  * started with while it has them, what it pays and when, or nothing to pay.
  * The phone's lines (`priced` false) leave out the plan's name and its price.
  * `null` where the terms are unread.
@@ -211,11 +206,10 @@ export function planLines(
   priced: boolean,
   now: Date = new Date(),
   { chatOnly, since }: ChatOnly = NOT_CHAT_ONLY,
-): { name: string; meta: string } | null {
+): { name: string; meta?: string } | null {
   if (chatOnly) {
     return {
       name: PLAN_BILLING_WORDS.chatOnlySince(formatDay(since, now)),
-      meta: PLAN_BILLING_WORDS.everythingSaved,
     };
   }
   if (!terms) return null;
@@ -229,17 +223,14 @@ export function planLines(
         pending && last
           ? PLAN_BILLING_WORDS.freeEnded(last)
           : PLAN_BILLING_WORDS.cardFailed,
-      meta: PLAN_BILLING_WORDS.worksUntil(until),
+      meta: PLAN_BILLING_WORDS.ends(until),
     };
   }
   if (status !== "active") return null;
 
   const ends = formatDay(terms.ends_on, now);
   if (ends) {
-    return {
-      name: PLAN_BILLING_WORDS.ends(ends),
-      meta: PLAN_BILLING_WORDS.chatOnlyAfter,
-    };
+    return { name: PLAN_BILLING_WORDS.ends(ends) };
   }
 
   const interval = terms.billing_interval ?? "month";
@@ -504,7 +495,7 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
     name: lines?.name ?? planName(status),
-    meta: lines?.meta ?? subscriptionStatusLabel(shownStatus),
+    meta: lines ? lines.meta : subscriptionStatusLabel(shownStatus),
     contact: contact
       ? PLAN_BILLING_WORDS.contactValue(contact.name, contact.role)
       : null,

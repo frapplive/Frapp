@@ -224,7 +224,6 @@ describe("the phone's Plan and billing", () => {
     };
     await draw();
     expect(said()).toContain("Chat only since October 31, 2020");
-    expect(said()).toContain("Everything is saved");
     expect(said()).toContain("Dana Whitlow · Treasurer");
   });
 

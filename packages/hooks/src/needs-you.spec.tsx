@@ -244,13 +244,13 @@ describe("needsYouList (#8301)", () => {
     expect(row("free_ending")).toEqual({
       kind: "billing",
       key: "billing:free_ending",
-      title: "Free until",
+      title: "Free period ends",
       detail: "August 31, 2027 · no card added",
       day: "August 31, 2027",
     });
     expect(row("plan_ending")).toMatchObject({
       title: "Frapp ends",
-      detail: "August 31, 2027 · chat only after that",
+      detail: "August 31, 2027",
       day: "August 31, 2027",
     });
     // These two already happened: a day beside them would read as when, so
@@ -268,11 +268,11 @@ describe("needsYouList (#8301)", () => {
     ]);
     expect(row("free_ended")).toMatchObject({
       title: "No card yet",
-      detail: "Free period ended · everything works until August 31, 2027",
+      detail: "Ends August 31, 2027",
     });
     expect(row("card_failed")).toMatchObject({
       title: "Card declined",
-      detail: "Everything works until August 31, 2027",
+      detail: "Ends August 31, 2027",
     });
   });
 

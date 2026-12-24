@@ -219,7 +219,7 @@ function bidVoteRow(vote: BidVote, now: Date): Dated<NeedsYouRow> {
 
 /** Short enough to stand beside its day in web's sidebar. */
 const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
-  free_ending: "Free until",
+  free_ending: "Free period ends",
   free_ended: "No card yet",
   card_failed: "Card declined",
   plan_ending: "Frapp ends",
@@ -228,9 +228,9 @@ const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
 /** The phone's line for each, which names no price: it says the date. */
 const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   free_ending: (day) => `${day} · no card added`,
-  free_ended: (day) => `Free period ended · everything works until ${day}`,
-  card_failed: (day) => `Everything works until ${day}`,
-  plan_ending: (day) => `${day} · chat only after that`,
+  free_ended: (day) => `Ends ${day}`,
+  card_failed: (day) => `Ends ${day}`,
+  plan_ending: (day) => day,
 };
 
 /** "2 days left", counted by the calendar, or "Last day". */
@@ -242,7 +242,7 @@ function daysLeft(until: Date, now: Date): string {
   return left === 1 ? "1 day left" : `${left} days left`;
 }
 
-/** "Free until", with the day after it on web, or "2 days left". */
+/** "Free period ends", with the day after it on web, or "2 days left". */
 function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
   const at = parseInstantOrBareLocalNoon(on);
   const day = formatDay(on, now) ?? on;

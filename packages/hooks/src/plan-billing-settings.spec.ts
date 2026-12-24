@@ -65,7 +65,16 @@ describe("Plan and billing's rules", () => {
       ends_on: "2027-10-31",
     };
 
-    it.each<[string, PlanTerms, string, string, string, string]>([
+    it.each<
+      [
+        string,
+        PlanTerms,
+        string,
+        string | undefined,
+        string,
+        string | undefined,
+      ]
+    >([
       [
         "founding, no card",
         founding,
@@ -117,9 +126,9 @@ describe("Plan and billing's rules", () => {
         "canceled, still running",
         ending,
         "Ends October 31, 2027",
-        "Chat only after that",
+        undefined,
         "Ends October 31, 2027",
-        "Chat only after that",
+        undefined,
       ],
       [
         "on us",
@@ -140,7 +149,7 @@ describe("Plan and billing's rules", () => {
       },
     );
 
-    it("says what an unpaid chapter owes, and how long everything works", () => {
+    it("says what an unpaid chapter owes, and its last day", () => {
       const lines = (terms: PlanTerms) =>
         planLines(
           "past_due",
@@ -148,7 +157,7 @@ describe("Plan and billing's rules", () => {
           true,
           now,
         );
-      const meta = "Everything works until November 4, 2027";
+      const meta = "Ends November 4, 2027";
       expect(lines(monthly)).toEqual({
         name: "The card didn't go through",
         meta,
@@ -166,7 +175,7 @@ describe("Plan and billing's rules", () => {
       const since = { chatOnly: true, since: "2027-10-31" };
       const said = {
         name: "Chat only since October 31, 2027",
-        meta: "Everything is saved",
+        meta: undefined,
       };
       expect(planLines("canceled", monthly, true, now, since)).toEqual(said);
       expect(planLines("past_due", undefined, false, now, since)).toEqual(said);

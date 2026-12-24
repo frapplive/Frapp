@@ -23,8 +23,6 @@ export interface BillingReminderWords {
 const price = (interval: BillingInterval) =>
   `$${FRAPP_PRO_PRICES[interval].cents / 100}`;
 const EITHER_WAY = `Frapp Pro is ${price('month')} a month or ${price('year')} a year.`;
-const CHAT_ONLY =
-  'After that the chapter keeps its chat, and everything else is read only. Nothing is deleted.';
 const TO_CANCEL =
   'To cancel before then, open Plan and billing and choose Cancel plan.';
 
@@ -34,27 +32,25 @@ export function billingReminderWords(
 ): BillingReminderWords {
   const day = formatDay(reminder.on) ?? reminder.on;
   const cost = price(reminder.interval);
-  const works = `Everything works until ${day}.`;
   const words: Record<BillingReminderKind, BillingReminderWords> = {
     free_ending: {
       title: `${BILLING_NOTICE_TITLES.free_ending} ${day}`,
       line: 'No card added.',
       email: [
         `${chapter} has no card yet. ${EITHER_WAY}`,
-        `The first charge is after ${day}, whenever you add the card.`,
-        CHAT_ONLY.replace('After that', 'Without a card'),
+        `Nothing is charged before then.`,
       ],
       button: 'Add card',
     },
     free_ended: {
       title: BILLING_NOTICE_TITLES.free_ended,
-      line: `No card added. ${works}`,
-      email: [`${chapter} has no card. ${works} ${CHAT_ONLY}`, EITHER_WAY],
+      line: `No card added. Frapp ends ${day}.`,
+      email: [`${chapter} has no card yet. Frapp ends ${day}.`, EITHER_WAY],
       button: 'Add card',
     },
     first_charge: {
       title: `Frapp's first charge is ${day}`,
-      line: "It goes on the chapter's card.",
+      line: "On the chapter's card.",
       email: [
         `${chapter} pays ${cost} for Frapp Pro on ${day}, then every ${reminder.interval}.`,
         TO_CANCEL,
@@ -63,7 +59,7 @@ export function billingReminderWords(
     },
     renewal: {
       title: `Frapp renews ${day}`,
-      line: "It goes on the chapter's card.",
+      line: "On the chapter's card.",
       email: [
         `${chapter} pays ${cost} for another ${reminder.interval} of Frapp Pro on ${day}.`,
         TO_CANCEL,
@@ -72,29 +68,22 @@ export function billingReminderWords(
     },
     card_failed: {
       title: BILLING_NOTICE_TITLES.card_failed,
-      line: works,
+      line: `Frapp ends ${day}.`,
       email: [
-        `The ${cost} charge for ${chapter}'s Frapp Pro plan didn't go through. ${works}`,
-        CHAT_ONLY,
+        `The ${cost} charge for ${chapter}'s Frapp Pro plan didn't go through. The plan ends ${day}.`,
       ],
       button: 'Fix card',
     },
     plan_ending: {
       title: `${BILLING_NOTICE_TITLES.plan_ending} ${day}`,
-      line: 'Chat only after that.',
-      email: [
-        `${chapter}'s Frapp Pro plan was canceled and ends ${day}.`,
-        CHAT_ONLY,
-      ],
+      line: 'The plan was canceled.',
+      email: [`${chapter}'s Frapp Pro plan was canceled and ends ${day}.`],
       button: 'Keep plan',
     },
     plan_ended: {
       title: `Frapp ended ${day}`,
-      line: 'The chapter keeps its chat, and everything else is read only.',
-      email: [
-        `${chapter}'s Frapp Pro plan ended ${day}. The chapter keeps its chat, and everything else is read only. Nothing is deleted.`,
-        `${EITHER_WAY} Adding a card brings everything back.`,
-      ],
+      line: 'Chat only for now.',
+      email: [`${chapter}'s Frapp Pro plan ended ${day}.`, EITHER_WAY],
       button: 'Open Plan and billing',
     },
   };

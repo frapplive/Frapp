@@ -22,6 +22,15 @@ describe('billingReminderWords', () => {
     expect(`${title} ${line}`).not.toContain('$');
   });
 
+  // A paid chapter hears the price, the date and how to stop, and works the
+  // rest out (Paul, 2026-12-24).
+  it.each(KINDS)('explains none of the rules in the %s one', (kind) => {
+    const { title, line, email } = words(kind);
+    expect([title, line, ...email].join(' ')).not.toMatch(
+      /read only|deleted|everything (else|works)|whenever/i,
+    );
+  });
+
   // New York's and California's renewal laws: the amount, the date, and how
   // to stop it, before it is charged.
   it.each([

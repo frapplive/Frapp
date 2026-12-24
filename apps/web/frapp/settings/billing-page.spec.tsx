@@ -220,14 +220,12 @@ describe("Plan and billing", () => {
     expect(state.billing.refetch).toHaveBeenCalled();
   });
 
-  it("never offers checkout to a past-due chapter, and says how long everything works", () => {
+  it("never offers checkout to a past-due chapter, and says its last day", () => {
     setStatus("past_due");
     state.billing.data = { ...MONTHLY, works_until: "2099-11-04" };
     render(<BillingPage />);
     expect(screen.getByText("The card didn't go through")).toBeInTheDocument();
-    expect(
-      screen.getByText("Everything works until November 4, 2099"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Ends November 4, 2099")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Fix card" }),
     ).toBeInTheDocument();
@@ -240,7 +238,6 @@ describe("Plan and billing", () => {
     expect(
       screen.getByText("Chat only since October 31, 2020"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Everything is saved")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Bring it back" }),
     ).toBeInTheDocument();
@@ -376,9 +373,7 @@ describe("Plan and billing", () => {
     expect(
       screen.getByRole("button", { name: "Add card" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Everything works until September 3, 2099"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Ends September 3, 2099")).toBeInTheDocument();
   });
 
   it("comes back from receipts and canceling without waiting on a payment", async () => {

@@ -124,7 +124,7 @@ export function BillingPage() {
           ) : null}
         </Group>
         <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
-          {WORDS.closeBefore} {email}. {WORDS.closeAfter}
+          {WORDS.closeBefore} {email}.
         </p>
       </section>
     </div>
