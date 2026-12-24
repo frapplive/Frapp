@@ -33,10 +33,15 @@ export const START_COUNCIL_FLOW_PATH = "/start-council";
  */
 export const COUNCIL_CHECK_IN_FLOW_PATH = "/council-check-in";
 
-/** Reached on purpose, so every answer the gate gives lets them stand. */
-export const DELIBERATE_START_PATHS: readonly string[] = [
+/** Their last button accepts the Terms, so the prompt for them stands aside. */
+export const TERMS_ACCEPTING_PATHS: readonly string[] = [
   FOUND_FLOW_PATH,
   START_COUNCIL_FLOW_PATH,
+];
+
+/** Reached on purpose, so every answer the gate gives lets them stand. */
+export const DELIBERATE_START_PATHS: readonly string[] = [
+  ...TERMS_ACCEPTING_PATHS,
   CHOOSE_CHAPTER_PATH,
 ];
 

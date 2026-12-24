@@ -11,9 +11,9 @@ import {
   CHOOSE_CHAPTER_PATH,
   COUNCIL_CHECK_IN_FLOW_PATH,
   DELIBERATE_START_PATHS,
-  FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
   SIGN_IN_FLOW_PATH,
+  TERMS_ACCEPTING_PATHS,
   TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
   isJoinFlowPath,
@@ -120,11 +120,12 @@ function whereTo(
     case "join":
       return pathname === JOIN_FLOW_PATH || deliberate ? null : JOIN_FLOW_PATH;
 
-    // A member who hasn't accepted the current Terms (#2302). Founding is
-    // spared because its last button is the acceptance (the line by it says
-    // so); nothing else in this group is.
+    // A member who hasn't accepted the current Terms (#2302). Starting a
+    // chapter or a council is spared because its last button is the acceptance
+    // (the line by it says so); nothing else in this group is.
     case "terms":
-      return pathname === TERMS_FLOW_PATH || pathname === FOUND_FLOW_PATH
+      return pathname === TERMS_FLOW_PATH ||
+        TERMS_ACCEPTING_PATHS.includes(pathname)
         ? null
         : TERMS_FLOW_PATH;
 

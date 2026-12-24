@@ -67,34 +67,75 @@ export function LinkField({
 
 /** One thing typed about a chapter nobody has heard of, and Next. */
 export function TypedField({ flow, at }: { flow: FindFlow; at: TypedStep }) {
-  // The one that is leaving still holds the keyboard for the next, out of
-  // sight: what reaches it (a second tap on Next) isn't meant for the next.
-  const here = flow.step === at;
   const label = START_WORDS[at];
+  return (
+    <WordsField
+      here={flow.step === at}
+      label={label}
+      hint={at === "chapter" ? START_WORDS.chapterHint : undefined}
+      value={flow.typedIn}
+      onChange={flow.typeIn}
+      unmet={flow.enough ? null : START_WORDS.needed(label)}
+      action={START_WORDS.next}
+      onAction={flow.next}
+    />
+  );
+}
+
+/** A field, and the button that takes what is in it. */
+export function WordsField({
+  here,
+  label,
+  hint,
+  value,
+  maxLength = CHAPTER_NAME_MAX_LENGTH,
+  onChange,
+  unmet,
+  pending = false,
+  action,
+  onAction,
+}: {
+  /**
+   * This is the step that is up. The one that is leaving still holds the
+   * keyboard for the next, out of sight: what reaches it (a second tap on
+   * Next) isn't meant for the next.
+   */
+  here: boolean;
+  label: string;
+  hint?: string;
+  value: string;
+  maxLength?: number;
+  onChange: (typed: string) => void;
+  unmet: string | null;
+  pending?: boolean;
+  action: string;
+  onAction: () => void;
+}) {
   return (
     <>
       <Field label={label}>
         <TextField
-          value={here ? flow.typedIn : ""}
+          value={here ? value : ""}
           autoFocus
           autoCapitalize="words"
           autoCorrect={false}
           autoComplete="off"
-          maxLength={CHAPTER_NAME_MAX_LENGTH}
-          placeholder={at === "chapter" ? START_WORDS.chapterHint : undefined}
+          maxLength={maxLength}
+          placeholder={hint}
           returnKeyType="next"
           // The keyboard stays up for the next field.
           submitBehavior="submit"
-          onChangeText={here ? flow.typeIn : undefined}
-          onSubmitEditing={here ? flow.next : undefined}
+          onChangeText={here ? onChange : undefined}
+          onSubmitEditing={here ? onAction : undefined}
         />
       </Field>
       <Button
         wide
         variant="main"
-        label={START_WORDS.next}
-        unmet={here && !flow.enough ? START_WORDS.needed(label) : null}
-        onPress={flow.next}
+        label={action}
+        pending={here && pending}
+        unmet={here ? unmet : null}
+        onPress={onAction}
       />
     </>
   );

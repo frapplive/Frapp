@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { Keyboard } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import {
   type FindFlow as Flow,
   type FindStep,
@@ -12,25 +11,24 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useConnection } from "@/lib/connection/use-connection";
-import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { HOME_PATH } from "../../shell/places";
 import { timing } from "../../theme";
 import { Button } from "../../ui/button";
+import { Failed } from "../failed";
 import { type Leaving, useLeaving } from "../leaving";
-import { FOUND_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";
+import {
+  FOUND_FLOW_PATH,
+  joinFlowPath,
+  SIGN_IN_FLOW_PATH,
+  START_COUNCIL_FLOW_PATH,
+} from "../paths";
 import { FieldRelay, Stage } from "../stage";
 import { Later, LaterPair, Says } from "../words";
 import { AnotherSignIn, Kinds, LinkField, Search, TypedField } from "./asks";
 import { Invites, RelayCard, Results, Schools } from "./over-panel";
 
 const WAITS = { typing: timing.searchDebounce, slow: timing.searchSlow };
-
-/**
- * A council is started on the web (#5933): the phone opens it in the in-app
- * browser, on the web app of this build (staging's on a staging build).
- */
-export const startCouncilUrl = () => `${webAppOrigin()}/start-council`;
 
 /** The steps typed at with the keyboard up. */
 const TYPED: readonly FindStep[] = ["paste", ...TYPED_STEPS];
@@ -65,7 +63,7 @@ function Finding({ starts }: { starts: string }) {
     go: {
       toFounding: () => router.push(FOUND_FLOW_PATH),
       toInvite: (token) => router.push(joinFlowPath(token)),
-      toCouncil: () => void WebBrowser.openBrowserAsync(startCouncilUrl()),
+      toCouncil: () => router.push(START_COUNCIL_FLOW_PATH),
       home: () => {
         if (router.canGoBack()) router.back();
         else router.replace(HOME_PATH);
@@ -95,16 +93,7 @@ function Finding({ starts }: { starts: string }) {
         above={<Above flow={flow} leaving={leaving} />}
       >
         {flow.failure ? (
-          <>
-            <Says title={flow.failure.title} line={flow.failure.line} />
-            <Button
-              wide
-              variant="main"
-              label={START_WORDS.tryAgain}
-              pending={flow.failure.retrying}
-              onPress={flow.failure.retry}
-            />
-          </>
+          <Failed {...flow.failure} />
         ) : flow.known ? (
           <>
             {title.shown ? (
