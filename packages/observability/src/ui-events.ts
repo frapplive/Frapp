@@ -176,6 +176,14 @@ export const UI_EVENTS = {
    * API's error code, or the error's name.
    */
   "upload-failed": ["kind", "status", "code"],
+  /**
+   * A link to the web app opened the phone app instead (#6050). `page` is the
+   * page's name in code (`suggestions`, `other` for one the app doesn't
+   * claim); `opened` is `asked` (the screen the link names), `nearest` (no
+   * screen reads the whole link, so its record or its page) or `unread`
+   * (not found); `cold` is whether the link started the app.
+   */
+  "app-link-opened": ["page", "opened", "cold"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;

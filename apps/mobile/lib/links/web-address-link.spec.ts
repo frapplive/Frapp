@@ -188,7 +188,6 @@ describe("a web address opens its phone screen (#6050)", () => {
     for (const link of [
       `${ORIGIN}/join?t=abc`,
       `${ORIGIN}/backwork`,
-      `${ORIGIN}/settings?tab=roles`,
       "https://example.com/events?event=e1",
       "not a url",
     ]) {

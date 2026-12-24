@@ -57,8 +57,11 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - Every EAS profile carries the link claim, so an internal `preview` build opens production invite links against the staging API, where they are dead. This is accepted.
 - An invite opened by an account that already has a chapter is taken once and marked handled, so s02 never replays it.
 - Each web dashboard address and its phone screen are one row of `@repo/validation`'s `web-addresses.ts`, which links tapped in a message, push targets and links from other apps all read, so a push opens where a web link to the same record does.
-- An address that would open its screen without what it points at stays in the browser.
-- iOS reads the app's claimed paths from the web, so a new claim reaches installed builds at the next web deploy, including builds without the handler for it; Android's claims wait on a native version. The app doesn't claim dashboard paths yet; when to claim them is Paul's call (#6185).
+- A link tapped inside the app that would open its screen without what it points at stays in the browser.
+- The app claims every dashboard page the address table gives a phone screen (`app-link-paths.ts`), so a link in a text or an email opens the app. Settings stays in the browser, because sign-ins and payments started there come back to it.
+- The browser never sees a claimed address, so every address on a claimed page opens something: the screen it names, else the nearest one (`lib/links/system-link.ts`), never the not-found screen.
+- Safari hands the app a claimed address even when another site redirects to it. So where a sign-in started in the browser comes back, the address is unclaimed, excluded in the web's association file (Google Calendar's), or reached from a page of the web app's own (`/auth/callback`).
+- iOS reads the claimed paths from the web app members use, about once a week, so a new claim reaches iPhones after the next Promote with no new build. Android's claims are in the binary and wait on a native version: `app.config.spec.ts` lists the ones waiting and fails at the next version until they are claimed.
 - `(auth)/create-chapter` is exempt from the signed-in bounce into the tabs, so a successful onboard does not yank the officer off the invite step.
 - Every Auth email carries a code and no link, so an email send passes no redirect.
 - The OAuth redirect is resolved at runtime to whichever scheme owns the running app. Expo Go's form embeds a per-machine host, so it can't be allowlisted once and shared across developers.

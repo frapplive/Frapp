@@ -1,18 +1,46 @@
-import { frappPathForLink, isOnOneOfOrigins } from "@repo/validation";
+import {
+  APP_LINK_PATHS,
+  frappPathForLink,
+  isOnOneOfOrigins,
+  webAddressRow,
+} from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { arrivalOf, isOldRoute } from "@/frapp/flip-map";
+import { JOIN_FLOW_PATH } from "@/frapp/onboarding/join/join-paths";
 import { systemPathForWebLink } from "./web-address-link";
 
 /**
- * The path `app/+native-intent.tsx` hands the router for a link the system
- * opened the app with:
+ * How much of a web link the app could open (`app-link-opened`):
+ *
+ * - `asked`: the screen the address names;
+ * - `nearest`: no screen reads the whole address, so the record it names or
+ *   its page's own screen;
+ * - `unread`: nothing here opens it, so it is the not-found screen.
+ */
+export type LinkReading = "asked" | "nearest" | "unread";
+
+export interface SystemLink {
+  /** The path the router opens. */
+  path: string;
+  /**
+   * For a link on this build's dashboard, the page it is on (`suggestions`,
+   * `other` for one the app doesn't claim) and how much of it opened. Absent
+   * for the app's own scheme and anyone else's site.
+   */
+  web?: { page: string; opened: LinkReading };
+}
+
+/**
+ * What `app/+native-intent.tsx` does with a link the system opened the app
+ * with:
  *
  * - a dashboard address on this build's origin, by the shared address
  *   table: its phone screen's row (`frappPathForLink`, #7609), the rows a link
  *   tapped inside the chat opens by, so the two doors agree; else the
  *   phone route the table reads it as (`systemPathForWebLink`), opened where
  *   that route opens now; else an address the phone claims as a universal
- *   link (`/check-in`, `/join`), by its own route;
+ *   link (`/check-in`, `/join`), by its own route; else the nearest screen
+ *   ({@link nearestPath});
  * - the app's own scheme (`frapp://event-details?id=…`, which every `.ics`
  *   file a member exported carries, the route in the host's place),
  *   Expo Go's (`exp://host/--/…`) or a bare path: a route of today's app
@@ -21,19 +49,74 @@ import { systemPathForWebLink } from "./web-address-link";
  *
  * Never throws for a link it can't read: it hands it on as it came.
  */
+export function readSystemLink(
+  path: string,
+  origins: readonly string[] = [webAppOrigin()],
+): SystemLink {
+  if (!/^https?:\/\//i.test(path.trim())) {
+    return { path: oldRoutePath(path) ?? previewPath(path) ?? path };
+  }
+  const url = ownUrl(path, origins);
+  if (!url) return { path };
+  const page = pageOf(url);
+  const asked = askedPath(url, origins);
+  if (asked) return { path: asked, web: { page, opened: "asked" } };
+  const nearest = nearestPath(url, origins);
+  if (nearest) return { path: nearest, web: { page, opened: "nearest" } };
+  // The invite's route is the app's own, and reads the link as it came.
+  const own = url.pathname === JOIN_FLOW_PATH;
+  return { path, web: { page, opened: own ? "asked" : "unread" } };
+}
+
+/** The path the router opens for a link the system opened the app with. */
 export function systemLinkPath(
   path: string,
   origins: readonly string[] = [webAppOrigin()],
 ): string {
-  if (/^https?:\/\//i.test(path.trim())) {
-    const row = frappPathForLink(path, origins);
-    if (row) return row;
-    const legacy = systemPathForWebLink(path, origins);
-    if (legacy) return oldRoutePath(legacy) ?? legacy;
-    const own = ownPathOf(path, origins);
-    return (own && oldRoutePath(own)) ?? path;
+  return readSystemLink(path, origins).path;
+}
+
+/** The screen that opens everything the address names, or `null`. */
+function askedPath(url: URL, origins: readonly string[]): string | null {
+  const row = frappPathForLink(url.href, origins);
+  if (row) return row;
+  const legacy = systemPathForWebLink(url.href, origins);
+  if (legacy) return oldRoutePath(legacy) ?? legacy;
+  return oldRoutePath(`${url.pathname}${url.search}`);
+}
+
+/**
+ * The closest screen to an address no screen reads whole (#6050).
+ *
+ * A link tapped inside the app stays a web page when the phone would drop part
+ * of what it points at. One the system hands over can't: the app claims the
+ * page (`APP_LINK_PATHS`), so the browser never sees the address, and the
+ * alternative is the not-found screen. So the record it names opens without the
+ * parts the phone lacks (a suggestion's Edit), and with no record, the page's
+ * own screen (one of the board's lists). A page the phone has no screen for is
+ * `null`: the app doesn't claim it.
+ */
+function nearestPath(url: URL, origins: readonly string[]): string | null {
+  const row = webAddressRow(url.pathname);
+  if (!row?.phone) return null;
+  const ids = (row.ids ?? []).filter((name) =>
+    url.searchParams.get(name)?.trim(),
+  );
+  for (const keep of [ids, ...ids.map((name) => [name]), []]) {
+    const closer = new URL(url.pathname, url.origin);
+    for (const name of keep) {
+      closer.searchParams.set(name, url.searchParams.get(name)!);
+    }
+    const opened = askedPath(closer, origins);
+    if (opened) return opened;
   }
-  return oldRoutePath(path) ?? previewPath(path) ?? path;
+  return null;
+}
+
+/** The page a dashboard address is on, by its name in code, never an id. */
+function pageOf(url: URL): string {
+  const path = webAddressRow(url.pathname)?.path ?? url.pathname;
+  return APP_LINK_PATHS.includes(path) ? path.slice(1) : "other";
 }
 
 /**
@@ -50,16 +133,15 @@ function previewPath(path: string): string | null {
   return match[1] && match[1] !== "/" ? match[1] : "/";
 }
 
-/** An https link on one of `origins` as its path and query, else `null`. */
-function ownPathOf(raw: string, origins: readonly string[]): string | null {
+/** An https link on one of `origins`, read as a URL, else `null`. */
+function ownUrl(raw: string, origins: readonly string[]): URL | null {
   let url: URL;
   try {
     url = new URL(raw.trim());
   } catch {
     return null;
   }
-  if (!isOnOneOfOrigins(url, origins)) return null;
-  return `${url.pathname}${url.search}`;
+  return isOnOneOfOrigins(url, origins) ? url : null;
 }
 
 /**
