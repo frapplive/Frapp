@@ -101,6 +101,7 @@ describe('StripeBillingService', () => {
       chapterId: 'chapter-123',
       customerId: 'cus_existing',
       customerEmail: 'treasurer@example.com',
+      plan: 'pro',
       interval: 'month',
       successUrl: 'https://example.com/success',
       cancelUrl: 'https://example.com/cancel',
@@ -209,6 +210,7 @@ describe('StripeBillingService', () => {
     const params = {
       chapterId: 'chapter-123',
       customerId: 'cus_1',
+      plan: 'pro' as const,
       activeUntil,
     };
     const opened = { id: 'sub_new', status: 'trialing' };
@@ -249,6 +251,16 @@ describe('StripeBillingService', () => {
       );
     });
 
+    it("opens a council's at the council's price", async () => {
+      await service.startSubscription({ ...params, plan: 'council' });
+      expect(stripeMock.subscriptions.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          items: [{ price: 'price_for_frapp_council_monthly' }],
+        }),
+        expect.anything(),
+      );
+    });
+
     it('answers with the one the customer already has', async () => {
       (stripeMock.subscriptions.list as jest.Mock).mockResolvedValue({
         data: [
@@ -270,6 +282,7 @@ describe('StripeBillingService', () => {
     ])('changes the interval of a %s one', async (status, sent) => {
       await service.setInterval(
         { id: 'sub_1', status, items: { data: [{ id: 'si_1' }] } },
+        'pro',
         'year',
       );
 
@@ -447,7 +460,7 @@ describe('StripeBillingService', () => {
     ])('opens %s and comes back to Frapp after it', async (kind, flow) => {
       await service.createCustomerPortalSession({
         ...params,
-        flow: { kind, subscriptionId: 'sub_1' },
+        flow: { kind, subscriptionId: 'sub_1', plan: 'pro' },
       });
 
       expect(sent().flow_data).toEqual({
@@ -867,7 +880,7 @@ describe('StripeBillingService', () => {
     });
 
     it('keeps a discount somebody gave the chapter in Stripe', async () => {
-      await service.takeHalfOff({ ...live, discounts: ['di_1'] });
+      await service.takeHalfOff({ ...live, discounts: ['di_1'] }, 'pro');
       expect(update).toHaveBeenLastCalledWith(
         'sub_1',
         expect.objectContaining({
@@ -880,8 +893,8 @@ describe('StripeBillingService', () => {
       coupons.retrieve.mockRejectedValueOnce(
         stripeInvalidRequestError('resource_missing'),
       );
-      await service.takeHalfOff(live);
-      await service.takeHalfOff(live);
+      await service.takeHalfOff(live, 'pro');
+      await service.takeHalfOff(live, 'pro');
       expect(coupons.create).toHaveBeenCalledTimes(1);
       expect(coupons.create).toHaveBeenCalledWith(
         expect.objectContaining({ amount_off: 1950, duration: 'once' }),
@@ -892,6 +905,20 @@ describe('StripeBillingService', () => {
         metadata: { half_off_at: expect.any(Number) },
         expand,
       });
+    });
+
+    it("takes half of a council's own month off", async () => {
+      coupons.retrieve.mockRejectedValueOnce(
+        stripeInvalidRequestError('resource_missing'),
+      );
+      await service.takeHalfOff(live, 'council');
+      expect(coupons.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'frapp_council_half_off_month',
+          amount_off: 4950,
+        }),
+        expect.anything(),
+      );
     });
 
     it('voids what an ended plan still owes', async () => {

@@ -186,7 +186,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
           .select('*', withCount ? { count: 'exact' } : undefined)
           .is('subscription_id', null)
           .eq('subscription_status', 'active')
-          .in('billing_start', ['founding', 'new'])
+          .neq('billing_start', 'on_us')
           .eq('synthetic', false)
           .not('current_period_end', 'is', null)
           .order('id', { ascending: true })
@@ -201,7 +201,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
         this.supabase
           .from('chapters')
           .select('*', withCount ? { count: 'exact' } : undefined)
-          .in('billing_start', ['founding', 'new'])
+          .neq('billing_start', 'on_us')
           .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to),

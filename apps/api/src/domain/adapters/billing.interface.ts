@@ -1,6 +1,7 @@
 import {
   BILLING_INTERVALS,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type PlanCancelReason,
 } from '@repo/validation';
@@ -26,7 +27,8 @@ export interface CreateCheckoutParams {
   customerEmail: string;
   successUrl: string;
   cancelUrl: string;
-  /** Monthly or yearly, which picks the Price. */
+  /** These two pick the Price. */
+  plan: BillingPlan;
   interval: BillingInterval;
 }
 
@@ -40,6 +42,7 @@ export interface CreateCustomerParams {
 export interface StartSubscriptionParams {
   chapterId: string;
   customerId: string;
+  plan: BillingPlan;
   /** Stripe charges, or pauses a chapter with no card, on this date. */
   activeUntil: Date;
 }
@@ -49,7 +52,11 @@ export interface CreateCustomerPortalParams {
   /** Set on the customer only if it has none. */
   customerEmail?: string;
   returnUrl: string;
-  flow?: { kind: BillingPortalFlow; subscriptionId: string };
+  flow?: {
+    kind: BillingPortalFlow;
+    subscriptionId: string;
+    plan: BillingPlan;
+  };
 }
 
 interface BaseWebhookEvent<TType extends string, TObject> {
@@ -367,6 +374,7 @@ export interface IBillingProvider {
   /** Changes how often it pays, with no charge and the date left alone. */
   setInterval(
     subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
     interval: BillingInterval,
   ): Promise<SubscriptionWebhookObject>;
   /**
@@ -378,6 +386,7 @@ export interface IBillingProvider {
   /** Takes half off its next month's bill, once. */
   takeHalfOff(
     subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
   ): Promise<SubscriptionWebhookObject>;
   /**
    * Takes a summer off, charging nothing until `until`; or gives one up, back

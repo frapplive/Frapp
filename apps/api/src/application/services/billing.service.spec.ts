@@ -401,6 +401,7 @@ describe('BillingService', () => {
         subscription_id: null,
         billing_start: null,
         founding_number: null,
+        plan: 'pro',
         active_through: null,
         billing_interval: null,
         card_on_file: false,
@@ -561,6 +562,7 @@ describe('BillingService', () => {
         customerEmail: 'admin@example.com',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
+        plan: 'pro',
         interval: 'month',
       });
       // Activation funnel step 6 (#267).
@@ -1043,6 +1045,7 @@ describe('BillingService', () => {
       expect(mockBillingProvider.startSubscription).toHaveBeenCalledWith({
         chapterId: 'ch-1',
         customerId: 'cus_new',
+        plan: 'pro',
         activeUntil: new Date('2027-09-01T10:00:00.000Z'),
       });
       expect(mockChapterRepo.claimSubscriptionId).toHaveBeenCalledWith(
@@ -1052,6 +1055,26 @@ describe('BillingService', () => {
         openingTerms,
       );
     });
+
+    it.each([
+      ['recruits through Frapp', 'open_bidding', 'council'],
+      ['has no recruitment', 'none', 'pro'],
+    ] as const)(
+      'opens the right plan for a council that %s',
+      async (_label, recruitment_model, plan) => {
+        await service.startSubscription({
+          ...startingChapter,
+          kind: 'council',
+          billing_start: 'council',
+          founding_number: null,
+          recruitment_model,
+        });
+
+        expect(mockBillingProvider.startSubscription).toHaveBeenCalledWith(
+          expect.objectContaining({ plan }),
+        );
+      },
+    );
 
     it('gives a chapter whose date already passed the hour Stripe needs', async () => {
       await service.startSubscription({
@@ -1071,6 +1094,10 @@ describe('BillingService', () => {
       ['it was canceled', { subscription_status: 'canceled' }],
       ['it is on us', { billing_start: 'on_us', current_period_end: null }],
       ['it is a test chapter', { synthetic: true }],
+      [
+        'it is a council waiting for approval',
+        { kind: 'council', billing_start: 'council', current_period_end: null },
+      ],
     ] as const)('opens none when %s', async (_label, chapter) => {
       const asked = { ...startingChapter, ...chapter };
 
@@ -1233,7 +1260,11 @@ describe('BillingService', () => {
         customerId: 'cus_new',
         customerEmail: 'admin@example.com',
         returnUrl: 'http://localhost:3000/billing',
-        flow: { kind: 'update_card', subscriptionId: 'sub_open' },
+        flow: {
+          kind: 'update_card',
+          subscriptionId: 'sub_open',
+          plan: 'pro',
+        },
       });
     });
 
@@ -1256,6 +1287,7 @@ describe('BillingService', () => {
       });
       expect(mockBillingProvider.setInterval).toHaveBeenCalledWith(
         open,
+        'pro',
         'year',
       );
     });

@@ -1,8 +1,10 @@
 import { addIsoDays } from '@repo/formatting';
 import {
+  billingPlanOf,
   isChatOnly,
   worksUntil,
   type BillingInterval,
+  type BillingPlan,
   type NeedsYouBillingKind,
 } from '@repo/validation';
 import type { Chapter } from '../entities/chapter.entity';
@@ -35,6 +37,7 @@ export interface BillingReminder {
   whole_exec: boolean;
   /** Nothing about the same thing comes after it. */
   last: boolean;
+  plan: BillingPlan;
   interval: BillingInterval;
   /** The charge it is about is the half price one. */
   half_off: boolean;
@@ -76,6 +79,7 @@ export function billingReminder(
     due_on: due.day,
     whole_exec: due.exec,
     last: due === plan.steps.at(-1),
+    plan: billingPlanOf(chapter),
     interval: chapter.billing_interval ?? 'month',
     half_off: chapter.half_off_next ?? false,
   };

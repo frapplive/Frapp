@@ -9,6 +9,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   BILLING_INTERVALS,
+  BILLING_PLANS,
   BILLING_PORTAL_FLOWS,
   CHAPTER_BILLING_STARTS,
   FOUNDING_CHAPTER_COUNT,
@@ -18,6 +19,7 @@ import {
   SUBSCRIPTION_STATUSES,
   SUMMER_OFF_STATES,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type ChapterBillingStart,
   type PlanCancelReason,
@@ -201,6 +203,12 @@ export class ChapterBillingStatusDto {
     description: `Which founding chapter this is, 1 to ${FOUNDING_CHAPTER_COUNT}. Null on every other chapter.`,
   })
   founding_number: number | null;
+
+  @ApiProperty({
+    enum: Object.keys(BILLING_PLANS),
+    description: 'Which plan the chapter or council is on, and so its price.',
+  })
+  plan: BillingPlan;
 
   @ApiProperty({
     type: String,

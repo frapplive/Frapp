@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { PlanCancelReason, PlanOffer } from '@repo/validation';
+import {
+  billingPlanOf,
+  type PlanCancelReason,
+  type PlanOffer,
+} from '@repo/validation';
 import {
   BILLING_PROVIDER,
   isEndedSubscription,
@@ -127,7 +131,7 @@ export class PlanChangeService {
 
   private async takeHalfOff({ chapter, live, now }: Plan) {
     if (planOffer(chapter, now) === 'half_off') {
-      return this.provider.takeHalfOff(live);
+      return this.provider.takeHalfOff(live, billingPlanOf(chapter));
     }
     if (chapter.half_off_next) return null;
     throw new InvalidInputError('This offer is not open to the chapter.');

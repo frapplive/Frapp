@@ -2,10 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import {
+  BILLING_PLANS,
   CARD_DECLINED_MESSAGE,
-  FRAPP_PRO_PRICES,
-  HALF_OFF_MONTH_CENTS,
+  halfOffMonthCents,
   type BillingInterval,
+  type BillingPlan,
   type PlanCancelReason,
 } from '@repo/validation';
 import { createStripeClient } from './stripe-client';
@@ -33,9 +34,12 @@ function isLive(status: string): boolean {
 
 /**
  * The half price month, as Stripe holds it. An amount and not a percent, so a
- * chapter that then goes yearly saves the same $19.50 and not half a year.
+ * chapter that then goes yearly saves half a month and not half a year.
  */
-const HALF_OFF_COUPON = 'frapp_half_off_month';
+const HALF_OFF_COUPONS = {
+  pro: 'frapp_half_off_month',
+  council: 'frapp_council_half_off_month',
+} as const satisfies Record<BillingPlan, string>;
 
 /** Stripe's words for why, which its own reports group by. */
 const CANCEL_FEEDBACK = {
@@ -105,7 +109,7 @@ export class StripeBillingService implements IBillingProvider {
     });
     const open = data.find(({ status }) => isLive(status));
     if (open) return this.withCustomer(open.id);
-    const price = await this.price('month');
+    const price = await this.price(params.plan, 'month');
     return this.stripe.subscriptions.create(
       {
         customer: params.customerId,
@@ -123,9 +127,10 @@ export class StripeBillingService implements IBillingProvider {
 
   async setInterval(
     subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
     interval: BillingInterval,
   ): Promise<SubscriptionWebhookObject> {
-    const price = await this.price(interval);
+    const price = await this.price(plan, interval);
     return this.stripe.subscriptions.update(subscription.id, {
       items: [{ id: subscription.items?.data[0]?.id, price: price.id }],
       // Stripe refuses this setting on a paused subscription, which has
@@ -158,11 +163,11 @@ export class StripeBillingService implements IBillingProvider {
     return this.withCustomer(subscriptionId);
   }
 
-  async takeHalfOff({
-    id,
-    discounts,
-  }: SubscriptionWebhookObject): Promise<SubscriptionWebhookObject> {
-    await this.ensureHalfOffCoupon();
+  async takeHalfOff(
+    { id, discounts }: SubscriptionWebhookObject,
+    plan: BillingPlan,
+  ): Promise<SubscriptionWebhookObject> {
+    await this.ensureHalfOffCoupon(plan);
     return this.stripe.subscriptions.update(id, {
       // This list replaces the one it has, and somebody may have given it
       // another discount in Stripe.
@@ -170,28 +175,29 @@ export class StripeBillingService implements IBillingProvider {
         ...(discounts ?? []).map((given) => ({
           discount: typeof given === 'string' ? given : given.id,
         })),
-        { coupon: HALF_OFF_COUPON },
+        { coupon: HALF_OFF_COUPONS[plan] },
       ],
       metadata: { [SUBSCRIPTION_NOTES.halfOffAt]: seconds(new Date()) },
       expand: ['customer'],
     });
   }
 
-  private async ensureHalfOffCoupon(): Promise<void> {
+  private async ensureHalfOffCoupon(plan: BillingPlan): Promise<void> {
+    const id = HALF_OFF_COUPONS[plan];
     try {
-      await this.stripe.coupons.retrieve(HALF_OFF_COUPON);
+      await this.stripe.coupons.retrieve(id);
     } catch (error) {
       if (!isMissing(error)) throw error;
       await this.stripe.coupons.create(
         {
-          id: HALF_OFF_COUPON,
+          id,
           name: 'Half off one month',
-          amount_off: HALF_OFF_MONTH_CENTS,
+          amount_off: halfOffMonthCents(plan),
           currency: 'usd',
           duration: 'once',
         },
         // Two officers can be the first at once.
-        { idempotencyKey: HALF_OFF_COUPON },
+        { idempotencyKey: id },
       );
     }
   }
@@ -315,7 +321,7 @@ export class StripeBillingService implements IBillingProvider {
   }
 
   async createCheckoutSession(params: CreateCheckoutParams): Promise<string> {
-    const price = await this.price(params.interval);
+    const price = await this.price(params.plan, params.interval);
     await this.setEmailIfNone(params.customerId, params.customerEmail);
     await this.closeOpenCheckouts(params.customerId);
     const session = await this.stripe.checkout.sessions.create({
@@ -334,9 +340,12 @@ export class StripeBillingService implements IBillingProvider {
     return session.url!;
   }
 
-  /** The active Price the app sells this interval at, by its lookup key. */
-  private async price(interval: BillingInterval): Promise<Stripe.Price> {
-    const { lookupKey } = FRAPP_PRO_PRICES[interval];
+  /** The active Price the app sells this at, by its lookup key. */
+  private async price(
+    plan: BillingPlan,
+    interval: BillingInterval,
+  ): Promise<Stripe.Price> {
+    const { lookupKey } = BILLING_PLANS[plan].prices[interval];
     const { data } = await this.stripe.prices.list({
       lookup_keys: [lookupKey],
       active: true,
@@ -409,6 +418,7 @@ export class StripeBillingService implements IBillingProvider {
   private async portalFlow({
     kind,
     subscriptionId: subscription,
+    plan,
   }: NonNullable<CreateCustomerPortalParams['flow']>): Promise<
     Pick<
       Stripe.BillingPortal.SessionCreateParams.FlowData,
@@ -424,7 +434,7 @@ export class StripeBillingService implements IBillingProvider {
     }
     const [current, yearly] = await Promise.all([
       this.stripe.subscriptions.retrieve(subscription),
-      this.price('year'),
+      this.price(plan, 'year'),
     ]);
     return {
       type: 'subscription_update_confirm',

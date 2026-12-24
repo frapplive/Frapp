@@ -48,14 +48,24 @@ describe('wrongPrice', () => {
   });
   const monthly = price('frapp_pro_monthly', 39_00, 'month');
   const yearly = price('frapp_pro_yearly', 390_00, 'year');
+  const council = [
+    price('frapp_council_monthly', 99_00, 'month'),
+    price('frapp_council_yearly', 990_00, 'year'),
+  ];
 
   it('is null when Stripe charges what the app says', () => {
-    expect(wrongPrice([yearly, monthly])).toBeNull();
+    expect(wrongPrice([...council, yearly, monthly])).toBeNull();
   });
 
   it.each<[string, PriceFacts[], string, string]>([
     ['neither', [], 'frapp_pro_monthly', 'price_missing'],
     ['no yearly', [monthly], 'frapp_pro_yearly', 'price_missing'],
+    [
+      "no council's",
+      [monthly, yearly],
+      'frapp_council_monthly',
+      'price_missing',
+    ],
     [
       'another amount',
       [price('frapp_pro_monthly', 149_00, 'month'), yearly],

@@ -294,7 +294,7 @@ function PlanRow({
                   }}
                   options={BILLING_INTERVALS.map((value) => ({
                     value,
-                    label: WORDS.payChoice[value],
+                    label: plan.payChoice(value),
                     disabled: plan.isOffline,
                   }))}
                 />
