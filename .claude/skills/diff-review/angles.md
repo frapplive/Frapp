@@ -15,6 +15,12 @@ home is not a finding.** A reviewer asked to find problems will always find some
 every finding adds layers and tests for cases that can't happen; the bugs that hurt were missing or
 broken behaviour against what the issue asked.
 
+**The one wording finding: copy that breaks the rulebook's
+["Don't explain"](../ui-development/rulebook.md#the-five-that-matter-most) line,** outside the
+exceptions that line names. An inline round files it under
+`criteria`. Untrue copy is still a finding, and its fix is
+fewer words, never an added condition: checking copy against the code is what kept making it longer.
+
 In a workflow round each `diff-finder` reads the angles it holds, by their bold names below; an
 inline review checks every angle that applies itself.
 

@@ -14,8 +14,8 @@ name: Migration snapshot
 # it uploads (`.github/actions/download-migration-snapshot`) with GITHUB_TOKEN.
 #
 # ── Why the credential is safe here ─────────────────────────────────────────
-# `workflow_run` and `schedule` always run the default branch's copy of this
-# file. A dispatch can target any branch, and it runs that branch's copy.
+# `schedule` always runs the default branch's copy of this file. A dispatch can
+# target any branch, and it runs that branch's copy.
 # What stops that copy reaching the secret is the `automation` environment the
 # job names, whose deployment-branch rule admits `main` only (#2583). A branch
 # can edit this file but not that rule, and an environment releases its
@@ -23,15 +23,13 @@ name: Migration snapshot
 # the download action trusts only a run whose commit is on `main`.
 #
 # ── When it runs ────────────────────────────────────────────────────────────
-# After every `Deploy production` run, the only workflow that applies
-# migrations. Matched by workflow NAME: renaming it without updating this list
-# stops the refresh. That is what keeps the snapshot current, because a
-# scheduled run here starts hours late. A Deploy production run that builds for
-# the stores stays in flight for hours after it migrates, so
-# `_mobile-build.yml` also dispatches this as its store build starts (#3111). The 4-hourly schedule is a backstop
-# for applies made outside those workflows (`frapp-internal/database/migration-drift.mdx` repairs).
+# After every Deploy production run's `deploy` job, the only one that applies
+# migrations: that workflow's `snapshot` job dispatches this. That is what keeps
+# the snapshot current, because a scheduled run here starts hours late. The
+# 4-hourly schedule is a backstop for applies made outside that workflow
+# (`frapp-internal/database/migration-drift.mdx` repairs).
 # Off `main`, the required gates wait for a snapshot newer than the latest
-# finished Deploy production run, then refuse the stale one
+# finished Deploy production run's `deploy` job, then refuse the stale one
 # (`.github/actions/download-migration-snapshot`, `on-stale`; its header sets
 # how long they wait), with an age limit of
 # `DEFAULT_MAX_AGE_HOURS` (`scripts/ci/lib/migration-snapshot.mjs`) as backstop.
@@ -44,10 +42,6 @@ name: Migration snapshot
 # Not a required PR check. It never runs on a pull request.
 
 on:
-  workflow_run:
-    workflows: ["Deploy production"]
-    types: [completed]
-    branches: [main]
   schedule:
     - cron: "23 */4 * * *"
   workflow_dispatch:
@@ -66,6 +60,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write # the last step
     environment:
       name: automation
       # A read, not a deployment: no deployment record per run.
@@ -111,3 +108,15 @@ jobs:
           # Only the newest successful run is ever read, and it is at most
           # hours old. Seven days keeps a few for comparison after an incident.
           retention-days: 7
+
+      # A deploy or a repair just published, so gates that went red on the old
+      # state can be tried again. Not a `workflow_run` trigger there: a run
+      # that `GITHUB_TOKEN` dispatched starts nothing as it ends. The snapshot is
+      # already up, so a failure here must not make this run untrusted.
+      - name: Recheck the pull requests a stuck deploy turned red
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run pr-recheck-after-deploy.yml --repo "$REPO" --ref main -f snapshot_run="$GITHUB_RUN_ID"

@@ -72,7 +72,7 @@ prose and tests alone), and write no marker, because it isn't the commit a push 
 
 ## 2. Workflow round
 
-A review reports three things, in this order, and no style
+A review reports three things, in this order, and no style except copy that explains
 ([`angles.md`](angles.md); Paul, 2026-12-16):
 
 1. **Criteria** the issue asked for that the diff doesn't meet, or doesn't show it meets.
@@ -131,7 +131,7 @@ touches, and check it for the same three groups: the brief's criteria, correctne
 every angle in [`angles.md`](angles.md) that applies. Don't spawn agents. You are reviewing your own
 fix, so look hardest at what it removed and at its callers, not only at whether the finding it
 answered went away. Report only what has an unmet criterion, a concrete failure scenario, or a
-second home; never style.
+second home, or is copy that explains ([`angles.md`](angles.md)); no other style.
 
 ## 4. Report and act
 
