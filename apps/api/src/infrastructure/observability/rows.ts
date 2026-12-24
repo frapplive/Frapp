@@ -23,7 +23,7 @@ import { currentTrips, type RowWho } from './request-trips';
  * keeps (`spec/behavior/observability.md` § Records).
  */
 
-/** Off until the new privacy page is live; the pull request that puts it live turns this on. */
+/** Off until a deleted account's rows have been seen to leave the lake (#8969). The Privacy Policy is live. */
 const MEMBERS_CARRY_A_PERSON: boolean = false;
 
 /** A row before it is known what it may say. The API's own gets its id and its time here. */

@@ -167,7 +167,7 @@ const ACCEPTED_PAGES = ["terms", "privacy"];
  * `LEGAL_POLICY_VERSION` as last decided. It moves only for a material change
  * to Terms or Privacy, once the page that changed is live.
  */
-export const PINNED_POLICY_VERSION = "2026-11.2";
+export const PINNED_POLICY_VERSION = "2026-12";
 
 /**
  * The version a merged page is waiting for, or null when none is. Set it in the
@@ -175,7 +175,7 @@ export const PINNED_POLICY_VERSION = "2026-11.2";
  * change moves `LEGAL_POLICY_VERSION` and `PINNED_POLICY_VERSION` to it and
  * sets this back to null, which asks every member to accept again.
  */
-export const VERSION_DUE_ONCE_LIVE = "2026-12";
+export const VERSION_DUE_ONCE_LIVE = null;
 
 /**
  * Each legal page's served date and text fingerprint. Update a row only
