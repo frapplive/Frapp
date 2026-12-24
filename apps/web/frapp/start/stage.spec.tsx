@@ -1,0 +1,228 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FRAPP_HOUSE, type HouseView } from "@repo/house-scene/view";
+import { timing } from "@repo/theme/tokens";
+import { START_WORDS } from "@repo/validation";
+import { AwayProvider } from "./away";
+import { FieldRelay, Stage } from "./stage";
+import { leaveForProvider } from "./walk-in";
+import { Says, TermsLine } from "./words";
+
+const house = vi.hoisted(() => ({
+  arrived: true,
+  hurry: vi.fn(),
+  view: null as HouseView | null,
+}));
+vi.mock("next/navigation", () => ({ usePathname: () => null }));
+vi.mock("../house/house", () => ({
+  useHouse: (view: HouseView) => {
+    house.view = view;
+    return { arrived: house.arrived, hurry: house.hurry };
+  },
+  useHouseStage: () => "up",
+}));
+
+const ROOM: HouseView = { ...FRAPP_HOUSE, place: "room", look: "name" };
+const VIEWPORT = Object.assign(new EventTarget(), {
+  scale: 1,
+  offsetTop: 0,
+  height: 800,
+});
+
+/** A window this size, with a phone's keyboard over `keyboard` of it. */
+function windowIs(width: number, height: number, keyboard = 0) {
+  vi.stubGlobal("innerWidth", width);
+  vi.stubGlobal("innerHeight", height);
+  VIEWPORT.height = height - keyboard;
+  act(() => void VIEWPORT.dispatchEvent(new Event("resize")));
+}
+/** Whether the words' own block is faded out. */
+const away = () =>
+  screen
+    .getByText("Words")
+    .closest(".fr\\:transition-opacity")!
+    .classList.contains("fr:opacity-hidden");
+
+beforeEach(() => {
+  house.arrived = true;
+  house.hurry.mockClear();
+  sessionStorage.clear();
+  window.history.replaceState(null, "", "/join");
+  vi.stubGlobal("visualViewport", VIEWPORT);
+  windowIs(390, 800);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("a step over the house on the web", () => {
+  it("is told to a screen reader as it comes up, unless it puts you in a field", () => {
+    const { rerender } = render(
+      <Stage step="one" label="First" view={FRAPP_HOUSE}>
+        Words
+      </Stage>,
+    );
+    expect(screen.getByRole("main", { name: "First" })).toHaveFocus();
+    rerender(
+      <Stage step="two" label="Second" view={FRAPP_HOUSE}>
+        <input autoFocus aria-label="Name" />
+      </Stage>,
+    );
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+  });
+
+  it("keeps the words back on the walk into a room, and a press gets you there", () => {
+    house.arrived = false;
+    const step = () => (
+      <Stage step="name" label="Name" view={ROOM}>
+        <p>Words</p>
+      </Stage>
+    );
+    const { rerender } = render(step());
+    expect(away()).toBe(true);
+    fireEvent.pointerDown(screen.getByRole("main"), { isPrimary: true });
+    expect(house.hurry).toHaveBeenCalledOnce();
+    house.arrived = true;
+    rerender(step());
+    expect(away()).toBe(false);
+  });
+
+  it("has its words up at once on the street, however long the house takes", () => {
+    house.arrived = false;
+    render(
+      <Stage step="ways" label="Sign in" view={FRAPP_HOUSE}>
+        <p>Words</p>
+      </Stage>,
+    );
+    expect(away()).toBe(false);
+  });
+
+  it("walks in from the street, back from Apple or Google", () => {
+    vi.useFakeTimers();
+    leaveForProvider();
+    render(
+      <Stage step="name" label="Name" view={ROOM}>
+        <p>Words</p>
+      </Stage>,
+    );
+    expect(house.view?.place).toBe("street");
+    act(() => void vi.advanceTimersByTime(timing.streetDrawn));
+    expect(house.view?.place).toBe("room");
+  });
+
+  it("puts the words away and opens the door on the way into the app", () => {
+    render(
+      <AwayProvider value="through">
+        <Stage step="ways" label="Sign in" view={FRAPP_HOUSE}>
+          <p>Words</p>
+        </Stage>
+      </AwayProvider>,
+    );
+    expect(away()).toBe(true);
+    expect(house.view?.place).toBe("through");
+  });
+
+  it("holds the second half of a double press, meant for the step before", () => {
+    vi.useFakeTimers();
+    const press = vi.fn();
+    const step = (name: string) => (
+      <Stage step={name} label={name} view={FRAPP_HOUSE}>
+        <button onClick={press}>{name}</button>
+      </Stage>
+    );
+    const { rerender } = render(step("one"));
+    act(() => void vi.advanceTimersByTime(timing.stepTakesTaps));
+    rerender(step("two"));
+    fireEvent.click(screen.getByText("two"), { detail: 2 });
+    expect(press).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(timing.stepTakesTaps));
+    fireEvent.click(screen.getByText("two"), { detail: 2 });
+    expect(press).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a phone's keyboard in its browser", () => {
+  const step = (
+    <Stage step="name" label="Name" view={ROOM}>
+      <Says title="What do people call your chapter?" />
+      <input aria-label="Name" />
+      <TermsLine />
+    </Stage>
+  );
+  const hidden = (text: RegExp | string) =>
+    screen.getByText(text).closest('[class*="fr:hidden"]') !== null;
+
+  it("leaves the step standing on it, with the house looked at up close", () => {
+    render(step);
+    expect(house.view?.look).toBeNull();
+    windowIs(390, 800, 336);
+    expect(screen.getByRole("main").style.height).toBe("464px");
+    expect(house.view?.look).toBe("name");
+    // What isn't needed to type steps away, and is back after it.
+    expect(hidden(/What do people call/)).toBe(true);
+    expect(hidden(START_WORDS.terms.terms)).toBe(true);
+    windowIs(390, 800);
+    expect(hidden(/What do people call/)).toBe(false);
+  });
+
+  it("follows the page where the browser slid it", () => {
+    render(step);
+    windowIs(390, 800, 336);
+    VIEWPORT.offsetTop = 120;
+    act(() => void VIEWPORT.dispatchEvent(new Event("scroll")));
+    expect(screen.getByRole("main").style.top).toBe("120px");
+    VIEWPORT.offsetTop = 0;
+  });
+
+  it("is not a page pinched in to be read", () => {
+    render(step);
+    VIEWPORT.scale = 2;
+    windowIs(390, 800, 400);
+    expect(screen.getByRole("main").style.height).toBe("800px");
+    VIEWPORT.scale = 1;
+  });
+});
+
+describe("the browser's Back", () => {
+  it("goes back a step for as long as there is one", async () => {
+    const back = vi.fn();
+    const step = (name: string, to: (() => void) | null) => (
+      <Stage step={name} label={name} view={FRAPP_HOUSE} back={to}>
+        Words
+      </Stage>
+    );
+    const { rerender } = render(step("three", back));
+    const goBack = async () => {
+      act(() => window.history.back());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    };
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    rerender(step("two", back));
+    await goBack();
+    expect(back).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("fields that follow each other", () => {
+  it("keeps the last one until the next has the keyboard", () => {
+    vi.useFakeTimers();
+    const relay = (at: string) => (
+      <FieldRelay at={at}>{(one) => <input aria-label={one} />}</FieldRelay>
+    );
+    const { rerender } = render(relay("email"));
+    rerender(relay("code"));
+    expect(screen.getByLabelText("email")).toBeInTheDocument();
+    expect(screen.getByLabelText("code")).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(timing.fieldRelay));
+    expect(screen.queryByLabelText("email")).toBeNull();
+  });
+});

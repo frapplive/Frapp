@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { FindPage } from "@/frapp/start/find/find-page";
 import {
   isLinkPreviewer,
   joinPreviewMetadata,
   originFromHeaders,
-} from "@/frapp/onboarding/join/invite-preview";
-import { FindPage } from "@/frapp/start/find/find-page";
+} from "@/frapp/start/invite/invite-preview";
 import { JoinPage } from "@/frapp/start/invite/join-page";
 
 /**

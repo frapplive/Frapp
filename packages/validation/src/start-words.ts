@@ -173,6 +173,8 @@ export const START_WORDS = {
   /** The link says who made it only while they are still a member. */
   invitedBy: (name: string) =>
     `You're invited to ${together(name)} ${together("on Frapp")}`,
+  /** Where the link is shown before it is opened, and nobody can say whose it is. */
+  invitedToFrapp: "You're invited to Frapp",
   /** After the sharer's own name: ", President". */
   sharerTitle: (title: string) => `, ${title}`,
   inside: (count: number) =>

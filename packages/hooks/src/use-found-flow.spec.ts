@@ -11,7 +11,12 @@ import {
   holdFoundingChoice,
 } from "./founding";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
-import { useFoundFlow, type FoundWaits } from "./use-found-flow";
+import { accessibleChaptersQuery } from "./use-chapters";
+import {
+  useFoundFlow,
+  useFoundingStart,
+  type FoundWaits,
+} from "./use-found-flow";
 
 /** A chapter of a made-up organization, as the directory answers it. */
 const ROW = {
@@ -232,6 +237,72 @@ describe("starting a chapter", () => {
     expect(run.flow().step).toBe("ready");
     return run;
   }
+
+  describe("opening the page", () => {
+    function open(signedIn: boolean | null) {
+      return renderHook(
+        (props: { signedIn: boolean | null }) =>
+          useFoundingStart(props.signedIn),
+        {
+          initialProps: { signedIn },
+          wrapper: createHookWrapper({
+            client,
+            queryClient: queryClient.current,
+            chapterId: () => active,
+            userId: "u-casey",
+          }),
+        },
+      );
+    }
+
+    it("starts at once on what was picked", () => {
+      const { result } = open(null);
+      expect(result.current).toEqual({ to: "flow", start: PICKED });
+      expect(asked).toEqual([]);
+    });
+
+    it("asks for a chapter where none is picked, and there is none", async () => {
+      holdFoundingChoice(null);
+      const { result } = open(true);
+      expect(result.current).toEqual({ to: null });
+      await wait();
+      await wait(1);
+      expect(result.current).toEqual({ to: "find" });
+    });
+
+    it("opens the app for someone who has started theirs", async () => {
+      holdFoundingChoice(null);
+      // Read before the chapter was made, which asks for it again.
+      const { queryKey } = accessibleChaptersQuery(client as never);
+      queryClient.current.setQueryData(queryKey, []);
+      await queryClient.current.invalidateQueries({ queryKey });
+      answers["GET /v1/chapters"] = () => [{ id: "ch-ktg" }];
+      const { result } = open(true);
+      expect(result.current).toEqual({ to: null });
+      await wait();
+      await wait(1);
+      expect(result.current).toEqual({ to: "app" });
+    });
+
+    it("waits to know who is here, and asks nothing of someone signed out", async () => {
+      holdFoundingChoice(null);
+      const { result, rerender } = open(null);
+      await wait();
+      expect(result.current).toEqual({ to: null });
+      rerender({ signedIn: false });
+      expect(result.current).toEqual({ to: "find" });
+      expect(asked).toEqual([]);
+    });
+
+    it("leads the same way once it has, whatever is made after", async () => {
+      const { result, rerender } = open(true);
+      holdFoundingChoice(null);
+      answers["GET /v1/chapters"] = () => [{ id: "ch-ktg" }];
+      rerender({ signedIn: true });
+      await wait();
+      expect(result.current).toEqual({ to: "flow", start: PICKED });
+    });
+  });
 
   describe("the room takes it in", () => {
     it("puts a picked chapter's name up, then its pennant, plaque and color", async () => {
@@ -498,6 +569,48 @@ describe("starting a chapter", () => {
       await run.settle();
       expect(asked).not.toContain("PATCH /v1/users/me");
       expect(run.flow().rows[0]!.words).toBe("Rusty Cartwright, President");
+    });
+
+    it("makes no second chapter for someone who got one meanwhile, and goes into the app", async () => {
+      const run = await named();
+      answers["GET /v1/chapters"] = () => [{ id: "ch-other" }];
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(go.intoApp).toHaveBeenCalledExactlyOnceWith(null);
+      expect(asked).not.toContain("POST /v1/chapters/onboard");
+      expect(heldFoundingChoice()).toBeNull();
+    });
+
+    it("lets the API answer a try after one that was lost on the way back", async () => {
+      answers["POST /v1/chapters/onboard"] = refuses({ statusCode: 502 });
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      // It was made after all, and is what the same ask is answered with.
+      answers["GET /v1/chapters"] = () => [{ id: "ch-ktg" }];
+      answers["POST /v1/chapters/onboard"] = () => ({ id: "ch-ktg" });
+      act(() => run.flow().tryAgain());
+      await run.settle();
+      await run.beats(4);
+      expect(run.flow().step).toBe("ready");
+    });
+
+    it("makes it when the chapters they have can't be read", async () => {
+      const run = await named();
+      answers["GET /v1/chapters"] = refuses({ statusCode: 500 });
+      act(() => run.flow().setUp());
+      await run.settle();
+      expect(asked).toContain("POST /v1/chapters/onboard");
+    });
+
+    it("goes into the app when the page was left while it was being made", async () => {
+      const run = await named();
+      act(() => run.flow().setUp());
+      run.unmount();
+      await wait();
+      expect(asked).toContain("select");
+      expect(photo.send).toHaveBeenCalledOnce();
+      expect(go.intoApp).toHaveBeenCalledExactlyOnceWith(null);
     });
 
     it("goes back to Find when someone else started it meanwhile, and says so", async () => {

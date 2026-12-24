@@ -143,6 +143,23 @@ describe("the founder's choice", () => {
       }),
     );
     expect("directory_id" in body).toBe(false);
+    expect("school_id" in body).toBe(false);
+  });
+
+  it("sends the school picked for one described by hand", () => {
+    const body = foundChapterBody(
+      choiceByHand({
+        org: "Northfield",
+        chapter: "",
+        school: "Ridge State",
+        archetype: "ifc",
+        schoolId: "school-1",
+      }),
+    );
+    expect(body).toMatchObject({
+      university: "Ridge State",
+      school_id: "school-1",
+    });
   });
 });
 

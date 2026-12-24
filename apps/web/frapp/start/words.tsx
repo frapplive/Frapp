@@ -114,7 +114,10 @@ export function Later({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className={cn("fr:inline-flex fr:items-center fr:no-underline", className)}
+        className={cn(
+          "fr:inline-flex fr:items-center fr:no-underline",
+          className,
+        )}
       >
         {label}
       </a>

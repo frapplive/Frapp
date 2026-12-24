@@ -9,7 +9,9 @@
     ".": "./src/index.ts",
     "./link": "./src/link.ts",
     "./view": "./src/view.ts",
-    "./build-page": "./scripts/build-page.cjs"
+    "./colours": "./src/draw/colours.ts",
+    "./build-page": "./scripts/build-page.cjs",
+    "./build-card": "./scripts/build-card.cjs"
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",

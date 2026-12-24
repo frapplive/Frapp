@@ -264,7 +264,12 @@ function useStepFocus(step: string, shown: boolean) {
   useEffect(() => {
     if (!shown || !main.current) return;
     const { activeElement } = document;
-    if (activeElement !== main.current && main.current.contains(activeElement))
+    if (
+      activeElement !== main.current &&
+      main.current.contains(activeElement) &&
+      // The last step's field, about to go (`FieldRelay`).
+      !activeElement?.closest("[aria-hidden]")
+    )
       return;
     main.current.focus({ preventScroll: true });
   }, [step, shown]);

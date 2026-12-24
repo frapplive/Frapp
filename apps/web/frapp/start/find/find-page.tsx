@@ -79,13 +79,14 @@ function Finding({ starts }: { starts: string }) {
       ? {
           title: ERROR_CARD_WORDS.title,
           line: null,
-          retrying: false,
+          retrying: session.asking,
           retry: session.recheck,
         }
       : flow.failure;
+  const found = step === "find" && flow.results !== null;
   // Beside the house the results lie over what is under the field, and
-  // nothing moves for them; on a phone they take its place.
-  const covered = flow.searching && beside;
+  // nothing moves for them; on a phone they stand where the rest was.
+  const covered = found && beside;
   return (
     <Stage
       step={step}
@@ -94,9 +95,7 @@ function Finding({ starts }: { starts: string }) {
       back={flow.back}
       menu={leaving.menu}
       above={
-        flow.searching && !beside ? null : (
-          <Waiting flow={flow} leaving={leaving} />
-        )
+        found && !beside ? null : <Waiting flow={flow} leaving={leaving} />
       }
       layers={leaving.dialog}
     >
