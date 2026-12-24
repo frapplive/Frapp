@@ -35,10 +35,11 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
 }));
 const push = vi.hoisted(() => vi.fn());
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => "/settings/chapter/roles",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
@@ -83,11 +84,15 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
 );
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FrappClientProvider } from "@repo/hooks";
+import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
 import { PRESIDENCY_CLAIM_WORDS, pickRoleColor } from "@repo/validation";
 import { act, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
+import {
+  setAddress,
+  useAddressSearchParams,
+} from "@/tests/address-search-params";
 import { RolesPage } from "./roles-page";
 
 const context = () => ({ permissions: state.permissions });
@@ -101,6 +106,24 @@ const render = (ui: ReactNode) =>
       </QueryClientProvider>
     ),
   });
+
+/** The page as the Settings window draws it: whatever the address names. */
+function PageAtAddress() {
+  const params = useAddressSearchParams();
+  return (
+    <RolesPage
+      key={params.toString()}
+      context={context()}
+      view={(params.get("view") ?? undefined) as SettingsPageView | undefined}
+      item={params.get("item") ?? undefined}
+    />
+  );
+}
+
+const renderAt = (query = "") => {
+  setAddress(`/settings/chapter/roles${query}`);
+  return render(<PageAtAddress />);
+};
 
 /** Settings › Chapter › Roles and permissions (3F5, #7447; R15Settings). */
 describe("Roles and permissions", () => {
@@ -282,7 +305,7 @@ describe("Roles and permissions", () => {
 
   it("adds a role in its tier and opens it", async () => {
     state.createRole.mockResolvedValue({ id: "r-stew" });
-    render(<RolesPage context={context()} />);
+    renderAt();
     const chairs = screen.getByRole("heading", {
       name: "Chairs",
     }).parentElement!;
@@ -300,6 +323,7 @@ describe("Roles and permissions", () => {
     expect(
       await screen.findByRole("heading", { name: "Stewardship Chair" }),
     ).toBeInTheDocument();
+    expect(window.location.search).toBe("?view=role&item=r-stew");
   });
 
   it("adds a tier", async () => {
@@ -316,7 +340,7 @@ describe("Roles and permissions", () => {
 
   describe("A tier, opened", () => {
     it("opens from its Permissions row and from the address", async () => {
-      render(<RolesPage context={context()} />);
+      renderAt();
       const chairs = screen.getByRole("heading", { name: "Chairs" })
         .parentElement!.parentElement!;
       await userEvent.click(
@@ -330,7 +354,7 @@ describe("Roles and permissions", () => {
         screen.getByRole("button", { name: "Roles and permissions" }),
       );
       expect(
-        screen.getByRole("heading", { name: "Exec board" }),
+        await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
     });
 
@@ -408,7 +432,7 @@ describe("Roles and permissions", () => {
     });
 
     it("says a tier that was deleted, with a way back", async () => {
-      render(<RolesPage context={context()} view="tier" item="t-gone" />);
+      renderAt("?view=tier&item=t-gone");
       expect(screen.getByText(/This tier was deleted/)).toBeInTheDocument();
       const backs = screen.getAllByRole("button", {
         name: "Roles and permissions",
@@ -422,7 +446,7 @@ describe("Roles and permissions", () => {
 
   describe("A role, opened", () => {
     it("opens from its row", async () => {
-      render(<RolesPage context={context()} />);
+      renderAt();
       await userEvent.click(
         screen.getByRole("button", { name: "Recruitment Chair" }),
       );
@@ -552,7 +576,7 @@ describe("Roles and permissions", () => {
     });
 
     it("deletes after asking, and goes back", async () => {
-      render(<RolesPage context={context()} view="role" item="r-stew" />);
+      renderAt("?view=role&item=r-stew");
       await userEvent.click(
         screen.getByRole("button", { name: "More for Stewardship Chair" }),
       );
@@ -568,6 +592,55 @@ describe("Roles and permissions", () => {
       expect(
         await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
+    });
+
+    it("has its own address, and Back goes to what opened it", async () => {
+      renderAt("?view=tier&item=t-chairs");
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Roles in this tier/ }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Recruitment Chair" }),
+      );
+      expect(window.location.search).toBe("?view=role&item=r-rec");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Roles and permissions" }),
+      );
+      // As it was left: its roles still open.
+      expect(
+        await screen.findByRole("button", { name: "Recruitment Chair" }),
+      ).toBeInTheDocument();
+      expect(window.location.search).toBe("?view=tier&item=t-chairs");
+      // The address was a link's, so its own way back is the list.
+      await userEvent.click(
+        screen.getByRole("button", { name: "Roles and permissions" }),
+      );
+      expect(
+        screen.getByRole("heading", { name: "Exec board" }),
+      ).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+    });
+
+    it("leaves a member who has gone elsewhere where they are when the delete ends", async () => {
+      let deleted = () => {};
+      state.deleteRole.mockReturnValue(
+        new Promise<void>((resolve) => (deleted = resolve)),
+      );
+      const { unmount } = renderAt("?view=role&item=r-stew");
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Stewardship Chair" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: /Delete role/ }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Delete role" }),
+      );
+      unmount();
+      setAddress("/settings/chapter/members");
+      await act(async () => deleted());
+      expect(window.location.pathname).toBe("/settings/chapter/members");
     });
 
     it("says a role that was deleted", () => {
@@ -858,7 +931,7 @@ describe("Roles and permissions", () => {
 
   describe("Groups", () => {
     it("opens from its row and switches who can @mention one", async () => {
-      render(<RolesPage context={context()} />);
+      renderAt();
       await userEvent.click(screen.getByRole("button", { name: "Groups" }));
       expect(screen.getByText("Class of 2027")).toBeInTheDocument();
       expect(screen.getByText("Biology")).toBeInTheDocument();
