@@ -18,7 +18,6 @@ const REQUIRED_ENV_VARS = [
   'SUPABASE_SERVICE_ROLE_KEY',
   'STRIPE_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
-  'STRIPE_PRICE_ID',
 ] as const;
 
 // Optional (not validated at boot): the pseudonymous-analytics pipeline (#464)

@@ -40,7 +40,6 @@ docker run --rm -p 3001:3001 \
   -e SUPABASE_SERVICE_ROLE_KEY=... \
   -e STRIPE_SECRET_KEY=... \
   -e STRIPE_WEBHOOK_SECRET=... \
-  -e STRIPE_PRICE_ID=... \
   frapp-api
 ```
 

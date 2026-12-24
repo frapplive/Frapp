@@ -227,6 +227,9 @@ jobs:
       resolved: ${{ steps.resolve.outcome == 'success' }}
       # What this ship will be tagged, or empty: the web build says it in Settings.
       version: ${{ steps.version.outputs.version }}
+      # `none` when neither app alert is open: a green `mobile-outcome` or
+      # `desktop-outcome` then has nothing to close and doesn't start (#8841).
+      app_alerts: ${{ steps.app-alerts.outputs.app_alerts }}
     steps:
       # First, before anyone is asked: `_deploy.yml` refuses a re-run too.
       - name: Refuse a re-run
@@ -357,6 +360,15 @@ jobs:
           git fetch --no-tags origin '+refs/tags/v*:refs/tags/v*'
           node scripts/ci/next-release-version.mjs
 
+      # Never a gate: anything but a clean read of no open alert leaves the output
+      # empty or `open`, and both outcome jobs run as they always did.
+      - name: See whether an app alert is open
+        id: app-alerts
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/app-alerts-open.mjs
+
   # The owner's click, for a run a person starts (#7341): the `promote` environment's
   # Required reviewers. Here, after `validate` and before anything ships, so one review
   # covers the whole run. A run Deploy on merge started names `production` instead, which
@@ -474,9 +486,12 @@ jobs:
   # the same updates and builds nothing (Deploy on merge's). The rule and
   # its edge cases are `scripts/ci/plan-mobile-release.mjs`'s header.
   #
-  # After `release`, so a binary or an update is only ever made from a commit
-  # that is live AND tagged: the manual path's rule is "build or publish from
-  # the latest `v*` tag", and the plan re-checks it.
+  # Beside `deploy`, as `walk` is (#8841): it reads the shipped commit and the
+  # recorded builds, and neither waits for the ship. After it, each phone update
+  # stood in line for one more machine (13 minutes on 2026-12-22). A binary or an
+  # update is still only ever made from a commit that is live AND tagged: `mobile`,
+  # `ota` and `app-review-seed` wait for `deploy` and `release`, and each checks for
+  # itself that the commit is the latest `v*` tag.
   #
   # The trust split (frapp-internal/releases/deploy-job-trust.mdx): this job holds
   # no secret and names no environment. The script and the registry are the
@@ -489,13 +504,13 @@ jobs:
   # are written so an unexpected value still ships. This is an extra that
   # costs EAS builds and reaches the stores and installed apps, so only a
   # value named in full starts it, and anything else, `none` included, does
-  # nothing. The dry-run and scope clauses repeat what `release`'s success
-  # already implies, so a change to `release`'s `if:` can't open a path to a
-  # build or an update.
+  # nothing. The jobs below repeat the dry-run and scope clauses, though
+  # `release`'s success already implies them, so a change to `release`'s `if:`
+  # can't open a path to a build or an update.
   mobile-plan:
     name: Decide the app release (OTA update or store build)
-    needs: [validate, deploy, release]
-    if: ${{ needs.deploy.result == 'success' && needs.release.result == 'success' && !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'ios' || inputs.mobile_build == 'android' || inputs.mobile_build == 'all' || inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') }}
+    needs: [validate, approve]
+    if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' && (inputs.mobile_build == 'ios' || inputs.mobile_build == 'android' || inputs.mobile_build == 'all' || inputs.mobile_build == 'auto' || inputs.mobile_build == 'update') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -508,8 +523,7 @@ jobs:
     steps:
       # `auto` reads the shipped tree, so it is the workspace, checked out
       # first (a later checkout at the root would delete what sits there).
-      # Full history and tags: the plan compares it with each recorded
-      # build's commit, and checks the SHA is still the latest tag.
+      # Full history: the plan compares it with each recorded build's commit.
       - name: Check out the shipped commit (read, never run)
         if: ${{ inputs.mobile_build == 'auto' || inputs.mobile_build == 'update' }}
         uses: actions/checkout@v7
@@ -618,12 +632,22 @@ jobs:
   # `incident` alert, commented only when what fails changes, closed by the
   # next `mobile_build: auto` run whose app release jobs all succeed, or an
   # `update` run that also left no platform waiting for a store build
-  # (scripts/ci/mobile-release-alert.mjs). Skipped when `mobile-plan` was:
-  # nothing shipped, or `mobile_build` was `none`.
+  # (scripts/ci/mobile-release-alert.mjs). Skipped when nothing shipped and was
+  # tagged, or `mobile_build` was `none`. `mobile-plan` and `walk` run beside the
+  # deploy, so a failed ship can leave both green: without the `release` clause it
+  # would close an open alert.
+  #
+  # Skipped too when there is nothing to say (#8841), because the next deploy after a
+  # merge waits for this run to end: every job did its work (no `FAILED_RESULTS` result,
+  # scripts/ci/lib/alert-issue.mjs), no phone is waiting for a store build (`held`), and
+  # no app alert was open when `validate` looked. On a re-run
+  # that look is the first attempt's, from before this run raised its own alert, so a
+  # re-run always comes here. An alert another run raises after the look stays open
+  # until the next deploy, which finds it.
   mobile-outcome:
     name: Email the owner if the app release failed
-    needs: [validate, mobile-plan, walk, mobile, ota]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.mobile-plan.result != 'skipped' }}
+    needs: [validate, release, mobile-plan, walk, mobile, ota]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.release.result == 'success' && needs.mobile-plan.result != 'skipped' && (needs.validate.outputs.app_alerts != 'none' || github.run_attempt != '1' || needs.mobile-plan.outputs.held != 'none' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'timed_out') || contains(needs.*.result, 'abandoned')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -766,6 +790,16 @@ jobs:
         with:
           install: none
 
+      # Before any secret: a later deploy may have shipped while this waited for a
+      # machine, and the build this seeds for is then refused.
+      - name: Check the commit is still what production serves
+        env:
+          DEPLOY_SHA: ${{ needs.validate.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          node scripts/ci/check-latest-tag.mjs
+
       - name: Setup Supabase CLI
         uses: ./.github/actions/supabase-cli
 
@@ -782,11 +816,12 @@ jobs:
           bash scripts/ci/app-review-seed.sh
 
   # Emails the owner when `desktop` fails, as `mobile-outcome` does for the
-  # phone app (scripts/ci/mobile-release-alert.mjs, `production-desktop`).
+  # phone app (scripts/ci/mobile-release-alert.mjs, `production-desktop`), and like it
+  # starts only when `desktop` failed or an alert may need closing.
   desktop-outcome:
     name: Email the owner if the desktop release failed
     needs: [validate, desktop]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.desktop.result != 'skipped' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.desktop.result != 'skipped' && (needs.validate.outputs.app_alerts != 'none' || github.run_attempt != '1' || needs.desktop.result != 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

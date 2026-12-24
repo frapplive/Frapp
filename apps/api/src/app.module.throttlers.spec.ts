@@ -22,7 +22,6 @@ describe('AppModule throttlers', () => {
     SUPABASE_SERVICE_ROLE_KEY: 'placeholder_value',
     STRIPE_SECRET_KEY: 'placeholder_value',
     STRIPE_WEBHOOK_SECRET: 'placeholder_value',
-    STRIPE_PRICE_ID: 'placeholder_value',
   };
   const saved: Record<string, string | undefined> = {};
   let AppModule: unknown;

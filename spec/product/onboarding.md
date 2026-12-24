@@ -6,12 +6,12 @@
 2. Redirected to app.frapp.live sign-up (Supabase Auth).
 3. After authentication, enters chapter details (name, university).
 4. **Accepts Terms of Service and Privacy Policy** (required checkbox), which records the chapter's acceptance and the founder's own ([`legal.md`](../behavior/legal.md#acceptance-record) § Acceptance record).
-5. API creates the chapter `active`, in its free period, with its own end date ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)).
+5. API creates the chapter `active`, in its free period, with its own end date. Its Stripe subscription is opened a few minutes later by a sweep ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)).
 6. Default system roles and default channels are seeded. Full seeded definitions: [`spec/behavior/rbac.md` § Role Lifecycle](../behavior/rbac.md#role-lifecycle) (roles) and [`spec/behavior/chat/README.md` § Channels](../behavior/chat/README.md#channels) (channels).
 
-Payment is **not** part of chapter *creation*: nothing in steps 1-6 touches Stripe, and the founder lands on chat with everything working. What follows is the checkout flow itself, wherever it is entered from:
+Payment is **not** part of chapter *creation*: nothing in steps 1-6 touches Stripe, and the founder lands on chat with everything working. A chapter adds its card on Plan and billing, in Stripe's portal. What follows is checkout, for a chapter whose subscription ended or never finished:
 
-7. An officer with `billing:manage` is on `/billing` and starts checkout from the subscription card. `POST /v1/billing/checkout` creates the Stripe Customer (storing `stripe_customer_id`) if the chapter has none, then returns a Checkout URL carrying `chapter_id` in metadata.
+7. An officer with `billing:manage` is on Plan and billing and starts checkout. `POST /v1/billing/checkout` creates the Stripe Customer (storing `stripe_customer_id`) if the chapter has none, then returns a Checkout URL carrying `chapter_id` in metadata.
 8. User completes payment on Stripe and is returned to Plan and billing with `checkout=success` (`billingReturnUrl` in `packages/hooks/src/billing-paths.ts`: `/settings?tab=billing&checkout=success`, which the new Settings opens as `/settings/chapter/billing?checkout=success` since #7713; a session from before #3827 returns to `/billing?checkout=success`, which forwards there).
 9. Stripe webhook (`checkout.session.completed`) fires; API activates chapter (`subscription_status: active`). The redirect does **not** activate the chapter — the client polls for the webhook rather than assuming it has landed.
 

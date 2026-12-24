@@ -856,7 +856,6 @@ jobs:
             -e SUPABASE_SERVICE_ROLE_KEY=ci-not-a-real-key \
             -e STRIPE_SECRET_KEY=sk_test_ci_not_real \
             -e STRIPE_WEBHOOK_SECRET=whsec_ci_not_real \
-            -e STRIPE_PRICE_ID=price_ci_not_real \
             frapp-api:ci
 
           # /health against a dead SUPABASE_URL takes ~7s, so bound the loop by a total
