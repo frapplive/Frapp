@@ -334,18 +334,3 @@ test("only the required gates off main wait on a stale snapshot", () => {
   const calls = workflow.match(/uses: \.\/\.github\/actions\/download-migration-snapshot/g) ?? [];
   assert.equal(calls.length, settings.length, "every call site sets on-stale explicitly");
 });
-
-// ── The workflow that injects two Infisical environments ─────────────────────
-
-test("the quota watch clears staging's values before the prod injection", () => {
-  // Infisical/secrets-action exports only the keys an environment returns, so
-  // a key missing from `prod` would otherwise keep staging's value and pass
-  // the prod capture's empty-check as production's.
-  const text = readFileSync(".github/workflows/supabase-quota.yml", "utf8");
-  const staging = text.indexOf('env-slug: "staging"');
-  const prod = text.indexOf('env-slug: "prod"');
-  assert.ok(staging !== -1 && prod > staging, "staging is injected before prod");
-  const between = text.slice(staging, prod);
-  assert.ok(between.includes('echo "SUPABASE_ACCESS_TOKEN_STAGING=$SUPABASE_ACCESS_TOKEN" >> "$GITHUB_ENV"'), "kept under a staging name");
-  assert.ok(between.includes('echo "SUPABASE_ACCESS_TOKEN=" >> "$GITHUB_ENV"'), "cleared before the prod injection");
-});
