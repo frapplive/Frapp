@@ -47,21 +47,51 @@ describe("selectPickableRoles (#4958)", () => {
     expect(roles).toEqual([]);
   });
 
-  it("offers an alum nothing to join, but lets them leave a marked role they hold", () => {
-    // The API refuses an alum's join, not their leave of a marked role.
-    const alumni = { ...row("r-alum", "Alumni", false), system_key: "ALUMNI" };
-    const roles = selectPickableRoles(
-      [
-        alumni,
-        row("r-im", "Intramurals", true),
-        row("r-vg", "Games", true),
-        row("r-chess", "Chess", false),
-      ],
-      ["r-alum", "r-vg", "r-chess"],
-    );
-    expect(roles.map((r) => [r.name, r.held, r.joinable])).toEqual([
-      ["Games", true, false],
-    ]);
+  describe("someone a role of theirs leaves out of events (#8816)", () => {
+    const base = (id: string, system_key: string, included: boolean) => ({
+      ...row(id, id, false),
+      system_key,
+      included_in_events: included,
+    });
+    const chapter = [
+      base("r-member", "MEMBER", true),
+      base("r-alum", "ALUMNI", false),
+      { ...row("r-advisor", "Advisors", false), included_in_events: false },
+      { ...row("r-tutor", "Tutors", false), included_in_tasks: false },
+      row("r-im", "Intramurals", true),
+      row("r-vg", "Games", true),
+      row("r-chess", "Chess", false),
+    ];
+    const picks = (held: string[]) =>
+      selectPickableRoles(chapter, held).map((r) => [
+        r.name,
+        r.held,
+        r.joinable,
+      ]);
+
+    it("offers an alum nothing to join, but lets them leave a marked role they hold", () => {
+      // The API refuses their join, not their leave of a marked role.
+      expect(picks(["r-alum", "r-vg", "r-chess"])).toEqual([
+        ["Games", true, false],
+      ]);
+    });
+
+    it("does the same for any role with Events off, and only Events", () => {
+      expect(picks(["r-member", "R-ADVISOR", "r-vg"])).toEqual([
+        ["Games", true, false],
+      ]);
+      expect(picks(["r-member", "r-tutor"])).toEqual([
+        ["Games", false, true],
+        ["Intramurals", false, true],
+      ]);
+    });
+
+    it("still lets a member with no base role pick, as the API does", () => {
+      expect(picks([])).toEqual([
+        ["Games", false, true],
+        ["Intramurals", false, true],
+      ]);
+    });
   });
 
   it("reads a missing flag or payload as nothing to pick", () => {

@@ -167,13 +167,53 @@ export class UpdateRoleDto {
   @ApiPropertyOptional({
     type: Boolean,
     description:
-      'Members may join and leave this role themselves (#4958). Only a role with no system key, outside the tiers, and holding no permission beyond `channels:read:<slug>` may be marked (400 `role.self_assignable_keyed`, `role.self_assignable_tiered` or `role.self_assignable_permissions`), and marking needs the caller to hold what it carries. A save that would leave a marked role unsafe is refused the same way unless it also sends false.',
+      'Members may join and leave this role themselves (#4958). Only a role with no system key, outside the tiers, and holding no permission beyond `channels:read:<slug>` may be marked (400 `role.self_assignable_keyed`, `role.self_assignable_tiered` or `role.self_assignable_permissions`) and leaving its holders out of nothing (400 `role.self_assignable_leaves_out`), and marking needs the caller to hold what it carries. A save that would leave a marked role unsafe is refused the same way unless it also sends false.',
   })
   // Not `@IsOptional()`, which lets `null` through to a not-null column
   // (a 500): absent is fine, `null` is refused like any non-boolean.
   @ValidateIf((_object, value) => value !== undefined)
   @IsStrictBoolean()
   self_assignable?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      "Whether a new event for everyone invites this role's holders (#8816). Off leaves them out of it, so they don't see it, unless it names a role or person; events already made keep who they were for. True for every role but Alumni to start with, and always for Everyone (400 `role.everyone_fixed`) and a role members pick themselves (400 `role.self_assignable_leaves_out`). Off on any role a member holds wins.",
+  })
+  // Not `@IsOptional()`, which lets `null` through to a not-null column.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsStrictBoolean()
+  included_in_events?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      "Whether a new task for everyone gives this role's holders one, and a task up for grabs for anyone is offered to them (#8816). The same rules as `included_in_events`.",
+  })
+  // Not `@IsOptional()`, which lets `null` through to a not-null column.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsStrictBoolean()
+  included_in_tasks?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      "Whether this role's holders log study hours and are held to its goals (#8816), read live. The same rules as `included_in_events`.",
+  })
+  // Not `@IsOptional()`, which lets `null` through to a not-null column.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsStrictBoolean()
+  included_in_study_hours?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      "Whether this role's holders are on the points board before they have points (#8816), read live. Points they earn count either way. The same rules as `included_in_events`.",
+  })
+  // Not `@IsOptional()`, which lets `null` through to a not-null column.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsStrictBoolean()
+  included_in_points?: boolean;
 }
 
 /** `POST /v1/roles/:id/join` and `/leave` (#4958). */

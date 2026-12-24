@@ -1,3 +1,5 @@
+import { ROLE_AREAS, ROLE_AREA_FIELDS } from '@repo/validation';
+import { ALL_OFF } from '#test/helpers/inclusions.fixture';
 import { EMPTY_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RbacService } from './rbac.service';
@@ -2014,89 +2016,124 @@ describe('RbacService', () => {
     });
   });
 
-  // The Alumni role is a lifecycle marker, not a permission level: study hours,
-  // event check-in, and most chat posting are denied by holding it.
-  // See spec/behavior/alumni.md.
-  describe('isAlumni / hasAlumniRole', () => {
+  // What a member is left out of is the switches on the roles they hold
+  // (#8816, spec/behavior/rbac.md § Included in), not which role it is.
+  describe('inclusions / isIncluded', () => {
+    const activesRole: Role = roleFixture({
+      id: 'role-actives',
+      name: 'Actives',
+      system_key: SystemRoleKeys.MEMBER,
+      is_system: true,
+    });
+    // As the migration and the seed leave it.
     const alumniRole: Role = roleFixture({
       id: 'role-alumni',
       name: ALUMNI_ROLE_NAME,
       system_key: SystemRoleKeys.ALUMNI,
       permissions: [SystemPermissions.MEMBERS_VIEW],
       is_system: true,
-      display_order: 7,
-      color: '#6B7280',
+      ...ALL_OFF,
+    });
+    const treasurer: Role = roleFixture({
+      id: 'role-treasurer',
+      name: 'Treasurer',
     });
 
-    const memberWithRoles = (role_ids: string[]): Member =>
-      memberFixture({
-        role_ids,
-        has_completed_onboarding: true,
-      });
-
-    it('returns true when the member holds the Alumni role', async () => {
+    const holding = (...role_ids: string[]) =>
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(
-        memberWithRoles(['role-alumni']),
+        memberFixture({ role_ids, has_completed_onboarding: true }),
       );
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(alumniRole);
+    /** The areas the service says the member is in. */
+    const areasOf = async () => {
+      const answers = await Promise.all(
+        ROLE_AREAS.map((area) => service.isIncluded('ch-1', 'user-1', area)),
+      );
+      return ROLE_AREAS.filter((_area, index) => answers[index]);
+    };
 
-      await expect(service.isAlumni('ch-1', 'user-1')).resolves.toBe(true);
-      expect(mockRoleRepo.findByChapterAndSystemKey).toHaveBeenCalledWith(
-        'ch-1',
-        SystemRoleKeys.ALUMNI,
-      );
+    beforeEach(() => {
+      mockRoleRepo.findByChapter.mockResolvedValue([
+        activesRole,
+        alumniRole,
+        treasurer,
+      ]);
     });
 
-    it('returns false for an active member holding other roles', async () => {
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
-        memberWithRoles(['role-member']),
-      );
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(alumniRole);
-
-      await expect(service.isAlumni('ch-1', 'user-1')).resolves.toBe(false);
+    it('leaves an Alumni holder out of all four, as before the switches', async () => {
+      holding('role-alumni');
+      expect(await areasOf()).toEqual([]);
+      expect(mockRoleRepo.findByChapter).toHaveBeenCalledWith('ch-1');
     });
 
-    it('returns false when the caller is not a member of the chapter', async () => {
+    it('leaves out an Alumni holder whatever else they hold', async () => {
+      holding('role-treasurer', 'role-alumni');
+      expect(await areasOf()).toEqual([]);
+    });
+
+    it('includes an active member in all four', async () => {
+      holding('role-actives', 'role-treasurer');
+      expect(await areasOf()).toEqual([...ROLE_AREAS]);
+    });
+
+    it.each(ROLE_AREAS)(
+      'takes %s alone from its own switch, on Alumni and on a custom role',
+      async (area) => {
+        const field = ROLE_AREA_FIELDS[area];
+        mockRoleRepo.findByChapter.mockResolvedValue([
+          activesRole,
+          { ...alumniRole, [field]: true },
+          { ...treasurer, [field]: false },
+        ]);
+        holding('role-alumni');
+        expect(await areasOf()).toEqual([area]);
+        holding('role-actives', 'role-treasurer');
+        expect(await areasOf()).toEqual(
+          ROLE_AREAS.filter((other) => other !== area),
+        );
+      },
+    );
+
+    it('leaves a member with no base role out of all four, an office not counting', async () => {
+      holding('role-treasurer');
+      expect(await areasOf()).toEqual([]);
+      holding();
+      expect(await areasOf()).toEqual([]);
+    });
+
+    it('includes someone who is not a member, whom the membership checks refuse', async () => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
-
-      await expect(service.isAlumni('ch-1', 'user-1')).resolves.toBe(false);
-      // No role lookup needed when there is no membership.
-      expect(mockRoleRepo.findByChapterAndSystemKey).not.toHaveBeenCalled();
+      expect(await areasOf()).toEqual([...ROLE_AREAS]);
     });
 
-    it('fails open to normal permissions when the chapter has no Alumni role', async () => {
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
-        memberWithRoles(['role-alumni']),
-      );
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
-
-      await expect(service.isAlumni('ch-1', 'user-1')).resolves.toBe(false);
+    it('includes an Actives holder in a chapter with no Alumni role', async () => {
+      mockRoleRepo.findByChapter.mockResolvedValue([activesRole]);
+      // An id left behind by a deleted role limits nothing.
+      holding('role-actives', 'role-alumni');
+      expect(await areasOf()).toEqual([...ROLE_AREAS]);
     });
 
-    it('hasAlumniRole resolves from caller-supplied role ids without a member lookup', async () => {
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(alumniRole);
-
-      await expect(
-        service.hasAlumniRole('ch-1', ['role-alumni']),
-      ).resolves.toBe(true);
+    it('answers for role ids the caller already read, without a member lookup', async () => {
+      const inclusions = await service.inclusions('ch-1');
+      expect(inclusions.includes('points', ['role-actives'])).toBe(true);
+      expect(inclusions.includes('points', ['ROLE-ALUMNI'])).toBe(false);
+      expect(inclusions.leftOutOf('points', ['role-alumni'])).toEqual({
+        kind: 'role',
+        roleId: 'role-alumni',
+      });
+      for (const none of [[], null, undefined]) {
+        expect(inclusions.leftOutOf('points', none)).toEqual({
+          kind: 'no_base_role',
+        });
+      }
       expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
-    });
-
-    it('hasAlumniRole short-circuits on empty or missing role ids', async () => {
-      await expect(service.hasAlumniRole('ch-1', [])).resolves.toBe(false);
-      await expect(service.hasAlumniRole('ch-1', null)).resolves.toBe(false);
-      await expect(service.hasAlumniRole('ch-1', undefined)).resolves.toBe(
-        false,
-      );
-      expect(mockRoleRepo.findByChapterAndSystemKey).not.toHaveBeenCalled();
+      expect(mockRoleRepo.findByChapter).toHaveBeenCalledTimes(1);
     });
   });
 
-  // FRA-320. Before `system_key`, every one of these resolved the Alumni role
-  // by the literal name "Alumni", so a President renaming it silently switched
-  // off study-hour, check-in, and chat restrictions chapter-wide — and
-  // reattaching the freed name to another role moved those restrictions onto
-  // its holders instead.
+  // FRA-320. Before `system_key`, a limit resolved its role by the literal
+  // name "Alumni", so a President renaming it silently switched the limits off
+  // chapter-wide, and giving the freed name to another role moved them onto
+  // its holders instead. The switches sit on the role's own row, so neither can.
   describe('system roles are rename-proof (FRA-320)', () => {
     const renamedAlumniRole: Role = roleFixture({
       id: 'role-alumni',
@@ -2107,41 +2144,63 @@ describe('RbacService', () => {
       is_system: true,
       display_order: 7,
       color: '#6B7280',
+      ...ALL_OFF,
+    });
+    const impostor: Role = roleFixture({
+      id: 'role-impostor',
+      name: 'Alumni',
+    });
+    const actives: Role = roleFixture({
+      id: 'role-actives',
+      system_key: SystemRoleKeys.MEMBER,
     });
 
-    const alumniMember: Member = memberFixture({
-      role_ids: ['role-alumni'],
-      has_completed_onboarding: true,
+    beforeEach(() => {
+      mockRoleRepo.findByChapter.mockResolvedValue([
+        actives,
+        renamedAlumniRole,
+        impostor,
+      ]);
     });
 
-    it('still applies Alumni restrictions after the role is renamed', async () => {
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(alumniMember);
+    it('still leaves the Alumni role’s holders out after it is renamed', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
+        memberFixture({ role_ids: ['role-alumni'] }),
+      );
+
+      for (const area of ROLE_AREAS) {
+        await expect(service.isIncluded('ch-1', 'user-1', area)).resolves.toBe(
+          false,
+        );
+      }
+      expect(mockRoleRepo.findByChapterAndName).not.toHaveBeenCalled();
+    });
+
+    it('does not leave out the holders of a role that takes the freed name', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
+        memberFixture({ role_ids: ['role-actives', 'role-impostor'] }),
+      );
+
+      for (const area of ROLE_AREAS) {
+        await expect(service.isIncluded('ch-1', 'user-1', area)).resolves.toBe(
+          true,
+        );
+      }
+    });
+
+    it('finds the Alumni role by its key, whatever it is called', async () => {
       mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
         renamedAlumniRole,
       );
-
-      await expect(service.isAlumni('ch-1', 'user-1')).resolves.toBe(true);
-      // Resolved by key, never by the (now different) display name.
+      await expect(service.getAlumniRoleId('ch-1')).resolves.toBe(
+        'role-alumni',
+      );
       expect(mockRoleRepo.findByChapterAndSystemKey).toHaveBeenCalledWith(
         'ch-1',
         SystemRoleKeys.ALUMNI,
       );
-      expect(mockRoleRepo.findByChapterAndName).not.toHaveBeenCalled();
-    });
-
-    it('does not transfer Alumni restrictions to a role that takes the freed name', async () => {
-      // The chapter renamed Alumni, then created a custom role called
-      // "Alumni". The custom role carries no system_key, so the lookup still
-      // resolves the real one and its holders are unaffected.
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
-        ...alumniMember,
-        role_ids: ['role-impostor'],
-      });
-      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(
-        renamedAlumniRole,
-      );
-
-      await expect(service.isAlumni('ch-1', 'user-1')).resolves.toBe(false);
+      mockRoleRepo.findByChapterAndSystemKey.mockResolvedValue(null);
+      await expect(service.getAlumniRoleId('ch-1')).resolves.toBeNull();
     });
 
     it('refuses to set system_key when creating a custom role', async () => {
@@ -2346,7 +2405,6 @@ describe('RbacService', () => {
         ]),
       );
       expect(holder.wildcard).toBe(true);
-      expect(holder.alumniEntries).toEqual(new Set(['role:r-alumni']));
     });
 
     it('drops a role the repository returns from another chapter', async () => {
@@ -2366,7 +2424,6 @@ describe('RbacService', () => {
       expect(holder).toEqual({
         entries: new Set(['user:u-1']),
         wildcard: false,
-        alumniEntries: null,
         holdsMembersView: false,
       });
     });
@@ -2380,7 +2437,6 @@ describe('RbacService', () => {
       ).resolves.toEqual({
         entries: new Set(['user:u-1']),
         wildcard: false,
-        alumniEntries: null,
         holdsMembersView: false,
       });
       expect(mockRoleRepo.findByIds).not.toHaveBeenCalled();
@@ -2420,7 +2476,6 @@ describe('RbacService', () => {
         new Set(['role:r-officer', 'group:g-floor', 'user:u-1']),
       );
       expect(withGroups.wildcard).toBe(false);
-      expect(withGroups.alumniEntries).toBeNull();
     });
 
     it('gives a member with no roles their groups', async () => {
@@ -2521,7 +2576,6 @@ describe('RbacService', () => {
               'role:role-officer',
             ]),
             wildcard: false,
-            alumniEntries: null,
             holdsMembersView: false,
           },
         },
@@ -2535,7 +2589,6 @@ describe('RbacService', () => {
           channel_access: {
             entries: new Set(['user:user-none']),
             wildcard: false,
-            alumniEntries: null,
             holdsMembersView: false,
           },
         },
@@ -2763,7 +2816,6 @@ describe('RbacService', () => {
         channel_access: {
           entries: new Set(['user:user-1']),
           wildcard: false,
-          alumniEntries: null,
           holdsMembersView: false,
         },
       });
@@ -2799,7 +2851,6 @@ describe('RbacService', () => {
           channel_access: {
             entries: new Set(['user:user-1', 'role:role-a', 'role:role-b']),
             wildcard: false,
-            alumniEntries: null,
             holdsMembersView: true,
           },
         },

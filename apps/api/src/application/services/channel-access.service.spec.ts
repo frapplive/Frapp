@@ -45,7 +45,6 @@ const WILDCARD: ChannelAccessHolder = {
 };
 const ALUMNUS: ChannelAccessHolder = {
   ...holderOf(ALUMNI),
-  alumniEntries: new Set([ALUMNI]),
 };
 
 describe('ChannelAccessService', () => {
@@ -1492,7 +1491,7 @@ describe('ChannelAccessService', () => {
       expect(result?.can_post).toBe(true);
     });
 
-    it('marks an open channel postable for an alumni member, without leaking the raw flag', async () => {
+    it('marks an open channel postable for an alumni member', async () => {
       mockRbac.getChannelAccessHolder.mockResolvedValue(ALUMNUS);
 
       const [result] = await service.withPostCapability('chap-1', 'user-1', [
@@ -1500,7 +1499,6 @@ describe('ChannelAccessService', () => {
       ]);
 
       expect(result).toEqual({ ...publicChannel, can_post: true });
-      expect(Object.keys(result ?? {})).not.toContain('alumniEntries');
     });
 
     it('marks a channel whose who-can-post list leaves alumni out not-postable for them', async () => {

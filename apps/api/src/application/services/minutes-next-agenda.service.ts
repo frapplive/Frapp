@@ -26,7 +26,7 @@ import {
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { AiSuggestionService } from './ai-suggestion.service';
 import { EventService } from './event.service';
-import { audienceKey } from './meeting-draft-context.service';
+import { audienceCarries } from './meeting-draft-context.service';
 import { MeetingService } from './meeting.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
@@ -169,7 +169,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
       }
       const source = sources.get(sourceId);
       if (!source) continue;
-      const next = nextMeetingOf(source, upcoming, now, audienceKey);
+      const next = nextMeetingOf(source, upcoming, now, audienceCarries);
       if (!next || !item.ai_suggestion_id) continue;
       const agendaItemId = nextAgendaItemIdOf(item.ai_suggestion_id);
       const { state } = item.created_by
@@ -257,7 +257,7 @@ export class MinutesNextAgendaService implements OnModuleInit {
       source,
       await this.upcoming(chapterId, now),
       now,
-      audienceKey,
+      audienceCarries,
     );
     const agendaItemId = nextAgendaItemIdOf(row.id);
     const text = agendaTextOf(row);

@@ -31,6 +31,8 @@ import type {
   OpenTaskStatus,
   OpenTaskView,
 } from '#domain/entities/open-task.entity';
+import { TASK_ALSO_ROLES_MAX } from '#domain/constants/field-limits';
+import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import type { AssertNever } from './drift-guard';
 
 const OPEN_TASK_STATUSES = ['open', 'claimed'] as const;
@@ -44,7 +46,7 @@ export class OpenTaskClaimScopeDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 ("Nobody holds that role yet").',
+      'Only this role’s holders may claim it, whatever their Tasks switches say. The chapter’s Everyone role means anyone; a role nobody holds is a 400 ("Nobody holds that role yet").',
   })
   @IsOptional()
   @IsUUID()
@@ -53,7 +55,7 @@ export class OpenTaskClaimScopeDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400.',
+      'Only this chapter group’s members (a pledge class, class year or major) may claim it, less whoever holds a role whose `included_in_tasks` is off (#8816). An empty group is a 400.',
   })
   @IsOptional()
   @IsUUID()
@@ -62,7 +64,7 @@ export class OpenTaskClaimScopeDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.',
+      'Only the members holding a role in this tier may claim it (#5473), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400.',
   })
   @IsOptional()
   @IsUUID()
@@ -73,7 +75,7 @@ export class OpenTaskClaimScopeDto {
     minItems: 1,
     maxItems: TASK_PEOPLE_MAX,
     description:
-      'Only these people may claim it. Each must be an active member of the chapter (alumni refused).',
+      'Only these people may claim it. Each must be a member of the chapter.',
   })
   @IsOptional()
   @IsArray()
@@ -81,6 +83,26 @@ export class OpenTaskClaimScopeDto {
   @ArrayMaxSize(TASK_PEOPLE_MAX)
   @IsUUID(undefined, { each: true })
   user_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: TASK_ALSO_ROLES_MAX,
+    description:
+      'For anyone in the chapter only (400 with any of the others): roles whose `included_in_tasks` is off whose holders may claim it too (#8816). Without them, "anyone" is everyone those switches include.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(TASK_ALSO_ROLES_MAX)
+  @IsUUID(undefined, { each: true })
+  also_role_ids?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'For anyone in the chapter only: members who hold none of its base roles, New Member, Actives and Alumni, may claim it too (#8816). Default false.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  also_no_base_role?: boolean;
 }
 
 /**
@@ -223,7 +245,7 @@ export class AssignOpenTaskDto {
   @ApiProperty({
     format: 'uuid',
     description:
-      'Who gets it: any active member of the chapter, eligible to claim it or not.',
+      'Who gets it: any member of the chapter, eligible to claim it or not.',
   })
   @IsUUID()
   assignee_id: string;
@@ -271,7 +293,7 @@ export class OpenTaskDto implements OpenTaskView {
   @ApiProperty({
     enum: OPEN_TASK_SCOPES,
     description:
-      'Who may claim it: `chapter` (anyone), `role` (its holders), `group` (its members), `tier` (everyone holding a role in it, #5473) or `people` (`scope_user_ids`). Alumni never may.',
+      'Who may claim it: `chapter` (anyone), `role` (its holders), `group` (its members), `tier` (everyone holding a role in it, #5473) or `people` (`scope_user_ids`). Whoever holds a role whose `included_in_tasks` is off may only when a role or person names them, or `also_role_ids` does (#8816); `viewer_can_claim` is the answer.',
   })
   scope: OpenTaskScope;
 
@@ -297,6 +319,26 @@ export class OpenTaskDto implements OpenTaskView {
     description: 'The people who may claim it, for `people`.',
   })
   scope_user_ids: string[] | null;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'For `chapter`: roles whose holders may claim it though their `included_in_tasks` is off (#8816).',
+  })
+  also_role_ids: string[];
+
+  @ApiProperty({
+    description:
+      'For `chapter`: whether members who hold none of the base roles may claim it (#8816).',
+  })
+  also_no_base_role: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Roles whose holders can’t claim it, whatever names them: Alumni, on postings made before the switches (#8816). Empty on later ones.',
+  })
+  skips_role_ids: string[];
 
   @ApiProperty({ enum: OPEN_TASK_STATUSES })
   status: OpenTaskStatus;
@@ -326,7 +368,7 @@ export class OpenTaskDto implements OpenTaskView {
   updated_at: string;
 
   @ApiProperty({
-    description: 'How many active members may claim it now.',
+    description: 'How many members may claim it now.',
   })
   eligible_count: number;
 

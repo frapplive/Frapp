@@ -2368,9 +2368,10 @@ export interface Database {
       };
       /**
        * `20261114171856` (#4958) — adds (`p_join`: a marked role, never for
-       * an alum) or removes (any unkeyed role outside the tiers) a role on a
+       * someone a role of theirs leaves out of events, `20261224065903`) or
+       * removes (any unkeyed role outside the tiers) a role on a
        * member, under the role-then-member locks `delete_role` takes. One
-       * row: `ok` with the written `role_ids`, `not_assignable`, `alumni` or
+       * row: `ok` with the written `role_ids`, `not_assignable`, `left_out` or
        * `no_member`.
        */
       self_assign_role: {
@@ -2381,7 +2382,7 @@ export interface Database {
           p_join: boolean;
         };
         Returns: {
-          outcome: 'ok' | 'not_assignable' | 'alumni' | 'no_member';
+          outcome: 'ok' | 'not_assignable' | 'left_out' | 'no_member';
           role_ids: string[] | null;
         }[];
       };

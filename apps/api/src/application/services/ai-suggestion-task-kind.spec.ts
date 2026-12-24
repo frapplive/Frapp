@@ -358,6 +358,7 @@ describe('TaskSuggestionKind (#4309)', () => {
 
   describe('everyone the meeting invites (#6631)', () => {
     const OTHER = '55555555-5555-4555-8555-555555555555';
+    const ALUM = '66666666-6666-4666-8666-666666666666';
     const MEETING = { type: 'meeting', id: 'meeting-1' };
     const fromMinutes = (raw: Record<string, unknown>) =>
       kind.normalizeProposal(
@@ -412,16 +413,24 @@ describe('TaskSuggestionKind (#4309)', () => {
       ).not.toHaveProperty('meeting_invited');
     });
 
-    const accepting = (invitedIds: string[], activeIds: string[]) => {
+    /**
+     * `memberIds` are in the chapter now; "everyone" includes them all but
+     * the alum, whom the minutes can still give a task by name (#8816).
+     */
+    const accepting = (invitedIds: string[], memberIds: string[]) => {
       const create = jest.fn().mockResolvedValue({ id: 'task-1' });
-      const activeAmong = jest.fn(async (_chapter: string, ids: string[]) =>
-        ids.filter((id) => activeIds.includes(id)),
+      const membersAmong = jest.fn(async (_chapter: string, ids: string[]) =>
+        ids.filter((id) => memberIds.includes(id)),
       );
+      const includedAmong = jest.fn(async (chapter: string, ids: string[]) =>
+        (await membersAmong(chapter, ids)).filter((id) => id !== ALUM),
+      );
+      const audiences = { create, membersAmong, includedAmong };
       const invitedMemberIdsOf = jest.fn().mockResolvedValue(invitedIds);
       const handler = new TaskSuggestionKind(
-        { create, activeAmong } as never,
-        { create, activeAmong } as never,
-        { create, activeAmong } as never,
+        audiences as never,
+        audiences as never,
+        audiences as never,
         {} as never,
         { invitedMemberIdsOf } as never,
         {} as never,
@@ -431,8 +440,8 @@ describe('TaskSuggestionKind (#4309)', () => {
 
     it('gives each invited member who can be given a task a copy, read at the accept', async () => {
       const { handler, create, invitedMemberIdsOf } = accepting(
-        [MEMBER, OTHER, 'alum-1'],
-        [MEMBER, OTHER],
+        [MEMBER, OTHER, ALUM],
+        [MEMBER, OTHER, ALUM],
       );
       await handler.commit({
         chapterId: 'ch-1',
@@ -452,7 +461,7 @@ describe('TaskSuggestionKind (#4309)', () => {
     });
 
     it('asks for a pick when the meeting invites nobody who can be given a task', async () => {
-      const { handler, create } = accepting(['alum-1'], []);
+      const { handler, create } = accepting([ALUM], [ALUM]);
       await expect(
         handler.commit({
           chapterId: 'ch-1',
@@ -483,6 +492,19 @@ describe('TaskSuggestionKind (#4309)', () => {
         body: { code: 'ai.suggestion.incomplete' },
       });
       expect(create).not.toHaveBeenCalled();
+    });
+
+    it('gives an alum the minutes name a copy, whatever their switches say', async () => {
+      const { handler, create } = accepting([], [MEMBER, ALUM]);
+      await handler.commit({
+        chapterId: 'ch-1',
+        userId: 'admin-1',
+        payload: fromMinutes({ assignee_ids: [MEMBER, ALUM] }),
+        source: MEETING,
+      });
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ assignee_ids: [MEMBER, ALUM] }),
+      );
     });
 
     it('leaves out a named member who has left since the minutes, and asks for a pick when all have', async () => {

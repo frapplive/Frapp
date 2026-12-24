@@ -12,9 +12,12 @@
  * whether each of them does it (a copy each) or one of them claims it (Up for
  * grabs).
  *
- * The phone's New message (#6190) uses the same sheet for people only, to
- * start a DM or group DM: it builds the directory from the roster with
- * `alumni` kept, since alumni may be messaged though they never get a task.
+ * Every member is listed. Whom "everyone" means is the roles' Tasks switches'
+ * to say (`@repo/validation`'s `role-inclusion`, #8816), the rule
+ * `TaskAudienceReader` holds in the API: the chapter leaves out whoever holds
+ * a role with Tasks off or no base role, a class and a tier leave out the
+ * first of those, and a role or a person ticked is reached whatever the
+ * switches say.
  *
  * Pure, with no React and no request: each app reads the chapter with its own
  * hooks and hands the rows to {@link buildWhoDirectory}. The value is a
@@ -24,11 +27,11 @@
  * ## What a tick does
  *
  * Whatever the value is (the chapter, a role, a group, a list), the ticks
- * read it as the active members it reaches.
+ * read it as the members it reaches.
  *
  * - Ticking a person adds them; unticking one takes them out, so unticking a
  *   member of a ticked role, group or the chapter narrows to a list of the
- *   rest. Every active member ticked one by one is the chapter.
+ *   rest. Everyone the chapter means, ticked one by one, is the chapter.
  * - Ticking a role or group while the pick is the chapter switches to it: the
  *   tree narrows from the chapter down. Ticked from nothing, or from some of
  *   its own members, it becomes that role or group, kept as itself so a
@@ -36,7 +39,7 @@
  *   beside other people, it adds its members to the list.
  * - Unticking a role or group that is the pick clears it; unticking one whose
  *   members are all in a wider pick takes them out of it.
- * - A role or group nobody active holds can't be ticked.
+ * - A role or group that reaches nobody can't be ticked.
  * - The mode (each or someone) belongs to the picker, not to one value: one
  *   person has none, so the picker holds the last mode
  *   ({@link pickerMode}) and every toggle takes it, and going down to one
@@ -52,16 +55,22 @@ import {
   type TieredRole,
 } from "./role-tiers";
 import {
+  NO_BASE_ROLE_ENTRY,
+  NO_BASE_ROLE_LABEL,
   TASK_AUDIENCE_COPY,
   isEveryoneRole,
+  leftOutEntries,
+  leftOutOf,
   normalizeTaskWho,
   parseTaskFollower,
   roleColorOrNull,
+  taskWhoAdded,
+  type LeftOutReason,
   type TaskWho,
   type TaskWhoTarget,
 } from "@repo/validation";
 
-/** One active member the picker can tick. */
+/** One member the picker can tick. */
 export interface WhoPerson {
   userId: string;
   /** Their name, or the shared fallback ("Member 2f4a1c") when they set none. */
@@ -73,17 +82,31 @@ export interface WhoPerson {
 }
 
 /**
- * A role, chapter group or tier (#5473), with the active members it reaches
- * now: a tier reaches everyone holding a role in it.
+ * A role, chapter group or tier (#5473), with the members a task for it
+ * reaches now: everyone holding a role, and those in a group or holding a
+ * role in a tier, less whoever holds a role with Tasks off.
  */
 export interface WhoSet {
   kind: "role" | "group" | "tier";
   id: string;
   name: string;
-  /** Its active members' ids, in {@link WhoDirectory.people}'s order. */
+  /** Whom it reaches, in {@link WhoDirectory.people}'s order. */
   memberIds: string[];
   /** A role's own colour, contrast-checked (`roleColorOrNull`); none for a tier or group. */
   color?: string | null;
+}
+
+/**
+ * Some of those a task for everyone leaves out, as the forms list and add
+ * them (#8816): a role whose Tasks switch is off, or members with no base
+ * role.
+ */
+export interface WhoLeftOut {
+  /** The role's id, or `NO_BASE_ROLE_ENTRY`, as `taskWhoChapter` takes it. */
+  entry: string;
+  name: string;
+  color: string | null;
+  memberIds: string[];
 }
 
 /** A tier heading and its roles, in the chapter's own order. */
@@ -106,7 +129,7 @@ export interface WhoTier {
 
 /** The chapter as the picker draws it. */
 export interface WhoDirectory {
-  /** Active members, the viewer first, then by name. Alumni left out. */
+  /** Every member, the viewer first, then by name. */
   people: WhoPerson[];
   byId: ReadonlyMap<string, WhoPerson>;
   /** Tiers with roles, then the roles in no tier ({@link OTHER_ROLES_HEADING}). */
@@ -114,8 +137,17 @@ export interface WhoDirectory {
   groups: WhoSet[];
   /** Every role, group and tier by id. */
   sets: ReadonlyMap<string, WhoSet>;
-  /** Every active member's id, in {@link people}'s order. */
-  activeIds: string[];
+  /** Whom a task for everyone reaches, in {@link people}'s order. */
+  everyoneIds: string[];
+  /**
+   * Whether {@link everyoneIds} is that answer. Without the members read or
+   * the roles it is every member there is, and no count is said from it.
+   */
+  everyoneKnown: boolean;
+  /** Whom a task for everyone leaves out, less any nobody is in. */
+  leftOut: WhoLeftOut[];
+  /** Members holding a role with Tasks off, whom a class or tier skips. */
+  heldOut: ReadonlySet<string>;
 }
 
 /** A member read off `GET /v1/members`, or the roster when that isn't there. */
@@ -124,7 +156,6 @@ export interface WhoMemberSource {
   display_name?: string | null;
   avatar_url?: string | null;
   role_ids?: readonly string[] | null;
-  is_alumni?: boolean | null;
 }
 
 /** A group read off `GET /v1/groups`. */
@@ -135,9 +166,6 @@ export interface WhoGroupSource {
   kind?: string | null;
   member_ids: readonly string[];
 }
-
-/** The Alumni role's rename-proof key: a task can't go to it. */
-const ALUMNI_ROLE_KEY = "ALUMNI";
 
 /** The heading for roles in no tier, after the chapter's own tiers. */
 export const OTHER_ROLES_HEADING = "Other roles";
@@ -171,15 +199,13 @@ export const WHO_PICKER_COPY = {
 } as const;
 
 /**
- * The directory from the chapter's reads. `members` (`GET /v1/members`)
- * carries alumni and role holders; without it the roster stands in for the
- * people (`useWhoDirectory` passes it once the members read has failed), and
- * roles count nobody. The Everyone
- * role is the chapter row, so it is left out of the roles; the Alumni role is
- * too, since alumni never get a task. A role or group keeps only its active
- * members, and a group nobody active is in is left out (the API's rule; the
- * groups are pledge classes, class years and majors since manual groups went,
- * #6290).
+ * The directory from the chapter's reads. `members` (`GET /v1/members`) says
+ * who holds what; without it the roster stands in for the people
+ * (`useWhoDirectory` passes it once the members read has failed), nobody's
+ * roles are known, and no role counts anyone. The Everyone role is the
+ * chapter row, so it is left out of the roles. A group that reaches nobody is
+ * left out (the API's rule; the groups are pledge classes, class years and
+ * majors since manual groups went, #6290).
  */
 export function buildWhoDirectory(input: {
   members?: readonly WhoMemberSource[] | null;
@@ -188,12 +214,6 @@ export function buildWhoDirectory(input: {
   tiers?: unknown;
   groups?: readonly WhoGroupSource[] | null;
   viewerUserId: string | null | undefined;
-  /**
-   * Keep alumni among the people. Off for a task, which an alumnus never
-   * gets; on for New message (#6190), since alumni take part in direct
-   * conversations like anyone (`spec/behavior/alumni.md`).
-   */
-  alumni?: boolean;
 }): WhoDirectory {
   const source = input.members ?? input.roster ?? [];
   const seen = new Set<string>();
@@ -202,7 +222,6 @@ export function buildWhoDirectory(input: {
   for (const row of source) {
     const userId = row.user_id ? String(row.user_id) : "";
     if (!userId || seen.has(userId)) continue;
-    if (row.is_alumni === true && !input.alumni) continue;
     seen.add(userId);
     const name = memberLabel(row.display_name, userId);
     people.push({
@@ -219,21 +238,31 @@ export function buildWhoDirectory(input: {
     (a, b) =>
       Number(b.isViewer) - Number(a.isViewer) || a.name.localeCompare(b.name),
   );
-  const activeIds = people.map((person) => person.userId);
+  const allIds = people.map((person) => person.userId);
   const sets = new Map<string, WhoSet>();
 
-  const roles = normalizeTieredRoles(input.roles)
-    .filter(
-      (role) => !isEveryoneRole(role) && role.system_key !== ALUMNI_ROLE_KEY,
-    )
-    .sort(byDisplayOrder);
+  const everyRole = normalizeTieredRoles(input.roles).sort(byDisplayOrder);
+  const everyoneKnown = !!input.members && Array.isArray(input.roles);
+  const reasons = new Map<string, LeftOutReason>();
+  if (everyoneKnown) {
+    for (const userId of allIds) {
+      const reason = leftOutOf(everyRole, "tasks", roleIdsOf.get(userId) ?? []);
+      if (reason) reasons.set(userId, reason);
+    }
+  }
+  const everyoneIds = allIds.filter((userId) => !reasons.has(userId));
+  const heldOut = new Set(
+    allIds.filter((userId) => reasons.get(userId)?.kind === "role"),
+  );
+
+  const roles = everyRole.filter((role) => !isEveryoneRole(role));
   const asSet = (role: TieredRole): WhoSet => {
     const set: WhoSet = {
       kind: "role",
       id: role.id,
       name: role.name.trim() || "Unnamed role",
       color: roleColorOrNull(role.color),
-      memberIds: activeIds.filter((userId) =>
+      memberIds: allIds.filter((userId) =>
         roleIdsOf.get(userId)?.includes(role.id),
       ),
     };
@@ -244,7 +273,6 @@ export function buildWhoDirectory(input: {
   const known = new Set(tierRows.map((tier) => tier.id));
   // A tier reaches everyone holding a role in it, and the whole chapter when
   // it holds the Everyone role, as the API reads it (#5473).
-  const everyRole = normalizeTieredRoles(input.roles);
   const tierSet = (id: string, name: string, roleSets: WhoSet[]): WhoSet => {
     const everyone = everyRole.some(
       (role) => role.tier_id === id && isEveryoneRole(role),
@@ -255,8 +283,8 @@ export function buildWhoDirectory(input: {
       id,
       name: name.trim() || "Unnamed tier",
       memberIds: everyone
-        ? activeIds
-        : activeIds.filter((userId) => held.has(userId)),
+        ? everyoneIds
+        : allIds.filter((userId) => held.has(userId) && !heldOut.has(userId)),
     };
     sets.set(set.id, set);
     return set;
@@ -291,9 +319,30 @@ export function buildWhoDirectory(input: {
     });
   }
 
+  const leftOut = (everyoneKnown ? leftOutEntries(everyRole, "tasks") : [])
+    .map((entry): WhoLeftOut => {
+      const role = sets.get(entry);
+      return role
+        ? {
+            entry,
+            name: role.name,
+            color: role.color ?? null,
+            memberIds: role.memberIds,
+          }
+        : {
+            entry,
+            name: NO_BASE_ROLE_LABEL,
+            color: null,
+            memberIds: allIds.filter(
+              (userId) => reasons.get(userId)?.kind === "no_base_role",
+            ),
+          };
+    })
+    .filter((each) => each.memberIds.length > 0);
+
   const groups: WhoSet[] = (input.groups ?? []).flatMap((group) => {
-    const memberIds = activeIds.filter((userId) =>
-      group.member_ids.includes(userId),
+    const memberIds = allIds.filter(
+      (userId) => group.member_ids.includes(userId) && !heldOut.has(userId),
     );
     if (memberIds.length === 0) {
       return [];
@@ -314,7 +363,10 @@ export function buildWhoDirectory(input: {
     tiers,
     groups,
     sets,
-    activeIds,
+    everyoneIds,
+    everyoneKnown,
+    leftOut,
+    heldOut,
   };
 }
 
@@ -323,14 +375,30 @@ export function allRoles(directory: WhoDirectory): WhoSet[] {
   return directory.tiers.flatMap((tier) => tier.roles);
 }
 
-/** The active members a target reaches, as the picker knows them now. */
+/**
+ * The members a target reaches, as the picker knows them now: the chapter
+ * with whomever it adds of those it leaves out.
+ */
 export function targetMemberIds(
   target: TaskWhoTarget,
   directory: WhoDirectory,
 ): string[] {
   switch (target.kind) {
-    case "chapter":
-      return directory.activeIds;
+    case "chapter": {
+      const added = new Set(
+        taskWhoAdded(target).flatMap((entry) =>
+          entry === NO_BASE_ROLE_ENTRY
+            ? (directory.leftOut.find((each) => each.entry === entry)
+                ?.memberIds ?? [])
+            : (directory.sets.get(entry)?.memberIds ?? []),
+        ),
+      );
+      if (added.size === 0) return directory.everyoneIds;
+      for (const userId of directory.everyoneIds) added.add(userId);
+      return directory.people
+        .map((person) => person.userId)
+        .filter((userId) => added.has(userId));
+    }
     case "role":
     case "group":
     case "tier":
@@ -395,8 +463,9 @@ function isPickedSet(
 }
 
 /**
- * A set of people as a value: nobody is null, one is that person, every
- * active member (more than one) is the chapter, otherwise those people.
+ * A set of people as a value: nobody is null, one is that person, exactly
+ * whom a task for everyone reaches (more than one) is the chapter, otherwise
+ * those people.
  */
 export function whoFromIds(
   ids: readonly string[],
@@ -406,8 +475,8 @@ export function whoFromIds(
   const unique = [...new Set(ids)];
   if (
     unique.length > 1 &&
-    unique.length === directory.activeIds.length &&
-    directory.activeIds.every((id) => unique.includes(id))
+    unique.length === directory.everyoneIds.length &&
+    directory.everyoneIds.every((id) => unique.includes(id))
   ) {
     return { kind: mode, target: { kind: "chapter" } };
   }
@@ -432,7 +501,7 @@ export function chapterTick(
   directory: WhoDirectory,
 ): Tick {
   if (isPickedSet(who, "chapter")) return "all";
-  return tickOf(directory.activeIds, new Set(tickedIds(who, directory)));
+  return tickOf(directory.everyoneIds, new Set(tickedIds(who, directory)));
 }
 
 /** A role's or group's tick: all of its members in, some, or none. */
@@ -586,16 +655,17 @@ export function whoLabel(
   }
 }
 
-/** The line under the mode: who gets a copy, or that it goes on Up for grabs. */
+/** The line under the mode: how many get a copy, or may claim it. */
 export function whoHint(
   who: TaskWho | null,
   directory: WhoDirectory,
 ): string | null {
   if (!who || who.kind === "person") return null;
+  // Whom "everyone" means isn't known without the roles: no number then.
+  if (who.target.kind === "chapter" && !directory.everyoneKnown) return null;
   const count = whoCount(who, directory);
-  if (who.kind === "someone") return TASK_AUDIENCE_COPY.someoneHint(count);
-  return who.target.kind === "chapter"
-    ? TASK_AUDIENCE_COPY.everyoneHint(count)
+  return who.kind === "someone"
+    ? TASK_AUDIENCE_COPY.someoneHint(count)
     : TASK_AUDIENCE_COPY.eachHint(count);
 }
 

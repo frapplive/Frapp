@@ -12,7 +12,9 @@ import {
   permissionLabel,
   permissionsNotGivable,
   chapterRoleHues,
+  readRoleInclusion,
   roleAbilitiesLine,
+  type RoleInclusion,
 } from "@repo/validation";
 
 /*
@@ -50,7 +52,7 @@ export type TieredRole = {
    * role. Only ever true for a role safe to pick (`selfAssignableRefusal`).
    */
   self_assignable: boolean;
-};
+} & RoleInclusion;
 
 export type TierRow = {
   id: string;
@@ -81,6 +83,7 @@ export function normalizeTieredRoles(data: unknown): TieredRole[] {
       tier_id: typeof role.tier_id === "string" ? role.tier_id : null,
       permission_overrides: readOverrides(role.permission_overrides),
       self_assignable: role.self_assignable === true,
+      ...readRoleInclusion(role),
     }));
 }
 

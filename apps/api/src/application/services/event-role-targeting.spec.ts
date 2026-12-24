@@ -13,6 +13,14 @@ import {
   type EventViewerLookups,
 } from './event-role-targeting';
 import { NotFoundError } from '#domain/errors/domain-error';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
+  EVENTS_OFF_ROLE,
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  OFFICE_ROLE,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 
 const OPEN: EventAttendanceFields & { id: string } = {
   id: 'open',
@@ -279,31 +287,118 @@ describe('people one by one (#6304)', () => {
 
   it('admits a named guest to check-in, alumnus or not, and nobody left out', () => {
     const timed = { ...NAMED, timing: 'timed' as const, calendar_only: false };
-    expect(checkInAdmits(timed, ['role-alumni'], true, 'user-guest')).toBe(
-      true,
-    );
-    expect(checkInAdmits(timed, ['role-officer'], false, 'user-left-out')).toBe(
-      false,
-    );
+    expect(checkInAdmits(timed, ['role-alumni'], 'user-guest')).toBe(true);
+    expect(checkInAdmits(timed, ['role-officer'], 'user-left-out')).toBe(false);
   });
 
   it('holds a named person to the event even when the default is what requires', () => {
     expect(
       memberAttendance(
-        { is_mandatory: true, required_user_ids: ['user-alum'] },
+        {
+          is_mandatory: true,
+          required_user_ids: ['user-alum'],
+          ...olderEventAudience(),
+        },
         ['role-alumni'],
-        'role-alumni',
         'user-alum',
       ),
     ).toBe('required');
     expect(
       memberAttendance(
-        { is_mandatory: true },
+        { is_mandatory: true, ...olderEventAudience() },
         ['role-alumni'],
-        'role-alumni',
         'user-alum',
       ),
     ).toBe('optional');
+  });
+});
+
+// The one gate behind every read of an event (the calendar, a direct link,
+// search, minutes), for whoever the Events switches leave out (#8816).
+describe('who an event for everyone leaves out (#8816)', () => {
+  const NEW = { id: 'new', is_mandatory: true, ...newEventAudience() };
+  const OLDER = { id: 'older', is_mandatory: true, ...olderEventAudience() };
+  const timing = { timing: 'timed' as const, calendar_only: false };
+
+  describe.each(LEFT_OUT_OF_EVENTS)('%s', (_who, role_ids) => {
+    const me = () => lookups({ member: { role_ids } });
+
+    it('opens a new event for everyone to a 404, and lists only the older one', async () => {
+      await expect(
+        visibleEventOrNotFound(NEW, 'c1', 'me', me()),
+      ).rejects.toThrow(new NotFoundError('Event not found'));
+      await expect(
+        filterVisibleEvents([NEW, OLDER], 'c1', 'me', me()),
+      ).resolves.toEqual([OLDER]);
+    });
+
+    it("is asked nothing by it and can't check in", () => {
+      expect(memberAttendance(NEW, role_ids, 'me')).toBe('not_invited');
+      expect(checkInAdmits({ ...NEW, ...timing }, role_ids, 'me')).toBe(false);
+    });
+
+    it('is reached when named, on the same event', async () => {
+      const named = { ...NEW, optional_user_ids: ['me'] };
+      await expect(
+        visibleEventOrNotFound(named, 'c1', 'me', me()),
+      ).resolves.toBe(named);
+      expect(checkInAdmits({ ...named, ...timing }, role_ids, 'me')).toBe(true);
+    });
+  });
+
+  it('keeps showing every event to an officer who can edit events', async () => {
+    await expect(
+      filterVisibleEvents(
+        [NEW, OLDER],
+        'c1',
+        'officer',
+        lookups({ manages: true, member: { role_ids: [] } }),
+      ),
+    ).resolves.toEqual([NEW, OLDER]);
+  });
+
+  it('reaches holders of a role it names, though the role is switched off', async () => {
+    const homecoming = {
+      ...NEW,
+      id: 'homecoming',
+      excluded_role_ids: [EVENTS_OFF_ROLE],
+      optional_role_ids: [BASE_ROLE.alumni],
+    };
+    await expect(
+      visibleEventOrNotFound(
+        homecoming,
+        'c1',
+        'me',
+        lookups({ member: { role_ids: [BASE_ROLE.alumni] } }),
+      ),
+    ).resolves.toBe(homecoming);
+    expect(memberAttendance(homecoming, [BASE_ROLE.alumni], 'me')).toBe(
+      'optional',
+    );
+  });
+
+  // Events already made keep who they were for.
+  it('leaves an older event as it was for alumni: seen, optional, no check-in', () => {
+    for (const held of [
+      [BASE_ROLE.alumni],
+      [BASE_ROLE.alumni, BASE_ROLE.actives],
+    ]) {
+      expect(memberAttendance(OLDER, held, 'me')).toBe('optional');
+      expect(checkInAdmits({ ...OLDER, ...timing }, held, 'me')).toBe(false);
+    }
+  });
+
+  it('leaves an older event as it was for everyone else, and in a chapter with no Alumni role', () => {
+    const noAlumni = { ...OLDER, ...olderEventAudience(null) };
+    for (const [event, held] of [
+      [OLDER, []],
+      [OLDER, [OFFICE_ROLE]],
+      [noAlumni, []],
+      [noAlumni, [EVENTS_OFF_ROLE]],
+    ] as const) {
+      expect(memberAttendance(event, held, 'me')).toBe('required');
+      expect(checkInAdmits({ ...event, ...timing }, held, 'me')).toBe(true);
+    }
   });
 });
 

@@ -59,6 +59,14 @@ vi.mock("./use-who-directory", () => ({
     directory: { sets: new Map([["cab", { name: "Cabinet" }]]) },
   }),
 }));
+vi.mock("./use-roles", () => ({
+  useRoles: () => ({
+    data: [
+      { id: "cab", name: "Cabinet" },
+      { id: "alum", name: "Alumni", included_in_events: false },
+    ],
+  }),
+}));
 vi.mock("./use-members", () => ({
   useChapterRoster: () => ({
     data: [{ user_id: "me" }, { user_id: "a" }, { user_id: "b" }, {}],

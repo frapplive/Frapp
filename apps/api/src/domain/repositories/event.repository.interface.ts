@@ -30,8 +30,6 @@ export interface ActivityEventReads {
   invited: Event[];
   made: Event[];
   ended: Event[];
-  /** The chapter's Alumni system role, or `null` when it has none. */
-  alumni_role_id: string | null;
   /** The caller's own attendance rows on the events in the three lists. */
   attendance: EventAttendance[];
 }

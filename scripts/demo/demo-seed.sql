@@ -141,6 +141,12 @@ VALUES
  ('c0ffee00-0000-4000-8000-0000000000a6', 'c0ffee00-0000-4000-8000-000000000001', 'New Member',     'c0ffee00-0000-4000-8000-0000000000b4', '{}', ARRAY['members:view','ai:use','backwork:upload'], true, 6, 'NEW_MEMBER', NULL),
  ('c0ffee00-0000-4000-8000-0000000000a7', 'c0ffee00-0000-4000-8000-000000000001', 'Alumni',         NULL, '{"members:view": true, "alumni:post": true}', ARRAY['members:view','alumni:post'], true, 7, 'ALUMNI', '#A9B4C2');
 
+-- Alumni start out of what is for everyone, as a new chapter's do (#8816).
+UPDATE roles
+   SET included_in_events = false, included_in_tasks = false,
+       included_in_study_hours = false, included_in_points = false
+ WHERE id = 'c0ffee00-0000-4000-8000-0000000000a7';
+
 -- The base role keeps its `@` switch on (the column's default), as a chapter
 -- created today is seeded: any member may ping it and its tier (#7107).
 

@@ -57,6 +57,7 @@ export function useFocusFirst<T extends HTMLElement = HTMLInputElement>(
 export function PropertyRow({
   label,
   stacked = false,
+  folds = false,
   problem,
   labelId,
   children,
@@ -64,18 +65,30 @@ export function PropertyRow({
   label: string;
   /** A row whose value is a list (a poll's options) puts it under its name. */
   stacked?: boolean;
+  /**
+   * A row whose value is several things puts them under its name in a phone's
+   * window, where beside it each would be cut to a few letters.
+   */
+  folds?: boolean;
   problem?: string | null;
   /** For a control that names itself by the row's name. */
   labelId?: string;
   children: ReactNode;
 }) {
   return (
-    <div className="fr:border-t fr:border-line fr:first:border-t-0">
+    <div className="fr:@container fr:border-t fr:border-line fr:first:border-t-0">
       <div
         className={
           stacked
             ? "fr:flex fr:flex-col fr:gap-2 fr:px-4 fr:py-3"
-            : "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2 fr:max-rail:flex-wrap fr:max-rail:gap-y-1.5"
+            : cn(
+                "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2",
+                folds
+                  ? "fr:@max-property-fold:flex-col fr:@max-property-fold:items-stretch fr:@max-property-fold:gap-2 fr:@max-property-fold:py-3"
+                  : // One value goes under its name only when it doesn't fit
+                    // beside it in a phone's window (#9000).
+                    "fr:max-rail:flex-wrap fr:max-rail:gap-y-1.5",
+              )
         }
       >
         <span
@@ -87,11 +100,10 @@ export function PropertyRow({
         <div
           className={cn(
             "fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5",
-            stacked
-              ? "fr:flex-col fr:items-stretch"
-              : // Too wide for its row in a phone's window, it goes under
-                // its name and starts where the name does (#9000).
-                "fr:justify-end fr:max-rail:justify-start",
+            stacked ? "fr:flex-col fr:items-stretch" : "fr:justify-end",
+            folds
+              ? "fr:@max-property-fold:justify-start"
+              : !stacked && "fr:max-rail:justify-start",
           )}
         >
           {children}

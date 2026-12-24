@@ -128,6 +128,39 @@ describe("followerChoices", () => {
     ]);
   });
 
+  it("offers nothing to someone Tasks leaves out, and doesn't count them (#8816)", () => {
+    const off = [
+      ...roles,
+      {
+        id: "abroad",
+        name: "Studying abroad",
+        display_order: 5,
+        included_in_tasks: false,
+      },
+    ];
+    const seenBy = (viewerUserId: string) =>
+      followerChoices(
+        buildWhoDirectory({
+          members: [
+            { user_id: "u-pat", display_name: "Pat", role_ids: ["vp"] },
+            {
+              user_id: "u-cam",
+              display_name: "Cam",
+              role_ids: ["vp", "abroad"],
+            },
+          ],
+          roles: off,
+          groups,
+          viewerUserId,
+        }),
+        { roles: off, groups },
+      );
+    expect(seenBy("u-cam")).toEqual([]);
+    expect(seenBy("u-pat").map((each) => [each.name, each.count])).toEqual([
+      ["Vice President", 1],
+    ]);
+  });
+
   it("offers nothing before the viewer is known", () => {
     const anonymous = buildWhoDirectory({
       members: [

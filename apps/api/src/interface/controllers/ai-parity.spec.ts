@@ -72,6 +72,8 @@ const CREATE_TASK = {
   audience_role_id: { arg: 'for_set' },
   audience_group_id: { arg: 'for_set' },
   audience_tier_id: { arg: 'for_set' },
+  audience_also_role_ids: { gap: TASK_CREATE_REST },
+  audience_also_no_base_role: { gap: TASK_CREATE_REST },
   followed_by: { arg: 'from' },
   attachments: { gap: TASK_CREATE_REST },
   due_date: { arg: 'due_date', note: 'left out: no due date (#6310)' },
@@ -128,6 +130,7 @@ const CREATE_EVENT = {
   optional_role_ids: { arg: 'invite' },
   excluded_role_ids: { arg: 'invite' },
   others_invited: { arg: 'invite', note: 'everyone_else' },
+  no_base_role: { gap: EVENT_CREATE_REST },
   required_user_ids: { gap: EVENT_CREATE_REST },
   optional_user_ids: { gap: EVENT_CREATE_REST },
   excluded_user_ids: { gap: EVENT_CREATE_REST },
@@ -163,6 +166,7 @@ const UPDATE_EVENT = {
   optional_role_ids: { gap: EDIT_DELETE_EVENT },
   excluded_role_ids: { gap: EDIT_DELETE_EVENT },
   others_invited: { gap: EDIT_DELETE_EVENT },
+  no_base_role: { gap: EDIT_DELETE_EVENT },
   required_user_ids: { gap: EDIT_DELETE_EVENT },
   optional_user_ids: { gap: EDIT_DELETE_EVENT },
   excluded_user_ids: { gap: EDIT_DELETE_EVENT },
@@ -193,6 +197,8 @@ const CREATE_OPEN_TASK = {
   group_id: { arg: 'for_set' },
   tier_id: { arg: 'for_set' },
   user_ids: { arg: 'people' },
+  also_role_ids: { gap: TASK_CREATE_REST },
+  also_no_base_role: { gap: TASK_CREATE_REST },
 } satisfies Record<keyof CreateOpenTaskDto, Coverage>;
 
 const UPDATE_OPEN_TASK = {

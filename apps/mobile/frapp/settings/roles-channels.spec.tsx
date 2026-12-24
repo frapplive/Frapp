@@ -182,6 +182,16 @@ describe("the phone's role Channels", () => {
         Array.isArray(node.props.options),
     )[0];
 
+  it("sits under Included in (#8816), as web's", async () => {
+    await draw(<RolesPageScreen view="role" item="r-rec" />);
+    const said = screenText(tree!);
+    const order = ["Included in", "Points", "Channels", "rush-week"].map(
+      (word) => said.indexOf(word),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
   it("lists the channels the role sees in web's order and words", async () => {
     await draw(<RolesPageScreen view="role" item="r-rec" />);
     const said = screenText(tree!);

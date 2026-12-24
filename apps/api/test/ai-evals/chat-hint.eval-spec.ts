@@ -63,11 +63,12 @@ const OPTIONS: AudienceOptions = {
     {
       id: EXEC_TIER,
       name: 'Exec board',
-      roles: [{ id: CABINET, name: 'Cabinet', holders: 6, systemKey: null }],
+      roles: [{ id: CABINET, name: 'Cabinet', holders: 6 }],
     },
   ],
   untiered: [],
   groups: [],
+  leftOut: { events: [], tasks: [] },
 };
 
 const OFFICER = ['ai:use', 'members:view', 'events:create', 'events:update'];
@@ -577,8 +578,9 @@ describe('chat hints', () => {
         events: [professional],
         audience: {
           tiers: [],
-          untiered: [{ id: pr, name: 'PR', holders: 2, systemKey: null }],
+          untiered: [{ id: pr, name: 'PR', holders: 2 }],
           groups: [],
+          leftOut: { events: [], tasks: [] },
         },
       });
 

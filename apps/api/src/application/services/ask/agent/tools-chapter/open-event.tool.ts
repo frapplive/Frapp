@@ -8,7 +8,6 @@ import { EventExcuseService } from '../../../event-excuse.service';
 import { EventService } from '../../../event.service';
 import { memberAttendance } from '../../../event-role-targeting';
 import { MemberService } from '../../../member.service';
-import { RbacService } from '../../../rbac.service';
 import { oneLine } from '../../ask-lines';
 import type {
   AgentReadTool,
@@ -82,7 +81,6 @@ export class OpenEventAgentTool implements AgentReadTool<Args> {
     private readonly attendance: AttendanceService,
     private readonly excuses: EventExcuseService,
     private readonly members: MemberService,
-    private readonly rbac: RbacService,
   ) {}
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
@@ -99,19 +97,13 @@ export class OpenEventAgentTool implements AgentReadTool<Args> {
           'No event fits that. The events tool lists the calendar.',
       );
     }
-    const [mine, excuse, member, alumniRoleId] = await Promise.all([
+    const [mine, excuse, member] = await Promise.all([
       this.attendance.getMyAttendance(event.id, userId, chapterId),
       this.excuses.getMine(event.id, userId, chapterId),
       this.members.findByUserAndChapter(userId, chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
     ]);
     const over = Date.parse(event.end_time) < context.now.getTime();
-    const asked = memberAttendance(
-      event,
-      member.role_ids ?? [],
-      alumniRoleId,
-      userId,
-    );
+    const asked = memberAttendance(event, member.role_ids ?? [], userId);
     const lines = [
       todayLine(context),
       `${eventHeadline(event, context)}.`,

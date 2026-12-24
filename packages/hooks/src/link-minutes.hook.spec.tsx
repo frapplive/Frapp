@@ -34,6 +34,24 @@ vi.mock("./use-meetings", () => ({
 vi.mock("./use-user", () => ({
   usePermissionList: () => state.permissions,
 }));
+vi.mock("./use-roles", () => ({
+  useRoles: () => ({
+    data: [
+      { id: "act", name: "Actives", system_key: "MEMBER" },
+      { id: "alum", name: "Alumni", included_in_events: false },
+    ],
+  }),
+}));
+vi.mock("./use-members", () => ({
+  useMembers: () => ({
+    data: [
+      { user_id: "u1", role_ids: ["act"] },
+      { user_id: "u2", role_ids: ["act"] },
+      { user_id: "u3", role_ids: ["alum"] },
+    ],
+    isError: false,
+  }),
+}));
 vi.mock("./event-who-choices", () => ({
   useWhoChoices: () => ({
     choices: [
@@ -42,7 +60,6 @@ vi.mock("./event-who-choices", () => ({
       { kind: "person", id: "u1", name: "Jordan Park" },
     ],
     loading: false,
-    memberCount: 48,
     nameOf: (_kind: string, id: string) => (id === "r1" ? "Treasurer" : id),
   }),
 }));
@@ -242,6 +259,8 @@ describe("Add it to the calendar", () => {
     act(() => result.current.toAdd?.());
     expect(result.current.form.choices.map((c) => c.id)).toEqual(["r1"]);
     expect(result.current.form.invitedLine).toBe("Everyone");
+    // Counted without whom the chapter leaves out of everyone (#8816).
+    expect(result.current.form.everyone.label).toBe("Everyone 2");
     act(() => {
       result.current.form.setName("Budget huddle");
       result.current.form.toggleRole(result.current.form.choices[0]!, true);
