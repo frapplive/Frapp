@@ -69,10 +69,14 @@ export function AudienceMark({
   );
 }
 
-/** The quiet word at a row's trailing edge: when it changed. */
+/**
+ * The quiet word at a row's trailing edge: when it changed. In a phone's
+ * window the name needs that room, so it leads a file's meta line instead
+ * (`ResourceRow`, #9000).
+ */
 export function RowWhen({ children }: { children: ReactNode }) {
   return (
-    <span className="fr:text-meta fr:text-text-muted fr:tabular-nums fr:whitespace-nowrap">
+    <span className="fr:text-meta fr:text-text-muted fr:tabular-nums fr:whitespace-nowrap fr:max-rail:hidden">
       {children}
     </span>
   );
@@ -156,7 +160,20 @@ export function ResourceRow({
               title
             )
           }
-          meta={meta}
+          // A folder's row leaves the date out there, as the phone's does.
+          meta={
+            when && !arrow ? (
+              <>
+                <span className="fr:hidden fr:max-rail:inline">
+                  {when}
+                  {meta ? " · " : null}
+                </span>
+                {meta}
+              </>
+            ) : (
+              meta
+            )
+          }
           detail={detail}
           onOpen={onOpen}
           href={href}

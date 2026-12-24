@@ -339,3 +339,70 @@ test.describe("the Directory's search, sort and Filter fit at a phone's width", 
     });
   }
 });
+
+/**
+ * A row keeps its name in a phone's window (#9000). At 375 Calendar's day
+ * column left an event 38px, which showed its time and nothing else, and a
+ * folder's date left its name one letter; the bell's panel ran off the right
+ * edge. The floor above missed all three: each was cut inside its own box.
+ */
+const NAME_LEAST = 90;
+
+test.describe("rows keep their names at a phone's width", () => {
+  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  useDemoSession(test);
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: FLOOR, height: 800 });
+  });
+
+  for (const route of ["/events", "/documents", "/members"]) {
+    test(`${route} at ${FLOOR}px`, async ({ page }) => {
+      await openScreen(page, route);
+      const titles = page
+        .locator("main [role='listitem']")
+        .locator("a[href], button.fr\\:truncate");
+      await expect(titles.first()).toBeVisible({ timeout: 15_000 });
+      const cut = await titles.evaluateAll(
+        (rows, least) =>
+          rows
+            .filter((row) => row.getBoundingClientRect().width > 1)
+            // A name that fits is whole, however short.
+            .filter(
+              (row) =>
+                row.scrollWidth > row.clientWidth && row.clientWidth < least,
+            )
+            .map((row) => `"${row.textContent}" in ${row.clientWidth}px`),
+        NAME_LEAST,
+      );
+      expect(cut, "names cut to a few letters").toEqual([]);
+    });
+  }
+
+  test(`a file still says when it changed at ${FLOOR}px`, async ({ page }) => {
+    await openScreen(page, "/documents?view=backwork");
+    const terms = page.locator("main").getByText(/^(Spring|Fall) \d{4}/);
+    await expect(terms.filter({ visible: true }).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  });
+
+  test(`the bell's panel stays in the window at ${FLOOR}px`, async ({ page }) => {
+    await openScreen(page, "/events");
+    await page.getByRole("button", { name: /^Notifications/ }).first().click();
+    const readAll = page.getByRole("button", { name: "Mark all read" });
+    await expect(readAll).toBeVisible();
+    const box = await readAll.boundingBox();
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(FLOOR);
+    // Its rows too: each ends in when it came.
+    const days = page.getByRole("region", {
+      name: /^(Today|Yesterday|Earlier)/,
+    });
+    await expect(days.first()).toBeVisible();
+    const past = await days.evaluateAll(
+      (sections) =>
+        sections.filter((day) => day.scrollWidth > day.clientWidth).length,
+    );
+    expect(past, "days wider than the panel").toBe(0);
+  });
+});

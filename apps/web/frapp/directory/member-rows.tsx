@@ -182,7 +182,14 @@ function RowEnd({
     <StatusSymbol status="waiting" word={WORDS.pending} />
   ) : null;
   return (
-    <span className="fr:relative fr:grid fr:w-control-small fr:shrink-0 fr:place-items-center">
+    <span
+      className={cn(
+        "fr:relative fr:grid fr:w-control-small fr:shrink-0 fr:place-items-center",
+        // A phone's window gives the name the room: the member's card, one
+        // press away, has Message too (#9000).
+        !mark && "fr:max-rail:hidden",
+      )}
+    >
       {mark ? (
         <span
           className={

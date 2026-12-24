@@ -77,6 +77,7 @@ export function ScheduleDayView({
         <TimeRow
           key={row.key}
           time={row.time}
+          timeInMeta={row.timeInMeta}
           color={row.color}
           title={row.event.name}
           meta={row.meta}

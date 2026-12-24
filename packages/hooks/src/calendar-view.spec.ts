@@ -526,6 +526,7 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
     );
     expect(month.rows[0]).toMatchObject({
       meta: "Minutes posted · 2 tasks for you",
+      timeInMeta: false,
     });
   });
 });

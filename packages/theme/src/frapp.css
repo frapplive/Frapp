@@ -412,6 +412,7 @@
   /* The room a float has: read on the float itself */
   --spacing-float-room: var(--radix-popper-available-height);
   --spacing-float-room-across: var(--radix-popper-available-width);
+  --spacing-window-room-across: calc(100vw - 24px);
 }
 
 /* A ring a class draws is the keyboard's alone, as the base layer's is. */

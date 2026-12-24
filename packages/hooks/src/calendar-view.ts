@@ -362,6 +362,8 @@ export type ScheduleRow =
       time: string;
       /** "7:00 – 9:00 PM · Library · 5 points". */
       meta: string;
+      /** `meta` opens with the time; "Minutes posted" doesn't. */
+      timeInMeta: boolean;
       color: EventTypeColorKey | null;
       /** Required of the viewer: its row says so, outside Required. */
       required: boolean;
@@ -612,6 +614,7 @@ function eventRow(
             .filter(Boolean)
             .join(" · ")
         : eventMeta(event, input.now, input.words),
+    timeInMeta: !minutes,
     color: event.event_type_id
       ? (colors.get(event.event_type_id) ?? null)
       : null,

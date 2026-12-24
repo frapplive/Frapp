@@ -16,7 +16,8 @@ import { S } from "./symbol";
  * first; any list that files things by day (a member's Hours, Points) can
  * take it.
  *
- * At the narrowest pane (576) the column still leaves the rows 400.
+ * At the narrowest pane (576) the column still leaves the rows 400. In a
+ * phone's window the day is one line over its rows instead (#9000).
  */
 export function DayList({
   label,
@@ -59,8 +60,8 @@ export function DaySection({
 }) {
   return (
     <section aria-label={date ? `${heading}, ${date}` : heading}>
-      <div className="fr:flex">
-        <div className="fr:w-day-column fr:shrink-0 fr:pt-3">
+      <div className="fr:flex fr:max-rail:flex-col fr:max-rail:gap-1.5">
+        <div className="fr:w-day-column fr:shrink-0 fr:pt-3 fr:max-rail:flex fr:max-rail:w-auto fr:max-rail:items-baseline fr:max-rail:gap-2 fr:max-rail:pt-0">
           <p
             className={cn(
               "fr:m-0 fr:text-label fr:font-semibold",
@@ -94,6 +95,7 @@ export function DayGroup({ children }: { children: ReactNode }) {
  */
 export function TimeRow({
   time,
+  timeInMeta = true,
   color,
   lead,
   title,
@@ -109,6 +111,11 @@ export function TimeRow({
 }: {
   /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
   time?: string;
+  /**
+   * `meta` opens with the time itself ("7:00 – 9:00 PM · Library"). When it
+   * doesn't ("Minutes posted"), a phone's window puts the time before it.
+   */
+  timeInMeta?: boolean;
   /** The event type's colour; `null` draws the rail in the line's grey. */
   color?: EventColor | null;
   lead?: ReactNode;
@@ -151,7 +158,9 @@ export function TimeRow({
                 color ? EVENT_COLOR_CLASSES[color] : "fr:bg-line-strong",
               )}
             />
-            <span className="fr:w-time-column fr:text-label fr:font-semibold fr:text-text fr:tabular-nums">
+            {/* Left out in a phone's window, where the name needs the room: the
+                meta line says it there (#9000). */}
+            <span className="fr:w-time-column fr:max-rail:hidden fr:text-label fr:font-semibold fr:text-text fr:tabular-nums">
               {time}
             </span>
           </>
@@ -169,7 +178,19 @@ export function TimeRow({
           title
         )
       }
-      meta={meta}
+      meta={
+        time !== undefined && !timeInMeta ? (
+          <>
+            <span className="fr:hidden fr:max-rail:inline">
+              {time}
+              {meta ? " · " : null}
+            </span>
+            {meta}
+          </>
+        ) : (
+          meta
+        )
+      }
       trailing={trailing}
       href={href}
       onOpen={onOpen}

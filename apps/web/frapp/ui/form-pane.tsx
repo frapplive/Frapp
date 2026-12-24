@@ -75,7 +75,7 @@ export function PropertyRow({
         className={
           stacked
             ? "fr:flex fr:flex-col fr:gap-2 fr:px-4 fr:py-3"
-            : "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2"
+            : "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2 fr:max-rail:flex-wrap fr:max-rail:gap-y-1.5"
         }
       >
         <span
@@ -87,7 +87,11 @@ export function PropertyRow({
         <div
           className={cn(
             "fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5",
-            stacked ? "fr:flex-col fr:items-stretch" : "fr:justify-end",
+            stacked
+              ? "fr:flex-col fr:items-stretch"
+              : // Too wide for its row in a phone's window, it goes under
+                // its name and starts where the name does (#9000).
+                "fr:justify-end fr:max-rail:justify-start",
           )}
         >
           {children}

@@ -8,7 +8,7 @@ import {
   pushAddress,
   replaceAddress,
 } from "@/lib/address/address";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
@@ -59,6 +59,7 @@ import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { ReadOnlyRow } from "../shell/read-only-row";
+import { SearchField } from "../ui/field";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -148,7 +149,8 @@ export function RecruitmentPage() {
 function Pipeline() {
   const router = useRouter();
   const params = useSearchParams();
-  const single = useWindowForm() !== "wide";
+  const windowForm = useWindowForm();
+  const single = windowForm !== "wide";
   const viewerId = useViewerUserId();
   const page = shellPage(PLACE_PATHS.recruitment);
   const chapter = useCurrentChapter();
@@ -292,19 +294,15 @@ function Pipeline() {
   // Search and the filters narrow the board and the list; Summary and
   // Sign-ups look at the whole pipeline.
   const narrows = working && (view === "board" || view === "list");
-  const filters =
-    working && data
-      ? rushFilterRows({
-          picks: live,
-          onChange: (patch) =>
-            setPicks((current) => ({ ...current, ...patch })),
-          candidates,
-          stages: data.stages,
-          tags: data.tags,
-          viewerId,
-          byStage,
-        })
-      : [];
+  const filters = rushFilterRows({
+    picks: live,
+    onChange: (patch) => setPicks((current) => ({ ...current, ...patch })),
+    candidates,
+    stages: data?.stages ?? [],
+    tags: data?.tags ?? [],
+    viewerId,
+    byStage,
+  });
   const filterCount = rushFilterCount(live, byStage);
   const giveToRecruiters = () => {
     setView("list");
@@ -431,6 +429,40 @@ function Pipeline() {
     </>
   );
 
+  // Drawn with the views, while the prospects still load, so nothing in the
+  // header moves as they arrive (#8867). Only a page known to be empty, or
+  // that can't load, has nothing to look for.
+  const drawsViews = access.view && moduleOn;
+  const looks =
+    drawsViews &&
+    (view === "board" || view === "list") &&
+    (data ? candidates.length > 0 : !pipeline.isError);
+  const search = looks
+    ? {
+        value: query,
+        onChange: setQuery,
+        placeholder: RUSH_BOARD_WORDS.search,
+      }
+    : undefined;
+  // Words typed while it loaded go with the field, or a page with nobody on
+  // it would say nobody matches them, with no field to clear.
+  const nobody = data !== undefined && candidates.length === 0;
+  useEffect(() => {
+    if (nobody && query) setQuery("");
+  }, [nobody, query, setQuery]);
+  // A phone's window has no room for them beside Close, so they lead the
+  // page, as the Directory's do (#8088).
+  const toolsInBody = windowForm === "rail";
+  const filter = looks ? (
+    <FilterButton
+      size={toolsInBody ? "base" : "small"}
+      folded={toolsInBody}
+      count={filterCount}
+    >
+      <FilterRowsBody filters={filters} />
+    </FilterButton>
+  ) : undefined;
+
   // A narrow window has room for one column: the prospect takes it.
   if (single && (prospect || codePane)) {
     return (
@@ -458,7 +490,7 @@ function Pipeline() {
           meta={data ? RUSH_BOARD_WORDS.openCount(counts.open) : undefined}
           metaLinks={elsewhere}
           views={
-            access.view && moduleOn ? (
+            drawsViews ? (
               <ViewSwitch
                 label={RUSH_BOARD_WORDS.views}
                 views={VIEWS}
@@ -467,22 +499,8 @@ function Pipeline() {
               />
             ) : undefined
           }
-          search={
-            narrows && candidates.length > 0
-              ? {
-                  value: query,
-                  onChange: setQuery,
-                  placeholder: RUSH_BOARD_WORDS.search,
-                }
-              : undefined
-          }
-          filter={
-            narrows && candidates.length > 0 ? (
-              <FilterButton count={filterCount}>
-                <FilterRowsBody filters={filters} />
-              </FilterButton>
-            ) : undefined
-          }
+          search={toolsInBody ? undefined : search}
+          filter={toolsInBody ? undefined : filter}
           action={
             access.add && moduleOn && !hold.chatOnly ? (
               <NewButton
@@ -496,6 +514,17 @@ function Pipeline() {
         />
         <PaneBody keep={`recruitment:${view}`}>
           <ReadOnlyRow />
+          {toolsInBody && search ? (
+            // The body scrolls, so the first row keeps room for a focus ring.
+            <div className="fr:flex fr:items-center fr:gap-2.5 fr:pt-1">
+              <SearchField
+                size="base"
+                {...search}
+                className="fr:min-w-0 fr:flex-1"
+              />
+              {filter}
+            </div>
+          ) : null}
           {working && runningVote ? (
             <BidVoteBanner vote={runningVote} onOpen={openVote} />
           ) : null}
