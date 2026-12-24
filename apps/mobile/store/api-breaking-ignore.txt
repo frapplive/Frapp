@@ -346,3 +346,13 @@ GET /v1/rush/bid-night api path removed without deprecation
 # These two stay as 410s with the same answer shape. A listed build still sends the body; nothing reads it.
 POST /v1/rush/candidates/{id}/bid/accept removed the request body
 POST /v1/rush/candidates/{id}/bid/rescind removed the request body
+
+# #7643 removes staging, and with it the `moved` answer and the Dev log route. `moved` was only ever true on
+# staging. No build in shipped-builds.json reads it: `git grep 'moved' <sha> -- apps/mobile/lib/client-policy.ts`
+# finds nothing at any of the 26 SHAs. Stable's app reads it as `moved === true` on the phone and on the web
+# (ca2eee2dea0f), so its absence reads as false. The Dev log route's one caller was a GitHub Actions workflow
+# that is gone: `git grep 'integrations/dev-log' <sha> -- apps packages/hooks` finds no client at any of them.
+GET /v1/client-policy removed the required property 'moved' from the response with the '200' status
+POST /v1/integrations/dev-log api path removed without deprecation
+[stable] GET /v1/client-policy removed the required property 'moved' from the response with the '200' status
+[stable] POST /v1/integrations/dev-log api path removed without deprecation
