@@ -135,8 +135,10 @@ export function screenRun(run, maxAttempts = MAX_RUN_ATTEMPTS) {
 async function readTimelines({ get, repo, oldestStartMs, logger }) {
   const timelines = {};
   for (const { env, workflow, job } of DEPLOYS) {
+    // Not only completed runs: the snapshot that fires this is published while the
+    // deploy's phone jobs still run. A deploy job that hasn't finished decides nothing.
     const runs = await get(
-      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&status=completed&per_page=${DEPLOY_RUNS_READ}`,
+      `/repos/${repo}/actions/workflows/${workflow}/runs?branch=main&per_page=${DEPLOY_RUNS_READ}`,
     );
     if (!runs.ok) {
       logger.log(`Could not read ${workflow} runs (HTTP ${runs.status}); ${env} counts as never stuck.`);

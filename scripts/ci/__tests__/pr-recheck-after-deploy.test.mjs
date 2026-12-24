@@ -130,7 +130,11 @@ const DEPLOY_JOB = DEPLOYS.find((d) => d.env === "production").job;
 // Routes are matched in order by method and a substring of the URL, so the
 // query strings the sweep depends on are part of each path.
 function routes({ pulls, runsBySha, prodJobs = [], heads = {}, rerunStatus = 201 }) {
-  const deployRun = (id) => ({ id, status: "completed", conclusion: "success", created_at: iso("11:00") });
+  // The newest is the run whose snapshot fired this, its phone jobs still going.
+  const deployRun = (id) =>
+    id === 800
+      ? { id, status: "in_progress", conclusion: null, created_at: iso("11:00") }
+      : { id, status: "completed", conclusion: "failure", created_at: iso("09:00") };
   return [
     { method: "GET", path: "/pulls?state=open&base=main&", body: pulls },
     ...Object.entries(heads).map(([number, sha]) => ({
@@ -146,6 +150,11 @@ function routes({ pulls, runsBySha, prodJobs = [], heads = {}, rerunStatus = 201
     {
       method: "GET",
       path: "/actions/workflows/deploy-production.yml/runs?branch=main&status=completed&",
+      body: { workflow_runs: prodJobs.map((_, i) => deployRun(800 + i)).filter((run) => run.status === "completed") },
+    },
+    {
+      method: "GET",
+      path: "/actions/workflows/deploy-production.yml/runs?branch=main&",
       body: { workflow_runs: prodJobs.map((_, i) => deployRun(800 + i)) },
     },
     ...prodJobs.map((jobs, i) => ({ method: "GET", path: `/actions/runs/${800 + i}/jobs`, body: { jobs } })),
