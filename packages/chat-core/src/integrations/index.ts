@@ -420,8 +420,8 @@ export function titleCommandLevel(name: string): 1 | 2 | 3 | null {
  *
  * It is a rewrite, not a dispatch: the composer sends the result as the
  * message it is, with its reply, files and mentions, the way `# ` typed by
- * hand would go. Web asks it before the slash dispatch; the phone, which has
- * no slash palette, asks it on send so a typed `/title` works there too.
+ * hand would go. Web and the phone, which has no slash palette, both ask it
+ * on send (`composerWords`).
  */
 export function titleCommandText(raw: string): string | null {
   const parsed = parseSlashInput(raw);
