@@ -34,8 +34,7 @@ export const DRIVE_SETTINGS_WORDS = {
   accessLine: "Its subfolders start the same way.",
   disconnect: "Disconnect",
   disconnectTitle: (folder: string) => `Disconnect ${folder}?`,
-  disconnectLine:
-    "Its files leave Documents within a minute. Nothing in Google Drive changes, and you can connect it again later.",
+  disconnectLine: "Its files leave Documents. Nothing in Google Drive changes.",
   disconnected: "Google Drive disconnected",
   disconnectFailed: "Couldn't disconnect",
   unavailable: "Google Drive isn't set up on this server.",

@@ -14,7 +14,6 @@ import {
   goalOfView,
   goalView,
   ruleProblem,
-  rulesFootnote,
   useGoalRow,
   usePointsHoursRules,
 } from "@repo/hooks/points-hours-settings";
@@ -271,7 +270,6 @@ function PointsRulesGroup() {
       <Group>
         <RuleRow
           label={WORDS.adjustmentsLabel}
-          line={WORDS.adjustmentsHint}
           value={rules.rules.adjustments}
           {...RULE_BOUNDS.adjustments}
           disabled={isOffline}
@@ -288,7 +286,7 @@ function PointsRulesGroup() {
           onSave={(value) => rules.saveLimit("flag", value)}
         />
       </Group>
-      <Line>{rulesFootnote(WORDS.pointsLead(rules.term))}</Line>
+      <Line>{WORDS.pointsLead(rules.term)}</Line>
     </div>
   );
 }
@@ -340,10 +338,7 @@ function ServiceRulesGroup() {
           />
         )}
       </Group>
-      {/* The rate's worked example is two sentences: under the group, not
-          cut short in a row's one line. */}
       <Line>{WORDS.rateLine(rules.rules.rate, rules.term)}</Line>
-      <Line>{rulesFootnote()}</Line>
     </div>
   );
 }

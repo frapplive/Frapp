@@ -14,6 +14,7 @@
 
 import { channelDescription } from "@repo/hooks/channel-start";
 import {
+  ARCHIVED_CHANNEL_LINE,
   channelTakesCardAnswers,
   isDirectChannel as isDirectChannelType,
 } from "@repo/validation";
@@ -293,7 +294,7 @@ export function postRefusalHint(
 ): string | null {
   if (capability.canPost) return null;
   if (capability.isArchived) {
-    return "This conversation is archived because everyone else left. You can still read it.";
+    return ARCHIVED_CHANNEL_LINE;
   }
   return "This channel is read-only for your role.";
 }
