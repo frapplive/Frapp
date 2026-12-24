@@ -6,7 +6,7 @@
 - (BOOL)application:(UIApplication *)a didFinishLaunchingWithOptions:(NSDictionary *)o {
   self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   self.window.rootViewController = [UIViewController new]; [self.window makeKeyAndVisible];
-  [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge completionHandler:^(BOOL ok, NSError *e) { printf("SAY allowed %d\n", ok); fflush(stdout); }];
+  [UNUserNotificationCenter.currentNotificationCenter requestAuthorizationWithOptions:(NSProcessInfo.processInfo.environment[@"QUIET"] ? UNAuthorizationOptionProvisional : 0) | UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge completionHandler:^(BOOL ok, NSError *e) { printf("SAY allowed %d\n", ok); fflush(stdout); }];
   return YES;
 }
 @end

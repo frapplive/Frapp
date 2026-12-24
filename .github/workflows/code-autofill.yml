@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: code-autofill-2
+  group: code-autofill-3
   cancel-in-progress: true
 
 env:
@@ -22,7 +22,7 @@ env:
 
 jobs:
   iphone:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

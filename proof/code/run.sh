@@ -13,7 +13,11 @@ open -a Simulator; sleep 25
 xcrun simctl install "$id" "$RUNNER_TEMP/Field.app"; xcrun simctl install "$id" "$RUNNER_TEMP/Mail.app"
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 printf 'appId: proof.mail\n---\n- launchApp\n- tapOn:\n    text: "Allow"\n    optional: true\n- waitForAnimationToEnd\n' > "$RUNNER_TEMP/allow.yaml"
-maestro --device "$id" test "$RUNNER_TEMP/allow.yaml" 2>&1 | tail -15
+maestro --device "$id" test "$RUNNER_TEMP/allow.yaml" 2>&1 | tee "$out/maestro.log" | tail -15
+grep -q 'Allow"... COMPLETED' "$out/maestro.log" || { # No one to press Allow: notifications that arrive quietly need no asking.
+  echo "ALLOW NOT PRESSED: quiet notifications"; xcrun simctl io "$id" screenshot "$out/00-allow.png"
+  xcrun simctl uninstall "$id" proof.mail; xcrun simctl install "$id" "$RUNNER_TEMP/Mail.app"
+  SIMCTL_CHILD_QUIET=1 xcrun simctl launch "$id" proof.mail; sleep 8; }
 xcrun simctl spawn "$id" log stream --level debug --style compact --predicate 'category == "TIAppAutofill" OR category == "OneTimeCodeService" OR (subsystem == "com.apple.mobilesafari" AND category == "AutoFill") OR subsystem CONTAINS[c] "AutoFillUI" OR eventMessage CONTAINS[c] "OneTimeCode"' > "$out/ios.log" 2>&1 & logs=$!
 push() { # code
   printf '{"aps":{"alert":{"title":"Frapp","subtitle":"Sign in to Frapp","body":"Frapp Sign in to Frapp Your code is %s Enter it where you asked for it. It expires soon."},"sound":"default"}}' "$1" > "$RUNNER_TEMP/p.json"
