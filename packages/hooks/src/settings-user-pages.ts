@@ -108,20 +108,13 @@ export const ACCOUNT_PAGE_WORDS = {
   alumniEmailConfirmed: "Confirmed",
   alumniEmailField: "Email",
   alumniEmailPlaceholder: "you@example.com",
-  alumniEmailNeeded: "Email needed",
   alumniEmailSendCode: "Send code",
-  alumniEmailCode: "6-digit code",
-  alumniEmailCodeNeeded: "Code needed",
   alumniEmailConfirm: "Confirm",
-  alumniEmailResend: "Send a new code",
-  alumniEmailAnother: "Use another email",
   alumniEmailSaved: "Email after graduation confirmed",
   /** Remove asks first, since adding it back takes a new code. */
   alumniEmailRemoveTitle: "Remove your email after graduation?",
   alumniEmailRemoveBody: (email: string) =>
     `Adding ${email} back takes a new code.`,
-  /** Send code's hover word while the last code is too recent. */
-  alumniEmailWait: "Wait to resend",
   alumniEmailRemoved: "Email after graduation removed",
   alumniEmailSendFailed: "Couldn't send the code",
   alumniEmailConfirmFailed: "Couldn't check the code",

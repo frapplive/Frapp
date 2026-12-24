@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useAffiliationStepRunner } from "./council-chapter-steps";
+import { useAffiliationStepRunner } from "./council-joining";
 import {
   inviteCandidateGroups,
   type InviteCandidate,

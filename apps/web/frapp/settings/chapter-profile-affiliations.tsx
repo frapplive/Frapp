@@ -19,11 +19,12 @@ import {
 import { timing } from "@repo/theme/tokens";
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
-  COUNCIL_CHAPTERS_COPY,
   CONTROL_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { CouncilAnswerDialog } from "../council/council-answer-dialog";
+import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -40,7 +41,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { tellAs } from "../ui/toast";
+import { tellAs, tellNoticeAs } from "../ui/toast";
 
 /**
  * Chapter profile › School and council's School and Councils on web
@@ -63,6 +64,7 @@ import { tellAs } from "../ui/toast";
 export function SchoolAndCouncil() {
   const page = useSchoolAndCouncil(
     tellAs("chapter-profile-affiliations: line"),
+    tellNoticeAs("chapter-profile-affiliations: answer"),
   );
   const { isOffline } = useNetwork();
   if (!page.reads) return null;
@@ -195,10 +197,11 @@ export function SchoolAndCouncil() {
                 manages={manages}
                 busy={page.councilBusy(row)}
                 isOffline={isOffline}
-                onAsk={() => page.askToJoin(row.council.id)}
-                onDecide={(status) =>
-                  row.link ? page.decideCouncil(row.link.id, status) : undefined
+                onAsk={() => page.join.open(row)}
+                onCancel={() =>
+                  row.link ? page.cancelRequest(row.link.id) : undefined
                 }
+                onAnswer={() => page.openInvite(row)}
                 onLeave={() =>
                   row.link
                     ? page.ask({
@@ -235,6 +238,8 @@ export function SchoolAndCouncil() {
           </>
         }
       />
+      <CouncilAskDialog join={page.join} />
+      <CouncilAnswerDialog answer={page.answer} />
     </>
   );
 }
@@ -246,7 +251,8 @@ function CouncilRow({
   busy,
   isOffline,
   onAsk,
-  onDecide,
+  onCancel,
+  onAnswer,
   onLeave,
 }: {
   row: ChapterCouncilRow;
@@ -254,7 +260,8 @@ function CouncilRow({
   busy: boolean;
   isOffline: boolean;
   onAsk: () => void;
-  onDecide: (status: "accepted" | "declined" | "ended") => void;
+  onCancel: () => void;
+  onAnswer: () => void;
   onLeave: () => void;
 }) {
   const step = councilRowStep(row);
@@ -280,34 +287,23 @@ function CouncilRow({
         pending={busy}
         unmet={unmet}
         aria-label={`${COPY.cancelRequest}: ${name}`}
-        onClick={() => onDecide("ended")}
+        onClick={onCancel}
       >
         {COPY.cancelRequest}
       </Button>
     );
   } else if (manages && step === "answer") {
     trailing = (
-      <span className="fr:flex fr:items-center fr:gap-1">
-        <Button
-          size="small"
-          variant="main"
-          pending={busy}
-          unmet={unmet}
-          aria-label={`${COUNCIL_CHAPTERS_COPY.accept}: ${name}`}
-          onClick={() => onDecide("accepted")}
-        >
-          {COUNCIL_CHAPTERS_COPY.accept}
-        </Button>
-        <Button
-          size="small"
-          disabled={busy}
-          unmet={unmet}
-          aria-label={`${COUNCIL_CHAPTERS_COPY.decline}: ${name}`}
-          onClick={() => onDecide("declined")}
-        >
-          {COUNCIL_CHAPTERS_COPY.decline}
-        </Button>
-      </span>
+      <Button
+        size="small"
+        variant="main"
+        pending={busy}
+        unmet={unmet}
+        aria-label={`${COPY.answerInvite}: ${name}`}
+        onClick={onAnswer}
+      >
+        {COPY.answerInvite}
+      </Button>
     );
   } else if (manages && step === "leave") {
     trailing = (

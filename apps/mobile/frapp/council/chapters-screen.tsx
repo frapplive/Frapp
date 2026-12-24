@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   chapterListingLine,
   councilChapterStanding,
+  councilChapterWaiting,
   councilChaptersView,
   councilMemberSteps,
   COUNCIL_MEMBER_STEP_WORDS,
@@ -105,6 +106,7 @@ export function ChaptersScreen() {
   );
   const name = council?.name ?? space?.name ?? "";
   const { school } = councilIdentity(council, space ?? undefined);
+  const held = councilPending(council?.review);
 
   // Council settings stay on web: a council's settings aren't on the phone
   // (Paul, 2026-12-11, `settings-pages.ts`), so the "..." holds Invite
@@ -168,6 +170,7 @@ export function ChaptersScreen() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
+                  waiting
                   trailing={
                     <>
                       <Button
@@ -232,11 +235,7 @@ export function ChaptersScreen() {
         {view.invited && sets.invited.length > 0 ? (
           <View>
             <SectionHeader
-              title={
-                councilPending(council?.review)
-                  ? COPY.invitedHeld
-                  : COPY.invited
-              }
+              title={held ? COPY.invitedHeld : COPY.invited}
               count={sets.invited.length}
             />
             <Group>
@@ -244,6 +243,8 @@ export function ChaptersScreen() {
                 <ChapterRow
                   key={row.link.id}
                   row={row}
+                  // Held invites haven't been sent, so they have no day.
+                  waiting={!held}
                   emphasis="read"
                   trailing={
                     <IconButton
@@ -337,20 +338,25 @@ export function ChaptersScreen() {
 
 /**
  * One chapter: its mark, its name, "Suspended" under it for a suspended
- * member, and what can be done.
+ * member, and what can be done; one waiting on an answer says who asked, and
+ * when.
  */
 function ChapterRow({
   row,
+  waiting = false,
   trailing,
   menu,
   emphasis,
 }: {
   row: CouncilChapterRow;
+  /** Says who asked and the day, for a link still waiting. */
+  waiting?: boolean;
   trailing?: React.ReactNode;
   menu?: readonly MenuEntry[];
   emphasis?: "read";
 }) {
   const standing = councilChapterStanding(row);
+  const asked = waiting ? councilChapterWaiting(row) : null;
   return (
     <Row
       lead={
@@ -362,9 +368,11 @@ function ChapterRow({
         />
       }
       title={row.chapter.name}
-      meta={standing ?? undefined}
-      metaTone="warn"
-      metaSymbol="block"
+      meta={standing ?? asked?.who ?? asked?.day ?? undefined}
+      metaTone={standing ? "warn" : "muted"}
+      metaSymbol={standing ? "block" : undefined}
+      detail={asked?.who ? (asked.day ?? undefined) : undefined}
+      wrap={Boolean(asked?.who)}
       emphasis={emphasis}
       menu={menu}
       track="Council chapter"

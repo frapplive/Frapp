@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { SCHOOL_SEARCH_MIN_LENGTH } from "@repo/validation";
 import { errorCopy, sentRefusalOf } from "./error-copy";
 import { useFrappClient } from "./use-frapp-client";
@@ -78,9 +79,13 @@ export function useMySchoolChapters(options?: { enabled?: boolean }) {
   });
 }
 
+const recordAs = (action: "send" | "confirm") => (ok: boolean) =>
+  captureUiEvent("school-email", { action, ok });
+
 /** Emails a six-digit code to the caller's school address. */
 export function useStartSchoolVerification() {
   const client = useFrappClient();
+  const record = recordAs("send");
   return useMutation({
     mutationKey: ["schools.verification.start"],
     mutationFn: async ({
@@ -97,6 +102,8 @@ export function useStartSchoolVerification() {
       if (error) throw error;
       return data as SentSchoolCode;
     },
+    onSuccess: () => record(true),
+    onError: () => record(false),
   });
 }
 
@@ -104,6 +111,7 @@ export function useStartSchoolVerification() {
 export function useConfirmSchoolVerification() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
+  const record = recordAs("confirm");
   return useMutation({
     mutationKey: ["schools.verification.confirm"],
     mutationFn: async ({
@@ -121,8 +129,10 @@ export function useConfirmSchoolVerification() {
       return data as MySchool;
     },
     onSuccess: () => {
+      record(true);
       void queryClient.invalidateQueries({ queryKey: MINE_KEY });
     },
+    onError: () => record(false),
   });
 }
 

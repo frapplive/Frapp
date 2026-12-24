@@ -10,6 +10,8 @@ type DialogProps = {
   open: boolean;
   /** The question: "Discard your changes?". */
   title: string;
+  /** The picture of who it is about, over the title, as web's. */
+  lead?: ReactNode;
   /** One muted line that says something the title doesn't. */
   line?: string;
   /** The answers: base (36) buttons, the safe one first, at the trailing edge. */
@@ -38,6 +40,7 @@ type DialogProps = {
 export function Dialog({
   open,
   title,
+  lead,
   line,
   actions,
   onClose,
@@ -90,6 +93,7 @@ export function Dialog({
             accessibilityViewIsModal
             onAccessibilityEscape={onClose}
           >
+            {lead ? <View style={styles.lead}>{lead}</View> : null}
             <Text style={styles.title} accessibilityRole="header">
               {title}
             </Text>
@@ -121,6 +125,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     ...lifted("onDim"),
   },
+  lead: { flexDirection: "row", marginBottom: space[3] },
   title: { ...text("heading"), color: color.text },
   line: { ...text("label"), color: color.textMuted, marginTop: space[1] },
   body: { marginTop: space[3] },

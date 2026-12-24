@@ -67,6 +67,12 @@ const REPORT_QUEUE_PATH = oldSettingsWebPath({
   home: CHAT_REPORTS_HOME,
 });
 
+/** Chapter profile › School and council, where a council's link stands (#8916). */
+const SCHOOL_AND_COUNCIL_PATH = oldSettingsWebPath({
+  to: "page",
+  home: { page: "chapter-profile", view: "type" },
+});
+
 /** The page each of a notification's places opens on web. */
 const PLACE_PAGE: Record<NotificationPlace, string> = {
   chat: CHAT_PATH,
@@ -85,6 +91,10 @@ function destinationAddress(opens: NotificationDestination): string {
       return chatDeepLink(opens);
     case "reports":
       return REPORT_QUEUE_PATH;
+    case "school-and-council":
+      return SCHOOL_AND_COUNCIL_PATH;
+    case "council-chapters":
+      return PAGE_PATHS.chapters;
     case "suggestion":
       return suggestionPath(opens.suggestionId);
     case "event":
@@ -153,6 +163,7 @@ const NOTICE_SYMBOLS: Record<
   announcement: S.announcement,
   vote: S.vote,
   recruitment: S.recruitment,
+  council: S.council,
   notifications: S.notifications,
 };
 

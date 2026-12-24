@@ -107,9 +107,8 @@ export const RECRUITMENT_TERM_MAX = 40;
 // Copy ------------------------------------------------------------------------------
 //
 // `COUNCIL_CHAPTERS_COPY` is the council's Chapters page on both apps (web's
-// `/chapters`, the phone's `/council-chapters`). The chapter's School
-// and council page is web only for now, so `CHAPTER_AFFILIATIONS_COPY` has
-// one reader.
+// `/chapters`, the phone's `/council-chapters`), and
+// `CHAPTER_AFFILIATIONS_COPY` the chapter's School and council in Settings.
 
 /**
  * How a council link reads, from the side looking at it. "Asked to join" is
@@ -184,6 +183,7 @@ export const CHAPTER_AFFILIATIONS_COPY = {
   confirmSchoolFirst: "Confirm your school to see its councils.",
   askToJoin: "Ask to join",
   cancelRequest: "Cancel request",
+  answerInvite: "Answer",
   leave: "Leave council",
   noAccess: "Only your chapter's officers can see its school and councils.",
   loadFailedTitle: "Couldn't load your school and councils",

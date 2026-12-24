@@ -8,15 +8,8 @@ import {
   useRemoveAlumniEmail,
 } from "@repo/hooks/use-alumni-email";
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  ALUMNI_EMAIL_CODE_LENGTH,
-  schoolCodeSentLine,
-  schoolResendWaitLine,
-} from "@repo/validation";
 import { Button } from "../ui/button";
-import { CodeBoxes } from "../ui/code-boxes";
-import { Dialog, DialogCancel } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
+import { EmailCodeDialog } from "../ui/email-code-dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -139,99 +132,17 @@ export function AlumniEmailRow() {
         }}
         onConfirm={removeIt}
       />
-      <Dialog
+      <EmailCodeDialog
         open={open}
         onOpenChange={setOpen}
         title={WORDS.alumniEmail}
-        line={
-          form.sentTo === null ? undefined : schoolCodeSentLine(form.sentTo)
-        }
-        changed={form.changed}
-        busy={form.pending}
-        actions={
-          <>
-            {form.sentTo === null ? (
-              <DialogCancel size="small" />
-            ) : (
-              <Button
-                size="small"
-                disabled={form.pending}
-                onClick={form.useAnother}
-              >
-                {WORDS.alumniEmailAnother}
-              </Button>
-            )}
-            <Button
-              size="small"
-              variant="main"
-              track="alumni-email: main"
-              unmet={form.main.unmet}
-              pending={form.pending}
-              onClick={form.main.press}
-            >
-              {form.main.label}
-            </Button>
-          </>
-        }
-      >
-        {form.sentTo === null ? (
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              form.main.press();
-            }}
-          >
-            <Field label={WORDS.alumniEmailField} error={form.error}>
-              <TextField
-                type="email"
-                autoComplete="email"
-                autoFocus
-                placeholder={WORDS.alumniEmailPlaceholder}
-                value={form.email}
-                onChange={(event) => form.setEmail(event.target.value)}
-              />
-            </Field>
-            {form.wait > 0 ? (
-              <p className="fr:mt-2 fr:mb-0 fr:text-meta fr:text-text-faint">
-                {schoolResendWaitLine(form.wait)}
-              </p>
-            ) : null}
-          </form>
-        ) : (
-          <div className="fr:flex fr:flex-col fr:items-center fr:gap-3">
-            <CodeBoxes
-              value={form.code}
-              length={ALUMNI_EMAIL_CODE_LENGTH}
-              label={WORDS.alumniEmailCode}
-              autoFocus
-              invalid={form.error !== null}
-              disabled={form.checking}
-              onChange={form.setCode}
-              onComplete={form.check}
-            />
-            {form.error ? (
-              <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-                {form.error}
-              </p>
-            ) : null}
-            {form.wait > 0 ? (
-              <p className="fr:m-0 fr:text-meta fr:text-text-faint">
-                {schoolResendWaitLine(form.wait)}
-              </p>
-            ) : (
-              <Button
-                variant="plain"
-                size="small"
-                disabled={form.pending}
-                onClick={form.resend}
-              >
-                {WORDS.alumniEmailResend}
-              </Button>
-            )}
-          </div>
-        )}
-      </Dialog>
+        field={{
+          label: WORDS.alumniEmailField,
+          placeholder: WORDS.alumniEmailPlaceholder,
+        }}
+        form={form}
+        track="alumni-email"
+      />
     </>
   );
 }

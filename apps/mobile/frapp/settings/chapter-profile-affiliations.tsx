@@ -17,10 +17,11 @@ import {
 import {
   CHAPTER_AFFILIATIONS_COPY as COPY,
   CONTROL_WORDS,
-  COUNCIL_CHAPTERS_COPY,
   OFFLINE_WORD,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { CouncilAnswerDialog } from "../council/council-answer-dialog";
+import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { space, timing } from "../theme";
 import { AboutMark } from "../ui/about-mark";
 import { Button, IconButton } from "../ui/button";
@@ -31,7 +32,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { tellAs } from "../ui/toast";
+import { tellAs, tellNoticeAs } from "../ui/toast";
 
 /**
  * Chapter profile › School and council's School and Councils on the phone
@@ -44,6 +45,7 @@ import { tellAs } from "../ui/toast";
 export function SchoolAndCouncil() {
   const page = useSchoolAndCouncil(
     tellAs("chapter-profile-affiliations: line"),
+    tellNoticeAs("chapter-profile-affiliations: answer"),
   );
   const { isOffline } = useConnection();
   const [picking, setPicking] = useState(false);
@@ -176,10 +178,11 @@ export function SchoolAndCouncil() {
                 manages={manages}
                 busy={page.councilBusy(row)}
                 unmet={unmet}
-                onAsk={() => page.askToJoin(row.council.id)}
-                onDecide={(status) =>
-                  row.link ? page.decideCouncil(row.link.id, status) : undefined
+                onAsk={() => page.join.open(row)}
+                onCancel={() =>
+                  row.link ? page.cancelRequest(row.link.id) : undefined
                 }
+                onAnswer={() => page.openInvite(row)}
                 onLeave={() =>
                   row.link && !isOffline
                     ? page.ask({
@@ -224,6 +227,8 @@ export function SchoolAndCouncil() {
           </>
         }
       />
+      <CouncilAskDialog join={page.join} />
+      <CouncilAnswerDialog answer={page.answer} />
     </View>
   );
 }
@@ -235,7 +240,8 @@ function CouncilRow({
   busy,
   unmet,
   onAsk,
-  onDecide,
+  onCancel,
+  onAnswer,
   onLeave,
 }: {
   row: ChapterCouncilRow;
@@ -243,7 +249,8 @@ function CouncilRow({
   busy: boolean;
   unmet: string | null;
   onAsk: () => void;
-  onDecide: (status: "accepted" | "declined" | "ended") => void;
+  onCancel: () => void;
+  onAnswer: () => void;
   onLeave: () => void;
 }) {
   const step = councilRowStep(row);
@@ -268,30 +275,20 @@ function CouncilRow({
         accessibilityLabel={`${COPY.cancelRequest}: ${name}`}
         pending={busy}
         unmet={unmet}
-        onPress={() => onDecide("ended")}
+        onPress={onCancel}
       />
     );
   } else if (manages && step === "answer") {
     trailing = (
-      <View style={styles.actions}>
-        <Button
-          size="small"
-          variant="main"
-          label={COUNCIL_CHAPTERS_COPY.accept}
-          accessibilityLabel={`${COUNCIL_CHAPTERS_COPY.accept}: ${name}`}
-          pending={busy}
-          unmet={unmet}
-          onPress={() => onDecide("accepted")}
-        />
-        <Button
-          size="small"
-          label={COUNCIL_CHAPTERS_COPY.decline}
-          accessibilityLabel={`${COUNCIL_CHAPTERS_COPY.decline}: ${name}`}
-          pending={busy}
-          unmet={unmet}
-          onPress={() => onDecide("declined")}
-        />
-      </View>
+      <Button
+        size="small"
+        variant="main"
+        label={COPY.answerInvite}
+        accessibilityLabel={`${COPY.answerInvite}: ${name}`}
+        pending={busy}
+        unmet={unmet}
+        onPress={onAnswer}
+      />
     );
   } else if (manages && step === "leave") {
     trailing = (

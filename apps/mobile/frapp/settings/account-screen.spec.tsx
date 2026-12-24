@@ -67,8 +67,12 @@ vi.mock("@repo/hooks", async () => {
   const search = await vi.importActual<
     typeof import("@repo/hooks/settings-search")
   >("@repo/hooks/settings-search");
+  const { EMAIL_CODE_WORDS } = await vi.importActual<
+    typeof import("@repo/hooks/email-code-form")
+  >("@repo/hooks/email-code-form");
   return {
     ...words,
+    EMAIL_CODE_WORDS,
     ...linked,
     ...pages,
     ...search,

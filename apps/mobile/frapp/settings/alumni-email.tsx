@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 import { ACCOUNT_PAGE_WORDS as WORDS } from "@repo/hooks/settings-user-pages";
 import {
   useAlumniEmail,
@@ -7,19 +7,12 @@ import {
   useRemoveAlumniEmail,
 } from "@repo/hooks/use-alumni-email";
 import { failureLine } from "@repo/hooks/error-copy";
-import {
-  ALUMNI_EMAIL_CODE_LENGTH,
-  schoolCodeSentLine,
-  schoolResendWaitLine,
-} from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color } from "../theme";
 import { Button } from "../ui/button";
-import { CodeBoxes } from "../ui/code-boxes";
-import { Field, TextField } from "../ui/field";
+import { EmailCodeSheet } from "../ui/email-code-sheet";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
@@ -135,80 +128,17 @@ export function AlumniEmailGroup() {
         }}
         onConfirm={removeIt}
       />
-      <Sheet
+      <EmailCodeSheet
         open={open}
         onClose={() => setOpen(false)}
         title={WORDS.alumniEmail}
-        changed={form.changed}
-        onStepBack={form.sentTo === null ? undefined : form.useAnother}
-        commit={{
-          label: form.main.label,
-          track: "alumni-email: main",
-          unmet: form.main.unmet,
-          pending: form.pending,
-          onPress: form.main.press,
+        field={{
+          label: WORDS.alumniEmailField,
+          placeholder: WORDS.alumniEmailPlaceholder,
         }}
-      >
-        {form.sentTo === null ? (
-          <View style={styles.address}>
-            <Field label={WORDS.alumniEmailField} error={form.error}>
-              <TextField
-                autoFocus
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-                keyboardType="email-address"
-                textContentType="emailAddress"
-                returnKeyType="send"
-                placeholder={WORDS.alumniEmailPlaceholder}
-                value={form.email}
-                onChangeText={form.setEmail}
-                onSubmitEditing={form.main.press}
-              />
-            </Field>
-            {form.wait > 0 ? (
-              <Text style={styles.line}>{schoolResendWaitLine(form.wait)}</Text>
-            ) : null}
-          </View>
-        ) : (
-          <View style={styles.code}>
-            <Text style={styles.line}>{schoolCodeSentLine(form.sentTo)}</Text>
-            <CodeBoxes
-              value={form.code}
-              length={ALUMNI_EMAIL_CODE_LENGTH}
-              label={WORDS.alumniEmailCode}
-              autoFocus
-              invalid={form.error !== null}
-              disabled={form.checking}
-              onChange={form.setCode}
-              onComplete={form.check}
-            />
-            {form.error ? (
-              <Text accessibilityLiveRegion="polite" style={styles.error}>
-                {form.error}
-              </Text>
-            ) : null}
-            {form.wait > 0 ? (
-              <Text style={styles.line}>{schoolResendWaitLine(form.wait)}</Text>
-            ) : (
-              <Button
-                variant="plain"
-                size="small"
-                label={WORDS.alumniEmailResend}
-                pending={form.pending}
-                onPress={form.resend}
-              />
-            )}
-          </View>
-        )}
-      </Sheet>
+        form={form}
+        track="alumni-email"
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  address: { gap: space[3] },
-  code: { alignItems: "center", gap: space[3] },
-  line: { ...text("meta"), color: color.textMuted, textAlign: "center" },
-  error: { ...text("meta"), color: color.bad, textAlign: "center" },
-});

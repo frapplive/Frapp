@@ -279,6 +279,8 @@ describe("the notifications panel's pages, by kind", () => {
     // A vote on bids, and Recruitment's own (#7674).
     "bid-vote": "/rush?vote=vote-1",
     recruitment: "/rush",
+    // An invite; a request opens the council's Chapters (#8916).
+    council: "/settings/chapter/profile?view=type",
     billing: null,
     // A new report opens Settings' report queue since 3F10 (#7452).
     reports: "/settings/chapter/chat?tab=chat&view=reports",
@@ -305,6 +307,7 @@ describe("the notifications panel's pages, by kind", () => {
     recap: screen("activity"),
     "bid-vote": { target: { screen: "bid_vote", voteId: "vote-1" } },
     recruitment: screen("rush"),
+    council: screen("council_link"),
     billing: screen("billing"),
     reports: screen("chat_reports"),
     suggestions: screen("suggestions"),

@@ -124,7 +124,17 @@ function row(
 ) {
   return {
     chapter: { id: `chapter-${id}`, name, ...listing, ...mark },
-    link: { id: `link-${id}`, status, proposed_by_side: side },
+    link: {
+      id: `link-${id}`,
+      status,
+      proposed_by_side: side,
+      asked_by: {
+        name: "Morgan Ellis",
+        title: "President",
+        school_email: "morgan@northfield.edu",
+      },
+      created_at: "2026-12-23T12:00:00",
+    },
   };
 }
 
@@ -185,6 +195,10 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("Northfield");
     // Pending approval: its invites haven't gone out (#8756).
     expect(shown).toContain(COPY.invitedHeld);
+    expect(shown).not.toContain("Invited December 23");
+    // A request says who asked, and when (#8916).
+    expect(shown).toContain("Morgan Ellis, President · morgan@northfield.edu");
+    expect(shown).toContain("Asked December 23");
     expect(shown).toContain("Omega Pi");
     // Pending approval is the notice's to say (#8756).
     expect(shown).toContain(COUNCIL_NOTICE_WORDS.pending);
@@ -201,6 +215,7 @@ describe("a council's Chapters on the phone", () => {
     };
     await draw();
     expect(text()).toContain(COPY.invited);
+    expect(text()).toContain("Invited December 23");
     expect(text()).not.toContain(COPY.invitedHeld);
     expect(text()).not.toContain(COUNCIL_NOTICE_WORDS.pending);
   });

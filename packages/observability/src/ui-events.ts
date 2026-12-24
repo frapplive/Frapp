@@ -160,6 +160,14 @@ export const UI_EVENTS = {
    * worked. Never the address; a refusal's code is on `request-failed`.
    */
   "alumni-email": ["action", "ok"],
+  /** A school email's code: `action` is `send` or `confirm`. Never the address. */
+  "school-email": ["action", "ok"],
+  /**
+   * A step on a chapter's link to a council (#8916), by whose space took it
+   * (`side`): `action` is `ask`, `invite`, or the status it moved to
+   * (`accepted`, `declined`, `suspended`, `ended`), and `ok` whether it saved.
+   */
+  "council-link": ["side", "action", "ok"],
   /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or

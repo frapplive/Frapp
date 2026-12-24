@@ -13,7 +13,13 @@ const council = (
   offered = false,
 ) =>
   ({
-    council: { id: name, name, council_type: "ifc", verified: true },
+    council: {
+      id: name,
+      name,
+      council_type: "ifc",
+      verified: true,
+      recruits: true,
+    },
     offered,
     link,
   }) as unknown as ChapterCouncilRow;
@@ -75,6 +81,21 @@ describe("School and council (#7712)", () => {
         council("A", { status: "ended", proposed_by_side: "council" }),
       ),
     ).not.toMatch(/Left/);
+  });
+
+  it("says the day a waiting link was asked or invited (#8916)", () => {
+    const now = new Date("2026-12-24T12:00:00");
+    const waiting = (side: string) =>
+      councilRowMeta(
+        council("A", {
+          status: "proposed",
+          proposed_by_side: side,
+          created_at: "2026-12-23T18:00:00",
+        }),
+        now,
+      );
+    expect(waiting("chapter")).toMatch(/· Asked December 23$/);
+    expect(waiting("council")).toMatch(/· Invited December 23$/);
   });
 
   it("asks in today's words", () => {

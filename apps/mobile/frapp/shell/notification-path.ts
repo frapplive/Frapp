@@ -7,6 +7,8 @@ import { minutesArrivalRoute } from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
+  SCHOOL_AND_COUNCIL_PATH,
+  SHELL_PATHS,
   TABS,
   bidVotePath,
   calendarPostingPath,
@@ -59,6 +61,10 @@ export function notificationPath(
         : null;
     case "reports":
       return REPORT_QUEUE_PATH;
+    case "school-and-council":
+      return SCHOOL_AND_COUNCIL_PATH;
+    case "council-chapters":
+      return SHELL_PATHS.councilChapters;
     case "suggestion":
       return suggestionScreenPath(opens.suggestionId);
     case "event":

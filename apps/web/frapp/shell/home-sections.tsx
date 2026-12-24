@@ -6,7 +6,7 @@ import {
   failureLine,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
-  useCouncilInvite,
+  useCouncilAnswer,
   useNeedsYou,
   useNeedsYouState,
   useNeedsYouWrites,
@@ -21,6 +21,7 @@ import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
+  COUNCIL_REQUEST_WORDS,
   channelsHomeReads,
   councilVisitWebHref,
   eventWebHref,
@@ -38,7 +39,7 @@ import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast, tellNoticeAs } from "../ui/toast";
 import { AskRows } from "./ask-rows";
-import { CouncilInviteDialog } from "../council/council-invite-dialog";
+import { CouncilAnswerDialog } from "../council/council-answer-dialog";
 import { AwayCard } from "./away-card";
 import { HomePlace } from "./home-place";
 import { HOME_ROW_CLASS, HOME_ROW_SYMBOL_CLASS, QuietLine } from "./home-row";
@@ -56,6 +57,7 @@ const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
   headcount: { icon: S.signup, track: "Needs you headcount" },
   form: { icon: S.signup, track: "Needs you form" },
   council: { icon: S.council, track: "Needs you council invite" },
+  "council-request": { icon: S.council, track: "Needs you council request" },
   "council-event": { icon: S.event, track: "Needs you council event" },
   "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
   reminder: { icon: S.remind, track: "Needs you reminder" },
@@ -201,7 +203,7 @@ export function OnDot({ className }: { className?: string }) {
 
 /**
  * The member's tasks that are due, the cards in chat they haven't answered,
- * a council's invite to answer, the vote on bids waiting on them and their
+ * a council's invite or a chapter's request to answer, the vote on bids waiting on them and their
  * reminders, soonest first (`useNeedsYou`), three until Show more.
  * A right click hides a card or moves a reminder; pointing at a due reminder
  * puts its tick where the day was.
@@ -217,7 +219,7 @@ function NeedsYou() {
   const folded = useSidebarPreferences().collapsed.has("needs-you");
   const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const writes = useNeedsYouWrites(sayWrite);
-  const invite = useCouncilInvite(sayWrite);
+  const council = useCouncilAnswer(sayWrite);
   const [all, setAll] = useState(false);
   const [ahead, setAhead] = useState(false);
   /** The reminder a day and time is being picked for. */
@@ -232,7 +234,7 @@ function NeedsYou() {
           setPicking(null);
         }}
       />
-      <CouncilInviteDialog invite={invite} />
+      <CouncilAnswerDialog answer={council} />
     </>
   );
   if (!list) {
@@ -246,9 +248,9 @@ function NeedsYou() {
     );
   }
 
-  /** Where a row goes; `null` for an invite, which is answered here. */
+  /** Where a row goes; `null` for an invite or a request, answered here. */
   const addressOf = (row: NeedsYouRow) => {
-    if (row.kind === "council") return null;
+    if (row.kind === "council" || row.kind === "council-request") return null;
     if (row.kind === "task") return taskPagePath(row.taskId);
     if (row.kind === "council-event") return councilVisitWebHref(row.eventId);
     return row.kind === "bid-vote"
@@ -256,7 +258,9 @@ function NeedsYou() {
       : chatDeepLink(row);
   };
   const open = (row: NeedsYouRow) => {
-    if (row.kind === "council") return invite.open(row);
+    if (row.kind === "council" || row.kind === "council-request") {
+      return council.open(row);
+    }
     const address = addressOf(row);
     if (!address) return;
     if (
@@ -274,6 +278,7 @@ function NeedsYou() {
       row.kind === "task" ||
       row.kind === "bid-vote" ||
       row.kind === "council" ||
+      row.kind === "council-request" ||
       row.kind === "council-event"
     )
       return [];
@@ -405,8 +410,13 @@ function NeedsYouLine({
   const late =
     (row.kind === "task" && row.late) || row.kind === "council-event";
   const underTick = reminder && due;
-  // An invite has no day, and its title alone wouldn't say what it is.
-  const end = row.kind === "council" ? COUNCIL_INVITE_WORDS.tag : row.day;
+  // Neither has a day, and its title alone wouldn't say what it is.
+  const end =
+    row.kind === "council"
+      ? COUNCIL_INVITE_WORDS.tag
+      : row.kind === "council-request"
+        ? COUNCIL_REQUEST_WORDS.tag
+        : row.day;
   const line = (
     <div className="fr:group fr:relative fr:flex fr:h-nav-row-dense fr:shrink-0 fr:items-center fr:rounded-control fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active">
       <button

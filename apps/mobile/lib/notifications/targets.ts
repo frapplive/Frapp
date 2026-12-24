@@ -13,15 +13,16 @@
  * The keys below are the values `apps/api` actually emits, found by grepping
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
- * `bid_vote`, `chat_reports`.
+ * `bid_vote`, `chat_reports`, `council_link`, `council_chapters`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
  * is worse than landing on the notification list, so anything unrecognized
  * falls through to `/notifications`, which can always render the row.
  *
- * One emitted screen has no screen of today's app: `chat_reports`, the
- * officer report queue (`ChatReportService`'s new-report notification). It
+ * Three emitted screens have no screen of the old app: `chat_reports`, the
+ * officer report queue (`ChatReportService`'s new-report notification), and a
+ * council's link on either side (#8916, `COUNCIL_NOTICE_SCREENS`). Each
  * takes the fallback above rather than a guess, and carries its screen there
  * (`?screen=chat_reports`), so the tap opens Settings' report queue
  * (3F10, #7452; the flip map's `/notifications`, `frapp/flip-map.ts`).
@@ -48,7 +49,11 @@
  * "simplify" it to bare values.
  */
 import type { Href } from "expo-router";
-import { WEB_ADDRESS_PARAMS, phoneAddressFor } from "@repo/validation";
+import {
+  COUNCIL_NOTICE_SCREENS,
+  WEB_ADDRESS_PARAMS,
+  phoneAddressFor,
+} from "@repo/validation";
 import { asRoute, openHref } from "../href";
 import { isRecord, str } from "../more/narrow";
 
@@ -218,6 +223,12 @@ const FALLBACK: NotificationTarget = {
  */
 export const CHAT_REPORTS_SCREEN = "chat_reports";
 export const FALLBACK_SCREEN_PARAM = "screen";
+/** The screens carried that way: the queue, and a council's link (#8916). */
+const SCREENS_BY_NAME: ReadonlySet<string> = new Set([
+  CHAT_REPORTS_SCREEN,
+  COUNCIL_NOTICE_SCREENS.chapter,
+  COUNCIL_NOTICE_SCREENS.council,
+]);
 
 /**
  * The channel a chat push is about, or `null` for any other push. Reads the
@@ -309,11 +320,8 @@ export function resolveNotificationTarget(
       params: { meetingId: str(target, "sourceId")! },
     };
   }
-  if (screen === CHAT_REPORTS_SCREEN) {
-    return {
-      ...FALLBACK,
-      params: { [FALLBACK_SCREEN_PARAM]: CHAT_REPORTS_SCREEN },
-    };
+  if (screen && SCREENS_BY_NAME.has(screen)) {
+    return { ...FALLBACK, params: { [FALLBACK_SCREEN_PARAM]: screen } };
   }
   // What study hours you owe opens your Hours on Study (#8758); the rest of
   // `service` is about hours you logged.
