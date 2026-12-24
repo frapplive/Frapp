@@ -141,6 +141,18 @@ describe("the house behind the screens before the app", () => {
     expect(still().length).toBeGreaterThan(0);
   });
 
+  it("doesn't leave an invite in the dark when the drawing is slow to come", () => {
+    const theirs = { ...FRAPP_HOUSE, letters: "KTG" };
+    draw(theirs);
+    act(() => void vi.advanceTimersByTime(timing.houseDarkWait - 1));
+    expect(still()).toHaveLength(0);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(still().length).toBeGreaterThan(0);
+    // Its own house still takes over once it is drawn.
+    say({ type: "ready" }, standing(theirs), { type: "drawn" });
+    expect(still()).toHaveLength(0);
+  });
+
   it("holds the launch logo for the drawing, but not for long", () => {
     draw();
     expect(launch.holds.size).toBe(1);

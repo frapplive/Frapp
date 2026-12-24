@@ -157,8 +157,8 @@ export function HouseProvider({ children }: { children: ReactNode }) {
               inside={inside}
               lot={lot}
               // The pictures are of Frapp's own house. A chapter's is worth
-              // the short wait in the dark, and not another one first.
-              dark={lot.lettered && stage === "opening"}
+              // a short wait in the dark, and not another one first.
+              wait={lot.lettered && stage === "opening"}
             />
           )}
         </View>
@@ -204,13 +204,19 @@ function HousePage({
 function Still({
   inside,
   lot,
-  dark,
+  wait,
 }: {
   inside: boolean;
   lot: Lot;
-  dark: boolean;
+  wait: boolean;
 }) {
   const window = useWindowDimensions();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), timing.houseDarkWait);
+    return () => clearTimeout(timer);
+  }, []);
+  const dark = wait && !waited;
   // Its own box, as the drawing goes by: Android's window can leave out its bars.
   const [box, setBox] = useState<{ width: number; height: number }>();
   return (
