@@ -242,7 +242,7 @@ export default tseslint.config(
           selector:
             'ImportDeclaration[source.value=/^@nestjs\\//] > ImportSpecifier[imported.name=/Exception$/]',
           message:
-            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): each kind's status is one row of DOMAIN_ERROR_STATUS, and the filter answers with it. Only guards, pipes, middleware and the filter use Nest's exceptions. Tell a refusal apart with isRefusal(), not instanceof HttpException. `node scripts/codemods/domain-errors.mjs <file> <its spec>` from the repo root converts both.",
+            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): each kind's status is one row of DOMAIN_ERROR_STATUS, and the filter answers with it. Only guards, pipes, middleware and the filter use Nest's exceptions. Tell a refusal apart with isRefusal(), not instanceof HttpException.",
         },
       ],
     },
