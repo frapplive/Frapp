@@ -136,6 +136,7 @@ vi.mock("expo-file-system/legacy", () => {
     // The same request as a task, which the composer's ring asks for.
     createUploadTask: vi.fn((url: string, uri: string, options: unknown) => ({
       uploadAsync: () => uploadAsync(url, uri, options),
+      cancelAsync: vi.fn().mockResolvedValue(undefined),
     })),
     // Saving or sharing a chat image downloads it into the cache first
     // (`lib/chat/share-attachment.ts`).

@@ -193,7 +193,9 @@ export function useMentionList({
   /**
    * The `+` picks an edit starts with: the tokens its words already hold,
    * shown as their labels (`recordTokensAsLabels`), so an unchanged mention
-   * saves as the same token. Taken once each time it changes.
+   * saves as the same token. Taken once each time it changes. One for the
+   * same edit is the chapter's names arriving, so it brings the people and
+   * roles alone: a `+` may have been picked since (#8791).
    */
   seed?: {
     scope: string;
@@ -249,7 +251,8 @@ export function useMentionList({
   if (seed !== seedWas) {
     setSeedWas(seed);
     if (seed) {
-      setTaskPicks((held) => ({ ...held, [seed.scope]: seed.tasks }));
+      if (seed.scope !== seedWas?.scope)
+        setTaskPicks((held) => ({ ...held, [seed.scope]: seed.tasks }));
       setPicks((held) => ({ ...held, [seed.scope]: [...(seed.people ?? [])] }));
       setRolePicks((held) => ({
         ...held,

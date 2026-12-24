@@ -7,7 +7,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SCHEDULE_COPY, type ScheduledMessage } from "@repo/hooks";
+import {
+  SCHEDULE_COPY,
+  type ScheduledMessage,
+  type TaskMentionOption,
+} from "@repo/hooks";
+import { recordMentionSuggestions, taskMentionToken } from "@repo/validation";
 import { ScheduledLine } from "./scheduled";
 
 /**
@@ -21,17 +26,31 @@ const hooks = vi.hoisted(() => ({
   remove: vi.fn(),
   update: vi.fn(),
   threadRootId: undefined as string | null | undefined,
+  /** The chapter's names have loaded. */
+  named: true,
+  /** The one task the `+` list offers, or none with it off. */
+  task: null as TaskMentionOption | null,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useRecordMentionsOn: () => ({
-    tasks: false,
+    tasks: hooks.task !== null,
     events: false,
     documents: false,
-    any: false,
+    any: hooks.task !== null,
   }),
-  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionOptions: (query: string | null, now: Date) => ({
+    options:
+      query === null || !hooks.task
+        ? []
+        : recordMentionSuggestions(
+            { tasks: [hooks.task], events: [], documents: [] },
+            query,
+            now,
+          ),
+    isLoading: false,
+  }),
 }));
 
 vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
@@ -54,19 +73,24 @@ vi.mock("@repo/hooks/record-mentions", async (importOriginal) => ({
 }));
 
 const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+const TASK_ID = "11111111-1111-4111-8111-111111111111";
 
 vi.mock("./composer-mentions", () => ({
   useComposerMentions: () => ({
-    members: [{ user_id: "u3", display_name: "Maya Kim", avatar_url: null }],
-    roles: [
-      {
-        role_id: ROLE_ID,
-        name: "Cabinet",
-        kind: "role",
-        mentionable: true,
-        member_count: 6,
-      },
-    ],
+    members: hooks.named
+      ? [{ user_id: "u3", display_name: "Maya Kim", avatar_url: null }]
+      : [],
+    roles: hooks.named
+      ? [
+          {
+            role_id: ROLE_ID,
+            name: "Cabinet",
+            kind: "role",
+            mentionable: true,
+            member_count: 6,
+          },
+        ]
+      : [],
     spacedNames: ["Maya Kim"],
     titleOf: () => null,
     avatarFor: () => null,
@@ -100,6 +124,8 @@ function row(over: Partial<ScheduledMessage>): ScheduledMessage {
 
 beforeEach(() => {
   hooks.rows = [];
+  hooks.named = true;
+  hooks.task = null;
   hooks.sendNow.mockReset();
   hooks.remove.mockReset();
   hooks.update.mockReset();
@@ -246,6 +272,49 @@ describe("the scheduled line and its list", () => {
         mentionPicks: [stored],
         rolePicks: [{ kind: "role", id: ROLE_ID, label: "Cabinet" }],
       },
+      expect.anything(),
+    );
+  });
+
+  it("keeps a link picked before the chapter's names come in (#8791)", async () => {
+    hooks.named = false;
+    hooks.task = {
+      id: TASK_ID,
+      title: "Ride list",
+      done: false,
+      due_date: null,
+      due_at: null,
+      status: "TODO",
+      assignee_id: null,
+      assignee_name: null,
+    };
+    hooks.rows = [row({ id: "s1", content: "see" })];
+    const user = userEvent.setup();
+    const { rerender } = render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+    await user.click(
+      within(list).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.edit }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: SCHEDULE_COPY.editTitle,
+    });
+    await user.type(
+      within(dialog).getByRole("textbox", { name: SCHEDULE_COPY.message }),
+      " +ri",
+    );
+    await user.click(screen.getByRole("option", { name: /Ride list/ }));
+    hooks.named = true;
+    rerender(<ScheduledLine channelId="c1" />);
+    await user.click(
+      within(dialog).getByRole("button", { name: SCHEDULE_COPY.save }),
+    );
+    expect(hooks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        content: `see ${taskMentionToken(TASK_ID)} `,
+      }),
       expect.anything(),
     );
   });

@@ -5,6 +5,7 @@ import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import {
   useRef,
   useState,
+  type ComponentProps,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -24,6 +25,7 @@ import {
   Popover,
 } from "./popover";
 import { S } from "./symbol";
+import { useWholeWindowForm } from "../shell/use-window-form";
 
 /**
  * The one action menu: a short list on a solid floating
@@ -342,6 +344,27 @@ export function Menu({
 }
 
 /**
+ * Where a right-click menu opens: its corner at the pointer, as Radix places
+ * it, which only ever flips it to the pointer's other side. A phone-width
+ * window often has room on neither, so there it opens under the pointer,
+ * where Radix slides it across to stay in the window (#6398). Radix takes
+ * these two, though its types leave them out.
+ */
+const UNDER_POINTER = { side: "bottom", align: "start" } as const;
+
+/** A right-click menu's surface, mounted only while the menu is open. */
+function ContextContent(props: ComponentProps<typeof RadixContext.Content>) {
+  const narrow = useWholeWindowForm() === "rail";
+  return (
+    <RadixContext.Content
+      collisionPadding={float.edge}
+      {...(narrow ? UNDER_POINTER : {})}
+      {...props}
+    />
+  );
+}
+
+/**
  * The same menu on right click. Wrap the row (or anything else the menu is
  * about); the wrapped element must take a ref and spread its props.
  */
@@ -361,14 +384,13 @@ export function ContextMenu({
     <RadixContext.Root>
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
       <RadixContext.Portal container={host}>
-        <RadixContext.Content
-          collisionPadding={float.edge}
+        <ContextContent
           aria-label={label}
           className={menuClass}
           onCloseAutoFocus={moved.onCloseAutoFocus}
         >
           <MenuRows entries={entries} after={moved.after} kind="context" />
-        </RadixContext.Content>
+        </ContextContent>
       </RadixContext.Portal>
     </RadixContext.Root>
   );

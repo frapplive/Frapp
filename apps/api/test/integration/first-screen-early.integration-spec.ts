@@ -36,6 +36,7 @@ import {
   signUp,
   withoutTokens,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 const EARLY_READ = 'db /rest/v1/rpc/read_first_screen';
 
@@ -305,7 +306,7 @@ describeIntegration('Startup data from its early read', () => {
         logged.push(JSON.parse(line) as (typeof logged)[number]);
       }
     });
-    await app.init();
+    await listenForTests(app);
     // An account's first request waits on the sync that finds its row, which
     // drops the early read; the sections are about every request after it.
     for (const person of [viewer, officer]) await ask(person, ['user']);

@@ -33,5 +33,10 @@ export default async function globalSetup(): Promise<void> {
         'session) or `scripts/local-dev-setup.sh` (laptop), then re-run.\n' +
         '[integration] See docs/internal/environment/CLOUD_SANDBOX.md.\n',
     );
+
+    // A skipped spec is still imported, and some import the whole app, which
+    // throws without these two (#8855). Nothing connects to them.
+    process.env.SUPABASE_URL ??= 'http://127.0.0.1:1';
+    process.env.SUPABASE_SERVICE_ROLE_KEY ??= 'no-stack';
   }
 }

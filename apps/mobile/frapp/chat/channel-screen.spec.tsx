@@ -363,6 +363,9 @@ vi.mock("@repo/hooks", async () => {
   const useNew = await vi.importActual<
     typeof import("@repo/hooks/use-new-messages")
   >("@repo/hooks/use-new-messages");
+  const { useListMoving } = await vi.importActual<
+    typeof import("@repo/hooks/use-list-moving")
+  >("@repo/hooks/use-list-moving");
   const { arrivalDays, placeMovedIn } = await vi.importActual<
     typeof import("@repo/hooks/join-steps")
   >("@repo/hooks/join-steps");
@@ -390,6 +393,7 @@ vi.mock("@repo/hooks", async () => {
       "@repo/validation",
     );
   return {
+    useListMoving,
     arrivalDays,
     placeMovedIn,
     ASK_TURNS_ABOVE_ALL: "",
@@ -792,6 +796,7 @@ import {
   DELETE_CHANNEL_LABEL,
   EDIT_CHANNEL_LABEL,
 } from "@repo/hooks/channel-row-actions";
+import { LIST_RESTS_AFTER_MS } from "@repo/hooks/use-list-moving";
 import { MESSAGE_REMINDER_PRESETS } from "@repo/hooks/use-message-reminders";
 import {
   NavigationContext,
@@ -4132,25 +4137,46 @@ describe("a channel on the phone", () => {
         pairs[2]!.onViewableItemsChanged({ viewableItems: shown(whole) });
       });
     };
+    const list = () =>
+      tree!.root.find((node) => node.props.inverted === true).props;
+    /** The member's drag, then the list's own moves after it. */
+    const drag = () =>
+      act(() => {
+        list().onScrollBeginDrag();
+        list().onScroll();
+        list().onScrollEndDrag();
+      });
     const floating = () =>
       tree!.root.findAll((node) => node.props.testID === "floating-day");
     const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
     afterEach(() => {
       state.important.total = 0;
+      vi.useRealTimers();
     });
 
-    it("floats the top row's day once its own day line has scrolled away", async () => {
+    it("floats the top row's day once its own day line has scrolled away, while the list moves", async () => {
       await draw();
+      vi.useFakeTimers();
       const [first] = state.chat.messages as ChatMessage[];
       report([first!], []);
+      // At rest it would lie over the message under it (#9021), and a list
+      // making room for a new message is no scroll of the member's.
+      act(() => list().onScroll());
+      expect(floating()).toHaveLength(0);
+      drag();
       expect(floating()).toHaveLength(1);
       expect(screenText({ root: floating()[0]! } as never)).toBe(DAY);
+      act(() => {
+        vi.advanceTimersByTime(LIST_RESTS_AFTER_MS);
+      });
+      expect(floating()).toHaveLength(0);
     });
 
     it("floats nothing while the day's own line is on screen", async () => {
       await draw();
       const [first] = state.chat.messages as ChatMessage[];
       report([first!], [first!]);
+      drag();
       expect(floating()).toHaveLength(0);
     });
 
@@ -4167,6 +4193,7 @@ describe("a channel on the phone", () => {
       await draw();
       const [first] = state.chat.messages as ChatMessage[];
       report([first!], []);
+      drag();
       expect(floating()).toHaveLength(0);
     });
   });

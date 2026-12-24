@@ -1042,6 +1042,8 @@ describe("Upload (3C6)", () => {
     expect(
       screen.getByRole("heading", { name: "Upload to House" }),
     ).toBeInTheDocument();
+    // It counts no file before one is added (#9014).
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
     const input = document.querySelector(
       "input[type=file]",
     ) as HTMLInputElement;

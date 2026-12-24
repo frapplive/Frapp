@@ -43,6 +43,7 @@ import type {
   ChatChannel,
   ChatMessage,
 } from '../src/domain/entities/chat.entity';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -303,7 +304,7 @@ describe('Chat hot path (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

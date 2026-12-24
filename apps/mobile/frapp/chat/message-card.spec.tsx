@@ -1152,6 +1152,18 @@ describe("a document sent with Send in chat (#8187)", () => {
     expect(data.opened).toEqual([recordMentionToken("document", DOC)]);
   });
 
+  it("names it once, on the card, in every density (#8971)", () => {
+    data.documentRead = read({ title: "Risk management policy" });
+    for (const density of ["cozy", "compact", "bubbles"] as const) {
+      draw(sent("Read section 4"), { density });
+      expect(text().split("Risk management policy")).toHaveLength(2);
+      expect(text().split("Read section 4")).toHaveLength(2);
+      expect(tree!.root.findAllByProps({ testID: "document-pill" })).toEqual(
+        [],
+      );
+    }
+  });
+
   it("says Private document with a lock, never the name, to a reader who can't open it", () => {
     data.documentRead = read({ state: "hidden" });
     draw(sent());
@@ -1271,6 +1283,17 @@ describe("an event that leaves people out, sent here (#8279)", () => {
     date: null,
     author: null,
     ...extra,
+  });
+
+  it("says it is private once, on the card, over its note (#8971)", () => {
+    data.documentRead = read({ state: "hidden" });
+    for (const density of ["cozy", "compact", "bubbles"] as const) {
+      draw(sent("Anything is useful"), { density });
+      expect(text().split("Private event")).toHaveLength(2);
+      // The pill joins its words with a no-break space.
+      expect(text()).not.toMatch(/an\sevent/);
+      expect(text().split("Anything is useful")).toHaveLength(2);
+    }
   });
 
   it("draws the whole event card, from the reader's own read, for a reader it invites", () => {

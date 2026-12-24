@@ -50,7 +50,7 @@ describe("sending photos to an album", () => {
       async (
         image: PickedImage,
         mint: (body: never) => Promise<unknown>,
-        previewUri?: string | null,
+        { previewUri }: { previewUri?: string | null } = {},
       ) => {
         calls.push(`upload ${image.filename}`);
         const t = (await mint({} as never)) as ReturnType<typeof ticket>;
@@ -98,7 +98,7 @@ describe("sending photos to an album", () => {
     expect(upload).toHaveBeenCalledWith(
       picked("one.jpg"),
       expect.any(Function),
-      "file:///picked/one.jpg.preview",
+      { previewUri: "file:///picked/one.jpg.preview" },
     );
     expect(add).toHaveBeenCalledTimes(1);
     expect(add).toHaveBeenCalledWith({

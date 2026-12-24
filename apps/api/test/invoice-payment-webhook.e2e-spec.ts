@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import { BILLING_PROVIDER } from '../src/domain/adapters/billing.interface';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -107,7 +108,7 @@ describe('Invoice payment webhook (e2e)', () => {
         next();
       },
     );
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

@@ -336,6 +336,13 @@ describe("a row", () => {
     expect(texts()).toContain("Here");
   });
 
+  it("draws no group with no rows in it, so an empty list leaves no line", async () => {
+    await draw(<Group>{[]}</Group>);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "list"),
+    ).toHaveLength(0);
+  });
+
   it("sits on the background in a bare group: no pane, no rules, its own rounded fill (#7834)", async () => {
     await draw(
       <Group look="bare">

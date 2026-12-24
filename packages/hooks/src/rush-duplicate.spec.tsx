@@ -195,6 +195,37 @@ describe("rushCompareRows", () => {
     expect(rows({ form: call })("follow-up")?.form.kept).toBe(true);
   });
 
+  it("keeps no owner or follow-up for the member the prospect is (#8602)", () => {
+    const self = { owner_id: "u-self", owner_name: "Owen Reyes" };
+    const cole = { owner_id: "u-cole", owner_name: "Cole Hartman" };
+    const linked = { user_id: "u-self" };
+    const kept = (over: Parameters<typeof rows>[0], key: string) => {
+      const row = rows(over)(key);
+      return [row?.form.kept, row?.added.kept];
+    };
+    expect(kept({ form: self, added: linked }, "owner")).toEqual([false, true]);
+    // The hand-added one's own owner, once the sign-up says who it is.
+    expect(
+      kept({ form: { ...cole, ...linked }, added: self }, "owner"),
+    ).toEqual([true, false]);
+
+    const call = {
+      follow_up_on: "2026-12-22",
+      follow_up_note: "Call him",
+      follow_up_user_id: "u-self",
+    };
+    expect(kept({ form: call, added: linked }, "follow-up")).toEqual([
+      false,
+      true,
+    ]);
+    expect(
+      kept(
+        { form: { ...call, follow_up_user_id: "u-cole" }, added: linked },
+        "follow-up",
+      ),
+    ).toEqual([true, true]);
+  });
+
   it("keeps the later of the two last contacts", () => {
     const contact = (form: string | null, added: string | null) =>
       rows({
