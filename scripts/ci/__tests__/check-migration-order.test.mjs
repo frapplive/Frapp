@@ -634,7 +634,7 @@ test("removing a migration nothing has applied is fine", () => {
 // ── Clause 4: an empty history is unreadable, not clean ─────────────────────
 
 test("an empty applied list is treated as unreadable, not as a clean database", async () => {
-  // Both real projects permanently hold `00000000000000_initial_schema`, so an
+  // Every real project permanently holds `00000000000000_initial_schema`, so an
   // empty answer is a wrong ref, a token scoped elsewhere that answers 200 with
   // nothing, or a reset project. Read as "cannot be offended" it is a silent
   // false pass on the one read this gate depends on.
@@ -643,7 +643,7 @@ test("an empty applied list is treated as unreadable, not as a clean database", 
   const code = await runOrderGate({
     accessToken: "t",
     baseRef: "origin/main",
-    environments: { staging: ENVIRONMENTS.staging },
+    environments: { production: ENVIRONMENTS.production },
     readHead: () => [...base, m("20260901000000", "new")],
     readBase: () => base,
     fetchImpl: makeFetchMock(appliedRoute([])).fetchImpl,
@@ -664,7 +664,7 @@ test("a genuinely new project can opt out of the empty-history rule", async () =
     accessToken: "t",
     baseRef: "origin/main",
     environments: {
-      staging: { ...ENVIRONMENTS.staging, allowEmptyMigrationHistory: true },
+      production: { ...ENVIRONMENTS.production, allowEmptyMigrationHistory: true },
     },
     readHead: () => [...base, m("20260901000000", "new")],
     readBase: () => base,
@@ -859,49 +859,32 @@ test("no snapshot and no token is an invocation error once a read is needed", as
   assert.equal(code, 2);
 });
 
-test("a live read takes each environment's own token (#2583)", async () => {
-  // Each Infisical environment's token reads only its own project, so a live
-  // run from a laptop passes SUPABASE_ACCESS_TOKEN_<ENV>; one token for both
-  // would be refused by whichever project it doesn't belong to.
+test("a live read reads production alone, with production's own token (#2583, #7643)", async () => {
+  // Staging is still in `.github/environments.json` until its project is
+  // deleted; a read of it here would hold every migration PR on that project.
   const base = [m("20260101000000", "a")];
-  const tokens = { staging: "staging-token", production: "production-token" };
-  const byRef = {
-    [ENVIRONMENTS.staging.supabaseProjectRef]: tokens.staging,
-    [ENVIRONMENTS.production.supabaseProjectRef]: tokens.production,
-  };
   const seen = [];
-  const fetchImpl = async (url, init = {}) => {
-    const ref = url.match(/\/v1\/projects\/([^/]+)\/database\/migrations$/)?.[1];
-    const token = String(init.headers?.Authorization ?? "").replace(/^Bearer /, "");
-    seen.push([ref, token]);
-    const ok = byRef[ref] === token;
-    return {
-      ok,
-      status: ok ? 200 : 403,
-      text: async () => JSON.stringify(ok ? [{ version: "20260101000000", name: "a" }] : { message: "Forbidden" }),
-    };
-  };
   const code = await runOrderGate({
-    tokenFor: (label) => tokens[label],
+    tokenFor: (label) => `${label}-token`,
     baseRef: "origin/main",
     environments: ENVIRONMENTS,
     readHead: () => [...base, m("20260901000000", "new")],
     readBase: () => base,
-    fetchImpl,
+    fetchImpl: async (url, init = {}) => {
+      seen.push([url.match(/\/v1\/projects\/([^/]+)\/database\/migrations$/)?.[1], init.headers?.Authorization]);
+      return { ok: true, status: 200, text: async () => JSON.stringify(base) };
+    },
     ...quiet,
   });
   assert.equal(code, 0);
-  assert.deepEqual(seen, [
-    [ENVIRONMENTS.staging.supabaseProjectRef, tokens.staging],
-    [ENVIRONMENTS.production.supabaseProjectRef, tokens.production],
-  ]);
+  assert.deepEqual(seen, [[ENVIRONMENTS.production.supabaseProjectRef, "Bearer production-token"]]);
 });
 
-test("a live read with no token for one environment names that environment's variable", async () => {
+test("a live read with no token names the variable it needs", async () => {
   const base = [m("20260101000000", "a")];
   const errors = [];
   const code = await runOrderGate({
-    tokenFor: (label) => (label === "production" ? "production-token" : ""),
+    tokenFor: () => "",
     baseRef: "origin/main",
     environments: ENVIRONMENTS,
     readHead: () => [...base, m("20260901000000", "new")],
@@ -913,7 +896,7 @@ test("a live read with no token for one environment names that environment's var
     error: (line) => errors.push(line),
   });
   assert.equal(code, 2);
-  assert.ok(errors.some((line) => line.includes("SUPABASE_ACCESS_TOKEN_STAGING")), errors.join("\n"));
+  assert.ok(errors.some((line) => line.includes("SUPABASE_ACCESS_TOKEN_PRODUCTION")), errors.join("\n"));
 });
 
 test("the CLI's live read retries a transient error, and a recorded state needs no credentials", async (t) => {
@@ -929,7 +912,7 @@ test("the CLI's live read retries a transient error, and a recorded state needs 
     ...quiet,
   });
   assert.equal(code, 0);
-  assert.equal(calls.length, 3, "one failed read, its retry, and the second environment's read");
+  assert.equal(calls.length, 2, "one failed read and its retry");
 
   const recorded = join(mkdtempSync(join(tmpdir(), "order-source-")), "applied.json");
   writeFileSync(recorded, JSON.stringify(base));

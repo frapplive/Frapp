@@ -22,7 +22,7 @@ To change it:
 1. When a school can't be found by its common name, add the name in `scripts/chapter-directory/school-names.mjs`. An organization's nickname goes in `ORG_ALIASES` in `scripts/chapter-directory/build-from-wikipedia.mjs`.
 2. Rebuild: `npm run build:chapter-directory`. It needs `en.wikipedia.org`; behind a proxy, set `NODE_USE_ENV_PROXY=1`. Add `-- --cached` to fetch only the pages you don't have.
 3. Check: `npm run check:chapter-directory-seed`.
-4. Ship it as a new migration, the only way it reaches staging and production: `npm run migration:new -- <name>`, then put the output of `node scripts/load-chapter-directory.mjs --migration` in the file, under its opening comment.
+4. Ship it as a new migration, the only way it reaches production: `npm run migration:new -- <name>`, then put the output of `node scripts/load-chapter-directory.mjs --migration` in the file, under its opening comment.
 
 Don't break these in the loader:
 

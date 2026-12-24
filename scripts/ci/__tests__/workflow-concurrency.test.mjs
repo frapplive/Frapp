@@ -135,11 +135,11 @@ describe("workflow concurrency — a main push run must never cancel another", (
       "migration-drift-gate.yml must key a main run's group on its commit",
     );
 
-    // CI stays one at a time on main, deliberately: Deploy staging fires on CI
-    // completion and applies migrations from the commit's tree, so CI runs
-    // finishing out of order would have an older commit's deploy fail against
-    // migrations a newer one already applied. Keying ci.yml on the commit is a
-    // decision, not a cleanup: change this assertion only with Deploy staging.
+    // CI stays one at a time on main, deliberately: a waiting run
+    // is dropped when a newer one queues, and Deploy production ships the
+    // newest commit that passed, which carries the skipped ones. Keying ci.yml
+    // on the commit is a decision, not a cleanup: it runs CI for every merge
+    // in a burst.
     const ci = workflows.find((w) => w.name === "ci.yml");
     assert.ok(ci, "ci.yml must exist");
     assert.equal(concurrencyOf(ci.text)?.group, "ci-${{ github.ref }}");

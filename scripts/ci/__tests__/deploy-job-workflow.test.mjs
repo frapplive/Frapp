@@ -1,17 +1,14 @@
-// Pins staging's deploy: `deploy-staging.yml` (#2803), which decides whether
-// to deploy and reports the outcome, and the job it calls, `_deploy.yml`
-// (#2804), which deploys staging's database, API, web and landing in one
-// ordered job. Production calls the same job since #2805; its layers are
-// pinned in `deploy-production-fence.test.mjs`, and this file pins that
-// staging's path through the job is still staging's.
+// Pins `_deploy.yml` (#2804), the job `deploy-production.yml` calls: its
+// interface, the order of its steps, and what it may write. Production's own
+// layers are pinned in `deploy-production-fence.test.mjs`.
 //
-// It replaced `deploy-api.yml` and `deploy-vercel-staging.yml`, and carries
-// every assertion their tests made (`deploy-api-workflow.test.mjs`,
-// `deploy-vercel-staging-workflow.test.mjs`, both deleted with them). The job
-// runs only on `workflow_run` after a merge, so no PR check would notice any of
-// these going wrong: deploying before CI has passed, deploying a moving ref,
-// frontends going live before the migration or the API they call, a stale run
-// replacing newer frontends, or the alert going quiet.
+// No PR check runs the job, so none would notice any of these going wrong: a
+// frontend going live before the migration or the API it calls, or a step that
+// carries on past a failure.
+//
+// The job still holds its staging steps, which nothing calls since staging
+// stopped being deployed (#7643). They are pinned here until they are deleted,
+// so that nothing in them can run for production.
 //
 // Parsed by hand (`helpers/workflow-yaml.mjs`), not with a YAML library:
 // `yaml` is present here only as a transitive override, not a declared
@@ -20,18 +17,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ALERT_CONFIGS } from "../deploy-alert.mjs";
-import { stepRunScript, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
+import { workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const WORKFLOW_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", ".github", "workflows");
-const WORKFLOW = join(WORKFLOW_DIR, "deploy-staging.yml");
+const CALLER = join(WORKFLOW_DIR, "deploy-production.yml");
 const SHARED = join(WORKFLOW_DIR, "_deploy.yml");
-const HEAD_SHA = "${{ github.event.workflow_run.head_sha }}";
 const INPUT_SHA = "${{ inputs.sha }}";
 
 const withoutComments = (raw) =>
@@ -39,8 +33,6 @@ const withoutComments = (raw) =>
     .split("\n")
     .filter((line) => !/^\s*#/.test(line))
     .join("\n");
-const text = readFileSync(WORKFLOW, "utf8");
-const uncommented = withoutComments(text);
 const sharedText = readFileSync(SHARED, "utf8");
 const sharedUncommented = withoutComments(sharedText);
 
@@ -49,7 +41,6 @@ const jobIn = (file, id) => {
   assert.ok(found, `${file.split("/").pop()} has no job "${id}"`);
   return found;
 };
-const job = (id) => jobIn(WORKFLOW, id);
 const sharedJob = () => jobIn(SHARED, "deploy");
 const deploySteps = () => workflowSteps(SHARED).filter((s) => s.jobId === "deploy");
 const step = (name) => {
@@ -103,70 +94,9 @@ function workflowCall() {
 const USES_INFISICAL = /uses:\s*\.\/\.github\/actions\/infisical-secrets/;
 const runsVercel = (phase) => (s) => s.body.includes("scripts/ci/deploy-vercel.mjs") && s.env.get("DEPLOY_PHASE") === phase;
 
-describe("deploy-staging.yml: the trigger", () => {
-  it("is gated on CI success, not on a raw push", () => {
-    // The one-word edit from `workflow_run` to `push` reads like a
-    // simplification and silently starts deploying commits whose tests have
-    // not finished. Nothing else checks for it.
-    assert.match(uncommented, /workflow_run:/, "must trigger on workflow_run");
-    assert.match(uncommented, /workflows: \["CI"\]/, "must chain off the CI workflow");
-    assert.doesNotMatch(uncommented, /^ {2}push:/m, "a push trigger would deploy before CI has finished");
-    assert.doesNotMatch(uncommented, /^ {2}pull_request/m, "staging is one shared database: never deploy an unmerged PR");
-    assert.match(job("deploy").if, /github\.event\.workflow_run\.conclusion == 'success'/, "CI must have SUCCEEDED, not merely completed");
-  });
-
-  it("refuses to run for a fork's CI run, or off main", () => {
-    // `workflow_run` fires in the BASE repo's context, with its secrets.
-    assert.match(job("deploy").if, /head_repository\.full_name == github\.repository/);
-    assert.match(job("deploy").if, /workflow_run\.event == 'push'/);
-    assert.match(job("deploy").if, /workflow_run\.head_branch == 'main'/);
-  });
-
-  // The plan decides from what staging serves; a per-push path gate would skip
-  // API commits whose own run never deployed (#2505).
-  it("is not gated on a per-push path filter", () => {
-    assert.doesNotMatch(job("deploy").if, /changed/);
-    assert.doesNotMatch(uncommented, /^\s+paths(-ignore)?:/m);
-  });
-});
-
-// ── The call (#2804) ─────────────────────────────────────────────────────────
-describe("deploy-staging.yml: the call into _deploy.yml", () => {
-  it("calls the shared job for staging, with the commit CI verified", () => {
-    const deploy = job("deploy");
-    assert.equal(deploy.keys.get("uses"), "./.github/workflows/_deploy.yml");
-    const args = deploy.keys.get("with");
-    assert.equal(args.get("environment"), "staging");
-    // `github.sha` on a workflow_run event is main's tip, which may not have
-    // passed CI yet.
-    assert.equal(args.get("sha"), HEAD_SHA);
-    // Staging has no dry run and no partial scope; the defaults stand.
-    assert.equal(args.has("dry_run"), false);
-    assert.equal(args.has("scope"), false);
-  });
-
-  // Run 36479856561: with no `secrets:` the called job's `staging` secrets all
-  // read empty, `environment:` key or not (actions/runner#4453). `inherit` is
-  // what releases them; a list would pass the caller's copies, of which none
-  // exist (#2583), and hide a broken `environment:` key behind them.
-  it("passes `secrets: inherit`, which GitHub needs to release staging's secrets to the called job", () => {
-    assert.equal(job("deploy").keys.get("secrets"), "inherit");
-    assert.equal((uncommented.match(/^\s+secrets:/gm) ?? []).length, 1, "one secrets: key, the call's");
-  });
-
-});
-
 describe("_deploy.yml: the shared job's interface", () => {
   it("is callable only: nothing but a caller in this repo starts a deploy", () => {
     assert.deepEqual(workflowCall().triggers, ["workflow_call"], "no trigger but a caller in this repo");
-  });
-
-  it("exposes the plan as a workflow output, for deploy-alert.mjs", () => {
-    // A stale run or a successful forward one leaves the alert alone, and a
-    // current one isn't reported as an API deploy. The caller's
-    // `needs.deploy.outputs.plan` reads this.
-    assert.equal(workflowCall().outputs.get("plan").get("value"), "${{ jobs.deploy.outputs.plan }}");
-    assert.equal(sharedJob().keys.get("outputs").get("plan"), "${{ steps.plan.outputs.plan }}");
   });
 
   it("names the caller's environment, so it gets that environment's secrets and rules", () => {
@@ -262,21 +192,21 @@ describe("_deploy.yml: the shared job's interface", () => {
 describe("_deploy.yml: the deploy job", () => {
   it("queues rather than cancels, under the environment's migration lock", () => {
     // Cancelling mid-`db push` half-migrates the database; cancelling between
-    // the API and the upload splits the hosts across commits. For staging the
-    // group is `db-migrate-staging`, the name frapp-internal/database/how-migrations-ship.mdx
-    // documents; production's is `db-migrate-production`.
+    // the API and the upload splits the hosts across commits. Production's
+    // group is `db-migrate-production`, the name
+    // frapp-internal/database/how-migrations-ship.mdx documents.
     const concurrency = sharedJob().keys.get("concurrency");
     assert.equal(concurrency.get("group"), "db-migrate-${{ inputs.environment }}");
     assert.equal(concurrency.get("cancel-in-progress"), "false");
-    assert.equal(job("deploy").keys.get("with").get("environment"), "staging", "so the staging lock is db-migrate-staging");
+    assert.equal(jobIn(CALLER, "deploy").keys.get("with").get("environment"), "production", "so the lock is db-migrate-production");
   });
 
-  it("checks out full history at the caller's commit, for the plan's diff", () => {
+  it("checks out full history at the caller's commit, for the trusted ref", () => {
     const checkout = deploySteps().find((s) => /uses: actions\/checkout@/.test(s.body));
     assert.ok(checkout, "the deploy job checks out the commit");
     assert.match(checkout.body, /ref: \$\{\{ inputs\.sha \}\}/);
     assert.match(checkout.body, /fetch-depth: 0/);
-    assert.match(checkout.body, /persist-credentials: false/, "third-party actions run in this job, which holds staging secrets");
+    assert.match(checkout.body, /persist-credentials: false/, "third-party actions run in this job, which holds the environment's secrets");
   });
 
   it("names the commit with DEPLOY_SHA, never a step-level GITHUB_SHA or the event", () => {
@@ -316,10 +246,7 @@ describe("_deploy.yml: the deploy job", () => {
 });
 
 // ── The order (#2803) ────────────────────────────────────────────────────────
-// The whole point of merging the two workflows. Before, web and landing were a
-// separate workflow fired by the same CI run as the migration and the API, so
-// nothing ordered them.
-describe("deploy-staging.yml: the order", () => {
+describe("_deploy.yml: the order", () => {
   const order = () => ({
     npmCi: indexOf((s) => /\bnpm ci\b/.test(s.body), "runs npm ci"),
     cli: indexOf((s) => /npm install --global vercel@/.test(s.body), "installs the Vercel CLI"),
@@ -446,7 +373,7 @@ describe("deploy-staging.yml: the order", () => {
   });
 });
 
-describe("deploy-staging.yml: the staging hosts", () => {
+describe("_deploy.yml: the staging hosts", () => {
   it("aliases both staging hostnames", () => {
     assert.match(sharedUncommented, /VERCEL_ALIAS=app\.staging\.frapp\.live/);
     assert.match(sharedUncommented, /VERCEL_ALIAS=staging\.frapp\.live/);
@@ -467,35 +394,11 @@ describe("deploy-staging.yml: the staging hosts", () => {
   });
 });
 
-// ── The alert (#763, #1674; P1 per the owner's decision on #2803) ────────────
-describe("deploy-staging.yml: the deploy-outcome alert", () => {
-  it("reports through the shared deploy-alert script, with its own config", () => {
-    const outcome = job("deploy-outcome");
-    assert.equal(outcome.keys.get("needs"), "[deploy]");
-    const report = workflowSteps(WORKFLOW).find((s) => s.jobId === "deploy-outcome" && s.body.includes("deploy-alert.mjs"));
-    assert.ok(report, "deploy-outcome must run scripts/ci/deploy-alert.mjs");
-    assert.equal(report.env.get("ALERT_CONFIG"), "deploy-staging");
-  });
-
-  it("matches the alert config it selects: file, job names, plan output and P1", () => {
-    const config = ALERT_CONFIGS["deploy-staging"];
-    assert.equal(config.workflowFile, ".github/workflows/deploy-staging.yml");
-    assert.equal(config.workflowLabel, workflowKeys(WORKFLOW).get("name"));
-    for (const name of config.deployJobs) job(name);
-    assert.equal(config.planOutput.job, "deploy");
-    // The caller's `deploy` job is the call; its outputs are the called
-    // workflow's.
-    assert.equal(job(config.planOutput.job).keys.get("uses"), "./.github/workflows/_deploy.yml");
-    assert.ok(workflowCall().outputs.has(config.planOutput.output));
-    assert.ok(config.alert.labels.includes("P1"), "a failed staging deploy is P1 (owner decision on #2803)");
-  });
-
-  it("grants issues: write to the alert job only", () => {
-    // The deploy job handles every staging credential and writes nothing on
-    // GitHub. The API image goes to the environment's Artifact Registry, signed
-    // in with the job's own OIDC token (#5228).
-    assert.equal(workflowKeys(WORKFLOW).get("permissions").get("contents"), "read");
-    assert.equal((uncommented.match(/issues: write/g) ?? []).length, 1, "exactly one job may hold issues: write");
+describe("_deploy.yml: what it may write", () => {
+  it("writes nothing on GitHub, and asks only for its own OIDC token", () => {
+    // The deploy job handles every credential of its environment. The API image
+    // goes to the environment's Artifact Registry, signed in with the job's own
+    // OIDC token (#5228).
     assert.equal(workflowKeys(SHARED).get("permissions").get("contents"), "read");
     assert.deepEqual(
       workflowJobs(SHARED).map((j) => j.jobId),
@@ -503,55 +406,24 @@ describe("deploy-staging.yml: the deploy-outcome alert", () => {
       "a second job in _deploy.yml needs its own permissions check here",
     );
     // Parsed, so a flow-style map or a quoted key reads differently and fails.
-    assert.deepEqual(
-      Object.fromEntries(sharedJob().keys.get("permissions")),
-      { contents: "read", "id-token": "write" },
-      "the shared deploy job writes nothing on GitHub, and asks only for its own OIDC token (#5228)",
-    );
+    assert.deepEqual(Object.fromEntries(sharedJob().keys.get("permissions")), { contents: "read", "id-token": "write" });
     // And any `write` value anywhere else in the file, trailing comment or not.
     assert.equal(
       (sharedUncommented.match(/:\s*["']?write\b/g) ?? []).length,
       1,
       "the shared deploy job's id-token: write is the file's only write grant",
     );
-    // A called job gets no more than its caller grants, so both callers must
+    // A called job gets no more than its caller grants, so the caller must
     // grant exactly what it asks, or GitHub refuses the run at startup.
-    for (const caller of [WORKFLOW, join(WORKFLOW_DIR, "deploy-production.yml")]) {
-      assert.deepEqual(
-        Object.fromEntries(jobIn(caller, "deploy").keys.get("permissions")),
-        { contents: "read", "id-token": "write" },
-        `${caller.split("/").pop()}'s deploy job must grant what _deploy.yml's job asks`,
-      );
-    }
-    assert.equal(job("deploy-outcome").keys.get("permissions").get("issues"), "write");
-    // deploy-alert.mjs lists this workflow's newer runs to tell a queued run
-    // the concurrency group replaced from a real cancel (#2828), and reads the
-    // attempt's failed steps (#6734). Job-scoped: the file grants it nowhere else.
-    assert.equal(job("deploy-outcome").keys.get("permissions").get("actions"), "read");
-  });
-
-  it("keeps the alert job's trigger conditions exactly the deploy job's, plus always()", () => {
-    // `needs: [deploy]` does NOT stop a job that uses `always()` when its
-    // dependency is skipped, so this `if:` is the only thing keeping it from
-    // reporting "deployed NOTHING" on every CI-failed run. And a condition
-    // tightened on one job only would let the two disagree about when a deploy
-    // was attempted. Compared as one normalised expression, not a set of
-    // extracted conditions: a set drops boolean structure and ignores guards
-    // outside the extraction pattern.
-    const normalise = (expr) => expr.replace(/\s+/g, " ").trim();
-    const deployIf = normalise(job("deploy").if);
-    const outcomeIf = normalise(job("deploy-outcome").if);
-    assert.ok(outcomeIf.startsWith("always() && "), `deploy-outcome's if: must lead with always() &&, got: ${outcomeIf}`);
-    assert.doesNotMatch(deployIf, /always\(\)/);
-    assert.equal(outcomeIf.slice("always() && ".length), deployIf);
-    // Guards the comparison itself against two blocks read as the same
-    // trivial string.
-    assert.match(deployIf, /workflow_run\.conclusion == 'success'/);
-    assert.ok(deployIf.split("&&").length >= 4, "expected the deploy job's four guards");
+    assert.deepEqual(
+      Object.fromEntries(jobIn(CALLER, "deploy").keys.get("permissions")),
+      { contents: "read", "id-token": "write" },
+      "deploy-production.yml's deploy job must grant what _deploy.yml's job asks",
+    );
   });
 });
 
-describe("deploy-staging.yml: the source-map check (#2489)", () => {
+describe("_deploy.yml: the source-map check (#2489)", () => {
   const STAGING_CHECK = "Check Sentry has this commit's source maps (staging)";
 
   it("checks what this run built, from the trusted copy, after the hosts moved", () => {
@@ -603,64 +475,12 @@ describe("deploy-staging.yml: the source-map check (#2489)", () => {
     );
     assert.equal(outputs.get("sourcemaps-checked"), "${{ steps.sourcemaps-staging.outcome }}${{ steps.sourcemaps-production.outcome }}");
   });
-
-  it("files the alerts in deploy-outcome, after a successful deploy only", () => {
-    const alert = workflowSteps(WORKFLOW).find((s) => s.jobId === "deploy-outcome" && s.body.includes("sentry-sourcemaps-alert.mjs"));
-    assert.ok(alert, "deploy-outcome must run scripts/ci/sentry-sourcemaps-alert.mjs");
-    assert.equal(alert.if, "${{ !cancelled() && needs.deploy.result == 'success' }}");
-    assert.equal(alert.env.get("SOURCEMAPS"), "${{ needs.deploy.outputs.sourcemaps }}");
-    assert.equal(alert.env.get("SOURCEMAPS_CHECKED"), "${{ needs.deploy.outputs.sourcemaps-checked }}");
-    assert.equal(alert.env.get("GITHUB_TOKEN"), "${{ secrets.GITHUB_TOKEN }}");
-    // The environment and the commit come from this job's context: the deploy
-    // job's output can't carry either past the runner's masking.
-    assert.equal(alert.env.get("TARGET_ENVIRONMENT"), "staging");
-    assert.equal(alert.env.get("DEPLOY_SHA"), HEAD_SHA);
-    // The Sentry token stays in the deploy job: the job that writes issues never holds it.
-    assert.doesNotMatch(alert.body, /SENTRY_AUTH_TOKEN/);
-  });
 });
 
-describe("deploy-staging.yml: the rest of the repo keys on it", () => {
-  it("is what migration-snapshot.yml triggers on, by name", () => {
-    // `workflow_run.workflows` matches workflow NAMES. A rename here with no
-    // matching edit there stops the snapshot refreshing after staging
-    // migrates, and `migration-order` then judges staging from a stale one.
-    const snapshot = readFileSync(join(WORKFLOW_DIR, "migration-snapshot.yml"), "utf8");
-    const list = snapshot.match(/^\s+workflows:\s*\[([^\]]*)\]/m);
-    assert.ok(list, "migration-snapshot.yml has no workflow_run list");
-    const names = list[1].split(",").map((n) => n.trim().replace(/^"|"$/g, ""));
-    assert.ok(names.includes(workflowKeys(WORKFLOW).get("name")), `migration-snapshot.yml triggers on ${list[1]}`);
-  });
-
-  it("titles its run so that desktop-release.yml can read the commit back out", () => {
-    // A `workflow_run` event says which run finished, not which commit that run
-    // deployed, so the desktop release takes the commit from this title. A
-    // reworded title fails every desktop release after the merge.
-    const title = String(workflowKeys(WORKFLOW).get("run-name")).replace(/^"|"$/g, "");
-    assert.equal(title, `staging ${HEAD_SHA}`);
-
-    const sha = "0ca478e9105105ff7013834615eee81499813d0e";
-    const name = workflowSteps(join(WORKFLOW_DIR, "desktop-release.yml")).find((s) => s.name === "Name the commit");
-    assert.ok(name, "desktop-release.yml has no step named Name the commit");
-    const dir = mkdtempSync(join(tmpdir(), "name-the-commit-"));
-    try {
-      const output = join(dir, "output");
-      const run = spawnSync("bash", ["-c", stepRunScript(name)], {
-        encoding: "utf8",
-        env: { PATH: process.env.PATH, EVENT: "workflow_run", DEPLOY_TITLE: title.replace(HEAD_SHA, sha), GITHUB_OUTPUT: output },
-      });
-      assert.equal(run.status, 0, run.stdout + run.stderr);
-      assert.equal(readFileSync(output, "utf8").trim(), `sha=${sha}`);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("is the only workflow that calls the shared job for staging; production's caller is the other", () => {
-    // A second caller with `environment: staging` would migrate staging and
-    // ship its frontends with none of the step text the test below looks for,
-    // outside the run the snapshot publisher and the migration gates watch
-    // (#2804 review). The same holds for production: one dispatch, one caller.
+describe("_deploy.yml: its callers", () => {
+  it("is called by deploy-production.yml alone", () => {
+    // A second caller would migrate and ship outside the run the snapshot
+    // publisher and the migration gates watch (#2804 review).
     const callers = [];
     for (const file of workflowFiles().filter((f) => f !== "_deploy.yml")) {
       for (const j of workflowJobs(join(WORKFLOW_DIR, file))) {
@@ -669,6 +489,6 @@ describe("deploy-staging.yml: the rest of the repo keys on it", () => {
         callers.push(`${file}/${j.jobId}:${j.keys.get("with")?.get("environment")}`);
       }
     }
-    assert.deepEqual(callers.sort(), ["deploy-production.yml/deploy:production", "deploy-staging.yml/deploy:staging"]);
+    assert.deepEqual(callers, ["deploy-production.yml/deploy:production"]);
   });
 });
