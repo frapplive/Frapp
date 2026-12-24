@@ -1,4 +1,5 @@
 import type {
+  BillingInterval,
   ChapterBillingStart,
   CouncilType,
   RecruitmentModel,
@@ -14,7 +15,7 @@ export interface Chapter {
   name: string;
   university: string;
   /**
-   * The tenant kind (ADR-27, 20261123194106): a chapter or a council, both
+   * The tenant kind (20261123194106): a chapter or a council, both
    * rows of this table. `not null default 'chapter'`. Optional here only
    * because the narrower projections don't select it. Never derived from
    * `org_archetype`.
@@ -47,7 +48,15 @@ export interface Chapter {
    */
   billing_start?: ChapterBillingStart;
   founding_number?: number | null;
+  /**
+   * What the Stripe subscription says about money and dates (#8877), as a
+   * copy. The database fills in the first `current_period_end`.
+   */
   current_period_end?: string | null;
+  billing_interval?: BillingInterval | null;
+  subscription_ends_at?: string | null;
+  card_on_file?: boolean;
+  first_charge_pending?: boolean;
   accent_color: string | null;
   logo_path: string | null;
   /**

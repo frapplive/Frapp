@@ -13,7 +13,7 @@ action file is not on disk yet when the runner resolves it.
 | Action | What it does |
 | --- | --- |
 | [`node-setup`](./node-setup/action.yml) | `actions/setup-node` at the one pinned `node-version`, then the install the required `install:` input names: `ci` (`npm ci`), `omit-dev` (`npm ci --omit=dev`) or `none`. The two installing modes restore the `~/.npm` download cache, never `node_modules`. Every job that sets up Node calls it, except the three exceptions in the rules below (#1541). |
-| [`turbo-packages-build`](./turbo-packages-build/action.yml) | ADR-15 lever (A): restores the `.turbo` cache and builds `packages/*`. One producer (`changes`, `save: "true"`); the consumers are the `ci.yml` jobs that call it. |
+| [`turbo-packages-build`](./turbo-packages-build/action.yml) | Restores the `.turbo` cache and builds `packages/*`. One producer (`changes`, `save: "true"`); the consumers are the `ci.yml` jobs that call it. |
 | [`playwright-os-deps`](./playwright-os-deps/action.yml) | Chromium's OS packages for the Playwright job (`web-app-walk`): cached `.debs`, then Playwright's offline `install-deps --dry-run` check, and the apt mirrors only when that check finds something missing. The calling step sets `timeout-minutes`, which a composite step can't. Pinned by `scripts/ci/__tests__/playwright-install-deps-retry.test.mjs`. |
 | [`infisical-secrets`](./infisical-secrets/action.yml) | The credential preflight plus the `Infisical/secrets-action` injection for one environment. Call-site roster: `EXPECTED` in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`. |
 | [`db-offsite-backup`](./db-offsite-backup/action.yml) | Dump one Supabase project with the Supabase CLI, upload to the offsite bucket under `<environment>/<label>/`, read it back, prune past retention. Asserts the injected `SUPABASE_PROJECT_REF` against `.github/environments.json` before linking. 2 call sites (staging, production) in `db-backup.yml`. |
@@ -128,5 +128,5 @@ gate pass vacuously. Git does not track empty directories, so without a committe
 here, removing the last composite action would fail that gate with a message about
 Infisical slugs — which would be a long way from the actual cause.
 
-Background: ADR-15's 2026-09-02 amendment in [`spec/architecture/adr/adr-15.md`](../../spec/architecture/adr/adr-15.md),
-and the **Composite actions** row in [`agent-infra.md`](../../docs/ci-cd/agent-infra.md).
+Where agents are sent here from: the **Composite actions** row in
+[`agent-infra.md`](../../docs/ci-cd/agent-infra.md).

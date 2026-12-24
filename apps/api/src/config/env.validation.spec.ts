@@ -18,7 +18,6 @@ describe('validateEnv', () => {
     SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
     STRIPE_SECRET_KEY: 'sk_test_x',
     STRIPE_WEBHOOK_SECRET: 'whsec_x',
-    STRIPE_PRICE_ID: 'price_x',
   };
 
   it('accepts a config carrying every required variable', () => {
@@ -60,7 +59,6 @@ describe('validateEnv', () => {
     'SUPABASE_SERVICE_ROLE_KEY',
     'STRIPE_SECRET_KEY',
     'STRIPE_WEBHOOK_SECRET',
-    'STRIPE_PRICE_ID',
   ] as const)('throws naming %s when it is absent', (name) => {
     const { [name]: _omitted, ...missing } = complete;
     expect(() => validateEnv(missing)).toThrow(
@@ -83,16 +81,16 @@ describe('validateEnv', () => {
   });
 
   it('rejects a non-string value', () => {
-    expect(() => validateEnv({ ...complete, STRIPE_PRICE_ID: 42 })).toThrow(
-      'Missing required environment variables: STRIPE_PRICE_ID',
-    );
+    expect(() =>
+      validateEnv({ ...complete, STRIPE_WEBHOOK_SECRET: 42 }),
+    ).toThrow('Missing required environment variables: STRIPE_WEBHOOK_SECRET');
   });
 
   it('names every missing variable in one error, not just the first', () => {
     expect(() =>
       validateEnv({ SUPABASE_URL: 'https://example.supabase.co' }),
     ).toThrow(
-      'Missing required environment variables: SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID',
+      'Missing required environment variables: SUPABASE_SERVICE_ROLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET',
     );
   });
 
@@ -249,8 +247,8 @@ describe('validateEnv', () => {
     });
   });
 
-  // ADR-28. The rules themselves are covered in `ai-config.spec.ts`; this
-  // pins that boot applies them.
+  // The rules themselves are covered in `ai-config.spec.ts`; this pins that
+  // boot applies them.
   describe('the AI switches', () => {
     it('boots with none set, and with the documented values', () => {
       expect(() => validateEnv({ ...complete })).not.toThrow();

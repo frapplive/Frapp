@@ -36,8 +36,8 @@ import type { ChatMessage } from "./types";
  * a Doodle or a Calendly meeting poll does; each member answers **Yes**, **If
  * needed** or **No** for each. A member's answers are their one
  * `chat_message_actions` row with `action_type: "availability"` and
- * `payload.answers`, a map from time to answer, changed in place as a vote is
- * (ADR-07). Names are shown per time: who's free is the point.
+ * `payload.answers`, a map from time to answer, changed in place as a vote is.
+ * Names are shown per time: who's free is the point.
  *
  * The card closes as a poll does, at its end time or early by its organizer
  * or a `channels:manage` holder. The organizer then **Schedule**s a time: the

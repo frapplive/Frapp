@@ -273,6 +273,21 @@ describe('SupabaseChapterRepository — tenant scope', () => {
       );
     });
 
+    it('claims for a chapter in its free period, which is active with none', async () => {
+      await repo.update(CHAPTER_B, {
+        subscription_id: null,
+        subscription_status: 'active',
+      });
+
+      const claimed = await repo.claimSubscriptionId(
+        CHAPTER_B,
+        'sub_early_card',
+        null,
+      );
+
+      expect(claimed?.subscription_id).toBe('sub_early_card');
+    });
+
     it('returns null when another subscription already owns the row', async () => {
       const claimed = await repo.claimSubscriptionId(
         CHAPTER_B,

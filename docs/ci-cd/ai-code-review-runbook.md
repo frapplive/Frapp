@@ -13,7 +13,7 @@ There is no AI review job in CI. The only review gate is a Git hook on the machi
 4. Mark the new commit: `node scripts/diff-review-scope.mjs --mark`.
 5. Push.
 
-A branch is reviewed once, before its **first** push (Paul, 2026-11-10; [ADR-23](../../spec/architecture/adr/adr-23.md) amendment 2). Later pushes to it need nothing.
+A branch is reviewed once, before its **first** push (Paul, 2026-11-10). Later pushes to it need nothing.
 
 `git push --no-verify` skips the gate. When that is right: [`AGENTS.md` § Claude Code web sandbox](../../AGENTS.md#claude-code-web-sandbox).
 

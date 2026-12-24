@@ -2,7 +2,10 @@ import type { TenantSlug } from '../entities/tenant-slug.entity';
 
 export const TENANT_SLUG_REPOSITORY = 'TENANT_SLUG_REPOSITORY';
 
-/** The `tenant_slugs` registry (ADR-27 decision 5). Read-only in step 1. */
+/**
+ * The `tenant_slugs` registry. Read-only: the database gives a new chapter its
+ * slug.
+ */
 export interface ITenantSlugRepository {
   /**
    * The slug's row, current or retired, whoever holds it, or null. Slugs are

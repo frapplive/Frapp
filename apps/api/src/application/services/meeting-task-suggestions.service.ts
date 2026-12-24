@@ -173,7 +173,7 @@ export interface SeriesOpenActionItems {
  * Suggested tasks from minutes (#4313, `spec/behavior/meetings.md`
  * § Suggested tasks). When minutes are posted, each action item becomes a
  * suggested task an officer accepts, changes or dismisses; nothing is a task
- * until they do (ADR-28 decision 11).
+ * until they do.
  *
  * - **Posted minutes only.** A draft is its author's, and its action items
  *   are still being written.

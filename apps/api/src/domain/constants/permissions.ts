@@ -114,7 +114,7 @@ export const SystemPermissions = {
 
   SEMESTER_ROLLOVER: 'semester:rollover',
 
-  // AI (ADR-28). `AI_USE` is in every starting tier (#4308), so a chapter
+  // AI. `AI_USE` is in every starting tier (#4308), so a chapter
   // created today lets every active member use the AI features the president
   // turns on, once that member says yes on the AI sheet; Alumni, outside the
   // tiers, do not hold it. `AI_ACT` is held by no seeded role. `AI_USE` gates

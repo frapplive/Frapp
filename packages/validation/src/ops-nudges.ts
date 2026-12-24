@@ -25,11 +25,10 @@
  * ## No trial language, deliberately
  *
  * The copy below says what enabling the module does, and nothing about a trial.
- * A 14-day trial does exist, but it is **chapter-level, once per chapter, opened
- * at Stripe checkout** (`spec/behavior/billing.md`) — not per-module. Per-module
- * trial state with a countdown is unbuilt and tracked separately (#485), and
- * `grantTrial` is keyed on ever having held a subscription, so for a chapter
- * that already used its one trial a "14-day trial" nudge would simply be false.
+ * A chapter starts with free days, but they are the whole chapter's and come
+ * once (`spec/behavior/billing.md`) — not per-module. Per-module trial state
+ * with a countdown is unbuilt and tracked separately (#485), so a "trial"
+ * nudge would simply be false for a chapter whose free days are over.
  * The canonical spec line prescribes no trial language; the phrasing suggested
  * in #492's context block predates that and was not adopted.
  */

@@ -160,7 +160,7 @@ Both go through `scripts/ci/deploy-vercel.mjs`, which stamps every deployment wi
 - a Git link that has come back. The production guardrail treats that as a violation
   (`assertVercelNoGitLink` in `scripts/ci/production-guardrails.mjs`).
 
-Canonical record: [ADR-21](../../../spec/architecture/adr/adr-21.md).
+Why they were unlinked is on `frapp-internal/decisions/deploys.mdx`. It is a past pick, not a limit.
 
 From a session, use the Vercel MCP (`list_deployments`, `get_deployment`,
 `list_deployment_events`). On a laptop, with a Vercel token of your own in `VERCEL_API_KEY`:

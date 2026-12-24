@@ -83,7 +83,7 @@ jobs:
   # A `workflow_run` failure lands on no commit and no PR, so without this a
   # failed staging deploy produced no commit status, no PR check and no
   # notification. That hid a 100% deploy failure rate for 71 days (#763), and
-  # ADR-21's Git unlink froze both staging hosts for days (#1674).
+  # disconnecting Vercel from Git froze both staging hosts for days (#1674).
   #
   # Writes a step summary and an annotation saying whether this run DEPLOYED,
   # FAILED, found the API UP TO DATE (plan `current`; the frontends uploaded

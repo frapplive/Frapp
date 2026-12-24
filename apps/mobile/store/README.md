@@ -56,19 +56,18 @@ lost its headline there and was replaced the same day.
 **App Store screenshot size.** 1206 × 2622, the size the console took on 2026-11-05; the
 pipeline renders it directly since 2026-11-12: `frapp-internal/releases/store-screenshots.mdx`.
 
-**The product is Frapp** ([ADR-25](../../../spec/architecture/adr/adr-25.md),
-2026-09-23). The App Store **listing** name is **`Frapp: Chapter Hub`**. The
+**The product is Frapp** (Paul, 2026-09-23; it was Signet). The App Store **listing** name is **`Frapp: Chapter Hub`**. The
 owner claimed it in App Store Connect on 2026-09-23, replacing `Signet: Chapter
 Hub`. The listing needs a suffix because listing names are globally unique, and
 plain `Frapp` is already taken (app id `1540087188`), as plain `Signet` was (app
 id `1483581287`).
 
 **The home screen says Frapp.** Chrome (home screen, iOS Settings) comes from
-`expo.name` in [`apps/mobile/app.json`](../app.json). ADR-25's step 2
+`expo.name` in [`apps/mobile/app.json`](../app.json). The rename
 ([#2577](https://github.com/pdcarlson/Frapp/issues/2577)) moved that string, the
 iOS permission prompts and the in-app copy from Signet to **Frapp**, and the
 listing text below (description, review notes) with them. A build made before
-step 2 merged still says Signet. Before submitting, check that `expo.name` is
+that merged still says Signet. Before submitting, check that `expo.name` is
 `Frapp` in `app.json` at the build's commit, or that the installed TestFlight
 build's home-screen name reads Frapp.
 [`frapp-naming.test.mjs`](../../../scripts/ci/__tests__/frapp-naming.test.mjs)
@@ -76,8 +75,8 @@ fails CI when a line of `apps/mobile`'s source says Signet outside the comment
 the line starts with. It can't see Signet on a line that itself starts like a
 comment (a template or JSX text line beginning `*` or `//`), it reads the
 source rather than the built binary, so look at the build itself too. Text the
-server sends (API messages, the system actor's name) moved in ADR-25's step 3,
-and the same test's API walk keeps it there. The bundle id and Android package (`live.frapp.mobile`), slug,
+server sends (API messages, the system actor's name) moved
+separately, and the same test's API walk keeps it there. The bundle id and Android package (`live.frapp.mobile`), slug,
 scheme, and every public URL are **frapp** permanently; the full list is
 [`brand-identity.md` § 1](../../../spec/ui/brand-identity.md#1-identity). The
 trademark record is on #1901; this file is the listing paste.
@@ -88,7 +87,7 @@ trademark record is on #1901; this file is the listing paste.
 | --- | --- |
 | Name (App Store listing, 30 chars) | Frapp: Chapter Hub (claimed 2026-09-23; was Signet: Chapter Hub) |
 | Name (Google Play listing, 30 chars) | Frapp: Chapter Hub, entered 2026-11-05 to match the App Store ([#2720](https://github.com/pdcarlson/Frapp/issues/2720)). Play names aren't unique, so plain Frapp should have been allowed *(rule unverified)*; the owner chose to match |
-| Display name (home screen, from `expo.name`) | Frapp (Signet until ADR-25 step 2) |
+| Display name (home screen, from `expo.name`) | Frapp (Signet until [#2577](https://github.com/pdcarlson/Frapp/issues/2577)) |
 | Subtitle (iOS, 30 chars) / Short description (Android, 80 chars) | Your chapter, in one place |
 | Bundle id / package | `live.frapp.mobile` |
 | Category | Productivity (primary); Social Networking (secondary, iOS) |
@@ -911,7 +910,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 | --- | --- |
 | Is all user data encrypted in transit? | **Yes.** Every endpoint the binary calls is HTTPS: `api.frapp.live`, Supabase, Sentry, PostHog and Expo |
 | Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: You → Settings → Delete account, or Delete account in the join screen's Account menu or on the Terms prompt. On the web dashboard: My Profile → Delete account. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
-| Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since ADR-25 step 5 ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
+| Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since the landing site was renamed ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
 | Independent security review | No |
 | Families policy | Not applicable. The app isn't in the Families program, and its target audience is adults (§ Android-specific) |
 

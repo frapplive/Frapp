@@ -1,5 +1,5 @@
 /**
- * Which web app the shell loads (ADR-29 decision 3).
+ * Which web app the shell loads.
  *
  * A build opens its own environment's web app (`variant.ts`): Frapp opens
  * production and Frapp Staging opens staging. An installed app opens nothing

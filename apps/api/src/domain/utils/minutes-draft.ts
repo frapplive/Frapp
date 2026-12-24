@@ -464,8 +464,8 @@ type DraftedDecision = MeetingDraftOutput['decisions'][number];
 type DraftedConflict = NonNullable<MeetingDraftOutput['conflicts']>[number];
 
 /**
- * Frapp's checks on a model's draft, run before anything reaches the editor
- * (ADR-28 decision 4). Deterministic: the same output and sources always give
+ * Frapp's checks on a model's draft, run before anything reaches the
+ * editor. Deterministic: the same output and sources always give
  * the same draft.
  */
 export function verifyMinutesDraft(

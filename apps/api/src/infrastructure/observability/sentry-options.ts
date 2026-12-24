@@ -74,8 +74,7 @@ export const SENTRY_NODE_FETCH_INTEGRATION_OPTIONS = {
 };
 
 /**
- * The AI SDK integrations this API leaves out altogether (#3280, ADR-28
- * decision 12). With tracing on, SDK v11's default set includes
+ * The AI SDK integrations this API leaves out altogether (#3280). With tracing on, SDK v11's default set includes
  * `Anthropic_AI` and `Google_GenAI`, which wrap the provider clients the AI
  * gateway loads (`@anthropic-ai/sdk`, `@google/genai`).
  *
@@ -113,7 +112,7 @@ export const SENTRY_REPLACED_INTEGRATION_NAMES = ['Http', 'NodeFetch'] as const;
  * rest), replace the two that would otherwise attach PII-shaped bags, and
  * leave out the two AI SDK ones ({@link SENTRY_REMOVED_INTEGRATION_NAMES}).
  *
- * Do not add `@opentelemetry/sdk-node` (ADR-22). Sentry's own
+ * Do not add `@opentelemetry/sdk-node`. Sentry's own
  * instrumentation produces the API's spans without any OpenTelemetry tracer
  * provider; see `enableOpenTelemetrySetup` below.
  */
@@ -215,7 +214,7 @@ export function buildSentryOptions(dsn: string): NodeOptions {
     tracesSampler: () => tracesSampleRate,
     ignoreSpans: SENTRY_IGNORED_SPANS,
     /**
-     * Sentry owns the API's tracing (ADR-22), and under SDK v11 it does so
+     * Sentry owns the API's tracing, and under SDK v11 it does so
      * without an OpenTelemetry tracer provider: it isolates requests with
      * its own AsyncLocalStorage strategy and emits spans from its own
      * instrumentation. `false` is v11's Node default, set explicitly so the

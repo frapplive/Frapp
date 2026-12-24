@@ -1,11 +1,11 @@
 import { z } from "zod";
 
 /**
- * Tenant slugs and kinds (ADR-27 decision 5, `spec/architecture/adr/adr-27.md`).
+ * Tenant slugs and kinds.
  *
  * A tenant is a chapter or a council, both rows of `chapters`, told apart by
- * `chapters.kind`. Each has one current slug in `tenant_slugs`, the name its
- * pages will live under (`/c/<slug>/…`, rollout step 2).
+ * `chapters.kind`. Each has one current slug in `tenant_slugs`, meant for page
+ * addresses that name the tenant (`/c/<slug>/…`). No page has one yet.
  */
 export const TENANT_KINDS = ["chapter", "council"] as const;
 export type TenantKind = (typeof TENANT_KINDS)[number];

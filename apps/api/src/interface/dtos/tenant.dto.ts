@@ -5,7 +5,7 @@ import { TENANT_KINDS, type TenantKind } from '@repo/validation';
 export class ResolveTenantQueryDto {
   @ApiProperty({
     description:
-      "The slug from the page's URL (`/c/<slug>/…`). Matched in lower case; anything that is not a slug the caller's own tenant holds or held answers 404.",
+      "The tenant's URL slug. Matched in lower case; anything that is not a slug the caller's own tenant holds or held answers 404.",
     example: 'fiji-rpi',
     maxLength: 64,
   })
@@ -15,7 +15,7 @@ export class ResolveTenantQueryDto {
 }
 
 /**
- * A tenant the caller belongs to, found by its slug (ADR-27, #5918). The
+ * A tenant the caller belongs to, found by its slug (#5918). The
  * client sends `id` as `x-chapter-id` from that page on.
  */
 export class ResolvedTenantDto {

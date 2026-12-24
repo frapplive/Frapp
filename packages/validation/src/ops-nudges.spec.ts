@@ -25,10 +25,10 @@ describe("OPS_NUDGE_MODULES", () => {
 
   // The nudge copy is the one place a module's *pitch* is written. The trial
   // language suggested in #492's context block was deliberately not adopted:
-  // the 14-day trial is chapter-level and once-per-chapter (opened at Stripe
-  // checkout, `spec/behavior/billing.md`), not per-module — per-module trial
-  // state is #485 and unbuilt — so a "14-day trial" nudge would be false for
-  // any chapter that has already held a subscription. This asserts the absence
+  // the free days a chapter starts with are the whole chapter's and come once
+  // (`spec/behavior/billing.md`), not per-module — per-module trial state is
+  // #485 and unbuilt — so a "trial" nudge would be false for any chapter
+  // whose free days are over. This asserts the absence
   // so a later well-meaning copy edit has to read that reasoning first.
   it("promises no trial in any nudge copy", () => {
     for (const module of OPS_NUDGE_MODULES) {
