@@ -28,16 +28,8 @@ export function QrSvg({ value, label }: { value: string; label: string }) {
       aria-label={label}
       viewBox={`${-QUIET_SQUARES} ${-QUIET_SQUARES} ${box} ${box}`}
       shapeRendering="crispEdges"
-      className="fr:block fr:size-full"
+      className="fr:block fr:size-full fr:bg-main-button"
     >
-      <rect
-        x={-QUIET_SQUARES}
-        y={-QUIET_SQUARES}
-        width={box}
-        height={box}
-        fill="currentColor"
-        className="fr:text-main-button"
-      />
       <path d={path} fill="currentColor" className="fr:text-on-main-button" />
     </svg>
   );
