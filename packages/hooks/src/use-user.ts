@@ -162,7 +162,8 @@ export const PROFILE_QUERY_FILTERS: readonly InvalidateQueryFilters[] = [
   { queryKey: ["alumni"] },
 ];
 
-function invalidateProfileReads(
+/** Reads them all again. */
+export function invalidateProfileReads(
   queryClient: ReturnType<typeof useQueryClient>,
 ) {
   return Promise.all(

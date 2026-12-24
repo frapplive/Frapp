@@ -155,11 +155,11 @@ export const UI_EVENTS = {
    */
   copied: ["target", "ok", "why", "count", "left_out"],
   /**
-   * The email for after graduation (#8922): `action` is `send` (a code went
-   * out), `confirm` (the code was checked) or `remove`, and `ok` whether it
-   * worked. Never the address; a refusal's code is on `request-failed`.
+   * The emails a member shares (#8944): `action` is `send` (a code went out),
+   * `confirm` (the code was checked), `prefer` or `remove`, and `ok` whether
+   * it worked. Never the address; a refusal's code is on `request-failed`.
    */
-  "alumni-email": ["action", "ok"],
+  "contact-email": ["action", "ok"],
   /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or

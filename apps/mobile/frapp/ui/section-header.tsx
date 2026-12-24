@@ -11,6 +11,7 @@ import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, size, space, text } from "../theme";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
+import { holdHoverWord, useHoverWord } from "./hover-word";
 import { SECTION_HEADER_INK } from "./on-wash";
 import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
@@ -171,6 +172,11 @@ type LinkButtonProps = {
    * unread): it stays where it is, greyed, and a press does nothing.
    */
   disabled?: boolean;
+  /**
+   * Why it can't be done yet, as `Button`'s: greyed, and a press says the
+   * reason instead of acting. `null` or absent: it can be done.
+   */
+  unmet?: string | null;
   /** What a press does, for a screen reader, where the label doesn't say. */
   hint?: string;
 };
@@ -185,34 +191,44 @@ export function LinkButton({
   onPress,
   size: role = "label",
   disabled = false,
+  unmet = null,
   hint,
 }: LinkButtonProps) {
   const accent = useAccent();
+  const { anchor, show: say, node: reason } = useHoverWord();
+  holdHoverWord(unmet);
+  const greyed = disabled || unmet !== null;
   // Inside a screen-wide swipe, a slide that starts on the link is the
   // swipe's, never a press (`lib/swipe-claim.ts`).
-  const press = useGuardedBySwipe(onPress) ?? undefined;
+  const press =
+    useGuardedBySwipe(unmet === null ? onPress : () => say(unmet)) ?? undefined;
   return (
-    <Pressable
-      {...pressTag(track ?? label, disabled ? "greyed" : undefined)}
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      accessibilityHint={hint}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      hitSlop={LINK_REACH[role]}
-      onPress={press}
-      style={({ pressed }) => pressed && styles.linkPressed}
-    >
-      <Text
-        style={[
-          role === "label" ? styles.link : styles.linkMeta,
-          { color: disabled ? color.textOff : accent.text },
-        ]}
-        numberOfLines={1}
+    // As `Button`'s: the reason is placed beside this view, and `collapsable`
+    // keeps it measurable on Android.
+    <View ref={anchor} collapsable={false}>
+      <Pressable
+        {...pressTag(track ?? label, greyed ? "greyed" : undefined)}
+        accessibilityRole="link"
+        accessibilityLabel={label}
+        accessibilityHint={unmet ?? hint}
+        accessibilityState={{ disabled: greyed }}
+        disabled={disabled}
+        hitSlop={LINK_REACH[role]}
+        onPress={press}
+        style={({ pressed }) => pressed && unmet === null && styles.linkPressed}
       >
-        {label}
-      </Text>
-    </Pressable>
+        <Text
+          style={[
+            role === "label" ? styles.link : styles.linkMeta,
+            { color: greyed ? color.textOff : accent.text },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </Pressable>
+      {reason}
+    </View>
   );
 }
 

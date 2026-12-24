@@ -36,8 +36,9 @@ export interface UserContact {
   id: string;
   display_name: string;
   email: string;
-  /** What an alumnus is reached at instead, when they gave one (#8922). */
-  alumni_email?: string | null;
+  /** Their other emails and the preferred one, as on {@link User}. */
+  contact_email?: string | null;
+  contact_emails?: string[];
 }
 
 export interface User {
@@ -45,12 +46,14 @@ export interface User {
   supabase_auth_id: string;
   email: string;
   /**
-   * The email they gave for after graduation (#8922), proved by a code, or
-   * null. Their chapters see it instead of `email` once they are an alumnus;
-   * it never signs anyone in. Optional so fixtures that predate it still
+   * The one of `contact_emails` they prefer to be reached at, or null for
+   * `email` (#8944). Read both through `preferredEmail` and `otherEmails`
+   * (`@repo/validation`). Optional so fixtures that predate them still
    * type-check.
    */
-  alumni_email?: string | null;
+  contact_email?: string | null;
+  /** Emails they added beside `email`, each proved by a code. */
+  contact_emails?: string[];
   display_name: string;
   /**
    * First and last name (2026-12-07), kept beside `display_name`: the member
@@ -150,8 +153,13 @@ export interface UserProfileCorrection {
   graduation_year?: number | null;
 }
 
-/** A row of `alumni_email_codes`: one code sent for `users.alumni_email`. */
-export interface AlumniEmailCode {
+/** The emails a person added, and the one they prefer (null: sign-in). */
+export type ContactEmails = Required<
+  Pick<User, 'contact_email' | 'contact_emails'>
+>;
+
+/** A row of `contact_email_codes`: one code sent for `users.contact_emails`. */
+export interface ContactEmailCode {
   id: string;
   user_id: string;
   email: string;
