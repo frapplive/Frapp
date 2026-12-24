@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -214,10 +214,16 @@ describe("EmojiPicker", () => {
  */
 describe("the picker's chunk", () => {
   it("keeps the catalogue out of everything a message row imports", () => {
+    const rowFiles = readdirSync(__dirname).filter(
+      (file) => /^(use-)?row-.*\.tsx?$/.test(file) && !file.includes(".spec."),
+    );
+    expect(rowFiles).toContain("row-words.tsx");
+    expect(rowFiles).toContain("use-row-parts.ts");
     for (const file of [
       "emoji-picker.tsx",
       "emoji-choices.ts",
       "message-row.tsx",
+      ...rowFiles,
     ]) {
       const source = readFileSync(join(__dirname, file), "utf8");
       expect(source, file).not.toMatch(

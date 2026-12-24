@@ -119,7 +119,7 @@ export function schoolPieceGroups(
 
 /** In the empty address field: it is someone else's, so not "you@". */
 export function schoolSharePlaceholder(domains: readonly string[]): string {
-  return `name@${domains[0] ?? "school.edu"}`;
+  return `name@${domains.length === 1 ? domains[0] : "school.edu"}`;
 }
 
 /**
