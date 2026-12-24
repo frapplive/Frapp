@@ -346,3 +346,12 @@ GET /v1/rush/bid-night api path removed without deprecation
 # These two stay as 410s with the same answer shape. A listed build still sends the body; nothing reads it.
 POST /v1/rush/candidates/{id}/bid/accept removed the request body
 POST /v1/rush/candidates/{id}/bid/rescind removed the request body
+
+# #8962 replaced the one email for after graduation with several contact emails, and took its calls out. v0.58.0, built
+# just before that, was promoted to stable just after it, so stable's web app and phone update DO call these three:
+# that row in Settings, Account can't send a code, save or remove. Paul's pick (2026-12-24): allow it, and promote a
+# release that has #8962. PostHog counted no `alumni-email` event in production in the three days before. #8990 is for
+# Promote to catch this. These lines go once stable's two newest releases both have #8962.
+[stable] POST /v1/users/me/alumni-email api path removed without deprecation
+[stable] POST /v1/users/me/alumni-email/confirm api path removed without deprecation
+[stable] DELETE /v1/users/me/alumni-email api path removed without deprecation
