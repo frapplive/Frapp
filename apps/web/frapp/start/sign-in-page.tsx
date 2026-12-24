@@ -11,7 +11,7 @@ import {
 import { describeOAuthReturnError } from "@repo/hooks/auth-error-copy";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
-import { START_WORDS } from "@repo/validation";
+import { CHECK_IN_LINK_PATH, START_WORDS } from "@repo/validation";
 import { resolveRedirectPath } from "@/lib/auth/redirect";
 import {
   getLiveSessionUser,
@@ -139,14 +139,15 @@ function useWayIn(redirectTo: string) {
       router.replace(redirectTo);
       return;
     }
-    const chapters = await soon(
-      queries.fetchQuery(accessibleChaptersQuery(client)),
-    );
+    // Whoever scans a council's code may be in no chapter (#8909).
+    const chapters = isUnderRoute(pathname, CHECK_IN_LINK_PATH)
+      ? null
+      : await soon(queries.fetchQuery(accessibleChaptersQuery(client)));
     if (chapters?.length === 0) {
       router.replace(JOIN_PATH);
       return;
     }
-    // Not known in time: the app's own gate sends them on.
+    // Not known: the page itself, or the app's own gate, sends them on.
     setAway("through");
     open(redirectTo);
   }
