@@ -52,10 +52,12 @@ export function LockMark({
 
 /**
  * "View only" with the lock: a section header's `action`, for a part of a
- * page the viewer can read but not change. Its word on a tap is the reason.
+ * page the viewer can read but not change. Its word on a tap is the reason. Nothing on a
+ * page that locks whole, whose own row already says it.
  */
 export function ViewOnly({ why }: { why?: string | null }) {
   const word = why || LOCKED_WORDS.why;
+  if (useContext(LockedHereContext)) return null;
   return (
     <HoverWord
       word={word}

@@ -1,4 +1,5 @@
 import { can, type AskAccess } from "@repo/validation";
+import { useChatOnly } from "./chapter-gates";
 import { onFirstTry, type ReadsState } from "./first-try";
 import { useActStatus } from "./use-act";
 import {
@@ -55,7 +56,9 @@ export interface AiSurfaces {
  * What decides the answer that each app reads its own way. `council`: the
  * open tenant is known to be a council (ADR-27), which has no AI yet: every
  * `/v1/ai` chapter route refuses it (#5933), so it reads as a server without
- * AI and no surface is drawn.
+ * AI and no surface is drawn. So does a chat only chapter (#8877): the server
+ * refuses its questions, and each member's threads can still be deleted in
+ * Settings.
  */
 export interface AiSurfacesInput {
   council: boolean;
@@ -63,7 +66,8 @@ export interface AiSurfacesInput {
 
 export function useAiSurfaces({ council }: AiSurfacesInput): AiSurfaces {
   const consent = useAiConsent();
-  const available = council ? false : aiAvailableFrom(consent);
+  const chatOnly = useChatOnly();
+  const available = council || chatOnly ? false : aiAvailableFrom(consent);
   const settings = useAiChapterSettings({ enabled: available === true });
   const permissionsQuery = useMyPermissions();
   const permissionsRead = Array.isArray(permissionsQuery.data?.permissions)

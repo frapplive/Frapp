@@ -662,6 +662,7 @@ describe("the minutes editor on the phone", () => {
   it("offers no form for minutes the member may read but not change", async () => {
     state.read = {
       status: "readOnly",
+      opens: null,
       meeting: ready().meeting,
     };
     await draw();

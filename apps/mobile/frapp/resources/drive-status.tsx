@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import {
+  useChatOnly,
   DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
   driveFolderLine,
@@ -41,6 +42,7 @@ const STATE_TINT: Record<DriveSyncState, string> = {
 export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const status = useGoogleDriveStatus({ enabled });
   const sync = useSyncGoogleDrive();
+  const chatOnly = useChatOnly();
   const [open, setOpen] = useState(false);
   const go = useShellNav();
   const connection = status.data?.connection ?? null;
@@ -88,7 +90,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           </Text>
           {shortfall ? <Text style={styles.line}>{shortfall}</Text> : null}
           <View style={styles.actions}>
-            {state !== "lost" ? (
+            {state !== "lost" && !chatOnly ? (
               <Button
                 variant="main"
                 label={DRIVE_STATUS_WORDS.checkAgain}

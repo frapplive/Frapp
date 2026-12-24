@@ -136,6 +136,21 @@ describe('billingReminder', () => {
     ).toBeNull();
   });
 
+  it('says that a canceled plan is over, for two days', () => {
+    const chapter = founding({
+      subscription_status: 'canceled',
+      first_charge_pending: false,
+      subscription_ends_at: '2027-11-01T10:00:00.000Z',
+    });
+    expect(dueDays(chapter, '2027-10-20', '2027-11-20')).toEqual([
+      '2027-11-01 plan_ended exec',
+    ]);
+    const reminder = billingReminder(chapter, noon('2027-11-01'))!;
+    expect(reminder.on).toBe('2027-10-31');
+    expect(isFreshReminder(reminder, noon('2027-11-03'))).toBe(true);
+    expect(isFreshReminder(reminder, noon('2027-11-04'))).toBe(false);
+  });
+
   it.each([
     ['one we pay for', { billing_start: 'on_us' as const }],
     ['a test chapter', { synthetic: true }],
@@ -146,6 +161,24 @@ describe('billingReminder', () => {
 });
 
 describe('isFreshReminder', () => {
+  // Each began after its one day had passed, so nothing had been said yet.
+  it.each([
+    ['a card added in the last week', { card_on_file: true }, 'first_charge'],
+    [
+      'a plan canceled in the last week',
+      {
+        first_charge_pending: false,
+        subscription_ends_at: '2027-09-01T10:00:00.000Z',
+      },
+      'plan_ending',
+    ],
+  ])('still says %s', (_name, overrides, kind) => {
+    const now = noon('2027-08-30');
+    const reminder = billingReminder(founding(overrides), now)!;
+    expect(reminder.kind).toBe(kind);
+    expect(isFreshReminder(reminder, now)).toBe(true);
+  });
+
   it('still goes out two days late, and no later', () => {
     const now = noon('2027-08-18');
     const reminder = billingReminder(founding(), now)!;

@@ -14,6 +14,7 @@ import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -84,7 +85,16 @@ export class ChapterConfigController {
     return this.configService.getConfig(chapterId);
   }
 
+  // The ones that are about chat, inviting people or privacy.
   @Patch(':id/config')
+  @FreeTier({
+    fields: [
+      'analytics_opt_out',
+      'birthday_channel_id',
+      'default_invite_role_id',
+      'nicknames_enabled',
+    ],
+  })
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
     summary:

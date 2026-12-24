@@ -851,6 +851,32 @@ describe('ChapterGuard', () => {
       },
     );
 
+    it('lets a write through that holds only the fields its @FreeTier names', async () => {
+      withStatus('canceled');
+      jest
+        .spyOn(reflector, 'getAllAndOverride')
+        .mockImplementation((key) =>
+          key === SUBSCRIPTION_FREE_TIER_KEY
+            ? ['nicknames_enabled']
+            : undefined,
+        );
+      const send = (body?: unknown) =>
+        guard.canActivate(
+          mockExecutionContext(buildRequest({ method: 'PATCH', body })),
+        );
+      await expect(send({ nicknames_enabled: true })).resolves.toBe(true);
+      for (const body of [
+        { nicknames_enabled: true, points: {} },
+        { points: {} },
+        {},
+        undefined,
+      ]) {
+        await expect(send(body)).rejects.toMatchObject({
+          response: { code: 'chapter.subscription.canceled' },
+        });
+      }
+    });
+
     it('keeps everything working for three days after a declined card', async () => {
       withPastDue(2.9);
       await expect(write()).resolves.toBe(true);

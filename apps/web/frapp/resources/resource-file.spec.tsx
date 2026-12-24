@@ -52,6 +52,11 @@ const pdf = vi.hoisted(() => ({
   releaseCanvas: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => false,
+  useReadOnlyNotice: () => null,
+}));
 vi.mock("../ui/pdf", () => pdf);
 
 // The page's Documents view, with no Backwork and nothing held.

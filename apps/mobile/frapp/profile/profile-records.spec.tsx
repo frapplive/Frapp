@@ -27,6 +27,12 @@ const state = vi.hoisted(() => ({
 const pointWords = vi.hoisted(() => ({
   current: { point: "point", points: "points" },
 }));
+const plan = vi.hoisted(() => ({ chatOnly: false }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => plan.chatOnly,
+  useReadOnlyNotice: () => null,
+}));
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => pointWords.current,
   pointWordsOf: () => pointWords.current,
@@ -433,6 +439,15 @@ describe("a service entry", () => {
 });
 
 describe("who may log and withdraw", () => {
+  it("shows no Log hours while the chapter is chat only (#8877)", async () => {
+    plan.chatOnly = true;
+    state.permissions = ["service:log"];
+    await draw(<ProfileScreen />);
+    await press(HOURS);
+    plan.chatOnly = false;
+    expect(text()).not.toContain("Log hours");
+  });
+
   it("a member without service:log sees no Log hours, no Log it again, and no Withdraw", async () => {
     state.permissions = [];
     await draw(<ProfileScreen />);

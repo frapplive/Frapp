@@ -655,8 +655,8 @@ export function notificationEntryCount(entry: {
 
 /**
  * Where a notification leads, by its kind: one of the shell's places, or
- * `null` when it has nowhere to go (a billing notice has no page a member
- * opens). It is the one rule for both apps, each mapping a place to its own
+ * `null` when it belongs to none of them (a billing notice opens Settings). It
+ * is the one rule for both apps, each mapping a place to its own
  * route. The phone reads it (#6447), and web's bell (#6671).
  */
 export type NotificationPlace =
@@ -794,6 +794,8 @@ export type NotificationDestination =
   | { to: "profile"; door: ProfileDoor }
   /** Waiting for review, in Settings (#7897). */
   | { to: "service-review" }
+  /** Plan and billing, in Settings (#8877). */
+  | { to: "billing" }
   /** A bid vote's own page, which a voter opens with no Recruitment place. */
   | { to: "bid-vote"; voteId: string }
   /** A prospect's page in Recruitment. */
@@ -829,6 +831,7 @@ export function notificationDestination(
   const chat = notificationChatTarget(row);
   if (chat) return { to: "chat", ...chat, inShell };
   if (notificationLook(row).kind === "reports") return { to: "reports" };
+  if (targetScreen(row) === "billing") return { to: "billing" };
   const voteId = noticeId(row, "bid_vote", "voteId");
   if (voteId) return { to: "bid-vote", voteId };
   const item = notificationItemTarget(row);

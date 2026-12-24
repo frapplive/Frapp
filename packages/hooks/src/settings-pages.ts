@@ -87,6 +87,7 @@ export type SettingsPageSymbol =
 
 /** The Chapter pages whose settings are all outside chat (#8877). */
 const CHAT_ONLY_LOCKED_PAGES: ReadonlySet<SettingsPageId> = new Set([
+  "chapter-profile",
   "semester",
   "calendar",
   "points-and-hours",
@@ -97,8 +98,8 @@ const CHAT_ONLY_LOCKED_PAGES: ReadonlySet<SettingsPageId> = new Set([
 
 /**
  * Whether a chat only chapter can read this page and change nothing on it,
- * so it opens on the "Read only" row. Members, Roles, Chapter chat and the
- * chapter's profile still work, but for the two lists under Members.
+ * so it opens on the "Read only" row. Members, Roles and Chapter chat still
+ * work, but for the two lists under Members.
  */
 export function settingsPageLocks(
   page: SettingsPageId,

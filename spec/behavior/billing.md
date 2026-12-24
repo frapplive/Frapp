@@ -11,7 +11,7 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 - Every chapter carries its own terms from the moment it starts: `billing_start`, its `founding_number` and the date it is active until, `current_period_end`. Stripe holds that date and Frapp keeps a copy (Paul, 2026-12-23): credit moves it out, and nothing else in Frapp decides it. No switch in the code decides billing for every chapter at once, and who gets updates first (the beta ring) has nothing to do with it.
 - The first 25 chapters are founding ones, free through August 31, 2027. A later chapter gets 30 days. Neither gives a card to start.
 - The database hands out the founding numbers as a chapter is inserted, one start at a time, because two chapters reading "24 so far" at once would both be number 25. A start that fails gives its number back.
-- A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council gets a price of its own, not picked yet (#8877).
+- A council, the App Review demo chapter and the deploy walk's chapter are `on_us`: not charged, no date, and no founding number used up. A council's own price isn't built yet (#8877).
 - Every chapter that isn't `on_us` has a real Stripe subscription from the start, with no card, active until its date (Paul, 2026-12-23). With a card, Stripe charges on that date. With none it pauses, and no bill builds up.
 - Credit moves the subscription's date, whether the chapter has paid yet or not. Stripe takes a date up to two years from today, and refuses to move one that is paused.
 - Members never see Stripe's word for free days, `trialing`. It is stored as `active`: every gate and every shipped app reads that as "everything works".
@@ -20,18 +20,21 @@ Paul's picks of 2026-12-22 and 2026-12-23 (#8877). The price and the offer are i
 ## When a chapter isn't paying
 
 - It keeps chat, and can read everything else and change none of it (Paul, 2026-12-23). Chat takes in photos, polls, channels, inviting people, and who holds which role, so a new officer can take over and pay. What still works, and why: [`api-architecture.md` § Subscription enforcement](../../docs/guides/api-architecture.md#subscription-enforcement-chapterguard).
-- Whatever the plan's state, a member can take their own things away: a message, an album photo, a saved Ask chat. Turning Frapp Intelligence off stays open too.
+- Whatever the plan's state, a member can take their own things away: a message, an album photo, a saved Ask chat. Turning Frapp Intelligence off stays open too. An officer taking away what someone else added is a change like any other, so it waits.
+- It can still answer a council's invite, cancel its own ask and leave a council. It can't ask a council in or change its school.
+- What a member can no longer finish is read, not lost: their own draft minutes read under the event, marked Draft.
 - A declined card gets three days (Paul, 2026-12-23), and so does a founding chapter whose free time ends with no card. A later chapter had 30 days with the end in sight, so it gets none.
 - The API decides with its own clock and tells the apps (`chat_only`), so a phone with a wrong clock can't lock a chapter or unlock one.
-- Recording and Frapp Intelligence cost money for each use, so they stop with the rest.
+- Recording and Frapp Intelligence cost money for each use, so they stop with the rest. Indexing for Ask keeps up, because a chapter that comes back would otherwise find its answers out of date.
 
 ## Reminders
 
 - They go to the president and the treasurer, and to the rest of the exec board once a week is left. Each is one push and one email. The same thing stands in Needs you for officers until somebody acts, except what only says a charge is coming.
 - When each goes out is `billing-reminders.ts`. A yearly plan's is 30 days before it renews, because some states ask for a notice 15 to 45 days ahead.
 - One is worked out from the chapter's copy of its plan each time, never put on a schedule, so a card added or a date moved ends it by itself.
-- A claim row for each keeps it from going out twice, because every replica runs the sweep. It is given back when no email went, and the next hour tries again. After two days late it is dropped, and the next one speaks instead.
-- They go out by day in New York, so nobody hears about money at night.
+- A claim row for each keeps it from going out twice, because every replica runs the sweep. It is given back when no email went, and the next hour tries again. After two days late it is dropped, and the next one speaks instead. The last one still goes until its day, because nothing speaks after it.
+- They go out by day in New York, so nobody hears about money at night. A declined card and an ended plan are the two that go at once, because three days are already running.
+- The row in Needs you leaves when chat only begins. From then the page itself says so, and Plan and billing says how to come back.
 - Every subscription is read back from Stripe before the day's reminders, so one missed webhook can't tell a chapter that paid that it didn't. That check also collects from a card that was added while Frapp wasn't told.
 - The phone's row and push carry dates only, never a price or a way to pay, because App Review was told that the app takes no payment. The email has the link.
 

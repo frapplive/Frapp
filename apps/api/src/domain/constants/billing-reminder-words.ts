@@ -88,6 +88,15 @@ export function billingReminderWords(
       ],
       button: 'Keep plan',
     },
+    plan_ended: {
+      title: `Frapp ended ${day}`,
+      line: 'The chapter keeps its chat, and everything else is read only.',
+      email: [
+        `${chapter}'s Frapp Pro plan ended ${day}. The chapter keeps its chat, and everything else is read only. Nothing is deleted.`,
+        `${EITHER_WAY} Adding a card brings everything back.`,
+      ],
+      button: 'Open Plan and billing',
+    },
   };
   return words[reminder.kind];
 }

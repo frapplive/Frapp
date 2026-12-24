@@ -526,15 +526,19 @@ export function ServiceReviewView() {
                       icon: <S.attachment />,
                       onSelect: () => void queue.viewProof(entry.id),
                     },
-                    "separator" as const,
+                    ...(queue.canDecide ? ["separator" as const] : []),
                   ]
                 : []),
-              {
-                label: SERVICE_REVIEW_WORDS.reject,
-                icon: <S.close />,
-                danger: true,
-                onSelect: () => setRejecting(entry),
-              },
+              ...(queue.canDecide
+                ? [
+                    {
+                      label: SERVICE_REVIEW_WORDS.reject,
+                      icon: <S.close />,
+                      danger: true,
+                      onSelect: () => setRejecting(entry),
+                    },
+                  ]
+                : []),
             ];
             return (
               <Row
@@ -546,22 +550,26 @@ export function ServiceReviewView() {
                 trailing={
                   <>
                     <StatusSymbol status={symbol.status} word={symbol.word} />
-                    <Button
-                      size="small"
-                      pending={approving === entry.id}
-                      onClick={async () => {
-                        setApproving(entry.id);
-                        await queue.approve(entry);
-                        setApproving(null);
-                      }}
-                    >
-                      {SERVICE_REVIEW_WORDS.approve}
-                    </Button>
-                    <MoreMenu
-                      size="small"
-                      label={SERVICE_REVIEW_WORDS.more(name)}
-                      entries={entries}
-                    />
+                    {queue.canDecide ? (
+                      <Button
+                        size="small"
+                        pending={approving === entry.id}
+                        onClick={async () => {
+                          setApproving(entry.id);
+                          await queue.approve(entry);
+                          setApproving(null);
+                        }}
+                      >
+                        {SERVICE_REVIEW_WORDS.approve}
+                      </Button>
+                    ) : null}
+                    {entries.length > 0 ? (
+                      <MoreMenu
+                        size="small"
+                        label={SERVICE_REVIEW_WORDS.more(name)}
+                        entries={entries}
+                      />
+                    ) : null}
                   </>
                 }
               />

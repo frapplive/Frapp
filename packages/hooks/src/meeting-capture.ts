@@ -9,7 +9,7 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import type { EventPage } from "./event-page";
-import { useMeetingsOn } from "./chapter-gates";
+import { useChatOnly, useMeetingsOn } from "./chapter-gates";
 import { canTryAgain, errorCopy } from "./error-copy";
 import {
   useMeetingNotes,
@@ -137,7 +137,8 @@ export function useMinutesBar(page: Ready | null): {
   const meetingsOn = useMeetingsOn();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
-  const mayRecord = can("meetings:record", permissions);
+  const chatOnly = useChatOnly();
+  const mayRecord = !chatOnly && can("meetings:record", permissions);
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
   const live = page?.phase === "live";

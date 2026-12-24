@@ -20,7 +20,10 @@ import {
   getActiveChapterClaim,
   getHeaderValue,
 } from '../types/request-context.types';
-import { SUBSCRIPTION_FREE_TIER_KEY } from '../decorators/subscription.decorator';
+import {
+  SUBSCRIPTION_FREE_TIER_KEY,
+  type FreeTierMark,
+} from '../decorators/subscription.decorator';
 import { REQUIRED_MODULE_KEY } from '../decorators/module.decorator';
 import {
   DEFAULT_TENANT_KINDS,
@@ -476,6 +479,17 @@ function readRequestedChapter(
   return { kind: 'explicit', chapterId: explicit.toLowerCase() };
 }
 
+/** Whether the request changes nothing but `fields`; an empty one says nothing. */
+function holdsOnly(
+  context: ExecutionContext,
+  fields: readonly string[],
+): boolean {
+  const { body } = context.switchToHttp().getRequest<{ body?: unknown }>();
+  if (typeof body !== 'object' || body === null) return false;
+  const sent = Object.keys(body);
+  return sent.length > 0 && sent.every((key) => fields.includes(key));
+}
+
 @Injectable()
 export class ChapterGuard implements CanActivate {
   constructor(
@@ -697,14 +711,11 @@ export class ChapterGuard implements CanActivate {
     if (READ_METHODS.has(method.toUpperCase())) return;
     const { subscription_status: status } = chapter;
     if (status === 'active' || !isChatOnly(chapter, this.currentTime())) return;
-    if (
-      this.reflector.getAllAndOverride<boolean>(SUBSCRIPTION_FREE_TIER_KEY, [
-        context.getHandler(),
-        context.getClass(),
-      ])
-    ) {
-      return;
-    }
+    const free = this.reflector.getAllAndOverride<FreeTierMark | undefined>(
+      SUBSCRIPTION_FREE_TIER_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (free === true || (free && holdsOnly(context, free))) return;
     const { code, reason } = SUBSCRIPTION_REFUSALS[status];
     throw new ForbiddenException({ code, message: reason });
   }

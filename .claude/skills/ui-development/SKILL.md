@@ -247,9 +247,9 @@ this section is the how-to.
   `@repo/validation`, held in screen state, and submitted through a hook mutation; no React Hook Form
   and no Zod in app code ([`spec/engineering.md` § 7](../../../spec/engineering.md#7-forms)).
 - **Client gates:** `@repo/validation` (`packages/validation/src/index.ts`) owns the shared client
-  gates (`can`/`canAll`/`canAny`, `isModuleEnabled`, `subscriptionWriteState`,
-  `isAnalyticsOptedOut`), so import them from `@repo/validation` rather than re-deriving permission,
-  module, subscription, or analytics opt-out state.
+  gates (`can`/`canAll`/`canAny`, `isModuleEnabled`, `isAnalyticsOptedOut`), so import them from
+  `@repo/validation` rather than re-deriving permission, module or analytics opt-out state. Whether
+  the chapter is chat only comes from `useChatOnly` in `@repo/hooks`.
 - **State:** server state lives in TanStack Query; UI state in the component or a subtree's context;
   navigable state in the URL ([`spec/engineering.md` § 8](../../../spec/engineering.md#8-client-state)).
   The web has two global stores, both legacy Zustand stores the new tree reaches through the

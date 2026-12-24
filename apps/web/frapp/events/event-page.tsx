@@ -43,6 +43,7 @@ import {
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
@@ -391,6 +392,7 @@ export function EventPage({
         }
       />
       <PaneBody>
+        {side ? null : <ReadOnlyRow />}
         <EventPageBody
           page={page}
           minutes={minutes}

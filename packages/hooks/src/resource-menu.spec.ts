@@ -131,7 +131,7 @@ describe("fileMenu, as R4Menus draws each one", () => {
           starred: false,
         }),
       );
-    expect(menuOf(readOnly)).toEqual([...reads, "Delete"]);
+    expect(menuOf(readOnly)).toEqual(reads);
     expect(menuOf({ ...MEMBER, readOnly: true }, folderRow("Rush"))).toEqual(
       reads,
     );

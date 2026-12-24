@@ -886,6 +886,7 @@ export class BillingService {
     // Stripe replays the event.
     await this.activation.record(chapterId, 'activation-checkout-completed');
 
+    await this.afterStatusChange(applied);
     this.logger.log(`Chapter ${chapterId} activated via checkout`);
   }
 
@@ -1268,16 +1269,7 @@ export class BillingService {
         : null) ?? { activate_if: ['past_due', 'incomplete'] },
     );
     if (!applied) return;
-
-    if (
-      applied.subscription_status === 'active' &&
-      (chapter.subscription_status === 'past_due' ||
-        chapter.subscription_status === 'incomplete')
-    ) {
-      // Activation via payment is expected and intentionally silent — president
-      // status-change alerts are limited to the subscription updated/deleted paths.
-      this.logger.log(`Chapter ${chapter.id} activated via invoice payment`);
-    }
+    await this.afterStatusChange(applied);
   }
 
   /**
@@ -1517,8 +1509,8 @@ export class BillingService {
   }
 
   /**
-   * After a change is stored: a chapter that owes hears right away, and the
-   * move is recorded. The previous status is the one the database held under
+   * After a change is stored: a chapter that owes, or whose plan is over,
+   * hears right away, whatever the hour, and the move is recorded. The previous status is the one the database held under
    * its lock (#1979), so two deliveries of one change record it once.
    */
   private async afterStatusChange(

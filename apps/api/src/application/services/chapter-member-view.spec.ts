@@ -136,6 +136,21 @@ describe('toChapterMemberView', () => {
           subscription_ends_at: '2027-11-01T04:00:00.000Z',
         }),
       ).toMatchObject({ chat_only: true, chat_only_since: '2027-10-31' });
+      // 30 days that ended with no card: the last whole one.
+      const owes = {
+        subscription_status: 'past_due' as const,
+        first_charge_pending: true,
+        past_due_since: '2026-11-10T11:00:00.000Z',
+      };
+      expect(view({ ...owes, billing_start: 'new' })).toMatchObject({
+        chat_only: true,
+        chat_only_since: '2026-11-09',
+      });
+      // Three more days: the day they ran out, as the notice said.
+      expect(view({ ...owes, billing_start: 'founding' })).toMatchObject({
+        chat_only: true,
+        chat_only_since: '2026-11-13',
+      });
     });
   });
 

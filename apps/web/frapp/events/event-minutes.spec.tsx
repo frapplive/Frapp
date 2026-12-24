@@ -72,6 +72,11 @@ const pointWords = vi.hoisted(() => ({
 // Start minutes is `minutes-start.spec.tsx`'s; it doesn't show here.
 // The head's in-place editing is `event-page.spec.tsx`'s; it reads nothing
 // here, so the page draws the head as a member reads it.
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => false,
+  useReadOnlyNotice: () => null,
+}));
 vi.mock("@repo/hooks/event-head-edit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-head-edit")>()),
   useEventHeadEdit: () => ({

@@ -17,7 +17,7 @@ import {
 import { aiSuggestionKeys } from "./use-ai-suggestions";
 import { eventsQueryKey } from "./use-events";
 import { useCurrentChapter } from "./use-chapters";
-import { useMeetingsOn } from "./chapter-gates";
+import { useChatOnly, useMeetingsOn } from "./chapter-gates";
 import { taskKeys } from "./use-tasks";
 import { usePermissionList } from "./use-user";
 
@@ -169,11 +169,20 @@ export function useEventRecordingNow(
 }
 
 /** One meeting's minutes. A 404 means they are not there for this viewer. */
+const asReadOnly = (meeting: MeetingMinutes): MeetingMinutes => ({
+  ...meeting,
+  can_edit: false,
+  can_delete: false,
+});
+
 export function useMeeting(id: string | null | undefined) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const chatOnly = useChatOnly();
   return useQuery({
     queryKey: meetingKey(chapterId, id ?? ""),
+    // A chat only chapter reads its minutes and changes none (#8877).
+    select: chatOnly ? asReadOnly : undefined,
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/meetings/{id}", {
         signal,
@@ -230,7 +239,9 @@ export type MakeActionItemTaskBody =
 export function useCanManageTasks(): boolean {
   const permissions = usePermissionList();
   const modules = useCurrentChapter().data?.enabled_modules;
+  const chatOnly = useChatOnly();
   return (
+    !chatOnly &&
     isModuleEnabled(modules, "tasks") &&
     can("tasks:manage", permissions) &&
     can("members:view", permissions)
@@ -681,7 +692,8 @@ export async function readBetweenNoteSaves<T>(
   read: () => Promise<T>,
 ): Promise<T> {
   const saves = queryClient.getMutationCache();
-  const saving = () => queryClient.isMutating({ mutationKey: notesSaveKey }) > 0;
+  const saving = () =>
+    queryClient.isMutating({ mutationKey: notesSaveKey }) > 0;
   for (;;) {
     if (saving()) {
       await new Promise<void>((resolve) => {
@@ -736,8 +748,7 @@ export function useSaveMeetingNotes() {
       // rather than on the notes from before (#5288).
       queryClient.setQueryData<MeetingDraftState>(
         meetingDraftKey(chapterId, id),
-        (draft) =>
-          draft ? { ...draft, notes: notes.trimEnd() } : draft,
+        (draft) => (draft ? { ...draft, notes: notes.trimEnd() } : draft),
       );
       void queryClient.invalidateQueries({
         queryKey: noteTakingKey(chapterId),

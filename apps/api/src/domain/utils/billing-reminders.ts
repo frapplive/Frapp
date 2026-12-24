@@ -1,3 +1,4 @@
+import { addIsoDays } from '@repo/formatting';
 import {
   isChatOnly,
   worksUntil,
@@ -8,11 +9,12 @@ import type { Chapter } from '../entities/chapter.entity';
 import { billingDay, lastBillingDay } from './billing-day';
 
 /**
- * Ones that wait on an officer, which also stand in Needs you, and two that
- * only say what will be charged: the first charge, and a year's renewal.
+ * Ones that wait on an officer, which also stand in Needs you, and three that
+ * only say something: the first charge, a year's renewal, and that a canceled
+ * plan is over.
  */
 export type BillingReminderKind =
-  NeedsYouBillingKind | 'first_charge' | 'renewal';
+  NeedsYouBillingKind | 'first_charge' | 'renewal' | 'plan_ended';
 
 export interface BillingReminder {
   kind: BillingReminderKind;
@@ -22,6 +24,8 @@ export interface BillingReminder {
   due_on: string;
   /** The rest of the exec board hears too, not only president and treasurer. */
   whole_exec: boolean;
+  /** Nothing about the same thing comes after it. */
+  last: boolean;
   interval: BillingInterval;
 }
 
@@ -32,12 +36,6 @@ const FOUNDING_FIRST_REMINDER = '2027-04-12';
 const LATE_DAYS = 2;
 
 type Step = { day: string; exec: boolean };
-
-const DAY_MS = 24 * 60 * 60_000;
-
-function addDays(day: string, days: number): string {
-  return new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
-}
 
 /**
  * What the chapter's officers should know about its plan today, or null. It
@@ -59,14 +57,23 @@ export function billingReminder(
     on: plan.on,
     due_on: due.day,
     whole_exec: due.exec,
+    last: due === plan.steps.at(-1),
     interval: chapter.billing_interval ?? 'month',
   };
 }
 
-/** Whether to send it now: once it is old, its next step speaks instead. */
+/**
+ * Whether to send it now. Once it is old its next step speaks instead, and
+ * with none to come it goes out until its day: a card added or a plan
+ * canceled in the last week is still told.
+ */
 export function isFreshReminder(reminder: BillingReminder, now: Date): boolean {
   const today = billingDay(now.toISOString());
-  return today !== null && today <= addDays(reminder.due_on, LATE_DAYS);
+  if (today === null) return false;
+  return (
+    today <= addIsoDays(reminder.due_on, LATE_DAYS) ||
+    (reminder.last && today <= reminder.on)
+  );
 }
 
 function planSteps(
@@ -82,18 +89,25 @@ function planSteps(
       on: until,
       steps: [
         { day: since, exec: false },
-        { day: addDays(until, -1), exec: true },
+        { day: addIsoDays(until, -1), exec: true },
       ],
+    };
+  }
+  const endsOn = billingDay(chapter.subscription_ends_at);
+  if (chapter.subscription_status === 'canceled' && endsOn) {
+    return {
+      kind: 'plan_ended',
+      on: addIsoDays(endsOn, -1),
+      steps: [{ day: endsOn, exec: true }],
     };
   }
   if (chapter.subscription_status !== 'active') return null;
 
-  const endsOn = billingDay(chapter.subscription_ends_at);
   if (endsOn) {
     return {
       kind: 'plan_ending',
-      on: addDays(endsOn, -1),
-      steps: [{ day: addDays(endsOn, -7), exec: true }],
+      on: addIsoDays(endsOn, -1),
+      steps: [{ day: addIsoDays(endsOn, -7), exec: true }],
     };
   }
 
@@ -106,11 +120,11 @@ function planSteps(
       return {
         kind: 'first_charge',
         on: chargeOn,
-        steps: [{ day: addDays(chargeOn, -7), exec: false }],
+        steps: [{ day: addIsoDays(chargeOn, -7), exec: false }],
       };
     }
-    const aWeekBefore = { day: addDays(chargeOn, -7), exec: true };
-    const twoWeeksBefore = addDays(chargeOn, -14);
+    const aWeekBefore = { day: addIsoDays(chargeOn, -7), exec: true };
+    const twoWeeksBefore = addIsoDays(chargeOn, -14);
     return {
       kind: 'free_ending',
       on: lastDay,
@@ -130,6 +144,6 @@ function planSteps(
   return {
     kind: 'renewal',
     on: chargeOn,
-    steps: [{ day: addDays(chargeOn, -30), exec: false }],
+    steps: [{ day: addIsoDays(chargeOn, -30), exec: false }],
   };
 }

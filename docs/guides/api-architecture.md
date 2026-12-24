@@ -27,6 +27,7 @@ The order of the chain, what each guard sets and which decorators exist: [`api-d
 A chapter has one of two kinds of access: everything works, or it is chat only ([`billing.md` § When a chapter isn't paying](../../spec/behavior/billing.md#when-a-chapter-isnt-paying)). `isChatOnly` in `@repo/validation` decides which. Reads always pass, and so does every write while everything works. In a chat only chapter a write passes only on a route marked `@FreeTier()`.
 
 - What may take the mark is on the decorator, and `subscription.decorator.spec.ts` is the roster. Add every new one there. A read sent as a `POST` takes it too, because it would count as a write.
+- `@FreeTier({ fields })` is for a route that saves many settings at once: a body passes only when it holds nothing but those fields.
 - Safety routes take it because App Store Guideline 1.2 has no billing exception.
 - A route with no `ChapterGuard` is not checked. A new unguarded write that changes something outside chat must check for itself.
 - The refusal's words stay as they are, because installed apps match them.

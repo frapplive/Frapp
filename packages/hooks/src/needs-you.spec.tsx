@@ -244,7 +244,7 @@ describe("needsYouList (#8301)", () => {
     expect(row("free_ending")).toEqual({
       kind: "billing",
       key: "billing:free_ending",
-      title: "Frapp's free period ends",
+      title: "Free until",
       detail: "August 31, 2027 · no card added",
       day: "August 31, 2027",
     });
@@ -253,16 +253,26 @@ describe("needsYouList (#8301)", () => {
       detail: "August 31, 2027 · chat only after that",
       day: "August 31, 2027",
     });
-    // These two already happened: a day beside them would read as when.
+    // These two already happened: a day beside them would read as when, so
+    // they count what is left.
+    const left = (day: number) =>
+      list(
+        { billing: { kind: "card_failed", on: "2026-12-24" } },
+        [],
+        at(day, 9),
+      ).rows[0]?.day;
+    expect([21, 23, 24].map(left)).toEqual([
+      "3 days left",
+      "1 day left",
+      "Last day",
+    ]);
     expect(row("free_ended")).toMatchObject({
-      title: "Frapp's free period ended",
-      detail: "No card added · everything works until August 31, 2027",
-      day: null,
+      title: "No card yet",
+      detail: "Free period ended · everything works until August 31, 2027",
     });
     expect(row("card_failed")).toMatchObject({
-      title: "The card didn't go through",
+      title: "Card declined",
       detail: "Everything works until August 31, 2027",
-      day: null,
     });
   });
 

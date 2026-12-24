@@ -389,6 +389,7 @@ describe("a chat only chapter's pages (#8877)", () => {
         (page) => page.id,
       ),
     ).toEqual([
+      "chapter-profile",
       "semester",
       "calendar",
       "points-and-hours",

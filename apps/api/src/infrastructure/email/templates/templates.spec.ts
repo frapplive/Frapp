@@ -64,6 +64,7 @@ const emails = [
         on: '2027-08-31',
         due_on: '2027-08-18',
         whole_exec: false,
+        last: false,
         interval: 'month',
       },
       billingUrl: 'https://app.frapp.live/settings?tab=billing',

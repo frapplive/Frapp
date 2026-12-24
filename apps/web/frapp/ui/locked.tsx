@@ -69,7 +69,8 @@ export function LockMark({
 /**
  * "View only" with the lock: on a section header (its `action`) or a page
  * header, for a part of a page the viewer can read but not change. Its word
- * on hover is the reason.
+ * on hover is the reason. Nothing on a page that locks whole, whose own row
+ * already says it.
  */
 export function ViewOnly({
   why,
@@ -79,6 +80,7 @@ export function ViewOnly({
   className?: string;
 }) {
   const word = why || LOCKED_WORDS.why;
+  if (useContext(LockedHereContext)) return null;
   return (
     <HoverWord word={word}>
       <button

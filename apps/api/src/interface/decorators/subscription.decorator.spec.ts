@@ -15,7 +15,7 @@ function freeTierRoster(): string[] {
     let owner = '';
     lines.forEach((line, index) => {
       owner = /^export class (\w+)/.exec(line)?.[1] ?? owner;
-      const marker = /^( *)@FreeTier\(\)/.exec(line);
+      const marker = /^( *)@FreeTier\(/.exec(line);
       if (!marker) return;
       const rest = lines.slice(index + 1);
       const pattern = marker[1]
@@ -34,8 +34,10 @@ function freeTierRoster(): string[] {
  */
 const ROSTER = {
   chat: [
+    'ActivityController.clearLinkState',
     'ActivityController.getNeedsYou',
     'ActivityController.markRead',
+    'ActivityController.setLinkState',
     'ActivityController.snooze',
     'ActivityController.startUnread',
     'ActivityController.unsnooze',
@@ -59,9 +61,10 @@ const ROSTER = {
     'NotificationController.markRead',
     'PhotoAlbumController',
     'PollController',
+    // Only the settings about chat, inviting and privacy (`fields`).
+    'ChapterConfigController.patchConfig',
   ],
   whoIsInAndWhoLeads: [
-    'ChapterController',
     'ChapterGroupController',
     'ChapterSetupController',
     'CustomRoleController',
@@ -77,20 +80,21 @@ const ROSTER = {
     'FinancialInvoiceController.createPaymentIntent',
   ],
   safety: [
-    'CalendarFeedController',
+    'AiReportController.create',
     'ChatBlockController',
     'ChatReportController',
-    'GoogleCalendarController',
     'GoogleDriveController.disconnect',
+  ],
+  aMembersOwnCalendarLink: [
+    'CalendarFeedController',
+    'GoogleCalendarController',
   ],
   takingYourOwnThingsAway: [
     'AiChapterSettingsController',
     'AiConsentController',
     'AskFeedbackController.clear',
     'AskHistoryDeleteController',
-    'BackworkController.delete',
     'BackworkController.deleteDraft',
-    'ChapterDocumentController.delete',
     'EventExcuseController.withdraw',
     'MeetingDraftController.discard',
     'MeetingNotesController.remove',
@@ -99,6 +103,7 @@ const ROSTER = {
     'StudySessionController.remove',
   ],
   councils: [
+    'ChapterAffiliationController.decideCouncil',
     'CouncilChaptersController',
     'CouncilController',
     'CouncilFormController',

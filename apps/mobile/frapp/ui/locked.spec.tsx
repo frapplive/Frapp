@@ -94,6 +94,15 @@ describe("a locked value", () => {
 });
 
 describe("a page that locks whole (#8877)", () => {
+  it("draws no View only, which the page's own row already says", async () => {
+    await draw(
+      <LockedHere value="Read only">
+        <ViewOnly />
+      </LockedHere>,
+    );
+    expect(texts()).not.toContain(LOCKED_WORDS.viewOnly);
+  });
+
   it("locks each control on it, and its word wins over the role's", async () => {
     await draw(
       <LockedHere value="Read only">

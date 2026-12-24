@@ -28,7 +28,6 @@ import { ChatCardService } from '../../application/services/chat-card.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
-import { FreeTier } from '../decorators/subscription.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import { ReadsEarly } from '../decorators/reads-early.decorator';
@@ -641,7 +640,6 @@ export class ChapterDocumentController {
 
   // Deleting is Can edit in the file's folder (#6449); the service checks it.
   @Delete(':id')
-  @FreeTier()
   @ApiOperation({ summary: 'Delete a document' })
   async delete(
     @CurrentChapterId() chapterId: string,

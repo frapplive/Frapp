@@ -86,6 +86,14 @@ const state = vi.hoisted(() => ({
 // Who has which view, and whether a paid write can be made: the shell's
 // read and the chapter's plan, held here so each case says what it needs.
 const said = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
+  useReadOnlyNotice: () =>
+    state.chatOnly
+      ? { title: "Read only", meta: "Northfield's plan ended October 31" }
+      : null,
+}));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
@@ -383,6 +391,18 @@ describe("the top of Documents (R4Docs)", () => {
     expect(
       screen.getByPlaceholderText("Search 4 documents"),
     ).toBeInTheDocument();
+  });
+
+  it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", () => {
+    render(<ResourcesPage />);
+    expect(
+      screen.getByRole("button", { name: "New folder" }),
+    ).toBeInTheDocument();
+    cleanup();
+    state.chatOnly = true;
+    render(<ResourcesPage />);
+    expect(screen.getByText("Read only")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
   });
 
   it("offers Upload to whoever may add a file, and not to a member", () => {

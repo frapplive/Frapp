@@ -56,6 +56,16 @@ const askRow = vi.hoisted(() => ({
   shown: false,
   start: vi.fn<(kind: string, id: string) => void>(),
 }));
+/** Whether the open chapter is chat only (#8877). */
+const plan = vi.hoisted(() => ({ chatOnly: false }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => plan.chatOnly,
+  useReadOnlyNotice: () =>
+    plan.chatOnly
+      ? { title: "Read only", meta: "Northfield's plan ended October 31" }
+      : null,
+}));
 vi.mock("../ask/ask-from", () => ({
   useAskAboutRow: (kind: string, id: string | null) =>
     askRow.shown && id
@@ -257,6 +267,10 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     ...overrides,
   };
 }
+
+beforeEach(() => {
+  plan.chatOnly = false;
+});
 
 beforeEach(() => {
   state.hold = null;
@@ -620,6 +634,15 @@ describe("the event page", () => {
     render(<EventPage eventId="e1" />);
     expect(state.liveRecordingsAsked).toEqual({ enabled: false });
     expect(screen.queryByText("Recording")).toBeNull();
+  });
+
+  it("opens on Read only while the chapter is chat only (#8877)", () => {
+    plan.chatOnly = true;
+    state.page = ready();
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByText("Northfield's plan ended October 31"),
+    ).toBeInTheDocument();
   });
 
   it("gives no attendance button to a member while it is on", () => {

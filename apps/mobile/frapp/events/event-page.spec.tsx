@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   agenda: { visible: false } as unknown,
   removeMinutes: vi.fn(),
   permissions: [] as string[],
+  readOnly: null as { title: string; meta: string } | null,
   minutesBar: null as unknown,
   // The recorder is `event-recorder.spec.tsx`'s; here, what it hands over.
   recorder: {
@@ -280,6 +281,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     useAskThreads: () => ({ startThread }),
+    useReadOnlyNotice: () => state.readOnly,
     EVENT_PEOPLE_SHOWN: 8,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
@@ -693,6 +695,7 @@ describe("an event's screen on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
+    state.readOnly = null;
     state.minutes = { status: "none" };
     state.people = { status: "ready", missed: [], came: [] };
     state.canAddEvents = false;
@@ -868,6 +871,16 @@ describe("an event's screen on the phone", () => {
       { eventId: "e1", userId: "d", decision: "APPROVED" },
       expect.anything(),
     );
+  });
+
+  it("opens on Read only while the chapter is chat only (#8877)", async () => {
+    state.readOnly = {
+      title: "Read only",
+      meta: "Northfield's plan ended October 31",
+    };
+    state.page = ready({ phase: "past" });
+    await draw();
+    expect(screenText(tree!)).toContain("Northfield's plan ended October 31");
   });
 
   it("draws no tabs when the meeting has no posted minutes", async () => {

@@ -49,6 +49,10 @@ vi.mock("@/frapp/shell/use-shell-access", () => ({
     places: new Set(),
   }),
 }));
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
+}));
 vi.mock("@/frapp/shell/read-only-row", async () => {
   const { Text } = await import("react-native");
   return {
@@ -455,6 +459,13 @@ describe("the phone's Resources", () => {
     await press("Show all");
     expect(screenText(tree!)).toContain("Budget 6");
     expect(named("Show fewer")).toBeDefined();
+  });
+
+  it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", async () => {
+    state.chatOnly = true;
+    await draw();
+    expect(screenText(tree!)).toContain("Read only");
+    expect(named("New folder")).toBeUndefined();
   });
 
   it("offers Upload in the header, over the place it stands in (3C6)", async () => {

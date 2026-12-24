@@ -66,8 +66,8 @@ export type ResourceViewer = {
   /** `chapter_docs:upload`. */
   uploads: boolean;
   /**
-   * The chapter is chat only (#8877): files open, download and delete, and
-   * nothing is added or changed.
+   * The chapter is chat only (#8877): files open and download, and nothing
+   * is added, changed or deleted.
    */
   readOnly?: boolean;
 };
@@ -244,7 +244,7 @@ export function fileMenu(
   // connected Drive folder is deleted in Drive. A file added by its Drive
   // link is deleted here, which unlinks it (§ Google Drive file by link).
   const deletes = edits && !minutes && !isDriveFolderCopy(doc);
-  if (viewer.readOnly) return deletes ? [...rows, row("delete")] : rows;
+  if (viewer.readOnly) return rows;
 
   if (
     mayUploadNewVersion(doc, viewer.userId, {

@@ -10,6 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { formatClockShort } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
+import { minutesOpeningWebHref } from "@repo/hooks/resources-minutes";
 import {
   minutesEditorHead,
   minutesSaveLine,
@@ -101,6 +102,12 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
     (from?.through === WEB_ADDRESS_PARAMS.events.meeting && ready?.isDraft);
   const elsewhere =
     from && ledHere && from.path !== PLACE_PATHS.calendar ? from : null;
+  // A chat only chapter's draft reads on its event's page, or its own.
+  const opens = editor.status === "readOnly" ? editor.opens : null;
+  const readsAt = opens ? minutesOpeningWebHref(opens) : null;
+  useEffect(() => {
+    if (readsAt) router.replace(readsAt);
+  }, [router, readsAt]);
   const parent = eventId
     ? eventWebHref(eventId)
     : ready && !ready.isDraft

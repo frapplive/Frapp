@@ -8,6 +8,7 @@ const KINDS: BillingReminderKind[] = [
   'renewal',
   'card_failed',
   'plan_ending',
+  'plan_ended',
 ];
 
 const words = (

@@ -74,7 +74,12 @@ function landsOnScreen(target: string): boolean {
 
 /** Where an old route opens: the table's arrival, else its own screen. */
 function landing(route: OldRoute, minutes?: ReadMinutes) {
-  return arrivalOf(route, minutes) ?? { path: route.pathname };
+  const query = new URLSearchParams(route.params).toString();
+  return (
+    arrivalOf(route, minutes) ?? {
+      path: query ? `${route.pathname}?${query}` : route.pathname,
+    }
+  );
 }
 
 function expectLands(route: OldRoute, minutes?: ReadMinutes) {

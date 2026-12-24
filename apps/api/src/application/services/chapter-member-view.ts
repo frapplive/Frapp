@@ -90,6 +90,17 @@ export type ChatOnlyView = {
   chat_only_since: string | null;
 };
 
+/**
+ * The last day everything worked for a chapter that owes: the day its three
+ * more ran out, or its last whole one when it had none.
+ */
+function lastPastDueDay(chapter: Chapter): string | null {
+  const until = worksUntil(chapter);
+  if (!until) return null;
+  const hadMore = until.getTime() > Date.parse(chapter.past_due_since ?? '');
+  return (hadMore ? billingDay : lastBillingDay)(until.toISOString());
+}
+
 export function chatOnlyView(
   chapter: Chapter,
   now: Date = new Date(),
@@ -102,7 +113,7 @@ export function chatOnlyView(
     chat_only_since:
       chapter.subscription_status === 'canceled'
         ? lastBillingDay(chapter.subscription_ends_at)
-        : billingDay(worksUntil(chapter)?.toISOString()),
+        : lastPastDueDay(chapter),
   };
 }
 

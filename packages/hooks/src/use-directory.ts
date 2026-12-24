@@ -81,6 +81,7 @@ import {
 } from "./role-tiers";
 import { useMemberPhoneReach } from "./member-phone-reach";
 import { useStandings, DEFAULT_STANDINGS_WINDOW } from "./standings";
+import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { pointWordsOf } from "./use-point-words";
 import { useInvitedList } from "./use-invites";
@@ -205,7 +206,8 @@ export function useDirectory(input: {
   const canInvite = can("members:invite", permissions);
   const canGiveRole = can("roles:manage", permissions);
   // Fraternal order (#6529): drag in the order view, and the class tools.
-  const canOrder = can("members:order", permissions);
+  // The chapter's order is outside chat, so a chat only one reads it (#8877).
+  const canOrder = !useChatOnly() && can("members:order", permissions);
   const invitedRead = useInvitedList({ enabled: canInvite });
   // Invited only for someone who can invite: anyone else asking for it
   // (a shared link, or a permission taken away while it is open) gets

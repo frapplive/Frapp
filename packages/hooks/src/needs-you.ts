@@ -11,7 +11,6 @@ import {
   parseInstantOrBareLocalNoon,
 } from "@repo/formatting";
 import {
-  BILLING_NOTICE_TITLES,
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
   NEEDS_YOU_QUERY_ROOT,
@@ -218,29 +217,46 @@ function bidVoteRow(vote: BidVote, now: Date): Dated<NeedsYouRow> {
   };
 }
 
+/** Short enough to stand beside its day in web's sidebar. */
+const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
+  free_ending: "Free until",
+  free_ended: "No card yet",
+  card_failed: "Card declined",
+  plan_ending: "Frapp ends",
+};
+
 /** The phone's line for each, which names no price: it says the date. */
 const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   free_ending: (day) => `${day} · no card added`,
-  free_ended: (day) => `No card added · everything works until ${day}`,
+  free_ended: (day) => `Free period ended · everything works until ${day}`,
   card_failed: (day) => `Everything works until ${day}`,
   plan_ending: (day) => `${day} · chat only after that`,
 };
 
-/** "Frapp's free period ends", with the day after it on web. */
+/** "2 days left", counted by the calendar, or "Last day". */
+function daysLeft(until: Date, now: Date): string {
+  const day = (date: Date) =>
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const left = Math.round((day(until) - day(now)) / 86_400_000);
+  if (left <= 0) return "Last day";
+  return left === 1 ? "1 day left" : `${left} days left`;
+}
+
+/** "Free until", with the day after it on web, or "2 days left". */
 function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
   const at = parseInstantOrBareLocalNoon(on);
   const day = formatDay(on, now) ?? on;
   // The other two happened already, so a day beside the title would read as
-  // the day they did.
+  // the day they did: they count what is left instead.
   const ending = kind === "free_ending" || kind === "plan_ending";
   return {
     at: at?.getTime() ?? 0,
     row: {
       kind: "billing",
       key: `billing:${kind}`,
-      title: BILLING_NOTICE_TITLES[kind],
+      title: BILLING_TITLE[kind],
       detail: BILLING_DETAIL[kind](day),
-      day: ending ? day : null,
+      day: ending || !at ? day : daysLeft(at, now),
     },
   };
 }

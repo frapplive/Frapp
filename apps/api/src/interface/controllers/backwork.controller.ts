@@ -452,7 +452,6 @@ export class BackworkController {
   }
 
   @Delete(':id')
-  @FreeTier()
   @RequirePermissions(SystemPermissions.BACKWORK_ADMIN)
   @ApiOperation({ summary: 'Delete a backwork resource' })
   async delete(
