@@ -128,7 +128,7 @@ describe("Stripe's return", () => {
   it.each([
     ["a card added early", "returned", "active"],
     ["a plan changed", "changed", "active"],
-    ["a cancel while past due", "changed", "past_due"],
+    ["a plan changed while past due", "changed", "past_due"],
   ] as const)(
     "reads again after %s in the Portal, and says nothing about it",
     (_label, outcome, status) => {

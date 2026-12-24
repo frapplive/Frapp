@@ -443,7 +443,7 @@ describe("Plan and billing", () => {
     ).toBeInTheDocument();
   });
 
-  it("comes back from receipts and canceling without waiting on a payment", async () => {
+  it("comes back from receipts without waiting on a payment", async () => {
     setStatus("past_due");
     state.billing.data = {
       ...FOUNDING,
@@ -458,16 +458,26 @@ describe("Plan and billing", () => {
       origin: "https://app.test",
     });
     render(<BillingPage />);
-    for (const name of ["Receipts", "Cancel plan"]) {
-      await userEvent.click(screen.getByRole("button", { name }));
-      expect(state.portal).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          return_url: "https://app.test/settings?tab=billing&checkout=changed",
-        }),
-      );
-    }
+    await userEvent.click(screen.getByRole("button", { name: "Receipts" }));
+    expect(state.portal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        return_url: "https://app.test/settings?tab=billing&checkout=changed",
+      }),
+    );
     vi.unstubAllGlobals();
   });
+
+  it.each(["active", "past_due"])(
+    "can still be canceled by a chapter that has paid and lost its card (%s)",
+    (status) => {
+      setStatus(status);
+      state.billing.data = { ...MONTHLY, card_on_file: false };
+      render(<BillingPage />);
+      expect(
+        screen.getByRole("button", { name: "Cancel plan" }),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("says why the way to pay wasn't saved", async () => {
     state.billing.data = { ...FOUNDING };
