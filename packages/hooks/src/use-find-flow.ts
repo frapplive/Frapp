@@ -27,6 +27,7 @@ import {
   START_WORDS,
   type ClientAnalyticsApp,
 } from "@repo/validation";
+import { useWaitingCouncilInvites } from "./council-chapter-invites";
 import { errorCopy } from "./error-copy";
 import {
   useDirectoryAnswer,
@@ -86,6 +87,15 @@ export type FoundChapter = {
   onFrapp: boolean;
   /** The directory's row, or null for one only the school's own list knows. */
   row: ChapterDirectoryResult | null;
+};
+
+/** An invite waiting for this account. */
+export type FoundInvite = {
+  id: string;
+  /** The chapter it is to, or the one a council invited them to set up. */
+  name: string;
+  from: string;
+  open: () => void;
 };
 
 /** What the search says, or null while too little is typed to ask. */
@@ -254,6 +264,12 @@ export function useFindFlow({
   const offers = usePendingInvites(userId);
   // Allowed to fail, and never waited for: the search and the paste work.
   const invites = known ? (offers.data ?? []) : [];
+  // A council's, for a chapter that isn't on Frapp yet: setting it up is not
+  // this page's for a member.
+  const councilOffers = useWaitingCouncilInvites(
+    known && !member ? userId : null,
+  );
+  const councilInvites = known && !member ? (councilOffers.data ?? []) : [];
 
   const [open, setOpen] = useState(() => openAt(memory.read(), userId, starts));
   // Someone else signed in: the page is theirs from the start.
@@ -340,7 +356,8 @@ export function useFindFlow({
     known &&
     !member &&
     !offers.isPending &&
-    invites.length === 0 &&
+    !councilOffers.isPending &&
+    invites.length + councilInvites.length === 0 &&
     isApplePrivateRelay(email);
 
   const typedIn = isTyped(step) ? (draft?.[FIELD[step]] ?? "") : "";
@@ -405,11 +422,28 @@ export function useFindFlow({
     },
 
     /** Invites sent to this account's own address. */
-    invites,
-    openInvite: (token: string) => {
-      funnel.goBy("invite");
-      go.toInvite(token);
-    },
+    invites: [
+      ...invites.map(
+        ({ token, chapter_name: name, invited_by }): FoundInvite => ({
+          id: token,
+          name,
+          from: START_WORDS.inviteFrom(invited_by ?? null),
+          open: () => {
+            funnel.goBy("invite");
+            go.toInvite(token);
+          },
+        }),
+      ),
+      ...councilInvites.map(({ id, council_name, chapter }): FoundInvite => ({
+        id,
+        name: directoryRowName(chapter),
+        from: START_WORDS.inviteFrom(council_name),
+        open: () => {
+          funnel.goBy("council-invite");
+          found(choiceFromDirectoryRow(chapter, heldFoundingChoice()));
+        },
+      })),
+    ],
     /**
      * Signed in with an address Apple made up (#5775), and nothing is waiting:
      * the likely reason their chapter can't be found.

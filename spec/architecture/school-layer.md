@@ -928,6 +928,18 @@ A school has one council of each known type, so whoever comes second asks the fi
 - Only someone verified at the school can list its councils or ask.
 - In PostHog, keyed by the council: `council-join-asked` and `council-join-answered`.
 
+#### Inviting a chapter that isn't on Frapp
+
+An IFC starts with most of its chapters not on Frapp, so its form would list almost nobody. A council therefore invites one by an officer's email (`council_chapter_invites`, #9071).
+
+- Invite a chapter lists the directory's chapters at the council's school that nobody has set up, after the ones on Frapp. One picked there asks for an address, and one address is asked per chapter: a new one replaces it and keeps what candidates picked.
+- The email goes once the council is approved, and again on the 3rd and 10th day while nobody has set the chapter up.
+- **Only the address decides.** Whoever signs in with it, verified, finds the invite on Find your chapter, which opens setting up that chapter. The database, not the page, turns the invite into the council's ordinary invite when they do, so setting it up any other way with that account does the same.
+- **Setting the chapter up joins nothing.** The end of set-up asks "Join {council}?", and Not now leaves the invite in Needs you.
+- Someone else setting the chapter up gets no invite, because the council never asked them. The council's row then offers its ordinary one.
+- **Candidates are held.** The council's form lists the chapter from the day it is invited. The council sees the pick at once; the chapter gets them in New when it joins, by whichever invite. Someone who withdrew or deleted their answers meanwhile isn't among them. Cancelling the invite, or the chapter saying no, drops what was held and takes the chapter off the form.
+- In PostHog: `council-link` with `invite-email` and `cancel-email`, and `way` `council-invite` on the start funnel.
+
 #### Who checks a council
 
 Frapp staff do, by hand, one council at a time (Paul, 2026-12-22, which settles Q4). _(Built 2026-12-22, #8756.)_

@@ -168,7 +168,8 @@ export const UI_EVENTS = {
   "school-email": ["action", "ok"],
   /**
    * A step on a chapter's link to a council (#8916), by whose space took it
-   * (`side`): `action` is `ask`, `invite`, or the status it moved to
+   * (`side`): `action` is `ask`, `invite`, `invite-email` or `cancel-email` for
+   * a chapter that isn't on Frapp yet (#9071), or the status it moved to
    * (`accepted`, `declined`, `suspended`, `ended`), and `ok` whether it saved.
    */
   "council-link": ["side", "action", "ok"],

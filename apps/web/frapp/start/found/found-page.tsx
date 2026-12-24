@@ -28,6 +28,7 @@ import { NameStep } from "../name-step";
 import { Stage } from "../stage";
 import { useStartSession } from "../use-start-session";
 import { ColorStep } from "./color-step";
+import { CouncilStep } from "./council-step";
 import { useHeldLogo } from "./held-logo";
 import { ReadyStep } from "./ready-step";
 import { SettingUpStep } from "./setting-up-step";
@@ -168,6 +169,8 @@ function Founding({
         );
       case "setting-up":
         return <SettingUpStep flow={flow} />;
+      case "council":
+        return <CouncilStep flow={flow} />;
       case "ready":
         return <ReadyStep flow={flow} />;
       case "share":

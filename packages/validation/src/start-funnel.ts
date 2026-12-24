@@ -50,6 +50,8 @@ export type StartFunnelOutcome = (typeof START_FUNNEL_OUTCOMES)[number];
 /** The way in someone took, when `choose-way-in` finishes. */
 export const START_WAYS = [
   "invite",
+  /** Setting up the chapter a council invited (#9071). */
+  "council-invite",
   "paste-link",
   "start-chapter",
   "start-council",

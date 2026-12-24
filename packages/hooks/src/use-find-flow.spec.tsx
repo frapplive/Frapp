@@ -17,6 +17,7 @@ import {
 const reads = vi.hoisted(() => ({
   chapters: undefined as unknown,
   offers: undefined as unknown,
+  councilOffers: undefined as unknown,
   school: undefined as unknown,
   /** Whether the school's chapters were last asked for. */
   schoolAsked: false,
@@ -29,6 +30,11 @@ const reads = vi.hoisted(() => ({
 }));
 vi.mock("./use-chapters", () => ({ useListChapters: () => reads.chapters }));
 vi.mock("./use-invites", () => ({ usePendingInvites: () => reads.offers }));
+vi.mock("./council-chapter-invites", () => ({
+  // As the real one: nobody to ask for reads as one still waiting.
+  useWaitingCouncilInvites: (userId: string | null) =>
+    userId ? reads.councilOffers : { data: undefined, isPending: true },
+}));
 vi.mock("./use-schools", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMySchoolChapters: ({ enabled }: { enabled: boolean }) => {
@@ -136,6 +142,19 @@ const INVITE = {
   chapter_name: "Kappa Tau Gamma",
   invited_by: "Rusty",
 };
+/** A council's, to the account's email: the row of the chapter it names. */
+const COUNCIL_INVITE = {
+  id: "ci-1",
+  council_name: "Cyprus-Rhodes IFC",
+  chapter: NEW,
+};
+/** How the page has it. */
+const FROM_RUSTY = {
+  id: "tok-north",
+  name: "Kappa Tau Gamma",
+  from: "Invite from Rusty",
+  open: expect.any(Function),
+};
 const TOKEN = "Abc123Abc123Abc123Abc123Abc12345";
 const WAITS = { typing: 200, slow: 6000 };
 
@@ -214,6 +233,7 @@ describe("useFindFlow", () => {
     vi.clearAllMocks();
     reads.chapters = read([]);
     reads.offers = read([]);
+    reads.councilOffers = read([]);
     reads.school = read([]);
     reads.schoolAsked = false;
     reads.search = answer([]);
@@ -983,9 +1003,41 @@ describe("useFindFlow", () => {
     it("has them, and opens one", () => {
       reads.offers = read([INVITE]);
       const page = open();
-      expect(page.now.invites).toEqual([INVITE]);
-      page.do((flow) => flow.openInvite("tok-north"));
+      expect(page.now.invites).toEqual([FROM_RUSTY]);
+      page.do((flow) => flow.invites[0]!.open());
       expect(go.toInvite).toHaveBeenCalledWith("tok-north");
+    });
+
+    it("sets up the chapter a council invited, after the chapters' own (#9071)", () => {
+      reads.offers = read([INVITE]);
+      reads.councilOffers = read([COUNCIL_INVITE]);
+      const page = open();
+      expect(page.now.invites).toEqual([
+        FROM_RUSTY,
+        {
+          id: "ci-1",
+          name: "Kappa Tau Gamma · Epsilon Chi",
+          from: "Invite from Cyprus-Rhodes IFC",
+          open: expect.any(Function),
+        },
+      ]);
+      page.do((flow) => flow.invites[1]!.open());
+      expect(go.toFounding).toHaveBeenCalledTimes(1);
+      expect(heldFoundingChoice()).toEqual(
+        choiceFromDirectoryRow(COUNCIL_INVITE.chapter as never, null),
+      );
+      expect(
+        funnel
+          .events()
+          .map(([, sent]) => (sent as Record<string, string>).way)
+          .filter(Boolean),
+      ).toEqual(["council-invite"]);
+    });
+
+    it("never offers a council's to someone who has a chapter", () => {
+      reads.chapters = read([{ chapter_id: "c-1" }]);
+      reads.councilOffers = read([COUNCIL_INVITE]);
+      expect(open().now.invites).toEqual([]);
     });
   });
 
@@ -1004,6 +1056,10 @@ describe("useFindFlow", () => {
       reads.offers = read([INVITE]);
       page.rerender();
       expect(page.now.relay).toBe(false);
+      reads.offers = read([]);
+      reads.councilOffers = read([COUNCIL_INVITE]);
+      page.rerender();
+      expect(page.now.relay).toBe(false);
     });
   });
 
@@ -1020,7 +1076,7 @@ describe("useFindFlow", () => {
         step: "paste",
         searching: false,
         relay: false,
-        invites: [INVITE],
+        invites: [FROM_RUSTY],
       });
       page.do((flow) => flow.back?.());
       expect(go.home).toHaveBeenCalledTimes(1);
@@ -1086,7 +1142,7 @@ describe("useFindFlow", () => {
       expect(go.toCouncil).toHaveBeenCalledTimes(1);
       reads.offers = read([INVITE]);
       const invited = open();
-      invited.do((flow) => flow.openInvite("tok-north"));
+      invited.do((flow) => flow.invites[0]!.open());
       const typed = open();
       typed.look("Kappa Tau Gamma");
       typed.do((flow) => flow.addByHand());

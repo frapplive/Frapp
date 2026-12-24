@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { COUNCIL_CHAPTERS_COPY } from "@repo/validation";
+import {
+  useCancelChapterInvite,
+  useChapterEmailForm,
+  type CouncilChapterInvite,
+  type InviteOption,
+} from "./council-chapter-invites";
 import { useAffiliationStepRunner } from "./council-joining";
 import {
   COUNCIL_CHAPTER_ASKS,
@@ -10,23 +16,22 @@ import {
   type CouncilChapterAsk,
   type CouncilMemberStep,
   type CouncilChapterRow,
-  type InviteCandidate,
 } from "./use-council-chapters";
 import type { Tell } from "./use-failure-line";
 
 /** A step on the council's Chapters waiting on the officer's answer. */
-export type CouncilChapterAsking = {
-  row: CouncilChapterRow;
-  step: CouncilChapterAsk;
-};
+type Asking =
+  | { kind: "link"; row: CouncilChapterRow; step: CouncilChapterAsk }
+  | { kind: "email"; invite: CouncilChapterInvite };
 
 /**
  * What a council's Chapters page does, on web and the phone alike (#8307):
  * accept a request or reinstate a member in one press, ask first before
  * suspending, removing, declining or cancelling an invite, and invite a
- * chapter. One step runs at a time per chapter (`isBusy`, by its link's id
- * or, for an invite, the chapter's), and a failed one is said through `tell`
- * in the API's own sentence where it has one (`affiliationErrorCopy`).
+ * chapter, by an officer's email when it isn't on Frapp yet (#9071). One step
+ * runs at a time per chapter (`busy`, by its link's id, its invite's or, for
+ * an invite, the chapter's), and a failed one is said through `tell` in the
+ * API's own sentence where it has one (`affiliationErrorCopy`).
  */
 export function useCouncilChapterSteps({
   held,
@@ -38,8 +43,10 @@ export function useCouncilChapterSteps({
 }) {
   const decide = useDecideCouncilChapter();
   const invite = useInviteChapter();
+  const cancel = useCancelChapterInvite();
+  const email = useChapterEmailForm({ held, tell });
   const { isBusy, run } = useAffiliationStepRunner(tell);
-  const [asking, setAsking] = useState<CouncilChapterAsking | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
 
   const answer = (
     row: CouncilChapterRow,
@@ -51,43 +58,82 @@ export function useCouncilChapterSteps({
       COUNCIL_CHAPTERS_COPY.actionFailed,
     );
 
+  const inviteChapter = (chapterId: string) =>
+    void run(
+      chapterId,
+      async () => {
+        await invite.mutateAsync(chapterId);
+        tell(
+          held
+            ? COUNCIL_CHAPTERS_COPY.inviteHeld
+            : COUNCIL_CHAPTERS_COPY.inviteSent,
+        );
+      },
+      COUNCIL_CHAPTERS_COPY.inviteFailed,
+    );
+
   return {
     /** Whether this row's step is on its way. */
     busy: (row: CouncilChapterRow) => isBusy(row.link.id),
     /** A member's step from its menu (`councilMemberSteps`). */
     member: (row: CouncilChapterRow, step: CouncilMemberStep) =>
-      step === "reinstate" ? answer(row, "accepted") : setAsking({ row, step }),
-    /** The step waiting on the officer's answer, with its words. */
+      step === "reinstate"
+        ? answer(row, "accepted")
+        : setAsking({ kind: "link", row, step }),
+    /** The step waiting on the officer's answer: whose, and its words. */
     asking: asking
-      ? { ...asking, words: COUNCIL_CHAPTER_ASKS[asking.step] }
+      ? asking.kind === "link"
+        ? {
+            name: asking.row.chapter.name,
+            words: COUNCIL_CHAPTER_ASKS[asking.step],
+          }
+        : {
+            name: asking.invite.chapter.name,
+            words: COUNCIL_CHAPTER_ASKS.cancel,
+          }
       : null,
     /** Accepts a request, or reinstates a suspended member. */
     accept: (row: CouncilChapterRow) => answer(row, "accepted"),
     /** Asks before a step that takes something away. */
     ask: (row: CouncilChapterRow, step: CouncilChapterAsk) =>
-      setAsking({ row, step }),
+      setAsking({ kind: "link", row, step }),
     /** Closes the question without doing it. */
     dismiss: () => setAsking(null),
     /** Does the step the question asked about. */
     confirm: () => {
       if (!asking) return;
       setAsking(null);
-      answer(asking.row, COUNCIL_CHAPTER_ASKS[asking.step].to);
+      if (asking.kind === "link") {
+        answer(asking.row, COUNCIL_CHAPTER_ASKS[asking.step].to);
+        return;
+      }
+      const { id } = asking.invite;
+      void run(
+        id,
+        () => cancel.mutateAsync(id),
+        COUNCIL_CHAPTERS_COPY.actionFailed,
+      );
     },
     /** Invites a chapter from Invite a chapter's list. */
-    invite: (candidate: InviteCandidate) =>
-      void run(
-        candidate.chapter.id,
-        async () => {
-          await invite.mutateAsync(candidate.chapter.id);
-          tell(
-            held
-              ? COUNCIL_CHAPTERS_COPY.inviteHeld
-              : COUNCIL_CHAPTERS_COPY.inviteSent,
-          );
-        },
-        COUNCIL_CHAPTERS_COPY.inviteFailed,
-      ),
+    invite: (option: InviteOption) =>
+      option.onFrapp
+        ? inviteChapter(option.candidate.chapter.id)
+        : email.open(option.listed),
     inviting: invite.isPending,
+    /** The officer's email, asked for when the chapter isn't on Frapp yet. */
+    email,
+    /** An invite sent by email, in the Invited section. */
+    emailInvite: {
+      busy: (row: CouncilChapterInvite) =>
+        isBusy(row.id) || (row.chapter_id !== null && isBusy(row.chapter_id)),
+      changeEmail: (row: CouncilChapterInvite) =>
+        email.open(row.chapter, row.email),
+      cancel: (row: CouncilChapterInvite) =>
+        setAsking({ kind: "email", invite: row }),
+      /** Somebody else set the chapter up: its ordinary invite. */
+      inviteNow: (row: CouncilChapterInvite) => {
+        if (row.chapter_id !== null) inviteChapter(row.chapter_id);
+      },
+    },
   };
 }

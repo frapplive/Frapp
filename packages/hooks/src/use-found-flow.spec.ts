@@ -120,6 +120,12 @@ describe("starting a chapter", () => {
       return { data: await answers[key]?.() };
     };
   const client = { GET: ask("GET"), POST: ask("POST"), PATCH: ask("PATCH") };
+  const COUNCIL = "PATCH /v1/chapter/affiliations/councils/{linkId}";
+  const invited = () => ({
+    council_invites: [
+      { link_id: "link-1", council_name: "Cyprus-Rhodes IFC", recruits: true },
+    ],
+  });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -153,6 +159,7 @@ describe("starting a chapter", () => {
       "GET /v1/chapters": () => [],
       "GET /v1/channels": () => CHANNELS,
       "GET /v1/members/me/nickname": () => ({ enabled: false, nickname: null }),
+      "GET /v1/activity/needs-you": () => ({ council_invites: [] }),
       "GET /v1/invites/chapter-link/mine": () => ({
         link: linkMade ? { token: "tok-1" } : null,
       }),
@@ -742,6 +749,79 @@ describe("starting a chapter", () => {
       expect(go.intoApp).toHaveBeenCalledExactlyOnceWith(null);
       expect(heldFoundingChoice()).toBeNull();
       expect(logo.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a council that invited the chapter before it was here (#9071)", () => {
+    beforeEach(() => {
+      answers["GET /v1/activity/needs-you"] = invited;
+      answers[COUNCIL] = () => ({});
+    });
+    /** As far as the question. */
+    async function asking() {
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      await run.beats(4);
+      expect(run.flow().step).toBe("council");
+      return run;
+    }
+
+    it("asks once, and its flag goes up with the yes", async () => {
+      const run = await asking();
+      expect(run.flow().council).toMatchObject({
+        title: "Join Cyprus-Rhodes IFC?",
+      });
+      expect(run.flow().house.council).toBeNull();
+      act(() => run.flow().council!.join());
+      expect(run.flow().step).toBe("ready");
+      expect(run.flow().house.council).toBe("Cyprus-Rhodes IFC");
+      await run.settle();
+      expect(asked).toContain(COUNCIL);
+      expect(say).not.toHaveBeenCalled();
+      expect(run.flow().house.council).toBe("Cyprus-Rhodes IFC");
+    });
+
+    it("takes the flag down and says so when it didn't save", async () => {
+      answers[COUNCIL] = refuses({ statusCode: 500 });
+      const run = await asking();
+      act(() => run.flow().council!.join());
+      await run.settle();
+      expect(run.flow().step).toBe("ready");
+      expect(run.flow().house.council).toBeNull();
+      expect(say).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        "found-flow: join council failed",
+      );
+    });
+
+    it.each([
+      [
+        "Not now",
+        (flow: ReturnType<typeof useFoundFlow>) => flow.council!.notNow(),
+      ],
+      ["Back", (flow: ReturnType<typeof useFoundFlow>) => flow.back!()],
+    ])("answers nothing on %s", async (_, leave) => {
+      const run = await asking();
+      act(() => leave(run.flow()));
+      await run.settle();
+      expect(run.flow().step).toBe("ready");
+      expect(run.flow().house.council).toBeNull();
+      expect(asked).not.toContain(COUNCIL);
+      expect(go.intoApp).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["never answers", never, WAITS.longest],
+      ["can't be read", refuses({ statusCode: 500 }), 0],
+    ])("isn't kept from ready by a read that %s", async (_, answer, wait) => {
+      answers["GET /v1/activity/needs-you"] = answer;
+      const run = await named();
+      act(() => run.flow().setUp());
+      await run.settle();
+      await run.settle(wait);
+      await run.beats(4);
+      expect(run.flow().step).toBe("ready");
     });
   });
 

@@ -274,21 +274,18 @@ function useSaidAloud(says: string | null) {
 export function Invites({ flow }: { flow: FindFlow }) {
   return (
     <Card>
-      {flow.invites.map(({ token, chapter_name: name, invited_by }, index) => {
-        const from = START_WORDS.inviteFrom(invited_by ?? null);
-        return (
-          <View key={token} style={index > 0 && styles.ruled}>
-            <CardRow
-              track="find-chapter: open an invite"
-              label={`${name}, ${from}`}
-              onPress={() => flow.openInvite(token)}
-            >
-              <RowWords title={name} detail={from} />
-              <Opens />
-            </CardRow>
-          </View>
-        );
-      })}
+      {flow.invites.map(({ id, name, from, open }, index) => (
+        <View key={id} style={index > 0 && styles.ruled}>
+          <CardRow
+            track="find-chapter: open an invite"
+            label={`${name}, ${from}`}
+            onPress={open}
+          >
+            <RowWords title={name} detail={from} />
+            <Opens />
+          </CardRow>
+        </View>
+      ))}
     </Card>
   );
 }

@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   email: "casey@cru.edu" as string | null,
   chapters: undefined as unknown,
   offers: undefined as unknown,
+  councils: undefined as unknown,
   search: undefined as unknown,
   schools: undefined as unknown,
   /** Whether words are up: the walk into the room is over. */
@@ -35,6 +36,10 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePendingInvites: () => state.offers,
+}));
+vi.mock("@repo/hooks/council-chapter-invites", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useWaitingCouncilInvites: () => state.councils,
 }));
 vi.mock("@repo/hooks/use-schools", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -255,6 +260,7 @@ describe("finding your chapter on the phone", () => {
       email: "casey@cru.edu",
       chapters: read([]),
       offers: read([]),
+      councils: read([]),
       search: answer([]),
       schools: answer([]),
       arrived: true,
@@ -662,6 +668,18 @@ describe("finding your chapter on the phone", () => {
       await look("Kappa");
       expect(find(row)).toHaveLength(0);
     });
+  });
+
+  it("has a council's invite, which starts the chapter it names (#9071)", async () => {
+    state.councils = read([
+      { id: "ci-1", council_name: "Cyprus-Rhodes IFC", chapter: NEW },
+    ]);
+    await draw();
+    await press(
+      `${KTG} · Epsilon Chi, ${START_WORDS.inviteFrom("Cyprus-Rhodes IFC")}`,
+    );
+    expect(router.push).toHaveBeenCalledWith(FOUND_FLOW_PATH);
+    expect(heldFoundingChoice()).toMatchObject({ directoryId: NEW.id });
   });
 
   describe("the ways out of the account", () => {
