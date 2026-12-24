@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { Row } from '@repo/observability';
+import { trustedWord, type Row } from '@repo/observability';
 import { rowsIn } from '#test/helpers/written-rows';
 import { pseudonymizeChapterId, pseudonymizeUserId } from './pseudonyms';
 import * as report from './report-caught-failure';
@@ -9,8 +9,8 @@ import {
   record,
   recordEvent,
   setRecordingRules,
-  trustedWord,
   writeRow,
+  writeRows,
   type NewRow,
 } from './rows';
 
@@ -21,6 +21,9 @@ const REQUEST: NewRow = {
   ms: 12,
   app: 'mobile',
   version: '1.2.0',
+  visit: 'v1',
+  seq: 1,
+  target: 1,
   request_id: 'req_1',
   sentry_id: 'sentry-1',
   facts: { pushed: { sent: 3 } },
@@ -57,7 +60,15 @@ afterEach(() => {
 });
 
 /** Everything that leads to a person. */
-const LEADS = ['person', 'request_id', 'sentry_id'] as const;
+const LEADS = [
+  'person',
+  'team',
+  'visit',
+  'seq',
+  'target',
+  'request_id',
+  'sentry_id',
+] as const;
 
 describe('who a row may name', () => {
   it('says nothing that leads to a member, and keeps the time and the chapter', () => {
@@ -71,13 +82,15 @@ describe('who a row may name', () => {
   });
 
   it.each([
-    ['the team, with the switch off', 'user-team', false],
-    ['a member, with the switch on', 'user-1', true],
-  ])('says everything about %s, by code', (_who, userId, switchedOn) => {
+    ['the team, with the switch off', 'user-team', false, true],
+    ['the team, with the switch on', 'user-team', true, true],
+    ['a member, with the switch on', 'user-1', true, false],
+  ])('says everything about %s, by code', (_who, userId, switchedOn, team) => {
     const who = { userId, chapterId: 'chapter-1' };
     const row = allowedRow(REQUEST, who, switchedOn)!;
     expect(row).toMatchObject({
       person: pseudonymizeUserId(userId),
+      team,
       request_id: 'req_1',
       sentry_id: 'sentry-1',
     });
@@ -88,7 +101,13 @@ describe('who a row may name', () => {
     'keeps a quiet feature to its chapter, its ending and its day, the team’s too (switch %s)',
     (switchedOn) => {
       const who = { userId: 'user-team', chapterId: 'chapter-1', quiet: true };
-      const refused = { ...REQUEST, outcome: 'refused', code: 'no' } as const;
+      const refused = {
+        ...REQUEST,
+        // An app's, from two days back: the day it came is the one it says.
+        at: '2026-12-22T08:00:00.000Z',
+        outcome: 'refused',
+        code: 'no',
+      } as const;
       expect(allowedRow(refused, who, switchedOn)).toEqual({
         id: expect.any(String) as string,
         at: '2026-12-24T00:00:00.000Z',
@@ -241,6 +260,70 @@ describe('writing', () => {
     expect(activation).not.toHaveProperty('person');
     expect(quiet).not.toHaveProperty('person');
     expect(quiet.at).toMatch(DAY);
+  });
+});
+
+describe('writing the rows an app sent', () => {
+  const TEAM = { userId: 'user-team', chapterId: 'chapter-1' };
+  /** What stdout does with a write. */
+  let answer: (done: (error?: Error) => void) => void;
+  let chunks: string[];
+  beforeEach(() => {
+    chunks = [];
+    answer = (done) => done();
+    jest.mocked(process.stdout.write).mockImplementation(((
+      chunk: string,
+      done: (error?: Error) => void,
+    ) => {
+      chunks.push(chunk);
+      answer(done);
+      return true;
+    }) as typeof process.stdout.write);
+  });
+  const lines = () => chunks.join('').split('\n').filter(Boolean);
+
+  it('puts each on a line of its own, so no line says which came from one person', async () => {
+    const entries = Array.from({ length: 50 }, () => ({
+      row: REQUEST,
+      who: MEMBER,
+    }));
+    await expect(writeRows(entries)).resolves.toBe(true);
+    expect(lines()).toHaveLength(50);
+    for (const line of lines()) expect(rowsIn(line)).toHaveLength(1);
+  });
+
+  it('loses only the row that breaks', async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const broken = Object.defineProperty({ ...REPORTED }, 'name', {
+      get: () => {
+        throw new Error('gone');
+      },
+    });
+    const good = { kind: 'fact', name: 'noted' } as const;
+    await expect(
+      writeRows([broken, good].map((row) => ({ row, who: TEAM }))),
+    ).resolves.toBe(true);
+    expect(lines().flatMap(rowsIn)).toMatchObject([{ name: 'noted' }]);
+  });
+
+  it('says so when they did not go: stdout is behind, closed or gone, or who turned it off is unknown', async () => {
+    const entries = [{ row: REQUEST, who: TEAM }];
+    answer = (done) => done(new Error('EPIPE'));
+    await expect(writeRows(entries)).resolves.toBe(false);
+    answer = () => {
+      throw new Error('gone');
+    };
+    await expect(writeRows(entries)).resolves.toBe(false);
+    chunks = [];
+    Object.defineProperty(process.stdout, 'writableLength', {
+      value: 1_000_001,
+      configurable: true,
+    });
+    await expect(writeRows(entries)).resolves.toBe(false);
+    Reflect.deleteProperty(process.stdout, 'writableLength');
+    setRecordingRules(undefined);
+    await expect(writeRows(entries)).resolves.toBe(false);
+    expect(chunks).toEqual([]);
   });
 });
 

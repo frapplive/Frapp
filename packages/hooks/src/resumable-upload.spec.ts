@@ -1,3 +1,4 @@
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { describe, expect, it, vi } from "vitest";
 import {
   RESUMABLE_CHUNK_BYTES,
@@ -94,6 +95,17 @@ function storage(fileSize: number) {
 const file = (bytes: number) => blobSource(new Blob([new Uint8Array(bytes)]));
 
 describe("uploadResumable", () => {
+  it("says that the file is going up, and how that ended", async () => {
+    const ended = vi.fn();
+    setRecorder({ upload: () => ended } as never);
+    await uploadResumable(file(10), TARGET, {
+      ...OPTIONS,
+      fetch: storage(10).send,
+    });
+    setRecorder(null);
+    expect(ended.mock.calls).toEqual([[{ outcome: "ok" }]]);
+  });
+
   it("creates the upload with the signature, then sends it in six-megabyte pieces", async () => {
     const size = RESUMABLE_CHUNK_BYTES * 2 + 10;
     const server = storage(size);

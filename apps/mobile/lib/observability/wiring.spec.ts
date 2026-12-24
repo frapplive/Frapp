@@ -15,6 +15,10 @@ describe("mobile observability wiring", () => {
     expect(layout).not.toMatch(/mobileReplayIntegration/);
   });
 
+  it("starts the recorder before the app draws", () => {
+    expect(source("app/_layout.tsx")).toMatch(/^startRecorder\(\);$/m);
+  });
+
   it("times each route's first frame, so screen-ready budgets have spans to sit on (#4342)", () => {
     const layout = source("app/_layout.tsx");
     expect(layout).toMatch(
@@ -56,7 +60,9 @@ describe("mobile observability wiring", () => {
     const pkg = JSON.parse(source("package.json")) as {
       dependencies: Record<string, string>;
     };
-    expect(pkg.dependencies["posthog-react-native-session-replay"]).toBeUndefined();
+    expect(
+      pkg.dependencies["posthog-react-native-session-replay"],
+    ).toBeUndefined();
     expect(pkg.dependencies["posthog-react-native"]).toBeDefined();
   });
 });

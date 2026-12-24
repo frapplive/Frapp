@@ -36,7 +36,11 @@ import {
   leaveWhenSignedOutElsewhere,
   signInFirst,
 } from "@/lib/auth/rejected-session";
-import { recordFailedRequest } from "@repo/observability/identified-posthog";
+import { webBuild } from "@/lib/sentry/options";
+import {
+  getRecorder,
+  recordCall,
+} from "@repo/observability/identified-posthog";
 
 keepChatBackgroundsInThisBrowser();
 
@@ -142,6 +146,8 @@ export function FrappProvider({
       // Which build of the dashboard is calling, for the API's speed
       // recorder (#7512); empty on a laptop, where no commit is named.
       clientBuild: webBuild(),
+      // The same on the API's row of a call as on this page's own.
+      clientVisit: () => getRecorder()?.visit(),
       // A 401 means the API no longer accepts this session (an account
       // deleted elsewhere, most often). One sign-out owns that outcome for
       // every screen: `lib/auth/rejected-session.ts`.
@@ -150,9 +156,9 @@ export function FrappProvider({
       // `GET /v1/bootstrap` covers go out together, the shell's and the page's
       // as two calls at once (#4709, #3728, #5049).
       batchFirstScreenReads: true,
-      // Every failed call is recorded beside the presses that led to it
-      // (#8313): its route pattern, status and error code, never its data.
-      onFailedRequest: recordFailedRequest,
+      // Every call and how it ended goes in the records, and a failed one also
+      // to PostHog (#8313): its route pattern, status and code, never its data.
+      onCall: recordCall,
       // While a saved copy is drawn and the access check is out, only the
       // check's own reads go (#8691).
       holdFor: accessHoldFor,
@@ -271,10 +277,4 @@ export function FrappProvider({
       </PermissionPreviewProvider>
     </FrappClientProvider>
   );
-}
-
-/** The first seven characters of the commit this build was made from, or none. */
-function webBuild(): string | undefined {
-  const release = process.env.NEXT_PUBLIC_SENTRY_RELEASE;
-  return release ? release.slice(0, 7).toLowerCase() : undefined;
 }

@@ -6,6 +6,7 @@ const signOut = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 
 vi.mock("@repo/observability/identified-posthog", () => ({
   resetPostHog,
+  getRecorder: () => null,
 }));
 
 vi.mock("@sentry/nextjs", () => ({

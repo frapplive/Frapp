@@ -49,7 +49,7 @@ const onScratch = (sql) =>
     .replace(/\b(?:lake_(raw|sql)|(lake|answers))\.(?=\w)/g, (_, short, whole) => `lake_check.${short ?? whole}_`);
 
 /** What leads to a person: a column with such a name, however deep, or a value lake/check/ marks with one of these words. */
-const LEADS_TO_A_PERSON = String.raw`"(id|person|request_id|sentry_id)":|\b(line|row|person|request|sentry)-`;
+const LEADS_TO_A_PERSON = String.raw`"(id|person|visit|request_id|sentry_id)":|\b(line|row|person|visit|request|sentry)-`;
 const saysNobody = (name) =>
   `ASSERT (SELECT LOGICAL_AND(NOT REGEXP_CONTAINS(TO_JSON_STRING(t), r'${LEADS_TO_A_PERSON}')) FROM lake_check.answers_${name} AS t)\n` +
   `AS 'answers.${name} has a row, and nothing in it leads to a person';`;

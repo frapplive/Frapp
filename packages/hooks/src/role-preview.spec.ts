@@ -41,6 +41,7 @@ describe("writes during View as a role (#4072)", () => {
       "/v1/activity/card/seen",
       "/v1/nudges/n1/seen",
       "/v1/analytics/events",
+      "/v1/rows",
     ]) {
       expect(isPreviewBlockedWrite("POST", `${API}${path}`)).toBe(false);
     }

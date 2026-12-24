@@ -25,6 +25,11 @@ export function webSentryRelease(): string | undefined {
   return process.env.NEXT_PUBLIC_SENTRY_RELEASE || undefined;
 }
 
+/** The first seven characters of the commit this build was made from, or none. */
+export function webBuild(): string | undefined {
+  return webSentryRelease()?.slice(0, 7).toLowerCase();
+}
+
 function webRuntime(dsn: string) {
   return {
     dsn,

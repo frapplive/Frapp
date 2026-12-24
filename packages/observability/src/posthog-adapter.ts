@@ -5,9 +5,11 @@ import {
 import { isPseudonymHex, type AnalyticsIdentity } from "./correlation";
 import { validatedChapterGroupId, validatedDistinctId } from "./identity";
 import { analyticsRouteTemplate } from "./analytics-path";
+import { getRecorder, type StartedCall } from "./recorder";
+import type { Outcome, RecordFact } from "./row";
 import {
-  type FailedRequestReport,
   pickUiEventProperties,
+  UI_EVENTS,
   type UiEventName,
   type UiEventProperties,
 } from "./ui-events";
@@ -369,33 +371,74 @@ export function captureSentryErrorCorrelated(
   );
 }
 
-/**
- * One interface event (`./ui-events.ts`): a sheet, a toast, a copy, a failed
- * request. Only the event's own keys leave, and nothing while the chapter is
- * opted out or before PostHog is up.
- */
-/**
- * Records a failed API call (#8313): give it as the shared client's
- * `onFailedRequest`. A call with no answer is `status: "none"`. The route
- * is the contract's pattern, which holds no ids.
- */
-export function recordFailedRequest(failure: FailedRequestReport): void {
-  captureUiEvent("request-failed", {
-    // Without its leading `/v1/`, so the sanitizer keeps the pattern as
-    // written (`channels/{id}`) instead of reading it as a page's path.
-    route: failure.route.replace(/^\/v1\//, ""),
-    method: failure.method,
-    status: failure.status ?? "none",
-    code: failure.code ?? undefined,
-  });
+/** One of the interface events (`./ui-events.ts`), with only its own keys, or nothing while the chapter is opted out. */
+function capturePicked(
+  event: UiEventName,
+  picked: ReturnType<typeof pickUiEventProperties>,
+): void {
+  if (optedOut) return;
+  currentAdapter()?.capture(event, picked);
 }
 
+/**
+ * One interface event: a sheet, a toast, a copy. The recorder hears it before
+ * PostHog has a say, because it has its own rule for an opted-out chapter and
+ * goes on working where PostHog was never set up.
+ */
 export function captureUiEvent(
   event: UiEventName,
   properties: UiEventProperties = {},
 ): void {
-  if (optedOut) return;
-  const adapter = currentAdapter();
-  if (!adapter) return;
-  adapter.capture(event, pickUiEventProperties(event, properties));
+  const picked = pickUiEventProperties(event, properties);
+  getRecorder()?.uiEvent(event, picked);
+  capturePicked(event, picked);
+}
+
+/**
+ * Adds something only this feature knows, in one line, as the API's `record()`
+ * does: a row of its own, and PostHog's event where it has one by this name.
+ */
+export const record: RecordFact = (name, facts) => {
+  getRecorder()?.fact(name, facts);
+  if (name in UI_EVENTS) {
+    const event = name as UiEventName;
+    capturePicked(event, pickUiEventProperties(event, { ...facts }));
+  }
+};
+
+/**
+ * One call to the API: give it as the shared client's `onCall`. The recorder
+ * writes its row, and PostHog gets `request-failed` (#8313) for one that
+ * failed. The route is the contract's pattern, which holds no ids.
+ */
+export function recordCall(
+  call: StartedCall & {
+    /** One trip for reads a screen fired together, not a call of its own. */
+    batch: boolean;
+  },
+): (ended: {
+  outcome: Outcome;
+  status: number | null;
+  code: string | null;
+}) => void {
+  const end = getRecorder()?.call(call);
+  return ({ outcome, status, code }) => {
+    const refusal = status !== null && status >= 400 ? `${status}` : undefined;
+    end?.({ outcome, code: code ?? refusal });
+    if (outcome === "ok" || outcome === "abandoned") return;
+    // The reads of a batch that failed go out by themselves, and each says so
+    // then. The recorder's own post never records that it failed.
+    if (call.batch || call.route === "/v1/rows") return;
+    capturePicked(
+      "request-failed",
+      pickUiEventProperties("request-failed", {
+        // Without its leading `/v1/`, so the sanitizer keeps the pattern as
+        // written (`channels/{id}`) instead of reading it as a page's path.
+        route: call.route.replace(/^\/v1\//, ""),
+        method: call.method,
+        status: status ?? "none",
+        code: code ?? undefined,
+      }),
+    );
+  };
 }

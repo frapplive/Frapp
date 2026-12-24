@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setRecorder } from "@repo/observability/identified-posthog";
 import {
   putSignedUpload,
   SignedUploadError,
@@ -56,6 +57,19 @@ describe("putSignedUpload", () => {
       headers: { "content-type": "application/msword" },
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it("says that the file is going up, and how that ended", async () => {
+    const ended = vi.fn();
+    setRecorder({ upload: () => ended } as never);
+    stubFetch({ ok: true, status: 200 });
+    await putSignedUpload({
+      signedUrl: SIGNED_URL,
+      body: new File(["x"], "a.jpg"),
+      contentType: "image/jpeg",
+    });
+    setRecorder(null);
+    expect(ended.mock.calls).toEqual([[{ outcome: "ok" }]]);
   });
 
   it("sends x-upsert only when asked", async () => {
@@ -181,7 +195,9 @@ describe("putSignedUpload", () => {
 
   it("gives uploads that share the link a longer allowance for their bytes", () => {
     expect(signedUploadTimeoutMs(64_000, 6)).toBe(60_000 + 2 * 1_000 * 6);
-    expect(signedUploadTimeoutMs(64_000, 0)).toBe(signedUploadTimeoutMs(64_000));
+    expect(signedUploadTimeoutMs(64_000, 0)).toBe(
+      signedUploadTimeoutMs(64_000),
+    );
   });
 
   it("takes the caller's limit over the default", async () => {
@@ -315,9 +331,7 @@ describe("putSignedUpload with progress (#8179)", () => {
 
     const slow = put(() => undefined);
     slow.request.ontimeout?.();
-    await expect(slow.attempt).rejects.toBeInstanceOf(
-      SignedUploadTimeoutError,
-    );
+    await expect(slow.attempt).rejects.toBeInstanceOf(SignedUploadTimeoutError);
   });
 
   it("stops when the caller gives up", async () => {

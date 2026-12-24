@@ -18,6 +18,7 @@
  * member-scoped stores, and the outbox flush.
  */
 
+import { setRecorder } from "@repo/observability/identified-posthog";
 import React, { createContext } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
@@ -290,6 +291,22 @@ describe("useChatRuntime", () => {
 });
 
 describe("useChatActionContext (#4297)", () => {
+  it("records a message held for a connection", () => {
+    viewer.id = "viewer-1";
+    const fact = vi.fn();
+    setRecorder({ fact } as never);
+    try {
+      const { result } = renderHook(() => useChatActionContext(), {
+        wrapper: queryWrapper(),
+      });
+      result.current.ctx!.onHeld!();
+      expect(fact).toHaveBeenCalledWith("message-held", {});
+    } finally {
+      viewer.id = null;
+      setRecorder(null);
+    }
+  });
+
   it("hands back the runtime's ctx without flushing the outbox, which the channel's runtime owns", async () => {
     viewer.id = "viewer-1";
     try {

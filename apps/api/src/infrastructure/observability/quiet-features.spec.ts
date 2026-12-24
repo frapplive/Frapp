@@ -1,6 +1,10 @@
+import {
+  isQuietEvent,
+  isQuietRequest,
+  QUIET_ROUTES,
+} from '@repo/observability';
+import { FEATURE_EVENTS } from '#domain/constants/feature-events';
 import { controllerRoutes } from '#test/helpers/controller-routes';
-import { FEATURE_EVENTS } from './feature-events';
-import { isQuietEvent, isQuietRequest, QUIET_ROUTES } from './quiet-features';
 
 /** A quiet feature's words, in a path, a controller, a handler, a body or an event. */
 const TELLING =
