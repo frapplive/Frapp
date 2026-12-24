@@ -225,7 +225,7 @@ describe("Plan and billing", () => {
     state.billing.data = { ...MONTHLY, works_until: "2099-11-04" };
     render(<BillingPage />);
     expect(screen.getByText("The card didn't go through")).toBeInTheDocument();
-    expect(screen.getByText("Ends November 4, 2099")).toBeInTheDocument();
+    expect(screen.getByText("Frapp ends November 4, 2099")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Fix card" }),
     ).toBeInTheDocument();
@@ -373,7 +373,9 @@ describe("Plan and billing", () => {
     expect(
       screen.getByRole("button", { name: "Add card" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Ends September 3, 2099")).toBeInTheDocument();
+    expect(
+      screen.getByText("Frapp ends September 3, 2099"),
+    ).toBeInTheDocument();
   });
 
   it("comes back from receipts and canceling without waiting on a payment", async () => {

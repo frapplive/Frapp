@@ -60,6 +60,8 @@ export const PLAN_BILLING_WORDS = {
     `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
   firstDays: "First 30 days",
   freeUntil: (day: string) => `Free until ${day}`,
+  /** The phone's, which has no Add card beside it to say so. */
+  freeNoCard: (day: string) => `Free until ${day} · no card added`,
   freeEnded: (day: string) => `Free period ended ${day}`,
   nothingToPay: "Nothing to pay",
   /** What a plan costs, whole dollars: "$39". */
@@ -71,7 +73,7 @@ export const PLAN_BILLING_WORDS = {
     `First charge ${day} · ${price}`,
   /** The phone's line for a plan that goes on, with no price. */
   renews: (day: string) => `Renews ${day}`,
-  ends: (day: string) => `Ends ${day}`,
+  ends: (day: string) => `Frapp ends ${day}`,
   cardFailed: BILLING_NOTICE_TITLES.card_failed,
   chatOnlySince: (day: string | null) =>
     day ? `Chat only since ${day}` : "Chat only",
@@ -245,7 +247,9 @@ export function planLines(
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
-          : PLAN_BILLING_WORDS.freeUntil(last),
+          : priced || terms.card_on_file
+            ? PLAN_BILLING_WORDS.freeUntil(last)
+            : PLAN_BILLING_WORDS.freeNoCard(last),
     };
   }
 

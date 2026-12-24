@@ -268,11 +268,11 @@ describe("needsYouList (#8301)", () => {
     ]);
     expect(row("free_ended")).toMatchObject({
       title: "No card yet",
-      detail: "Ends August 31, 2027",
+      detail: "Frapp ends August 31, 2027",
     });
     expect(row("card_failed")).toMatchObject({
       title: "Card declined",
-      detail: "Ends August 31, 2027",
+      detail: "Frapp ends August 31, 2027",
     });
   });
 

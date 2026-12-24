@@ -228,8 +228,8 @@ const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
 /** The phone's line for each, which names no price: it says the date. */
 const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   free_ending: (day) => `${day} · no card added`,
-  free_ended: (day) => `Ends ${day}`,
-  card_failed: (day) => `Ends ${day}`,
+  free_ended: (day) => `Frapp ends ${day}`,
+  card_failed: (day) => `Frapp ends ${day}`,
   plan_ending: (day) => day,
 };
 

@@ -81,7 +81,7 @@ describe("Plan and billing's rules", () => {
         "Founding chapter, 7 of 25",
         "Free until August 31, 2027",
         "Founding chapter, 7 of 25",
-        "Free until August 31, 2027",
+        "Free until August 31, 2027 · no card added",
       ],
       [
         "a later chapter, before its subscription opens",
@@ -96,7 +96,7 @@ describe("Plan and billing's rules", () => {
         "First 30 days",
         "Free until January 22, 2027",
         "First 30 days",
-        "Free until January 22, 2027",
+        "Free until January 22, 2027 · no card added",
       ],
       [
         "founding, with a card",
@@ -125,9 +125,9 @@ describe("Plan and billing's rules", () => {
       [
         "canceled, still running",
         ending,
-        "Ends October 31, 2027",
+        "Frapp ends October 31, 2027",
         undefined,
-        "Ends October 31, 2027",
+        "Frapp ends October 31, 2027",
         undefined,
       ],
       [
@@ -157,7 +157,7 @@ describe("Plan and billing's rules", () => {
           true,
           now,
         );
-      const meta = "Ends November 4, 2027";
+      const meta = "Frapp ends November 4, 2027";
       expect(lines(monthly)).toEqual({
         name: "The card didn't go through",
         meta,
