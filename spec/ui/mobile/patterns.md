@@ -16,7 +16,7 @@ What someone changing the phone app has to know and can't get from the code or i
 - An overlay is the last child of what it covers. An absolute child that overflows its parent can draw over a sibling while the sibling still takes the taps.
 - What an overlay covers is hidden from screen readers through one wrapper with `accessibilityElementsHidden` and `importantForAccessibility="no-hide-descendants"`, because `accessibilityViewIsModal` works on iOS only. Such a wrapper needs `collapsable={false}`, or switching the two props moves every child between native parents.
 - Moving a screen reader's focus into an overlay when it opens, and back when it closes, is not solved yet (#2641).
-- A layer belongs to the screen that opened it. When another screen covers that one (a tapped notification, a link), the layer goes out of sight with it, and is back as it was left when the member returns.
+- A layer belongs to the page it came up over, a member's card and What's new included. When another page covers that one (a tapped notification, a link), the layer goes out of sight with it, and is back as it was left when the member returns. A page gone for good closes it. Only a toast and a question the app itself asks (`AskHost`) stay over every page.
 - Android's back button closes the top layer, never the screen under it. The update prompt holds back without closing, because it has nothing to close to.
 
 ## QR check-in (s18 member check-in, s22 host display)

@@ -19,9 +19,9 @@ import {
 import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
 import { FOUND_WORDS } from "@repo/validation";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/back-to-close";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, opacity, radius, size, space, text, timing } from "../../theme";
+import { useAndroidBack } from "../../ui/android-back";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Field, SearchField, TextField } from "../../ui/field";
@@ -66,10 +66,11 @@ export function FindStep({
   const [onFrapp, setOnFrapp] = useState<ChapterDirectoryResult | null>(null);
   const [byHand, setByHand] = useState(false);
   const aside = byHand || onFrapp !== null;
-  useBackToClose(aside, () => {
+  const backToFind = () => {
     setByHand(false);
     setOnFrapp(null);
-  });
+  };
+  useAndroidBack(aside ? backToFind : undefined);
   useHoldSwipeBack(aside);
   useStartStepReached(record, {
     step: byHand ? "describe-chapter" : "find-chapter",
