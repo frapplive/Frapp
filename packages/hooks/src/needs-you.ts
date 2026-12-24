@@ -13,6 +13,7 @@ import {
 import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
+  COUNCIL_OFFICERS_WORDS,
   COUNCIL_REQUEST_WORDS,
   NEEDS_YOU_QUERY_ROOT,
   isDirectChannel,
@@ -48,16 +49,18 @@ import { useViewerUserId } from "./use-user";
  * Needs you, the section over the channel list on both apps (#8301;
  * `spec/behavior/activity.md` § Needs you): the member's own tasks that are
  * due, the cards in chat they haven't answered, the council invites they can
- * answer for the chapter (in a council, the chapters asking to join), a
- * council's event with a role left to fill, the running vote on bids while
- * names in it wait on them (#7674), what the chapter's plan needs from an
- * officer (#8877), and their reminders. Worked out here once; the phone draws a
+ * answer for the chapter (in a council, the chapters asking to join), the
+ * roles its council looks for that nobody has matched (#8921), a council's
+ * event with a role left to fill, the running vote on bids while names in it
+ * wait on them (#7674), what the chapter's plan needs from an officer
+ * (#8877), and their reminders. Worked out here once; the phone draws a
  * row's `detail`, web's narrower one its `day`.
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
 type Ask = components["schemas"]["NeedsYouAskDto"];
 type CouncilInvite = components["schemas"]["NeedsYouCouncilInviteDto"];
+type CouncilJobs = components["schemas"]["NeedsYouCouncilJobsDto"];
 type CouncilRequest = components["schemas"]["NeedsYouCouncilRequestDto"];
 type Reminder = components["schemas"]["ActivityReminderDto"];
 type BidVote = components["schemas"]["NeedsYouBidVoteDto"];
@@ -132,6 +135,8 @@ export type NeedsYouCouncilEventRow = RowWords & {
   kind: "council-event";
   eventId: string;
 };
+/** Jobs the council looks for that no role is matched to yet (#8921). */
+export type NeedsYouCouncilJobsRow = RowWords & { kind: "council-jobs" };
 /** The running vote on bids. It leaves once answered or closed: no Hide. */
 export type NeedsYouBidVoteRow = RowWords & {
   kind: "bid-vote";
@@ -147,6 +152,7 @@ export type NeedsYouRow =
   | NeedsYouAskRow
   | NeedsYouCouncilRow
   | NeedsYouCouncilEventRow
+  | NeedsYouCouncilJobsRow
   | NeedsYouBidVoteRow
   | NeedsYouBillingRow
   | NeedsYouReminderRow;
@@ -228,6 +234,23 @@ function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
       title: invite.council_name,
       detail: COUNCIL_INVITE_WORDS.row,
       day: null,
+    },
+  };
+}
+
+/** No deadline and no day it came, so it stands under what has one. */
+function councilJobsRow({
+  council_name,
+  left,
+}: CouncilJobs): Dated<NeedsYouRow> {
+  return {
+    at: Number.POSITIVE_INFINITY,
+    row: {
+      kind: "council-jobs",
+      key: "council-jobs",
+      title: COUNCIL_OFFICERS_WORDS.match(left),
+      detail: council_name,
+      day: COUNCIL_OFFICERS_WORDS.matchTag,
     },
   };
 }
@@ -400,6 +423,7 @@ export function needsYouList({
     const row = bidVoteRow(read.bid_vote, now);
     if (read.bid_vote.closes_at === null || row.at > at) rows.push(row);
   }
+  if (read?.council_jobs) rows.push(councilJobsRow(read.council_jobs));
   if (read?.billing) rows.push(billingRow(read.billing, now));
   const waiting: Dated<NeedsYouReminderRow>[] = [];
   for (const reminder of read?.reminders ?? []) {

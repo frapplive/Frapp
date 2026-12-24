@@ -33249,6 +33249,212 @@
         ]
       }
     },
+    "/v1/council/officers": {
+      "get": {
+        "description": "Member chapters only, by name. Empty until the council is approved.",
+        "operationId": "CouncilOfficersController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilChapterOfficersDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who does each job in the council's chapters",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/chapter/council-officers": {
+      "get": {
+        "operationId": "ChapterCouncilOfficersController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilMatchesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Which of the chapter's roles do each job",
+        "tags": [
+          "Affiliations"
+        ]
+      },
+      "put": {
+        "description": "400 `council_officer.role` for a role it can’t be.",
+        "operationId": "ChapterCouncilOfficersController_match_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchCouncilJobDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilMatchesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Match a job to the chapter's roles, or say it has none",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/chapter/council-officers/me": {
+      "get": {
+        "operationId": "ChapterCouncilOfficersController_myEmail_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCouncilEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Which councils see your email",
+        "tags": [
+          "Affiliations"
+        ]
+      },
+      "put": {
+        "operationId": "ChapterCouncilOfficersController_shareMyEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareMyCouncilEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCouncilEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Share your email with the chapter's council, or not",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
     "/v1/chapters/current/setup": {
       "get": {
         "operationId": "ChapterSetupController_read_v1",
@@ -57907,6 +58113,22 @@
           "created_at"
         ]
       },
+      "NeedsYouCouncilJobsDto": {
+        "type": "object",
+        "properties": {
+          "council_name": {
+            "type": "string"
+          },
+          "left": {
+            "type": "number",
+            "description": "How many jobs have no answer."
+          }
+        },
+        "required": [
+          "council_name",
+          "left"
+        ]
+      },
       "NeedsYouCouncilRequestDto": {
         "type": "object",
         "properties": {
@@ -58012,6 +58234,16 @@
               "$ref": "#/components/schemas/NeedsYouCouncilInviteDto"
             }
           },
+          "council_jobs": {
+            "nullable": true,
+            "description": "The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouCouncilJobsDto"
+              }
+            ]
+          },
           "council_requests": {
             "description": "In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else.",
             "type": "array",
@@ -58050,6 +58282,7 @@
         "required": [
           "asks",
           "council_invites",
+          "council_jobs",
           "council_requests",
           "reminders",
           "bid_vote",
@@ -59299,7 +59532,7 @@
             "$ref": "#/components/schemas/CouncilLinkDto"
           },
           "chapter": {
-            "description": "The chapter's public listing only: never its members or data (#4068 decision 11).",
+            "description": "The chapter's public listing only: never its members or data.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ChapterListingDto"
@@ -65578,6 +65811,285 @@
         },
         "required": [
           "here"
+        ]
+      },
+      "CouncilOfficerDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "The chapter's own name for their role."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "email_state": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "hidden",
+              "missing",
+              "off"
+            ],
+            "description": "Why `email` is null: `hidden` by Apple, `missing`, or `off` when they keep it back."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "title",
+          "email",
+          "email_state"
+        ]
+      },
+      "CouncilOfficerJobDto": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "own",
+              "none",
+              "open"
+            ],
+            "description": "`matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilOfficerDto"
+            }
+          }
+        },
+        "required": [
+          "job",
+          "state",
+          "people"
+        ]
+      },
+      "CouncilChapterOfficersDto": {
+        "type": "object",
+        "properties": {
+          "chapter": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilOfficerJobDto"
+            }
+          }
+        },
+        "required": [
+          "chapter",
+          "jobs"
+        ]
+      },
+      "JoinedCouncilDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ChapterCouncilJobDto": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "own",
+              "none",
+              "open"
+            ],
+            "description": "`matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered."
+          },
+          "role_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "job",
+          "state",
+          "role_ids"
+        ]
+      },
+      "ChapterCouncilJobRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "description": "Who holds it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "people"
+        ]
+      },
+      "ChapterCouncilMatchesDto": {
+        "type": "object",
+        "properties": {
+          "councils": {
+            "description": "The approved councils the chapter is in.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinedCouncilDto"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilJobDto"
+            }
+          },
+          "roles": {
+            "description": "The roles a job can be matched to.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilJobRoleDto"
+            }
+          }
+        },
+        "required": [
+          "councils",
+          "jobs",
+          "roles"
+        ]
+      },
+      "MatchCouncilJobDto": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ]
+          },
+          "role_ids": {
+            "maxItems": 20,
+            "description": "Empty, with `none` false, takes the answer back.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "none": {
+            "type": "boolean",
+            "description": "The chapter has nobody for it."
+          }
+        },
+        "required": [
+          "job",
+          "role_ids",
+          "none"
+        ]
+      },
+      "MyCouncilEmailDto": {
+        "type": "object",
+        "properties": {
+          "councils": {
+            "description": "The councils that see the caller as one of the chapter’s officers.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinedCouncilDto"
+            }
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "councils",
+          "shared"
+        ]
+      },
+      "ShareMyCouncilEmailDto": {
+        "type": "object",
+        "properties": {
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shared"
         ]
       },
       "SetupLineKey": {

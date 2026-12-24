@@ -10,6 +10,7 @@ import {
   councilChapterWaiting,
   councilChaptersView,
   councilMemberSteps,
+  COUNCIL_CHAPTERS_LISTS,
   COUNCIL_MEMBER_STEP_WORDS,
   councilIdentity,
   groupCouncilChapters,
@@ -19,15 +20,18 @@ import {
   useCouncilChapters,
   useCouncilChapterSteps,
   useCouncilInviteCandidates,
+  useCouncilOfficerList,
   useCurrentChapter,
   useSettingsPages,
   type CouncilChapterRow,
+  type CouncilChaptersList,
   type CouncilMemberStep,
   type InviteCandidate,
 } from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_HOME_COPY,
+  COUNCIL_OFFICERS_WORDS,
   CONTROL_WORDS,
   can,
   councilPending,
@@ -41,6 +45,7 @@ import { S } from "../ui/symbol";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
+import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -55,8 +60,10 @@ import {
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
+import { CouncilOfficers } from "./council-officers";
 
 const tell = tellAs("chapters-page: line");
 
@@ -76,9 +83,8 @@ const tell = tellAs("chapters-page: line");
  * is waiting, who is in and who was invited the same way.
  *
  * Each chapter shows by its public listing only, its mark and name, with
- * its kind and school in Invite a chapter, where they are searched: a
- * council never reads a chapter's data (#4068 decision 11). The council's
- * school is said once, in the header (#8570). The
+ * its kind and school in Invite a chapter, where they are searched. The
+ * council's school is said once, in the header (#8570). The
  * mark is the chapter's own text mark (its short name or the letters it
  * shows, else its initials, #6071), on a neutral tile, never the council's
  * colour; its logo stays the chapter's (Paul's call, #8493). Every council
@@ -87,6 +93,9 @@ const tell = tellAs("chapters-page: line");
  * chapters alone. The header's "..." holds Invite delegates (the
  * Directory's own invite dialog) and Council settings, each for whoever can
  * use it.
+ *
+ * Officers (#8921), beside Chapters in the header for the same officers, is
+ * who to write to in every chapter: `council-officers.tsx`.
  */
 export function ChaptersPage() {
   const router = useRouter();
@@ -100,14 +109,6 @@ export function ChaptersPage() {
   // The Settings window's own rule, as the chapter's menu reads it.
   const canOpenSettings =
     chapterSettingsPages(useSettingsPages("web").pages).length > 0;
-  // Held until the space is known to be a council, so a chapter's typed
-  // visit never sends a read the API refuses before the gate moves it on.
-  const view = councilChaptersView({
-    council: isCouncil,
-    read: hasCouncilChapters(access),
-    canManage,
-  });
-  const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const chapter = useCurrentChapter().data as
     | {
         id?: string;
@@ -118,6 +119,18 @@ export function ChaptersPage() {
     | undefined;
   const { data: council } = useCouncil(chapter?.id, { enabled: isCouncil });
   const held = councilPending(council?.review);
+  // Held until the space is known to be a council, so a chapter's typed
+  // visit never sends a read the API refuses before the gate moves it on.
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
+    approved: council !== undefined && !held,
+  });
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
+  const [list, setList] = useState<CouncilChaptersList>("chapters");
+  const onOfficers = view.officers && list === "officers";
+  const officers = useCouncilOfficerList({ enabled: onOfficers });
   // What each press does is the phone's too (`useCouncilChapterSteps`).
   const steps = useCouncilChapterSteps({ held, tell });
   const { asking } = steps;
@@ -165,7 +178,9 @@ export function ChaptersPage() {
     });
 
   let body;
-  if (isCouncil && !view.read) {
+  if (onOfficers) {
+    body = <CouncilOfficers list={officers} />;
+  } else if (isCouncil && !view.read) {
     body = <EmptyLine>{COPY.noAccess}</EmptyLine>;
   } else if (chaptersQuery.isPending) {
     body = (
@@ -292,8 +307,20 @@ export function ChaptersPage() {
         <PaneHeader
           title={page.title}
           meta={school ?? undefined}
+          views={
+            view.officers ? (
+              <ViewSwitch
+                label={COUNCIL_OFFICERS_WORDS.views}
+                views={COUNCIL_CHAPTERS_LISTS}
+                value={list}
+                onChange={setList}
+              />
+            ) : undefined
+          }
           action={
-            view.invite ? (
+            onOfficers ? (
+              <CopyEmailsButton emails={officers.emails} />
+            ) : view.invite ? (
               <InviteChapterPicker
                 busy={steps.inviting}
                 onPick={steps.invite}

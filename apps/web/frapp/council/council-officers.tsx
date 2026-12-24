@@ -1,0 +1,130 @@
+"use client";
+
+import type { useCouncilOfficerList } from "@repo/hooks";
+import {
+  COUNCIL_CHAPTERS_COPY,
+  COUNCIL_JOBS,
+  COUNCIL_OFFICERS_WORDS as WORDS,
+} from "@repo/validation";
+import { ChapterMark } from "../shell/chapter-mark";
+import { Chip } from "../ui/chip";
+import { cn } from "../ui/cn";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+
+/**
+ * A council's Officers (#8921, `spec/behavior/council-officers.md`): who does
+ * a job in every chapter, with the email Copy emails takes, then the chapters
+ * with no one to write to and why. The jobs are chips over the list, as
+ * VSCO's and Future's people lists have, and each person's row reads name,
+ * place and role, then address, as Unify's and folk's do. The phone's:
+ * `apps/mobile/frapp/council/council-officers.tsx`.
+ */
+export function CouncilOfficers({
+  list,
+}: {
+  list: ReturnType<typeof useCouncilOfficerList>;
+}) {
+  const { query, people, gaps } = list;
+  if (query.isPending) {
+    return (
+      <Skeleton label={WORDS.loading}>
+        <div className="fr:flex fr:flex-col fr:gap-1">
+          <SkeletonRow lead="thing" />
+          <SkeletonRow lead="thing" />
+          <SkeletonRow lead="thing" />
+        </div>
+      </Skeleton>
+    );
+  }
+  if (query.isError && !query.data) {
+    return (
+      <ErrorCard
+        title={WORDS.loadFailed}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  }
+  if (list.empty) return <EmptyLine>{COUNCIL_CHAPTERS_COPY.empty}</EmptyLine>;
+  return (
+    <>
+      <div
+        role="group"
+        aria-label={WORDS.jobs}
+        className="fr:flex fr:flex-wrap fr:gap-2"
+      >
+        {COUNCIL_JOBS.map((job) => (
+          <Chip
+            key={job}
+            track={`${WORDS.jobs}: ${job}`}
+            pressed={job === list.job}
+            onPress={() => list.setJob(job)}
+          >
+            {job}
+          </Chip>
+        ))}
+      </div>
+      {people.length > 0 ? (
+        <section className="fr:flex fr:flex-col fr:gap-2">
+          <SectionHeader title={list.job} count={people.length} />
+          <Group>
+            {people.map((row) => (
+              <Row
+                key={row.key}
+                lead={<Mark chapter={row.chapter} />}
+                title={row.name}
+                meta={row.meta}
+                // Its own line where both don't fit: an address reads whole.
+                trailingFolds
+                trailing={
+                  <span
+                    className={cn(
+                      "fr:text-label fr:select-text",
+                      row.shared ? "fr:text-text" : "fr:text-text-faint",
+                    )}
+                  >
+                    {row.email}
+                  </span>
+                }
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+      {gaps.length > 0 ? (
+        <section className="fr:flex fr:flex-col fr:gap-2">
+          <SectionHeader title={WORDS.noOne} count={gaps.length} />
+          <Group>
+            {gaps.map((row) => (
+              <Row
+                key={row.key}
+                emphasis="read"
+                lead={<Mark chapter={row.chapter} />}
+                title={row.chapter.name}
+                meta={row.line}
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function Mark({
+  chapter,
+}: {
+  chapter: { name: string; mark_text: string | null };
+}) {
+  return (
+    <ChapterMark
+      name={chapter.name}
+      size="wide"
+      tone="neutral"
+      text={chapter.mark_text}
+    />
+  );
+}

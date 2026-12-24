@@ -77,15 +77,18 @@ export function matchesWordStarts(label: string, query: string): boolean {
  * over its label and its second, quieter line together, so "rec ch" finds
  * a member whose detail line is "Recruitment Chair". The new Frapp's
  * `Picker` on web and on the phone both ask this, so the same letters leave
- * the same rows in both apps.
+ * the same rows in both apps. An `always` option stays whatever is typed.
  */
 export function optionMatchesSearch(
-  option: { label: string; detail?: string },
+  option: { label: string; detail?: string; always?: boolean },
   query: string,
 ): boolean {
-  return matchesWordStarts(
-    option.detail ? `${option.label} ${option.detail}` : option.label,
-    query,
+  return (
+    option.always ||
+    matchesWordStarts(
+      option.detail ? `${option.label} ${option.detail}` : option.label,
+      query,
+    )
   );
 }
 

@@ -633,6 +633,11 @@ export const size = {
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
+  /**
+   * The widest a picker at the end of a phone's row gets where what it
+   * names is a long role, so the row's own words keep half the row.
+   */
+  rowPicker: 160,
   popover: 340,
   /**
    * A member's card, opened from their name (Paul, 2026-12-17: "a giant

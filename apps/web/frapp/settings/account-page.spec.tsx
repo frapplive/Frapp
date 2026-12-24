@@ -64,6 +64,20 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+/** Whether a council gets their email (#8921); null for most people. */
+const council = vi.hoisted(() => ({
+  share: null as {
+    failed: false;
+    label: string;
+    shared: boolean;
+    pending: boolean;
+    set: (shared: boolean) => void;
+  } | null,
+}));
+vi.mock("@repo/hooks/use-council-officers", () => ({
+  useCouncilEmailSwitch: () => council.share,
+}));
+
 vi.mock("@repo/hooks/use-contact-email", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useContactEmails: () => state.emails,
@@ -349,5 +363,27 @@ describe("Account", () => {
   it("has no My invoices row", () => {
     draw();
     expect(screen.queryByText("My invoices")).toBeNull();
+  });
+
+  it("lets a council's officer stop sharing their email (#8921)", async () => {
+    const { unmount } = draw();
+    expect(screen.queryByRole("switch")).toBeNull();
+    unmount();
+    const set = vi.fn();
+    council.share = {
+      failed: false,
+      label: "Share your email with Interfraternity Council",
+      shared: true,
+      pending: false,
+      set,
+    };
+    draw();
+    await userEvent.click(
+      screen.getByRole("switch", {
+        name: "Share your email with Interfraternity Council",
+      }),
+    );
+    expect(set).toHaveBeenCalledWith(false);
+    council.share = null;
   });
 });

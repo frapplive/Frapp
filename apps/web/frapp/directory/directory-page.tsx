@@ -60,7 +60,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
-import { CopyEmailsButton } from "./copy-emails-button";
+import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
 import {
   GiveRoleBar,

@@ -35,6 +35,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { ContactEmails } from "./contact-email";
+import { CouncilEmailSwitch } from "./council-email";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -66,6 +67,7 @@ export function AccountPage() {
         className="fr:flex fr:flex-col fr:gap-1"
       >
         <ContactEmails />
+        <CouncilEmailSwitch />
       </section>
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
