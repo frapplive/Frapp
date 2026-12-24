@@ -303,8 +303,9 @@ const SentRow = memo(function SentRow({
       : message.content;
   const quiet = tombstone || message.is_deleted;
   const card = tombstone ? null : readDrawnCard(message);
-  // Minutes draw the sender's note above their card (#7285); with none, the
-  // words are the server's line for older builds, which the card says.
+  // A card sent with a note keeps its words above it (#7285, #8187); with
+  // none, the words are the server's line for older builds, which the card
+  // says.
   const note = drawnCardNote(message, card);
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);

@@ -526,12 +526,12 @@ describe("what every layout keeps", () => {
     expect(slot("reactions")).not.toHaveAttribute("data-overlap");
   });
 
-  it("rides the bubble's corner with chips that are only imported or still coming", () => {
+  it("rides the bubble's corner with chips that are still coming", () => {
     draw(message(), { density: "bubbles", reactionsComing: () => 2 });
     expect(slot("reactions")).toHaveAttribute("data-overlap", "true");
   });
 
-  it("holds the row and its toolbar while a picker it opened is open", async () => {
+  it("holds the row and its toolbar while the picker after its reactions is open", async () => {
     const user = userEvent.setup();
     draw(message({ reactions: { [`reaction:${THUMBS}`]: ["member-3"] } }));
     const row = document.querySelector<HTMLElement>("[data-message-id]")!;

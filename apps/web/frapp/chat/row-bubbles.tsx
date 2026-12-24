@@ -46,6 +46,27 @@ const tuckedClass = (own: boolean, startsRun: boolean, endsRun: boolean) =>
   );
 
 /**
+ * Whether a message's reactions ride its bubble's lower corner, overlapping
+ * it by 8 (#8029): when they come straight under its words. Under a card,
+ * files or a line they sit below, as in Cozy.
+ */
+export function chipsRideBubble(
+  { message, card }: Pick<RowParts, "message" | "card">,
+  offers: { albumOffer: boolean; agendaOffer: boolean },
+): boolean {
+  return (
+    hasBubbleWords(message) &&
+    !card &&
+    !message.forwarded_from &&
+    message.attachment_count === 0 &&
+    !(message.link_preview && !message.is_deleted) &&
+    !offers.albumOffer &&
+    !offers.agendaOffer &&
+    !message.gif
+  );
+}
+
+/**
  * A message in Bubbles: the face's gutter, then the stack of its byline,
  * quote, bubble and card. `children` is what sits under them.
  */

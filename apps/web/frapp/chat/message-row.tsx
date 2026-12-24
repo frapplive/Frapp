@@ -2,11 +2,7 @@
 
 import { memo, useCallback, useState, type SyntheticEvent } from "react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
-import {
-  TOMBSTONE_STALE_TEXT,
-  TOMBSTONE_TEXT,
-} from "@repo/chat-core/block-copy";
-import { auditLineText, readSystemAuditPayload } from "@repo/chat-core/cards";
+import { readSystemAuditPayload } from "@repo/chat-core/cards";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import {
@@ -19,26 +15,25 @@ import { useMessageAttachments } from "@repo/hooks";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { EmojiText } from "../ui/emoji";
 import { ContextMenu } from "../ui/menu";
 import { mayShowAgendaOffer } from "./agenda-offer";
 import type { AlbumOfferKit } from "./album-offer";
 import { fileAt } from "./photo-viewer";
-import { BubbleRow } from "./row-bubbles";
+import { BubbleRow, chipsRideBubble } from "./row-bubbles";
 import type { RowKit } from "./row-kit";
 import {
   LEAD_GAP_CLASS,
   leadOf,
-  LeadSpace,
   ROW_CLASS,
   ROW_INSET_CLASS,
-  RUN_START_ROW_CLASS,
+  RUN_NEXT_CLASS,
+  RUN_START_CLASS,
 } from "./row-lead";
 import { LineRow } from "./row-lines";
+import { AuditRow, TombstoneRow } from "./row-quiet";
 import { hasReactions } from "./row-reactions";
 import { RowToolbar } from "./row-toolbar";
 import { UnderWords } from "./row-under";
-import { hasBubbleWords } from "./row-words";
 import { useRowParts } from "./use-row-parts";
 
 /**
@@ -64,22 +59,6 @@ import { useRowParts } from "./use-row-parts";
 
 export type { RowKit } from "./row-kit";
 
-/**
- * A row's space above and its padding where a run starts: a Compact run
- * starts closer to the row above than a Cozy one, and a Bubbles run 16 below
- * it, where the bubble is its own padding.
- */
-const RUN_START_CLASS = {
-  cozy: RUN_START_ROW_CLASS,
-  compact: "fr:mt-1 fr:py-0.5",
-  bubbles: "fr:mt-4 fr:py-0",
-} as const;
-/** The same on a run's other rows: a stacked bubble sits 2 below the last. */
-const RUN_NEXT_CLASS = {
-  cozy: "fr:py-0.5",
-  compact: "fr:py-0.5",
-  bubbles: "fr:mt-0.5 fr:py-0",
-} as const;
 /**
  * A row that pings the viewer (R6Chat): the chapter's colour, and a bar. The
  * bar takes 2 of the row's inset, so nothing in the row moves and a Bubbles
@@ -132,27 +111,9 @@ export const MessageRow = memo(function MessageRow({
   hints?: boolean;
   kit: RowKit;
 }) {
-  if (tombstone) {
-    const lead = leadOf(kit);
-    return (
-      <div
-        role="listitem"
-        className={cn(
-          ROW_CLASS,
-          ROW_INSET_CLASS,
-          LEAD_GAP_CLASS[lead],
-          "fr:py-1",
-        )}
-      >
-        <LeadSpace lead={lead} />
-        <p className="fr:m-0 fr:text-meta fr:text-text-faint fr:italic">
-          {stale ? TOMBSTONE_STALE_TEXT : TOMBSTONE_TEXT}
-        </p>
-      </div>
-    );
-  }
+  if (tombstone) return <TombstoneRow stale={stale} kit={kit} />;
   const audit = readSystemAuditPayload(message);
-  if (audit) return <AuditLine message={message} kit={kit} />;
+  if (audit) return <AuditRow message={message} audit={audit} kit={kit} />;
   return (
     <SentMessage
       message={message}
@@ -267,20 +228,10 @@ function SentMessageBody({
   const agendaOffer =
     kit.agenda != null &&
     mayShowAgendaOffer(message, kit.agenda.meeting, kit.viewerId);
-  // Bubbles' chips ride the bubble's lower corner, overlapping it by 8
-  // (#8029), when they come straight under its words; under a card, files or a
-  // line they sit below, as in Cozy.
   const chipsOnBubble =
     lead === "bubbles" &&
     hasReactions(message, kit) &&
-    hasBubbleWords(message) &&
-    !parts.card &&
-    !message.forwarded_from &&
-    message.attachment_count === 0 &&
-    !(message.link_preview && !message.is_deleted) &&
-    !albumOffer &&
-    !agendaOffer &&
-    !message.gif;
+    chipsRideBubble(parts, { albumOffer: !!albumOffer, agendaOffer });
   const under = (
     <UnderWords
       message={message}
@@ -361,38 +312,5 @@ function SentMessageBody({
     </ContextMenu>
   ) : (
     row
-  );
-}
-
-/** Chapter changes in the audit log: one quiet line, as today's chat has. */
-function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
-  // Read so the day words move when the day turns (#8536).
-  useLocalDay();
-  const payload = readSystemAuditPayload(message);
-  if (!payload) return null;
-  const { phrase, detail } = auditLineText(payload);
-  const actor = payload.actor_user_id
-    ? kit.nameOf(payload.actor_user_id)
-    : null;
-  const lead = leadOf(kit);
-  return (
-    <div
-      role="listitem"
-      className={cn(
-        ROW_CLASS,
-        ROW_INSET_CLASS,
-        LEAD_GAP_CLASS[lead],
-        "fr:py-1",
-      )}
-    >
-      <LeadSpace lead={lead} />
-      <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
-        <EmojiText text={actor ? `${actor} ${phrase}` : phrase} />
-        {detail ? `: ${detail}` : null}
-        <span className="fr:ml-2 fr:text-small fr:text-text-faint">
-          {formatMessageTime(message.created_at)}
-        </span>
-      </p>
-    </div>
   );
 }

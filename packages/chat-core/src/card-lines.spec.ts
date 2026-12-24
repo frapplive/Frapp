@@ -4,7 +4,6 @@ import {
   eventCardFacts,
   eventCardType,
   liveEventCard,
-  cardNote,
   drawnCardNote,
   type DrawnCard,
   pollCardFacts,
@@ -13,6 +12,7 @@ import {
   readSharedRecord,
   taskCardFacts,
 } from "./card-lines";
+import { cardNote } from "./card-note";
 import { recordMentionToken } from "@repo/validation";
 import type { ChatMessage } from "./types";
 import type { EventPayload } from "./integrations/payloads";

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
@@ -18,7 +19,6 @@ import { MessageFiles } from "./message-files";
 import { ReadLine } from "./read-check";
 import type { RowAuthor } from "./row-author";
 import type { RowKit } from "./row-kit";
-import type { Lead } from "./row-lead";
 import { Reactions } from "./row-reactions";
 
 /**
@@ -44,7 +44,7 @@ export function UnderWords({
   message: ChatMessage;
   kit: RowKit;
   author: RowAuthor;
-  lead: Lead;
+  lead: ChatDensity;
   /** The viewer's own bubble. */
   own: boolean;
   albumOffer: AlbumOfferKit | null;

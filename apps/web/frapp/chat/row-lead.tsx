@@ -1,3 +1,7 @@
+import {
+  DEFAULT_CHAT_DENSITY,
+  type ChatDensity,
+} from "@repo/chat-core/density";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -6,14 +10,12 @@ import type { RowKit } from "./row-kit";
  * stack.
  */
 
-export type Lead = "cozy" | "compact" | "bubbles";
-
 /**
  * How a row leads: Cozy's face, Compact's time in its gutter, or Bubbles' face
- * beside a stack's last bubble. A row with no density set draws Cozy.
+ * beside a stack's last bubble. A row with no density set draws the default, Cozy.
  */
-export function leadOf(kit: RowKit): Lead {
-  return kit.density ?? "cozy";
+export function leadOf(kit: RowKit): ChatDensity {
+  return kit.density ?? DEFAULT_CHAT_DENSITY;
 }
 
 export const ROW_CLASS =
@@ -37,8 +39,25 @@ export const LEAD_GAP_CLASS = {
 export const RUN_START_ROW_CLASS = "fr:mt-2 fr:gap-3.5 fr:py-1.5";
 export const RUN_START_FACE_CLASS = "fr:mt-0.5";
 
+/**
+ * A row's space above and its padding where a run starts: a Compact run
+ * starts closer to the row above than a Cozy one, and a Bubbles run 16 below
+ * it, where the bubble is its own padding.
+ */
+export const RUN_START_CLASS = {
+  cozy: RUN_START_ROW_CLASS,
+  compact: "fr:mt-1 fr:py-0.5",
+  bubbles: "fr:mt-4 fr:py-0",
+} as const;
+/** The same on a run's other rows: a stacked bubble sits 2 below the last. */
+export const RUN_NEXT_CLASS = {
+  cozy: "fr:py-0.5",
+  compact: "fr:py-0.5",
+  bubbles: "fr:mt-0.5 fr:py-0",
+} as const;
+
 /** The lead's room on a row that draws none: a tombstone, an audit line. */
-export function LeadSpace({ lead }: { lead: Lead }) {
+export function LeadSpace({ lead }: { lead: ChatDensity }) {
   return (
     <span
       className={

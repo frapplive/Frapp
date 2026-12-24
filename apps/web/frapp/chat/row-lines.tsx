@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ChatDensity } from "@repo/chat-core/density";
 import { formatTimeOfDay, formatTimestampFull } from "@repo/formatting";
 import { replyAnatomy, size, space } from "@repo/theme/tokens";
 import { cn } from "../ui/cn";
@@ -43,7 +44,7 @@ export function LineRow({
   children,
 }: {
   parts: RowParts;
-  lead: "cozy" | "compact";
+  lead: Exclude<ChatDensity, "bubbles">;
   startsRun: boolean;
   time: string;
   /** Still sending: its words are grey until the server has it. */
