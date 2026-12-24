@@ -4,13 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const route = vi.hoisted(() => ({
   params: {} as Record<string, string | undefined>,
   setParams: vi.fn(),
+  /** What is told that the screen is up, once it is. */
+  isUp: new Set<() => void>(),
   /** The props the screen was last drawn with. */
   screen: null as Record<string, unknown> | null,
 }));
 
 vi.mock("expo-router", () => ({
   useLocalSearchParams: () => route.params,
-  useNavigation: () => ({ setParams: route.setParams }),
+  useNavigation: () => ({
+    setParams: route.setParams,
+    addListener: (event: string, heard: () => void) => {
+      if (event === "transitionEnd") route.isUp.add(heard);
+      return () => route.isUp.delete(heard);
+    },
+  }),
 }));
 vi.mock("@/frapp/chat/channel-screen", () => ({
   ChannelScreen: (props: Record<string, unknown>) => {
@@ -37,11 +45,13 @@ describe("the new Frapp's channel route", () => {
     tree = undefined;
   });
 
-  it("drops landing once the launch jump has opened it", () => {
+  it("drops landing once the launch jump has opened it, and not before it is up", () => {
     route.params = { channel: "ch1", landing: "1" };
     act(() => {
       tree = create(<NewFrappChannel />);
     });
+    expect(route.setParams).not.toHaveBeenCalled();
+    act(() => route.isUp.forEach((heard) => heard()));
     expect(route.setParams).toHaveBeenCalledWith({ landing: undefined });
   });
 

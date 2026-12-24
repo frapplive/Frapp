@@ -64,7 +64,11 @@ export function NameStep({
     if (ready && !doing) onAction();
   };
   const view = room(
-    yourFrame({ ...name, photo: photo.print ?? named.photo }, waiting),
+    // It fills as they press, and that is what there is to see of the wait.
+    yourFrame(
+      { ...name, photo: photo.print ?? named.photo },
+      waiting && !doing,
+    ),
   );
   const title = waiting
     ? START_WORDS.waitingOn

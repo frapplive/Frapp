@@ -248,6 +248,11 @@ describe("who you are", () => {
     );
   });
 
+  it("fills their frame as they press, which is what moves while it is done", () => {
+    draw({ waiting: true, doing: true });
+    expect(house.view.you).toMatchObject({ initials: "CR", waiting: false });
+  });
+
   it("puts them in their frame over the fire, waiting for them on an invite", () => {
     draw({ photo: { print: "data:image/jpeg;base64,AAAA" }, waiting: true });
     expect(house.view.you).toEqual({
