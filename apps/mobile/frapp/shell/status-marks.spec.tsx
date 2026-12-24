@@ -3,7 +3,7 @@ import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, Text } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import {
@@ -87,6 +87,7 @@ vi.mock("@/frapp/face-paint", () => ({
 
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { color } from "@/frapp/theme";
+import { Button } from "@/frapp/ui/button";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { StatusMark } from "@/frapp/ui/status-mark";
@@ -317,6 +318,22 @@ describe("the new Frapp's status marks", () => {
     expect(update.restart).toHaveBeenCalledTimes(1);
     press(`${CONTROL_WORDS.dismiss}. ${RESTART_TO_UPDATE_WORDS.dismissHint}`);
     expect(update.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps Dismiss and Restart inside the bubble: a short word, and a row that wraps", () => {
+    update.shown = true;
+    draw();
+    act(() => marks()[0]!.props.onPress());
+    const buttons = tree!.root.findAllByType(Button);
+    expect(buttons.map((button) => button.props.label)).toEqual([
+      CONTROL_WORDS.dismiss,
+      RESTART_TO_UPDATE_WORDS.restartButton,
+    ]);
+    const row = buttons[0]!.parent!;
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+      flexDirection: "row",
+      flexWrap: "wrap",
+    });
   });
 
   it("offers a vacant presidency to the officer who may claim it, and asks first (#7517)", async () => {
