@@ -91,4 +91,10 @@ describe("DRIVE_STATE_MARK", () => {
     const drawn = Object.values(DRIVE_STATE_MARK.paths);
     expect(new Set(drawn).size).toBe(drawn.length);
   });
+
+  it("fits its circle inside its box, past which a phone draws nothing", () => {
+    const { box, center, radius } = DRIVE_STATE_MARK;
+    expect(center.x + radius).toBeLessThanOrEqual(box);
+    expect(center.y + radius).toBeLessThanOrEqual(box);
+  });
 });

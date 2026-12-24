@@ -130,13 +130,17 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   );
 }
 
+/** The mark's drawing against the symbol's side. */
+const MARK_SIDE =
+  `${(DRIVE_STATE_MARK.box / DRIVE_STATE_MARK.symbolBox) * 100}%` as const;
+
 /** The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). */
 function DriveMark({ state }: { state: DriveSyncState }) {
-  const { viewBox, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
+  const { box, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
   return (
     <View>
       <Symbol name="drive" tint={STATE_TINT[state]} />
-      <Svg viewBox={viewBox} style={styles.mark}>
+      <Svg viewBox={`0 0 ${box} ${box}`} style={styles.mark}>
         <Circle
           cx={center.x}
           cy={center.y}
@@ -258,7 +262,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  mark: { position: "absolute", inset: 0, overflow: "visible" },
+  mark: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: MARK_SIDE,
+    height: MARK_SIDE,
+  },
   body: { gap: space[1.5] },
   state: { ...text("label") },
   name: { ...text("body"), color: color.text },

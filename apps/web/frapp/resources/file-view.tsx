@@ -223,18 +223,12 @@ function FileControls({
         <S.wide aria-hidden="true" />
       </IconButton>
       <IconButton
-        label={
-          wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth
-        }
+        label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
         size="small"
         aria-pressed={wide}
         onClick={() => setWide(!wide)}
       >
-        {wide ? (
-          <S.collapsePane aria-hidden="true" />
-        ) : (
-          <S.expandPane aria-hidden="true" />
-        )}
+        {wide ? <S.collapsePane aria-hidden="true" /> : <S.expandPane aria-hidden="true" />}
       </IconButton>
     </div>
   );
@@ -242,9 +236,7 @@ function FileControls({
 
 /** The hairline between the control's groups. */
 function ControlRule() {
-  return (
-    <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />
-  );
+  return <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />;
 }
 
 /**
@@ -348,8 +340,7 @@ export function PdfFile({
     (async () => {
       try {
         const response = await fetch(src, { signal: abort.signal });
-        if (!response.ok)
-          throw new Error(`The file didn't load (${response.status}).`);
+        if (!response.ok) throw new Error(`The file didn't load (${response.status}).`);
         const bytes = new Uint8Array(await response.arrayBuffer());
         if (cancelled) return;
         fetched = true;
@@ -395,8 +386,7 @@ export function PdfFile({
 
 function PdfPages({ pdf, title }: { pdf: Loaded; title: string }) {
   const { sizes } = pdf;
-  const widest =
-    Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
+  const widest = Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
   const view = useFileZoom(widest, false);
   const scale = view.factor * PDF_PX_PER_POINT;
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -576,10 +566,7 @@ export function ImageFile({
   // one, and following it would reload the photo and lose its zoom. When it
   // fails and a newer link has come since, it tries that one.
   const [src] = useState(url);
-  const [natural, setNatural] = useState<{
-    width: number;
-    height: number;
-  } | null>(null);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const stale = failed && url !== src;
   useEffect(() => {

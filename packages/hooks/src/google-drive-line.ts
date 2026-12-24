@@ -83,14 +83,16 @@ export function driveSyncState(
 /**
  * The small mark on the Drive symbol's corner, so the states differ by shape
  * as well as colour (#8631, Paul 2026-12-24): a check, a clock, an exclamation
- * mark, each cut out of a filled circle. Drawn over the symbol in its own 24
- * by 24 box; the circle hangs a little past the edge.
+ * mark, each cut out of a filled circle. In the symbol's own units, 24 across.
  */
 export const DRIVE_STATE_MARK = {
-  viewBox: "0 0 24 24",
+  /** The symbol's side, and the mark's drawing: larger, since a phone cuts
+   * off what a drawing puts past its own edge. Both start top left. */
+  symbolBox: 24,
+  box: 27,
   center: { x: 20, y: 18.5 },
   radius: 6,
-  /** The gap round it, in the colour behind the symbol. */
+  /** The clear gap round it. */
   gap: 1.5,
   strokeWidth: 1.7,
   paths: {

@@ -53,13 +53,27 @@ const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
   lost: "fr:text-bad",
 };
 
+/** A length in the symbol's units, as a share of its side. */
+const ofSymbol = (units: number) =>
+  `${(units / DRIVE_STATE_MARK.symbolBox) * 100}%`;
+
+/**
+ * Cuts the gap round the mark out of the triangle, so what is behind the
+ * button shows through it: the pane, a hover's fill or a menu's surface.
+ */
+const MARK_GAP = (() => {
+  const { center, radius, gap } = DRIVE_STATE_MARK;
+  const reach = ofSymbol(radius + gap);
+  return `radial-gradient(${reach} ${reach} at ${ofSymbol(center.x)} ${ofSymbol(center.y)}, transparent 97%, #000)`;
+})();
+
 /**
  * The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). It
  * holds the state's colour itself: on the button, the button's own won and
  * two of the three states drew grey.
  */
 function DriveMark({ state }: { state: DriveSyncState }) {
-  const { viewBox, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
+  const { box, center, radius, strokeWidth, paths } = DRIVE_STATE_MARK;
   return (
     <span
       aria-hidden="true"
@@ -68,17 +82,12 @@ function DriveMark({ state }: { state: DriveSyncState }) {
         STATE_TONE_CLASSES[state],
       )}
     >
-      <S.drive className="fr:size-icon" />
+      <S.drive className="fr:size-icon" style={{ maskImage: MARK_GAP }} />
       <svg
-        viewBox={viewBox}
-        className="fr:absolute fr:inset-0 fr:size-icon fr:overflow-visible"
+        viewBox={`0 0 ${box} ${box}`}
+        className="fr:absolute fr:top-0 fr:left-0"
+        style={{ width: ofSymbol(box), height: ofSymbol(box) }}
       >
-        <circle
-          cx={center.x}
-          cy={center.y}
-          r={radius + gap}
-          className="fr:fill-pane"
-        />
         <circle cx={center.x} cy={center.y} r={radius} fill="currentColor" />
         <path
           d={paths[state]}
@@ -133,11 +142,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
       align="end"
       label={DRIVE_STATUS_WORDS.label}
       trigger={
-        <IconButton
-          size="small"
-          label={DRIVE_STATUS_WORDS.states[state]}
-          data-state={state}
-        >
+        <IconButton size="small" label={DRIVE_STATUS_WORDS.states[state]}>
           <DriveMark state={state} />
         </IconButton>
       }

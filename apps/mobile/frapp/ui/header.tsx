@@ -43,7 +43,8 @@ type HeaderProps = {
   /**
    * The title on a line of its own under the buttons, for a page whose
    * buttons leave no room for its name beside them (Recruitment: Paul,
-   * 2026-12-24, #8866), as Apple's own apps set a large title.
+   * 2026-12-24, #8866), as Apple's own apps set a large title. A title that
+   * opens something, or carries a face, stays in the row.
    */
   titleBelow?: boolean;
   /**
@@ -253,16 +254,17 @@ export function Header({
         ? "displaySmall"
         : "displayLarge";
   const titleStyle = text(titleRole);
-  const plainTitle = title ? (
-    <Text
-      accessibilityRole="header"
-      accessibilityLabel={title}
-      numberOfLines={1}
-      style={[titleBelow ? styles.titleBelow : styles.title, titleStyle]}
-    >
-      {emojiText(title, titleRole)}
-    </Text>
-  ) : null;
+  const plainTitle =
+    title && !field && !onTitle && !titleIcon ? (
+      <Text
+        accessibilityRole="header"
+        accessibilityLabel={title}
+        numberOfLines={1}
+        style={[titleBelow ? styles.titleBelow : styles.title, titleStyle]}
+      >
+        {emojiText(title, titleRole)}
+      </Text>
+    ) : null;
   const trails =
     search || filter || status || marks || (more && more.length > 0) || action;
   const row = (

@@ -67,11 +67,7 @@ export function ResourcesEmpty({
             {offersDrive ? (
               <Row
                 lead={
-                  <Face
-                    name={RESOURCES_WORDS.drive}
-                    shape="thing"
-                    size="medium"
-                  >
+                  <Face name={RESOURCES_WORDS.drive} shape="thing" size="medium">
                     <S.drive aria-hidden="true" />
                   </Face>
                 }
@@ -87,21 +83,14 @@ export function ResourcesEmpty({
             {dayOne.upload ? (
               <Row
                 lead={
-                  <Face
-                    name={RESOURCES_WORDS.computer}
-                    shape="thing"
-                    size="medium"
-                  >
+                  <Face name={RESOURCES_WORDS.computer} shape="thing" size="medium">
                     <S.upload aria-hidden="true" />
                   </Face>
                 }
                 title={RESOURCES_WORDS.computer}
                 meta={RESOURCES_WORDS.computerLine}
                 trailing={
-                  <Button
-                    size="small"
-                    onClick={() => router.push(uploadPath(null))}
-                  >
+                  <Button size="small" onClick={() => router.push(uploadPath(null))}>
                     {RESOURCES_WORDS.upload}
                   </Button>
                 }
@@ -110,11 +99,7 @@ export function ResourcesEmpty({
             {dayOne.folder ? (
               <Row
                 lead={
-                  <Face
-                    name={RESOURCES_WORDS.frappFolder}
-                    shape="thing"
-                    size="medium"
-                  >
+                  <Face name={RESOURCES_WORDS.frappFolder} shape="thing" size="medium">
                     <S.folder aria-hidden="true" />
                   </Face>
                 }
@@ -128,21 +113,14 @@ export function ResourcesEmpty({
             ) : null}
           </Group>
           <p className="fr:m-0 fr:flex fr:items-center fr:gap-3.5 fr:px-control-inset fr:text-label fr:text-text-muted">
-            <Face
-              name={RESOURCES_WORDS.minutesLine}
-              shape="thing"
-              size="medium"
-            >
+            <Face name={RESOURCES_WORDS.minutesLine} shape="thing" size="medium">
               <S.document aria-hidden="true" />
             </Face>
             {RESOURCES_WORDS.minutesLine}
           </p>
         </>
       ) : null}
-      <ConnectDriveDialog
-        open={connecting}
-        onClose={() => setConnecting(false)}
-      />
+      <ConnectDriveDialog open={connecting} onClose={() => setConnecting(false)} />
     </div>
   );
 }
