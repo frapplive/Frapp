@@ -20,6 +20,7 @@ import {
 } from "./dispatch";
 import { postPoll } from "./dispatch";
 import type { ChatActionContext } from "./chat-client";
+import type { ComposerModel } from "./composer-model";
 import { canSendAgain, type ActionFailure } from "./failed-send-notice";
 import type { PollPayload } from "./polls";
 import {
@@ -131,6 +132,40 @@ export function composerCardThing(card: Pick<ComposerCard, "kind">): string {
 }
 
 /** The pencil's words: "Edit poll", "Change GIF", or Open for a shared card. */
+/**
+ * The plus's Photo and GIF beside what waits in the box (#8187): one card a
+ * message, never with photos, so each is greyed until the card is sent, with
+ * why. Another GIF replaces a waiting GIF.
+ */
+export function plusMediaRows({
+  model,
+  cardWaiting,
+  photoOff = null,
+  gifOff = null,
+}: {
+  model: Pick<ComposerModel, "adds" | "addsCards" | "addsPhotos">;
+  cardWaiting: Pick<ComposerCard, "kind"> | null;
+  /** The app's own reason Photo can't be picked now, which comes first. */
+  photoOff?: string | null;
+  gifOff?: string | null;
+}): Record<"photo" | "gif", { disabled: boolean; detail?: string }> {
+  const sendFirst = cardWaiting
+    ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
+    : undefined;
+  const gifAdds =
+    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
+  return {
+    photo: {
+      disabled: photoOff !== null || !model.addsPhotos,
+      detail: photoOff ?? sendFirst,
+    },
+    gif: {
+      disabled: gifOff !== null || !gifAdds,
+      detail: gifOff ?? (gifAdds ? undefined : sendFirst),
+    },
+  };
+}
+
 export function composerCardEditLabel(
   card: Pick<ComposerCard, "kind" | "made">,
 ): string {

@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -38,7 +37,6 @@ import {
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
-import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { COMPOSER_PLACE_CLASS } from "./composer-look";
 import { useElementWidth } from "../ui/element-width";
@@ -78,7 +76,7 @@ import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
 import { type ComposerCreate, useComposerPlusButton } from "./composer-plus";
 import { type ComposerSlash, useComposerSlash } from "./use-composer-slash";
-import { useFileDrop } from "./use-file-drop";
+import { useIncomingFiles } from "./use-incoming-files";
 import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
@@ -587,16 +585,6 @@ export function Composer({
     field.current?.focus();
   };
 
-  // A paste that carries files and no words of its own (a screenshot, a
-  // copied image) adds them as a pick would; any other paste is words.
-  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (!takesDrops) return;
-    const pasted = filesFromClipboard(event.clipboardData);
-    if (pasted.length === 0) return;
-    event.preventDefault();
-    addFiles(pasted);
-  };
-
   const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
     const picked = gifToSend(gif, gifs.provider);
     // In a channel's own box a GIF waits as a card, to go with words.
@@ -635,7 +623,7 @@ export function Composer({
     });
   };
 
-  useFileDrop({
+  const { onPaste } = useIncomingFiles({
     zone: dropZone,
     box: root,
     takes: takesDrops,

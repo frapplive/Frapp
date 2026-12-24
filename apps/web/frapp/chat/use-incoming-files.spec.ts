@@ -1,6 +1,6 @@
 import { fireEvent, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useFileDrop } from "./use-file-drop";
+import { useIncomingFiles } from "./use-incoming-files";
 
 const onDragging = vi.fn();
 const zone = { current: document.createElement("section") };
@@ -9,11 +9,11 @@ const PHOTO = new File(["x"], "formal.jpg", { type: "image/jpeg" });
 const files = { dataTransfer: { types: ["Files"], files: [PHOTO] } };
 const words = { dataTransfer: { types: ["text/plain"], files: [] } };
 
-type Input = Parameters<typeof useFileDrop>[0];
+type Input = Parameters<typeof useIncomingFiles>[0];
 const listen = (over: Partial<Input> = {}) =>
   renderHook(
     (later: Partial<Input>) =>
-      useFileDrop({
+      useIncomingFiles({
         zone,
         box,
         takes: true,
@@ -83,6 +83,30 @@ describe("files dropped on a conversation", () => {
     const { unmount } = listen({ zone: undefined, onFiles });
     fireEvent.drop(box.current, files);
     expect(onFiles).toHaveBeenCalledWith([PHOTO]);
+    unmount();
+  });
+
+  it("takes a pasted picture only while the box takes files", () => {
+    const onFiles = vi.fn();
+    const paste = () => ({
+      clipboardData: {
+        files: [PHOTO],
+        items: [],
+        types: ["Files"],
+        getData: () => "",
+      },
+      preventDefault: vi.fn(),
+    });
+    const { result, rerender, unmount } = listen({ onFiles });
+    const taken = paste();
+    result.current.onPaste(taken as never);
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(taken.preventDefault).toHaveBeenCalled();
+    rerender({ takes: false });
+    const left = paste();
+    result.current.onPaste(left as never);
+    expect(onFiles).toHaveBeenCalledTimes(1);
+    expect(left.preventDefault).not.toHaveBeenCalled();
     unmount();
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode, type RefObject } from "react";
 import {
-  composerCardThing,
+  plusMediaRows,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import type { ComposerModel } from "@repo/chat-core/composer-model";
@@ -13,11 +13,7 @@ import type {
 import type { SlashSeed } from "@repo/chat-core/slash-step";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { composerAnatomy } from "@repo/theme/tokens";
-import {
-  COMPOSER_CARD_WORDS,
-  COMPOSER_WORDS,
-  CREATE_CARD_WORDS,
-} from "@repo/validation";
+import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
@@ -99,21 +95,14 @@ export function useComposerPlusButton({
   }
   if (model.plus !== "menu") return null;
 
-  // One card per message: what waits is sent before another is added (#8187).
-  const sendFirst = cardWaiting
-    ? COMPOSER_CARD_WORDS.sendFirst(composerCardThing(cardWaiting))
-    : undefined;
-  const gifAdds =
-    model.addsCards || (model.adds && cardWaiting?.kind === "gif");
+  const media = plusMediaRows({ model, cardWaiting });
   const entries: MenuEntry[] = [
     ...(takesPhotos
       ? [
           {
             label: COMPOSER_WORDS.photo,
             icon: <S.photo />,
-            // Never photos with a card.
-            disabled: !model.addsPhotos,
-            detail: sendFirst,
+            ...media.photo,
             onSelect: onPhoto,
           },
         ]
@@ -123,9 +112,7 @@ export function useComposerPlusButton({
           {
             label: COMPOSER_WORDS.gif,
             icon: <GifSymbol />,
-            // Another GIF replaces a waiting GIF; any other card holds it.
-            disabled: !gifAdds,
-            detail: gifAdds ? undefined : sendFirst,
+            ...media.gif,
             // The picker's search takes the focus.
             movesFocus: true,
             onSelect: () => onPickingGif(true),

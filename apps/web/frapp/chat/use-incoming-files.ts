@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type ClipboardEvent, type RefObject } from "react";
+import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 
 /**
- * Files dragged over a conversation: it says where they go, and a drop adds
- * them. Listened for on the zone itself, which is the conversation's whole
- * pane, not just the message box.
+ * Files dropped on a conversation or pasted in its box. Dragged over, it says
+ * where they go, and a drop adds them: listened for on the zone itself, which
+ * is the conversation's whole pane, not just the message box. A paste is the
+ * field's.
  */
-export function useFileDrop({
+export function useIncomingFiles({
   zone: zoneRef,
   box,
   takes,
@@ -22,7 +24,7 @@ export function useFileDrop({
   /** Files are over the zone, or no longer are. A state's setter: it never changes. */
   onDragging: (over: boolean) => void;
   onFiles: (files: readonly File[]) => void;
-}): void {
+}): { onPaste: (event: ClipboardEvent) => void } {
   const addRef = useRef(onFiles);
   useEffect(() => {
     addRef.current = onFiles;
@@ -68,4 +70,15 @@ export function useFileDrop({
       onDragging(false);
     };
   }, [box, zoneRef, takes, onDragging]);
+
+  // A paste that carries files and no words of its own (a screenshot, a
+  // copied image) adds them as a pick would; any other paste is words.
+  const onPaste = (event: ClipboardEvent) => {
+    if (!takes) return;
+    const pasted = filesFromClipboard(event.clipboardData);
+    if (pasted.length === 0) return;
+    event.preventDefault();
+    onFiles(pasted);
+  };
+  return { onPaste };
 }
