@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FreeMonths } from "@repo/hooks/free-months";
 import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
@@ -42,6 +43,11 @@ const state = vi.hoisted(() => ({
   portal: vi.fn(),
   interval: vi.fn(),
   change: vi.fn(),
+  free: {
+    data: { link: null, brought: [], credits: [] } as FreeMonths | undefined,
+    isError: false,
+    refetch: vi.fn(),
+  },
   offline: false,
   // The address's query, as `useSearchParams` reads it.
   search: "",
@@ -89,6 +95,10 @@ vi.mock("@repo/hooks/use-billing", () => ({
     mutateAsync: state.interval,
     isPending: false,
   }),
+}));
+vi.mock("@repo/hooks/free-months", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/free-months")>()),
+  useFreeMonths: () => state.free,
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -143,6 +153,7 @@ const setChatOnly = (status: string, since: string | null = "2020-10-31") => {
 describe("Plan and billing", () => {
   beforeEach(() => {
     setStatus("active");
+    state.free.data = { link: null, brought: [], credits: [] };
     state.chapter.isPending = false;
     state.chapter.isError = false;
     state.billing.data = { ...MONTHLY };
@@ -247,6 +258,55 @@ describe("Plan and billing", () => {
       screen.getByRole("button", { name: "Bring it back" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Yearly/ })).toBeNull();
+  });
+
+  it("shares the link that brings a chapter in, and lists what it earned", async () => {
+    state.billing.data = MONTHLY;
+    state.free.data = {
+      link: "https://app.example.test/from/alpha",
+      brought: [{ chapter_id: "c2", name: "Beta", up_and_running: false }],
+      credits: [],
+    };
+    const { unmount } = render(<BillingPage />);
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    expect(screen.getByText("You both get 2 free months")).toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByText("Getting started")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    });
+    expect(writeText).toHaveBeenCalledWith(
+      "https://app.example.test/from/alpha",
+    );
+    unmount();
+
+    // A council has none to earn.
+    state.chapter.data = { subscription_status: "active", kind: "council" };
+    render(<BillingPage />);
+    expect(screen.queryByText("Bring in a chapter")).toBeNull();
+  });
+
+  it("comes back from a summer off with free months in one press", async () => {
+    state.billing.data = {
+      ...MONTHLY,
+      summer_off: {
+        state: "on",
+        from: "2099-06-01",
+        back_on: "2099-08-01",
+        free_after: true,
+      },
+    };
+    state.change.mockResolvedValue({});
+    render(<BillingPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Come back now" }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.change).toHaveBeenCalledWith({ change: "end_summer_off" });
   });
 
   it("names who hears about the plan first", () => {

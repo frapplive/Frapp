@@ -104,9 +104,9 @@ describe("Plan and billing's rules", () => {
           founding_number: null,
           active_through: "2027-01-22",
         },
-        "First 30 days",
+        "Frapp Pro",
         "Free until January 22, 2027",
-        "First 30 days",
+        "Frapp Pro",
         "Free until January 22, 2027 · no card added",
       ],
       [
@@ -238,8 +238,21 @@ describe("Plan and billing's rules", () => {
         meta: "Back August 1, 2028",
       });
       expect(planAction("active", off, true)).toMatchObject({
-        to: { to: "come_back" },
+        to: { to: "come_back", free: false },
         label: "Come back now",
+      });
+
+      const given = {
+        ...off,
+        summer_off: { ...off.summer_off!, free_after: true },
+      };
+      expect(
+        planLines("active", given, true, now, { chatOnly: true, since: null })
+          ?.meta,
+      ).toBe("Back August 1, 2028");
+      expect(planAction("active", given, true)?.to).toEqual({
+        to: "come_back",
+        free: true,
       });
     });
 

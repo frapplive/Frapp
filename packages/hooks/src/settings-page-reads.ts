@@ -17,6 +17,7 @@ import type { SettingsPagesContext } from "./settings-pages";
 import { chapterGoalsQuery } from "./chapter-goals";
 import { chapterLogsQuery } from "./chapter-logs";
 import { aiChapterSettingsQuery } from "./use-ai";
+import { freeMonthsQuery } from "./free-months";
 import { billingStatusQuery } from "./use-billing";
 import { categoriesQuery, chapterChatLevelQuery } from "./use-chat";
 import { chapterChatBackgroundQuery } from "./use-chat-background";
@@ -169,7 +170,10 @@ export const SETTINGS_PAGE_READS: Readonly<
     one(chapterChatBackgroundQuery(ctx.client, ctx.chapterId)),
   ],
   semester: (ctx) => [one(semestersQuery(ctx.client))],
-  billing: (ctx) => [one(billingStatusQuery(ctx.client, ctx.chapterId))],
+  billing: (ctx) => [
+    one(billingStatusQuery(ctx.client, ctx.chapterId)),
+    ...(ctx.council ? [] : [one(freeMonthsQuery(ctx.client, ctx.chapterId))]),
+  ],
   roles: (ctx) => [
     ...whoCanReads(ctx),
     ...(can("members:view", grants(ctx))

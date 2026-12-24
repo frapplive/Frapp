@@ -283,14 +283,14 @@ describe('FreeMonthsService', () => {
           chapter_id: 'ch-3',
           name: 'Gamma',
           up_and_running: false,
-          months: null,
         },
-        { chapter_id: 'ch-2', name: 'Beta', up_and_running: true, months: 2 },
+        { chapter_id: 'ch-2', name: 'Beta', up_and_running: true },
       ],
       credits: [
         {
           id: 'credit-1',
           reason: 'brought',
+          other_chapter_id: 'ch-2',
           chapter: 'Beta',
           months: 2,
           active_through: '2028-01-31',

@@ -20,6 +20,11 @@ import {
   type PlanAction,
   type StripeHandoff,
 } from "@repo/hooks/plan-billing-settings";
+import {
+  FREE_MONTHS_WORDS as FREE_WORDS,
+  freeMonthsRows,
+  useFreeMonths,
+} from "@repo/hooks/free-months";
 import type { PlanChange } from "@repo/hooks/use-billing";
 import {
   BILLING_INTERVALS,
@@ -30,6 +35,8 @@ import {
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -93,6 +100,7 @@ export function BillingPage() {
         <SectionHeader title={WORDS.title} />
         <PlanRow plan={plan} stripeReturn={stripeReturn} handoff={handoff} />
       </section>
+      {plan.council ? null : <FreeMonthsSection />}
       <section
         id="plan-cancel-or-close"
         {...settingMark("cancel-chapter")}
@@ -138,6 +146,68 @@ export function BillingPage() {
         <CancelPlanDialog plan={plan} onClose={() => setCanceling(false)} />
       ) : null}
     </div>
+  );
+}
+
+/** The link that brings a chapter in, and the free months it earned. */
+function FreeMonthsSection() {
+  const read = useFreeMonths(true);
+  const copying = useCopying();
+  const link = read.data?.link;
+  const rows = read.data ? freeMonthsRows(read.data) : [];
+  if (read.data && !link && rows.length === 0) return null;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={FREE_WORDS.title} />
+      {read.data ? (
+        <Group>
+          {link ? (
+            <Row
+              title={FREE_WORDS.offer}
+              trailing={
+                <CopyWordsButton
+                  label={FREE_WORDS.copyLink}
+                  track="billing-page: copy bring-in link"
+                  shown={copying.shownFor("link")}
+                  onCopy={() =>
+                    void copying.copy(
+                      "link",
+                      () => link,
+                      "billing-page: copy bring-in link",
+                    )
+                  }
+                />
+              }
+            />
+          ) : null}
+          {rows.map((row) => (
+            <Row
+              key={row.key}
+              size="compact"
+              title={row.title}
+              meta={row.meta}
+              trailing={<RowValue>{row.value}</RowValue>}
+            />
+          ))}
+        </Group>
+      ) : read.isError ? (
+        <EmptyLine
+          action={
+            <LinkButton size="meta" onClick={() => void read.refetch()}>
+              {WORDS.retry}
+            </LinkButton>
+          }
+        >
+          {FREE_WORDS.loadFailed}
+        </EmptyLine>
+      ) : (
+        <Skeleton label={FREE_WORDS.loading}>
+          <Group>
+            <SkeletonRow lead="none" />
+          </Group>
+        </Skeleton>
+      )}
+    </section>
   );
 }
 
@@ -400,6 +470,16 @@ function PlanActionSlot({
         label={action.label}
         change={{ change: "keep" }}
         track="billing-page: keep plan"
+      />
+    );
+  }
+  if (to.to === "come_back" && to.free) {
+    return (
+      <PlanChangeButton
+        plan={plan}
+        label={action.label}
+        change={{ change: "end_summer_off" }}
+        track="billing-page: come back free"
       />
     );
   }

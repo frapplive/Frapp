@@ -67,7 +67,6 @@ export const PLAN_BILLING_WORDS = {
   subscription: "Subscription",
   founding: (number: number) =>
     `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
-  firstDays: "First 30 days",
   freeUntil: (day: string) => `Free until ${day}`,
   /** The phone's, which has no Add card beside it to say so. */
   freeNoCard: (day: string) => `Free until ${day} · no card added`,
@@ -240,7 +239,13 @@ export type PlanTerms = {
   works_until?: string | null;
   /** The next charge is half price. */
   half_off_next?: boolean;
-  summer_off?: { state: SummerOffState; from: string; back_on: string } | null;
+  summer_off?: {
+    state: SummerOffState;
+    from: string;
+    back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after?: boolean;
+  } | null;
   offer?: PlanOffer | null;
   /** The last day if it were canceled now; `null` when that is today. */
   cancel_ends_on?: string | null;
@@ -274,9 +279,10 @@ export function planLines(
   if (summer?.state === "on" && back) {
     return {
       name: PLAN_BILLING_WORDS.summerOff,
-      meta: priced
-        ? PLAN_BILLING_WORDS.backAt(back, monthlyPrice(terms))
-        : PLAN_BILLING_WORDS.back(back),
+      meta:
+        priced && !summer.free_after
+          ? PLAN_BILLING_WORDS.backAt(back, monthlyPrice(terms))
+          : PLAN_BILLING_WORDS.back(back),
     };
   }
   if (chatOnly) {
@@ -314,9 +320,7 @@ export function planLines(
       name:
         terms.billing_start === "founding" && terms.founding_number
           ? PLAN_BILLING_WORDS.founding(terms.founding_number)
-          : terms.billing_start === "council"
-            ? BILLING_PLANS[plan].name
-            : PLAN_BILLING_WORDS.firstDays,
+          : BILLING_PLANS[plan].name,
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
@@ -465,7 +469,7 @@ export type PlanAction = {
     | { to: "checkout" }
     | Extract<StripeHandoff, { to: "portal" }>
     | { to: "keep" }
-    | { to: "come_back" };
+    | { to: "come_back"; free: boolean };
   label: string;
   main: boolean;
   /** What a viewer without `billing:manage` reads; `null` where nothing is blocked. */
@@ -520,15 +524,18 @@ export function planAction(
     return portal(label, "update_card", { main: true, ask });
   }
   if (!terms) return null;
-  const own = (to: "keep" | "come_back", label: string): PlanAction => ({
-    to: { to },
+  const own = (to: PlanAction["to"], label: string): PlanAction => ({
+    to,
     label,
     main: false,
     ask: null,
   });
-  if (terms.ends_on) return own("keep", PLAN_BILLING_WORDS.keepPlan);
+  if (terms.ends_on) return own({ to: "keep" }, PLAN_BILLING_WORDS.keepPlan);
   if (terms.summer_off?.state === "on") {
-    return own("come_back", PLAN_BILLING_WORDS.comeBack);
+    return own(
+      { to: "come_back", free: Boolean(terms.summer_off.free_after) },
+      PLAN_BILLING_WORDS.comeBack,
+    );
   }
   // Going yearly charges at once, which a summer off just put away.
   if (terms.summer_off?.state === "taken") return null;

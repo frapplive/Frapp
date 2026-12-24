@@ -317,7 +317,7 @@ export const FEATURE_EVENTS = {
   'profile-photo-updated': { feature: 'members', properties: [] },
   'chapter-onboarded': {
     feature: 'chapter-settings',
-    properties: ['archetype', 'from_directory', 'sign_in_method'],
+    properties: ['archetype', 'from_directory', 'from_link', 'sign_in_method'],
   },
   'semester-rolled-over': {
     feature: 'chapter-settings',

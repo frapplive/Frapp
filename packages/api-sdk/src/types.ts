@@ -14728,8 +14728,6 @@ export interface components {
             name: string;
             /** @description Whether it is up and running. */
             up_and_running: boolean;
-            /** @description The free months this chapter got for it, if any. */
-            months: number | null;
         };
         PlanCreditDto: {
             /** Format: uuid */
@@ -14739,6 +14737,8 @@ export interface components {
              * @enum {string}
              */
             reason: "brought" | "was_brought";
+            /** Format: uuid */
+            other_chapter_id: string | null;
             /** @description The other chapter's name. */
             chapter: string | null;
             months: number;

@@ -184,13 +184,6 @@ export class BroughtChapterDto {
 
   @ApiProperty({ description: 'Whether it is up and running.' })
   up_and_running: boolean;
-
-  @ApiProperty({
-    type: Number,
-    nullable: true,
-    description: 'The free months this chapter got for it, if any.',
-  })
-  months: number | null;
 }
 
 export class PlanCreditDto {
@@ -203,6 +196,9 @@ export class PlanCreditDto {
       'Whether this chapter brought the other in, or was brought in.',
   })
   reason: PlanCreditReason;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  other_chapter_id: string | null;
 
   @ApiProperty({
     type: String,

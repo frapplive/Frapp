@@ -45029,18 +45029,12 @@
           "up_and_running": {
             "type": "boolean",
             "description": "Whether it is up and running."
-          },
-          "months": {
-            "type": "number",
-            "nullable": true,
-            "description": "The free months this chapter got for it, if any."
           }
         },
         "required": [
           "chapter_id",
           "name",
-          "up_and_running",
-          "months"
+          "up_and_running"
         ]
       },
       "PlanCreditDto": {
@@ -45057,6 +45051,11 @@
               "was_brought"
             ],
             "description": "Whether this chapter brought the other in, or was brought in."
+          },
+          "other_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           },
           "chapter": {
             "type": "string",
@@ -45076,6 +45075,7 @@
         "required": [
           "id",
           "reason",
+          "other_chapter_id",
           "chapter",
           "months",
           "active_through"

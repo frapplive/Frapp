@@ -50,13 +50,12 @@ export interface FreeMonths {
     chapter_id: string;
     name: string;
     up_and_running: boolean;
-    /** What this chapter got for it, or null. */
-    months: number | null;
   }[];
   credits: {
     id: string;
     reason: PlanCreditReason;
-    /** The other chapter, while it exists. */
+    /** The other chapter and its name, while it exists. */
+    other_chapter_id: string | null;
     chapter: string | null;
     months: number;
     /** The plan's last day once they were added. Null until they are. */
@@ -115,21 +114,16 @@ export class FreeMonthsService {
       brought: referrals.flatMap(({ new_chapter_id, earned_at }) => {
         const name = names.get(new_chapter_id);
         if (!name) return [];
-        const got = credits.find(
-          (credit) =>
-            credit.reason === 'brought' &&
-            credit.other_chapter_id === new_chapter_id,
-        );
         return {
           chapter_id: new_chapter_id,
           name,
           up_and_running: earned_at !== null,
-          months: got?.months ?? null,
         };
       }),
       credits: credits.map((credit) => ({
         id: credit.id,
         reason: credit.reason,
+        other_chapter_id: credit.other_chapter_id,
         chapter: names.get(credit.other_chapter_id ?? '') ?? null,
         months: credit.months,
         active_through: credit.active_through,
