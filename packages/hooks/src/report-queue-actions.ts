@@ -17,9 +17,8 @@ import type { Tell } from "./use-failure-line";
 /**
  * The report queue's actions (#2257, #2311), one model for every queue that
  * shows them: web's new Settings queue (`apps/web/frapp/settings/
- * chapter-chat-page.tsx`), the phone's (`apps/mobile/frapp/settings/
- * chapter-chat-screen.tsx`) and today's Chat admin card
- * (`apps/web/components/chat-admin/chat-reports-card.tsx`).
+ * chapter-chat-page.tsx`) and the phone's (`apps/mobile/frapp/settings/
+ * chapter-chat-screen.tsx`).
  *
  * **Held above the status tabs.** The busy map is per report, so acting on
  * one leaves the others live (the shared mutation's own `isPending` describes

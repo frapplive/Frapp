@@ -14,8 +14,8 @@ import type { TaskStatus } from "./use-tasks";
 
 /**
  * The task rules a chat task card applies, shared by web's
- * (`apps/web/components/chat/renderers/task-card.tsx`) and mobile's
- * (`apps/mobile/components/chat/task-card.tsx`). `spec/behavior/tasks.md`
+ * (`apps/web/frapp/chat/task-card.tsx`) and mobile's
+ * (`apps/mobile/frapp/chat/task-card.tsx`). `spec/behavior/tasks.md`
  * § Chat Integration asks for one behaviour on every surface rather than a copy
  * each, and the rules below are the parts that are easy to get subtly wrong:
  * which status an action keys off (#1051), when no action is safe yet (#2065),

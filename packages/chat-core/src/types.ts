@@ -505,6 +505,15 @@ export interface ChatMessage {
 }
 
 /**
+ * A command's row whose card won't come: what it wrote is saved, or nobody
+ * knows. Each app says so (`_error`) and never offers Delete, since the row
+ * can be the only trace of it (`message-delivery.md`).
+ */
+export function writeWithoutCard(message: ChatMessage): boolean {
+  return message._status === "recorded" || message._status === "unconfirmed";
+}
+
+/**
  * A request that may be replayed verbatim under its original idempotency key.
  *
  * Deliberately a single-member union rather than a bare interface: `/points` is

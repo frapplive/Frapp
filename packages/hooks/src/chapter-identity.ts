@@ -1,8 +1,7 @@
 /**
  * The chapter wizard's identity step, shared by web and mobile.
  *
- * Both first-officer wizards (`apps/web/components/onboarding/chapter-wizard.tsx`
- * and `apps/mobile/app/(auth)/create-chapter.tsx`) collect the same fields and
+ * Both apps' first-officer steps (`frapp/onboarding/found/`) collect the same fields and
  * send them on the same `POST /v1/chapters/onboard` payload. Each used to carry
  * its own copy of these helpers, and the copies drifted: mobile uppercased the
  * accent and web did not, and mobile defaulted to the retired Frapp bronze while

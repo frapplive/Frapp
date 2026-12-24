@@ -2,6 +2,7 @@
 
 import { failureLine } from "@repo/hooks/error-copy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { slashRunOutcome } from "@repo/chat-core/slash-step";
 import { useRouter } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import {
@@ -67,6 +68,7 @@ import {
   eventWebHref,
   minutesWebHref,
   NO_DRAFT_PICKS,
+  SLASH_WORDS,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -200,7 +202,7 @@ export function Conversation({
   // Who moved in lately, as room tiles in the chapter's default channel
   // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
   const movedIn = useMovedIn(channel.is_default === true);
-  const { react, unreact, retry, discard, setPinned } = chat;
+  const { react, unreact, retry, discard, retryUnconfirmed, setPinned } = chat;
   const queryClient = useQueryClient();
 
   // Under your last message in a one-to-one conversation, whether it was
@@ -639,6 +641,19 @@ export function Conversation({
       toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
+      replay: async (message) => {
+        if (!message._replay) return;
+        const result = await retryUnconfirmed(message._replay);
+        const outcome = slashRunOutcome(result, { name: "points" });
+        const track = "conversation: points retry";
+        if (outcome.failure !== null)
+          errorToast({ line: outcome.failure, track });
+        else if (result.resolved) toast({ line: result.resolved, track });
+        else if (result.onRow)
+          toast({ line: SLASH_WORDS.stillUnconfirmed, track });
+        else if (outcome.lasting)
+          toast({ line: outcome.lasting, track, lasting: true });
+      },
       openThread: threads ? openThread : null,
       jumpTo,
       // Nothing in the audit log or an archived conversation is answered
@@ -669,6 +684,7 @@ export function Conversation({
       unreact,
       retry,
       discard,
+      retryUnconfirmed,
       threads,
       openThread,
       jumpTo,

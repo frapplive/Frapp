@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatDensity } from "@repo/chat-core/density";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
@@ -120,6 +121,9 @@ export function UnderWords({
       {message._status === "failed" ? (
         <NotSentLine message={message} kit={kit} />
       ) : null}
+      {writeWithoutCard(message) ? (
+        <WriteLine message={message} kit={kit} />
+      ) : null}
       {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (
         <ChatHintLine
           messageId={message.id}
@@ -153,6 +157,34 @@ function NotSentLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
       >
         {MESSAGE_WORDS.discard}
       </Button>
+    </div>
+  );
+}
+
+/**
+ * A command's row with no card to come: what it wrote is saved, or nobody
+ * knows. Never Delete, since the row can be the only trace of it, and Retry
+ * only where the same request can go again (`message-delivery.md`).
+ */
+function WriteLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
+  const [trying, setTrying] = useState(false);
+  const { replay } = kit;
+  return (
+    <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
+      <span className="fr:text-meta fr:text-text-muted">{message._error}</span>
+      {message._replay && replay ? (
+        <Button
+          size="small"
+          variant="quiet"
+          pending={trying}
+          onClick={() => {
+            setTrying(true);
+            void replay(message).finally(() => setTrying(false));
+          }}
+        >
+          {MESSAGE_WORDS.retry}
+        </Button>
+      ) : null}
     </div>
   );
 }

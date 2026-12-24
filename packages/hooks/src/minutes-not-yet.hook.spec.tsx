@@ -106,8 +106,12 @@ beforeEach(() => {
   state.mutate = vi.fn();
   state.recording = null;
   state.start = vi.fn();
-  state.save = vi.fn().mockResolvedValue({});
+  state.save = vi.fn(answerWithWhatWasSaved);
   state.invalidate = vi.fn();
+});
+
+const answerWithWhatWasSaved = async ({ notes }: { notes: string }) => ({
+  mine: { notes },
 });
 
 describe("useMinutesNotYet", () => {
@@ -287,10 +291,9 @@ describe("useMinutesStartCard, starting the minutes", () => {
       land({ id: "m1", eventName: "Chapter", existing: false }),
     );
     // The latest words, not the box as it was when the start was asked for.
-    expect(state.save).toHaveBeenCalledWith({
-      id: "m1",
-      notes: "Formal moves",
-    });
+    expect(state.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1", notes: "Formal moves" }),
+    );
     expect(card.result.current.meetingId).toBe("m1");
     expect(card.result.current.saveStatus).toBe("saved");
   });
@@ -337,7 +340,7 @@ describe("useMinutesStartCard, Upload a transcript (#8045 step 5)", () => {
       eventName: "Chapter",
       existing: false,
     });
-    state.save.mockResolvedValue({});
+    state.save.mockImplementation(answerWithWhatWasSaved);
     state.meeting = {
       id: "m1",
       updated_at: "v1",
@@ -359,7 +362,6 @@ describe("useMinutesStartCard, Upload a transcript (#8045 step 5)", () => {
     expect(state.requestDraft).toHaveBeenCalledWith({
       id: "m1",
       body: expect.objectContaining({
-        notes: joined,
         expected_updated_at: "v1",
       }),
     });

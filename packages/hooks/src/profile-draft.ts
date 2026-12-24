@@ -59,9 +59,8 @@ export type ProfileDraft = {
 export type ProfilePatch = components["schemas"]["UpdateUserDto"];
 
 /**
- * The stored profile a draft opens on: the fields of the phone's
- * `ViewerProfile` (`apps/mobile/lib/more/profile.ts`) and web's narrowed
- * `/v1/users/me` that the draft edits.
+ * The stored profile a draft opens on: the fields of `/v1/users/me` that the
+ * draft edits.
  */
 export type ProfileDraftSource = {
   displayName?: string | null;

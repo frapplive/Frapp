@@ -9,8 +9,7 @@ import { putSignedUpload } from "./put-signed-upload";
   A chapter document's bytes from a browser, for both of web's trees: the
   signed-URL flow blocks SVG and executables, and kind `document` in
   `@repo/validation` is shared with Backwork and chat so the three cannot
-  drift. Moved here from `apps/web/lib/documents/document-upload.ts` for the
-  new Resources (cutover 3C6, #7298), which may not read web's `lib/`.
+  drift.
 
   Each string names the verdict, because it can be the whole inline error
   under the file field rather than a toast body under a title that named it.

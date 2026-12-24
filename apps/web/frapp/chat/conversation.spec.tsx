@@ -144,6 +144,7 @@ const page = vi.hoisted(() => ({
   /** Who is signed in, as `useChatViewerId` answers. */
   viewer: "u1" as string | null,
   toast: vi.fn(),
+  retryUnconfirmed: vi.fn(),
   /** Close sign-ups, form and Find a time (#7590). */
   closeCard: vi.fn<(...args: unknown[]) => Promise<void>>(
     async () => undefined,
@@ -619,6 +620,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     unreact: page.unreact,
     retry: vi.fn(),
     discard: vi.fn(),
+    retryUnconfirmed: page.retryUnconfirmed,
     setPinned: vi.fn(async () => undefined),
     act: page.act,
     closePoll: page.closePoll,
@@ -2944,6 +2946,45 @@ describe("slash commands (#7873)", () => {
     expect(
       within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
     ).toHaveValue("Lunch?");
+  });
+});
+
+describe("Retry on a /points whose answer was lost (#8592)", () => {
+  const lost: ChatMessage = {
+    ...message("m3"),
+    _status: "unconfirmed",
+    _replay: {
+      command: "points",
+      channelId: "c1",
+      clientMessageId: "cmid-1",
+    } as ChatMessage["_replay"],
+  };
+  const retry = async (result: object) => {
+    page.retryUnconfirmed.mockResolvedValueOnce(result);
+    await act(() => (page.kit as RowKit).replay!(lost));
+  };
+
+  it("sends the same request, and says how it went", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await retry({ ok: true, resolved: "Points recorded." });
+    expect(page.retryUnconfirmed).toHaveBeenLastCalledWith(lost._replay);
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Points recorded." }),
+    );
+    // Still no answer: its row holds on to Retry.
+    await retry({ ok: true, unconfirmed: true, onRow: true });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: SLASH_WORDS.stillUnconfirmed }),
+    );
+    // One whose row may not last is said until it is closed.
+    await retry({ ok: true, unconfirmed: true, warning: "Still not sure." });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Still not sure.", lasting: true }),
+    );
+    await retry({ ok: false, error: "Nope" });
+    expect(page.toast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ line: "Nope", tone: "error" }),
+    );
   });
 });
 
