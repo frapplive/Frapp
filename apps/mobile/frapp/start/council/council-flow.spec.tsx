@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
 }));
 
 // The drawing says nothing; what it was asked to show is kept.
+vi.mock("../app-ahead", () => ({ AppAhead: () => null }));
 vi.mock("../../house/house", () => ({
   useHouse: (view: unknown) => {
     state.house = view;
@@ -187,9 +188,10 @@ describe("starting a council on the phone", () => {
     await type(START_WORDS.schoolEmail, "casey@cru.edu");
     await tap(START_WORDS.sendCode);
     expect(words()).toContain(START_WORDS.codeTitle);
-    const code = tree!.root.findAll(
-      ({ props }) => typeof props.onChangeText === "function",
-    )[0]!;
+    // The address's field is still there until this one has the keyboard.
+    const code = tree!.root
+      .findAll(({ props }) => typeof props.onChangeText === "function")
+      .at(-1)!;
     await act(async () => code.props.onChangeText("123456"));
     await settle();
     expect(words()).toContain(START_WORDS.whichCouncil);

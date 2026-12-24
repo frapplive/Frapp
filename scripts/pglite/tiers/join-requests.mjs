@@ -1,6 +1,6 @@
 import { db, miss } from "../harness.mjs";
 
-// ─── Functional: join requests (20261224093354, #8757) ──────────────────────
+// ─── Functional: join requests (20261224123530, #8757) ──────────────────────
 //
 // What the database holds about asking to join a council:
 //
@@ -14,7 +14,7 @@ import { db, miss } from "../harness.mjs";
 //   - an account that is deleted takes its asks with it.
 //
 // The rows are deleted at the end.
-console.log("\n=== Functional: join requests (20261224093354) ===");
+console.log("\n=== Functional: join requests (20261224123530) ===");
 try {
   const id = (n) => `c8757000-0000-4000-8000-0000000000${n}`;
   const SCHOOL = id("a1");

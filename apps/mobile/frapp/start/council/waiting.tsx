@@ -4,12 +4,15 @@ import { START_WORDS } from "@repo/validation";
 import { color, space } from "../../theme";
 import { Button } from "../../ui/button";
 import { Symbol } from "../../ui/symbol";
+import { AppAhead } from "../app-ahead";
 import { Card, RowWords } from "../find/over-panel";
 
 /** The council is there. Where its approval goes, and into it meanwhile. */
 export function Waiting({ flow }: { flow: CouncilFlow }) {
   return (
     <>
+      {/* The app is what comes next. */}
+      <AppAhead />
       {flow.approvalEmail ? (
         <Card>
           <View accessible style={styles.email}>
