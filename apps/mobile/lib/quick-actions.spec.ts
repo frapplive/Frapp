@@ -254,7 +254,7 @@ describe("what the panel shows", () => {
     // Nine without minutes: every one fits.
     expect(officer).toHaveLength(9);
     // Ten with them (#5287): the cap stays nine (Paul, 2026-11-17), so one
-    // waits in the Add row. Recording takes no slot: it starts from New minutes.
+    // is left out. Recording takes no slot: it starts from New minutes.
     const all = availableNewActions({
       permissions: OFFICER,
       enabledModules: undefined,

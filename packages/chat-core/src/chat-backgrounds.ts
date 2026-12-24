@@ -139,7 +139,7 @@ const SNOW_FLAKES = [
 ] as const;
 
 /**
- * Every built-in but Plain: its colours are its own, the same in both looks.
+ * Every built-in but Plain: its colours are its own.
  */
 const PICKED_PAINTS: Record<
   Exclude<ChatBackgroundBuiltInKey, "plain">,
@@ -148,7 +148,7 @@ const PICKED_PAINTS: Record<
   "gold-glow": {
     base: "#0B0A08",
     // The concept page's top glow was 0.20; where the two glows meet that put
-    // the legacy look's `muted` text at 4.33:1, so it is 0.16 here (the AA guard measures it).
+    // muted text at 4.33:1 in the old look, so it is 0.16 here.
     layers: [
       {
         kind: "radial",

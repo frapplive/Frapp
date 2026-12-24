@@ -2,7 +2,7 @@
  * Chat backgrounds (#3973): the keys a chapter default or a channel override
  * may hold. The database CHECK constraints in
  * `supabase/migrations/20261110235500_chat_backgrounds.sql` mirror this list.
- * How each one looks lives in `@repo/theme` (`chat-backgrounds.ts`); this is
+ * How each one looks lives in `@repo/chat-core` (`chat-backgrounds.ts`); this is
  * only the contract the API validates against.
  */
 import { isDirectChannel } from "./chat-notification-defaults";

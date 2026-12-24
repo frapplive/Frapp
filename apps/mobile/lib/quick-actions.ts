@@ -4,7 +4,8 @@ import type { NewActionKey } from "@repo/validation";
 /**
  * What the sheet behind the tab bar's + shows (`frapp/shell/plus-sheet.tsx`;
  * `spec/ui/mobile/navigation.md` § Quick actions): the starting set, or the
- * arrangement a member saved on an older build, which nothing edits now.
+ * arrangement a member saved on an older build. The new sheet can't be
+ * arranged yet.
  *
  * The actions, their order, their words and who may use each are the app's
  * New list (`@repo/validation` `sections.ts`, #5943), which web's New reads
@@ -15,17 +16,13 @@ export type QuickActionKey = NewActionKey;
 /**
  * The panel holds at most nine, three rows of three (Paul, 2026-11-13: "cap it
  * at 9, and then you could go 3 rows of 3"), and stays nine with New minutes
- * and Search added (Paul, 2026-11-17, #5287): an officer who can use all ten
- * places nine and leaves one in the Add row. Recording starts from New
+ * and Search added (Paul, 2026-11-17, #5287). Recording starts from New
  * minutes' sheet, not a slot of its own (Paul, 2026-11-17: "Why have 2
  * options?").
  */
 export const QUICK_ACTION_LIMIT = 9;
 
-/**
- * How many a member starts on before they edit: two rows. The rest wait in the
- * Add row, so a first open is a short panel, not every action at once.
- */
+/** How many show with nothing saved: two rows, not every action at once. */
 export const QUICK_ACTION_START = 6;
 
 /**
