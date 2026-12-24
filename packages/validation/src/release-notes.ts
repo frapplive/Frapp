@@ -71,6 +71,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
       "A chat you have open stays open when the channel list fails to refresh.",
       "Points and tasks sent with /points and /task take the member you pick from the @ list.",
+      "Sign in from any Frapp link, then land on the page it opens.",
     ],
     phone: [
       "A chat opened from a notification shows its message sooner.",
