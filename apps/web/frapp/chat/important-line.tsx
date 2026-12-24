@@ -40,7 +40,7 @@ export function ImportantLine({
   const show = !hidden && strip.total > 0 && next !== null;
   const sender = next ? resolveAuthorName(next, nameFor) : null;
   return (
-    <div className="fr:relative fr:z-sticky">
+    <div className="fr:relative fr:z-chrome">
       <div
         aria-live="polite"
         className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad"
