@@ -1,5 +1,5 @@
 import { appendFileSync } from 'node:fs';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   AiTextCipherError,
   openAiText,
@@ -34,7 +34,8 @@ import {
  *
  * Safe to run twice, and beside the running API: a row is replaced only while
  * it still holds the value that was read, and a row neither key opens is left
- * as it is.
+ * as it is. `reseal` ends green only when production's key opens every row,
+ * which is what has to be true before staging's key is deleted.
  */
 
 type Row = Record<string, string>;
@@ -204,7 +205,7 @@ export async function run(
   say(table(mode === 'count' ? 'Now' : 'Before', before));
   if (mode === 'count') {
     say(
-      `Nothing was changed. ${total(before, 'staging')} rows would be sealed again.`,
+      `Nothing was changed. ${total(before, 'staging')} rows would be sealed again, and ${total(before, 'neither')} open with neither key.`,
     );
     return;
   }
@@ -220,9 +221,10 @@ export async function run(
   say(table('After', after));
   say(`${resealed} rows were sealed again.`);
   const left = total(after, 'staging');
-  if (left > 0) {
+  const neither = total(after, 'neither');
+  if (left + neither > 0) {
     throw new Error(
-      `${left} rows still open only with staging's key. Run this again, and keep staging's key until none are left`,
+      `${left} rows still open only with staging's key and ${neither} with neither. Keep staging's key. Run this again for the first; the second stay hidden from their members until somebody finds their key or deletes them`,
     );
   }
 }
@@ -243,11 +245,8 @@ function table(title: string, tallies: Tally[]): string {
 
 const PAGE = 100;
 
-/** The rows on the database, with the service role. */
-export function databaseRows(url: string, serviceRoleKey: string): SealedRows {
-  const supabase = createClient(url, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
+/** The rows on the database, through a service-role client. */
+export function databaseRows(supabase: SupabaseClient): SealedRows {
   // The code only: a Postgres message can quote the row.
   const failed = (store: SealedStore, error: { code?: string }) =>
     new Error(
@@ -298,7 +297,11 @@ async function main(): Promise<void> {
   }
   await run(
     mode,
-    databaseRows(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY),
+    databaseRows(
+      createClient<any, 'public'>(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      }),
+    ),
     readKeys(process.env),
     (line) => {
       console.log(line);
