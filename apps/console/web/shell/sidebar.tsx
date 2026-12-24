@@ -56,7 +56,8 @@ export function Sidebar() {
     return () => clearTimeout(timer);
   }, [client]);
   const { pathname } = useLocation();
-  // On a phone the places are one row that scrolls sideways (shell.css), and the one being shown is brought into view.
+  // On a phone the places are one row that scrolls sideways (shell.css), and the one being shown is brought into view. The
+  // shell's own read puts the counts in that row, which move it.
   const places = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const row = places.current;
@@ -64,7 +65,7 @@ export function Sidebar() {
     if (!row || !here) return;
     const [inside, place] = [row.getBoundingClientRect(), here.getBoundingClientRect()];
     row.scrollLeft += Math.min(0, place.left - inside.left) + Math.max(0, place.right - inside.right);
-  }, [pathname]);
+  }, [pathname, shell]);
   const agents = shell?.agents ?? [];
   const [stillIn, setStillIn] = useState(false);
   const findShortcut = isApple() ? "⌘K" : "Ctrl+K";

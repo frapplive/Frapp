@@ -225,8 +225,9 @@ try {
       used_at: "2026-10-22",
       revoked_at: "2026-10-22",
     }),
-    // The first of all is a link to share, on October 20 in New York.
+    // A link to share, on October 20 in New York. Nobody can use it up.
     invite(5, "2026-10-21T03:00Z", { reusable: true }),
+    // The team's invites are the chapter's too, and this is its oldest.
     invite(6, "2026-10-20T12:00Z", { created_by: TEAM }),
     invite(7, "2026-10-22T12:00Z", { chapter_id: OFF }),
   ]);
@@ -391,7 +392,7 @@ try {
       ["founding_number", 25],
       ["free_place", true],
       ["id", NORTH],
-      ["invites_unused", 2],
+      ["invites_unused", 3],
       ["kind", "chapter"],
       ["last_joined_on", "2026-10-31"],
       ["members", 11],
@@ -409,7 +410,7 @@ try {
     "the oldest unused invite's age, though it has expired",
     oldest_invite_days,
     await one(
-      `select (now() at time zone 'America/New_York')::date - date '2026-10-22'`,
+      `select (now() at time zone 'America/New_York')::date - date '2026-10-20'`,
     ),
   );
   const council = chapter(COUNCIL);

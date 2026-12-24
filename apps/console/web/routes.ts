@@ -727,15 +727,15 @@ export interface MembersChapter {
   lines: readonly string[];
   /** Its people this week where it is one row, "12 of 22"; null when it has too few to count, or wasn't counted. */
   end: string | null;
-  /** How many people did something each week, oldest first, the weeks without school marked `off`; null while there are too few. */
-  weeks: { bars: readonly { week: string; people: number; off: boolean }[]; from: string; to: string; said: string } | null;
+  /** How many people did something each week, oldest first; null while there are too few. `off` is a week without school, `partial` one too short so far to stand beside the others. */
+  weeks: { bars: readonly { week: string; people: number; off: boolean; partial: boolean }[]; from: string; to: string; said: string } | null;
 }
 
 /** `GET /members.json`: whether the numbers can be trusted now, then the chapters, the one that needs a person first. Every word comes from the server. */
 export interface MembersData {
   line: { symbol: StatusSymbol; word: string; title: string; detail: string };
-  /** `whole` on a section whose chapters are never one row each, because why it lists them is under their names. */
-  sections: readonly { title: string; whole?: boolean; chapters: readonly MembersChapter[] }[];
+  /** `key` stays the same when a new count changes the title. `whole` is on a section whose chapters are never one row each, because why it lists them is under their names. */
+  sections: readonly { key: string; title: string; whole?: boolean; chapters: readonly MembersChapter[] }[];
   places: { title: string; detail: string } | null;
 }
 

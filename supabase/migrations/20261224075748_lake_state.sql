@@ -9,7 +9,8 @@
 --   * No member's id comes out, only counts and dates. The one list of ids is
 --     the accounts deleted since records began, which the API then has removed.
 --   * `p_team` is the team's own accounts. Whatever counts people, or what
---     they did, leaves them out.
+--     they did, leaves them out. An invite counts whoever made it: the team
+--     may have sent a chapter its first ones.
 --   * A chapter that turned recording off answers that, and whether it holds
 --     one of the 25 free places. Turned on again, its size is known, and
 --     whatever happened counts from that moment, joins and invites too:
@@ -181,7 +182,6 @@ as $$
           ) as one_use
          where i.chapter_id = c.id
            and i.created_at >= recorded.since
-           and i.created_by <> all (p_team)
       ) as invited
       cross join lateral (
         select (array_agg(w.first_at order by w.first_at))[5]::date as fifth_on

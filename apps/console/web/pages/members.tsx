@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 
 import { Chip } from "../kit/chip.js";
@@ -20,7 +20,7 @@ const ASK_AGAIN_MS = 10 * 60_000;
 /** The bars' height in pixels, their numbers' over them, and what is left between two in percent of the width; members.css says the same height. */
 const BARS = { height: 64, number: 16, gap: 1.8 };
 
-/** How many people did something each week, the weeks without school in grey. */
+/** How many people did something each week: a school break in grey, and a week with too few days to compare paler. */
 function Weeks({ weeks }: { weeks: NonNullable<MembersChapter["weeks"]> }) {
   const slot = (100 + BARS.gap) / weeks.bars.length;
   const most = Math.max(1, ...weeks.bars.map((bar) => bar.people));
@@ -33,7 +33,7 @@ function Weeks({ weeks }: { weeks: NonNullable<MembersChapter["weeks"]> }) {
           // A week with nobody still has its line.
           const height = 2 + (bar.people / most) * (BARS.height - BARS.number - 2);
           return (
-            <g key={bar.week} className={bar.off ? "off" : undefined}>
+            <g key={bar.week} className={bar.off ? "off" : bar.partial ? "so" : undefined}>
               <rect x={`${slot * index}%`} y={BARS.height - height} width={`${slot - BARS.gap}%`} height={height} rx={2} />
               {numbered(index) ? (
                 <text x={`${slot * index + (slot - BARS.gap) / 2}%`} y={BARS.height - height - 4} textAnchor="middle">
@@ -46,6 +46,7 @@ function Weeks({ weeks }: { weeks: NonNullable<MembersChapter["weeks"]> }) {
       </svg>
       <span className="mbx">
         <span>{weeks.from}</span>
+        {weeks.bars.some((bar) => bar.off) ? <span>gray: break</span> : null}
         <span>{weeks.to}</span>
       </span>
     </div>
@@ -55,7 +56,7 @@ function Weeks({ weeks }: { weeks: NonNullable<MembersChapter["weeks"]> }) {
 /** What there is to know of a chapter, under its name. */
 function About({ chapter, named }: { chapter: MembersChapter; named: boolean }) {
   return (
-    <div className="mbc">
+    <div className="mbc" tabIndex={named ? -1 : undefined}>
       <div>
         {named ? (
           <>
@@ -103,6 +104,34 @@ function Folded({ chapter }: { chapter: MembersChapter }) {
   );
 }
 
+/** One section's chapters, the first few until all are asked for (`all`). The link that asks goes then, so the keyboard goes on from the first chapter it brought. */
+function Chapters({ section: { key, title, whole, chapters }, all }: { section: MembersData["sections"][number]; all: boolean }) {
+  const many = chapters.length > ROWS_FIRST;
+  const cut = many && !all;
+  const list = useRef<HTMLDivElement>(null);
+  const wasCut = useRef(cut);
+  useEffect(() => {
+    if (wasCut.current && all) list.current?.querySelectorAll<HTMLElement>(".mbf > summary, .mbc[tabindex]")[ROWS_FIRST]?.focus({ preventScroll: true });
+    wasCut.current = cut;
+  }, [cut, all]);
+  return (
+    <div className="st" ref={list}>
+      <Section title={title}>
+        {(cut ? chapters.slice(0, ROWS_FIRST) : chapters).map((chapter) =>
+          many && !whole ? <Folded key={chapter.key} chapter={chapter} /> : <About key={chapter.key} chapter={chapter} named />,
+        )}
+      </Section>
+      {cut ? (
+        <p className="note">
+          <Link to={`${MEMBERS_PATH}?all=${key}`} stay>
+            Show all {chapters.length}
+          </Link>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Members › Chapters: whether the numbers can be trusted now, then each chapter, the one that needs a person first, then
  * the free places. Every word comes from the server (src/http/members-data.ts). `?all=` names the section that shows its
@@ -126,26 +155,9 @@ export function MembersPage() {
             <Row mark={<StatusMark symbol={data.line.symbol} word={data.line.word} />} title={data.line.title} detail={data.line.detail} />
           </div>
         ) : null}
-        {data?.sections.map(({ title, whole, chapters }) => {
-          const many = chapters.length > ROWS_FIRST;
-          const cut = many && all !== title;
-          return (
-            <div key={title} className="st">
-              <Section title={title}>
-                {(cut ? chapters.slice(0, ROWS_FIRST) : chapters).map((chapter) =>
-                  many && !whole ? <Folded key={chapter.key} chapter={chapter} /> : <About key={chapter.key} chapter={chapter} named />,
-                )}
-              </Section>
-              {cut ? (
-                <p className="note">
-                  <Link to={`${MEMBERS_PATH}?all=${encodeURIComponent(title)}`} stay>
-                    Show all {chapters.length}
-                  </Link>
-                </p>
-              ) : null}
-            </div>
-          );
-        })}
+        {data?.sections.map((section) => (
+          <Chapters key={section.key} section={section} all={all === section.key} />
+        ))}
         {data?.places ? (
           <Section title="Places">
             <Row title={data.places.title} detail={data.places.detail} />

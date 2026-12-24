@@ -30,14 +30,14 @@ describe("what Members says", () => {
     expect(said(data)).toEqual({
       Stuck: [["Chapter C", "3 members · started January 14", "Nobody has joined in 9 days", "2 of 3 did something this week", "7 short of 10 members · no event yet", "2 invites unused, the older one 8 days old"]],
       "Other chapters": [
-        ["Chapter A", "24 members · started November 24", "17 of 24 did something this week", "Chat 14 people · Events 9 · Tasks 5 · no minutes posted", "One person wrote 41 of 96 messages", "15 can get notifications. 4 haven't opened Frapp since the day they joined"],
-        ["Chapter B", "9 members · started December 3", "8 of 9 did something this week", "1 short of 10 members", "First event was Thursday · 7 people checked in this week"],
+        ["Chapter A", "24 members · started November 24", "17 of 24 did something this week", "14 wrote in chat · 9 checked themselves in · 5 finished a task · no minutes posted", "One person wrote 41 of 96 messages", "15 can get notifications. 4 haven't opened Frapp since the day they joined"],
+        ["Chapter B", "9 members · started December 3", "8 of 9 did something this week", "1 short of 10 members", "First event was Thursday · 7 people checked themselves in this week"],
       ],
     });
     const [stuck, [a, b]] = data.sections.map((section) => section.chapters.map((one) => one.weeks)) as [unknown[], MembersData["sections"][number]["chapters"][number]["weeks"][]];
     // Two weeks are no shape yet.
     expect(stuck).toEqual([null]);
-    expect([a?.from, a?.to, a?.said]).toEqual(["Nov 23", "Jan 18", "People who did something each week: 8, 17, 18, 16, 3, 2, 3, 16, 17"]);
+    expect([a?.from, a?.to, a?.said]).toEqual(["Nov 23", "Jan 18", "People who did something each week from November 23: 8 on a school break, 17, 18, 16, 3 on a school break, 2 on a school break, 3 on a school break, 16, 17"]);
     expect(a?.bars.flatMap((bar, index) => (bar.off ? [index] : []))).toEqual([0, 4, 5, 6]);
     expect(b?.bars.flatMap((bar, index) => (bar.off ? [index] : []))).toEqual([3, 4, 5]);
     expect(data.places).toEqual({ title: "3 of 25 free places taken", detail: "No card on file yet" });
@@ -83,6 +83,9 @@ describe("what Members says", () => {
     expect(said(data)["Recording off"]).toEqual([["A chapter", "Nothing is recorded about how it uses Frapp", null]]);
     // Nor whether it has a card.
     expect(data.places).toEqual({ title: "2 of 25 free places taken", detail: "" });
+    const { answers, now } = SITUATIONS["recording-off"];
+    const paid = membersData({ ...answers, chapters: answers.chapters.map((one) => (one.recording_off ? one : { ...one, card_on_file: true })) }, now);
+    expect(paid.places?.detail).toBe("At least 1 with a card on file");
   });
 
   it("says no member did anything only of chapters it could count", () => {
@@ -114,25 +117,28 @@ describe("what Members says", () => {
       const data = page(name);
       return [data.line.symbol, data.line.title, data.line.detail, data.sections.map((section) => section.title), data.places];
     };
-    expect(old("records-stopped")).toEqual(["bad", "No records for 3 hours", "The last one came at 9:14 AM", ["Up to 9:14 AM"], null]);
-    expect(old("count-stopped")).toEqual(["bad", "Not counted for 5 hours", "The last count was made at 7:00 AM", ["Up to 7:00 AM"], null]);
-    expect(old("nights-missed")).toEqual(["bad", "Chapters not counted since January 20", "They are counted every night", ["Up to January 20"], null]);
-    expect(old("half-night")).toEqual(["bad", "Only part of the last count arrived", "The week is missing for 1 chapter", ["Up to January 26"], null]);
-    expect(said(page("records-stopped"))).toEqual({ "Up to 9:14 AM": [["Chapter A", "24 members · started November 24", "17 of 24 did something this week", "15 can get notifications. 4 haven't opened Frapp since the day they joined"]] });
+    expect(old("records-stopped")).toEqual(["bad", "No records for 3 hours", "The last one came at 9:14 AM", ["As of last night"], null]);
+    expect(old("count-stopped")).toEqual(["bad", "Not counted for 5 hours", "The last count was made at 7:00 AM", ["As of last night"], null]);
+    expect(old("nights-missed")).toEqual(["bad", "Chapters not counted since January 20", "They are counted every night", ["As of January 20"], null]);
+    expect(old("half-night")).toEqual(["bad", "Only part of the last count arrived", "The week is missing for 1 chapter", ["As of last night"], null]);
+    expect(said(page("records-stopped"))).toEqual({ "As of last night": [["Chapter A", "24 members · started November 24", "17 of 24 did something this week", "15 can get notifications. 4 haven't opened Frapp since the day they joined"]] });
     // What wasn't counted is not nobody.
     expect(page("half-night").sections[0]?.chapters).toMatchObject([{ big: "Not counted this week", end: null, weeks: null }]);
     // The night the lake still has then is a Sunday's, and others may have come after it.
     const missed = SITUATIONS["nights-missed"];
     const long = (night: string) => membersData({ ...missed.answers, chapters: missed.answers.chapters.map((one) => ({ ...one, night })) }, missed.now);
-    expect([long("2027-01-09").line.title, long("2027-01-03").line.title, long("2027-01-03").sections[0]?.title]).toEqual(["Chapters not counted since January 9", "Chapters not counted for over two weeks", "Up to January 3"]);
+    expect([long("2027-01-09").line.title, long("2027-01-03").line.title, long("2027-01-03").sections[0]?.title]).toEqual(["Chapters not counted since January 9", "Chapters not counted for over two weeks", "As of January 3"]);
     const { answers, now } = SITUATIONS["records-stopped"];
     // One chapter left behind dates the page.
     const behind = membersData({ ...answers, pulse: SITUATIONS["school-week"].answers.pulse, chapters: [...answers.chapters, chapterRow("b", "2027-01-19")] }, now);
     expect(behind.line.title).toBe("Chapters not counted since January 19");
+    // And when records stopped too, the chapters are still no newer than their own night.
+    const both = membersData({ ...answers, chapters: answers.chapters.map((one) => ({ ...one, night: "2027-01-20" })) }, now);
+    expect([both.line.title, both.sections[0]?.title]).toEqual(["No records for 3 hours", "As of January 20"]);
     const never = membersData({ ...answers, pulse: [{ updated_at: "2027-01-23T17:00:00Z", newest_row_at: null }] }, now);
     expect(never.line.title).toBe("No records for two weeks");
     const days = membersData({ ...answers, pulse: [{ updated_at: "2027-01-23T17:00:00Z", newest_row_at: "2027-01-20T14:14:00Z" }] }, now);
-    expect([days.line.title, days.line.detail, days.sections[0]?.title]).toEqual(["No records for 3 days", "The last one came on January 20 at 9:14 AM", "Up to January 20"]);
+    expect([days.line.title, days.line.detail, days.sections[0]?.title]).toEqual(["No records for 3 days", "The last one came on January 20 at 9:14 AM", "As of last night"]);
   });
 
   it("says so while the team is counted, and before the first night", () => {
@@ -178,13 +184,32 @@ describe("what Members says", () => {
       const pulse = [{ updated_at: `${night}T17:00:00Z`, newest_row_at: `${night}T16:59:00Z` }];
       return membersData({ ...answers, pulse, chapters: answers.chapters.map((one) => ({ ...one, night })) }, new Date(`${night}T17:20:00Z`)).sections[0]?.chapters[0]?.lines[0];
     };
-    expect(["2027-01-26", "2027-01-27", "2027-01-28", "2027-02-01"].map(lines)).toEqual([...Array(2).fill("Chat 6 people · no check-ins · no tasks finished · no minutes posted"), ...Array(2).fill("A usual school week: 17")]);
+    expect(["2027-01-26", "2027-01-27", "2027-01-28", "2027-02-01"].map(lines)).toEqual([...Array(2).fill("6 wrote in chat · no self check-ins · no tasks finished · no minutes posted"), ...Array(2).fill("A usual school week: 17")]);
+  });
+
+  it("says how short a school week still is, in words and on its bar, until most of it is counted", () => {
+    const { answers } = SITUATIONS["tuesday"];
+    const at = (night: string, people = 6) => {
+      const pulse = [{ updated_at: `${night}T17:00:00Z`, newest_row_at: `${night}T16:59:00Z` }];
+      const weeks = answers.chapter_weeks.map((row) => (row.week === "2027-01-25" ? { ...row, people, still_in: people } : row));
+      const data = membersData({ ...answers, pulse, chapter_weeks: weeks, chapters: answers.chapters.map((one) => ({ ...one, night })) }, new Date(`${night}T17:20:00Z`));
+      const chapter = data.sections[0]?.chapters[0];
+      return [data.line.title, chapter?.big, chapter?.weeks?.to, chapter?.weeks?.bars.filter((bar) => bar.partial).map((bar) => bar.week), chapter?.weeks?.said.split(", ").at(-1)];
+    };
+    expect(at("2027-01-26")).toEqual(["6 members did something so far this week, in 1 chapter", "6 of 24 did something so far this week", "Jan 25, so far", ["2027-01-25"], "6 so far"]);
+    expect(at("2027-01-27", 0).slice(0, 2)).toEqual(["No member did anything so far this week", "Nobody so far this week"]);
+    expect(at("2027-01-28")).toEqual(["6 members did something this week, in 1 chapter", "6 of 24 did something this week", "Jan 25", [], "6"]);
+  });
+
+  it("tells a screen reader which weeks were a break", () => {
+    const [chapter] = page("winter-break").sections[0]?.chapters ?? [];
+    expect(chapter?.weeks?.said).toBe("People who did something each week from November 23: 8 on a school break, 17, 18, 16, 3 on a school break");
   });
 
   it("counts this week by who is still a member, and says nobody only when nobody did anything", () => {
     const data = page("left");
     expect(data.line.title).toBe("12 members did something this week, in 1 chapter");
-    expect(said(data).Chapters).toEqual([["Chapter A", "12 members · started November 24", "12 of 12 did something this week", "Chat 11 people · Events 11 · no tasks finished · no minutes posted", "6 can get notifications"]]);
+    expect(said(data).Chapters).toEqual([["Chapter A", "12 members · started November 24", "12 of 12 did something this week", "11 wrote in chat · 11 checked themselves in · no tasks finished · no minutes posted", "6 can get notifications"]]);
     // A week gone by had other members.
     expect(data.sections[0]?.chapters[0]?.weeks?.bars.map((bar) => bar.people)).toEqual([10, 0, 0, 0, 13, 12]);
     const { answers, now } = SITUATIONS["left"];
@@ -208,7 +233,7 @@ describe("what Members says", () => {
     // What is empty may have happened then, so nothing is said not to have, and the week is only as long as its record.
     expect(said(data)).toEqual({
       Stuck: [["Chapter B", "9 members · started December 3 · recorded since January 5", "Nobody has joined in 18 days", "8 of 9 did something this week", "1 short of 10 members"]],
-      "Other chapters": [["Chapter A", "24 members · started November 24 · recorded since Wednesday", "5 of 24 did something since Wednesday", "Chat 4 people · no check-ins · no tasks finished · no minutes posted", "15 can get notifications"]],
+      "Other chapters": [["Chapter A", "24 members · started November 24 · recorded since Wednesday", "5 of 24 did something since Wednesday", "4 wrote in chat · no self check-ins · no tasks finished · no minutes posted", "15 can get notifications"]],
     });
     // Weeks from before it are no part of the bars, and the two sides of a gap never stand together.
     expect(data.sections.flatMap((section) => section.chapters.map((one) => one.weeks))).toEqual([null, null]);

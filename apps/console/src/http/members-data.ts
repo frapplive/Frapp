@@ -61,25 +61,22 @@ export const membersUnread = (error: unknown): MembersData =>
     ? only("idle", "Not set up", "Member records aren't set up yet", "The tables this page reads don't exist, or the console can't open them")
     : only("bad", "Not read", "The numbers couldn't be read", "BigQuery gave no answer the console could use");
 
-/** Why the numbers can't be trusted, when they can't: how long nothing has come, when the last did, and what is still true up to then. `uncounted` is how many chapters lack the week the page is about. */
-function stopped(pulse: Lake["pulse"][number], night: string, uncounted: number, now: Date): { title: string; detail: string; upTo: string } | null {
+/** Why the numbers can't be trusted, when they can't: how long nothing has come, and when the last did. `uncounted` is how many chapters lack the week the page is about. */
+function stopped(pulse: Lake["pulse"][number], night: string, uncounted: number, now: Date): { title: string; detail: string } | null {
   const today = dayIn(now);
-  const at = (moment: Date) => {
-    const [day, time] = [dayIn(moment), clock.format(moment)];
-    return day === today ? { said: `at ${time}`, upTo: time } : { said: `on ${longDate(day, today)} at ${time}`, upTo: longDate(day, today) };
-  };
+  const at = (moment: Date) => `${dayIn(moment) === today ? "" : `on ${longDate(dayIn(moment), today)} `}at ${clock.format(moment)}`;
   const made = new Date(pulse.updated_at);
   const age = now.getTime() - made.getTime();
-  if (age > ANSWERS_STOPPED_MS) return { title: `Not counted for ${lengthOf(age)}`, detail: `The last count was made ${at(made).said}`, upTo: at(made).upTo };
-  if (!pulse.newest_row_at) return { title: "No records for two weeks", detail: `Updated at ${clock.format(made)}`, upTo: longDate(night, today) };
+  if (age > ANSWERS_STOPPED_MS) return { title: `Not counted for ${lengthOf(age)}`, detail: `The last count was made ${at(made)}` };
+  if (!pulse.newest_row_at) return { title: "No records for two weeks", detail: `Updated at ${clock.format(made)}` };
   const newest = new Date(pulse.newest_row_at);
   const gap = made.getTime() - newest.getTime();
-  if (gap > RECORDS_STOPPED_MS) return { title: `No records for ${lengthOf(gap)}`, detail: `The last one came ${at(newest).said}`, upTo: at(newest).upTo };
+  if (gap > RECORDS_STOPPED_MS) return { title: `No records for ${lengthOf(gap)}`, detail: `The last one came ${at(newest)}` };
   // The chapters are counted once a night, on their own. From before two weeks ago the lake reads only Sundays, so the night
   // it still has may not be the last there was.
-  if (daysFrom(night, today) > 14) return { title: "Chapters not counted for over two weeks", detail: "They are counted every night", upTo: longDate(night, today) };
-  if (daysFrom(night, today) > 1) return { title: `Chapters not counted since ${longDate(night, today)}`, detail: "They are counted every night", upTo: longDate(night, today) };
-  if (uncounted) return { title: "Only part of the last count arrived", detail: `The week is missing for ${plural(uncounted, "chapter")}`, upTo: longDate(night, today) };
+  if (daysFrom(night, today) > 14) return { title: "Chapters not counted for over two weeks", detail: "They are counted every night" };
+  if (daysFrom(night, today) > 1) return { title: `Chapters not counted since ${longDate(night, today)}`, detail: "They are counted every night" };
+  if (uncounted) return { title: "Only part of the last count arrived", detail: `The week is missing for ${plural(uncounted, "chapter")}` };
   return null;
 }
 
@@ -93,6 +90,9 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
     return only("idle", "Not counted", "No chapter has been counted in the last two weeks", joined(["Chapters are counted every night", pulse?.newest_row_at && `newest record ${clock.format(new Date(pulse.newest_row_at))}`]));
   }
 
+  // The chapters' numbers are the nightly count's, whatever the time of the newest record.
+  const asOf = `as of ${night === today ? "last night" : longDate(night, today)}`;
+
   // The week the count last reached. On a Monday that is the week before, whole, and not a week of a few hours.
   const week = mondayOf(dayAfter(night, -1));
   const when = week === monday ? "this week" : week === dayAfter(monday, -7) ? "last week" : `in the week of ${longDate(week, today)}`;
@@ -101,6 +101,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
   const term = termOf(monday);
   // A day or two of a school week is no match for whole ones. Over a break, a usual week is said on any day: it shows what the break is from.
   const comparable = !school || daysFrom(week, night) >= WEEK_KNOWN_DAYS;
+  const soFar = comparable ? when : `so far ${when}`;
 
   const nameOf = new Map(chapter_names.map((one) => [one.chapter, one.name]));
   const known = chapters.filter((one) => !one.recording_off);
@@ -141,7 +142,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
     const people = active(one);
     // It turned recording off and on again since it started, and nothing is known from before that.
     const since = one.recorded_since !== one.started_on && one.recorded_since;
-    const span = since && since > week ? `since ${dayOf(since)}` : when;
+    const span = since && since > week ? `since ${dayOf(since)}` : soFar;
     const some = size < GROUP ? null : people === null ? `Not counted ${when}` : did(one, "any")?.people ? `${people} of ${size} did something ${span}` : `Nobody ${span}`;
     const bars = (weeksOf.get(one.chapter) ?? [])
       .filter((row) => row.kind === "any")
@@ -154,7 +155,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
       // A small one that started this week is listed under those words, so it says the date.
       sub: joined([plural(size, "member"), one.started_on && `started ${size < FIRST_GOAL ? longDate(one.started_on, today) : dayOf(one.started_on)}`, since && `recorded since ${dayOf(since)}`]),
       end: people === null ? null : `${people} of ${size}`,
-      weeks: people === null || bars.length < WEEKS_FEW ? null : barsOf(bars.slice(-WEEKS_MOST)),
+      weeks: people === null || bars.length < WEEKS_FEW ? null : barsOf(bars.slice(-WEEKS_MOST), comparable),
     };
     if (council(one)) return { ...base, big: "Council events aren't counted yet", lines: [] };
 
@@ -177,7 +178,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
       if (size < 2 && !since && !one.first_invite_on) return { ...base, big: "No invite sent yet", lines: [] };
       const big = isStuck(one) ? `Nobody has joined in ${plural(waited(one).days, "day")}` : (some ?? steps);
       const came = did(one, "check_in")?.still_in;
-      const event = firstEvent && joined([firstEvent, !!came && `${plural(came, "person", "people")} checked in ${span}`]);
+      const event = firstEvent && joined([firstEvent, !!came && `${plural(came, "person", "people")} checked themselves in ${span}`]);
       return { ...base, big, lines: [some, steps, event, invites].filter((line): line is string => !!line && line !== big) };
     }
 
@@ -189,10 +190,11 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
       school &&
         people &&
         joined([
-          messages ? `Chat ${plural(messages.still_in, "person", "people")}` : "nobody wrote in chat",
-          came ? `Events ${came.still_in}` : "no check-ins",
-          tasks ? `Tasks ${tasks.still_in}` : "no tasks finished",
-          minutes ? `Minutes ${minutes.still_in}` : "no minutes posted",
+          // Each is how many people. A check-in an officer made for them isn't counted (`chapter_weeks`), so this says it was their own.
+          messages ? `${messages.still_in} wrote in chat` : "nobody wrote in chat",
+          came ? `${came.still_in} checked themselves in` : "no self check-ins",
+          tasks ? `${tasks.still_in} finished a task` : "no tasks finished",
+          minutes ? `${minutes.still_in} posted minutes` : "no minutes posted",
         ]),
       school && messages?.most_by_one && messages.most_by_one * 3 >= messages.times && `One person wrote ${count(messages.most_by_one)} of ${count(messages.times)} messages`,
       reached,
@@ -209,6 +211,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
   // Nothing tells one chapter with recording off from another, so they are one row.
   const offNow = chapters.length - known.length;
   const off = {
+    key: "off",
     title: "Recording off",
     chapters: offNow
       ? [{ key: "off", name: offNow === 1 ? "A chapter" : plural(offNow, "chapter"), chip: null, sub: `Nothing is recorded about how ${offNow === 1 ? "it uses" : "they use"} Frapp`, big: null, lines: [], end: null, weeks: null }]
@@ -216,7 +219,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
   };
 
   if (old) {
-    return { line: { symbol: "bad", word: "Stopped", title: old.title, detail: old.detail }, sections: [{ title: `Up to ${old.upTo}`, chapters: known.map(chapterOf) }, off].filter((section) => section.chapters.length), places: null };
+    return { line: { symbol: "bad", word: "Stopped", title: old.title, detail: old.detail }, sections: [{ key: "rest", title: joined([asOf]), chapters: known.map(chapterOf) }, off].filter((section) => section.chapters.length), places: null };
   }
 
   const stuck = known.filter(isStuck);
@@ -228,7 +231,7 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
   // Of members, not people: somebody in two chapters is a member of each, and counts in each.
   const people = counted.reduce((sum, one) => sum + (active(one) ?? 0), 0);
   const small = known.filter((one) => !council(one) && members(one) < GROUP).length;
-  const nobody = !judged.length ? "No chapter can be counted" : `No member did anything ${when}${judged.length < chapters.length ? ` in the ${plural(judged.length, "chapter")} counted` : ""}`;
+  const nobody = !judged.length ? "No chapter can be counted" : `No member did anything ${soFar}${judged.length < chapters.length ? ` in the ${plural(judged.length, "chapter")} counted` : ""}`;
   const back = schoolBack(monday);
   const taken = chapters.filter((one) => one.free_place);
   const cards = taken.filter((one) => one.card_on_file).length;
@@ -237,12 +240,11 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
     line: {
       symbol: "ok",
       word: "Working",
-      title: people ? `${plural(people, "member")} did something ${when}, in ${plural(counted.length, "chapter")}` : nobody,
+      title: people ? `${plural(people, "member")} did something ${soFar}, in ${plural(counted.length, "chapter")}` : nobody,
       detail: joined([
         `Updated at ${clock.format(new Date(pulse.updated_at))}`,
         `newest record ${clock.format(new Date(pulse.newest_row_at as string))}`,
-        // The numbers under it are the nightly count's, not the hour's.
-        `chapters as of ${night === today ? "last night" : longDate(night, today)}`,
+        `chapters ${asOf}`,
         !term ? `school is out${back ? ` until ${dayLabel(back)}` : ""}` : !school && `school was out ${when}`,
         !people && small > 0 && `${plural(small, "chapter")} ${small === 1 ? "is" : "are"} too small to count`,
         offNow > 0 && `${plural(offNow, "chapter")} ${offNow === 1 ? "has" : "have"} recording turned off`,
@@ -250,26 +252,30 @@ export function membersData({ pulse: [pulse], chapters, chapter_names, chapter_w
       ]),
     },
     sections: [
-      { title: "Stuck", whole: true, chapters: inOrder(stuck) },
-      { title: `Started ${when}`, chapters: inOrder(fresh) },
-      { title: stuck.length || fresh.length ? "Other chapters" : "Chapters", chapters: inOrder(rest) },
+      { key: "stuck", title: "Stuck", whole: true, chapters: inOrder(stuck) },
+      { key: "new", title: `Started ${when}`, chapters: inOrder(fresh) },
+      { key: "rest", title: stuck.length || fresh.length ? "Other chapters" : "Chapters", chapters: inOrder(rest) },
       off,
     ].filter((section) => section.chapters.length),
     places: {
       title: `${taken.length} of ${FREE_PLACES} free places taken`,
       detail: joined([
         // Whether a chapter with recording off has a card isn't known.
-        cards ? `${cards} with a card on file` : !taken.some((one) => one.recording_off) && "no card on file yet",
+        cards ? `${taken.some((one) => one.recording_off) ? "at least " : ""}${cards} with a card on file` : !taken.some((one) => one.recording_off) && "no card on file yet",
         started.length > 0 && `${plural(started.length, "chapter")} started ${when}`,
       ]),
     },
   };
 }
 
-/** A chapter's weeks as bars, the breaks marked, with what a screen reader says of them. */
-const barsOf = (bars: readonly WeekRow[]): NonNullable<MembersChapter["weeks"]> => ({
-  bars: bars.map((one) => ({ week: one.week, people: one.people, off: !termOf(one.week) })),
-  from: shortDate.format(startOf((bars[0] as WeekRow).week)),
-  to: shortDate.format(startOf((bars.at(-1) as WeekRow).week)),
-  said: `People who did something each week: ${bars.map((one) => one.people).join(", ")}`,
-});
+/** A chapter's weeks as bars, with what a screen reader says of them. `whole` is false while the last holds too few days to stand beside the others. */
+function barsOf(rows: readonly WeekRow[], whole: boolean): NonNullable<MembersChapter["weeks"]> {
+  const bars = rows.map((one, index) => ({ week: one.week, people: one.people, off: !termOf(one.week), partial: !whole && index === rows.length - 1 }));
+  const [first, last] = [rows[0] as WeekRow, rows.at(-1) as WeekRow];
+  return {
+    bars,
+    from: shortDate.format(startOf(first.week)),
+    to: `${shortDate.format(startOf(last.week))}${whole ? "" : ", so far"}`,
+    said: `People who did something each week from ${dayLabel(first.week)}: ${bars.map((one) => `${one.people}${one.off ? " on a school break" : ""}${one.partial ? " so far" : ""}`).join(", ")}`,
+  };
+}

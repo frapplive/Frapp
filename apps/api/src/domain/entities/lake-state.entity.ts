@@ -41,7 +41,7 @@ interface LakeChapterRecorded {
   never_returned: number;
   can_notify: number;
   last_joined_on: string | null;
-  /** One-use invites nobody used, expired ones too. */
+  /** One-use invites nobody used, expired ones too, whoever sent them. */
   invites_unused: number;
   oldest_invite_days: number | null;
   first_invite_on: string | null;
