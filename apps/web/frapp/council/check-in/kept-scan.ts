@@ -1,11 +1,10 @@
 import type { CouncilCheckInStart } from "@repo/hooks/council-check-in";
+import { timing } from "@repo/theme/tokens";
 
 /**
  * A scan's pass, kept in this tab while someone signs in (#8909): the code
- * they scanned has changed by the time they are back. The server's own limit
- * is ten minutes; this stops a little short of it, so what is kept still works.
+ * they scanned has changed by the time they are back.
  */
-const KEPT_MS = 8 * 60_000;
 const slot = (eventId: string) => `frapp:council-scan:${eventId}`;
 
 export function keepScan(start: CouncilCheckInStart): void {
@@ -25,7 +24,7 @@ export function keptScan(eventId: string): CouncilCheckInStart | null {
     const kept = JSON.parse(
       window.sessionStorage.getItem(slot(eventId)) ?? "null",
     ) as { at: number; start: CouncilCheckInStart } | null;
-    return kept && Date.now() - kept.at < KEPT_MS ? kept.start : null;
+    return kept && Date.now() - kept.at < timing.scanKept ? kept.start : null;
   } catch {
     return null;
   }

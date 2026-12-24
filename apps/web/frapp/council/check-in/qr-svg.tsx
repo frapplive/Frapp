@@ -35,9 +35,10 @@ export function QrSvg({ value, label }: { value: string; label: string }) {
         y={-QUIET_SQUARES}
         width={box}
         height={box}
-        fill="white"
+        fill="currentColor"
+        className="fr:text-main-button"
       />
-      <path d={path} fill="black" />
+      <path d={path} fill="currentColor" className="fr:text-on-main-button" />
     </svg>
   );
 }

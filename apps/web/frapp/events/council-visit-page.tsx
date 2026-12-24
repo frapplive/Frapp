@@ -125,7 +125,7 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
   return (
     <>
       <div className="fr:flex fr:flex-col fr:gap-1">
-        <h2 className="fr:m-0 fr:break-words fr:text-display fr:font-normal fr:text-text">
+        <h2 className="fr:m-0 fr:break-words fr:text-display fr:text-text">
           {visit.name}
         </h2>
         <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
@@ -169,7 +169,7 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
         </Group>
       ) : null}
       {visit.description?.trim() ? (
-        <p className="fr:m-0 fr:max-w-prose fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
+        <p className="fr:m-0 fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
           {visit.description.trim()}
         </p>
       ) : null}

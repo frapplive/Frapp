@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   COUNCIL_EVENT_VIEWS as VIEWS,
   COUNCIL_EVENT_WORDS as WORDS,
@@ -17,6 +17,7 @@ import {
 } from "@repo/hooks/use-council-events";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useNowDate } from "@repo/hooks/use-now";
+import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import {
   canManageCouncilCalendar,
   hasCouncilCalendar,
@@ -66,13 +67,12 @@ export function CouncilEventsPage() {
   const eventId = params.get(PARAMS.event);
 
   // The sidebar's New opens the form here (`?new=1`), once.
-  const asked = params.get(ONE_SHOT_ADDRESS_PARAMS.new) !== null;
   const [making, setMaking] = useState(false);
-  useEffect(() => {
-    if (!asked || !manage) return;
-    setMaking(true);
-    consumeAddressParam(ONE_SHOT_ADDRESS_PARAMS.new);
-  }, [asked, manage]);
+  useOpenWhenAsked(
+    manage && params.get(ONE_SHOT_ADDRESS_PARAMS.new) !== null,
+    () => setMaking(true),
+    () => consumeAddressParam(ONE_SHOT_ADDRESS_PARAMS.new),
+  );
 
   if (eventId && allowed) {
     return (

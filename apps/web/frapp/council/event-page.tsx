@@ -179,7 +179,7 @@ export function CouncilEventPane({
           ) : null}
         </div>
         {event.description?.trim() ? (
-          <p className="fr:m-0 fr:max-w-prose fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
+          <p className="fr:m-0 fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">
             {event.description.trim()}
           </p>
         ) : null}

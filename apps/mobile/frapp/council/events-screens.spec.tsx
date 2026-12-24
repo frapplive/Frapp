@@ -16,7 +16,7 @@ const h = vi.hoisted(() => ({
   DELETE: vi.fn(),
   nav: vi.fn(),
   copied: vi.fn(),
-  opened: vi.fn((_url: string) => Promise.resolve()),
+  opened: vi.fn<(url: string) => Promise<void>>(() => Promise.resolve()),
 }));
 
 vi.mock("react-native", async () => {

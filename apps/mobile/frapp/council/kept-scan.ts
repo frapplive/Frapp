@@ -1,13 +1,11 @@
 import type { CouncilCheckInStart } from "@repo/hooks/council-check-in";
+import { timing } from "@repo/theme/tokens";
 
 /**
  * A scan kept while its person signs in (#8909), web's `kept-scan.ts`: the
  * pass, since the code has changed by the time they are back, and the scan
- * the `(auth)` gate returns them to. In memory only, a little short of the
- * server's own ten minutes.
+ * the `(auth)` gate returns them to. In memory only.
  */
-const KEPT_MS = 8 * 60_000;
-
 let kept: { start: CouncilCheckInStart; at: number } | null = null;
 let signingIn: { path: string; at: number } | null = null;
 
@@ -19,7 +17,9 @@ export function keptScan(
   eventId: string,
   now = Date.now(),
 ): CouncilCheckInStart | null {
-  return kept && kept.start.event.id === eventId && now - kept.at < KEPT_MS
+  return kept &&
+    kept.start.event.id === eventId &&
+    now - kept.at < timing.scanKept
     ? kept.start
     : null;
 }
@@ -31,7 +31,9 @@ export function returnToScan(path: string, now = Date.now()): void {
 
 /** The scan to go back to once signed in, left in place, or null. */
 export function peekScanReturn(now = Date.now()): string | null {
-  return signingIn && now - signingIn.at < KEPT_MS ? signingIn.path : null;
+  return signingIn && now - signingIn.at < timing.scanKept
+    ? signingIn.path
+    : null;
 }
 
 /** The scan is open again. */
