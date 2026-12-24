@@ -326,24 +326,76 @@ describe("readTappedChat for a thread's reply", () => {
     expect(sent()).toEqual(ROUTES);
   });
 
-  it.each([
-    ["over the kept app", startAccessHold],
-    ["with nothing kept to draw", startAccessCheck],
-  ])("asks for nothing until the access check passes, %s", async (_, start) => {
-    start();
-    readTappedChat(queryClient, api, tap);
-    await Promise.resolve();
-    expect(GET).not.toHaveBeenCalled();
-    endAccessHold(true);
-    await vi.waitFor(() => expect(sent()).toEqual(ROUTES));
-    await settle();
-  });
+  // The whole path: the client, the access hold and the reads (Paul,
+  // 2026-12-24).
+  describe("while the access check is out", () => {
+    const paths = () =>
+      fetched.mock.calls.map(([request]) => new URL(request.url).pathname);
+    const fetched = vi.fn(async (request: Request) =>
+      Response.json(
+        request.url.includes("/messages")
+          ? [{ ...row("r1", 3), thread_root_id: "m1" }]
+          : { root: newest[0], follow_state: null, last_read_at: null },
+      ),
+    );
+    const THREAD = `/v1/channels/${CHANNEL}/threads/m1`;
+    const answered = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const tapDuringCheck = async (start = startAccessHold) => {
+      vi.stubGlobal("fetch", fetched);
+      start();
+      const client = createFrappClient({
+        baseUrl: "https://api.test",
+        batchFirstScreenReads: true,
+        holdFor: accessHoldFor,
+      });
+      readTappedChat(queryClient, client, tap);
+      await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+      expect(paths()).toEqual([`${THREAD}/messages`, THREAD]);
+      await answered();
+      return client;
+    };
+    afterEach(() => {
+      fetched.mockClear();
+      vi.unstubAllGlobals();
+    });
 
-  it("asks for nothing when the check refuses", async () => {
-    startAccessCheck();
-    readTappedChat(queryClient, api, tap);
-    endAccessHold(false);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(GET).not.toHaveBeenCalled();
+    it.each([
+      ["over the kept app", startAccessHold],
+      ["with nothing kept to draw", startAccessCheck],
+    ])(
+      "is sent, and shows nothing until the check passes, %s",
+      async (_where, start) => {
+        await tapDuringCheck(start);
+        expect(replies()).toBeUndefined();
+        expect(
+          queryClient.getQueryData(chatThreadKey(CHANNEL, "m1")),
+        ).toBeUndefined();
+        endAccessHold(true);
+        await settle();
+        expect(replies()?.byId.r1).toBeDefined();
+        expect(fetched).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("is dropped when the check refuses, and not sent again", async () => {
+      await tapDuringCheck();
+      endAccessHold(false);
+      await settle();
+      expect(replies()).toBeUndefined();
+      expect(fetched).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends no other thread's reads", async () => {
+      const client = await tapDuringCheck();
+      const other = client.GET("/v1/channels/{id}/threads/{rootId}", {
+        params: { path: { id: CHANNEL, rootId: "m2" } },
+      });
+      await answered();
+      expect(fetched).toHaveBeenCalledTimes(2);
+      endAccessHold(true);
+      await other;
+      expect(fetched).toHaveBeenCalledTimes(3);
+      await settle();
+    });
   });
 });

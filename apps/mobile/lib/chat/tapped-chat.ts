@@ -9,7 +9,6 @@ import {
   type ChannelCache,
 } from "@repo/chat-core/types";
 import type { FrappClient } from "@repo/hooks";
-import { accessCheck } from "@repo/hooks/access-hold";
 import { readThreadAhead } from "@repo/hooks/thread-reads";
 import type { TappedChat } from "@/lib/notifications/targets";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -31,8 +30,7 @@ import { getSupabaseClient } from "@/lib/supabase";
  * thread would not read again either (`isKeptChannelDue`).
  *
  * A reply inside a thread is the thread's to read, not the channel's, so its
- * own reads start instead (`readThreadAhead`, #9003), and those wait for the
- * access check: only a chat's read may be sent while it is out.
+ * own reads start instead (`readThreadAhead`, #9003), under the same hold.
  *
  * Returns whether the message was already here.
  */
@@ -47,18 +45,13 @@ export function readTappedChat(
   const here =
     messageId !== null && kept?.byId[messageId]?._status === "confirmed";
   if (threadRootId) {
-    const read = () =>
-      readThreadAhead(
-        queryClient,
-        apiClient,
-        channelId,
-        threadRootId,
-        getSupabaseClient(),
-      );
-    const check = accessCheck();
-    // Refused, there is nothing to read.
-    if (check) void check.then(read, () => undefined);
-    else read();
+    readThreadAhead(
+      queryClient,
+      apiClient,
+      channelId,
+      threadRootId,
+      getSupabaseClient(),
+    );
     return here;
   }
   if (here && !isKeptChannelDue(queryClient, channelId)) return here;
