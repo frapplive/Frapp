@@ -190,12 +190,20 @@ export const UI_EVENTS = {
   "photos-picked": ["box", "source", "outcome", "count", "ms"],
   /**
    * One file didn't upload, whatever the reason (#8706); an upload its member
-   * stopped is not one. `kind` is `network` (no answer came), `refused` (the
+   * stopped is not one. On the phone it is also a picker or camera that threw,
+   * once however many files were chosen, and a photo that couldn't be
+   * re-encoded (#9010). `kind` is `network` (no answer came), `refused` (the
    * API or the storage bucket said no) or `error` (anything else, a crash in
    * our own code included); `status` is the answer's, or `none`; `code` is the
-   * API's error code, or the error's name.
+   * API's error code, the phone module's (`ERR_…`), or the error's name.
    */
   "upload-failed": ["kind", "status", "code"],
+  /**
+   * A search answered before it had looked everywhere (#8591). `sources` is
+   * what ran out of time, comma-joined: `messages`, `members`, `events`,
+   * `backwork`. Never what was searched for.
+   */
+  "search-cut-short": ["sources"],
   /**
    * A link to the web app opened the phone app instead (#6050). `page` is the
    * page's name in code (`suggestions`, `other` for one the app doesn't

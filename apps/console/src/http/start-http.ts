@@ -103,7 +103,7 @@ export interface StartHost {
 }
 
 /** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
-export function tileOf(start: RunningStart, accounts: readonly Account[], flagHours: number, at: Date) {
+function tileOf(start: RunningStart, accounts: readonly Account[], flagHours: number, at: Date) {
   const account = accounts.find((one) => one.githubId === start.accountGithubId && one.label === start.account);
   return queueTileOf({ sentAt: start.startedAt, session: start.session, limitUntil: start.limitUntil, accountWhy: account ? accountWhy(account, at) : null, flagHours }, at, clock);
 }
@@ -116,7 +116,7 @@ const RELEASE_REFUSED: Record<NotReleased["refused"], string> = {
 };
 
 /** What a release says it kept (#7353): "Released start 370. Kept branch claude/x and PR #7319. …". */
-export function releasedWords(released: Released): string {
+function releasedWords(released: Released): string {
   const kept =
     released.branch && released.pull !== null
       ? `Kept branch ${released.branch} and PR #${released.pull}.`
@@ -135,14 +135,14 @@ const START_NOW_REFUSED = {
 } as const;
 
 /** What "Start now" did (#7353): "Started #7177.", or that it is first in line and why it still waits. */
-export function startedNowWords(said: Extract<StartedNow, { started: number } | { top: true }>): string {
+function startedNowWords(said: Extract<StartedNow, { started: number } | { top: true }>): string {
   const name = said.issue === null ? "the row" : `#${said.issue}`;
   if ("started" in said) return `Started ${name}.`;
   return said.reason ? `${name.charAt(0).toUpperCase()}${name.slice(1)} is now first in line. ${said.reason}` : `No free slot, so ${name} is now first in line and starts when one frees.`;
 }
 
 /** The card a build row's "Build it" answers, and the option it picks: only while the row waits for that yes and this reader may give it. */
-export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, reader: { githubId: number; owner: boolean }): { card: Card; option: number } | null {
+function buildPress(row: Pick<QueueRow, "state">, card: Card | null, reader: { githubId: number; owner: boolean }): { card: Card; option: number } | null {
   if (row.state !== "needs_yes" || !card || card.state !== "open" || !mayAnswer(card, reader)) return null;
   const option = buildOption(card);
   return option === null ? null : { card, option };

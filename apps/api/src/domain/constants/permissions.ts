@@ -3,6 +3,7 @@ import {
   roleColor,
   ACTIVE_ROLE_NAME,
   EVERYONE_ROLE_NAME,
+  ROLE_AREAS,
   RUSH_MEMBER_PERMISSIONS,
   type PermissionDefinition,
 } from '@repo/validation';
@@ -197,10 +198,8 @@ export const SystemRoleKeys = {
 /**
  * Seeded *display name* of the Alumni system role.
  *
- * Alumni are a lifecycle state rather than a permission level, so the
- * restrictions the spec places on them (no points, no event check-in, no
- * study hours) are resolved by role identity rather than by a permission
- * string. See `spec/behavior/alumni.md`.
+ * Holding it lists someone as an alum. What its holders are left out of is
+ * the role's own switches (#8816), as on any role: `spec/behavior/alumni.md`.
  *
  * This is the name the role is *created* with only. Do not resolve the Alumni
  * role by it — use {@link SystemRoleKeys.ALUMNI} against `roles.system_key`,
@@ -361,7 +360,7 @@ export const STARTING_ROLE_TIERS = [
 }[];
 
 /** The Moderator role's seeded name (#6334). Display only: a chapter renames it. */
-export const MODERATOR_ROLE_NAME = 'Moderator';
+const MODERATOR_ROLE_NAME = 'Moderator';
 
 /**
  * The seeded roles as authored: each role's starting tier (an index into
@@ -440,10 +439,8 @@ const SEEDED_ROLES = [
     color: null,
   },
   {
-    // Display name only. The lifecycle lookup in `RbacService` keys on
-    // `system_key` below, so renaming this role — here or by a chapter through
-    // the API — no longer affects which members the Alumni restrictions apply
-    // to.
+    // Display name only: who is an alum is read from `system_key`, so a
+    // chapter renaming this role changes nothing.
     name: ALUMNI_ROLE_NAME,
     system_key: SystemRoleKeys.ALUMNI,
     starting_tier: null,
@@ -454,6 +451,9 @@ const SEEDED_ROLES = [
     is_system: true,
     display_order: 7,
     color: roleColor('slate'),
+    // Off on the role's page to start with (#8816); an officer turns any of
+    // them on.
+    left_out_of: ROLE_AREAS,
   },
   {
     // The Everyone role (2026-11-21): every member holds it, whatever else

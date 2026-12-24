@@ -358,7 +358,7 @@ describe("finding your chapter on the web", () => {
       expect(button(START_WORDS.add("Kappa"))).toBeInTheDocument();
     });
 
-    it("dims an answer to what was typed before, and hides one that found nothing", async () => {
+    it("keeps an answer to what was typed before as it is, and hides one that found nothing", async () => {
       state.search = answer([NEW]);
       open();
       await look("Kappa");
@@ -368,7 +368,7 @@ describe("finding your chapter on the web", () => {
       );
       await userEvent.type(search(), " T");
       expect(results()).toHaveAttribute("aria-busy", "true");
-      expect(results()).toHaveClass("fr:opacity-in-flight");
+      expect(results().className).not.toContain("opacity");
       // Nothing is lit in an answer to something else.
       expect(lit()).toBeNull();
 

@@ -97,7 +97,7 @@ function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back }: 
 }
 
 /** "Blocked by #6451 and 8 more" (#7181), the first blocker linked and every one named in its title. */
-export function blockedChip(blockers: readonly number[]): string {
+function blockedChip(blockers: readonly number[]): string {
   const [first] = blockers;
   if (first === undefined) return "";
   const all = blockers.map((number) => `#${number}`).join(", ");

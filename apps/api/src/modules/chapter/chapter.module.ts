@@ -35,6 +35,8 @@ import { ActivationModule } from '../activation/activation.module';
 import { ChapterConfigModule } from '../chapter-config/chapter-config.module';
 // Exports `SchoolService`: onboarding links the founder's school (#5929).
 import { SchoolModule } from '../school/school.module';
+import { SupabasePlanCreditRepository } from '../../infrastructure/supabase/repositories/supabase-plan-credit.repository';
+import { PLAN_CREDIT_REPOSITORY } from '#domain/repositories/plan-credit.repository.interface';
 
 @Module({
   imports: [AuthModule, ActivationModule, ChapterConfigModule, SchoolModule],
@@ -44,6 +46,7 @@ import { SchoolModule } from '../school/school.module';
     ChapterService,
     ChapterOnboardingService,
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
+    { provide: PLAN_CREDIT_REPOSITORY, useClass: SupabasePlanCreditRepository },
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
     { provide: ROLE_TIER_REPOSITORY, useClass: SupabaseRoleTierRepository },
     // Groups (#4076): RbacService reads who is in them for channel lists.

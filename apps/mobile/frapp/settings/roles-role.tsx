@@ -43,6 +43,7 @@ import {
 import {
   ROLE_COLOR_HUE_STOPS,
   ROLE_COLOR_PICKER_COPY,
+  ROLE_INCLUSION_COPY,
   ROLE_NAME_MAX_LENGTH,
   ROLE_PREVIEW_WORDS,
   LOCKED_WORDS,
@@ -87,7 +88,8 @@ import { SavedField } from "./saved-field";
  * same rows in the same order and words as web's `RoleView`
  * (`apps/web/frapp/settings/roles-role.tsx`): Name, then Tier, Color,
  * Members and Can be @mentioned, each saved the moment it changes, then
- * the channels it sees (#5764), then its permissions, each with On or Off and a sheet of three answers (the
+ * what its holders are Included in (#8816), then the channels it sees
+ * (#5764), then its permissions, each with On or Off and a sheet of three answers (the
  * same as the tier, On, Off). One set apart from its tier wears the
  * chapter's colour on its value and says "Set for this role". View as
  * <role> sits where web's does, and the phone's preview runs as web's
@@ -168,7 +170,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             trailing={
               <ColorPicker
                 value={roleColorOrNull(role.color)}
-                disabled={isOffline || view.saving}
+                disabled={view.colorHeld}
                 locked={lockedReason}
                 onPick={(next) => view.saveQuietly({ color: next })}
               />
@@ -210,10 +212,10 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
               <Switch
                 track="roles-role: mention words"
                 label={view.mentionWords}
-                checked={role.mentionable}
-                disabled={isOffline || view.saving}
+                checked={view.mentionable}
+                disabled={isOffline}
                 locked={lockedReason}
-                onCheckedChange={(on) => view.saveQuietly({ mentionable: on })}
+                onCheckedChange={view.setMentionable}
               />
             }
           />
@@ -221,21 +223,53 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             <Row
               size="compact"
               title={ROLES_PAGE_WORDS.nonChapterBusiness}
+              wrap
               meta={view.pickableMeta}
               trailing={
                 <Switch
                   label={ROLES_PAGE_WORDS.nonChapterBusiness}
-                  checked={role.self_assignable}
+                  checked={view.pickable}
                   disabled={view.pickableDisabled}
                   locked={lockedReason}
-                  onCheckedChange={(on) =>
-                    view.saveQuietly({ self_assignable: on })
-                  }
+                  onCheckedChange={view.setPickable}
                 />
               }
             />
           )}
         </Group>
+        {view.inclusions.length > 0 ? (
+          <View>
+            <SectionHeader title={ROLE_INCLUSION_COPY.heading} />
+            <Group>
+              {view.inclusions.map(
+                ({ area, symbol, title, label, on, set }) => (
+                  <Row
+                    key={area}
+                    size="compact"
+                    lead={
+                      <Symbol
+                        name={symbol}
+                        size="small"
+                        tint={color.textFaint}
+                      />
+                    }
+                    title={title}
+                    trailing={
+                      <Switch
+                        track={`roles-role: included in ${area}`}
+                        label={label}
+                        checked={on}
+                        disabled={isOffline}
+                        locked={lockedReason}
+                        onCheckedChange={set}
+                      />
+                    }
+                  />
+                ),
+              )}
+            </Group>
+          </View>
+        ) : null}
         {everyone ? null : (
           <RoleChannels
             role={role}

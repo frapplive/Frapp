@@ -146,7 +146,7 @@ export interface AgendaSuggestionView {
  * An item from before `added_by`, or added by someone the roster can't
  * name, has none.
  */
-export function agendaSourceLine(
+function agendaSourceLine(
   item: Pick<EventAgendaItem, "tabled_from" | "added_by">,
   viewerId: string | null | undefined,
   nameFor: (userId: string) => string | null,
@@ -162,7 +162,7 @@ export function agendaSourceLine(
 }
 
 /** A Suggested row's line: where a tabled or sent-on matter came from, or the model's reason. */
-export function agendaSuggestionSource(
+function agendaSuggestionSource(
   row: AgendaSuggestion,
   now: Date = new Date(),
 ): string | null {
@@ -172,7 +172,7 @@ export function agendaSuggestionSource(
 }
 
 /** What a refused agenda save says: who else saved, a started meeting, or plain. */
-export function agendaSaveProblem(error: unknown): string {
+function agendaSaveProblem(error: unknown): string {
   switch (codeOf(error)) {
     case "event.agenda_stale":
       return AGENDA_WORDS.stale;

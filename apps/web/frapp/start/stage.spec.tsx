@@ -11,7 +11,7 @@ import {
   type HouseFrame,
   type HouseView,
 } from "@repo/house-scene/view";
-import { size, space, timing } from "@repo/theme/tokens";
+import { size, space, startShade, timing } from "@repo/theme/tokens";
 import { START_WORDS } from "@repo/validation";
 import { AwayProvider } from "./away";
 import { TextField } from "../ui/field";
@@ -212,6 +212,31 @@ describe("a phone's keyboard in its browser", () => {
     expect(hidden(START_WORDS.terms.terms)).toBe(false);
     windowIs(390, 800);
     expect(hidden(/What do people call/)).toBe(false);
+  });
+
+  it("brings the dark the words are read on with them, and beside the house there is none", () => {
+    const watching: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          watching.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    render(step);
+    act(() => watching.forEach((told) => told([], {} as ResizeObserver)));
+    const shade = () => screen.queryByTestId("start-shade");
+    const first = shade()!;
+    expect(first.style.transitionDelay).toBe(`${timing.startShadeHolds}ms`);
+    expect(first.style.height).toBe(`${startShade.over}px`);
+    // Another one for each move, so it is all there again at once.
+    windowIs(390, 800, 336);
+    expect(shade()).not.toBe(first);
+    windowIs(1280, 800);
+    expect(shade()).toBeNull();
   });
 
   it("follows the page where the browser slid it", () => {

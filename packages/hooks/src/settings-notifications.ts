@@ -74,6 +74,8 @@ const CATEGORY_ROW_LABELS: Readonly<Record<NotificationCategoryKey, string>> = {
   points: "Points you earn or lose",
   service: "Service hours approved or sent back",
   billing: "Invoices, dues and payments",
+  // Named for what sets it off: "New members" didn't say what the switch
+  // does (#4008).
   members: "Someone joins the chapter",
   reactions: "Reactions to your messages",
   recap: "Weekly recap on Sunday morning",
@@ -211,7 +213,7 @@ export function conversationsChangedSummary(
 }
 
 /** Quiet hours' window for a member who never set one: 10 PM to 8 AM. */
-export const QUIET_HOURS_DEFAULT = { start: "22:00", end: "08:00" } as const;
+const QUIET_HOURS_DEFAULT = { start: "22:00", end: "08:00" } as const;
 
 /**
  * The window quiet hours come back with when switched on (spec/behavior/

@@ -40,7 +40,7 @@ const MINUTES_GIST_MAX = 700;
 /** Of one earlier meeting: at most this many topics, open items, reports. */
 const MINUTES_LIST_MAX = 10;
 /** A reason is a few words under the item. */
-export const AGENDA_SUGGESTION_REASON_MAX = 120;
+const AGENDA_SUGGESTION_REASON_MAX = 120;
 
 /**
  * The words a suggestion is told apart by (`agendaMatterKey`, shared with
@@ -194,7 +194,7 @@ export interface AgendaRoleFact {
 }
 
 /** One earlier meeting, as the model reads it. */
-export interface AgendaMinutesFact {
+interface AgendaMinutesFact {
   /** "M1", "M2": what an item names as its source. */
   ref: string;
   meetingId: string;

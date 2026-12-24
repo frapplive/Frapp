@@ -9,6 +9,13 @@ import {
   REACTION_FOLD_WINDOW_MS,
   reactionTitle,
 } from './chat-reaction-notify.service';
+import {
+  SPRING_LINE,
+  SPRING_TOKEN,
+  buildEventNames,
+  spring,
+} from '#test/helpers/chat-event-names.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 
 const AUTHOR = 'user-author';
 const REACTOR = 'user-reactor';
@@ -53,7 +60,10 @@ function reaction(
   };
 }
 
-function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
+function setup(
+  claim: ChatReactionPushClaim = { outcome: 'push' },
+  eventNames = buildEventNames().eventNames,
+) {
   const claims = {
     claim: jest.fn().mockResolvedValue(claim),
     recordNotification: jest.fn().mockResolvedValue(undefined),
@@ -103,6 +113,7 @@ function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
     memberRepo as never,
     channelAccess as never,
     chatBlocks as never,
+    eventNames,
     notifications as never,
   );
   return {
@@ -181,6 +192,48 @@ describe('ChatReactionNotifyService', () => {
     expect(t.claims.recordNotification).toHaveBeenCalledWith(
       'msg-1',
       'notif-1',
+    );
+  });
+
+  it.each([
+    ['names the event to an author it invites', BASE_ROLE.actives, SPRING_LINE],
+    ['says "an event" to one it leaves out', BASE_ROLE.alumni, 'an event'],
+  ])('%s', async (_label, role, body) => {
+    const t = setup(
+      undefined,
+      buildEventNames({ events: [spring()], roles: [role] }).eventNames,
+    );
+
+    await t.service.onReaction(
+      { ...message, content: SPRING_TOKEN },
+      'chapter-1',
+      REACTOR,
+      'reaction:👍',
+    );
+
+    expect(t.notifications.notifyUser).toHaveBeenCalledWith(
+      AUTHOR,
+      'chapter-1',
+      expect.objectContaining({ body }),
+    );
+  });
+
+  it('still pings, with "an event", when the events can’t be read', async () => {
+    const events = buildEventNames({ roles: [BASE_ROLE.actives] });
+    events.eventRepo.findByIds.mockRejectedValue(new Error('down'));
+    const t = setup(undefined, events.eventNames);
+
+    await t.service.onReaction(
+      { ...message, content: `coming to ${SPRING_TOKEN}?` },
+      'chapter-1',
+      REACTOR,
+      'reaction:👍',
+    );
+
+    expect(t.notifications.notifyUser).toHaveBeenCalledWith(
+      AUTHOR,
+      'chapter-1',
+      expect.objectContaining({ body: 'coming to an event?' }),
     );
   });
 

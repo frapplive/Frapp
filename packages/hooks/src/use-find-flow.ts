@@ -152,6 +152,15 @@ export function forgetFindFlow(): void {
 }
 
 /**
+ * From an invite to the search, for "Find another chapter": the page was left
+ * where its link was pasted, and would open there again.
+ */
+export function searchAgain(memory: FindMemory = whileItRuns): void {
+  const was = memory.read();
+  if (was) memory.write({ ...was, place: { ...was.place, step: "find" } });
+}
+
+/**
  * The page as this account left it, or as a link asked for it before they had
  * signed in (`userId` null), or fresh. Never another account's.
  */

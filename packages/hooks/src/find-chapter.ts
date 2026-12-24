@@ -25,8 +25,9 @@ import {
  * - `first`: no answer to show yet (the skeleton).
  * - `failed`: the directory didn't answer; the screen offers to ask again.
  * - `nothing` and `rows`: the directory's answer. `behind` says it answers
- *   an earlier query, not what is typed now: rows stay, dimmed, until the
- *   next answer lands, and an empty answer holds its place unseen,
+ *   an earlier query, not what is typed now: rows stay as they are until the
+ *   next answer lands, since a list that dims at every letter blinks, and an
+ *   empty answer holds its place unseen,
  *   since "No chapter by that name." would be said of a name nobody asked.
  */
 export type DirectoryAnswer =

@@ -12,6 +12,12 @@ import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { EVENTS_NOW_LIMIT } from '@repo/validation';
 import { InvalidInputError } from '#domain/errors/domain-error';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 
 const CHAPTER = 'chapter-1';
 const ME = 'user-me';
@@ -112,8 +118,7 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   // `activity_event_reads` (#6061) is one call; this fake answers it from
   // fixtures named for the reads it replaced, so a test serves the invited or
   // ended events (`findByChapter`, on each window), the caller's own
-  // (`findCreatedBy`), the Alumni role (`rbacService.getAlumniRoleId`) or the
-  // caller's attendance (`findByUserForEvents`, or one event's row through
+  // (`findCreatedBy`) or the caller's attendance (`findByUserForEvents`, or one event's row through
   // `findByEventAndUser`) as before. Like the function, it reads the
   // attendance on every event it returns.
   const findByChapter = jest.fn().mockResolvedValue([]);
@@ -131,7 +136,7 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
           ended: { endsAfter: string; startsBefore: string } | null;
         },
       ) => {
-        const [invited, made, ended, alumniRoleId] = await Promise.all([
+        const [invited, made, ended] = await Promise.all([
           windows.invited
             ? (findByChapter(chapterId, userId, windows.invited) as Promise<
                 Event[]
@@ -150,7 +155,6 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
                 Event[]
               >)
             : Promise.resolve([] as Event[]),
-          rbacService.getAlumniRoleId(chapterId) as Promise<string | null>,
         ]);
         const ids = [
           ...new Set([...invited, ...made, ...ended].map((event) => event.id)),
@@ -181,7 +185,6 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
           invited,
           made,
           ended,
-          alumni_role_id: alumniRoleId,
           attendance,
         };
       },
@@ -218,9 +221,6 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   };
   const rbacService = {
     getEffectivePermissions: jest.fn().mockResolvedValue(permissions),
-    // The chapter's Alumni role; the caller holds it only when a test says
-    // so (`asAlumnus`).
-    getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
   };
   // `activity_card_reads` (#6061) is one call; this fake answers it from
   // fixtures named for the reads it replaced, so a test serves the chapter's
@@ -2050,10 +2050,12 @@ describe('ActivityService', () => {
       expect(view.needs_you_count).toBe(0);
     });
 
-    it('does not offer an alumnus a check-in the event’s default would refuse', async () => {
+    it('does not offer an alum a check-in an event from before the switches would refuse', async () => {
       const { service, eventService, attendanceRepo, asAlumnus } = build();
       asAlumnus();
-      eventService.findByChapter.mockResolvedValue([openNow()]);
+      eventService.findByChapter.mockResolvedValue([
+        openNow(olderEventAudience()),
+      ]);
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
@@ -2068,11 +2070,49 @@ describe('ActivityService', () => {
       expect(view.needs_you_count).toBe(0);
     });
 
+    // The list read hands an officer every event, so this is the section's own
+    // rule: not theirs, whatever they can edit (#8816).
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'asks nothing of %s for a new event for everyone',
+      async (_who, role_ids) => {
+        const { service, eventService, memberRepo } = build([
+          SystemPermissions.MEMBERS_VIEW,
+          SystemPermissions.EVENTS_UPDATE,
+        ]);
+        memberRepo.findByUserAndChapter.mockResolvedValue({
+          user_id: ME,
+          role_ids,
+        });
+        const fresh = openNow(newEventAudience());
+        eventService.findByChapter.mockResolvedValue([fresh]);
+
+        const view = await service.getActivity(CHAPTER, ME, null);
+        expect(view.coming_up).toEqual([]);
+        expect(view.week.events).toEqual({ done: 0, total: 0 });
+        expect(view.needs_you_count).toBe(0);
+
+        // Named, it is theirs like anyone's.
+        eventService.findByChapter.mockResolvedValue([
+          { ...fresh, required_user_ids: [ME] },
+        ]);
+        const named = await service.getActivity(CHAPTER, ME, null);
+        expect(named.coming_up).toEqual([
+          expect.objectContaining({
+            attendance: 'required',
+            check_in_open: true,
+          }),
+        ]);
+      },
+    );
+
     it('holds an alumnus to an event that lists a role of theirs', async () => {
       const { service, eventService, asAlumnus } = build();
       asAlumnus();
       eventService.findByChapter.mockResolvedValue([
-        openNow({ required_role_ids: ['role-member'] }),
+        openNow({
+          ...olderEventAudience(),
+          required_role_ids: ['role-member'],
+        }),
       ]);
 
       const view = await service.getActivity(CHAPTER, ME, null);
@@ -2182,8 +2222,8 @@ describe('ActivityService', () => {
       ]);
     });
 
-    it('reads the caller’s member row and alumni status once for both event sections', async () => {
-      const { service, eventService, memberRepo, rbacService } = build();
+    it('reads the caller’s member row once for both event sections', async () => {
+      const { service, eventService, memberRepo } = build();
       const mine = event({ id: 'mine', created_by: ME });
       eventService.findByChapter.mockResolvedValue([mine]);
       eventService.findCreatedBy.mockResolvedValue([mine]);
@@ -2193,7 +2233,6 @@ describe('ActivityService', () => {
       expect(view.coming_up).toHaveLength(1);
       expect(view.made_by_you.events).toHaveLength(1);
       expect(memberRepo.findByUserAndChapter).toHaveBeenCalledTimes(1);
-      expect(rbacService.getAlumniRoleId).toHaveBeenCalledTimes(1);
     });
 
     it('lists them soonest first, one row per recurring series, and counts none of them as waiting', async () => {
@@ -3258,35 +3297,38 @@ describe('ActivityService', () => {
       expect(view.week.events).toEqual({ done: 2, total: 5 });
     });
 
-    it('counts for an alumnus only what they can do: no event the default alone invites them to', async () => {
+    it('counts for an alum only what they can do: no event that doesn’t hold them to it', async () => {
       const { service, eventService, attendanceRepo, asAlumnus } = build();
       asAlumnus();
+      // Every one from before the switches, which showed them each event.
+      const older = (overrides: Partial<Event>) =>
+        event({ ...olderEventAudience(), ...overrides });
       eventService.findByChapter.mockResolvedValue([
-        event({
+        older({
           id: 'missed',
           start_time: iso(-26 * HOUR),
           end_time: iso(-25 * HOUR),
         }),
         // Still ahead, but check-in refuses them: never theirs to finish.
-        event({
+        older({
           id: 'ahead',
           start_time: iso(24 * HOUR),
           end_time: iso(25 * HOUR),
         }),
-        event({
+        older({
           id: 'optional-ahead',
           start_time: iso(48 * HOUR),
           end_time: iso(49 * HOUR),
           is_mandatory: false,
         }),
         // An officer marked them present at one: that is done.
-        event({
+        older({
           id: 'came',
           start_time: iso(-30 * HOUR),
           end_time: iso(-29 * HOUR),
         }),
         // Their role is named on this one, so it holds them like anyone.
-        event({
+        older({
           id: 'named',
           start_time: iso(30 * HOUR),
           end_time: iso(31 * HOUR),
@@ -3560,9 +3602,6 @@ describe('ActivityService', () => {
       const findByEvents = jest.fn().mockResolvedValue(attendance);
       Object.assign(deps.memberRepo, { findByChapter });
       Object.assign(deps.attendanceRepo, { findByEvents });
-      Object.assign(deps.rbacService, {
-        getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
-      });
       return { findByChapter, findByEvents };
     };
     const officer = () =>
@@ -3570,7 +3609,9 @@ describe('ActivityService', () => {
 
     it('counts who checked in to an event the caller made once its check-in opens, of the others it holds to it', async () => {
       const deps = officer();
-      deps.eventService.findCreatedBy.mockResolvedValue([happeningNow()]);
+      deps.eventService.findCreatedBy.mockResolvedValue([
+        happeningNow(olderEventAudience()),
+      ]);
       serveEventCount(
         deps,
         [
@@ -3578,7 +3619,7 @@ describe('ActivityService', () => {
           { user_id: OTHER, role_ids: ['role-member'] },
           { user_id: A, role_ids: ['role-member'] },
           { user_id: B, role_ids: ['role-member'] },
-          // Invited only by the default, so check-in refuses them.
+          // Shown it but not held to it, so check-in refuses them.
           { user_id: ALUMNUS, role_ids: ['role-alumni'] },
         ],
         [
@@ -3623,7 +3664,9 @@ describe('ActivityService', () => {
 
     it('serves no count, never 0 of 0, for an event that holds nobody else to it', async () => {
       const deps = officer();
-      deps.eventService.findCreatedBy.mockResolvedValue([happeningNow()]);
+      deps.eventService.findCreatedBy.mockResolvedValue([
+        happeningNow(olderEventAudience()),
+      ]);
       serveEventCount(
         deps,
         [
@@ -3636,6 +3679,37 @@ describe('ActivityService', () => {
       const view = await deps.service.getActivity(CHAPTER, ME, null);
 
       expect(view.made_by_you.events[0].progress).toBeNull();
+    });
+
+    it('counts nobody a new event for everyone leaves out (#8816)', async () => {
+      const deps = officer();
+      deps.memberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: ME,
+        role_ids: [BASE_ROLE.actives],
+      });
+      deps.eventService.findCreatedBy.mockResolvedValue([
+        happeningNow(newEventAudience()),
+      ]);
+      serveEventCount(
+        deps,
+        [
+          { user_id: ME, role_ids: [BASE_ROLE.actives] },
+          { user_id: OTHER, role_ids: [BASE_ROLE.actives] },
+          { user_id: A, role_ids: [BASE_ROLE.newMember] },
+          ...LEFT_OUT_OF_EVENTS.map(([who, role_ids]) => ({
+            user_id: who,
+            role_ids,
+          })),
+        ],
+        [{ event_id: 'now', user_id: OTHER, status: 'PRESENT' }],
+      );
+
+      const view = await deps.service.getActivity(CHAPTER, ME, null);
+
+      expect(view.made_by_you.events[0].progress).toEqual({
+        done: 1,
+        total: 2,
+      });
     });
 
     it('counts every open event in one attendance read', async () => {
@@ -3680,7 +3754,7 @@ describe('ActivityService', () => {
 
     // #4908: an officer with an open poll and an event open for check-in, both
     // of which count, and both event sections answering for the viewer.
-    it('reads the roster and the Alumni role once, whichever counts run', async () => {
+    it('reads the roster once, whichever counts run', async () => {
       const deps = officer();
       const now = happeningNow();
       deps.eventService.findCreatedBy.mockResolvedValue([now]);
@@ -3695,7 +3769,6 @@ describe('ActivityService', () => {
         { user_id: OTHER, role_ids: ['role-member'] },
       ];
       const { findByChapter } = serveEventCount(deps, members, []);
-      const getAlumniRoleId = deps.rbacService.getAlumniRoleId;
 
       const view = await deps.service.getActivity(CHAPTER, ME, null);
 
@@ -3706,9 +3779,8 @@ describe('ActivityService', () => {
         total: 1,
       });
       expect(view.coming_up).toHaveLength(1);
-      // Before #4908: two roster reads and two Alumni role reads.
+      // Before #4908: two roster reads.
       expect(findByChapter).toHaveBeenCalledTimes(1);
-      expect(getAlumniRoleId).toHaveBeenCalledTimes(1);
       // The poll count's reader resolve was handed that same roster.
       const [, , roster] = deps.channelAccess.readersOf.mock.calls[0];
       await expect(roster?.()).resolves.toBe(members);

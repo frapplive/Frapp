@@ -30,6 +30,8 @@ describe("Plan and billing's rules", () => {
     expect(planName("incomplete")).toBe("No subscription");
     expect(planName("canceled")).toBe("No subscription");
     expect(planName(null)).toBe("Subscription");
+    // The phone's, for any plan.
+    expect(planName("active", "council", false)).toBe("Frapp");
   });
 
   it("reads Stripe's states in plain words, and Unknown quietly", () => {
@@ -104,10 +106,23 @@ describe("Plan and billing's rules", () => {
           founding_number: null,
           active_through: "2027-01-22",
         },
-        "First 30 days",
+        "Frapp Pro",
         "Free until January 22, 2027",
-        "First 30 days",
+        "Frapp",
         "Free until January 22, 2027 · no card added",
+      ],
+      [
+        "a council, once it is approved",
+        {
+          ...founding,
+          plan: "council",
+          billing_start: "council",
+          founding_number: null,
+        },
+        "Frapp Council",
+        "Free until August 31, 2027",
+        "Frapp",
+        "Free until August 31, 2027 · no card added",
       ],
       [
         "founding, with a card",
@@ -162,7 +177,7 @@ describe("Plan and billing's rules", () => {
         { billing_start: "on_us" },
         "Frapp Pro",
         "Nothing to pay",
-        "Frapp Pro",
+        "Frapp",
         "Nothing to pay",
       ],
     ])(
@@ -225,8 +240,21 @@ describe("Plan and billing's rules", () => {
         meta: "Back August 1, 2028",
       });
       expect(planAction("active", off, true)).toMatchObject({
-        to: { to: "come_back" },
+        to: { to: "come_back", free: false },
         label: "Come back now",
+      });
+
+      const given = {
+        ...off,
+        summer_off: { ...off.summer_off!, free_after: true },
+      };
+      expect(
+        planLines("active", given, true, now, { chatOnly: true, since: null })
+          ?.meta,
+      ).toBe("Back August 1, 2028");
+      expect(planAction("active", given, true)?.to).toEqual({
+        to: "come_back",
+        free: true,
       });
     });
 

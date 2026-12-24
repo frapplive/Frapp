@@ -158,9 +158,17 @@ export interface EventPayload {
   excluded_user_ids?: readonly string[] | null;
   others_invited?: boolean | null;
   /**
+   * What it asks of members with no base role, the base roles they are read
+   * by, and the roles it shows itself to but doesn't hold to anything
+   * (#8816, `EventAttendanceFields`); absent on older cards.
+   */
+  no_base_role?: string | null;
+  base_role_ids?: readonly string[] | null;
+  unheld_role_ids?: readonly string[] | null;
+  /**
    * Whether the event requires *this* viewer, already decided by the server.
    * Only the Activity page's built message carries it (its row holds the
-   * member's own answer, alumni rule included, rather than the role lists);
+   * member's own answer rather than the role lists);
    * a posted card never does, since one row serves every viewer.
    */
   viewer_required?: boolean;

@@ -62,6 +62,7 @@ import { ChannelAccessService } from '../services/channel-access.service';
 import type { ChapterMemberAccess } from '../services/rbac.service';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { ChatBlockService } from '../services/chat-block.service';
+import { ChatEventNamesService } from '../services/chat-event-names.service';
 import { ChannelCacheService } from '../services/channel-cache.service';
 import type { CachedChannelRow } from '../services/channel-cache.service';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
@@ -150,7 +151,7 @@ export const CHAT_PUSH_CATCH_UP_MAX_PAGES = 10;
  * fans out. A cold start has none open, and an unsynced roster reads empty,
  * which would push every member already looking at the conversation.
  */
-export const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
+const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
 
 /**
  * A stored message in the shape Realtime delivers it, for the catch-up
@@ -400,6 +401,8 @@ export class ChatPushWorkerService
      * only the first one was being asked.
      */
     private readonly chatBlocks: ChatBlockService,
+    /** Names a mentioned event to the recipients who may see it (#8816). */
+    private readonly eventNames: ChatEventNamesService,
     /** The sender's display name, which every chat push now carries (#2771). */
     @Inject(USER_REPOSITORY)
     private readonly userRepo: IUserRepository,
@@ -801,7 +804,7 @@ export class ChatPushWorkerService
     const mentions = row.mentions ?? [];
 
     const decidedRecipientIds: string[] = [];
-    const overridesByUser = new Map<string, NotifyRecipientOverride>();
+    const withheldUserIds = new Set<string>();
 
     for (const recipientId of recipientIds) {
       // Reminded about a task this message mentions: that push was theirs.
@@ -825,23 +828,40 @@ export class ChatPushWorkerService
       if (decision !== 'send') continue;
 
       decidedRecipientIds.push(recipientId);
-      const useWithheld = Boolean(copyReaders && !copyReaders.has(recipientId));
-      if (useWithheld || mentioned) {
-        overridesByUser.set(recipientId, {
-          ...(useWithheld ? { body: withheldPreview } : {}),
-          ...(mentioned ? { data: { mentioned: true } } : {}),
-        });
+      if (copyReaders && !copyReaders.has(recipientId)) {
+        withheldUserIds.add(recipientId);
       }
     }
 
     if (decidedRecipientIds.length === 0) return outcome;
 
     // Read once, and only once a recipient is actually getting a push: most
-    // messages in a `mentions` channel push nobody.
-    const pushSender = await this.resolveSender(
-      row.sender_id,
-      channel.chapter_id,
-    );
+    // messages in a `mentions` channel push nobody. The events the message
+    // mentions are one read too, however many recipients there are: who may see
+    // each is settled from the roles the readers were loaded with.
+    const [pushSender, eventNames] = await Promise.all([
+      this.resolveSender(row.sender_id, channel.chapter_id),
+      this.eventNames.load([row], channel.chapter_id),
+    ]);
+
+    // The payload's body names no event; a recipient who may see one, or who
+    // reads the forward withheld, gets a body of their own.
+    const readersById = new Map(readers.map((r) => [r.user_id, r]));
+    const overridesByUser = new Map<string, NotifyRecipientOverride>();
+    for (const recipientId of decidedRecipientIds) {
+      const reader = readersById.get(recipientId);
+      const body = chatPushPreview(row, {
+        withholdForwarded: withheldUserIds.has(recipientId),
+        events: reader ? eventNames.forViewer(reader) : undefined,
+      });
+      const mentioned = mentions.includes(recipientId);
+      if (body !== senderPreview || mentioned) {
+        overridesByUser.set(recipientId, {
+          ...(body !== senderPreview ? { body } : {}),
+          ...(mentioned ? { data: { mentioned: true } } : {}),
+        });
+      }
+    }
     const payload = this.buildPayload(
       channel,
       row.sender_id,

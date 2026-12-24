@@ -5,13 +5,38 @@ import {
   type SummerOffState,
 } from '@repo/validation';
 import type { Chapter } from '../entities/chapter.entity';
+import { addMonths } from './billing-day';
 
 export interface SummerOff {
   state: SummerOffState;
   /** When nothing more is paid for, and chat only begins. */
   from: Date;
-  /** When Stripe charges again and everything is back. */
+  /** When everything is back, and Stripe charges unless months are free. */
   ends: Date;
+  /** Free months given during it. They start when it ends. */
+  free_months: number;
+}
+
+/** How many months Stripe's date is past the day a summer off ends. */
+function freeMonthsAfter(ends: Date, chargedAt: Date): number {
+  const months =
+    (chargedAt.getUTCFullYear() - ends.getUTCFullYear()) * 12 +
+    chargedAt.getUTCMonth() -
+    ends.getUTCMonth();
+  return Math.max(0, months || 0);
+}
+
+/**
+ * When the chapter is charged if its summer off is over now, or never
+ * happens: its free months first, so giving it up loses none. Null is at
+ * once.
+ */
+export function chargedWithoutSummerOff(
+  summer: SummerOff,
+  now: Date,
+): Date | null {
+  if (summer.state !== 'on') return addMonths(summer.from, summer.free_months);
+  return summer.free_months > 0 ? addMonths(now, summer.free_months) : null;
 }
 
 /** Has a plan that goes on. */
@@ -48,6 +73,10 @@ export function summerOff(chapter: Chapter, now: Date): SummerOff | null {
         state: isSummerOff(chapter, now.getTime()) ? 'on' : 'taken',
         from,
         ends,
+        free_months: freeMonthsAfter(
+          ends,
+          new Date(chapter.current_period_end ?? NaN),
+        ),
       };
     }
   }
@@ -60,7 +89,7 @@ export function summerOff(chapter: Chapter, now: Date): SummerOff | null {
   );
   const open =
     now.getTime() >= may && from.getTime() >= june && from.getTime() < july;
-  return open ? { state: 'open', from, ends } : null;
+  return open ? { state: 'open', from, ends, free_months: 0 } : null;
 }
 
 /**
@@ -87,8 +116,9 @@ export function planOffer(chapter: Chapter, now: Date): PlanOffer | null {
 export function cancelTakesEffect(chapter: Chapter, now: Date): Date | null {
   if (chapter.subscription_status !== 'active') return null;
   const summer = summerOff(chapter, now);
-  if (summer?.state === 'on') return null;
-  if (summer?.state === 'taken') return summer.from;
+  if (summer && summer.state !== 'open') {
+    return chargedWithoutSummerOff(summer, now);
+  }
   return chapter.current_period_end
     ? new Date(chapter.current_period_end)
     : null;

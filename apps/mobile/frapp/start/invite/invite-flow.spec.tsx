@@ -57,6 +57,10 @@ vi.mock(
     useActiveChapterId: () => state.activeChapter,
   }),
 );
+vi.mock("@repo/hooks/use-find-flow", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  searchAgain: vi.fn(),
+}));
 vi.mock("@repo/hooks/use-invite-funnel", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useInviteFunnel: () => state.record,
@@ -127,6 +131,7 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
   usePushPrimer: () => state.primer,
 }));
 
+import { searchAgain } from "@repo/hooks/use-find-flow";
 import {
   POSSIBLE_EXISTING_MEMBER_CODE,
   REAL_NAME_COPY,
@@ -508,6 +513,8 @@ describe("an invite on the phone", () => {
     open();
     await press(START_WORDS.findAnother);
     expect(router.replace).toHaveBeenLastCalledWith(JOIN_FLOW_PATH);
+    // Not where its link was pasted, which is how that page was left.
+    expect(searchAgain).toHaveBeenCalled();
   });
 
   describe("the invite it remembers", () => {

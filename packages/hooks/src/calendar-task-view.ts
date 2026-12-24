@@ -126,7 +126,8 @@ export const TASK_VIEW_WORDS = {
     mine: "Nothing to do. Tasks given to you show here.",
     given: "You haven't given out any tasks that are still open.",
     chapter: "Nothing open in the chapter.",
-    memberChapter: "Nothing up for grabs right now.",
+    // "For you": what isn't offered to them isn't in their list.
+    memberChapter: "Nothing up for grabs for you right now.",
   },
   loading: "Loading tasks",
   cantLoad: "Tasks couldn't load.",
@@ -272,7 +273,7 @@ export interface TaskNudgeAll {
  * own, say), so the heading offers nothing; empty lists when every one of
  * them was nudged in the last day, so it reads All nudged.
  */
-export function taskNudgeAll(
+function taskNudgeAll(
   rows: readonly TaskRowModel[],
   input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
 ): TaskNudgeAll | null {
@@ -436,7 +437,7 @@ export function useDueTaskCount(options: { enabled?: boolean } = {}): number {
  * (no points, no proof) leaves every other list at once, so this is where a
  * stray tick can be seen and taken back (Paul, 2026-12-15).
  */
-export const DONE_LIST_DAYS = 7;
+const DONE_LIST_DAYS = 7;
 
 /** When it was done: marked, or failing that, signed off. */
 function doneAt(row: TaskRowModel): number {

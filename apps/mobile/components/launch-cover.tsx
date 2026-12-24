@@ -27,9 +27,9 @@ import { cubicBezierPoints } from "@/lib/motion-easing";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 
 /** One breath, in then out: 4% larger and a fifth dimmer at its peak. */
-export const BREATH_MS = 1_400;
-export const BREATH_SCALE = 0.04;
-export const BREATH_DIM = 0.2;
+const BREATH_MS = 1_400;
+const BREATH_SCALE = 0.04;
+const BREATH_DIM = 0.2;
 /** How much larger the emblem eases as the cover fades away. */
 export const EXIT_SCALE = 0.08;
 /** The fade into the screen: the motion scale's context step, on its exit curve. */

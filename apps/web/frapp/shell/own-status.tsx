@@ -19,8 +19,6 @@ import type { MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 
-export { OWN_STATUSES };
-
 const TRACK = "own-status: line";
 
 /**

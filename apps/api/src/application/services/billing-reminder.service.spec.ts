@@ -57,19 +57,18 @@ function setup() {
   const sendBillingReminderEmail = jest.fn().mockResolvedValue(true);
   const notifyMembers = jest.fn().mockResolvedValue(undefined);
   const trackForChapter = jest.fn().mockResolvedValue(undefined);
+  const findRoles = jest
+    .fn()
+    .mockResolvedValue([
+      role('president', 'PRESIDENT', 'exec'),
+      role('treasurer', 'TREASURER', 'exec'),
+      role('social-chair', null, 'exec'),
+      role('member', 'MEMBER', null),
+    ]);
   const service = new BillingReminderService(
     { findBilled } as unknown as IChapterRepository,
     { claim, release },
-    {
-      findByChapter: jest
-        .fn()
-        .mockResolvedValue([
-          role('president', 'PRESIDENT', 'exec'),
-          role('treasurer', 'TREASURER', 'exec'),
-          role('social-chair', null, 'exec'),
-          role('member', 'MEMBER', null),
-        ]),
-    } as unknown as IRoleRepository,
+    { findByChapter: findRoles } as unknown as IRoleRepository,
     { findByChapter } as unknown as IMemberRepository,
     {
       findContactsByIds: jest.fn((ids: string[]) =>
@@ -88,6 +87,7 @@ function setup() {
     service,
     findBilled,
     findByChapter,
+    findRoles,
     release,
     sendBillingReminderEmail,
     notifyMembers,
@@ -181,5 +181,23 @@ describe('BillingReminderService', () => {
     expect((await built.service.contactOf('ch-1'))?.user_id).toBe('dana');
     built.findByChapter.mockResolvedValue([]);
     expect(await built.service.contactOf('ch-1')).toBeNull();
+  });
+
+  // A council's treasurer is a role with no key of its own.
+  it("finds a council's treasurer by the permission they hold", async () => {
+    const built = setup();
+    built.findRoles.mockResolvedValue([
+      role('admin', 'PRESIDENT', null),
+      { ...role('finance', null, null), permissions: ['billing:manage'] },
+      role('delegate', null, null),
+    ]);
+    built.findByChapter.mockResolvedValue([
+      holder('dana', 'admin'),
+      holder('lee', 'finance'),
+      holder('kit', 'delegate'),
+    ]);
+    expect((await built.service.contactOf('ch-1'))?.user_id).toBe('lee');
+    await built.service.sendFor(chapter, TWO_WEEKS_BEFORE);
+    expect(built.emailed()).toEqual(['dana@example.com', 'lee@example.com']);
   });
 });

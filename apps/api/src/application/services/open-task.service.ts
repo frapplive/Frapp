@@ -1,9 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import {
-  TASK_AUDIENCE_COPY,
-  type OpenTaskScope,
-  type TaskProofKind,
-} from '@repo/validation';
+import { TASK_AUDIENCE_COPY, type TaskProofKind } from '@repo/validation';
 import { OPEN_TASK_REPOSITORY } from '#domain/repositories/open-task.repository.interface';
 import type {
   IOpenTaskRepository,
@@ -20,6 +16,7 @@ import type { NotifyPayload } from './notification.service';
 import { formatTaskDue, joinFacts } from './push-copy';
 import {
   TaskAudienceService,
+  type ResolvedTaskAudience,
   type TaskAudienceReader,
   type TaskAudienceTarget,
 } from './task-audience.service';
@@ -43,7 +40,7 @@ import {
 } from '#domain/errors/domain-error';
 
 /** A posting's own fields, as an officer writes them. */
-export interface OpenTaskFields {
+interface OpenTaskFields {
   title: string;
   description?: string | null;
   due_date: string;
@@ -71,18 +68,53 @@ export type UpdateOpenTaskInput = Partial<OpenTaskFields> & {
 
 /** A posting's scope as the target its eligibility is read from. */
 function targetOf(posting: OpenTask): TaskAudienceTarget {
+  const skipsRoleIds = posting.skips_role_ids;
   switch (posting.scope) {
     case 'role':
-      return { kind: 'role', id: posting.scope_id ?? '' };
+      return { kind: 'role', id: posting.scope_id ?? '', skipsRoleIds };
     case 'group':
-      return { kind: 'group', id: posting.scope_id ?? '' };
+      return { kind: 'group', id: posting.scope_id ?? '', skipsRoleIds };
     case 'tier':
-      return { kind: 'tier', id: posting.scope_id ?? '' };
+      return { kind: 'tier', id: posting.scope_id ?? '', skipsRoleIds };
     case 'people':
-      return { kind: 'people', userIds: posting.scope_user_ids ?? [] };
+      return {
+        kind: 'people',
+        userIds: posting.scope_user_ids ?? [],
+        skipsRoleIds,
+      };
     case 'chapter':
-      return { kind: 'chapter' };
+      return {
+        kind: 'chapter',
+        alsoRoleIds: posting.also_role_ids,
+        alsoNoBaseRole: posting.also_no_base_role,
+        skipsRoleIds,
+      };
   }
+}
+
+/** Who may claim a posting, as its columns hold a checked target. */
+function scopeColumns(
+  resolved: ResolvedTaskAudience,
+): Pick<
+  OpenTask,
+  | 'scope'
+  | 'scope_id'
+  | 'scope_name'
+  | 'scope_user_ids'
+  | 'also_role_ids'
+  | 'also_no_base_role'
+  | 'skips_role_ids'
+> {
+  return {
+    scope: resolved.kind,
+    scope_id: resolved.targetId,
+    scope_name: resolved.targetName,
+    scope_user_ids: resolved.kind === 'people' ? resolved.userIds : null,
+    also_role_ids: resolved.alsoRoleIds,
+    also_no_base_role: resolved.alsoNoBaseRole,
+    // Only a posting from before the switches skips anyone (#8816).
+    skips_role_ids: [],
+  };
 }
 
 /**
@@ -94,8 +126,8 @@ function targetOf(posting: OpenTask): TaskAudienceTarget {
  * can give it back until they've finished it, which puts the posting back up.
  *
  * Eligibility is read when it matters, not when posted: who holds the role
- * or is in the group at the claim, alumni always left out. A posting for a
- * role or group since deleted is claimable by nobody until an officer hands
+ * or is in the group at the claim, less whoever the roles' Tasks switches
+ * leave out (`TaskAudienceReader`). A posting for a role or group since deleted is claimable by nobody until an officer hands
  * it to someone.
  */
 @Injectable()
@@ -181,7 +213,6 @@ export class OpenTaskService {
     const subtaskTitles = checkedSubtaskTitles(input.subtasks ?? []);
     const reader = await this.audiences.reader(input.chapter_id);
     const resolved = await reader.resolve(input.target);
-    const scope: OpenTaskScope = resolved.kind;
 
     const posting = await this.openTaskRepo.create({
       chapter_id: input.chapter_id,
@@ -193,10 +224,7 @@ export class OpenTaskService {
       point_reward: input.point_reward || null,
       proof_kind: input.proof_kind ?? 'none',
       subtask_titles: subtaskTitles,
-      scope,
-      scope_id: resolved.targetId,
-      scope_name: resolved.targetName,
-      scope_user_ids: scope === 'people' ? resolved.userIds : null,
+      ...scopeColumns(resolved),
       meeting_id: input.meeting_id ?? null,
     });
 
@@ -328,11 +356,7 @@ export class OpenTaskService {
     if (reader && input.target) {
       const before = new Set(await reader.eligible(targetOf(posting)));
       const resolved = await reader.resolve(input.target);
-      changes.scope = resolved.kind;
-      changes.scope_id = resolved.targetId;
-      changes.scope_name = resolved.targetName;
-      changes.scope_user_ids =
-        resolved.kind === 'people' ? resolved.userIds : null;
+      Object.assign(changes, scopeColumns(resolved));
       newlyEligible = resolved.userIds.filter(
         (id) => id !== userId && !before.has(id),
       );
@@ -360,7 +384,7 @@ export class OpenTaskService {
   }
 
   /**
-   * A member takes a posting they may claim now (alumni never may). Of two
+   * A member takes a posting they may claim now. Of two
    * claims at once, one wins and the other gets 409. The posting's creator
    * is told, unless they claimed it themselves. Returns the new task.
    */
@@ -406,7 +430,7 @@ export class OpenTaskService {
   }
 
   /**
-   * An officer hands a posting to one active member, eligible or not. They
+   * An officer hands a posting to one member, eligible or not. They
    * get the usual assignment push. Returns the new task.
    */
   async assign(
@@ -418,10 +442,8 @@ export class OpenTaskService {
     const posting = await this.posting(chapterId, id);
     this.assertOpen(posting);
     const reader = await this.audiences.reader(chapterId);
-    if (!reader.activeIds.has(assigneeId)) {
-      throw new InvalidInputError(
-        'Assign it to an active member of the chapter',
-      );
+    if (!reader.isMember(assigneeId)) {
+      throw new InvalidInputError('Assign it to a member of the chapter');
     }
     const task = await this.take(posting, assigneeId);
     await this.taskNotices.notifyAssigned(task, actorId);

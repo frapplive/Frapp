@@ -315,9 +315,19 @@ export const FEATURE_EVENTS = {
   'invite-redeemed': { feature: 'members', properties: ['sign_in_method'] },
   'member-onboarding-completed': { feature: 'members', properties: [] },
   'profile-photo-updated': { feature: 'members', properties: [] },
+  'role-updated': {
+    feature: 'members',
+    properties: [
+      'section',
+      'included_in_events',
+      'included_in_tasks',
+      'included_in_study_hours',
+      'included_in_points',
+    ],
+  },
   'chapter-onboarded': {
     feature: 'chapter-settings',
-    properties: ['archetype', 'from_directory', 'sign_in_method'],
+    properties: ['archetype', 'from_directory', 'from_link', 'sign_in_method'],
   },
   'semester-rolled-over': {
     feature: 'chapter-settings',

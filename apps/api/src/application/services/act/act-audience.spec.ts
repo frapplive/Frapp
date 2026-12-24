@@ -1,4 +1,7 @@
+import { NO_BASE_ROLE_ENTRY } from '@repo/validation';
+import { roleFixture } from '#test/helpers/entity-fixtures';
 import {
+  ActAudienceResolver,
   resolveAudience,
   type AudienceKind,
   type AudienceOptions,
@@ -8,7 +11,6 @@ const role = (id: string, name: string) => ({
   id,
   name,
   holders: 1,
-  systemKey: null,
 });
 
 /** The tiers, roles and groups of a chapter like Paul's (#5853). */
@@ -43,6 +45,7 @@ const OPTIONS: AudienceOptions = {
   ],
   untiered: [role('role-floor', 'Third Floor')],
   groups: [{ id: 'group-recruit', name: 'Recruitment Committee', members: 3 }],
+  leftOut: { events: [], tasks: [] },
 };
 
 const ids = (
@@ -87,5 +90,32 @@ describe('resolveAudience', () => {
     expect(ids(['Recruitment Committee'], ['role', 'tier']).notes).toEqual([
       { type: 'unmatched_name', name: 'Recruitment Committee' },
     ]);
+  });
+});
+
+describe('ActAudienceResolver.options', () => {
+  const read = async (roles: ReturnType<typeof roleFixture>[]) =>
+    new ActAudienceResolver(
+      { findByChapter: jest.fn().mockResolvedValue(roles) } as never,
+      { list: jest.fn().mockResolvedValue([]) } as never,
+      {} as never,
+      {} as never,
+    ).options('ch-1', { groups: false });
+
+  it('says whom an event and a task for everyone leave out, by each switch (#8816)', async () => {
+    const options = await read([
+      roleFixture({ id: 'role-actives', system_key: 'MEMBER' }),
+      roleFixture({ id: 'role-abroad', included_in_events: false }),
+      roleFixture({ id: 'role-floor', included_in_tasks: false }),
+    ]);
+    expect(options.leftOut).toEqual({
+      events: ['role-abroad', NO_BASE_ROLE_ENTRY],
+      tasks: ['role-floor', NO_BASE_ROLE_ENTRY],
+    });
+  });
+
+  it('leaves nobody out of a chapter with no base roles and every switch on', async () => {
+    const options = await read([roleFixture({ id: 'role-actives' })]);
+    expect(options.leftOut).toEqual({ events: [], tasks: [] });
   });
 });

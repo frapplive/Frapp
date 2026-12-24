@@ -34,6 +34,15 @@ describe("chapter logs", () => {
     ).toEqual(["more time on tasks"]);
   });
 
+  it("names a role's switches as its page does (#8816)", () => {
+    expect(
+      chapterLogChanges({
+        included_in_events: { from: true, to: false },
+        self_assignable: { from: false, to: true },
+      }).map((change) => change.field),
+    ).toEqual(["events for everyone", "non-chapter business"]);
+  });
+
   it("reads an action as words, a new one included", () => {
     expect(chapterLogPhrase("role_created")).toBe("added a role");
     expect(chapterLogPhrase("member_name_changed")).toBe("member name changed");

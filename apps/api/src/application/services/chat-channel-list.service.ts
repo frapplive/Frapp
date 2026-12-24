@@ -17,6 +17,8 @@ import type {
   ChannelLatestMessage,
 } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
+import { ChatEventNamesService } from './chat-event-names.service';
+import { withMentionsRead } from './chat-push-preview';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -35,6 +37,7 @@ export class ChatChannelListService {
     @Inject(CHANNEL_READ_RECEIPT_REPOSITORY)
     private readonly readReceiptRepo: IChannelReadReceiptRepository,
     private readonly channelAccess: ChannelAccessService,
+    private readonly eventNames: ChatEventNamesService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -199,6 +202,10 @@ export class ChatChannelListService {
    * answers for every channel in the chapter, and a preview would reveal far
    * more than a count does about a DM between two other members. A DM the
    * caller hid has no row to preview, so it is left out too.
+   *
+   * The records a message mentions are put in words here, for this caller: an
+   * event they may see by its name, any other as "an event". The answer is one
+   * member's, and every client only previews it.
    */
   async getLatestMessages(
     chapterId: string,
@@ -214,8 +221,21 @@ export class ChatChannelListService {
       ),
       this.findHiddenChannelIds(chapterId, userId),
     ]);
-    return rows.filter(
+    const shown = rows.filter(
       (row) => accessible.has(row.channel_id) && !hidden.has(row.channel_id),
     );
+    const events = await this.eventNames.forMember(shown, chapterId, userId);
+    return shown.map((row) => ({
+      ...row,
+      content: withMentionsRead(row.content, events),
+      ...(row.forwarded_from
+        ? {
+            forwarded_from: {
+              ...row.forwarded_from,
+              content: withMentionsRead(row.forwarded_from.content, events),
+            },
+          }
+        : {}),
+    }));
   }
 }

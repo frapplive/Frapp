@@ -60,7 +60,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 
 /** Import a folder's words, web only: the phone has no folder picker. */
-export const FOLDER_IMPORT_WORDS = {
+const FOLDER_IMPORT_WORDS = {
   title: UPLOAD_WORDS.importFolder,
   dropHere: "Drop a folder here",
   dropLine: `PDFs, Office files, text, CSV or images, up to ${MAX_UPLOAD_LABEL} each.`,

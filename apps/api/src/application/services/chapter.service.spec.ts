@@ -143,6 +143,7 @@ describe('ChapterService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      replaceSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn(),
       findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
@@ -607,6 +608,12 @@ describe('ChapterService', () => {
       // Every seeded role can be pinged, Everyone and Actives included, until
       // the chapter switches one off (Paul, 2026-12-06; #7107).
       mentionable: true,
+      // Alumni starts out of events, tasks, study hours and points (#8816);
+      // every other seeded role starts in all four.
+      included_in_events: roleDef.system_key !== SystemRoleKeys.ALUMNI,
+      included_in_tasks: roleDef.system_key !== SystemRoleKeys.ALUMNI,
+      included_in_study_hours: roleDef.system_key !== SystemRoleKeys.ALUMNI,
+      included_in_points: roleDef.system_key !== SystemRoleKeys.ALUMNI,
     }));
     expect(mockRoleRepo.createMany).toHaveBeenCalledWith(expectedRolesData);
     const byKey = (key: string) =>

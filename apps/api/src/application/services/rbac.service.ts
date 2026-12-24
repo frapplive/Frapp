@@ -25,6 +25,12 @@ import {
   NOT_SELF_ASSIGNABLE_CODE,
   SELF_ASSIGNABLE_REFUSAL_COPY,
   selfAssignableRefusal,
+  EVERYONE_INCLUDED_CODE,
+  ROLE_AREA_FIELDS,
+  ROLE_INCLUSION_COPY,
+  type RoleArea,
+  type RoleAreaField,
+  type RoleInclusion,
   isCouncilPermission,
   keysForRecruitmentModel,
   COUNCIL_SHARED_PERMISSIONS,
@@ -44,6 +50,7 @@ import {
 } from '#domain/constants/permissions';
 import { flattenPermissionSets } from '#domain/utils/permissions';
 import { rankContextFrom, type RankContext } from '#domain/utils/rank-context';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
 import { PG_CHECK_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { isAiEnabled } from '../../config/ai-config';
 import {
@@ -61,6 +68,7 @@ import {
   EMPTY_ACCESS_HOLDER,
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
+import { withoutUndefined } from '#domain/utils/without-undefined';
 import {
   ChapterAuditLogService,
   type AuditDiff,
@@ -72,6 +80,9 @@ import {
   NotFoundError,
   ServerError,
 } from '#domain/errors/domain-error';
+
+/** The four Included in switches' columns (#8816), in the page's order. */
+const INCLUSION_FIELDS = Object.values(ROLE_AREA_FIELDS);
 
 /** `target_type` of the rows the Roles tab's writers record (#2599). */
 const AUDIT_TARGET_TYPE = 'role';
@@ -89,13 +100,14 @@ type RoleUpdateDiff = Partial<
     | 'mentionable'
     | 'tier_id'
     | 'permission_overrides'
-    | 'self_assignable',
+    | 'self_assignable'
+    | RoleAreaField,
     { from: unknown; to: unknown }
   >
 > & { permissions?: { added: string[]; removed: string[] } };
 
 /** What a role edit through `PATCH /v1/roles/:id` may change. */
-export interface RoleChanges {
+export interface RoleChanges extends Partial<Record<RoleAreaField, boolean>> {
   name?: string;
   permissions?: string[];
   display_order?: number;
@@ -123,17 +135,19 @@ export const RANK_REFUSAL =
  * Refuse (400) a role marked self-assignable that isn't safe to pick (#4958):
  * on a save that marks or keeps it marked, and on a create that marks it.
  */
-function assertSafeToPick(role: {
-  system_key: string | null;
-  tier_id: string | null;
-  permissions: readonly string[];
-}): void {
+function assertSafeToPick(
+  role: {
+    system_key: string | null;
+    tier_id: string | null;
+    permissions: readonly string[];
+  } & RoleInclusion,
+): void {
   const refusal = selfAssignableRefusal(role);
   if (refusal) {
     throw new InvalidInputError({
-      // SELF_ASSIGNABLE_KEYED_CODE, SELF_ASSIGNABLE_TIERED_CODE or
-      // SELF_ASSIGNABLE_PERMISSIONS_CODE, named so the error-code
-      // classification spec sees all three.
+      // SELF_ASSIGNABLE_KEYED_CODE, SELF_ASSIGNABLE_TIERED_CODE,
+      // SELF_ASSIGNABLE_PERMISSIONS_CODE or SELF_ASSIGNABLE_LEAVES_OUT_CODE,
+      // named so the error-code classification spec sees all four.
       code: refusal,
       message: SELF_ASSIGNABLE_REFUSAL_COPY[refusal],
     });
@@ -162,6 +176,35 @@ function assertEveryoneKeepsFloor(
       message: `Every member keeps ${removed.join(', ')} through the Everyone role, so it can't be turned off there.`,
     });
   }
+}
+
+/**
+ * Refuse (400) a switch turned off on the Everyone role (#8816): it is what
+ * "everyone" is before a role leaves anyone out, so it has none
+ * (`role-inclusion.ts`), and the row would say what nothing reads.
+ */
+function assertEveryoneIncluded(
+  role: Pick<Role, 'system_key'>,
+  data: RoleChanges,
+): void {
+  if (role.system_key !== SystemRoleKeys.EVERYONE) return;
+  if (INCLUSION_FIELDS.some((field) => data[field] === false)) {
+    throw new InvalidInputError({
+      code: EVERYONE_INCLUDED_CODE,
+      message: ROLE_INCLUSION_COPY.everyoneFixed,
+    });
+  }
+}
+
+/** The switches a save sends, without the ones it leaves alone. */
+function inclusionOf(
+  data: RoleChanges,
+): Partial<Record<RoleAreaField, boolean>> {
+  return Object.fromEntries(
+    INCLUSION_FIELDS.filter((field) => data[field] !== undefined).map(
+      (field) => [field, data[field]],
+    ),
+  );
 }
 
 /** Refusal when a write would grant what the caller does not hold (#4071). */
@@ -418,6 +461,7 @@ export class RbacService {
       ...switchedOn,
     ]);
     assertEveryoneKeepsFloor(role, after);
+    assertEveryoneIncluded(role, data);
     this.assertSelfAssignableSave(context, role, data, tierId, after);
 
     const changes: Partial<Role> = {
@@ -430,6 +474,7 @@ export class RbacService {
       permission_overrides:
         data.permission_overrides === undefined ? undefined : overrides,
       self_assignable: data.self_assignable,
+      ...inclusionOf(data),
     };
     return this.update(
       roleId,
@@ -447,8 +492,8 @@ export class RbacService {
    * unsafe is refused unless it also unmarks it, so an officer never makes a
    * role everyone can pick into one that grants more without saying so. The
    * database refuses any write that slips past this (a save that read the
-   * role before it was marked): the `roles_self_assignable_safe` check, which
-   * `update` answers with 409.
+   * role before it was marked): the `roles_self_assignable_safe` and
+   * `roles_self_assignable_included` checks, which `update` answers with 409.
    */
   private assertSelfAssignableSave(
     context: RankContext,
@@ -463,6 +508,11 @@ export class RbacService {
       system_key: role.system_key,
       tier_id: tierId,
       permissions: after,
+      // As they are after this save, so turning a switch off and marking the
+      // role are refused together whichever is sent.
+      ...Object.fromEntries(
+        INCLUSION_FIELDS.map((field) => [field, data[field] ?? role[field]]),
+      ),
     });
     if (data.self_assignable === true && role.self_assignable !== true) {
       assertPermissionsHeld(context.reach, after);
@@ -518,13 +568,14 @@ export class RbacService {
     if (result.outcome === 'no_member') {
       throw new NotFoundError('Member not found');
     }
-    // An event that lists a role skips the alumni check-in rule for its
-    // holders, as an officer's choice of who attends; a role an alum picked
-    // for themselves is not one (spec/behavior/alumni.md).
-    if (result.outcome === 'alumni') {
+    // An event that names a role invites its holders whatever their switches
+    // say, as an officer's choice of who attends; someone left out of events
+    // must not make that choice for themselves (#8816, spec/behavior/rbac.md
+    // § Included in).
+    if (result.outcome === 'left_out') {
       throw new NotAllowedError({
         code: NOT_SELF_ASSIGNABLE_CODE,
-        message: "Alumni don't pick roles. Ask an officer if you need one.",
+        message: 'Ask an officer for this role.',
       });
     }
     if (result.outcome !== 'ok' || !result.role_ids) {
@@ -806,9 +857,8 @@ export class RbacService {
       chapter_id: chapterId,
       is_system: false,
       // A caller-supplied `system_key` would let `roles:manage` mint a role
-      // that impersonates a seeded one — claiming ALUMNI would hand its
-      // lifecycle restrictions to that role's holders. Custom roles never
-      // carry a key.
+      // that impersonates a seeded one: claiming ALUMNI would list its holders
+      // as alumni. Custom roles never carry a key.
       system_key: null,
     });
     await this.chapterAuditLogService.record({
@@ -967,13 +1017,14 @@ export class RbacService {
     try {
       updated = await this.roleRepo.update(roleId, updatable);
     } catch (error) {
-      // `roles_self_assignable_safe` (#4958): this save read the role
-      // unmarked, and an officer marked it before the write landed. Writing
-      // it would hand the members who joined since a permission they never
-      // picked, so it is refused and the officer reloads.
+      // `roles_self_assignable_safe` (#4958) and `_included` (#8816): this
+      // save read the role unmarked, and an officer marked it before the
+      // write landed. Writing it would hand the members who joined since a
+      // permission they never picked, or leave them out of something, so it
+      // is refused and the officer reloads.
       if (
         (error as { code?: string }).code === PG_CHECK_VIOLATION &&
-        String((error as Error).message).includes('roles_self_assignable_safe')
+        /roles_self_assignable_(safe|included)/.test((error as Error).message)
       ) {
         throw new ConflictError({
           code: NOT_SELF_ASSIGNABLE_CODE,
@@ -1388,55 +1439,38 @@ export class RbacService {
   }
 
   /**
-   * Whether `userId` holds the chapter's Alumni system role.
-   *
-   * The spec excludes alumni from points accumulation, event check-in, and
-   * study hours (`spec/behavior/alumni.md`); chat has no alumni rule since
-   * 2026-11-30, a channel's lists decide. This is a
-   * lifecycle check, not a permission check — holding the role is what
-   * restricts, so a member who still needs to act operationally should not
-   * carry it.
-   *
-   * Returns `false` when the chapter has no Alumni role or the caller is not a
-   * member, so callers fail open to their normal permission checks rather than
-   * locking everyone out of a chapter whose Alumni role was renamed/removed.
+   * Who the chapter's roles include in what is for everyone (#8816,
+   * `spec/behavior/rbac.md` § Included in): its roles read once, for any
+   * number of members. Every limit on events, tasks, study hours and points
+   * asks this, never whether someone is an alum.
    */
-  async isAlumni(chapterId: string, userId: string): Promise<boolean> {
-    const member = await this.memberRepo.findByUserAndChapter(
-      userId,
-      chapterId,
-    );
-    return this.hasAlumniRole(chapterId, member?.role_ids);
+  async inclusions(chapterId: string): Promise<RoleInclusions> {
+    return new RoleInclusions(await this.roleRepo.findByChapter(chapterId));
   }
 
   /**
-   * {@link isAlumni} for callers that already hold the member's role ids, so
-   * they need not re-fetch the member. Still costs the role
-   * lookup itself, so callers should only reach for it when the answer can
-   * change the outcome.
+   * Whether `area` includes `userId` in what is for everyone. Someone who is
+   * no longer a member is included, so callers fall through to their own
+   * membership and permission checks.
    */
-  async hasAlumniRole(
+  async isIncluded(
     chapterId: string,
-    roleIds: string[] | null | undefined,
+    userId: string,
+    area: RoleArea,
   ): Promise<boolean> {
-    if (!roleIds?.length) return false;
-
-    const alumniRoleId = await this.getAlumniRoleId(chapterId);
-    if (!alumniRoleId) return false;
-
-    return roleIds.includes(alumniRoleId);
+    const [member, inclusions] = await Promise.all([
+      this.memberRepo.findByUserAndChapter(userId, chapterId),
+      this.inclusions(chapterId),
+    ]);
+    return !member || inclusions.includes(area, member.role_ids);
   }
 
   /**
-   * Id of the chapter's Alumni role, or `null` when it has none. Exposed for
-   * callers that classify a batch of members rather than asking about one —
-   * e.g. excluding alumni from auto-absent marking — so they resolve the role
-   * once instead of per member.
+   * Id of the chapter's Alumni role, or `null` when it has none. It says who
+   * is listed as an alum (the Directory, their own card, counts); it limits
+   * nothing (#8816). What someone is left out of is {@link inclusions}.
    *
-   * Resolves on `system_key`, so renaming the role no longer detaches the
-   * lifecycle restrictions from it. `null` now means the role was genuinely
-   * never seeded or was renamed *before* the FRA-320 backfill, not merely
-   * relabelled.
+   * Resolves on `system_key`, so renaming the role doesn't detach it.
    */
   async getAlumniRoleId(chapterId: string): Promise<string | null> {
     const alumniRole = await this.roleRepo.findByChapterAndSystemKey(
@@ -1748,6 +1782,7 @@ function diffRole(before: Role, after: Role): RoleUpdateDiff {
     'mentionable',
     'tier_id',
     'self_assignable',
+    ...INCLUSION_FIELDS,
   ] as const) {
     if (before[field] !== after[field]) {
       diff[field] = { from: before[field], to: after[field] };
@@ -1797,13 +1832,6 @@ function mergeOverrides(
     else merged[permission] = on;
   }
   return merged;
-}
-
-/** `changes` without the fields left out, so the update writes only those. */
-function withoutUndefined<T extends object>(changes: T): Partial<T> {
-  return Object.fromEntries(
-    Object.entries(changes).filter(([, value]) => value !== undefined),
-  ) as Partial<T>;
 }
 
 /**

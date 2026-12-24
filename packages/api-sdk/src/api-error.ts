@@ -211,7 +211,7 @@ export const BUSY_READ_RETRIES = 6;
  * The ceiling of the wait before busy retry number `attempt` (0-based): 2, 4,
  * 8, 16, 30, 30 s.
  */
-export function busyRetryDelayMs(attempt: number): number {
+function busyRetryDelayMs(attempt: number): number {
   return Math.min(2000 * 2 ** attempt, 30_000);
 }
 

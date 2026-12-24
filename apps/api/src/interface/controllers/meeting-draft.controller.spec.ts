@@ -1,4 +1,9 @@
+import { INestApplication } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
+import request from 'supertest';
+import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
+import { MeetingDraftService } from '../../application/services/meeting-draft.service';
+import { configureApp } from '../../bootstrap';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { MeetingDraftController } from './meeting-draft.controller';
 import { AiEnabledGuard } from '../guards/ai-enabled.guard';
@@ -36,7 +41,7 @@ describe('MeetingDraftController (#4312)', () => {
   it('only stops a draft when asked to keep the notes', async () => {
     const discard = jest.fn().mockResolvedValue(undefined);
     const controller = new MeetingDraftController({ discard } as never);
-    await controller.discard(CHAPTER, USER, MEETING, 'true');
+    await controller.discard(CHAPTER, USER, MEETING, true);
     expect(discard).toHaveBeenLastCalledWith(CHAPTER, MEETING, USER, {
       keepNotes: true,
     });
@@ -44,5 +49,46 @@ describe('MeetingDraftController (#4312)', () => {
     expect(discard).toHaveBeenLastCalledWith(CHAPTER, MEETING, USER, {
       keepNotes: false,
     });
+  });
+
+  // Through a real request: the app's own pipe runs before the route's.
+  describe('keep_notes (#8649)', () => {
+    let app: INestApplication;
+    const discard = jest.fn().mockResolvedValue(undefined);
+    const stop = (query: string) =>
+      request(app.getHttpServer()).delete(
+        `/v1/meetings/${MEETING}/draft${query}`,
+      );
+
+    beforeAll(async () => {
+      const built = createUnguardedTestingModule({
+        controllers: [MeetingDraftController],
+        providers: [{ provide: MeetingDraftService, useValue: { discard } }],
+      })
+        .overrideGuard(AiEnabledGuard)
+        .useValue({ canActivate: () => true });
+      app = (await built.compile()).createNestApplication();
+      configureApp(app);
+      await app.init();
+    });
+    beforeEach(() => discard.mockClear());
+    afterAll(() => app.close());
+
+    it.each([
+      ['', false],
+      ['?keep_notes=true', true],
+      ['?keep_notes=false', false],
+    ])('reads %p', async (query, keepNotes) => {
+      await stop(query).expect(204);
+      expect(discard.mock.calls[0]?.at(-1)).toEqual({ keepNotes });
+    });
+
+    it.each(['1', 'TRUE', 'yes'])(
+      'refuses %p, and clears nothing',
+      async (value) => {
+        await stop(`?keep_notes=${value}`).expect(400);
+        expect(discard).not.toHaveBeenCalled();
+      },
+    );
   });
 });

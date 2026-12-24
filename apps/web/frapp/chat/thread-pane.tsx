@@ -376,6 +376,7 @@ export function ThreadPane({
           notSent(error),
         ),
       discard: (message) => discard(message.client_message_id),
+      replay: null,
       openThread: null,
       jumpTo: (messageId) =>
         scrollWithin(

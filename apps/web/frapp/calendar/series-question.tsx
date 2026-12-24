@@ -9,7 +9,7 @@ import { Dialog } from "../ui/dialog";
 import { RadioGroup, RadioRow } from "../ui/row";
 
 /** The question's own words: Cancel and Save, as the board draws them. */
-export const SERIES_QUESTION_WORDS = {
+const SERIES_QUESTION_WORDS = {
   cancel: "Cancel",
   save: "Save",
 } as const;

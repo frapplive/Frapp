@@ -192,7 +192,7 @@ function versionOf(request: Request, seen: AppSeen | null): string | undefined {
 }
 
 /** What one finished request tells the speed recorder (#7512). */
-export function speedSample(
+function speedSample(
   request: Request,
   response: Response,
   trips: Readonly<RequestTrips>,

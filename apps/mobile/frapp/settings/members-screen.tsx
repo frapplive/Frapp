@@ -89,7 +89,7 @@ export function MembersPageScreen({
   return <MembersScreen rows={rows} straight={straight} />;
 }
 
-export function MembersScreen({
+function MembersScreen({
   rows,
   straight = false,
 }: {

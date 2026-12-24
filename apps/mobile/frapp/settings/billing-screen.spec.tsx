@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FreeMonths } from "@repo/hooks/free-months";
 import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
@@ -29,6 +30,12 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   checkout: vi.fn(),
   portal: vi.fn(),
+  free: {
+    data: { link: null, brought: [], credits: [] } as FreeMonths | undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  },
 }));
 
 // The beta list emptied, so a row hidden only while dues is beta-off would
@@ -73,6 +80,10 @@ vi.mock("@repo/hooks/use-billing", () => ({
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
   useSetBillingInterval: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("@repo/hooks/free-months", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/free-months")>()),
+  useFreeMonths: () => state.free,
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({
@@ -90,6 +101,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
 }));
 
+import { Share } from "react-native";
 import { BillingScreen } from "@/frapp/settings/billing-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -106,6 +118,7 @@ describe("the phone's Plan and billing", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.status = "active";
+    state.free.data = { link: null, brought: [], credits: [] };
     state.chatOnly = false;
     state.chapterPending = false;
     state.chapterError = false;
@@ -163,6 +176,34 @@ describe("the phone's Plan and billing", () => {
     // A footnote, not a row that looks pressable and opens nothing (#7900).
     expect(text).not.toContain("Manage on the web");
     expect(state.reads).toBeGreaterThan(0);
+  });
+
+  it("shares the link that brings a chapter in, and names no price", async () => {
+    const share = vi.spyOn(Share, "share").mockResolvedValue({
+      action: "sharedAction",
+    });
+    state.free.data = {
+      link: "https://app.example.test/from/alpha",
+      brought: [{ chapter_id: "c2", name: "Beta", up_and_running: true }],
+      credits: [
+        {
+          id: "k1",
+          reason: "brought",
+          other_chapter_id: "c2",
+          chapter: "Beta",
+          months: 2,
+        },
+      ],
+    };
+    await draw();
+    expect(said()).toContain("You both get 2 free months");
+    expect(said()).toContain("+2 months");
+    expect(said()).not.toContain("$");
+    const button = pressables().find(
+      (node) => node.props.accessibilityLabel === "Share link",
+    )!;
+    await act(async () => button.props.onPress());
+    expect(share).toHaveBeenCalledTimes(1);
   });
 
   it("shows a founding chapter its number and last free day, and no price", async () => {

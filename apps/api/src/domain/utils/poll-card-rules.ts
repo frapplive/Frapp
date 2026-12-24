@@ -24,7 +24,7 @@ import { normalizeClosesAt } from './card-closing';
 /** The longest option id a card may carry. Clients make 8-character ids. */
 const OPTION_ID_MAX_LENGTH = 64;
 
-export interface PollCardOption {
+interface PollCardOption {
   id: string;
   label: string;
 }

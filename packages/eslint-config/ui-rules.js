@@ -725,7 +725,7 @@ const PHONE_SIZE_STEP_MESSAGE = `No spacing step as a size in the new tree ${FEN
  * `lib/ask.ts` is the one place that may still call it, as the fallback
  * where no dialog host is mounted.
  */
-export const SYSTEM_ALERT_MESSAGE =
+const SYSTEM_ALERT_MESSAGE =
   "Ask in Frapp's own dialog, never the phone's system alert (owner ruling 2026-12-14, #7947): appAlert or ask from @/lib/ask take what Alert.alert takes.";
 export const systemAlert = [
   {
@@ -791,7 +791,7 @@ const WEB_SIZED_CONTROLS = {
   DialogCancel: "base",
 };
 
-export const CONTROLS_SHARE_A_SIZE_MESSAGE =
+const CONTROLS_SHARE_A_SIZE_MESSAGE =
   'Controls side by side share one height (Paul, 2026-12-19, #8315: four shapes of button and dropdown on one screen, "none of which match"). Give each control in the row the same `size`.';
 
 /** An element's attribute of this name, as written on it. */
@@ -962,7 +962,7 @@ const controlsShareASizeRule = {
 };
 
 /** Frapp's own lint rules, as an ESLint plugin. */
-export const frappPlugin = {
+const frappPlugin = {
   meta: { name: "frapp" },
   rules: { "controls-share-a-size": controlsShareASizeRule },
 };

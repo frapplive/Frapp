@@ -57,7 +57,7 @@ export const JWKS_REFRESH_INTERVAL_MS = 10_000;
  * How long one read of the project's JWKS may take. Requests whose `kid` is
  * not yet known wait for a read in flight, so it is short.
  */
-export const JWKS_READ_TIMEOUT_MS = 3_000;
+const JWKS_READ_TIMEOUT_MS = 3_000;
 
 /**
  * The name of the throttler that counts requests carrying a bearer token this
@@ -105,8 +105,6 @@ export const UNVERIFIED_BEARER_TTL_MS = 60_000;
  * from the auth guard's own refusals (`spec/behavior/observability.md`).
  */
 export const UNVERIFIED_LIMIT_AUTH_CODE = 'unverified_limit';
-
-export { IPV6_BUCKET_PREFIX };
 
 /**
  * The `message` every 429 from the throttler carries (#3142).

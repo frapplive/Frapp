@@ -9,7 +9,7 @@ import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 import type { components } from "./types";
 
 /** What `GET /v1/channels/{id}/open` answers (#7465). */
-export type ChannelOpen = components["schemas"]["ChannelOpenDto"];
+type ChannelOpen = components["schemas"]["ChannelOpenDto"];
 
 /** One reaction or card action row in a {@link ChannelOpen}. */
 export type ChannelOpenAction = components["schemas"]["ChannelOpenActionDto"];

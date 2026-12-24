@@ -618,7 +618,7 @@ function activityEventRow(
 }
 
 /** A task as an Activity row, with names from `names` (empty when unknown). */
-export function activityTaskRow(
+function activityTaskRow(
   task: TaskView,
   names: Map<string, string>,
 ): ActivityTask {
@@ -650,7 +650,7 @@ export function activityTaskRow(
  * A task for everyone as one row (#5492), from its copies: which one opens
  * it, what they share, whether any is overdue, and who to show.
  */
-export function activityTaskGroup(
+function activityTaskGroup(
   item: Extract<AssignedTaskItem, { kind: 'group' }>,
   userId: string,
 ): ActivityTaskGroup {
@@ -702,12 +702,10 @@ function weekCount(done: number, open: number): ActivityWeekCount {
 /**
  * Chapter-wide reads more than one section needs, each made at most once per
  * `getActivity` and only when asked for (#4908): the roster (the poll count's
- * reader resolve and the event count's invitees) and the Alumni role id (the
- * viewer's and the event count's alumni rule).
+ * reader resolve and the event count's invitees).
  */
 interface ChapterReads {
   roster: () => Promise<Member[]>;
-  alumniRoleId: () => Promise<string | null>;
 }
 
 /** The member's own attendance rows, by event id. */
@@ -720,7 +718,6 @@ function attendanceByEvent(
 /** What the event sections need to know about the caller, read once per request. */
 interface EventViewer {
   roleIds: string[];
-  isAlumni: boolean;
   /** When the member joined the chapter; `null` when it can't be read. */
   joinedAt: number | null;
 }
@@ -856,22 +853,17 @@ export class ActivityService {
         ended: toWrite ? minutesToWriteWindow(now) : null,
       }));
 
-    // The roster and the Alumni role, each read at most once whichever of the
-    // viewer and the progress counts ask (#4908). Only the event sections ask
-    // for the Alumni role, and each has the event read in hand by then, so it
-    // comes with that read.
+    // The roster, read at most once whichever of the progress counts ask
+    // (#4908).
     let rosterRead: Promise<Member[]> | null = null;
     const chapter: ChapterReads = {
       roster: () => (rosterRead ??= this.memberRepo.findByChapter(chapterId)),
-      alumniRoleId: () => eventReads().then((reads) => reads.alumni_role_id),
     };
 
     // Read once and shared by both event sections, and only when one of them
-    // has an event to answer for. Alumni as `RbacService.hasAlumniRole`
-    // decides it, from the shared role id.
+    // has an event to answer for.
     let viewerRead: Promise<EventViewer> | null = null;
-    const viewer = () =>
-      (viewerRead ??= this.readViewer(chapterId, userId, chapter.alumniRoleId));
+    const viewer = () => (viewerRead ??= this.readViewer(chapterId, userId));
 
     // Chat's channel list and the caller's block list, read once and shared
     // by the two sections that list chat messages (polls and links), and only
@@ -1461,10 +1453,7 @@ export class ActivityService {
     );
     if (events.length === 0) return { events: [] };
     let viewerRead: Promise<EventViewer> | null = null;
-    const viewer = () =>
-      (viewerRead ??= this.readViewer(chapterId, userId, () =>
-        this.rbacService.getAlumniRoleId(chapterId),
-      ));
+    const viewer = () => (viewerRead ??= this.readViewer(chapterId, userId));
     const permissions = await this.rbacService.getEffectivePermissions(
       chapterId,
       userId,
@@ -1546,24 +1535,20 @@ export class ActivityService {
   }
 
   /**
-   * What the event sections need to know about the caller: their roles,
-   * whether they are an alumnus (as `RbacService.hasAlumniRole` decides it,
-   * from the chapter's Alumni role), and when they joined.
+   * What the event sections need to know about the caller: their roles and
+   * when they joined.
    */
   private async readViewer(
     chapterId: string,
     userId: string,
-    alumniRoleId: () => Promise<string | null>,
   ): Promise<EventViewer> {
-    const [member, alumniRole] = await Promise.all([
-      this.memberRepo.findByUserAndChapter(userId, chapterId),
-      alumniRoleId(),
-    ]);
+    const member = await this.memberRepo.findByUserAndChapter(
+      userId,
+      chapterId,
+    );
     const joined = member ? new Date(member.created_at).getTime() : NaN;
-    const roleIds = member?.role_ids ?? [];
     return {
-      roleIds,
-      isAlumni: alumniRole !== null && roleIds.includes(alumniRole),
+      roleIds: member?.role_ids ?? [],
       joinedAt: Number.isNaN(joined) ? null : joined,
     };
   }
@@ -1990,7 +1975,7 @@ export class ActivityService {
       return start >= week.start && start < week.end;
     });
     if (inWeek.length === 0) return { done: 0, total: 0 };
-    const { roleIds, isAlumni, joinedAt } = await viewer();
+    const { roleIds, joinedAt } = await viewer();
     const statusByEvent = new Map(
       attendance.map((row) => [row.event_id, row.status]),
     );
@@ -2005,9 +1990,9 @@ export class ActivityService {
         continue;
       }
       if (status === 'EXCUSED') continue;
-      // An alumnus the default alone invites can't check in, so the event
-      // is nothing they could finish (`toEventRows`).
-      if (isAlumni && !answer.byRole) continue;
+      // Someone the event doesn't hold to it can't check in, so it is
+      // nothing they could finish (`toEventRows`).
+      if (!answer.held) continue;
       const required =
         answer.status === 'required' &&
         eventTakesAttendance(event) &&
@@ -2105,9 +2090,8 @@ export class ActivityService {
       });
     if (open.length === 0) return rows;
     try {
-      const [members, alumniRoleId, attendance] = await Promise.all([
+      const [members, attendance] = await Promise.all([
         chapter.roster(),
-        chapter.alumniRoleId(),
         this.attendanceRepo.findByEvents(open.map((event) => event.id)),
       ]);
       const statusOf = new Map(
@@ -2119,10 +2103,7 @@ export class ActivityService {
         let total = 0;
         for (const member of members) {
           if (member.user_id === userId) continue;
-          const alumnus =
-            alumniRoleId !== null && member.role_ids.includes(alumniRoleId);
-          if (!checkInAdmits(event, member.role_ids, alumnus, member.user_id))
-            continue;
+          if (!checkInAdmits(event, member.role_ids, member.user_id)) continue;
           const status = statusOf.get(`${event.id}:${member.user_id}`);
           if (status === 'EXCUSED') continue;
           total += 1;
@@ -2180,7 +2161,7 @@ export class ActivityService {
     },
   ): Promise<ActivityEvent[]> {
     if (events.length === 0) return [];
-    const { roleIds, isAlumni } = await viewer();
+    const { roleIds } = await viewer();
     const { attendance } = options;
 
     const kept = events
@@ -2205,17 +2186,14 @@ export class ActivityService {
 
     return Promise.all(
       kept.map(async ({ event, window, answer }): Promise<ActivityEvent> => {
-        // `AttendanceService.checkIn` refuses an alumnus unless a role of
-        // theirs is listed on the event (`spec/behavior/alumni.md`), and the
-        // absence sweep never holds them to the default. So for them the
-        // event is optional and is not something to check in to.
-        const alumniByDefault = isAlumni && !answer.byRole;
+        // `AttendanceService.checkIn` refuses someone the event doesn't hold
+        // to it, so for them it is not something to check in to.
         const checkInOpen =
           answer.status !== 'not_invited' &&
           eventTakesAttendance(event) &&
           window !== null &&
           window.opensAt <= now &&
-          !alumniByDefault;
+          answer.held;
         // Both only for an event the member can check in to right now, which
         // is rarely more than one. `checked_in`: the answer is what decides
         // whether it still needs them, from their attendance row (any row,
@@ -2237,10 +2215,7 @@ export class ActivityService {
               )
             : false;
         return activityEventRow(event, {
-          attendance:
-            answer.status === 'required' && !alumniByDefault
-              ? 'required'
-              : 'optional',
+          attendance: answer.status === 'required' ? 'required' : 'optional',
           checkInOpen,
           needsCode,
           checkedIn: checkIn === null ? null : checkIn.checkedIn,

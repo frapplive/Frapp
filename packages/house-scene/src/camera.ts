@@ -14,6 +14,7 @@ import {
   type Aside,
 } from "./room/place";
 import type { Parts } from "./scene-parts";
+import { clearIn, HOUSE_TALL, houseScale, streetStands } from "./stands";
 import { STREET } from "./street/garden";
 import { moonOver } from "./street/sky";
 import type { HouseFrame } from "./view";
@@ -29,8 +30,8 @@ const IN_THE_DOOR = -9;
 /** The heights your eye is level with: the door, and the middle of the room's wall. */
 const DOOR = 193;
 const WALL = 132;
-/** How tall the house stands from its flag to its lawn, and where its lawn is, in its own units. */
-const HOUSE = { tall: 229, lawn: 184 };
+/** Where the house's lawn is under its flag, in its own units. */
+const LAWN = 184;
 /** The front of the porch, from the point of its gable down to its step, how far it stands out, and the air over it in points. */
 const PORCH = { tip: 54, tall: 179, step: 233, z: -18, air: 12 };
 /** The top of a chapter's flagpole, how far back it stands, and the air over it in points. */
@@ -66,8 +67,6 @@ const UNDER_BANNER = 108;
 const AIR = 6;
 /** The same over what is written on the wall up close, and under it, where the dark over the words has begun. */
 const ROUND = { over: 8, under: 10 };
-/** How far the dark that the words are read on reaches up over them, in points, at the least. */
-export const DUSK = 26;
 
 /** How big something is drawn, the line on the screen your eye is level with, and the line it ends at. */
 type Pose = { scale: number; level: number; foot: number };
@@ -81,13 +80,18 @@ export function aim(parts: Parts): void {
   const { stage, state } = parts;
   const { eye, unit, height } = stage;
   const { walk, porch, dash, left } = state;
+  const heading = state.heading ?? state.frame;
   const street = onTheStreet(stage, left.street ?? state.frame);
-  const door = atTheDoor(parts, left.porch ?? state.frame);
+  const { now: door, ahead } = atTheDoor(
+    parts,
+    left.porch ?? state.frame,
+    heading,
+  );
   const room = inTheRoom(parts);
 
   // All of the moon or none of it, by the sky there will be where you are
   // going: it goes up as the house comes closer, and not once you are there.
-  const pose = porch > 0 ? door : street;
+  const pose = porch > 0 ? ahead : onTheStreet(stage, heading);
   Object.assign(eye, { x: MIDDLE, y: DOOR, zoom: 1, level: pose.level });
   eye.z = -stage.distanceFor(pose.scale);
   const sky = moonOver(stage, porch > 0 ? 1 : 0, !!state.letters, state.frame);
@@ -120,19 +124,12 @@ export function aim(parts: Parts): void {
   }
 }
 
-/** How much of the screen is free, from top to bottom, and not yet in the dark over the words. */
-const clearIn = (
-  { height }: Stage,
-  { top, bottom, left }: HouseFrame,
-): number =>
-  // On a computer the words are at the side.
-  Math.max(80, height - bottom - top - (left > 0 ? 0 : DUSK));
-
 /** The whole house, over the words. */
 function onTheStreet(stage: Stage, frame: HouseFrame): Pose {
-  const clear = clearIn(stage, frame);
-  const scale = Math.min(
-    1.13 * houseScale(stage.unit, clear),
+  const { scale, top } = streetStands(
+    stage.unit,
+    stage.height,
+    frame,
     // A computer has the whole street in it, to the posts nearest you.
     stage.beside
       ? stage.distanceFor(
@@ -140,25 +137,49 @@ function onTheStreet(stage: Stage, frame: HouseFrame): Pose {
         )
       : Infinity,
   );
-  const spare = Math.max(5, (clear - HOUSE.tall * scale) * 0.55);
-  const top = frame.top + spare;
   return {
     scale,
-    level: top + HOUSE.lawn * scale,
-    foot: top + HOUSE.tall * scale,
+    level: top + LAWN * scale,
+    foot: top + HOUSE_TALL * scale,
   };
 }
 
-/**
- * Up at the porch. The point of its gable is under the clock and the camera of
- * a phone, never behind them, and so is a chapter's flag, or it is struck. On
- * a screen too short for all of the porch it is the door and the lights over
- * it that stay over the words, and the gable goes out at the top, with all of
- * a chapter's letters on it or none.
- */
-function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
-  const { unit, elapsed } = stage;
-  const clear = clearIn(stage, frame);
+/** What is over the porch: whether there are letters for its gable, and how far they and the flag are up. */
+type OverPorch = { letters: boolean; sealed: number; flies: number };
+
+/** How big the porch is with `clear` points for it, under a bare gable or a chapter's letters. */
+function porchIn(
+  { unit }: Stage,
+  clear: number,
+  { letters, sealed }: OverPorch,
+): number {
+  const { least, most } = UP_CLOSE;
+  const bare = clamp(
+    (clear - PORCH.air) / PORCH.tall,
+    least * unit,
+    most * unit,
+  );
+  return letters ? lerp(bare, Math.min(bare, clear / SEALED), sealed) : bare;
+}
+
+/** From the top of the flagpole to your eye, with the porch drawn at `size`. */
+const poleOver = (stage: Stage, size: number): number =>
+  (DOOR - FLAG.top) *
+  stage.distanceFor(stage.distanceFor(size) + FLAG.z - PORCH.z);
+
+/** How big the porch can be with a chapter's flag over it. */
+function underFlag(stage: Stage, clear: number, over: OverPorch): number {
+  const size = porchIn(stage, clear, over);
+  return Math.min(
+    ((clear - FLAG.air) * size) /
+      (poleOver(stage, size) + (PORCH.step - DOOR) * size),
+    UP_CLOSE.most * stage.unit,
+  );
+}
+
+/** Up at the porch, with what is over it. */
+function onTheStep(stage: Stage, frame: HouseFrame, over: OverPorch): Pose {
+  const clear = clearIn(stage.height, frame);
   const pose = (gable: number, tip: number): Pose => {
     const top = frame.top + (clear - (tip + (PORCH.step - DOOR) * gable)) / 2;
     const step = frame.top + clear;
@@ -172,31 +193,52 @@ function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
       foot: level + (PORCH.step - DOOR) * gable,
     };
   };
-  const { least, sealed, flagged, most } = UP_CLOSE;
-  const seal = clear / SEALED;
-  state.sealed = turn(state.sealed, seal >= sealed * unit, elapsed);
-  const bare = clamp(
-    (clear - PORCH.air) / PORCH.tall,
-    least * unit,
-    most * unit,
-  );
-  const gable = state.letters
-    ? lerp(bare, Math.min(bare, seal), state.sealed.at)
-    : bare;
+  const gable = porchIn(stage, clear, over);
   const plain = pose(gable, PORCH.air + (DOOR - PORCH.tip) * gable);
-
-  /** From the top of the pole to your eye, with the porch drawn at `size`. */
-  const pole = (size: number) =>
-    (DOOR - FLAG.top) *
-    stage.distanceFor(stage.distanceFor(size) + FLAG.z - PORCH.z);
-  const fitting = Math.min(
-    ((clear - FLAG.air) * gable) / (pole(gable) + (PORCH.step - DOOR) * gable),
-    most * unit,
+  if (!over.letters) return plain;
+  const small = Math.max(
+    underFlag(stage, clear, over),
+    UP_CLOSE.flagged * stage.unit,
   );
-  state.flies = turn(state.flies, fitting >= flagged * unit, elapsed);
-  if (!state.letters) return plain;
-  const small = Math.max(fitting, flagged * unit);
-  return between(plain, pose(small, FLAG.air + pole(small)), state.flies.at);
+  return between(
+    plain,
+    pose(small, FLAG.air + poleOver(stage, small)),
+    over.flies,
+  );
+}
+
+/**
+ * Up at the porch, now and once the words are where they are going. The point
+ * of its gable is under the clock and the camera of a phone, never behind them,
+ * and so is a chapter's flag, or it is struck. On a screen too short for all of
+ * the porch it is the door and the lights over it that stay over the words, and
+ * the gable goes out at the top, with all of a chapter's letters on it or none.
+ *
+ * Which of these it is, is told by the room there will be. By the room there is
+ * on the way, the flag would come down as a second move, after the first.
+ */
+function atTheDoor(
+  { stage, state }: Parts,
+  frame: HouseFrame,
+  heading: HouseFrame,
+): { now: Pose; ahead: Pose } {
+  const { unit, elapsed } = stage;
+  const letters = !!state.letters;
+  const clear = clearIn(stage.height, heading);
+  const sealed = clear / SEALED >= UP_CLOSE.sealed * unit;
+  const ahead: OverPorch = { letters, sealed: sealed ? 1 : 0, flies: 0 };
+  const flies = underFlag(stage, clear, ahead) >= UP_CLOSE.flagged * unit;
+  ahead.flies = flies ? 1 : 0;
+  state.sealed = turn(state.sealed, sealed, elapsed);
+  state.flies = turn(state.flies, flies, elapsed);
+  return {
+    now: onTheStep(stage, frame, {
+      letters,
+      sealed: state.sealed.at,
+      flies: state.flies.at,
+    }),
+    ahead: onTheStep(stage, heading, ahead),
+  };
 }
 
 /** Inside: the whole of the wall fills the space, or you come up close to what is written on it. */
@@ -204,7 +246,7 @@ function inTheRoom(parts: Parts): Pose {
   const { stage, state } = parts;
   const { unit, half, elapsed } = stage;
   const { top } = state.frame;
-  const clear = clearIn(stage, state.frame);
+  const clear = clearIn(stage.height, state.frame);
   const council = state.room === "council";
 
   const set = ease.soft(state.chairs);
@@ -226,7 +268,9 @@ function inTheRoom(parts: Parts): Pose {
 
   const worth =
     state.atSeat > 0.5 ? WORTH.seat : state.look ? WORTH.typed : WORTH.seen;
-  state.close = turn(state.close, fits < worth * unit, elapsed);
+  const ahead =
+    (clearIn(stage.height, state.heading ?? state.frame) - 6) / tall;
+  state.close = turn(state.close, ahead < worth * unit, elapsed);
 
   // Your card stands nearer than the wall, and by itself: the banner is over the top of the screen.
   const near = half / SIDES.gone;
@@ -337,13 +381,9 @@ export const inSight = (
   (outer + SWAY + reach(stage)) * looms(near) * wholeWall(stage) <=
     stage.half - AIR + 0.01;
 
-/** How big the whole house is drawn in the free part of the screen. */
-const houseScale = (unit: number, clear: number): number =>
-  clamp(clear / 262, 0.4 * unit, unit);
-
 /** How much is seen of the leaves close to your eye: none where the house is drawn small, or up at its door. */
 export const leafy = ({ stage, state }: Parts): number => {
-  const clear = clearIn(stage, state.left.street ?? state.frame);
+  const clear = clearIn(stage.height, state.left.street ?? state.frame);
   const size = houseScale(stage.unit, clear) / stage.unit;
   return span(size, 0.84, 0.92) * (1 - state.porch);
 };

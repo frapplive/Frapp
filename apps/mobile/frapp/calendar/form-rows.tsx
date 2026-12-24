@@ -184,6 +184,16 @@ export function PickRow({
     setOpened(true);
     openBeside(anchor.current, setAt);
   };
+  // What is picked in the bubble can resize this row or one above it, so the
+  // bubble goes where the row went rather than covering what it changes.
+  const follow = () =>
+    anchor.current?.measureInWindow?.((x, y, width, height) =>
+      setAt((before) =>
+        before && (before.y !== y || before.height !== height)
+          ? { x, y, width, height }
+          : before,
+      ),
+    );
   const close = () => {
     setAt(null);
     onClose?.();
@@ -198,7 +208,8 @@ export function PickRow({
       ref={anchor}
       collapsable={false}
       onLayout={() => {
-        if (startOpen && !opened) open();
+        if (at) follow();
+        else if (startOpen && !opened) open();
       }}
     >
       <Pressable

@@ -32,6 +32,17 @@ export interface OpenTask {
   scope_name: string | null;
   /** The people who may claim it, for `people`. */
   scope_user_ids: string[] | null;
+  /**
+   * For `chapter`: roles whose holders may claim it though their Tasks switch
+   * is off, and whether members with no base role may (#8816).
+   */
+  also_role_ids: string[];
+  also_no_base_role: boolean;
+  /**
+   * Roles whose holders can't claim it, whatever names them: Alumni, on a
+   * posting for a role or people made before the switches. Empty on later ones.
+   */
+  skips_role_ids: string[];
   status: OpenTaskStatus;
   /** The task claiming it made; null while open, or once that task is deleted. */
   claimed_task_id: string | null;
@@ -48,7 +59,7 @@ export interface OpenTask {
  * and whether the reader may.
  */
 export interface OpenTaskView extends OpenTask {
-  /** How many members may claim it now (alumni left out). */
+  /** How many members may claim it now. */
   eligible_count: number;
   /** Whether the reader may claim it now. */
   viewer_can_claim: boolean;

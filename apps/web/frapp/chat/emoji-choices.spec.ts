@@ -6,7 +6,6 @@ import {
   RECENT_EMOJI_STORAGE_KEY,
 } from "@repo/chat-core/emoji-recent";
 import { SKIN_TONE_STORAGE_KEY } from "@repo/chat-core/emoji-skin";
-import { resetRecentEmojiForTests } from "@/lib/chat/recent-emoji";
 import {
   chooseSkinTone,
   recordEmojiUse,
@@ -23,7 +22,6 @@ describe("the member's emoji choices on this browser", () => {
   beforeEach(() => {
     localStorage.clear();
     resetEmojiChoicesForTests();
-    resetRecentEmojiForTests();
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -37,12 +35,11 @@ describe("the member's emoji choices on this browser", () => {
     ]);
   });
 
-  it("count a use, and keep the current look's recents in step", () => {
+  it("count a use", () => {
     const { result } = renderHook(() => useFrequentEmoji());
     expect(result.current).toEqual([]);
     act(() => recordEmojiUse(FIRE));
     expect(result.current).toEqual([FIRE]);
-    expect(localStorage.getItem(RECENT_EMOJI_STORAGE_KEY)).toBe(FIRE);
   });
 
   it("keep the same four in the same array, so no message draws again for them", () => {

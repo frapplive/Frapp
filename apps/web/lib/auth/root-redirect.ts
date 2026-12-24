@@ -12,7 +12,7 @@
 import { SPACE_LINK_PARAM } from "@repo/validation";
 
 /** What `app/auth/callback/route.ts` reads to finish or report a sign-in return. */
-export const AUTH_LINK_PARAMS = ["code", "error_code", "error"] as const;
+const AUTH_LINK_PARAMS = ["code", "error_code", "error"] as const;
 
 /**
  * A Google or Apple return GoTrue sent to the Site URL, which is `/`,

@@ -29,15 +29,13 @@ export const CHECK_IN_SCREEN_RADIUS_M = 91.44;
  * would refuse members standing in front of it. Such a screen still requires
  * the code, and the officer is told distance isn't being checked.
  */
-export const CHECK_IN_SCREEN_MAX_ACCURACY_M = 100;
+const CHECK_IN_SCREEN_MAX_ACCURACY_M = 100;
 
 /** The most either phone's reported accuracy adds to the radius. */
-export const CHECK_IN_ACCURACY_ALLOWANCE_CAP_M = 50;
+const CHECK_IN_ACCURACY_ALLOWANCE_CAP_M = 50;
 
 /** A reported accuracy the rule can use: a positive, finite number. */
-export function usableAccuracy(
-  value: number | null | undefined,
-): number | null {
+function usableAccuracy(value: number | null | undefined): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? value
     : null;

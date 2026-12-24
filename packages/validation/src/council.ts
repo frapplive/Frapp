@@ -117,6 +117,9 @@ const RECRUITMENT_LEAD = [
   "council:recruitment_manage",
 ] as const;
 
+/** Whoever handles the council's money: its plan and billing. */
+const TREASURER = ["billing:view", "billing:manage"] as const;
+
 const ADMIN_KEY = "admin";
 
 /**
@@ -201,7 +204,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
       title("president", "President", 0, RECRUITMENT_READER),
       title("vp_recruitment", "VP Recruitment", 0, RECRUITMENT_LEAD),
       title("vp_judicial", "VP Judicial", 0),
-      title("treasurer", "Treasurer", 0),
+      title("treasurer", "Treasurer", 0, TREASURER),
       title("secretary", "Secretary", 0),
       delegate(2),
       everyone(),
@@ -227,7 +230,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
         "council:counselors_manage",
       ]),
       title("vp_judicial", "VP Judicial", 0),
-      title("vp_finance", "VP Finance", 0),
+      title("vp_finance", "VP Finance", 0, TREASURER),
       title("vp_philanthropy", "VP Philanthropy", 0),
       title("vp_public_relations", "VP Public Relations", 0),
       title("recruitment_counselor", "Recruitment Counselor", 2, [
@@ -249,7 +252,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
       title("president", "President", 0, RECRUITMENT_READER),
       title("vice_president", "Vice President", 0),
       title("secretary", "Secretary", 0),
-      title("treasurer", "Treasurer", 0),
+      title("treasurer", "Treasurer", 0, TREASURER),
       title("parliamentarian", "Parliamentarian", 0),
       title("public_relations", "Public Relations", 0),
       delegate(2),
@@ -269,7 +272,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
       title("president", "President", 0, RECRUITMENT_READER),
       title("vice_president", "Vice President", 0),
       title("secretary", "Secretary", 0),
-      title("treasurer", "Treasurer", 0),
+      title("treasurer", "Treasurer", 0, TREASURER),
       title("vp_programming", "VP Programming", 0),
       title("vp_judicial", "VP Judicial", 0),
       delegate(2),
@@ -288,7 +291,7 @@ const PROFILES: Record<CouncilType, CouncilProfile> = {
       title("president", "President", 0, RECRUITMENT_READER),
       title("vice_president", "Vice President", 0),
       title("secretary", "Secretary", 0),
-      title("treasurer", "Treasurer", 0),
+      title("treasurer", "Treasurer", 0, TREASURER),
       delegate(2),
       everyone(),
     ],

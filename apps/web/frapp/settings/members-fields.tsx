@@ -52,7 +52,7 @@ import { RowValue } from "./notifications-page";
 import { SavedField, SavedNumberRow } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
-export const NEW_FIELD = "new";
+const NEW_FIELD = "new";
 
 /**
  * Members and invites › Member fields in the new Frapp (3F6, #7448): the
@@ -64,10 +64,8 @@ export const NEW_FIELD = "new";
  * Sensitive, and a pick-one field's options; each saves the moment it
  * changes. Slack's custom profile fields are the same list.
  *
- * Today's pages are web's `settings-fields-tab.tsx` and the phone's
- * `member-fields.tsx`; the phone's new view is
- * `apps/mobile/frapp/settings/members-fields.tsx`, in the same words
- * (`MEMBER_FIELDS_COPY`).
+ * The phone's is `apps/mobile/frapp/settings/members-fields.tsx`, in the
+ * same words (`MEMBER_FIELDS_COPY`).
  */
 export function MemberFieldsView({
   allowed,

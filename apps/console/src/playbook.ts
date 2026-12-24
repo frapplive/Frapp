@@ -309,7 +309,7 @@ export async function verdicts(db: Db, id: number, limit = 50): Promise<Verdict[
 
 /** Which lessons a list shows: the Playbook's tabs (web/routes.ts names them for the page). */
 export type Shelf = PlaybookShelf;
-export const SHELVES: readonly Shelf[] = PLAYBOOK_SHELVES;
+const SHELVES: readonly Shelf[] = PLAYBOOK_SHELVES;
 
 const SHELF_SQL: Record<Shelf, string> = {
   in_use: "c.retired_at is null and c.graduated_at is null",

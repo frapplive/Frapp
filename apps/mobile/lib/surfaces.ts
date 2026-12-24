@@ -1,6 +1,4 @@
-import { useMemo } from "react";
 import type { SignetTokens } from "@repo/theme/signet";
-import { useFrappTheme } from "@/lib/theme";
 
 /**
  * Which step of the surface ladder a card takes on the phone
@@ -23,7 +21,7 @@ import { useFrappTheme } from "@/lib/theme";
  * composer) are not routed through here: the team's read on 2026-11-12 was
  * that chat is fine as it is.
  */
-export interface RaisedSurfaces {
+interface RaisedSurfaces {
   /** A card, a grouped list or a round control's fill. */
   card: string;
   /**
@@ -31,13 +29,6 @@ export interface RaisedSurfaces {
    * its own: a lead tile, a chip, a row while it is held.
    */
   raised: string;
-  /**
-   * A state card's fill (a skeleton card, an error card). On a screen it is
-   * {@link card}; in a sheet it is none, since `card` one step under the
-   * sheet reads as a hole, and the card keeps its hairline
-   * (#4690).
-   */
-  stateCard: string;
 }
 
 /** The steps for something that sits on a screen's background. */
@@ -45,17 +36,5 @@ export function pageSurfaces(tokens: SignetTokens): RaisedSurfaces {
   return {
     card: tokens.color.surface.surface1,
     raised: tokens.color.surface.card,
-    stateCard: tokens.color.surface.surface1,
   };
-}
-
-/**
- * {@link pageSurfaces} for the theme in use: what `ListSection`,
- * `StateBlock` and `LeadTile` draw on. The bottom sheets these once also
- * sat in (`@gorhom/bottom-sheet`) are gone; the new tree's sheets draw
- * their own surfaces (#8284).
- */
-export function useRaisedSurfaces(): RaisedSurfaces {
-  const { tokens } = useFrappTheme();
-  return useMemo(() => pageSurfaces(tokens), [tokens]);
 }

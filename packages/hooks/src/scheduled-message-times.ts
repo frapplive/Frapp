@@ -13,12 +13,13 @@ import {
   localClock,
   localIsoDate,
 } from "@repo/formatting";
-import { midSentence } from "@repo/validation";
+import {
+  midSentence,
+  SCHEDULED_MESSAGE_MAX_AHEAD_DAYS,
+} from "@repo/validation";
 
 /** What the presets send at: 9 AM, Slack's default. */
 const SCHEDULE_PRESET_HOUR = 9;
-/** The furthest ahead the API takes a message, in days. */
-export const SCHEDULE_MAX_DAYS = 120;
 
 /**
  * The days a scheduled message's date picker offers: today through the
@@ -26,7 +27,7 @@ export const SCHEDULE_MAX_DAYS = 120;
  * edit can't pick a day the server will refuse (sweep 12-14, finding 11).
  */
 export function scheduleDayRange(now: Date): { first: string; last: string } {
-  return pickedDayRange(now, SCHEDULE_MAX_DAYS);
+  return pickedDayRange(now, SCHEDULED_MESSAGE_MAX_AHEAD_DAYS);
 }
 
 /** Today through this many days ahead, for the date picker of any "when". */
@@ -181,7 +182,9 @@ export function pickedTimeWord(
 }
 
 /** A scheduled message's own: the API refuses the past and past 120 days. */
-const SCHEDULE_LIMITS: PickedTimeLimits = { days: SCHEDULE_MAX_DAYS };
+const SCHEDULE_LIMITS: PickedTimeLimits = {
+  days: SCHEDULED_MESSAGE_MAX_AHEAD_DAYS,
+};
 
 export function scheduleTimeProblem(at: Date, now: Date): string | null {
   return pickedTimeProblem(at, now, SCHEDULE_LIMITS);
@@ -212,8 +215,7 @@ export function scheduledFailureCopy(
  * The words scheduling says (#4956, #5005): today's web composer's refusals
  * and toasts, and the new look's Send later on both apps (R15Messages),
  * which names the clock beside Send, its sheet, and its "Pick a day and
- * time" row as the board draws them. Today's phone says its own
- * (`apps/mobile/lib/chat/schedule-send.ts`).
+ * time" row as the board draws them.
  */
 export const SCHEDULE_COPY = {
   offline: "Reconnect to schedule a message.",
@@ -355,9 +357,7 @@ export function scheduledLine(
 
 /** "Tomorrow at 9:00 AM" reads "tomorrow at 9:00 AM" mid-sentence. */
 function lowerFirst(text: string): string {
-  return /^(Today|Tomorrow) /.test(text)
-    ? midSentence(text)
-    : text;
+  return /^(Today|Tomorrow) /.test(text) ? midSentence(text) : text;
 }
 
 /**

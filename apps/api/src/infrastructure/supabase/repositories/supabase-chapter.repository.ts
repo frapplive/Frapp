@@ -186,7 +186,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
           .select('*', withCount ? { count: 'exact' } : undefined)
           .is('subscription_id', null)
           .eq('subscription_status', 'active')
-          .in('billing_start', ['founding', 'new'])
+          .neq('billing_start', 'on_us')
           .eq('synthetic', false)
           .not('current_period_end', 'is', null)
           .order('id', { ascending: true })
@@ -201,7 +201,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
         this.supabase
           .from('chapters')
           .select('*', withCount ? { count: 'exact' } : undefined)
-          .in('billing_start', ['founding', 'new'])
+          .neq('billing_start', 'on_us')
           .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to),
@@ -261,6 +261,22 @@ export class SupabaseChapterRepository implements IChapterRepository {
     const { data, error } = await query.select('*');
     if (error) throw new SupabaseQueryError(error);
     return Array.isArray(data) && data.length > 0 ? data[0] : null;
+  }
+
+  async replaceSubscriptionId(
+    chapterId: string,
+    subscriptionId: string,
+    replaced: string,
+  ): Promise<Chapter | null> {
+    const { data, error } = await this.supabase
+      .from('chapters')
+      .update({ subscription_id: subscriptionId })
+      .eq('id', chapterId)
+      .eq('subscription_id', replaced)
+      .select('*')
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async applySubscriptionWebhook(

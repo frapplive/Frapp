@@ -128,6 +128,19 @@ describe("the house behind the screens before the app", () => {
     expect(words.arrived).toBe(true);
   });
 
+  it("waits in the dark for a chapter's own house, and never shows another one first", () => {
+    const theirs = { ...FRAPP_HOUSE, letters: "KTG" };
+    draw(theirs);
+    expect(still()).toHaveLength(0);
+    const dark = () => tree.root.findAllByProps({ testID: "house-dark" });
+    expect(dark().length).toBeGreaterThan(0);
+    // With no drawing to come, any house is better than none.
+    for (let lost = 0; lost < 3; lost += 1)
+      act(() => page!.onContentProcessDidTerminate!());
+    expect(dark()).toHaveLength(0);
+    expect(still().length).toBeGreaterThan(0);
+  });
+
   it("holds the launch logo for the drawing, but not for long", () => {
     draw();
     expect(launch.holds.size).toBe(1);

@@ -129,6 +129,15 @@ export interface IChapterRepository {
    */
   findBilled(): Promise<Chapter[]>;
   /**
+   * Points a chapter at the subscription Frapp opened in place of `replaced`,
+   * whatever its status. Null when it holds another by now.
+   */
+  replaceSubscriptionId(
+    chapterId: string,
+    subscriptionId: string,
+    replaced: string,
+  ): Promise<Chapter | null>;
+  /**
    * Compare-and-set a subscription webhook onto the chapter (#731 / #1979).
    *
    * Updates only while `last_stripe_webhook_at` is null or `<= eventAt`.

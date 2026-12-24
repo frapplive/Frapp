@@ -121,7 +121,7 @@ export const CHAT_BACKGROUND_FAILURE_COPY = {
   save: "Couldn't save the background.",
 } as const;
 
-export type ChatBackgroundStep = Exclude<
+type ChatBackgroundStep = Exclude<
   keyof typeof CHAT_BACKGROUND_FAILURE_COPY,
   "upload"
 >;

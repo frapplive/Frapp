@@ -33,14 +33,17 @@ import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
 import { color, motion, timing } from "../theme";
 import { reportHouseFailure, reportHousePace } from "./house-report";
-import { houseStill, stillRise } from "./house-still";
+import { houseStill, stillPlace } from "./house-still";
 
 /** How many times the page may be lost before the still picture stays. */
 const TRIES = 3;
 
+/** What this screen's words leave free of the window, and whether the house is a chapter's own. */
+type Lot = Pick<HouseFrame, "top" | "bottom"> & { lettered: boolean };
+
 type House = HouseBehind & {
-  /** How much of the window this screen's words take, at its foot. */
-  rest: (words: number) => void;
+  /** Where a still picture of the house has to stand. */
+  stand: (lot: Lot) => void;
 };
 
 const HouseContext = createContext<House | null>(null);
@@ -60,7 +63,7 @@ export function HouseProvider({ children }: { children: ReactNode }) {
   const [inFront, setInFront] = useState(0);
   const [where, setWhere] = useState<HouseWhere | null>(null);
   const [standing, setStanding] = useState<string | null>(null);
-  const [words, rest] = useState(0);
+  const [lot, setLot] = useState<Lot | null>(null);
   const [page, setPage] = useState({ lost: 0, drawn: false });
   const web = useRef<WebViewHandle | null>(null);
   const [link] = useState(() => new HouseLink());
@@ -119,9 +122,22 @@ export function HouseProvider({ children }: { children: ReactNode }) {
     [link, lose],
   );
 
+  const stand = useCallback(
+    (next: Lot) =>
+      setLot((last) =>
+        last &&
+        last.top === next.top &&
+        last.bottom === next.bottom &&
+        last.lettered === next.lettered
+          ? last
+          : next,
+      ),
+    [],
+  );
+
   const house = useMemo(
-    () => ({ link, stage, standing, enter, rest }),
-    [link, stage, standing, enter],
+    () => ({ link, stage, standing, enter, stand }),
+    [link, stage, standing, enter, stand],
   );
 
   return (
@@ -137,8 +153,14 @@ export function HouseProvider({ children }: { children: ReactNode }) {
             // A page that was lost is never opened again: a new one is.
             <HousePage key={page.lost} web={web} hear={hear} lose={lose} />
           )}
-          {stage === "up" || where === null ? null : (
-            <Still where={where} words={words} />
+          {stage === "up" || where === null || !lot ? null : (
+            <Still
+              where={where}
+              lot={lot}
+              // The pictures are of Frapp's own house. A chapter's is worth
+              // the short wait in the dark, and not another one first.
+              dark={lot.lettered && stage === "opening"}
+            />
           )}
         </View>
       ) : null}
@@ -180,20 +202,32 @@ function HousePage({
 }
 
 /** The house as a picture, for before the drawing is up and where it can't be. */
-function Still({ where, words }: { where: HouseWhere; words: number }) {
-  const rise = stillRise(useWindowDimensions(), words);
+function Still({
+  where,
+  lot,
+  dark,
+}: {
+  where: HouseWhere;
+  lot: Lot;
+  dark: boolean;
+}) {
+  const window = useWindowDimensions();
+  // Its own box, as the drawing goes by: Android's window can leave out its bars.
+  const [box, setBox] = useState<{ width: number; height: number }>();
   return (
     <Animated.View
-      testID="house-still"
-      style={StyleSheet.absoluteFill}
+      testID={dark ? "house-dark" : "house-still"}
+      style={styles.behind}
+      onLayout={({ nativeEvent }) => setBox(nativeEvent.layout)}
       exiting={FadeOut.duration(motion.standard.duration)}
     >
-      <Image
-        source={houseStill(where)}
-        style={[styles.still, { transform: [{ translateY: -rise }] }]}
-        resizeMode="cover"
-        fadeDuration={0}
-      />
+      {dark ? null : (
+        <Image
+          source={houseStill(where)}
+          style={stillPlace(box ?? window, lot, where !== "street")}
+          fadeDuration={0}
+        />
+      )}
     </Animated.View>
   );
 }
@@ -202,15 +236,20 @@ function Still({ where, words }: { where: HouseWhere; words: number }) {
 export function useHouse(view: HouseView | null, free: HouseFrame | null) {
   const house = useContext(HouseContext);
   const inFront = useIsFocused();
-  const words = free?.bottom ?? null;
+  const { top, bottom } = free ?? {};
+  const lettered = !!view?.letters;
   useEffect(() => {
-    if (inFront && words !== null) house?.rest(words);
-  }, [house, inFront, words]);
-  return useScreenOnHouse(house, inFront, view, free);
+    if (inFront && top !== undefined && bottom !== undefined)
+      house?.stand({ top, bottom, lettered });
+  }, [house, inFront, top, bottom, lettered]);
+  return {
+    ...useScreenOnHouse(house, inFront, view, free),
+    /** Whether it is the drawing that is up, and not a picture of the house or nothing yet. */
+    drawn: !house || house.stage === "up",
+  };
 }
 
 const styles = StyleSheet.create({
   behind: { ...StyleSheet.absoluteFill, backgroundColor: color.ground },
   page: { flex: 1, backgroundColor: color.ground },
-  still: { width: "100%", height: "100%" },
 });

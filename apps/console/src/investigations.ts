@@ -17,7 +17,7 @@ import type { Db } from "./db.js";
 import { isByHand } from "./work.js";
 import { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, type InvestigateView } from "./investigate-view.js";
 
-export { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, type InvestigateView };
+export { investigateView, type IncidentKey, type IncidentLive, type InvestigateView };
 // COUNTED: what counts as an investigation asked for, the same rule a second press is refused by, so the row and the press agree.
 import { COUNTED, NotStarted, type Placed, type QueueAsk } from "./starts.js";
 

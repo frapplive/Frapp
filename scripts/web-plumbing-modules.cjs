@@ -117,7 +117,6 @@ const WEB_PLUMBING_MODULES = [
   "chat/last-channel",
   "chat/chat-links",
   "chat/use-thread-block-list",
-  "chat/recent-emoji",
   // The member's chat density on this browser (3F2, #7444): Settings › Chat
   // in the new window sets the same one today's chat draws, so a browser
   // keeps one density whichever app is showing. It reads only

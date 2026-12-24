@@ -53,7 +53,7 @@ function weekdayNames(): string[] {
  * line under them, and under them "+N" and "N tasks due" controls that
  * unfold the hidden events and tasks in place.
  */
-export function monthCell(
+function monthCell(
   day: MonthDay,
   now: Date,
   required: (

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import {
@@ -8,10 +8,12 @@ import {
   useChatReportAttachments,
   useChatReports,
   useRemoveReportedMessage,
+  useReportQueueFollowsNotices,
   useResolveChatReport,
   type ReportedMessageTimeline,
 } from "./use-chat-reports";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
+import { invalidateNotificationLists } from "./use-notifications";
 
 const CHAPTER = "chap-1";
 
@@ -221,6 +223,60 @@ describe("useResolveChatReport", () => {
       result.current.mutateAsync({ id: "r-1", status: "reviewed" }),
     ).rejects.toThrow("network");
     expect(mockPatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useReportQueueFollowsNotices", () => {
+  const notice = (id: string, screen: string) => ({
+    id,
+    read_at: null,
+    data: { target: { screen } },
+  });
+
+  it("reads an open queue again for a new report's notice, and for nothing else (#9006)", async () => {
+    const queryClient = createTestQueryClient();
+    const server = {
+      notices: [notice("n-1", "chat_reports")],
+      reports: 0,
+    };
+    const client = {
+      GET: vi.fn(async (path: string) => {
+        if (path === "/v1/notifications") return { data: server.notices };
+        server.reports += 1;
+        return { data: [] };
+      }),
+    };
+    queryClient.setQueryData(
+      chatReportKeys.list("chap-2", { status: "open" }),
+      [],
+    );
+    renderHook(
+      () => {
+        useChatReports();
+        useReportQueueFollowsNotices();
+      },
+      { wrapper: createWrapper(queryClient, client) },
+    );
+    const arrives = async (id: string, screen: string) => {
+      server.notices = [notice(id, screen), ...server.notices];
+      await act(() => invalidateNotificationLists(queryClient));
+    };
+    await waitFor(() => expect(server.reports).toBeGreaterThan(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const before = server.reports;
+
+    await arrives("n-2", "events");
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(server.reports).toBe(before);
+
+    await arrives("n-3", "chat_reports");
+    await waitFor(() => expect(server.reports).toBe(before + 1));
+    // Another chapter's queue is left alone.
+    expect(
+      queryClient.getQueryState(
+        chatReportKeys.list("chap-2", { status: "open" }),
+      )?.isInvalidated,
+    ).toBe(false);
   });
 });
 

@@ -10,6 +10,32 @@ import {
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
 import {
+  ALL_OFF,
+  BASE_ROLE,
+  inclusionRole,
+} from '#test/helpers/inclusions.fixture';
+import {
+  alumniInEvents,
+  eventInclusions,
+  EVENTS_OFF_ROLE,
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  OFFICE_ROLE,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import {
+  attendanceOffEntries,
+  attendanceOnCalendarOnly,
+  attendanceToWire,
+  emptyAttendanceDraft,
+  eventAttendanceFor,
+  NO_BASE_ROLE_ENTRY,
+  withRole,
+  type EventAttendanceDraft,
+} from '@repo/validation';
+import type { CreateEventInput, UpdateEventInput } from './event-input';
+import { checkInAdmits } from './event-role-targeting';
+import {
   ConflictError,
   InvalidInputError,
   NotFoundError,
@@ -398,7 +424,6 @@ describe('EventService', () => {
         invited: events,
         made: events,
         ended: events,
-        alumni_role_id: 'role-alumni',
         attendance: events.map((event) => attendanceOn(event.id)),
       });
 
@@ -434,8 +459,22 @@ describe('EventService', () => {
         expect(result.attendance.map((row) => row.event_id)).toEqual([
           baseEvent.id,
         ]);
-        expect(result.alumni_role_id).toBe('role-alumni');
       });
+
+      it.each(LEFT_OUT_OF_EVENTS)(
+        'drops a new event for everyone that leaves out %s (#8816)',
+        async (_who, role_ids) => {
+          const fresh = { ...baseEvent, id: 'new', ...newEventAudience() };
+          mockEventRepo.readActivityEvents.mockResolvedValue(
+            readsOf([baseEvent, fresh]) as never,
+          );
+          mockMemberRepo.findByUserAndChapter.mockResolvedValue({ role_ids });
+
+          await expect(
+            service.activityReads('ch-1', 'user-1', WINDOWS),
+          ).resolves.toEqual(readsOf([baseEvent]));
+        },
+      );
 
       it('keeps it for a caller holding events:update', async () => {
         mockEventRepo.readActivityEvents.mockResolvedValue(
@@ -783,6 +822,10 @@ describe('EventService', () => {
       attendance_picks: null,
       // Omitted, stored null: read with the older meaning on every read.
       others_invited: null,
+      // No base roles in this chapter to tell anyone apart by (#8816).
+      no_base_role: null,
+      base_role_ids: null,
+      unheld_role_ids: [],
       notes: null,
       check_in_zone: null,
       check_in_zone_name: null,
@@ -1380,6 +1423,397 @@ describe('EventService', () => {
         end_time: '2026-02-26T18:00:00.000Z',
       }),
     ).rejects.toThrow(InvalidInputError);
+  });
+
+  // Every way of making an event ends in `create`: the editor, a series, Frapp
+  // Intelligence's card, a meeting's suggestion, and an app from before the
+  // switches. So the switches are read here, once, and written on the event.
+  describe('who an event for everyone leaves out (#8816)', () => {
+    const inclusions = eventInclusions();
+
+    beforeEach(() => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      mockRbacService.inclusions.mockResolvedValue(inclusions);
+      mockEventRepo.create.mockImplementation(async (row) => ({
+        ...baseEvent,
+        ...row,
+      }));
+      mockEventRepo.update.mockImplementation(async (_id, _chapter, row) => ({
+        ...baseEvent,
+        ...row,
+      }));
+    });
+
+    const create = (sent: Partial<CreateEventInput> = {}) =>
+      service.create({
+        chapter_id: 'ch-1',
+        name: 'Chapter Meeting',
+        start_time: baseEvent.start_time,
+        end_time: baseEvent.end_time,
+        created_by: 'user-officer',
+        ...sent,
+      });
+
+    const update = (stored: Partial<Event>, sent: UpdateEventInput) => {
+      mockEventRepo.findById.mockResolvedValue({ ...baseEvent, ...stored });
+      return service.update('evt-1', 'ch-1', sent);
+    };
+
+    const asked = (event: Event, roleIds: readonly string[], userId = 'me') =>
+      eventAttendanceFor(event, roleIds, userId).status;
+
+    /** What the event editor sends, from the draft it holds. */
+    const editor = (draft: EventAttendanceDraft) => attendanceToWire(draft);
+    const off = attendanceOffEntries([
+      inclusionRole(BASE_ROLE.actives, { system_key: 'MEMBER' }),
+      inclusionRole(BASE_ROLE.alumni, { system_key: 'ALUMNI', ...ALL_OFF }),
+      inclusionRole(EVENTS_OFF_ROLE, { included_in_events: false }),
+    ]);
+
+    describe.each<[string, Partial<CreateEventInput>]>([
+      ['an older app that sends nobody', {}],
+      [
+        'an older app that sends its empty lists',
+        {
+          is_mandatory: false,
+          others_invited: true,
+          required_role_ids: [],
+          optional_role_ids: [],
+          excluded_role_ids: [],
+        },
+      ],
+      ['the event editor', editor(emptyAttendanceDraft(off))],
+      [
+        'the event editor, on the calendar only',
+        {
+          ...editor(attendanceOnCalendarOnly(emptyAttendanceDraft(off))),
+          calendar_only: true,
+        },
+      ],
+    ])('made by %s', (_how, sent) => {
+      it.each(LEFT_OUT_OF_EVENTS)('leaves out %s', async (_who, roleIds) => {
+        expect(asked(await create(sent), roleIds)).toBe('not_invited');
+      });
+
+      it('still reaches actives and new members', async () => {
+        const event = await create(sent);
+        expect(asked(event, [BASE_ROLE.actives, OFFICE_ROLE])).toBe('optional');
+        expect(asked(event, [BASE_ROLE.newMember])).toBe('optional');
+      });
+    });
+
+    it('reaches a role the officer turned on, and still not the others', async () => {
+      const event = await create(
+        editor(
+          withRole(
+            withRole(emptyAttendanceDraft(off), BASE_ROLE.alumni, 'optional'),
+            NO_BASE_ROLE_ENTRY,
+            'required',
+          ),
+        ),
+      );
+      expect(asked(event, [BASE_ROLE.alumni])).toBe('optional');
+      expect(asked(event, [OFFICE_ROLE])).toBe('required');
+      expect(asked(event, [BASE_ROLE.actives, EVENTS_OFF_ROLE])).toBe(
+        'not_invited',
+      );
+    });
+
+    it('reaches a person it names, whatever roles they hold', async () => {
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'grad', role_ids: [BASE_ROLE.alumni] },
+      ]);
+      const event = await create({ optional_user_ids: ['grad'] });
+      expect(asked(event, [BASE_ROLE.alumni], 'grad')).toBe('optional');
+      expect(asked(event, [BASE_ROLE.alumni], 'another-grad')).toBe(
+        'not_invited',
+      );
+    });
+
+    it('adds nobody to an event for a role: its holders come, alumni included', async () => {
+      const event = await create({
+        others_invited: false,
+        required_role_ids: [BASE_ROLE.alumni],
+      });
+      expect(event.excluded_role_ids).toBeNull();
+      expect(event.no_base_role).toBeNull();
+      expect(asked(event, [BASE_ROLE.alumni])).toBe('required');
+      expect(asked(event, [BASE_ROLE.actives])).toBe('not_invited');
+    });
+
+    it('requires alumni on a new event once their Events switch is on', async () => {
+      mockRbacService.inclusions.mockResolvedValue(alumniInEvents());
+      const event = await create({ is_mandatory: true });
+      expect(asked(event, [BASE_ROLE.alumni])).toBe('required');
+      expect(checkInAdmits(event, [BASE_ROLE.alumni], 'me')).toBe(true);
+      // A role that is still off wins over it.
+      expect(asked(event, [BASE_ROLE.alumni, EVENTS_OFF_ROLE])).toBe(
+        'not_invited',
+      );
+    });
+
+    it('lowers Required for people with no base role to Optional for a maker who can’t require', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
+      const event = await create({ no_base_role: 'required' });
+      expect(event.no_base_role).toBe('optional');
+    });
+
+    describe('a maker the switches leave out', () => {
+      const makes = (roleIds: string[], sent?: Partial<CreateEventInput>) => {
+        mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+          role_ids: roleIds,
+        });
+        mockMemberRepo.findByChapter.mockResolvedValue([
+          { user_id: 'maker', role_ids: roleIds },
+          { user_id: 'friend', role_ids: roleIds },
+        ]);
+        return create({ created_by: 'maker', ...sent });
+      };
+
+      it.each(LEFT_OUT_OF_EVENTS)(
+        'is still invited to the event they make: %s',
+        async (_who, roleIds) => {
+          const event = await makes(roleIds);
+          expect(event.optional_user_ids).toEqual(['maker']);
+          expect(asked(event, roleIds, 'maker')).toBe('optional');
+          expect(asked(event, roleIds, 'friend')).toBe('not_invited');
+        },
+      );
+
+      it.each(LEFT_OUT_OF_EVENTS)(
+        'is still invited when the event editor leaves out %s itself',
+        async (_who, roleIds) => {
+          const event = await makes(roleIds, editor(emptyAttendanceDraft(off)));
+          expect(event.optional_user_ids).toEqual(['maker']);
+          expect(asked(event, roleIds, 'maker')).toBe('optional');
+        },
+      );
+
+      it('is added beside the people they name', async () => {
+        const event = await makes([BASE_ROLE.alumni], {
+          optional_user_ids: ['friend'],
+        });
+        expect(event.optional_user_ids).toEqual(['friend', 'maker']);
+      });
+
+      describe('changing their event', () => {
+        const edits = async (
+          stored: Partial<Event>,
+          sent: UpdateEventInput,
+          actor = 'maker',
+        ) => {
+          mockRbacService.memberHasAnyPermission.mockResolvedValue(
+            actor !== 'maker',
+          );
+          mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+            role_ids: [BASE_ROLE.alumni, 'role-cabinet'],
+          });
+          mockEventRepo.findById.mockResolvedValue({
+            ...baseEvent,
+            created_by: 'maker',
+            ...stored,
+          });
+          await service.update('evt-1', 'ch-1', sent, 'instance', actor);
+          return {
+            ...baseEvent,
+            ...stored,
+            ...mockEventRepo.update.mock.calls[0][2],
+          };
+        };
+        const everyone: Partial<Event> = {
+          point_value: 0,
+          optional_user_ids: ['maker'],
+          ...newEventAudience(inclusions),
+        };
+
+        it.each<[string, Partial<Event>, UpdateEventInput]>([
+          [
+            'open it to everyone',
+            { others_invited: false, optional_role_ids: ['role-cabinet'] },
+            editor(emptyAttendanceDraft(off)),
+          ],
+          [
+            'put it on the calendar only from an app that names nobody there',
+            everyone,
+            {
+              ...editor(attendanceOnCalendarOnly(emptyAttendanceDraft(off))),
+              calendar_only: true,
+            },
+          ],
+          [
+            'leave out another role of a calendar-only event',
+            { ...everyone, calendar_only: true },
+            {
+              ...editor(attendanceOnCalendarOnly(emptyAttendanceDraft(off))),
+              excluded_role_ids: [...inclusions.offRoleIds('events'), 'pledge'],
+            },
+          ],
+        ])('keeps it when they %s', async (_how, stored, sent) => {
+          const event = await edits(stored, sent);
+          expect(event.optional_user_ids).toEqual(['maker']);
+          expect(asked(event, [BASE_ROLE.alumni], 'maker')).toBe('optional');
+        });
+
+        it('is left out when an officer leaves them out', async () => {
+          const event = await edits(
+            everyone,
+            { optional_user_ids: [] },
+            'officer',
+          );
+          expect(event.optional_user_ids).toEqual([]);
+        });
+      });
+
+      it.each<[string, string[], Partial<CreateEventInput>]>([
+        ['the switches include them', [BASE_ROLE.actives], {}],
+        [
+          'they invited their own role',
+          [BASE_ROLE.alumni],
+          { optional_role_ids: [BASE_ROLE.alumni] },
+        ],
+        [
+          'they left themselves out',
+          [BASE_ROLE.alumni],
+          { excluded_user_ids: ['maker'] },
+        ],
+        [
+          'the event was never for everyone',
+          [BASE_ROLE.alumni],
+          { others_invited: false, optional_role_ids: [BASE_ROLE.actives] },
+        ],
+      ])('is named nowhere when %s', async (_why, roleIds, sent) => {
+        const event = await makes(roleIds, sent);
+        expect(event.optional_user_ids).toEqual([]);
+      });
+
+      it('stays left out when they can see every event anyway', async () => {
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+          role_ids: [BASE_ROLE.alumni],
+        });
+        const event = await create({ created_by: 'maker' });
+        expect(event.optional_user_ids).toEqual([]);
+      });
+    });
+
+    describe('an event already made', () => {
+      const older: Partial<Event> = {
+        is_mandatory: true,
+        ...olderEventAudience(),
+      };
+
+      it.each<[string, UpdateEventInput]>([
+        ['is renamed', { name: 'Chapter' }],
+        ['is saved whole by an older app', { others_invited: true }],
+        [
+          'has its role lists sent back empty',
+          {
+            others_invited: true,
+            required_role_ids: [],
+            optional_role_ids: [],
+            excluded_role_ids: [],
+          },
+        ],
+      ])('keeps who it was for when it %s', async (_how, sent) => {
+        await update(older, sent);
+        const written = mockEventRepo.update.mock.calls[0][2];
+        const after = { ...baseEvent, ...older, ...written };
+        expect(asked(after, [BASE_ROLE.alumni])).toBe('optional');
+        expect(checkInAdmits(after, [BASE_ROLE.alumni], 'me')).toBe(false);
+        expect(asked(after, [])).toBe('required');
+      });
+
+      it('leaves out whom the switches do now once it is opened to everyone', async () => {
+        const event = await update(
+          { others_invited: false, required_role_ids: ['role-exec'] },
+          { others_invited: true, required_role_ids: [] },
+        );
+        for (const [, roleIds] of LEFT_OUT_OF_EVENTS) {
+          expect(asked(event, roleIds)).toBe('not_invited');
+        }
+        expect(asked(event, [BASE_ROLE.actives])).toBe('optional');
+      });
+
+      it('takes a new answer for people with no base role, and nothing else', async () => {
+        await update(newEventAudience(inclusions), {
+          no_base_role: 'optional',
+        });
+        expect(mockEventRepo.update.mock.calls[0][2]).toEqual({
+          no_base_role: 'optional',
+          base_role_ids: inclusions.baseRoleIds,
+        });
+      });
+    });
+
+    // The calendar's list and a direct link, read as the member left out.
+    describe.each(LEFT_OUT_OF_EVENTS)('read by %s', (_who, role_ids) => {
+      const fresh = {
+        ...baseEvent,
+        id: 'new',
+        ...newEventAudience(inclusions),
+      };
+      const older = { ...baseEvent, id: 'older', ...olderEventAudience() };
+
+      beforeEach(() => {
+        mockRbacService.memberHasAnyPermission.mockResolvedValue(false);
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+          user_id: 'me',
+          role_ids,
+        });
+        mockEventRepo.findByChapter.mockResolvedValue([fresh, older]);
+      });
+
+      it('is off the calendar, where an older event stays', async () => {
+        const listed = await service.findByChapter('ch-1', 'me');
+        expect(listed.map((event) => event.id)).toEqual(['older']);
+      });
+
+      it('is a 404 by its link, and can’t be posted in chat', async () => {
+        mockEventRepo.findById.mockResolvedValue(fresh);
+        await expect(service.findById('new', 'ch-1', 'me')).rejects.toThrow(
+          NotFoundError,
+        );
+        await expect(
+          service.shareToChat('new', 'ch-1', 'me', {
+            channel_id: 'channel-1',
+            client_message_id: 'key-1',
+          }),
+        ).rejects.toThrow(NotFoundError);
+        expect(mockChatService.sendRecordMention).not.toHaveBeenCalled();
+      });
+
+      it('opens once it names them', async () => {
+        const named = { ...fresh, optional_user_ids: ['me'] };
+        mockEventRepo.findById.mockResolvedValue(named);
+        await expect(service.findById('new', 'ch-1', 'me')).resolves.toBe(
+          named,
+        );
+      });
+    });
+
+    it('stays on the calendar of an officer who can edit events', async () => {
+      const fresh = { ...baseEvent, ...newEventAudience(inclusions) };
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: 'me',
+        role_ids: [OFFICE_ROLE],
+      });
+      mockEventRepo.findByChapter.mockResolvedValue([fresh]);
+      await expect(service.findByChapter('ch-1', 'me')).resolves.toEqual([
+        fresh,
+      ]);
+    });
+
+    // A message in a channel alumni read must not say what the event is.
+    it('goes to chat as its record mention, with no name for whoever it leaves out', async () => {
+      await create({
+        channel_id: 'channel-1',
+        client_message_id: '22222222-2222-4222-8222-222222222222',
+      });
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+      const [mention] = mockChatService.sendRecordMention.mock.calls[0];
+      expect(mention.record).toEqual({ kind: 'event', id: baseEvent.id });
+      expect(JSON.stringify(mention)).not.toContain('Chapter Meeting');
+    });
   });
 
   describe('dates, tentative and on the calendar only (#6098)', () => {

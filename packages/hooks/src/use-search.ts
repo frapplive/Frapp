@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 // Spec default: global search ignores queries shorter than 3 characters
@@ -8,7 +9,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 export const SEARCH_MIN_QUERY_LENGTH = 3;
 
 /** A source name as it appears in `x-search-timeout-sources` and in the search payload's own keys. */
-type SearchSource = "backwork" | "events" | "members" | "messages";
+export type SearchSource = "backwork" | "events" | "members" | "messages";
 
 /**
  * Search payload plus the per-source timeout signal (spec/behavior/search.md
@@ -35,7 +36,7 @@ function isSearchSource(value: string): value is SearchSource {
 }
 
 /** What a message can carry, as `GET /v1/search`'s `has` names it. */
-export type SearchHasTrait = "file" | "image" | "link" | "poll";
+type SearchHasTrait = "file" | "image" | "link" | "poll";
 
 /**
  * Narrowing for the `messages` source (spec/behavior/search.md § Single-channel
@@ -55,7 +56,7 @@ export interface SearchFilters {
 }
 
 /** True when a sender, date or content filter is set. A channel alone is not one. */
-export function hasMessageFilter(filters: SearchFilters | undefined): boolean {
+function hasMessageFilter(filters: SearchFilters | undefined): boolean {
   return Boolean(
     filters &&
     (filters.fromUserId ||
@@ -127,18 +128,26 @@ export function useSearch(query: string, filters?: SearchFilters) {
         },
       });
       if (error) throw error;
-      return {
-        payload: data,
-        timedOut: response.headers.get("x-search-timeout") === "1",
-        timedOutSources: (
-          response.headers.get("x-search-timeout-sources") ?? ""
-        )
-          .split(",")
-          .map((s) => s.trim())
-          .filter(isSearchSource),
-      };
+      const timedOut = response.headers.get("x-search-timeout") === "1";
+      const timedOutSources = (
+        response.headers.get("x-search-timeout-sources") ?? ""
+      )
+        .split(",")
+        .map((s) => s.trim())
+        .filter(isSearchSource);
+      if (timedOut) {
+        captureUiEvent("search-cut-short", {
+          sources: timedOutSources.join(","),
+        });
+      }
+      return { payload: data, timedOut, timedOutSources };
     },
     staleTime: 0,
     enabled: !!chapterId && isSearchRunnable(query, filters),
+    // Offline, a search fails and says so. The other modes pause it, neither
+    // loading nor failed, which each screen drew as "nothing found".
+    networkMode: "always",
+    // That mode turns this off unless it is asked for.
+    refetchOnReconnect: true,
   });
 }

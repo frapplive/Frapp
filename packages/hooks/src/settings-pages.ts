@@ -62,7 +62,7 @@ export type SettingsPage = {
  * theme, the way Microsoft Outlook's and Discord's settings lists give every
  * row its own symbol.
  */
-export type SettingsPageSymbol =
+type SettingsPageSymbol =
   | "notifications"
   | "chat"
   | "appearance"
@@ -610,7 +610,7 @@ export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
  * name, as today's Council settings has it (#7695). The list, the window's
  * title and search's hints all read it here.
  */
-export function settingsPageTitle(
+function settingsPageTitle(
   page: SettingsPage,
   ctx?: Pick<SettingsPagesContext, "council">,
 ): string {

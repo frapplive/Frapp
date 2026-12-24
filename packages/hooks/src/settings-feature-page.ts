@@ -32,15 +32,7 @@ export type FeatureTab = {
 };
 
 /** The sections every tab draws, in R12Chapter's order. */
-export const FEATURE_SECTIONS = [
-  "switch",
-  "rules",
-  "goal",
-  "tools",
-  "whoCan",
-] as const;
-
-export type FeatureSection = (typeof FEATURE_SECTIONS)[number];
+export type FeatureSection = "switch" | "rules" | "goal" | "tools" | "whoCan";
 
 /** The words of a feature page, the same on web and the phone. */
 export const FEATURE_PAGE_WORDS = {

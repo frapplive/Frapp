@@ -221,7 +221,7 @@ export interface PlusMenuModel {
 }
 
 /** What a form's held commit says when its kind is switched off. */
-export const PLUS_SWITCHED_OFF_WORD = "Off in Settings";
+const PLUS_SWITCHED_OFF_WORD = "Off in Settings";
 
 function listLabels(labels: string[]): string {
   if (labels.length <= 1) return labels.join("");

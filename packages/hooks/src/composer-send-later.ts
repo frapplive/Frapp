@@ -8,7 +8,7 @@ import { SCHEDULE_COPY } from "./scheduled-message-times";
  * box's words, files and picks, the message a staged reply answers, and
  * when. The same on web and the phone.
  */
-export type ScheduledSend = {
+type ScheduledSend = {
   text: string;
   attachments: OutboxAttachment[];
   mentionPicks: MentionPick[];
@@ -32,7 +32,7 @@ export type ComposerSendLater = {
  * Rejects a Send later that didn't go, once its toast has said why, so a
  * custom time's dialog or bubble stays open.
  */
-export class SendLaterRefused extends Error {
+class SendLaterRefused extends Error {
   constructor(line: string) {
     super(line);
     this.name = "SendLaterRefused";

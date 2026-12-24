@@ -380,15 +380,14 @@ describe("finding your chapter on the phone", () => {
       expect(find(START_WORDS.add("Kappa"))).not.toHaveLength(0);
     });
 
-    it("dims an answer to what was typed before, and hides one that found nothing", async () => {
+    it("keeps an answer to what was typed before as it is, and hides one that found nothing", async () => {
       state.search = answer([NEW]);
       await draw();
       await look("Kappa");
-      const dimmed = () =>
-        flatStyle(byTestId("find-results").props.style).opacity;
-      expect(dimmed()).toBeUndefined();
       await type(START_WORDS.findTitle, "Kappa T");
-      expect(dimmed()).toBe(opacity.inFlight);
+      const results = byTestId("find-results").props;
+      expect(results.accessibilityState).toEqual({ busy: true });
+      expect(flatStyle(results.style).opacity).toBeUndefined();
 
       state.search = answer([]);
       await look("Kappa Tau");
@@ -583,7 +582,7 @@ describe("finding your chapter on the phone", () => {
         expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
       });
 
-      it("dims an answer to what was typed before", async () => {
+      it("keeps an answer to what was typed before as it is", async () => {
         state.schools = answer([CRU]);
         await atSchool();
         await typeSchool("Cyp");
@@ -594,9 +593,9 @@ describe("finding your chapter on the phone", () => {
         expect(byTestId("find-schools").props.accessibilityState).toEqual({
           busy: true,
         });
-        expect(flatStyle(byTestId("find-schools").props.style).opacity).toBe(
-          opacity.inFlight,
-        );
+        expect(
+          flatStyle(byTestId("find-schools").props.style).opacity,
+        ).toBeUndefined();
       });
 
       it("says nothing of none by that name, or of a search that failed", async () => {

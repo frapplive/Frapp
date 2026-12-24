@@ -67,6 +67,7 @@ import {
   type FindMemory,
   type FindPlace,
   forgetFindFlow,
+  searchAgain,
   searchToStartWith,
   useFindFlow,
 } from "./use-find-flow";
@@ -857,6 +858,24 @@ describe("useFindFlow", () => {
       expect(again.now.kind).toBe("npc");
       again.do((flow) => flow.back?.());
       expect(again.now.typedIn).toBe("Cyprus-Rhodes University");
+    });
+
+    it("is the search again from an invite whose link was pasted, with what was typed", () => {
+      const first = open();
+      first.look("Kappa");
+      first.do((flow) => flow.paste());
+      first.do((flow) => flow.typeLink("app.frapp.live/join?token=abc123"));
+      first.do((flow) => flow.openLink());
+      first.unmount();
+
+      searchAgain();
+      const again = open();
+      expect(again.now.step).toBe("find");
+      expect(again.now.query).toBe("Kappa");
+      // Nothing was left to go back to.
+      forgetFindFlow();
+      searchAgain();
+      expect(open().now.step).toBe("find");
     });
 
     it("is another account's to start afresh, and so is another link", () => {

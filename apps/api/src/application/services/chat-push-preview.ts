@@ -4,6 +4,39 @@ import {
   withoutTitleMarkers,
 } from '@repo/validation';
 
+/** What a reader who may see an event reads where a message mentions it. */
+interface EventMentionWord {
+  /** Its name, inside other words. */
+  name: string;
+  /** Its whole line (`eventLine`), when the mention is all the text there is. */
+  line: string;
+}
+
+/**
+ * The events one reader may see, by lower-case id (`ChatEventNamesService`).
+ * One that isn't here reads "an event".
+ */
+export type EventMentionWords = ReadonlyMap<string, EventMentionWord>;
+
+/**
+ * `content` with the records it mentions in words, for one reader: an event in
+ * `events` by its name, and every other record as "a task", "an event" or "a
+ * document" (#6485, #6843), so nobody is told the name of one they can't open.
+ */
+export function withMentionsRead(
+  content: string,
+  events?: EventMentionWords,
+): string {
+  return plainRecordMentions(
+    content,
+    ownMentionOrigins(),
+    ({ kind, id }, alone) => {
+      const event = kind === 'event' ? events?.get(id) : undefined;
+      return alone ? event?.line : event?.name;
+    },
+  );
+}
+
 /**
  * The body of a single chat push: the first 200 characters of the message, or,
  * for a message with no text (a photo or file sent on its own), what was sent.
@@ -19,15 +52,16 @@ export function chatPushPreview(
     metadata?: Record<string, unknown> | null;
     forwarded_from?: ChatPushForwardedCopy | null;
   },
-  options: { withholdForwarded?: boolean } = {},
+  options: {
+    withholdForwarded?: boolean;
+    /** The mentioned events this reader may see; without it, none is named. */
+    events?: EventMentionWords;
+  } = {},
 ): string {
   // U+FFFC drawn as an "OBJ" box on the lock screen and in the list (#4346).
   // `ChatSendService` cleans what it saves; this covers a row written any other way.
   // A title's `#`s (#6415) are formatting, not words, as a client preview reads it.
-  // A mentioned record reads "a task", "an event" or "a document" (#6485,
-  // #6843): one push body goes to every reader, and only some of them may
-  // see the record's name.
-  const text = plain(row.content ?? '');
+  const text = plain(row.content ?? '', options.events);
   if (text) return cut(text);
   // A forward with no comment (#4864) previews the copy. A recipient who
   // blocked the original's author (`withholdForwarded`), or a copy whose
@@ -37,7 +71,10 @@ export function chatPushPreview(
     if (options.withholdForwarded || copy.deleted === true) {
       return 'Forwarded a message';
     }
-    const quoted = plain(typeof copy.content === 'string' ? copy.content : '');
+    const quoted = plain(
+      typeof copy.content === 'string' ? copy.content : '',
+      options.events,
+    );
     if (quoted) return cut(`Forwarded: ${quoted}`);
     if (copy.gif && typeof copy.gif === 'object') return 'Forwarded a GIF';
     return 'Forwarded a message';
@@ -72,9 +109,11 @@ export function ownMentionOrigins(): string[] {
 }
 
 /** A body as the push shows it: no object boxes, no title markers, trimmed. */
-function plain(content: string): string {
-  return withoutTitleMarkers(
-    plainRecordMentions(withoutObjectReplacement(content), ownMentionOrigins()),
+function plain(content: string, events?: EventMentionWords): string {
+  // Markers first, so a `#` that starts an event's name is kept.
+  return withMentionsRead(
+    withoutTitleMarkers(withoutObjectReplacement(content)),
+    events,
   ).trim();
 }
 

@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   attach: vi.fn(),
   detach: vi.fn(),
   invalidate: vi.fn(),
+  reports: vi.fn(),
   seen: vi.fn(),
   queryClient: { id: "query-client" },
 }));
@@ -37,6 +38,7 @@ vi.mock("@repo/hooks", () => ({
     screens: readonly string[],
     options: { enabled?: boolean },
   ) => state.seen(screens, options),
+  useReportQueueFollowsNotices: () => state.reports(),
   useViewerUserId: () => state.viewerId,
 }));
 vi.mock("@repo/chat-core/topic-attach", () => ({
@@ -62,6 +64,11 @@ beforeEach(() => {
   state.detach.mockClear();
   state.invalidate.mockClear();
   state.seen.mockClear();
+});
+
+it("keeps an open report queue in step with new reports (#9006)", () => {
+  renderHook(() => useNotificationSyncRuntime());
+  expect(state.reports).toHaveBeenCalled();
 });
 
 describe("useNotificationSyncRuntime: the change ping (#3929)", () => {

@@ -13,17 +13,21 @@ import {
   actWhenLine,
   actWhenParts,
   attendanceToWire,
+  chapterBaseRoleIds,
   DEFAULT_POINT_WORDS,
   eventInvitees,
   meetingDueLabel,
   sameTaskWho,
   taskWhoSuggestionFields,
   TASK_TITLE_MAX_LENGTH,
+  withAttendanceOff,
   type EventInviteCandidate,
   type PointWords,
   type TaskProofKind,
   type TaskWho,
 } from "@repo/validation";
+import { parseChapterRoles } from "./chapter-roles";
+import { chapterEventsOff } from "./event-who-reach";
 import { failureLine } from "./error-copy";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import { useActEventAudience, type ActResponse } from "./use-act";
@@ -189,7 +193,7 @@ export interface AskCardEdits {
 }
 
 /** A field on a card whose value Confirm can't send, with why. */
-export type AskCardField =
+type AskCardField =
   "amount" | "reason" | "taskName" | "taskPoints" | "eventPoints";
 
 /**
@@ -429,11 +433,7 @@ export function askCardShownAfter(
 type CardDoneMade = { id?: string | null; shown?: AiSuggestion | null };
 
 /** What a card says and links to once it was carried out. */
-export type AskCardDone = (
-  line: string,
-  page: string,
-  made: CardDoneMade,
-) => void;
+type AskCardDone = (line: string, page: string, made: CardDoneMade) => void;
 
 /** How a card's ending is told to the screen that holds it. */
 export interface AskCardEnds {
@@ -675,8 +675,9 @@ export interface AskEventInvitees {
 /**
  * The roles an event card names and the people each brings in (#6626,
  * #6359), by the event page's own rule (`eventInvitees`), so the card's
- * count and the made event's Who's coming never disagree (an alumnus is
- * held only when a role of theirs is named). Null for a card with no invite
+ * count and the made event's Who's coming never disagree: Everyone leaves
+ * out whom the chapter's Events switches do (#8816), read from `rolesData`
+ * (`GET /v1/roles`), and names nobody until that has loaded. Null for a card with no invite
  * list (one made before #5853) or one on the calendar only, which the card
  * says in words instead ({@link askEventInvitedLine}).
  */
@@ -684,6 +685,7 @@ export function askEventInvitees(
   event: NonNullable<AiSuggestion["new_event"]>,
   members: readonly EventInviteCandidate[],
   roleName: (roleId: string) => string | null,
+  rolesData: unknown,
 ): AskEventInvitees | null {
   const attendance = event.attendance;
   if (!attendance || attendance.calendarOnly) return null;
@@ -699,11 +701,18 @@ export function askEventInvitees(
     ...Object.values(attendance.roles).filter(invited),
     ...Object.values(attendance.people ?? {}).filter(invited),
   ];
+  const off = chapterEventsOff(rolesData);
+  const asked = off
+    ? {
+        ...attendanceToWire(withAttendanceOff(attendance, off)),
+        base_role_ids: chapterBaseRoleIds(parseChapterRoles(rolesData)),
+      }
+    : null;
   return {
     roles,
-    people: eventInvitees(attendanceToWire(attendance), members).map(
-      (member) => member.user_id,
-    ),
+    people: asked
+      ? eventInvitees(asked, members).map((member) => member.user_id)
+      : [],
     allRequired:
       statuses.length > 0 && statuses.every((status) => status === "required"),
   };

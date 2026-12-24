@@ -158,7 +158,7 @@ export class StudyHoursController {
   @ApiOkResponse({ type: SetStudyRequirementsResultDto })
   @ApiBadRequestResponse({
     description:
-      'The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus.',
+      'The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is left out of study hours by a role.',
   })
   @FeatureEvent(
     'study-hours-set',

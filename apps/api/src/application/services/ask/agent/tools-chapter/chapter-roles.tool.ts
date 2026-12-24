@@ -7,6 +7,8 @@ import {
   eventNamesPeople,
   eventSetsRolesApart,
   isModuleEnabled,
+  joinNames,
+  NO_BASE_ROLE_ENTRY,
 } from '@repo/validation';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { Event } from '#domain/entities/event.entity';
@@ -85,7 +87,7 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
     const forEvent =
       args.for_card === 'event' &&
       isModuleEnabled(context.enabledModules, 'events');
-    const [options, types, recent] = await Promise.all([
+    const [options, types, around] = await Promise.all([
       this.audience.options(context.chapterId, {
         groups: args.for_card === 'task',
         holders: true,
@@ -93,8 +95,9 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
       forEvent
         ? this.eventTypes.list(context.chapterId)
         : Promise.resolve([] as EventType[]),
-      forEvent ? this.recentOf(context) : Promise.resolve([]),
+      forEvent ? this.eventsAround(context) : Promise.resolve([] as Event[]),
     ]);
+    const recent = setApart(around, options.leftOut.events);
 
     const summary = [
       'Tiers, highest first, each with its roles and how many members hold each:',
@@ -113,13 +116,21 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
         `Roles in no tier: ${options.untiered.map(roleLine).join(', ')}`,
       );
     }
-    const alumni = [
-      ...options.tiers.flatMap((tier) => tier.roles),
-      ...options.untiered,
-    ].find((role) => role.systemKey === 'ALUMNI');
-    if (alumni) {
+    const names = new Map(
+      [...options.tiers.flatMap((tier) => tier.roles), ...options.untiered].map(
+        (role) => [role.id, role.name],
+      ),
+    );
+    const forTask = args.for_card === 'task';
+    const off = forTask ? options.leftOut.tasks : options.leftOut.events;
+    if (off.length > 0) {
+      const leftOut = off.map((entry) =>
+        entry === NO_BASE_ROLE_ENTRY
+          ? 'members with no base role'
+          : quoted(names.get(entry) ?? 'a role'),
+      );
       rows.push(
-        `Alumni (${quoted(alumni.name)}) are left out of an event unless a role or tier of theirs is invited.`,
+        `${forTask ? 'A task' : 'An event'} for everyone leaves out ${joinNames(leftOut)}, unless ${forTask ? 'it is for a role or person that names them' : 'a role, tier or person that names them is invited'}.`,
       );
     }
     if (args.for_card === 'task') {
@@ -135,13 +146,6 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
           ? `Event types: ${types.map((type) => `${quoted(type.name)} (${count(type.point_value ?? 0, 'point')}, ${type.is_mandatory ? 'required' : 'optional'} for everyone)`).join(', ')}`
           : 'The chapter has no event types.',
       );
-      const names = new Map<string, string>();
-      for (const role of [
-        ...options.tiers.flatMap((tier) => tier.roles),
-        ...options.untiered,
-      ]) {
-        names.set(role.id, role.name);
-      }
       for (const tier of options.tiers) names.set(`tier:${tier.id}`, tier.name);
       eventRows.push(
         recent.length > 0
@@ -156,7 +160,7 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
       for (const event of recent) {
         eventRows.push(
           `- ${quoted(event.name)} on ${longDay(event.start_time, context.timeZone)}: ${describeAttendance(
-            attendanceFromEvent(event),
+            attendanceFromEvent(event, options.leftOut.events),
             (id) => names.get(id),
             (id) => personNames.get(id),
           )}`,
@@ -200,31 +204,34 @@ export class ChapterRolesAgentTool implements AgentReadTool<Args> {
     return result;
   }
 
-  /** Events the asker can see that set roles apart, newest first. */
-  private async recentOf(context: AgentToolContext): Promise<Event[]> {
-    const events = await this.events.findByChapter(
-      context.chapterId,
-      context.userId,
-      {
-        endsAfter: new Date(
-          context.now.getTime() - RECENT_BACK_DAYS * DAY_MS,
-        ).toISOString(),
-        startsBefore: new Date(
-          context.now.getTime() + RECENT_BACK_DAYS * DAY_MS,
-        ).toISOString(),
-      },
-    );
-    // One line for a series, not one for each meeting of it.
-    const seen = new Set<string>();
-    return events
-      .filter((event) => eventSetsRolesApart(event))
-      .sort((a, b) => b.start_time.localeCompare(a.start_time))
-      .filter((event) => {
-        const key = event.name.trim().toLowerCase();
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .slice(0, RECENT_EVENTS_MAX);
+  /** The events the asker can see, some way back and ahead. */
+  private eventsAround(context: AgentToolContext): Promise<Event[]> {
+    return this.events.findByChapter(context.chapterId, context.userId, {
+      endsAfter: new Date(
+        context.now.getTime() - RECENT_BACK_DAYS * DAY_MS,
+      ).toISOString(),
+      startsBefore: new Date(
+        context.now.getTime() + RECENT_BACK_DAYS * DAY_MS,
+      ).toISOString(),
+    });
   }
+}
+
+/**
+ * The events that set roles apart, newest first. `off` is whom every event
+ * for everyone leaves out (#8816), which sets nobody apart.
+ */
+function setApart(events: readonly Event[], off: readonly string[]): Event[] {
+  // One line for a series, not one for each meeting of it.
+  const seen = new Set<string>();
+  return events
+    .filter((event) => eventSetsRolesApart(event, off))
+    .sort((a, b) => b.start_time.localeCompare(a.start_time))
+    .filter((event) => {
+      const key = event.name.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, RECENT_EVENTS_MAX);
 }

@@ -63,7 +63,7 @@ export const CHANNEL_MEETING_WORDS = {
   nothingToAdd: "That message has no words to put on an agenda",
 } as const;
 
-export function channelMeetingsQueryKey(chapterId: string | null | undefined) {
+function channelMeetingsQueryKey(chapterId: string | null | undefined) {
   // Under the events key, so every event write that invalidates the
   // calendar refreshes the headers too.
   return [...eventsQueryKey(chapterId), "channel-meetings"] as const;
@@ -73,7 +73,7 @@ export function channelMeetingsQueryKey(chapterId: string | null | undefined) {
  * Every channel's next meeting, for the viewer: one read for the whole chat
  * (`GET /v1/events/channel-meetings`), which each header picks its own from.
  */
-export function useChannelMeetings(options?: { enabled?: boolean }) {
+function useChannelMeetings(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({

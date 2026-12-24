@@ -61,6 +61,13 @@ export const ROLE_TIER_POSITION_MAX = 1000;
 export const EVENT_ROLE_IDS_MAX = 200;
 
 /**
+ * Roles a task for the whole chapter may add back of those its Tasks switches
+ * leave out (#8816). Bounds the request; the service checks each is a role of
+ * the chapter.
+ */
+export const TASK_ALSO_ROLES_MAX = 100;
+
+/**
  * Members one people list on an event may name (`required_user_ids`,
  * `optional_user_ids`, `excluded_user_ids`, #6304). Above any real chapter's
  * roster; past it, a role says it better.

@@ -163,7 +163,6 @@ export {
   FIRST_CHUNK_MAX_AGE_MS,
   FIRST_CHUNK_MESSAGE_LIMIT,
   TAIL_ROW_FORMAT,
-  toCacheableRows,
 } from "@repo/chat-core/first-chunk";
 
 /**

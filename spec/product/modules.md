@@ -101,7 +101,7 @@ Behavior: [`study-hours.md`](../behavior/study-hours.md). An event's own check-i
 
 - Members create events with name, description, location, start/end time, and optional recurrence rule: every member holds `events:create` by default (#3709). Point value and the mandatory flag are for officers who hold `events:update`; anyone else's event is worth 0 points and required for nobody.
 - **Recurring events:** Daily, weekly on chosen days, or monthly by date or by nth weekday, every N days, weeks or months, ending after a number of meetings or on a date, and keeping the wall-clock time across DST (#4488, #3662). Auto-generates individual event instances. Format and behavior: [`events.md` § Event Creation](../behavior/events.md#event-creation).
-- **Attendance by role:** an event is required, optional or not invited for everyone, and per role where a role differs (e.g. required for officers, optional for everyone else; or required for everyone but new members). Behavior: [`events.md` § Event Creation](../behavior/events.md#event-creation).
+- **Attendance by role:** an event is required, optional or not invited for everyone, and per role where a role differs (e.g. required for officers, optional for everyone else; or required for everyone but new members). Behavior: [`events.md` § Event Creation](../behavior/events.md#event-creation), and [§ Who everyone leaves out](../behavior/events.md#who-everyone-leaves-out).
 - Members check in themselves, from the phone's camera, the app or the web check-in page (during event time window + grace period). Only members the event invites can check in.
 - Check-in atomically creates an attendance record AND awards the event's point value.
 - **Excuses:** A member an event requires sends a one-line excuse before it or up to 48 hours after; the event's creator (or an officer who can edit events) approves or declines it, and approval marks them EXCUSED. Admins can also mark members EXCUSED with an optional reason. Excused members are not penalized ([`events.md` § Excuses](../behavior/events.md#excuses)).
@@ -169,7 +169,7 @@ Behavior: [`study-hours.md`](../behavior/study-hours.md). An event's own check-i
 
 ## Alumni
 
-- Alumni is a system role with limited permissions: chat where each channel's lists admit them, view member directory. The seeded set, and why the restrictions are enforced in the domain services rather than by the permission guard, are owned by [`../behavior/alumni.md`](../behavior/alumni.md).
+- Alumni is a system role with limited permissions: chat where each channel's lists admit them, view member directory. What alumni start left out of, and what stays tied to the role: [`../behavior/alumni.md`](../behavior/alumni.md).
 - **Alumni directory:** Searchable list with optional self-reported fields (graduation year, current city, current company).
 - **Alumni channel:** Default `#alumni` channel seeded on chapter creation.
 - **Donation link:** Optional external URL in chapter settings. "Support the Chapter" button shown to alumni.

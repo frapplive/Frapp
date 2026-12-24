@@ -19,7 +19,19 @@ for walk in ${WALKS:-member new invite}; do
   # A recording stops at three minutes, so the walk is filmed in parts.
   ( for n in $(seq 1 16); do timeout 185 adb shell screenrecord --time-limit 170 "/sdcard/$walk$n.mp4" </dev/null; done ) & rec=$!
   timeout 2700 maestro test "$here/$walk.yaml" --test-output-dir "$out/shots" --debug-output "$out/debug" </dev/null 2>&1 | tail -90
-  code="${PIPESTATUS[0]}"; [ "$code" = 0 ] || a exec-out screencap -p >"$out/stopped.png"
+  code="${PIPESTATUS[0]}"
+  # The app stops for three seconds as each keyboard opens (variant.sh). A Pixel 6, 1080 by 2400.
+  if [ "$walk $code" = "chat 0" ]; then
+    pic() { a exec-out screencap -p >"$out/shots/$1.png"; }
+    a shell input tap 311 1297; sleep 15; pic 64-chat
+    a shell input tap 393 2273; sleep 14; pic 65-chat-after-the-stall
+    a shell input text h; sleep 6; pic 66-chat-one-letter
+    a shell input text ello; sleep 6; pic 67-chat-typed
+    a shell input keyevent 4; sleep 5; pic 68-keyboard-away
+    a shell input tap 393 2273; sleep 14; pic 69-again-after-the-stall
+    a shell input text there; sleep 6; pic 690-again-typed
+  fi
+  [ "$code" = 0 ] || a exec-out screencap -p >"$out/stopped.png"
   kill $rec 2>/dev/null; a shell pkill -INT screenrecord; sleep 3
   for n in $(seq 1 16); do a pull "/sdcard/$walk$n.mp4" "$out/v$n.mp4" >/dev/null 2>&1 && echo "file '$out/v$n.mp4'" >>"$out/parts.txt"; done
   "$(node -p 'require("ffmpeg-static")')" -loglevel error -y -f concat -safe 0 -i "$out/parts.txt" -c copy "$out/v.mp4"

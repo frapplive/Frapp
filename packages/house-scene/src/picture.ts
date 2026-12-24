@@ -1,9 +1,10 @@
-import { DUSK, isInside, leafy } from "./camera";
+import { isInside, leafy } from "./camera";
 import { PAPER, fade } from "./draw/colours";
 import { clamp, ease, lerp, span } from "./draw/maths";
 import { grainTile } from "./draw/paper";
 import { room } from "./room/room";
 import type { Parts } from "./scene-parts";
+import { DUSK } from "./stands";
 import { garden } from "./street/garden";
 import { ground } from "./street/ground";
 import { doorway, front, house } from "./street/front";

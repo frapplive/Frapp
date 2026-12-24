@@ -301,6 +301,17 @@ describe('PlanChangeService', () => {
       );
     });
 
+    it('uses free months first on coming back, and charges nothing', async () => {
+      const given = {
+        ...onSummer,
+        items: subscription({}, '2028-10-01T10:00:00.000Z').items,
+      };
+      on('2028-06-10', given);
+      await service.endSummerOff('ch-1', false);
+      const [, { giveUp }] = provider.setSummerOff.mock.calls[0];
+      expect((giveUp as Date).toISOString()).toMatch(/^2028-08-10/);
+    });
+
     it('charges a card today only when told to', async () => {
       on('2028-06-10', onSummer);
       await expect(service.endSummerOff('ch-1', false)).rejects.toThrow(

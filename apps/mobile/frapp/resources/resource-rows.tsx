@@ -51,7 +51,7 @@ export function FileLead({
 }
 
 /** A folder's lead (R4Phones). */
-export function FolderLead() {
+function FolderLead() {
   return <Face name={null} shape="thing" size="medium" symbol="folder" />;
 }
 

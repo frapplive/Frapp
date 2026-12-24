@@ -33,7 +33,7 @@ export type Area = (typeof AREAS)[number];
 export type Fact = Area | `issue:${number}`;
 
 /** The fact for one issue or pull request. */
-export const itemFact = (number: number): Fact => `issue:${number}`;
+const itemFact = (number: number): Fact => `issue:${number}`;
 
 /** The item a fact names, or null for a list. */
 export function itemOf(fact: string): number | null {

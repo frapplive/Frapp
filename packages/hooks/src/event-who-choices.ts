@@ -1,6 +1,13 @@
 import { useCallback, useMemo } from "react";
-import { roleColorOrNull } from "@repo/validation";
-import { attendanceTargets, type AttendanceTargetRow } from "./attendance-targets";
+import {
+  NO_BASE_ROLE_ENTRY,
+  NO_BASE_ROLE_LABEL,
+  roleColorOrNull,
+} from "@repo/validation";
+import {
+  attendanceTargets,
+  type AttendanceTargetRow,
+} from "./attendance-targets";
 import { memberLabel } from "./display-names";
 import { matchesWordStarts } from "./fuzzy-match";
 import type { MemberAvatarTint } from "./member-avatar-color";
@@ -35,7 +42,7 @@ export const WHO_FINDER_WORDS = {
  * a tier's, or a role's or class's people, so a line reads as a set before
  * its name is read.
  */
-export type WhoChoiceMark = "chapter" | "tier" | "role" | "group";
+type WhoChoiceMark = "chapter" | "tier" | "role" | "group";
 
 /**
  * How a person's line looks, as a chat row draws them: their photo or
@@ -146,8 +153,6 @@ export function useWhoLooks(): (userId: string) => WhoLook {
 export interface WhoChoices {
   /** Tiers and roles, then people, each by name. */
   choices: WhoChoice[];
-  /** How many active members the chapter has: "Everyone 47". */
-  memberCount: number | null;
   /** A role's or tier's name, or a person's, for a chip. */
   nameOf: (kind: "role" | "person", id: string) => string;
   loading: boolean;
@@ -156,6 +161,33 @@ export interface WhoChoices {
   error?: unknown;
   retrying?: boolean;
   retry?: () => void;
+}
+
+/**
+ * Members with no base role, as a line of a finder (#8816): Not invited and
+ * Left out add them, so a finder only ever lists them to be ticked off.
+ */
+export function noBaseRoleChoice(
+  line: { detail?: string; section?: string } = {},
+): WhoChoice {
+  return {
+    kind: "role",
+    id: NO_BASE_ROLE_ENTRY,
+    name: NO_BASE_ROLE_LABEL,
+    mark: "role",
+    ...line,
+  };
+}
+
+/** `choices` with their line after the roles, while `picked` holds them. */
+export function withNoBaseRoleChoice(
+  choices: WhoChoice[],
+  picked: readonly string[],
+): WhoChoice[] {
+  if (!picked.includes(NO_BASE_ROLE_ENTRY)) return choices;
+  const roles = choices.filter((choice) => choice.kind === "role");
+  const people = choices.filter((choice) => choice.kind === "person");
+  return [...roles, noBaseRoleChoice(), ...people];
 }
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -185,8 +217,15 @@ export function whoChoicesMatching(
 export function whoChoicesFrom(
   rolesData: unknown,
   tiersData: unknown,
-  members: readonly { user_id?: string | null; display_name?: string | null }[] | undefined,
-  options: { people: boolean; roles: boolean; rolesLoaded: boolean; tiersLoaded: boolean },
+  members:
+    | readonly { user_id?: string | null; display_name?: string | null }[]
+    | undefined,
+  options: {
+    people: boolean;
+    roles: boolean;
+    rolesLoaded: boolean;
+    tiersLoaded: boolean;
+  },
 ): Omit<WhoChoices, "loading" | "failed"> {
   const targets = attendanceTargets(rolesData, tiersData, [], "", {
     missingRole: options.rolesLoaded ? "Removed role" : "Role",
@@ -224,7 +263,6 @@ export function whoChoicesFrom(
   people.sort(byName);
   return {
     choices: [...roles, ...people],
-    memberCount: members ? names.size : null,
     nameOf: (kind, id) =>
       kind === "role"
         ? targets.nameOf(id)
@@ -270,7 +308,8 @@ export function useWhoChoices(
   return {
     ...built,
     loading:
-      membersQuery.isLoading || (roles && (rolesQuery.isLoading || tiersQuery.isLoading)),
+      membersQuery.isLoading ||
+      (roles && (rolesQuery.isLoading || tiersQuery.isLoading)),
     failed: membersQuery.isError,
     error: membersQuery.error ?? undefined,
     retrying: membersQuery.isFetching,

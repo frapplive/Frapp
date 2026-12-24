@@ -433,7 +433,6 @@ export function useMinutesStartCard({
         await requestDraft.mutateAsync({
           id,
           body: {
-            ...(text ? { notes: text } : {}),
             expected_updated_at: fresh.updated_at,
             meeting_date: meetingLocalDay(eventStart),
           },

@@ -13,14 +13,6 @@ vi.mock("./use-frapp-client", () => ({
   useActiveChapterId: () => "chapter-1",
   useFrappClient: () => ({}),
 }));
-vi.mock("./use-roles", () => ({
-  useRoles: () => ({
-    data: [
-      { id: "alumni", system_key: "ALUMNI" },
-      { id: "officer", system_key: null },
-    ],
-  }),
-}));
 vi.mock("./use-chapters", () => ({
   useListChapters: () => ({
     data: [
@@ -32,11 +24,18 @@ vi.mock("./use-chapters", () => ({
 
 vi.mock("./use-user", () => ({ useViewerUserId: () => "viewer-1" }));
 
-import { useRequiredOfViewer } from "./use-event-excuses";
+import {
+  useAttendanceOfViewer,
+  useRequiredOfViewer,
+} from "./use-event-excuses";
 
 const requiredOf = (ids: string[]) => {
   roleIds = ids;
   return renderHook(() => useRequiredOfViewer()).result.current;
+};
+const invitedOf = (ids: string[]) => {
+  roleIds = ids;
+  return renderHook(() => useAttendanceOfViewer()).result.current.invited;
 };
 
 describe("useRequiredOfViewer", () => {
@@ -80,12 +79,41 @@ describe("useRequiredOfViewer", () => {
     expect(requiredOf(["member"])(event)).toBe(true);
   });
 
-  it("holds an alumnus only to an event that names one of their roles", () => {
-    // The server's rule (`holdsTo`): the default alone never holds them.
-    const everyone = { is_mandatory: true, others_invited: true };
-    expect(requiredOf(["alumni"])(everyone)).toBe(false);
+  // An event made before the Events switches (#8816) shows itself to alumni
+  // and asks them nothing.
+  it("asks a role the event doesn't hold for nothing, unless it names them", () => {
+    const older = {
+      is_mandatory: true,
+      others_invited: true,
+      unheld_role_ids: ["alumni"],
+    };
+    expect(requiredOf(["alumni"])(older)).toBe(false);
+    expect(invitedOf(["alumni"])(older)).toBe(false);
+    expect(requiredOf(["member"])(older)).toBe(true);
+    const named = { ...older, required_role_ids: ["alumni"] };
+    expect(requiredOf(["alumni"])(named)).toBe(true);
+    expect(invitedOf(["alumni"])(named)).toBe(true);
+  });
+
+  // An event for everyone made since: whom the switches left out are listed on
+  // it, whatever the role is called.
+  it("asks nothing of a role or a missing base role the event leaves out", () => {
+    const everyone = {
+      is_mandatory: true,
+      others_invited: true,
+      excluded_role_ids: ["alumni", "advisor"],
+      no_base_role: "not_invited",
+      base_role_ids: ["member", "alumni"],
+    };
+    expect(requiredOf(["member"])(everyone)).toBe(true);
+    expect(invitedOf(["advisor", "member"])(everyone)).toBe(false);
+    expect(requiredOf(["advisor", "member"])(everyone)).toBe(false);
+    expect(invitedOf(["officer"])(everyone)).toBe(false);
     expect(
-      requiredOf(["alumni"])({ ...everyone, required_role_ids: ["alumni"] }),
+      invitedOf(["officer"])({ ...everyone, no_base_role: "optional" }),
+    ).toBe(true);
+    expect(
+      requiredOf(["advisor"])({ ...everyone, required_user_ids: ["viewer-1"] }),
     ).toBe(true);
   });
 });

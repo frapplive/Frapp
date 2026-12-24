@@ -444,9 +444,9 @@ describe('RbacService self-assignable roles (#4958)', () => {
       expect(audit.record).not.toHaveBeenCalled();
     });
 
-    it('refuses an alum, as the database answers', async () => {
+    it('refuses someone their roles leave out of events, as the database answers', async () => {
       memberRepo.setSelfAssignedRole.mockResolvedValueOnce({
-        outcome: 'alumni',
+        outcome: 'left_out',
         role_ids: null,
       });
       expect(

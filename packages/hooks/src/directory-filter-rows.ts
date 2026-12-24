@@ -19,7 +19,7 @@ import {
  */
 
 /** Status's options, the same two on both apps. */
-export const DIRECTORY_STATUS_OPTIONS: readonly {
+const DIRECTORY_STATUS_OPTIONS: readonly {
   value: "active" | "pending";
   label: string;
 }[] = [

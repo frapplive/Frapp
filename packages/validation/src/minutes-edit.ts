@@ -14,8 +14,8 @@ import {
 
 /**
  * The minutes' section editor, shared by the web's page
- * (`apps/web/components/meetings/minutes-page.tsx`) and the phone's
- * (`apps/mobile/components/minutes/minutes-editor.tsx`, #4412), so the two
+ * (`apps/web/frapp/minutes/minutes-editor.tsx`) and the phone's
+ * (`apps/mobile/frapp/minutes/minutes-editor.tsx`, #4412), so the two
  * clean, compare and word a save the same way and never feel like two
  * systems (Paul, 2026-11-19).
  */

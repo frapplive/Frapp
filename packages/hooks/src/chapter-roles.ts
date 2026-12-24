@@ -1,7 +1,9 @@
 import {
   isEveryoneRole,
+  readRoleInclusion,
   roleColorOrNull,
   WILDCARD_PERMISSION,
+  type RoleInclusion,
 } from "@repo/validation";
 
 /*
@@ -37,7 +39,7 @@ export type ChapterRole = {
   display_order: number;
   /** Its tier, or `null` outside the tiers. */
   tier_id: string | null;
-};
+} & RoleInclusion;
 
 /**
  * Whether a role is locked: nobody adds it to or removes it from a member
@@ -84,6 +86,7 @@ export function parseChapterRoles(data: unknown): ChapterRole[] {
         display_order:
           typeof role.display_order === "number" ? role.display_order : 0,
         tier_id: typeof role.tier_id === "string" ? role.tier_id : null,
+        ...readRoleInclusion(role),
       },
     ];
   });

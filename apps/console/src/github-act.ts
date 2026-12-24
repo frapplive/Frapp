@@ -157,7 +157,7 @@ export interface Acts {
 }
 
 /** What a release says on the issue. */
-export interface ReleaseFacts {
+interface ReleaseFacts {
   lastActivityAt: Date;
   /** The Claude account behind the newest activity, when one is known. */
   lastBy: string | null;
@@ -166,7 +166,7 @@ export interface ReleaseFacts {
 }
 
 /** The comment a release leaves, so the next agent takes up the work instead of starting over. */
-export function releaseWords(facts: ReleaseFacts, now: Date): string {
+function releaseWords(facts: ReleaseFacts, now: Date): string {
   const hours = Math.max(0, Math.floor((now.getTime() - facts.lastActivityAt.getTime()) / 3_600_000));
   const where = [facts.branch ? `Branch: \`${facts.branch}\`.` : null, facts.pull !== null ? `Pull request: #${facts.pull} (left open).` : null].filter(Boolean).join(" ");
   return (

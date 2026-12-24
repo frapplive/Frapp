@@ -147,7 +147,7 @@ export const noDeepWords = (label: string | null) =>
   label ? `${label} has no deep task. Add one in Settings, Starting agents.` : "No Claude account has a deep task yet. Add one in Settings, Starting agents.";
 
 /** The deep task of an account, when its person stored one: what `Account` says of the standard task, said of it. */
-export interface DeepTask {
+interface DeepTask {
   setAt: Date;
   promptSeenAt: Date | null;
   promptVersion: number | null;
@@ -176,7 +176,7 @@ export const ANSWER_RESERVE = reserveWith(HUB_ENABLED);
 /** The kinds of start the reserve is kept from: an answer, and a test of a start address, may use the whole hour. */
 const usesReserve = (kind: AnyKind) => kind === "answer" || kind === "test";
 /** How many more starts of this kind an account takes this hour. */
-export const roomFor = (account: Pick<Account, "room" | "planRoom">, kind: AnyKind) => (usesReserve(kind) ? account.room : account.planRoom);
+const roomFor = (account: Pick<Account, "room" | "planRoom">, kind: AnyKind) => (usesReserve(kind) ? account.room : account.planRoom);
 /** Why a plan or build is refused while only the reserve is left. */
 const reserveWords = (label: string, reserve: number) =>
   `${label} has made ${STARTS_AN_HOUR - reserve} starts in the last hour; its last ${reserve} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`;
@@ -261,7 +261,7 @@ export const BUILD_HOLD_MINUTES = GIVE_BACK_MINUTES + 6;
  */
 export const METER_FRESH_MINUTES = 10;
 /** Untaken starts in a row it takes for an account whose fresh meter says it has room to count as not picking up (`SILENT_SINCE`). */
-export const UNTAKEN_WITH_ROOM = 3;
+const UNTAKEN_WITH_ROOM = 3;
 
 /** When the console tests a silent account next: a time (one at or before now is due), or "waiting" while a test it sent may yet check in. */
 export type NextTest = Date | "waiting";
@@ -755,7 +755,7 @@ export interface Started {
 }
 
 /** A start as its own agent reads it with get_start: its kind, the fixed steps for it, and the ids it carries. */
-export interface StartSteps {
+interface StartSteps {
   start: number;
   kind: AnyKind;
   /** Which of the account's tasks it fired (#7010). */
@@ -783,7 +783,7 @@ export interface StartSteps {
 }
 
 /** What a job's agent reads with get_start (#7584): the kind's steps, then the job's own: its name and its skill. */
-export const jobSteps = (job: Pick<JobDefinition, "name" | "skill">) =>
+const jobSteps = (job: Pick<JobDefinition, "name" | "skill">) =>
   `${START_STEPS.job}\n\nThe job: ${job.name}. Its skill: \`.claude/skills/${job.skill}/SKILL.md\`.`;
 
 /**
@@ -806,7 +806,7 @@ export const PLAN_OF_START = `${PLAN_CHAIN}where p.state = 'built' order by p.id
 export const movedWords = (start: number, login: string) => `Start ${start} was moved to another account by ${login}: stop, push nothing, and check in as done.`;
 
 /** What a build moved off its account carries to the start that takes it over (#7732): the start it came from, and what that one kept. */
-export const movedSteps = (from: number, branch: string | null, pull: number | null) =>
+const movedSteps = (from: number, branch: string | null, pull: number | null) =>
   branch || pull !== null
     ? `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit. Check out ${branch ? `its branch ${branch}` : `the head branch of its pull request #${pull}`} (if it is not on the remote, it was never pushed: build from main) and merge main in with \`npm run merge:main\` (never a rebase or a force-push), read_notes and list_agents for how far it got, and carry on from its step${pull !== null ? `, on pull request #${pull} rather than a new one` : ""}. If its pull request merged meanwhile, start from main on a new branch.`
     : `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit before it pushed a branch: build the plan from main.`;
@@ -1202,7 +1202,7 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
  * hour, the most recent first; then the rest, which `choose` breaks by room. The old "fewest at work" order sent every start to an
  * account whose task had stopped running, since nothing of it was ever at work.
  */
-export function byOrder(a: Pick<Account, "label" | "lastCheckInAt">, b: Pick<Account, "label" | "lastCheckInAt">, now: Date): number {
+function byOrder(a: Pick<Account, "label" | "lastCheckInAt">, b: Pick<Account, "label" | "lastCheckInAt">, now: Date): number {
   const listed = (account: Pick<Account, "label">) => {
     const at = ACCOUNT_ORDER.indexOf(account.label);
     return at < 0 ? ACCOUNT_ORDER.length : at;

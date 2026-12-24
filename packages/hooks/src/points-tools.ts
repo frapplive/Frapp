@@ -104,7 +104,7 @@ export const POINTS_LEDGER_WORDS = {
 } as const;
 
 /** The size of one page of the ledger, as today's. */
-export const LEDGER_PAGE_SIZE = 100;
+const LEDGER_PAGE_SIZE = 100;
 
 /** Who reaches the ledger, and who may adjust from it. */
 export function ledgerAccess(
@@ -230,7 +230,7 @@ const ANY_FILTERS: LedgerFilters = {
 
 export type FilterOption<T extends string> = { value: T; label: string };
 
-export function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
+function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
   return [
     { value: "ALL", label: POINTS_LEDGER_WORDS.anyCategory },
     ...POINT_CATEGORIES.map((category) => ({
@@ -374,7 +374,7 @@ export function usePointsLedger(options?: { member?: string | null }) {
 // ── Adjust points ───────────────────────────────────────────────────────
 
 /** The shortest reason the form takes, for the audit trail. */
-export const ADJUST_REASON_MIN = 8;
+const ADJUST_REASON_MIN = 8;
 
 export const ADJUST_WORDS = {
   /** Opened from a member's page, it names them (`spec/behavior/points.md`). */

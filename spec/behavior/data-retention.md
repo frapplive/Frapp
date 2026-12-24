@@ -63,6 +63,7 @@ A line marked *(untested)* is built but no test pins it.
 - Chat attachments are not deleted *(untested)*.
 - Service-hour proof files are not deleted, though one can show a face or a name *(untested)*. Whether they should be is open in #3425.
 - The meeting's once-a-day limit on asking for minutes outlives the asker's row, so deleting an account can't be used to send another reminder.
+- Two short-lived rows are left to run out. Where an officer's phone was while it showed a check-in code goes within 10 minutes of that check-in closing. The row saying who is recording a meeting holds an id and times, and goes when the recording stops or the meeting is recorded again.
 
 ### Removing a member
 

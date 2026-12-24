@@ -130,6 +130,8 @@ export class SceneState {
 
   /** The free part of the screen, easing after the one the app gives. */
   frame: HouseFrame = { top: 56, right: 0, bottom: 200, left: 0 };
+  /** The one the app gives, where that is going. */
+  heading: HouseFrame | null = null;
   /**
    * The same, as it was when you left each place outside. A place you walk
    * away from keeps it, so it doesn't slide about under you on the way.

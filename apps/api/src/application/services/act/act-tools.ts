@@ -15,6 +15,7 @@ import {
   attendanceFromEvent,
   attendanceInvitesNobody,
   attendanceOnCalendarOnly,
+  attendanceSetApart,
   attendanceToWire,
   describeAttendance,
   EVENT_ATTENDANCE_LABELS,
@@ -25,9 +26,11 @@ import {
   formatRepeatRule,
   formatTaskRepeatRule,
   isModuleEnabled,
+  NO_BASE_ROLE_ENTRY,
   nextTaskRepeatDate,
   taskFollowerEntry,
   taskWhoSuggestionFields,
+  withAttendanceOff,
   type EventAttendanceDraft,
   type EventAttendanceStatus,
   type TaskWho,
@@ -57,6 +60,7 @@ import {
   rosterOf,
   type AudienceEntry,
   type AudienceMember,
+  type AudienceOptions,
 } from './act-audience';
 import { ActPeopleResolver } from './act-people';
 import {
@@ -187,6 +191,34 @@ function withoutRequired(draft: EventAttendanceDraft): EventAttendanceDraft {
   return { ...draft, everyone: soften(draft.everyone), roles, people };
 }
 
+/**
+ * `filled` with a tier's invitation reaching the roles in it that everyone
+ * leaves out (#8816): naming the tier names them, as on the event itself,
+ * unless `said` answers one on its own. A tier the card won't keep (it
+ * matches everyone, or the event is on the calendar only) has its answer
+ * given to those roles; one it keeps already speaks for them.
+ */
+function withTiersReachingOff(
+  said: EventAttendanceDraft,
+  filled: EventAttendanceDraft,
+  tiers: AudienceOptions['tiers'],
+  calendarOnly: boolean,
+): EventAttendanceDraft {
+  const roles = { ...filled.roles };
+  // Lowest first, so a role in two tiers takes the stronger answer.
+  for (const status of ['optional', 'required'] as const) {
+    for (const tier of tiers) {
+      if (said.roles[`tier:${tier.id}`] !== status) continue;
+      for (const { id } of tier.roles) {
+        if (!filled.off?.includes(id) || said.roles[id]) continue;
+        if (calendarOnly || status === filled.everyone) roles[id] = status;
+        else delete roles[id];
+      }
+    }
+  }
+  return { ...filled, roles };
+}
+
 interface ActDraftInvite {
   draft: EventAttendanceDraft;
 }
@@ -205,8 +237,11 @@ export function inviteesLine(
   tierRoles: ReadonlyMap<string, readonly string[]>,
   roster: readonly AudienceMember[],
 ): string | null {
+  // Whoever "everyone" leaves out anyway (#8816) isn't set apart by the card.
   const setApart = Object.entries(attendance.roles).filter(
-    ([, status]) => status !== attendance.everyone,
+    ([key, status]) =>
+      status !== attendance.everyone &&
+      !(status === 'not_invited' && attendance.off?.includes(key)),
   );
   // `describeAttendance` names up to two people in each answer in full; past
   // that it reads "A, B +1", and only this line names the rest.
@@ -248,6 +283,33 @@ export function inviteesLine(
   return parts.length > 0 ? parts.join('; ') : null;
 }
 
+/**
+ * Each role and tier by its attendance key, for the card's line, and the
+ * roles in each tier by its key.
+ */
+function entryNames(options: AudienceOptions): {
+  names: Map<string, string>;
+  tierRoles: Map<string, string[]>;
+  roleIds: string[];
+} {
+  const names = new Map<string, string>();
+  const tierRoles = new Map<string, string[]>();
+  for (const tier of options.tiers) {
+    names.set(`tier:${tier.id}`, tier.name);
+    tierRoles.set(
+      `tier:${tier.id}`,
+      tier.roles.map((role) => role.id),
+    );
+    for (const role of tier.roles) names.set(role.id, role.name);
+  }
+  for (const role of options.untiered) names.set(role.id, role.name);
+  return {
+    names,
+    tierRoles,
+    roleIds: [...names.keys()].filter((key) => !key.startsWith('tier:')),
+  };
+}
+
 const ATTENDANCE_STRENGTH: Record<EventAttendanceStatus, number> = {
   not_invited: 0,
   optional: 1,
@@ -263,9 +325,10 @@ const ATTENDANCE_STRENGTH: Record<EventAttendanceStatus, number> = {
  * today, the role named on its own keeping its own answer (as is a tier
  * that holds no roles, so a list of only it still reads as nobody). A role the
  * chapter no longer has (one copied from an old event), and an entry that
- * matches everyone, are left out. Null when a tier is not in `tierRoles`.
+ * matches everyone, are left out, except an invitation to a role everyone
+ * doesn't reach (`off`). Null when a tier is not in `tierRoles`.
  */
-export function attendanceByRole(
+function attendanceByRole(
   draft: EventAttendanceDraft,
   tierRoles: ReadonlyMap<string, readonly string[]>,
   knownRoles: ReadonlySet<string>,
@@ -293,10 +356,21 @@ export function attendanceByRole(
   for (const [key, status] of named) roles[key] = status;
   for (const [key, status] of Object.entries(roles)) {
     if (key.startsWith('tier:')) continue;
-    if (status === draft.everyone || !knownRoles.has(key)) delete roles[key];
+    if (key === NO_BASE_ROLE_ENTRY) continue;
+    if (
+      !knownRoles.has(key) ||
+      (status === draft.everyone && !draft.off?.includes(key))
+    ) {
+      delete roles[key];
+    }
   }
   // People named one by one (#6304) pass through as they are.
-  return { everyone: draft.everyone, roles, people: draft.people ?? {} };
+  return {
+    everyone: draft.everyone,
+    ...(draft.off ? { off: draft.off } : {}),
+    roles,
+    people: draft.people ?? {},
+  };
 }
 
 /**
@@ -319,7 +393,13 @@ function attendanceLine(
     Object.keys(draft.roles).flatMap((key) => tierRoles.get(key) ?? []),
   );
   const apart = Object.entries(draft.roles)
-    .filter(([key, status]) => status === draft.everyone && inTiers.has(key))
+    .filter(
+      ([key, status]) =>
+        status === draft.everyone &&
+        inTiers.has(key) &&
+        // It reads "everyone else and Alumni" already (#8816).
+        (draft.everyone === 'not_invited' || !draft.off?.includes(key)),
+    )
     .map(([key]) => names.get(key))
     .filter((name): name is string => Boolean(name));
   if (apart.length === 0) return line;
@@ -767,7 +847,7 @@ export class CreateTaskActTool implements ActTool {
  * meets on the first meeting's weekday or day of the month. How long it runs
  * is the form's to change (the card's Edit).
  */
-export function proposedRepeatRule(
+function proposedRepeatRule(
   repeats: ActRepeat,
   date: string,
   timeZone: string,
@@ -976,14 +1056,24 @@ export class CreateEventActTool implements ActTool {
             ? { kind: 'event' as const, name: earlier.name }
             : null;
 
+    // Whom an event for everyone leaves out (#8816): the server does it to
+    // whatever this card creates, so the card says it, and one of them the
+    // member asked for is kept as invited.
+    const options = await this.audience.options(context.chapterId, {
+      groups: false,
+    });
+    const off = options.leftOut.events;
     let attendance: EventAttendanceDraft;
     let attendanceFrom: { kind: 'event'; name: string } | null = null;
     if (invite) {
       attendance = invite.draft;
-    } else if (copiesInvite && earlier && eventSetsRolesApart(earlier)) {
+    } else if (copiesInvite && earlier && eventSetsRolesApart(earlier, off)) {
       // Who it invites. Whether it is on the calendar only is this card's
       // own (#6099): the loop says so, never last year's event.
-      attendance = { ...attendanceFromEvent(earlier), calendarOnly: false };
+      attendance = {
+        ...attendanceFromEvent(earlier, off),
+        calendarOnly: false,
+      };
       attendanceFrom = { kind: 'event', name: earlier.name };
     } else {
       // Attendance not said follows the type, as the event form does.
@@ -995,16 +1085,26 @@ export class CreateEventActTool implements ActTool {
         roles: {},
       };
     }
-    if (calendarOnly) attendance = attendanceOnCalendarOnly(attendance);
     if (!setsRequirements) attendance = withoutRequired(attendance);
+    attendance = withTiersReachingOff(
+      attendance,
+      withAttendanceOff(attendance, off),
+      options.tiers,
+      calendarOnly,
+    );
+    if (calendarOnly) attendance = attendanceOnCalendarOnly(attendance);
     if (attendanceInvitesNobody(attendanceToWire(attendance))) {
       return { status: 'unclear', missing: 'invitees' };
     }
     // People named, or copied from an earlier event, read by name (#6304);
     // the roster also says who the roles bring in (#6359).
+    const setsRoles =
+      attendance.everyone === 'not_invited' ||
+      Object.entries(attendance.roles).some(
+        ([key, status]) => status !== 'not_invited' || !off.includes(key),
+      );
     const setsApart =
-      Object.keys(attendance.people ?? {}).length > 0 ||
-      Object.keys(attendance.roles).length > 0;
+      Object.keys(attendance.people ?? {}).length > 0 || setsRoles;
     const members = setsApart ? rosterOf(await roster()) : [];
     const personNames = new Map(
       members.map((member) => [member.userId, member.name]),
@@ -1027,10 +1127,8 @@ export class CreateEventActTool implements ActTool {
       (id) => personNames.get(id),
     );
     let tierRoles = new Map<string, string[]>();
-    if (Object.keys(attendance.roles).length > 0) {
-      // A failed read fails the card rather than telling the loop that a
-      // name it read from chapter_roles is wrong.
-      const read = await this.entryNames(context);
+    if (setsRoles) {
+      const read = entryNames(options);
       tierRoles = read.tierRoles;
       line = attendanceLine(
         attendance,
@@ -1067,7 +1165,7 @@ export class CreateEventActTool implements ActTool {
         points_from: pointsFrom,
         event_type_id: type?.id ?? null,
         is_mandatory: attendance.everyone === 'required',
-        attendance,
+        attendance: attendanceSetApart(attendance),
         attendance_line: line,
         invitees_line: inviteesLine(attendance, tierRoles, members),
         attendance_from: attendanceFrom,
@@ -1135,36 +1233,6 @@ export class CreateEventActTool implements ActTool {
       }
     }
     return { draft: { everyone, roles, people } };
-  }
-
-  /**
-   * Each role and tier by its attendance key, for the card's line, and the
-   * roles in each tier by its key.
-   */
-  private async entryNames(context: ActToolContext): Promise<{
-    names: Map<string, string>;
-    tierRoles: Map<string, string[]>;
-    roleIds: string[];
-  }> {
-    const options = await this.audience.options(context.chapterId, {
-      groups: false,
-    });
-    const names = new Map<string, string>();
-    const tierRoles = new Map<string, string[]>();
-    for (const tier of options.tiers) {
-      names.set(`tier:${tier.id}`, tier.name);
-      tierRoles.set(
-        `tier:${tier.id}`,
-        tier.roles.map((role) => role.id),
-      );
-      for (const role of tier.roles) names.set(role.id, role.name);
-    }
-    for (const role of options.untiered) names.set(role.id, role.name);
-    return {
-      names,
-      tierRoles,
-      roleIds: [...names.keys()].filter((key) => !key.startsWith('tier:')),
-    };
   }
 
   /** The chapter's event types, or null when they cannot be read. */

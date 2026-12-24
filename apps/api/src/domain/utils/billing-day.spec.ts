@@ -1,4 +1,9 @@
-import { billingDay, firstChargeAt, lastBillingDay } from './billing-day';
+import {
+  addMonths,
+  billingDay,
+  firstChargeAt,
+  lastBillingDay,
+} from './billing-day';
 
 describe('lastBillingDay', () => {
   it.each([
@@ -14,6 +19,16 @@ describe('lastBillingDay', () => {
   it('is null for a chapter with no date', () => {
     expect(lastBillingDay(null)).toBeNull();
     expect(lastBillingDay(undefined)).toBeNull();
+  });
+});
+
+describe('addMonths', () => {
+  it.each([
+    ['2027-12-01T11:00:00.000Z', '2028-02-01T11:00:00.000Z'],
+    // February has no 31st, so its last day.
+    ['2027-12-31T11:00:00.000Z', '2028-02-29T11:00:00.000Z'],
+  ])('two months after %s is %s', (from, to) => {
+    expect(addMonths(new Date(from), 2).toISOString()).toBe(to);
   });
 });
 

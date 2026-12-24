@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as Sentry from "@sentry/nextjs";
 import type { DispatchResult } from "@repo/chat-core/dispatch";
 import { rosterResolver } from "@repo/chat-core/match-member";
@@ -58,6 +58,15 @@ export function useComposerPlus({
     readonly string[] | undefined;
   const keptKinds = useKeptCreateKinds(viewerId, channelId);
   const [seeded, setSeeded] = useState(0);
+  // The conversation on screen, for a lost answer that comes after the
+  // member has gone to another, where the message that says so isn't seen.
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    shown.current = channelId;
+    return () => {
+      shown.current = null;
+    };
+  }, [channelId]);
   const create: ComposerCreate = {
     context: plusCreateContext({
       role: permissionsRead,
@@ -126,7 +135,11 @@ export function useComposerPlus({
         });
         result = { ok: false };
       }
-      const outcome = slashRunOutcome(result, command);
+      const outcome = slashRunOutcome(
+        result,
+        command,
+        shown.current === channelId,
+      );
       if (outcome.failure !== null) return outcome;
       if (outcome.lasting)
         toast({

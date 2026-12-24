@@ -10,7 +10,7 @@ export const STANDING_DOORS = ["points", "service", "study"] as const;
 export type StandingDoor = (typeof STANDING_DOORS)[number];
 
 /** The search param that names the open panel: `/profile?open=points`. */
-export const STANDING_PARAM = WEB_ADDRESS_PARAMS.profile.open;
+const STANDING_PARAM = WEB_ADDRESS_PARAMS.profile.open;
 
 /**
  * Where a door opens. Anything that used to link to `/points`, `/service` or
@@ -25,5 +25,5 @@ export function standingHref(door: StandingDoor): string {
  * Directory's standings, where "ranked 2 of 23" leads: the same list of
  * members, sorted by the number (`members-directory.tsx`).
  */
-export const STANDINGS_SORT_PARAM = "sort";
+const STANDINGS_SORT_PARAM = "sort";
 export const POINTS_STANDINGS_HREF = `/members?${STANDINGS_SORT_PARAM}=points`;

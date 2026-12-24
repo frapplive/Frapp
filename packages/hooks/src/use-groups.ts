@@ -88,7 +88,7 @@ export function useSetGroupMentionable() {
  * years by year, majors by name): the Directory's Major filter and the
  * settings lists of class years and majors (#6317).
  */
-export function groupsOfKind<
+function groupsOfKind<
   G extends { kind: string; member_ids: readonly string[] },
 >(
   groups: readonly G[] | null | undefined,

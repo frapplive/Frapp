@@ -1,0 +1,72 @@
+import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
+import type { Event } from '#domain/entities/event.entity';
+import { ChatEventNamesService } from '../../src/application/services/chat-event-names.service';
+import { baseEvent } from './event-service.fixture';
+import { BASE_ROLE } from './inclusions.fixture';
+
+/** The event {@link spring} is, and the text that mentions it. */
+export const SPRING_ID = '0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f';
+export const SPRING_TOKEN = `https://app.frapp.live/events?event=${SPRING_ID}`;
+/** What a message that only mentions {@link spring} says to someone invited. */
+export const SPRING_LINE =
+  '"Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge';
+
+/** An event for everyone but the alumni, as most new ones are (#8816). */
+export function spring(over: Partial<Event> = {}): Event {
+  return {
+    ...baseEvent,
+    id: SPRING_ID,
+    name: 'Spring formal',
+    location: 'The Lodge',
+    start_time: '2027-03-06T19:00:00.000Z',
+    end_time: '2027-03-06T23:00:00.000Z',
+    excluded_role_ids: [BASE_ROLE.alumni],
+    ...over,
+  };
+}
+
+/** The event read `ChatEventNamesService` makes, answering `events`. */
+export function eventsRead(events: Event[] = []) {
+  return {
+    findByIds: jest.fn((ids: readonly string[], _chapterId: string) =>
+      Promise.resolve(events.filter((event) => ids.includes(event.id))),
+    ),
+  };
+}
+
+/**
+ * The real service over that read, for a module that already provides
+ * `MEMBER_REPOSITORY` and `RbacService`.
+ */
+export function eventNamesProviders(
+  eventRepo: ReturnType<typeof eventsRead> = eventsRead(),
+) {
+  return [
+    ChatEventNamesService,
+    { provide: EVENT_REPOSITORY, useValue: eventRepo },
+  ];
+}
+
+/**
+ * The real service for a caller built by hand: `roles` are the reader's, whose
+ * `events:update` is `managesEvents`.
+ */
+export function buildEventNames({
+  events = [],
+  roles = [],
+  managesEvents = false,
+}: { events?: Event[]; roles?: string[]; managesEvents?: boolean } = {}) {
+  const eventRepo = eventsRead(events);
+  const memberRepo = {
+    findByUserAndChapter: jest.fn().mockResolvedValue({ role_ids: roles }),
+  };
+  const rbac = {
+    memberHasAnyPermission: jest.fn().mockResolvedValue(managesEvents),
+  };
+  const eventNames = new ChatEventNamesService(
+    eventRepo as never,
+    memberRepo as never,
+    rbac as never,
+  );
+  return { eventNames, eventRepo, memberRepo, rbac };
+}

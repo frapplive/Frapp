@@ -421,7 +421,7 @@ export interface PullBoard {
 }
 
 /** The four groups of open pull requests, in the order `list_pulls` gives them. */
-export const PULL_GROUPS = ["ready_to_merge", "merge_queue", "needs_fix", "open"] as const;
+const PULL_GROUPS = ["ready_to_merge", "merge_queue", "needs_fix", "open"] as const;
 export type PullGroup = (typeof PULL_GROUPS)[number];
 
 /**
@@ -739,7 +739,7 @@ type Blockable = Parameters<typeof blockersNamed>[0];
  * whose `text_blockers` is not worked out yet (github-copy.ts `fillTextBlockers`), so a page never ships bodies to find
  * "Blocked by" lines. Unqualified; a query on `console.github_items i` may use them as they are.
  */
-export const BLOCK_COLUMNS = "blocked_by, text_blockers, case when text_blockers is null then body end as body";
+const BLOCK_COLUMNS = "blocked_by, text_blockers, case when text_blockers is null then body end as body";
 
 /** One row read with `BLOCK_COLUMNS`. */
 export interface BlockRecord {

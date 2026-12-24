@@ -35,12 +35,15 @@ import {
   isRefusal,
 } from '#domain/errors/domain-error';
 import { SystemPermissions } from '#domain/constants/permissions';
+import type { RoleInclusions } from '#domain/utils/role-inclusions';
+import { withoutUndefined } from '#domain/utils/without-undefined';
 import {
   actingCreatorOf,
   eventOrganizerRole,
   filterVisibleEvents,
   isEventVisibleTo,
   isEventVisibleWith,
+  isInvited,
   organizerTakesAttendance,
   type EventViewer,
 } from './event-role-targeting';
@@ -57,12 +60,16 @@ import {
   eventCarriesOfficerSettings,
   eventIsDated,
   eventOthersInvited,
+  eventPersonAttendance,
   eventTakesAttendance,
   EVENT_CREATE_PERMISSIONS,
   canAll,
+  type EventAttendanceFields,
 } from '@repo/validation';
 import {
   attendanceCreate,
+  audienceOfEveryone,
+  audienceUpdate,
   attendanceUpdate,
   calendarOnlyRolesProblem,
   calendarOnlyShape,
@@ -122,7 +129,7 @@ export type EventInviteAs = 'optional' | 'required';
  * An update that sends one list takes whoever it names off the other two
  * (`peopleUpdate`), as any PATCH does.
  */
-export function invitePatch(
+function invitePatch(
   event: Pick<Event, 'required_user_ids' | 'optional_user_ids'>,
   userIds: readonly string[],
   as: EventInviteAs,
@@ -141,6 +148,7 @@ export function invitePatch(
  */
 const AUDIENCE_KEYS = [
   'others_invited',
+  'no_base_role',
   'required_role_ids',
   'optional_role_ids',
   'excluded_role_ids',
@@ -616,7 +624,7 @@ export class EventService {
 
   /**
    * Activity's event reads in one round trip (#6061): the events on each of
-   * `windows`, the chapter's Alumni role, and the viewer's own attendance.
+   * `windows` and the viewer's own attendance.
    * Each list is narrowed by the same visibility rule as the list read, and
    * so is the attendance, to the events left: making an event grants no read
    * of it, so a maker the rule leaves out who holds no `events:update` does
@@ -649,7 +657,6 @@ export class EventService {
       invited: keep(reads.invited),
       made: keep(reads.made),
       ended: keep(reads.ended),
-      alumni_role_id: reads.alumni_role_id,
       attendance: reads.attendance.filter((row) => visible.has(row.event_id)),
     };
   }
@@ -698,6 +705,10 @@ export class EventService {
     const input = calendarOnlyShape(
       setsRequirements ? rawInput : withoutRequirements(rawInput),
     );
+    // Whom "everyone" leaves out (#8816), written here so that every way of
+    // making an event starts from the same people.
+    const inclusions = await this.rbac.inclusions(input.chapter_id);
+    const audience = audienceOfEveryone(input, inclusions);
 
     // The DTO checks the rule's shape; whether it fits this first meeting (an
     // UNTIL that leaves no second meeting, or one past the series cap) needs
@@ -715,6 +726,15 @@ export class EventService {
     // with the older meaning of `required_role_ids` (`eventOthersInvited`).
     const others_invited = input.others_invited ?? null;
     const people = normalizePeople(input);
+    if (input.created_by && !setsRequirements) {
+      people.optional_user_ids =
+        (await this.optionalWithMaker(
+          { ...input, ...people, ...audience },
+          input.created_by,
+          input.chapter_id,
+          inclusions,
+        )) ?? people.optional_user_ids;
+    }
     // A chat card is a snapshot of start and end times (#1717), which a
     // dated or calendar-only event would misstate; `/event` can make
     // neither, so only a direct POST reaches this (#6098).
@@ -767,8 +787,12 @@ export class EventService {
         // (`attendanceCreate`).
         ...attendanceCreate({
           ...input,
+          excluded_role_ids: audience.excluded_role_ids,
           others_invited: others_invited ?? undefined,
         }),
+        no_base_role: audience.no_base_role,
+        base_role_ids: audience.base_role_ids,
+        unheld_role_ids: audience.unheld_role_ids,
         required_user_ids: people.required_user_ids ?? [],
         optional_user_ids: people.optional_user_ids ?? [],
         excluded_user_ids: people.excluded_user_ids ?? [],
@@ -875,6 +899,39 @@ export class EventService {
     return cardPosted === undefined
       ? parent
       : { ...parent, card_posted: cardPosted };
+  }
+
+  /**
+   * `event`'s Optional people with its maker added, when a switch on their own
+   * roles (#8816) leaves them out of the event for everyone they are saving:
+   * they couldn't open, change or delete it otherwise. It doesn't matter
+   * whether the request named that role itself, since the form sends whom the
+   * switches leave out. Null when nothing is to be added: the event reaches
+   * them, is only for whom it names, or leaves them out by name. Asked for a
+   * maker without `events:update` only, since a holder sees every event.
+   */
+  private async optionalWithMaker(
+    event: EventAttendanceFields,
+    maker: string,
+    chapterId: string,
+    inclusions: RoleInclusions,
+  ): Promise<string[] | null> {
+    if (
+      !eventOthersInvited(event) ||
+      eventPersonAttendance(event, maker) !== null
+    ) {
+      return null;
+    }
+    const roleIds =
+      (await this.memberRepo.findByUserAndChapter(maker, chapterId))
+        ?.role_ids ?? [];
+    if (
+      inclusions.includes('events', roleIds) ||
+      isInvited(event, roleIds, maker)
+    ) {
+      return null;
+    }
+    return [...(event.optional_user_ids ?? []), maker];
   }
 
   /**
@@ -1249,17 +1306,16 @@ export class EventService {
       }
     }
 
-    // On the calendar only (#6098): no points, nobody required, and no role
-    // Required or Optional, whether the switch is turned on now or was on.
+    // On the calendar only (#6098): no points and nobody required, whether
+    // the switch is turned on now or was on.
     if (
       input.calendar_only === true ||
       (input.calendar_only === undefined &&
         (input.point_value !== undefined ||
           input.is_mandatory !== undefined ||
           input.required_role_ids !== undefined ||
-          input.optional_role_ids !== undefined ||
-          input.required_user_ids !== undefined ||
-          input.optional_user_ids !== undefined))
+          input.no_base_role !== undefined ||
+          input.required_user_ids !== undefined))
     ) {
       existing ??= await this.findById(id, chapterId);
       if (input.calendar_only ?? existing.calendar_only) {
@@ -1268,18 +1324,11 @@ export class EventService {
             input.required_role_ids !== undefined
               ? input.required_role_ids
               : existing.required_role_ids,
-          optional_role_ids:
-            input.optional_role_ids !== undefined
-              ? input.optional_role_ids
-              : existing.optional_role_ids,
+          no_base_role: input.no_base_role ?? existing.no_base_role,
           required_user_ids:
             input.required_user_ids !== undefined
               ? input.required_user_ids
               : existing.required_user_ids,
-          optional_user_ids:
-            input.optional_user_ids !== undefined
-              ? input.optional_user_ids
-              : existing.optional_user_ids,
         });
         if (problem) throw new InvalidInputError(problem);
         input = { ...input, point_value: 0, is_mandatory: false };
@@ -1295,6 +1344,44 @@ export class EventService {
       // chapter, so a role edit never 400s on a person nobody touched.
       await this.assertPeopleAreMembers(chapterId, people, existing);
       input = { ...input, ...people };
+    }
+
+    // Opening an event to everyone, or saying what it asks of people with no
+    // base role, settles whom everyone leaves out (#8816). A list it adds to
+    // goes through the tier picks below with the rest.
+    if (
+      input.others_invited !== undefined ||
+      input.required_role_ids !== undefined ||
+      input.no_base_role !== undefined
+    ) {
+      existing ??= await this.findById(id, chapterId);
+      input = {
+        ...input,
+        ...audienceUpdate(
+          input,
+          existing,
+          await this.rbac.inclusions(chapterId),
+        ),
+      };
+    }
+
+    // A maker's own save never shuts them out of their event (#8816).
+    if (actorId && AUDIENCE_KEYS.some((key) => input[key] !== undefined)) {
+      existing ??= await this.findById(id, chapterId);
+      if (
+        existing.created_by === actorId &&
+        !(await this.rbac.memberHasAnyPermission(chapterId, actorId, [
+          SystemPermissions.EVENTS_UPDATE,
+        ]))
+      ) {
+        const optional = await this.optionalWithMaker(
+          { ...existing, ...withoutUndefined(input) },
+          actorId,
+          chapterId,
+          await this.rbac.inclusions(chapterId),
+        );
+        if (optional) input = { ...input, optional_user_ids: optional };
+      }
     }
 
     // A list that names a tier keeps the picks beside the role lists; a
@@ -1616,6 +1703,9 @@ function withoutRequirements(input: CreateEventInput): CreateEventInput {
     is_mandatory: false,
     required_role_ids: null,
     optional_role_ids: optional.length > 0 ? optional : null,
+    ...(input.no_base_role === 'required'
+      ? { no_base_role: 'optional' as const }
+      : {}),
     // A required person is invited too, never held to it (#6304).
     required_user_ids: [],
     optional_user_ids: [

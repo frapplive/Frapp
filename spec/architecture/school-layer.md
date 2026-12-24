@@ -78,7 +78,7 @@ Winston's words: a council "literally follows the same structure, just different
 
 - **The tenant table already carries everything a council needs.**
   - About 52 tables take a `chapter_id` foreign key to `chapters`, from `roles` and `role_tiers` to `chat_channels`, `events`, `chapter_documents`, `chapter_audit_log`, `invites` and `notifications`.
-  - Stripe sits on the tenant row too: `stripe_customer_id` and `subscription_status` (`00000000000000_initial_schema.sql`). So Winston's "someone on the IFC pays" fits the existing billing model. Paul decided a free pilot for our IFC, priced later ([§ 8](#8-open-questions-for-paul)).
+  - Stripe sits on the tenant row too: `stripe_customer_id` and `subscription_status` (`00000000000000_initial_schema.sql`). So Winston's "someone on the IFC pays" fits the existing billing model. What a council pays is answered in [§ 8](#8-open-questions-for-paul).
 - **#4071's tiers apply unchanged.**
   - `role_tiers`, `roles.tier_id` and `roles.permission_overrides` key on `chapter_id` (`20261111140000_role_tiers.sql`), and the database keeps `roles.permissions` true.
   - `PermissionsGuard` reads that one column, filtered to the active tenant (`apps/api/src/interface/guards/permissions.guard.ts`).
@@ -101,7 +101,7 @@ Winston's words: a council "literally follows the same structure, just different
 
   Each gets a kind filter, or a recorded reason for not having one, in its existing tenant-scope spec.
 - **`GET /v1/chapters`** (`ChapterController.listForCurrentUser`, the switcher's list) returns councils too, with `kind`.
-- **New councils start `active` and `on_us`**, like a chapter in its free period, so nothing is blocked and no route needs `@FreeTier` for a council ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). _(Corrected 2026-12-23: this said a council starts `incomplete`.)_
+- **New councils start `active` on their own terms**, with no date until Frapp approves them ([`billing.md` § What a council pays](../behavior/billing.md#what-a-council-pays)). _(Changed 2026-12-24: this said `on_us`, never charged.)_
 
 ## 2. Tables
 
@@ -916,7 +916,7 @@ Winston: any IFC member can create the council, the creator picks their own role
    - The school must have no council of that type yet.
    - The council starts **unverified**. It can propose links to chapters and set itself up (`@FreeTier` routes, § 1). It sees nothing until links are accepted, and can't import grades, collect releases or grant eligibility officers until Frapp staff approve it ([who checks a council](#who-checks-a-council)), which sets `council_verified_at`.
 
-_(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A founder's second try within a day gets the council the first one made. One that stopped before anyone got in isn't listed at its school, and the next person to start that type clears it (#8895). A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: a council starts `active` and `on_us` (never charged, [`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)), which is Q3's free pilot; if councils ever pay, the council routes it needs are marked `@FreeTier` (`CouncilController` is). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3).
+_(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A founder's second try within a day gets the council the first one made. One that stopped before anyone got in isn't listed at its school, and the next person to start that type clears it (#8895). A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: [`billing.md` § What a council pays](../behavior/billing.md#what-a-council-pays). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3).
 
 #### Asking to join
 
@@ -994,7 +994,7 @@ Nothing any chapter can do changes. No `chapters`, `members` or `roles` value is
 
 **Decided by Paul, 2026-11-11** (recorded in [#4218 § Decisions for Paul](https://github.com/pdcarlson/Frapp/pull/4218); the numbers are this doc's):
 - **Q1 Store GPA:** verdict only (option A) for the MVP. Storing grades waits for counsel.
-- **Q3 Council billing:** free for our IFC's pilot, priced later.
+- **Q3 Council billing:** answered 2026-12-23: [`billing.md` § What a council pays](../behavior/billing.md#what-a-council-pays).
 - **Q5 What other chapters see:** option A (interested only) for the MVP, B next, never C by default.
 - **Q10 Phone numbers:** the council sees them with `council:recruitment_manage`, and every view is logged.
 - **Q11 PNMs under 18:** the 18+ Terms stay for now.

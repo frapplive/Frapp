@@ -48,9 +48,9 @@ export class StudyTimerService {
     chapterId: string,
     now = new Date(),
   ): Promise<StudySession> {
-    // Alumni keep no study hours (`spec/behavior/alumni.md`).
-    if (await this.rbac.isAlumni(chapterId, userId)) {
-      throw new NotAllowedError('Alumni keep no study hours.');
+    // Who logs hours is the roles' Study hours switch (#8816).
+    if (!(await this.rbac.isIncluded(chapterId, userId, 'study_hours'))) {
+      throw new NotAllowedError("You're not included in study hours.");
     }
     const running = await this.running(userId, chapterId, now);
     if (running) return running;

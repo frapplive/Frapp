@@ -1,6 +1,7 @@
 import {
   BILLING_INTERVALS,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type PlanCancelReason,
 } from '@repo/validation';
@@ -26,7 +27,8 @@ export interface CreateCheckoutParams {
   customerEmail: string;
   successUrl: string;
   cancelUrl: string;
-  /** Monthly or yearly, which picks the Price. */
+  /** These two pick the Price. */
+  plan: BillingPlan;
   interval: BillingInterval;
 }
 
@@ -40,8 +42,25 @@ export interface CreateCustomerParams {
 export interface StartSubscriptionParams {
   chapterId: string;
   customerId: string;
+  plan: BillingPlan;
   /** Stripe charges, or pauses a chapter with no card, on this date. */
   activeUntil: Date;
+}
+
+/** One credit, as Stripe is asked to give it. */
+export interface FreeMonthsParams {
+  /** Kept on the subscription, so asking twice gives it once. */
+  creditId: string;
+  until: Date;
+}
+
+export interface RestartSubscriptionParams
+  extends Omit<StartSubscriptionParams, 'activeUntil'>, FreeMonthsParams {
+  interval: BillingInterval;
+  /** It ends on its date instead of being charged. */
+  endsThen: boolean;
+  /** The subscription it takes the place of. */
+  replaces: string;
 }
 
 export interface CreateCustomerPortalParams {
@@ -49,7 +68,11 @@ export interface CreateCustomerPortalParams {
   /** Set on the customer only if it has none. */
   customerEmail?: string;
   returnUrl: string;
-  flow?: { kind: BillingPortalFlow; subscriptionId: string };
+  flow?: {
+    kind: BillingPortalFlow;
+    subscriptionId: string;
+    plan: BillingPlan;
+  };
 }
 
 interface BaseWebhookEvent<TType extends string, TObject> {
@@ -135,13 +158,16 @@ export interface SubscriptionTerms {
 }
 
 /**
- * What Frapp writes on a Stripe subscription, in Unix seconds, because Stripe
- * has no word for either: when a summer off begins, and when the half price
- * month was taken.
+ * What Frapp writes on a Stripe subscription, because Stripe has no word for
+ * it: when a summer off begins and when the half price month was taken, both
+ * in Unix seconds, the last credit that moved its date, and the subscription
+ * it was opened in place of.
  */
 export const SUBSCRIPTION_NOTES = {
   summerOffFrom: 'summer_off_from',
   halfOffAt: 'half_off_at',
+  lastCredit: 'last_credit',
+  replaces: 'replaces',
 } as const;
 
 /**
@@ -367,6 +393,7 @@ export interface IBillingProvider {
   /** Changes how often it pays, with no charge and the date left alone. */
   setInterval(
     subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
     interval: BillingInterval,
   ): Promise<SubscriptionWebhookObject>;
   /**
@@ -378,6 +405,7 @@ export interface IBillingProvider {
   /** Takes half off its next month's bill, once. */
   takeHalfOff(
     subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
   ): Promise<SubscriptionWebhookObject>;
   /**
    * Takes a summer off, charging nothing until `until`; or gives one up, back
@@ -387,6 +415,26 @@ export interface IBillingProvider {
     subscription: SubscriptionWebhookObject,
     change: { from: Date; until: Date } | { giveUp: Date | 'now' },
   ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Charges nothing until `until`, once for each credit. The half price month
+   * it holds, or a cancel that waits for its date, moves along.
+   */
+  addFreeMonths(
+    subscription: SubscriptionWebhookObject,
+    params: FreeMonthsParams,
+  ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Opens a new subscription for a chapter whose own is paused, unpaid or
+   * over: Stripe moves no date on one of those. Asked twice for one credit, it
+   * answers with the first.
+   */
+  restartSubscription(
+    params: RestartSubscriptionParams,
+  ): Promise<SubscriptionWebhookObject>;
+  /** The live subscription a restart for this credit opened, by its id. */
+  findRestarted(customerId: string, creditId: string): Promise<string | null>;
+  /** Ends one that was replaced, and voids what it owes. */
+  retireSubscription(subscriptionId: string): Promise<void>;
   /**
    * Cancels it: at the end of what is paid for, on `paidThrough` when a summer
    * off moved that date, or at once.

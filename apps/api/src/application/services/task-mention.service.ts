@@ -62,7 +62,7 @@ export interface PostedMessage {
 }
 
 /** Why a mention didn't remind anyone, for the spec and the logs. */
-export type TaskReminderSkip =
+type TaskReminderSkip =
   | 'unseen'
   | 'self'
   | 'done'

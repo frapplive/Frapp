@@ -40,7 +40,7 @@ import {
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { space } from "../theme";
+import { size, space } from "../theme";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -111,7 +111,7 @@ export function RolesPageScreen({
 const roleRoute = (id: string) =>
   settingsPageRoute({ id: "roles" }, { view: "role", item: id });
 
-export function RolesScreen({ straight = false }: { straight?: boolean }) {
+function RolesScreen({ straight = false }: { straight?: boolean }) {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (
@@ -223,7 +223,7 @@ function Overview({ data }: { data: RolesPageData }) {
       ))}
 
       {list.addsTier ? (
-        <View>
+        <View style={styles.addTier}>
           <LinkButton
             track="roles-screen: add tier"
             label={ROLES_PAGE_WORDS.addTier(words.singular)}
@@ -330,7 +330,7 @@ function Overview({ data }: { data: RolesPageData }) {
 }
 
 /** Groups, as web's `GroupsView`: each with its count and its @mention switch. */
-export function GroupsScreen() {
+function GroupsScreen() {
   const { canManage } = useRolesPageData();
   const isOffline = useOffline();
   const { groups, lists, disabled, setMentionable } = useGroupMentions({
@@ -408,7 +408,7 @@ function PresidencyStatus() {
 }
 
 /** Transfer presidency, as web's `TransferView`: the President's alone. */
-export function TransferScreen() {
+function TransferScreen() {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (
@@ -523,4 +523,5 @@ function TransferBody({ data }: { data: RolesPageData }) {
 
 const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  addTier: { paddingHorizontal: size.screenInset },
 });

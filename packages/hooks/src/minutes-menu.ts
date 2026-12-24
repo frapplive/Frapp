@@ -10,9 +10,7 @@ import {
 } from "@repo/validation";
 
 /**
- * The minutes' ⋯ in the new look (#7897 row 11), as today's minutes page
- * offers it (`apps/web/components/meetings/minutes-page.tsx`, the phone's
- * minutes screen): Edit details, Edit minutes, Mark who was there, Copy
+ * The minutes' ⋯ in the new look (#7897 row 11): Edit details, Edit minutes, Mark who was there, Copy
  * link, Send in chat (posted minutes, #8187), Open event, Transcript, then
  * after a line Delete minutes. Web and
  * the phone draw these rows, in this order and these words, in two places:
@@ -200,7 +198,7 @@ export interface MinutesTypeValue {
 }
 
 /** What the minutes store of their kind, as the form's value. */
-export function minutesTypeValueOf(meeting: {
+function minutesTypeValueOf(meeting: {
   meeting_type: string;
   other_label?: string | null;
 }): MinutesTypeValue {
@@ -228,12 +226,12 @@ export interface MinutesDetailsDraft {
 }
 
 /** `YYYY-MM-DD` of a moment, on this device's clock. */
-export function localDayOf(iso: string): string {
+function localDayOf(iso: string): string {
   return localIsoDate(new Date(iso));
 }
 
 /** `HH:MM` of a moment, on this device's clock. */
-export function localClockOf(iso: string): string {
+function localClockOf(iso: string): string {
   return localClock(new Date(iso));
 }
 

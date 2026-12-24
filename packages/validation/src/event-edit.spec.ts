@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  attendanceFromEvent,
+  attendanceToWire,
+  withRole,
+} from "./event-attendance";
+import {
   deleteOffersSeriesChoice,
+  eventEditKeepsAttendance,
   eventEditPatch,
   isEmptyEventPatch,
   isInSeries,
@@ -552,5 +558,37 @@ describe("saveConflictFor (#6145)", () => {
         start_date: "2026-11-09",
       }),
     ).toBeNull();
+  });
+});
+
+describe("an edit and whom Everyone leaves out (#8816)", () => {
+  const stored = {
+    others_invited: true,
+    is_mandatory: false,
+    optional_role_ids: ["grads"],
+    excluded_role_ids: ["abroad"],
+    no_base_role: "not_invited",
+    base_role_ids: ["actives", "grads"],
+    unheld_role_ids: [],
+  };
+  const off = ["grads", "abroad", "no-base-role"];
+
+  it("reads as unchanged whether or not the form knew the switches", () => {
+    for (const known of [off, []]) {
+      expect(
+        eventEditKeepsAttendance(
+          attendanceToWire(attendanceFromEvent(stored, known)),
+          false,
+          stored,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("reads taking an invitation back as a change", () => {
+    const draft = withRole(attendanceFromEvent(stored, off), "grads", null);
+    expect(
+      eventEditKeepsAttendance(attendanceToWire(draft), false, stored),
+    ).toBe(false);
   });
 });

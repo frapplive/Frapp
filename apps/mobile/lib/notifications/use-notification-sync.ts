@@ -2,7 +2,7 @@
  * Keeps the in-app notification list in step with the member's other devices
  * (#3929), mounted once, app-wide, from `components/app-runtime.tsx`.
  *
- * Two jobs:
+ * Three jobs:
  *
  * - **The change ping.** The database sends a contentless `{table, op}`
  *   broadcast on the private topic `notif:<users.id>` whenever one of the
@@ -17,6 +17,9 @@
  *   A ping missed while the socket is down is covered by the refetch on
  *   foreground that `refetchOnWindowFocus` already does.
  *
+ * - **The report queue.** A new report's row reads the queue again, so an
+ *   officer with it open sees the report (#9006).
+ *
  * - **Seen on screen.** Opening the screen a non-chat notification points at
  *   reads it, on every device (`seen-screens.ts`). Only while the app is in
  *   the foreground: a route left up behind the lock screen shows nobody
@@ -28,6 +31,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   invalidateNotificationLists,
   useMarkNotificationScreensSeen,
+  useReportQueueFollowsNotices,
   useViewerUserId,
 } from "@repo/hooks";
 import { CHANGE_EVENT, changeTopic } from "@repo/chat-core/change-topics";
@@ -60,6 +64,8 @@ export function useNotificationSyncRuntime(): void {
       { private: true },
     );
   }, [queryClient, supabase, viewerId]);
+
+  useReportQueueFollowsNotices();
 
   const pathname = usePathname();
   const appActive = useAppActive();

@@ -154,7 +154,7 @@ export function emojiFromActionType(actionType: string): string | null {
  * of a committed ledger row, which is the append-only double-grant
  * `points.md` § Anti-Fraud exists to prevent.
  */
-export type MessageStatus =
+type MessageStatus =
   "pending" | "confirmed" | "failed" | "unconfirmed" | "recorded";
 
 export const CHAT_MESSAGE_KINDS = [
@@ -505,6 +505,15 @@ export interface ChatMessage {
 }
 
 /**
+ * A command's row whose card won't come: what it wrote is saved, or nobody
+ * knows. Each app says so (`_error`) and never offers Delete, since the row
+ * can be the only trace of it (`message-delivery.md`).
+ */
+export function writeWithoutCard(message: ChatMessage): boolean {
+  return message._status === "recorded" || message._status === "unconfirmed";
+}
+
+/**
  * A request that may be replayed verbatim under its original idempotency key.
  *
  * Deliberately a single-member union rather than a bare interface: `/points` is
@@ -571,7 +580,7 @@ function coerceKind(kind: string | null | undefined): ChatMessageKind {
 }
 
 /** A thread parent's summary, as `normalizeRow` reads it off the row. */
-export interface ThreadSummary {
+interface ThreadSummary {
   reply_count: number;
   last_reply_at: string | null;
   /** Up to three, newest first. */
@@ -599,7 +608,7 @@ interface RawThreadLastReply {
 }
 
 /** The parent's copy of its newest reply, read defensively (#4297). */
-export interface ThreadLastReply {
+interface ThreadLastReply {
   id: string;
   sender_id: string | null;
   /** Cut to 500 characters by the server; flatten it with `replyPreviewText`. */
@@ -992,7 +1001,7 @@ function attachmentPhotosField(metadata: unknown): {
  * One video's display geometry and length on a message
  * (`metadata.attachment_videos`, #3478).
  */
-export interface AttachmentVideo extends AttachmentPhoto {
+interface AttachmentVideo extends AttachmentPhoto {
   /** Whole seconds, as the sender declared it; `null` when not recorded. */
   seconds: number | null;
 }

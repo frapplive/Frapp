@@ -63,8 +63,7 @@ const fieldRoute = (item?: string) =>
  * Members and invites › Member fields on the phone (3F6, #7448): web's view
  * (`apps/web/frapp/settings/members-fields.tsx`) as screens of their own,
  * in the same structure, words and order. The list (`?view=fields`), one
- * field (`&item=<id>`) and a new one (`&item=new`). It takes the place of
- * today's `member-fields` and `member-field` screens for the new tree.
+ * field (`&item=<id>`) and a new one (`&item=new`).
  */
 export function MemberFieldsScreen({
   allowed,

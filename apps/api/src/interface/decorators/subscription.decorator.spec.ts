@@ -107,10 +107,7 @@ const ROSTER = {
     'ChapterCouncilEventController',
     'CouncilChaptersController',
     'CouncilController',
-    'CouncilEventController',
-    'CouncilFormController',
-    'CouncilRecruitmentController',
-    'CouncilSchoolSharesController',
+    'CouncilSchoolSharesController.stop',
   ],
   readsSentAsAPost: ['ReportController', 'SearchController'],
   theCallersOwnAccount: [
