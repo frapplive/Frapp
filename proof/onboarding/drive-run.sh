@@ -26,6 +26,7 @@ for try in 1 2; do
   [ "$code" = 0 ] || xcrun simctl io "$id" screenshot "$out/stopped-$try.png"
   kill -INT $rec; wait $rec; kill $replay $ear; wait $replay $ear 2>/dev/null
   echo "== $name $walk try $try: $code"; cat "$out/heard.log"; grep " 404 " "$out/replay.log" | cut -d' ' -f2- | sort | uniq -c | sort -rn | head -20
+  echo "== every request"; tail -260 "$out/replay.log" | cut -c1-170
   [ "$code" = 0 ] && break
   cp "$out/heard.log" "$out/heard-$try.log"
   [ "$try" = 1 ] && { mv "$out/v.mp4" "$out/first.mp4"; xcrun simctl shutdown "$id"; xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1; sleep 30; }
