@@ -324,9 +324,16 @@ export function usePushRuntime(): void {
         void clearLocalNotification(identifier);
       }
       const target = resolveNotificationTarget(data);
-      const messageId = tappedChat(target)?.messageId;
-      if (messageId) startTapTiming(messageId, launchedApp);
-      else endTapTiming("left");
+      const chat = tappedChat(target);
+      const threadRootId = chat?.threadRootId ?? null;
+      // A reply in the thread already on screen opens nothing to wait for.
+      const opens = !threadRootId || threadRootId !== openRootIdRef.current;
+      if (chat?.messageId && opens) {
+        startTapTiming(chat.messageId, {
+          launchedApp,
+          inThread: threadRootId !== null,
+        });
+      } else endTapTiming("left");
       setPendingTap({
         target,
         notificationId: notificationIdFrom(data),

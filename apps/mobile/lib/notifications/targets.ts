@@ -389,20 +389,20 @@ export function threadTarget(
 /** The chat a tap opens, and the message it was for (a bundle names none). */
 export interface TappedChat {
   channelId: string;
+  /** The thread it opens over the channel, for a reply inside one. */
+  threadRootId: string | null;
   messageId: string | null;
 }
 
-/**
- * The chat whose newest page a tap is waiting on, or `null` for any other
- * target. A thread's reply is `null` too: its message comes from the thread's
- * own read, not from the channel opened under it.
- */
+/** The conversation a tap is waiting on, or `null` for any other target. */
 export function tappedChat(target: NotificationTarget): TappedChat | null {
   const channelId = target.params?.channelId;
-  if (target.pathname !== "/chat-thread" || target.under || !channelId) {
-    return null;
-  }
-  return { channelId, messageId: target.params?.[CHAT_FOCUS.as] ?? null };
+  if (target.pathname !== "/chat-thread" || !channelId) return null;
+  return {
+    channelId,
+    threadRootId: target.params?.threadRootId ?? null,
+    messageId: target.params?.[CHAT_FOCUS.as] ?? null,
+  };
 }
 
 /** The slice of expo-router's router `openNotificationTarget` calls. */

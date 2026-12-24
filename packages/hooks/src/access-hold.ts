@@ -106,6 +106,15 @@ export function endAccessHold(allowed: boolean): void {
   }
 }
 
+/**
+ * The access check that is out, drawn over a kept copy or not, or null with
+ * none: resolved once it passes, rejected when it refuses. For a read an app
+ * starts by itself, with no screen up to ask for it.
+ */
+export function accessCheck(): Promise<void> | null {
+  return hold?.over ?? null;
+}
+
 /** What a write that bypasses the API client waits for, or null to go now. */
 export function accessHold(): Promise<void> | null {
   return hold?.drawn ? hold.over : null;
@@ -132,7 +141,7 @@ export function accessHoldFor(route: string): CallHold | null {
     // answer can't land behind the refusal.
     answer: () =>
       refusals === refusedBefore
-        ? (hold?.over ?? null)
+        ? accessCheck()
         : Promise.reject(new AccessRefusedError()),
   };
 }

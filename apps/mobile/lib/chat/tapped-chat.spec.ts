@@ -10,6 +10,8 @@ import { createHistoryPager, olderHistoryView } from "@repo/chat-core/history";
 import { chatRealtime } from "@repo/chat-core/realtime-manager";
 import {
   chatMessagesKey,
+  chatThreadKey,
+  chatThreadRepliesKey,
   type ChannelCache,
   type RawChatMessage,
 } from "@repo/chat-core/types";
@@ -80,6 +82,7 @@ describe("readTappedChat", () => {
   it("brings the newest messages and their reactions into the thread's cache, in one request", async () => {
     const here = readTappedChat(queryClient, api, {
       channelId: CHANNEL,
+      threadRootId: null,
       messageId: "m2",
     });
     expect(here).toBe(false);
@@ -99,7 +102,11 @@ describe("readTappedChat", () => {
   it("tells the channel's join what it brought, and the thread where a short history starts", async () => {
     const handle = { complete: vi.fn(), fail: vi.fn() };
     vi.spyOn(chatRealtime, "beginNewestRead").mockReturnValue(handle);
-    readTappedChat(queryClient, api, { channelId: CHANNEL, messageId: "m2" });
+    readTappedChat(queryClient, api, {
+      channelId: CHANNEL,
+      threadRootId: null,
+      messageId: "m2",
+    });
     await settle();
     expect(handle.complete).toHaveBeenCalledWith("m2");
     const pager = createHistoryPager(queryClient, vi.fn());
@@ -121,7 +128,11 @@ describe("readTappedChat", () => {
         _status: "pending",
       } as never),
     );
-    readTappedChat(queryClient, api, { channelId: CHANNEL, messageId: "m2" });
+    readTappedChat(queryClient, api, {
+      channelId: CHANNEL,
+      threadRootId: null,
+      messageId: "m2",
+    });
     await settle();
     expect(cached()?.byId.m2).toBeDefined();
     expect(cached()?.order).toHaveLength(3);
@@ -129,14 +140,18 @@ describe("readTappedChat", () => {
 
   it("reads for a push that names no message", async () => {
     keep(newest, 0);
-    readTappedChat(queryClient, api, { channelId: CHANNEL, messageId: null });
+    readTappedChat(queryClient, api, {
+      channelId: CHANNEL,
+      threadRootId: null,
+      messageId: null,
+    });
     await settle();
     expect(GET).toHaveBeenCalledTimes(1);
   });
 
   it("reads nothing when the phone holds the message already, unless the copy is due to be read again", async () => {
     keep(newest, MINUTE);
-    const tap = { channelId: CHANNEL, messageId: "m2" };
+    const tap = { channelId: CHANNEL, threadRootId: null, messageId: "m2" };
     expect(readTappedChat(queryClient, api, tap)).toBe(true);
     expect(GET).not.toHaveBeenCalled();
 
@@ -147,7 +162,7 @@ describe("readTappedChat", () => {
   });
 
   it("reads the messages' own route when the open fails, and keeps what was here when that does too", async () => {
-    const tap = { channelId: CHANNEL, messageId: "m2" };
+    const tap = { channelId: CHANNEL, threadRootId: null, messageId: "m2" };
     const no = { error: { statusCode: 500, message: "no" } };
     keep([row("m1", 1)], 60 * MINUTE);
     GET.mockResolvedValue(no);
@@ -187,6 +202,7 @@ describe("readTappedChat", () => {
       });
       readTappedChat(queryClient, client, {
         channelId: CHANNEL,
+        threadRootId: null,
         messageId: "m2",
       });
       await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
@@ -251,5 +267,61 @@ describe("readTappedChat", () => {
         expect(sent).toHaveBeenCalledTimes(1);
       },
     );
+  });
+});
+
+/** A reply inside a thread is the thread's own reads (#9003). */
+describe("readTappedChat for a thread's reply", () => {
+  const tap = { channelId: CHANNEL, threadRootId: "m1", messageId: "r1" };
+  const ROUTES = [
+    "/v1/channels/{id}/threads/{rootId}/messages",
+    "/v1/channels/{id}/threads/{rootId}",
+  ];
+  const replies = () =>
+    queryClient.getQueryData<ChannelCache>(chatThreadRepliesKey(CHANNEL, "m1"));
+  const sent = () => GET.mock.calls.map(([route]) => route);
+  beforeEach(() => {
+    GET.mockImplementation(async (route: string) => ({
+      data: route.endsWith("/messages")
+        ? [{ ...row("r1", 3), thread_root_id: "m1" }]
+        : { root: newest[0], follow_state: null, last_read_at: null },
+    }));
+  });
+  afterEach(() => endAccessHold(true));
+
+  it("brings the thread and its replies, and nothing of the channel's", async () => {
+    expect(readTappedChat(queryClient, api, tap)).toBe(false);
+    // Out already, with no screen up.
+    expect(sent()).toEqual(ROUTES);
+    await settle();
+    expect(replies()?.byId.r1).toBeDefined();
+    expect(
+      queryClient.getQueryData(chatThreadKey(CHANNEL, "m1")),
+    ).toMatchObject({ root: { id: "m1" } });
+    expect(cached()).toBeUndefined();
+    // The phone holds the reply now, and the thread is read again anyway.
+    expect(readTappedChat(queryClient, api, tap)).toBe(true);
+    await settle();
+  });
+
+  it.each([
+    ["over the kept app", startAccessHold],
+    ["with nothing kept to draw", startAccessCheck],
+  ])("asks for nothing until the access check passes, %s", async (_, start) => {
+    start();
+    readTappedChat(queryClient, api, tap);
+    await Promise.resolve();
+    expect(GET).not.toHaveBeenCalled();
+    endAccessHold(true);
+    await vi.waitFor(() => expect(sent()).toEqual(ROUTES));
+    await settle();
+  });
+
+  it("asks for nothing when the check refuses", async () => {
+    startAccessCheck();
+    readTappedChat(queryClient, api, tap);
+    endAccessHold(false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(GET).not.toHaveBeenCalled();
   });
 });

@@ -4515,18 +4515,18 @@ describe("a channel on the phone", () => {
         spans.mock.calls.map(
           ([span]) => span.attributes?.["notification_open.outcome"],
         );
-      startTapTiming("m2", false);
+      startTapTiming("m2", { launchedApp: false, inThread: false });
       await draw({ messageId: "m2", onMessageSettled: vi.fn() });
       expect(outcomes()).toEqual(["shown"]);
       act(() => tree!.unmount());
 
       // A channel the member can't open never draws a conversation to end it.
-      startTapTiming("m3", false);
+      startTapTiming("m3", { launchedApp: false, inThread: false });
       await draw({ channelId: "not-theirs", messageId: "m3" });
       act(() => tree!.unmount());
       expect(outcomes()).toEqual(["shown", "left"]);
 
-      startTapTiming("elsewhere", false);
+      startTapTiming("elsewhere", { launchedApp: false, inThread: false });
       (state.chat as { loadNewer: () => Promise<number> }).loadNewer = vi.fn(
         () => new Promise<number>(() => undefined),
       );

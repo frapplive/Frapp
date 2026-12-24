@@ -23,15 +23,26 @@ interface TimedTap {
   tappedAt: number;
   heldBefore: boolean;
   launchedApp: boolean;
+  /** The message is a reply inside a thread. */
+  inThread: boolean;
 }
 
 let timing: TimedTap | null = null;
 
-export function startTapTiming(messageId: string, launchedApp: boolean): void {
+export function startTapTiming(
+  messageId: string,
+  { launchedApp, inThread }: Pick<TimedTap, "launchedApp" | "inThread">,
+): void {
   // The launch read and the listener can both hand over the same tap.
   if (timing?.messageId === messageId) return;
   endTapTiming("left");
-  timing = { messageId, tappedAt: Date.now(), heldBefore: false, launchedApp };
+  timing = {
+    messageId,
+    tappedAt: Date.now(),
+    heldBefore: false,
+    launchedApp,
+    inThread,
+  };
 }
 
 /** Notes that the phone already held the message as its tap was let through. */
@@ -59,6 +70,7 @@ export function endTapTiming(
         waitMs: endedAt - tap.tappedAt,
         heldBefore: tap.heldBefore,
         launchedApp: tap.launchedApp,
+        inThread: tap.inThread,
       }),
     }).end(endedAt / 1000);
   } catch {

@@ -3,8 +3,14 @@ import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { createOpenPageFetcher } from "@repo/chat-core/history";
 import { isKeptChannelDue } from "@repo/chat-core/kept-channel";
 import { readNewestAhead } from "@repo/chat-core/newest-read";
-import { chatMessagesKey, type ChannelCache } from "@repo/chat-core/types";
+import {
+  chatMessagesKey,
+  messageCacheKey,
+  type ChannelCache,
+} from "@repo/chat-core/types";
 import type { FrappClient } from "@repo/hooks";
+import { accessCheck } from "@repo/hooks/access-hold";
+import { readThreadAhead } from "@repo/hooks/thread-reads";
 import type { TappedChat } from "@/lib/notifications/targets";
 import { getSupabaseClient } from "@/lib/supabase";
 
@@ -24,21 +30,41 @@ import { getSupabaseClient } from "@/lib/supabase";
  * Nothing is read when the phone already holds the message in a copy the
  * thread would not read again either (`isKeptChannelDue`).
  *
+ * A reply inside a thread is the thread's to read, not the channel's, so its
+ * own reads start instead (`readThreadAhead`, #9003), and those wait for the
+ * access check: only a chat's read may be sent while it is out.
+ *
  * Returns whether the message was already here.
  */
 export function readTappedChat(
   queryClient: QueryClient,
   apiClient: FrappClient,
-  { channelId, messageId }: TappedChat,
+  { channelId, threadRootId, messageId }: TappedChat,
 ): boolean {
-  const queryKey = chatMessagesKey(channelId);
-  const kept = queryClient.getQueryData<ChannelCache>(queryKey);
+  const kept = queryClient.getQueryData<ChannelCache>(
+    messageCacheKey(channelId, threadRootId),
+  );
   const here =
     messageId !== null && kept?.byId[messageId]?._status === "confirmed";
+  if (threadRootId) {
+    const read = () =>
+      readThreadAhead(
+        queryClient,
+        apiClient,
+        channelId,
+        threadRootId,
+        getSupabaseClient(),
+      );
+    const check = accessCheck();
+    // Refused, there is nothing to read.
+    if (check) void check.then(read, () => undefined);
+    else read();
+    return here;
+  }
   if (here && !isKeptChannelDue(queryClient, channelId)) return here;
   // Never rejects: a failure is the query's, which the thread shows.
   void queryClient.prefetchQuery<ChannelCache>({
-    queryKey,
+    queryKey: chatMessagesKey(channelId),
     staleTime: 0,
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: () =>
