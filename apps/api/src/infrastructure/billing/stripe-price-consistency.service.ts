@@ -1,10 +1,10 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BILLING_INTERVALS, FRAPP_PRO_PRICES } from '@repo/validation';
 import { createStripeClient } from './stripe-client';
 import {
   isStripePriceMisconfigurationError,
   shouldSkipStripePriceConsistency,
+  SOLD_PRICES,
   StripePriceAccountMismatchError,
   wrongPrice,
 } from './stripe-price-consistency';
@@ -23,7 +23,7 @@ export class StripePriceConsistencyService implements OnModuleInit {
   }
 
   /**
-   * Find Frapp Pro's two Prices with the configured secret. Throws
+   * Find every plan's Prices with the configured secret. Throws
    * {@link StripePriceAccountMismatchError} when one is missing, inactive or
    * sold for another amount. Placeholder secrets return without calling
    * Stripe. Transient Stripe errors are logged and swallowed so a network blip
@@ -35,9 +35,7 @@ export class StripePriceConsistencyService implements OnModuleInit {
       return;
     }
 
-    const lookupKeys = BILLING_INTERVALS.map(
-      (interval) => FRAPP_PRO_PRICES[interval].lookupKey,
-    );
+    const lookupKeys = SOLD_PRICES.map(({ lookupKey }) => lookupKey);
     try {
       const stripe = createStripeClient(secret, {
         timeout: PRICE_LIST_TIMEOUT_MS,

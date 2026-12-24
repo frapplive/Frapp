@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import {
   byteSizeOf,
+  pickFailed,
   pickImage,
   resolveUploadable,
   safeBasename,
@@ -245,11 +246,11 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
           },
           "document",
         );
-      } catch {
+      } catch (error) {
         // A photo that wouldn't decode or re-encode (out of memory on a huge
         // one, or HEIC on an Android phone that can't read it) is not the
         // wrong type, so it reads as a failure to try again or send as PDF.
-        return { status: "refused", reason: PHOTO_FILE_FAILED };
+        return pickFailed(error, PHOTO_FILE_FAILED);
       }
     }
 
@@ -284,8 +285,8 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
         byteSize: size,
       },
     };
-  } catch {
-    return { status: "refused", reason: FILE_PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error, FILE_PICK_FAILED);
   }
 }
 

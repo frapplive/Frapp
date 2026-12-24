@@ -8,14 +8,14 @@ import {
   type CouncilEventView,
 } from "@repo/hooks/council-events";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { useCouncilEvents } from "@repo/hooks/use-council-events";
-import { useNowDate } from "@repo/hooks/use-now";
 import {
-  canManageCouncilCalendar,
-  hasCouncilCalendar,
-  SHELL_PLACE_NAMES,
-} from "@repo/validation";
+  useCouncilCalendarAccess,
+  useCouncilEvents,
+} from "@repo/hooks/use-council-events";
+import { useNowDate } from "@repo/hooks/use-now";
+import { hasCouncilCalendar, SHELL_PLACE_NAMES } from "@repo/validation";
 import { councilEventPath, SHELL_PATHS } from "../shell/places";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
@@ -37,6 +37,7 @@ export function CouncilEventsScreen() {
   const nav = useShellNav();
   const { access } = useShellAccess();
   const allowed = hasCouncilCalendar(access);
+  const { manage } = useCouncilCalendarAccess(access);
   const now = useNowDate();
   const [view, setView] = useKeptView<CouncilEventView>(
     "council-calendar:view",
@@ -115,7 +116,7 @@ export function CouncilEventsScreen() {
             ) : undefined
           }
           action={
-            canManageCouncilCalendar(access) ? (
+            manage ? (
               <NewButton
                 thing={WORDS.event}
                 onPress={() => nav(SHELL_PATHS.councilEventNew)}
@@ -126,6 +127,7 @@ export function CouncilEventsScreen() {
       }
     >
       <CouncilNotice />
+      <ReadOnlyRow />
       <View style={styles.body}>{body}</View>
     </Screen>
   );

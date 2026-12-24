@@ -4,7 +4,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { codeOf, type components } from "@repo/api-sdk";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
-import { COUNCIL_EVENT_REFUSAL } from "@repo/validation";
+import {
+  canManageCouncilCalendar,
+  COUNCIL_EVENT_REFUSAL,
+  type ShellAccess,
+} from "@repo/validation";
+import { useChatOnly } from "./chapter-gates";
 import {
   checkCouncilEvent,
   COUNCIL_EVENT_WORDS as WORDS,
@@ -45,6 +50,16 @@ const keys = {
 };
 
 export type CouncilEventLinks = components["schemas"]["CouncilEventLinksDto"];
+
+/**
+ * Who reads the names behind an event, and who changes events and opens
+ * check-in. A council that isn't paying still reads the names (#8877).
+ */
+export function useCouncilCalendarAccess(access: ShellAccess) {
+  const names = canManageCouncilCalendar(access);
+  const readOnly = useChatOnly();
+  return { names, manage: names && !readOnly };
+}
 
 export function useCouncilEvents({ enabled = true } = {}) {
   const client = useFrappClient();

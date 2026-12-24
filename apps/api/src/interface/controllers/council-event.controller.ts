@@ -74,7 +74,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @TenantKinds('council')
-@FreeTier()
 @Controller('council/events')
 export class CouncilEventController {
   constructor(private readonly events: CouncilEventService) {}

@@ -238,6 +238,7 @@ describe("the new Settings' pages", () => {
     const pages = chapterSettingsPages(settingsPagesFor(council));
     expect(pages.map((page) => [page.id, page.title])).toEqual([
       ["chapter-profile", "Council profile"],
+      ["billing", "Plan and billing"],
       ["roles", "Roles and permissions"],
       ["logs", "Logs"],
     ]);

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A council's Recruitment (#8788): who sees what, and what opens it. */
 const state = vi.hoisted(() => ({
+  chatOnly: false,
   permissions: ["*"] as string[],
   model: "open_bidding" as string,
   list: {
@@ -53,6 +54,13 @@ vi.mock("@repo/hooks/use-council-recruitment", async (importOriginal) => ({
     pending: false,
     show: vi.fn(),
   }),
+}));
+
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useChatOnly: () => state.chatOnly,
+  useReadOnlyNotice: () =>
+    state.chatOnly ? { title: "Read only", meta: "The plan ended" } : null,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -155,6 +163,7 @@ const PAIR = { a: { id: "owen" }, b: { id: "sam" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.chatOnly = false;
   sessionStorage.clear();
   state.permissions = ["*"];
   state.model = "open_bidding";
@@ -213,6 +222,21 @@ describe("a council's Recruitment", () => {
     state.pairs = [PAIR];
     render(<CouncilRecruitmentPage />);
     expect(state.pairsEnabled.every((one) => one === false)).toBe(true);
+    expect(screen.queryByText(/signed up twice/)).not.toBeInTheDocument();
+    await more();
+    expect(
+      await screen.findByRole("menuitem", { name: /Download list/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: /Edit dates/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("is read only while the council isn't paying", async () => {
+    state.chatOnly = true;
+    state.pairs = [PAIR];
+    render(<CouncilRecruitmentPage />);
+    expect(screen.getByText("Read only")).toBeInTheDocument();
     expect(screen.queryByText(/signed up twice/)).not.toBeInTheDocument();
     await more();
     expect(

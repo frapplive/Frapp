@@ -13,6 +13,7 @@ import {
 } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { putSignedUpload } from "./put-signed-upload";
+import { broughtBy, forgetBroughtBy } from "./brought-by";
 import { isAlreadyOnFrapp } from "./founding";
 import {
   readSignedUpload,
@@ -183,13 +184,15 @@ export function useOnboardChapter() {
   return useMutation({
     mutationKey: ["chapters", "onboard-chapter"],
     mutationFn: async (body: OnboardChapterInput) => {
+      const brought_by = broughtBy();
       const { data, error } = await client.POST("/v1/chapters/onboard", {
-        body,
+        body: brought_by ? { ...body, brought_by } : body,
       });
       if (error) throw error;
       return data as unknown as { id: string } & Record<string, unknown>;
     },
     onSuccess: () => {
+      forgetBroughtBy();
       // The wizard's checkbox is also the officer's own acceptance (#2302).
       markLegalAcceptanceRecorded(queryClient);
       queryClient.invalidateQueries({ queryKey: chapterQueryKey() });

@@ -31,7 +31,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @TenantKinds('council')
-@FreeTier()
 @Controller('council/officers')
 export class CouncilOfficersController {
   constructor(private readonly officers: CouncilOfficerService) {}

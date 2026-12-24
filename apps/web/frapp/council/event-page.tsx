@@ -32,6 +32,7 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { moreLabel } from "@repo/validation";
 import { downloadBlob } from "../download";
 import { ConfirmDelete } from "../settings/roles-parts";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -61,6 +62,7 @@ import { MemberMark } from "./recruitment-tables";
 export function CouncilEventPane({
   event,
   manage,
+  names,
   openChapterId,
   onOpenChapter,
   onEdit,
@@ -71,6 +73,8 @@ export function CouncilEventPane({
 }: {
   event: CouncilEventDetail;
   manage: boolean;
+  /** Reads the names behind a chapter's count, and downloads them. */
+  names: boolean;
   openChapterId: string | null;
   onOpenChapter: (id: string) => void;
   onEdit: () => void;
@@ -89,7 +93,7 @@ export function CouncilEventPane({
   const total = councilEventTotal(event);
   const facts = councilEventFacts(event);
   const groups = councilEventChapterGroups(event, now);
-  const offersCheckIn = !councilOnly && councilCheckInOffered(event, now);
+  const checksIn = manage && !councilOnly && councilCheckInOffered(event, now);
 
   const download = () =>
     actions.download((people) =>
@@ -112,18 +116,20 @@ export function CouncilEventPane({
     });
   };
 
+  const downloads: MenuEntry[] =
+    names && checksIn && event.people > 0
+      ? [
+          {
+            label: WORDS.download,
+            icon: <S.download />,
+            onSelect: download,
+          },
+        ]
+      : [];
   const more: MenuEntry[] = manage
     ? [
         { label: WORDS.edit, icon: <S.edit />, onSelect: onEdit },
-        ...(offersCheckIn && event.people > 0
-          ? [
-              {
-                label: WORDS.download,
-                icon: <S.download />,
-                onSelect: download,
-              },
-            ]
-          : []),
+        ...downloads,
         "separator",
         {
           label: WORDS.delete,
@@ -132,7 +138,7 @@ export function CouncilEventPane({
           onSelect: () => setDeleting(true),
         },
       ]
-    : [];
+    : downloads;
 
   return (
     <Pane
@@ -145,9 +151,9 @@ export function CouncilEventPane({
         back={back}
         more={more}
         action={
-          !manage ? undefined : offersCheckIn ? (
+          checksIn ? (
             <CouncilCheckInButton event={event} actions={actions} />
-          ) : event.people > 0 ? (
+          ) : names && event.people > 0 ? (
             <Button
               variant="main"
               glyph={<S.download aria-hidden="true" />}
@@ -161,6 +167,7 @@ export function CouncilEventPane({
         onClose={onClose}
       />
       <PaneBody>
+        {narrowed ? null : <ReadOnlyRow />}
         <div className="fr:flex fr:flex-col fr:gap-1">
           {/* The header holds the page's heading for a screen reader. */}
           <p
@@ -203,7 +210,7 @@ export function CouncilEventPane({
                   chapter={chapter}
                   standing={councilChapterStandingAt(chapter, event, now)}
                   current={chapter.id === openChapterId}
-                  onOpen={manage ? () => onOpenChapter(chapter.id) : undefined}
+                  onOpen={names ? () => onOpenChapter(chapter.id) : undefined}
                 />
               ))}
             </Group>

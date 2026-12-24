@@ -20,6 +20,12 @@ import {
   type PlanAction,
   type StripeHandoff,
 } from "@repo/hooks/plan-billing-settings";
+import {
+  FREE_MONTHS_WORDS as FREE_WORDS,
+  freeMonthsRows,
+  hasFreeMonths,
+  useFreeMonths,
+} from "@repo/hooks/free-months";
 import type { PlanChange } from "@repo/hooks/use-billing";
 import {
   BILLING_INTERVALS,
@@ -30,6 +36,8 @@ import {
 import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog, DialogCancel } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -65,6 +73,10 @@ export function BillingPage() {
   const [view, setView] = useState<"page" | "plan">("page");
   const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
+  // Said once the plan is read, so a council never sees a chapter's parts.
+  const ofChapter = !plan.loading && !plan.council;
+  const receipts = plan.canManage && plan.hasReceipts;
+  const cancels = plan.canManage && plan.canCancel;
   const back = (
     <div>
       <LinkButton
@@ -93,49 +105,120 @@ export function BillingPage() {
         <SectionHeader title={WORDS.title} />
         <PlanRow plan={plan} stripeReturn={stripeReturn} handoff={handoff} />
       </section>
+      {ofChapter ? <FreeMonthsSection /> : null}
       <section
         id="plan-cancel-or-close"
         {...settingMark("cancel-chapter")}
         className="fr:flex fr:flex-col fr:gap-1"
       >
         <SectionHeader title={WORDS.more} />
-        <Group>
-          <Row
-            size="compact"
-            title={planMatrixTitle(plan.onPaidPlan)}
-            onOpen={() => setView("plan")}
-            trailing={
-              <>
-                <RowValue>{WORDS.modules(planMatrixModuleCount())}</RowValue>
-                {opens}
-              </>
-            }
-          />
-          {plan.canManage && plan.hasReceipts ? (
-            <Row
-              size="compact"
-              title={WORDS.receipts}
-              onOpen={() => handoff.go({ to: "portal" })}
-              trailing={opens}
-            />
-          ) : null}
-          {plan.canManage && plan.canCancel ? (
-            <Row
-              size="compact"
-              title={WORDS.cancelPlan}
-              onOpen={() => setCanceling(true)}
-              trailing={opens}
-            />
-          ) : null}
-        </Group>
+        {ofChapter || receipts || cancels ? (
+          <Group>
+            {ofChapter ? (
+              <Row
+                size="compact"
+                title={planMatrixTitle(plan.onPaidPlan)}
+                onOpen={() => setView("plan")}
+                trailing={
+                  <>
+                    <RowValue>
+                      {WORDS.modules(planMatrixModuleCount())}
+                    </RowValue>
+                    {opens}
+                  </>
+                }
+              />
+            ) : null}
+            {receipts ? (
+              <Row
+                size="compact"
+                title={WORDS.receipts}
+                onOpen={() => handoff.go({ to: "portal" })}
+                trailing={opens}
+              />
+            ) : null}
+            {cancels ? (
+              <Row
+                size="compact"
+                title={WORDS.cancelPlan}
+                onOpen={() => setCanceling(true)}
+                trailing={opens}
+              />
+            ) : null}
+          </Group>
+        ) : null}
         <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
-          {WORDS.closeBefore} {email}.
+          {WORDS.closeBefore(plan.council)} {email}.
         </p>
       </section>
       {canceling ? (
         <CancelPlanDialog plan={plan} onClose={() => setCanceling(false)} />
       ) : null}
     </div>
+  );
+}
+
+/** The link that brings a chapter in, and the free months it earned. */
+function FreeMonthsSection() {
+  const read = useFreeMonths(true);
+  const copying = useCopying();
+  const link = read.data?.link;
+  const rows = read.data ? freeMonthsRows(read.data) : [];
+  if (!hasFreeMonths(read)) return null;
+  return (
+    <section
+      {...settingMark("bring-in-chapter")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
+      <SectionHeader title={FREE_WORDS.title} />
+      {read.data ? (
+        <Group>
+          {link ? (
+            <Row
+              title={FREE_WORDS.offer}
+              trailing={
+                <CopyWordsButton
+                  label={FREE_WORDS.copyLink}
+                  track="billing-page: copy bring-in link"
+                  shown={copying.shownFor("link")}
+                  onCopy={() =>
+                    void copying.copy(
+                      "link",
+                      () => link,
+                      "billing-page: copy bring-in link",
+                    )
+                  }
+                />
+              }
+            />
+          ) : null}
+          {rows.map((row) => (
+            <Row
+              key={row.key}
+              size="compact"
+              title={row.title}
+              trailing={<RowValue>{row.value}</RowValue>}
+            />
+          ))}
+        </Group>
+      ) : read.isError ? (
+        <EmptyLine
+          action={
+            <LinkButton size="meta" onClick={() => void read.refetch()}>
+              {WORDS.retry}
+            </LinkButton>
+          }
+        >
+          {FREE_WORDS.loadFailed}
+        </EmptyLine>
+      ) : (
+        <Skeleton label={FREE_WORDS.loading}>
+          <Group>
+            <SkeletonRow lead="none" />
+          </Group>
+        </Skeleton>
+      )}
+    </section>
   );
 }
 
@@ -294,7 +377,7 @@ function PlanRow({
                   }}
                   options={BILLING_INTERVALS.map((value) => ({
                     value,
-                    label: WORDS.payChoice[value],
+                    label: plan.payChoice(value),
                     disabled: plan.isOffline,
                   }))}
                 />
@@ -398,6 +481,16 @@ function PlanActionSlot({
         label={action.label}
         change={{ change: "keep" }}
         track="billing-page: keep plan"
+      />
+    );
+  }
+  if (to.to === "come_back" && to.free) {
+    return (
+      <PlanChangeButton
+        plan={plan}
+        label={action.label}
+        change={{ change: "end_summer_off" }}
+        track="billing-page: come back free"
       />
     );
   }

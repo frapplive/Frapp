@@ -29,6 +29,7 @@ import { downloadBlob } from "../download";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack, useSettleHere } from "../shell/place-address";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
@@ -81,6 +82,7 @@ export function CouncilRecruitmentPage() {
     known,
     allowed,
     manage,
+    canReveal,
     list,
     data,
     chapters,
@@ -179,7 +181,7 @@ export function CouncilRecruitmentPage() {
           key={candidate.id}
           candidate={candidate}
           chapters={chapters}
-          canReveal={manage}
+          canReveal={canReveal}
           onClose={recordBack.onBack}
           back={back}
         />
@@ -451,6 +453,7 @@ export function CouncilRecruitmentPage() {
           onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
         />
         <PaneBody keep={`council-recruitment:${view}`}>
+          <ReadOnlyRow />
           {data && season && !record ? (
             <StatLine
               stats={people ? councilStats(data) : []}
