@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SIGN_IN_WORDS,
   countdownClock,
-  isApplePrivateRelay,
   maskEmail,
   useSendAgainCountdown,
 } from "./sign-in";
@@ -17,19 +16,6 @@ describe("maskEmail", () => {
   it("shows anything that isn't an address as given", () => {
     expect(maskEmail("jordan")).toBe("jordan");
     expect(maskEmail("@state.edu")).toBe("@state.edu");
-  });
-});
-
-describe("isApplePrivateRelay", () => {
-  it("knows Apple's Hide My Email address (#5775)", () => {
-    expect(isApplePrivateRelay("k7q2x9mz@privaterelay.appleid.com")).toBe(true);
-    expect(isApplePrivateRelay("K7Q2@PrivateRelay.AppleID.com")).toBe(true);
-  });
-
-  it("is false for any other address, or none", () => {
-    expect(isApplePrivateRelay("jordan@state.edu")).toBe(false);
-    expect(isApplePrivateRelay("relay@appleid.com")).toBe(false);
-    expect(isApplePrivateRelay(null)).toBe(false);
   });
 });
 

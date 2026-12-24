@@ -374,6 +374,10 @@ export function frappThemeVars(): readonly (readonly [
           `cubic-bezier(${curve[motion.micro.curve].join(", ")})`,
         ] as const,
         ["--animate-spin", `frapp-spin ${timing.spin}ms linear infinite`] as const,
+        [
+          "--animate-breathe",
+          `frapp-breathe ${motion.signature.duration}ms ease-in-out infinite alternate`,
+        ] as const,
       ],
     ],
   ];
@@ -429,6 +433,8 @@ export function renderFrappBase(): string {
     rule("html,\n  body", ["overscroll-behavior-y: none"]),
     "  /* One turn, for `animate-spin`: a file on its way up. */",
     "  @keyframes frapp-spin {\n    to {\n      transform: rotate(360deg);\n    }\n  }",
+    "  /* One breath out, for `animate-breathe`: a recording's live dot. */",
+    `  @keyframes frapp-breathe {\n    to {\n      opacity: ${opacity.disabled};\n    }\n  }`,
     "  /* Selected text, and the caret: the chapter's colour, as on the phone's\n" +
       "   * fields. The highlight is the chapter's edge colour, a step brighter\n" +
       "   * than the tint a selected row or mention already wears, so a\n" +

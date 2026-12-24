@@ -16,6 +16,7 @@ import { RbacModule } from '../rbac/rbac.module';
 import { AiModule } from '../ai/ai.module';
 import { AiRunsModule } from '../ai-runs/ai-runs.module';
 import { AiConsentModule } from '../ai-consent/ai-consent.module';
+import { MeetingDraftModule } from './meeting-draft.module';
 import { MeetingModule } from './meeting.module';
 
 /**
@@ -32,6 +33,8 @@ import { MeetingModule } from './meeting.module';
     AiRunsModule,
     // The officer is told at once when the chapter or they have not said yes.
     AiConsentModule,
+    // The minutes are drafted once the recording is written out (#8011).
+    MeetingDraftModule,
   ],
   controllers: [MeetingRecordingController, MeetingRecorderController],
   providers: [

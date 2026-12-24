@@ -16,7 +16,7 @@
 // `$GITHUB_OUTPUT`. The other CI jobs skip when it is `true` (`changes`
 // itself still seeds main's module and package caches), and `main-caches` seeds the tool
 // caches they used to write. Skipped jobs report `skipped`, so the run still
-// concludes `success` and Deploy staging still fires on it, and
+// concludes `success` and Deploy on merge still fires on it, and
 // `validate-deploy-sha.mjs` judges a production deploy on the queue run's
 // check runs, which sit on the same commit (`deployEvidenceByName`).
 //

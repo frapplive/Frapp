@@ -128,6 +128,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/me/alumni-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to an email for after graduation
+         * @description Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.
+         */
+        post: operations["UserController_sendAlumniEmailCode_v1"];
+        /** Remove the email for after graduation */
+        delete: operations["UserController_removeAlumniEmail_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/me/alumni-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm an email for after graduation with its code
+         * @description Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.
+         */
+        post: operations["UserController_confirmAlumniEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/me/avatar-url": {
         parameters: {
             query?: never;
@@ -8773,7 +8814,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Put a draft that waited (`ready`) into the minutes at the version the editor has. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits */
+        /** Put a draft that waited (`ready`) into the minutes at the version the editor has. None waits any more: a finished draft goes in by itself, under what is there. 409 `meeting.stale` when they moved again, 409 `meeting.draft_not_waiting` when no draft waits */
         post: operations["MeetingDraftController_use_v1"];
         delete?: never;
         options?: never;
@@ -10048,6 +10089,37 @@ export interface components {
              * @enum {string}
              */
             birthday_visibility?: "chapter" | "nobody";
+        };
+        SendAlumniEmailCodeDto: {
+            /**
+             * @description The address to add. Not the caller's sign-in email, and not one of Apple's hidden addresses.
+             * @example jordan@example.com
+             */
+            email: string;
+        };
+        SentAlumniEmailCodeDto: {
+            /** @description The address the code went to, in lower case. */
+            email: string;
+            /**
+             * Format: date-time
+             * @description When the code stops working.
+             */
+            expires_at: string;
+            /**
+             * @description Seconds before another code can be asked for.
+             * @example 60
+             */
+            resend_after_seconds: number;
+        };
+        ConfirmAlumniEmailDto: {
+            /**
+             * @description The six-digit code from the email.
+             * @example 123456
+             */
+            code: string;
+        };
+        AlumniEmailDto: {
+            alumni_email: string | null;
         };
         RequestAvatarUploadUrlDto: {
             /** @description Original filename for the avatar image */
@@ -12251,6 +12323,7 @@ export interface components {
             pronouns: string | null;
             current_city: string | null;
             current_company: string | null;
+            /** @description The sign-in email, or for an alumnus the one they gave for after graduation (#8922). */
             email: string;
             /** @description The member's own phone number (#3711), stored E.164 when it is a valid number (#5798), else as typed, or null. Clients show it with `formatPhone` (`@repo/formatting`). Only they set it. */
             phone: string | null;
@@ -19976,7 +20049,7 @@ export interface components {
             /** @enum {string|null} */
             failure: "chapter_off" | "consent_required" | "spend_limit" | "unavailable" | "refused" | "not_permitted" | "stopped" | "failed" | null;
             failure_message: string | null;
-            /** @description The drafted sections, only while `ready`: the minutes changed while the draft was written, so the officer chooses to use it. */
+            /** @description The drafted sections, only while `ready`. A finished draft no longer waits there: it goes into the minutes by itself, under what is there. */
             content: components["schemas"]["MeetingContentPatchDto"] | null;
             review: components["schemas"]["MeetingDraftReviewDto"];
             /** Format: date-time */
@@ -21402,6 +21475,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsNewSeenDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_sendAlumniEmailCode_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendAlumniEmailCodeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentAlumniEmailCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_removeAlumniEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlumniEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    UserController_confirmAlumniEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmAlumniEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlumniEmailDto"];
                 };
             };
             /** @description Error */

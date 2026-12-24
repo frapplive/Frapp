@@ -4,35 +4,24 @@ import { ANY_FILTER } from "./filter-rows";
 
 const noop = () => {};
 const one = [{ value: "x", label: "X" }];
+const any = { options: one, value: null, onChange: noop };
 
 function rows(
   overrides: Partial<Parameters<typeof directoryFilterRows>[0]> = {},
 ) {
   return directoryFilterRows({
-    role: { options: one, value: null, onChange: noop },
-    major: { options: one, value: null, onChange: noop },
+    role: any,
     year: {
+      label: "Graduating",
       options: [{ value: "2027", label: "2027" }],
-      value: null,
+      value: { from: null, to: null },
+      chip: (says) => `Graduating ${says}`,
       onChange: noop,
     },
-    pledgeClass: { label: "Line", options: one, value: null, onChange: noop },
+    alumni: null,
+    pledgeClass: { label: "Line", ...any },
     status: { value: null, onChange: noop },
-    phoneReach: {
-      label: "Phone app",
-      options: one,
-      value: null,
-      onChange: noop,
-    },
-    sort: {
-      options: [
-        { value: "name", label: "Name" },
-        { value: "points", label: "Most points" },
-      ],
-      value: "points",
-      defaultValue: "name",
-      onChange: noop,
-    },
+    phoneReach: { label: "Phone app", ...any },
     period: {
       options: [{ value: "semester", label: "This semester" }],
       value: "semester",
@@ -47,45 +36,54 @@ describe("directoryFilterRows (#5739)", () => {
     const all = rows();
     expect(all.map((r) => r.label)).toEqual([
       "Role",
-      "Graduation year",
       "Line",
-      "Major",
+      "Graduating",
       "Status",
       "Phone app",
-      "Sort",
       "Period",
     ]);
     expect(all.map((r) => r.options[0]?.label)).toEqual([
       "Any role",
-      "Any year",
       "Any",
-      "Any major",
+      "Any year",
       "Any status",
       "Any",
-      "Name",
       "This semester",
     ]);
-    expect(all.filter((r) => r.isSort).map((r) => r.key)).toEqual([
-      "sort",
+    expect(all.filter((r) => r.isSort).map((r) => r.key)).toEqual(["period"]);
+  });
+
+  it("leads alumni with their years, then where they are and what they studied (#8922)", () => {
+    const alumni = rows({ alumni: { city: any, company: any, major: any } });
+    expect(alumni.map((r) => r.key)).toEqual([
+      "year",
+      "city",
+      "company",
+      "major",
+      "role",
+      "class",
+      "status",
+      "phone-reach",
       "period",
     ]);
   });
 
-  it("leaves out a filter with nothing to offer, and Sort with one order", () => {
+  it("leaves out a filter with nothing to offer", () => {
+    const none = { options: [], value: null, onChange: noop };
     const sparse = rows({
-      major: { options: [], value: null, onChange: noop },
-      year: { options: [], value: null, onChange: noop },
-      pledgeClass: { label: "Line", options: [], value: null, onChange: noop },
-      phoneReach: null,
-      sort: {
-        options: [{ value: "name", label: "Name" }],
-        value: "name",
-        defaultValue: "name",
+      year: {
+        label: "Class year",
+        options: [],
+        value: { from: null, to: null },
+        chip: String,
         onChange: noop,
       },
+      alumni: { city: none, company: any, major: none },
+      pledgeClass: { label: "Line", ...none },
+      phoneReach: null,
       period: null,
     });
-    expect(sparse.map((r) => r.key)).toEqual(["role", "status"]);
+    expect(sparse.map((r) => r.key)).toEqual(["company", "role", "status"]);
   });
 
   it("maps a row's any value to null for the app's state", () => {

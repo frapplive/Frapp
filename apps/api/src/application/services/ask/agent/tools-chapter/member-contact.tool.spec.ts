@@ -66,6 +66,28 @@ describe('member_contact', () => {
     expect(result.note).toMatch(/not added a phone number/);
   });
 
+  it('leaves out an address nobody can write to, and says so (#8922)', async () => {
+    const relay = 'x1y2@privaterelay.appleid.com';
+    const phoneOnly = await tool([profile({ email: relay })]).run(
+      { name: 'Dana' },
+      context,
+    );
+    expect(phoneOnly.contacts?.[0]).toMatchObject({
+      email: null,
+      phone: '518-555-0100',
+    });
+    expect(phoneOnly.note).toMatch(/with their phone number,/);
+    expect(phoneOnly.note).toMatch(/no email others can use/);
+
+    const neither = await tool([profile({ email: relay, phone: null })]).run(
+      { name: 'Dana' },
+      context,
+    );
+    expect(neither.contacts).toBeUndefined();
+    expect(neither.note).toMatch(/no contact card is shown/);
+    expect(JSON.stringify([phoneOnly, neither])).not.toContain(relay);
+  });
+
   it('gives no card when a name fits several, naming them so the model can ask', async () => {
     const result = await tool([dana, avery, averyTwo]).run(
       { name: 'Avery' },

@@ -10,7 +10,7 @@
 // pull request is GitHub's test merge with `main` as `main` stood then, so a
 // re-run of CI cannot pick up a fix that has since landed on `main`. The gate's
 // jobs read state that is fresh at run time: the published migration snapshot
-// (staging's and production's applied migrations). They still measure the PR
+// (production's applied migrations). They still measure the PR
 // against its frozen base, so a gate red because that base is stale needs
 // `npm run merge:main`, not a re-run. When a deploy is stuck (a migration-order
 // race, #4795, #5958), the gate goes red on the PRs that touch migrations and
@@ -21,10 +21,10 @@
 // repo, never a fork's run at the same SHA) is re-run, failed jobs only, when:
 //
 //   - it concluded `failure` and is below MAX_RUN_ATTEMPTS;
-//   - when its attempt started, the newest deploy of staging or production had
-//     FAILED (its `deploy` job, not the run: a red prune or alert job after a
+//   - when its attempt started, the newest production deploy had FAILED
+//     (its `deploy` job, not the run: a red phone or alert job after a
 //     good deploy says nothing about the database), so it read a stuck state;
-//   - a deploy of that same environment has SUCCEEDED since, and finished
+//   - a production deploy has SUCCEEDED since, and finished
 //     before the snapshot that fired this sweep started, so the snapshot holds
 //     the recovered state;
 //   - the PR's head is still the run's head (a re-run joins the gate's per-PR
@@ -32,8 +32,7 @@
 //
 // A run red for the PR's own reason with every deploy green is never re-run, and
 // one re-run per recovery is all a run gets: its new attempt starts after the
-// recovery. Skipped Deploy staging runs (CI on main red) changed no database and
-// count for nothing. Merge queue runs are never touched (`event=pull_request`).
+// recovery. A dry run changed no database and counts for nothing. Merge queue runs are never touched (`event=pull_request`).
 //
 // Env inputs:
 //   GITHUB_TOKEN             — required, `actions: write` (the re-run) and
@@ -55,12 +54,11 @@ import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 export const GATE_WORKFLOW = "migration-drift-gate.yml";
 /**
  * The deploys whose database state the gate reads, and their deploy job as the
- * jobs API names it, `<caller job name> / <called job>`: both callers' `deploy`
- * job calls `_deploy.yml`'s job `deploy`; production's caller has a `name:`.
+ * jobs API names it, `<caller job name> / <called job>`: Deploy production's
+ * `deploy` job calls `_deploy.yml`'s job `deploy`, and has a `name:`.
  * Pinned against the workflows by pr-recheck-after-deploy.test.mjs.
  */
 export const DEPLOYS = [
-  { env: "staging", workflow: "deploy-staging.yml", job: "deploy / deploy" },
   { env: "production", workflow: "deploy-production.yml", job: "Migrate, then ship Render + Vercel / deploy" },
 ];
 // Total attempts on one run: the PR's own, then at most two bot re-runs.

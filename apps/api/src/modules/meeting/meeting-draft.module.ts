@@ -19,6 +19,8 @@ import { SupabaseMeetingNotesRepository } from '../../infrastructure/supabase/re
 import { SupabaseMeetingRecordingRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-recording.repository';
 import { MEETING_NOTES_REPOSITORY } from '#domain/repositories/meeting-notes.repository.interface';
 import { MEETING_RECORDING_REPOSITORY } from '#domain/repositories/meeting-recording.repository.interface';
+import { USER_SETTINGS_REPOSITORY } from '#domain/repositories/notification.repository.interface';
+import { SupabaseUserSettingsRepository } from '../../infrastructure/supabase/repositories/supabase-user-settings.repository';
 import { NotificationModule } from '../notification/notification.module';
 import { AiEnabledGuard } from '../../interface/guards/ai-enabled.guard';
 import { SupabaseMeetingDraftRepository } from '../../infrastructure/supabase/repositories/supabase-meeting-draft.repository';
@@ -119,6 +121,11 @@ import { SupabaseMeetingNextAgendaItemRepository } from '../../infrastructure/su
     { provide: ROLE_TIER_REPOSITORY, useClass: SupabaseRoleTierRepository },
     { provide: EVENT_TYPE_REPOSITORY, useClass: SupabaseEventTypeRepository },
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
+    // The officer's own day, for a draft their recording asked for (#8011).
+    {
+      provide: USER_SETTINGS_REPOSITORY,
+      useClass: SupabaseUserSettingsRepository,
+    },
   ],
   exports: [MeetingDraftService],
 })

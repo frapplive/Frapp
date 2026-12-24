@@ -6,8 +6,8 @@
 // same text-based way deploy-production-fence.test.mjs does) and run it
 // against a stubbed `gh` that answers from fixtures. What they pin:
 //
-//   - that `wait` ignores Deploy staging and any deploy still in progress. It
-//     used to wait for both, and on an evening of merges minutes apart it failed
+//   - that `wait` ignores any deploy still in progress. It used to wait for
+//     one, and on an evening of merges minutes apart it failed
 //     PRs it had not tested (#2832);
 //   - that `wait` does wait for the publish a finished Deploy production run
 //     triggers, and fails, naming the publisher, when that never lands;
@@ -231,26 +231,6 @@ fi
     assert.match(r.output, /run-id=7001/);
     assert.deepEqual(r.calls.filter((path) => path.includes("/deploy-")), []);
     assert.deepEqual(r.sleeps, []);
-  });
-
-  it("wait: passes at once while Deploy staging is running and has finished since (#2832)", () => {
-    // Staging deploys on every merge, so "no staging deploy in flight" can stay
-    // false for hours. Every staging lookup here would answer "busy".
-    const busy = { workflow_runs: [deployRun(21, "2026-09-23T12:10:00Z")] };
-    const r = run({
-      onStale: "wait",
-      fixtures: { ...PUBLISHER, "staging-busy.json": busy, "jobs-21.json": jobs("2026-09-23T12:08:00Z") },
-      routes: [
-        ...PUBLISHER_ROUTES,
-        ["/deploy-staging\\.yml/runs", "staging-busy.json"],
-        ["/runs/21/jobs", "jobs-21.json"],
-        ["/deploy-production\\.yml/runs", "none.json"],
-      ],
-    });
-    assert.equal(r.status, 0, r.stderr + r.stdout);
-    assert.match(r.output, /run-id=7001/);
-    assert.deepEqual(r.sleeps, []);
-    assert.equal(r.calls.some((path) => path.includes("deploy-staging")), false);
   });
 
   it("wait: asks only for finished Deploy production runs, never one in progress", () => {

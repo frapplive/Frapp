@@ -3,7 +3,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  isApplePrivateRelay,
   joinFirstName,
   SIGN_IN_WORDS,
   useAccessibleChapters,
@@ -15,6 +14,7 @@ import {
   useStartStepReached,
 } from "@repo/hooks";
 import {
+  isApplePrivateRelay,
   JOIN_WORDS,
   SHELL_WORDS,
   START_COUNCIL_ENTRY,

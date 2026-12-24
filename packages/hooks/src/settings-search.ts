@@ -1669,6 +1669,22 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "account", anchor: "sign-in" },
   },
   {
+    id: "alumni-email",
+    label: "Email after graduation",
+    area: "personal",
+    section: "Account",
+    home: { page: "account" },
+    newSettingsOnly: true,
+    keywords: [
+      "second email",
+      "personal email",
+      "alumni email",
+      "graduated",
+      "school email",
+    ],
+    web: { page: "account", anchor: "account" },
+  },
+  {
     // Signed-in devices (#6564, `N-PhoneStates`): where a lost phone gets
     // signed out. Today's Settings has no such page, so only the new one
     // lists it; `web` names today's nearest page, Account.
