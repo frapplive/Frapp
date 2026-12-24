@@ -43,6 +43,7 @@ import {
   TASK_SUBTASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
 import { useAskAboutRow } from "../ask/ask-from";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -118,6 +119,7 @@ export function TaskPage({
   narrow?: boolean;
 }) {
   const router = useRouter();
+  const go = useCalendarMoves();
   const page = useTaskPage(taskId, { fromList: true });
   // Drawn from the list's row and its own read failed: the page stays, and
   // the toast says it isn't up to date.
@@ -198,7 +200,7 @@ export function TaskPage({
               {docked ? (
                 <IconButton
                   label={TASK_PAGE_WORDS.fullPage}
-                  onClick={() => router.push(taskFullPagePath(taskId))}
+                  onClick={() => go.open(taskFullPagePath(taskId))}
                 >
                   <S.expandPane />
                 </IconButton>
@@ -216,7 +218,7 @@ export function TaskPage({
               {ready?.controls.edit ? (
                 <Button
                   unmet={hold.hold}
-                  onClick={() => router.push(editOf(ready.task.id))}
+                  onClick={() => go.open(editOf(ready.task.id))}
                 >
                   {TASK_PAGE_WORDS.edit}
                 </Button>
@@ -237,7 +239,7 @@ export function TaskPage({
         <TaskPageBody
           page={page}
           onOpen={setOpen}
-          onPerson={(person) => router.push(pathOf(person.taskId))}
+          onPerson={(person) => go.open(pathOf(person.taskId))}
         />
       </PaneBody>
       {menu.dialogs}

@@ -201,7 +201,9 @@ describe("reading it", () => {
     await userEvent.click(
       screen.getByRole("button", { name: POSTING_PAGE_WORDS.backToTasks }),
     );
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=chapter");
+    expect(state.replace).toHaveBeenCalledWith(
+      "/events?view=tasks&whose=chapter",
+    );
   });
 
   it("closes to the page that opened it (#8669)", async () => {
@@ -339,7 +341,9 @@ describe("a manager", () => {
       within(dialog).getByRole("button", { name: POSTING_PAGE_WORDS.takeDown }),
     );
     expect(state.remove).toHaveBeenCalledWith("open-1", expect.anything());
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=chapter");
+    expect(state.replace).toHaveBeenCalledWith(
+      "/events?view=tasks&whose=chapter",
+    );
   });
 
   it("hands it over once, however many names are ticked before the answer", async () => {

@@ -823,7 +823,7 @@ describe("an officer's task given to many", () => {
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?task=t-1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.push).toHaveBeenLastCalledWith("/events?view=tasks");
+    expect(state.replace).toHaveBeenLastCalledWith("/events?view=tasks");
   });
 
   it("puts Duplicate, Copy link and Send in chat first in More, the deletes after (#7897)", async () => {

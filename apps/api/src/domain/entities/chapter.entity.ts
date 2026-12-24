@@ -57,6 +57,11 @@ export interface Chapter {
   subscription_ends_at?: string | null;
   card_on_file?: boolean;
   first_charge_pending?: boolean;
+  /** When the summer off it took begins or began; it runs to August 1. */
+  summer_off_from?: string | null;
+  /** The next charge is the half price one, and when that was taken. */
+  half_off_next?: boolean;
+  half_off_at?: string | null;
   accent_color: string | null;
   logo_path: string | null;
   /**

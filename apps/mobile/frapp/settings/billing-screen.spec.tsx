@@ -215,6 +215,21 @@ describe("the phone's Plan and billing", () => {
     expect(state.portal).not.toHaveBeenCalled();
   });
 
+  it("says when a chapter on its summer off is back, with no price", async () => {
+    state.status = "active";
+    state.chatOnly = true;
+    state.billing = {
+      ...state.billing,
+      data: {
+        summer_off: { state: "on", from: "2099-06-01", back_on: "2099-08-01" },
+      },
+    };
+    await draw();
+    expect(said()).toContain("Summer off");
+    expect(said()).toContain("Back August 1, 2099");
+    expect(said()).not.toMatch(/\$/);
+  });
+
   it("says a chat only chapter is, since when, and who to ask", async () => {
     state.status = "canceled";
     state.chatOnly = true;

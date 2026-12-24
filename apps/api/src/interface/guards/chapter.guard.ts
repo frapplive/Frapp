@@ -173,7 +173,7 @@ function lookupChapter(
       supabase
         .from('chapters')
         .select(
-          'subscription_status, past_due_since, billing_start, first_charge_pending, enabled_modules, kind',
+          'subscription_status, past_due_since, billing_start, first_charge_pending, summer_off_from, enabled_modules, kind',
         )
         .eq('id', chapterId)
         .maybeSingle<ChapterRow>(),
@@ -708,7 +708,7 @@ export class ChapterGuard implements CanActivate {
   ): void {
     if (READ_METHODS.has(method.toUpperCase())) return;
     const { subscription_status: status } = chapter;
-    if (status === 'active' || !isChatOnly(chapter, this.currentTime())) return;
+    if (!isChatOnly(chapter, this.currentTime())) return;
     const free = this.reflector.getAllAndOverride<FreeTierMark | undefined>(
       SUBSCRIPTION_FREE_TIER_KEY,
       [context.getHandler(), context.getClass()],

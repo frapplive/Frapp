@@ -279,7 +279,7 @@ export function Board({
                     {/* Shown on hover, and once the card has the focus, so a
                           keyboard tabs from the card to Move to. */}
                     {hasMenu ? (
-                      <div className="fr:absolute fr:top-1 fr:right-1 fr:hidden fr:rounded-control fr:bg-raised fr:group-hover:flex fr:group-focus-within:flex">
+                      <div className="fr:absolute fr:top-1 fr:right-1 fr:hidden fr:rounded-control fr:bg-raised fr:group-hover:flex fr:group-focus-visible-within:flex">
                         <MoreMenu
                           size="small"
                           label={`${RUSH_BOARD_WORDS.more} ${candidate.display_name}`}

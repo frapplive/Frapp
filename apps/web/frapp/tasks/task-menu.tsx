@@ -13,6 +13,7 @@ import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { useTaskRowMenuModel } from "@repo/hooks/use-task-row-menu";
 import { moreLabel } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { copyText } from "../ui/copy";
 import { type MenuEntry } from "../ui/menu";
@@ -68,6 +69,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   dialogs: ReactNode;
 } {
   const router = useRouter();
+  const { open } = useCalendarMoves();
   const menu = useTaskMenuRows({
     hold: usePaidWriteHold().hold,
     toast,
@@ -77,10 +79,10 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     tellMoved: TELL_MOVED,
     copy: COPY,
     go: {
-      task: (id) => router.push(taskPagePath(id)),
-      edit: (id) => router.push(taskEditPath(id)),
+      task: (id) => open(taskPagePath(id)),
+      edit: (id) => open(taskEditPath(id)),
       // Edit, opened on who it's for.
-      reassign: (id) => router.push(taskReassignPath(id)),
+      reassign: (id) => open(taskReassignPath(id)),
       duplicate: (id) => router.push(duplicateTaskPath(id)),
       // Its days open beside it, as its submenu.
       due: () => undefined,

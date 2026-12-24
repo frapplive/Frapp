@@ -20,9 +20,9 @@ import {
   useTaskRowClaim,
   useTasksViewSection,
 } from "@repo/hooks/use-tasks-view";
-import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
+import { useCalendarMoves } from "./calendar-moves";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
@@ -79,10 +79,10 @@ export function TasksView({
   openPosting?: string;
 }) {
   const ticks = useTaskTicks(TELL_TICKED);
-  const router = useRouter();
+  const { open } = useCalendarMoves();
   const claims = useTaskRowClaim({
     toasts: TOASTS,
-    openTask: (id) => router.push(taskPagePath(id)),
+    openTask: (id) => open(taskPagePath(id)),
   });
   const sections = lingerInView(view.sections, ticks.lingering);
   let body;

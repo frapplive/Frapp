@@ -77,7 +77,7 @@ describe("docs-only changes skip the CI suite (#5141)", () => {
     assert.ok(read.size >= 1, "expected the scan to find at least one doc reader");
   });
 
-  it("the scan finds both ways a source names a doc, and ignores a comment's citation", () => {
+  it("the scan finds both ways a source names a doc, and ignores a comment's citation and a web address", () => {
     const file = "apps/api/src/example.spec.ts";
     assert.deepEqual(docReadsOf(file, `join(__dirname, '../../../spec/behavior/observability.md')`), [
       "spec/behavior/observability.md",
@@ -87,6 +87,8 @@ describe("docs-only changes skip the CI suite (#5141)", () => {
     ]);
     assert.deepEqual(docReadsOf(file, `join(repoRoot, "docs/guides/testing.md")`), ["docs/guides/testing.md"]);
     assert.deepEqual(docReadsOf(file, "// per `spec/ui/assets.md` §7"), []);
+    assert.deepEqual(docReadsOf(file, "readFileSync(`${ROOT}/spec/ui/assets.md`)"), ["spec/ui/assets.md"]);
+    assert.deepEqual(docReadsOf(file, "fetch(`${SITE_URL}/help/sitemap.xml`)"), []);
   });
 
   it("the filters run on PRs and in the queue, and only the queue's can fail open to running the jobs", () => {

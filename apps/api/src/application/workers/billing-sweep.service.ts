@@ -3,6 +3,7 @@ import { CronExpression } from '@nestjs/schedule';
 import { BILLING_TIME_ZONE } from '#domain/utils/billing-day';
 import { BillingReminderService } from '../services/billing-reminder.service';
 import { BillingService } from '../services/billing.service';
+import { PlanChangeService } from '../services/plan-change.service';
 import { ReportedCron } from './reported-cron.decorator';
 
 /**
@@ -18,6 +19,7 @@ export class BillingSweepService {
   constructor(
     private readonly billing: BillingService,
     private readonly reminders: BillingReminderService,
+    private readonly plan: PlanChangeService,
   ) {}
 
   /**
@@ -56,6 +58,15 @@ export class BillingSweepService {
       if (sent + failed > 0) {
         this.logger.log(`billing reminders: ${sent} sent, ${failed} not`);
       }
+    });
+  }
+
+  /** Emails the team what a canceling chapter said, where the first try failed. */
+  @ReportedCron(CronExpression.EVERY_30_MINUTES)
+  async handleCancellationEmails(): Promise<void> {
+    await this.alone('cancellations', async () => {
+      const sent = await this.plan.emailUnsent();
+      if (sent > 0) this.logger.log(`cancellations: ${sent} emailed`);
     });
   }
 

@@ -26,6 +26,8 @@ type ChapterFields = {
   name?: string;
   chat_only?: boolean;
   chat_only_since?: string | null;
+  /** The day a chapter on its summer off is back. */
+  chat_only_until?: string | null;
 };
 
 /** Where the read of which modules are on stands. */
@@ -127,12 +129,16 @@ export function useChatOnly(): boolean {
 
 /**
  * The row at the top of every page a chat only chapter can read and not
- * change: "Read only", "Northfield's plan ended October 31". `null` for every
- * other chapter, so the page draws nothing.
+ * change: "Read only", "Northfield's plan ended October 31", or "Summer off,
+ * back August 1". `null` for every other chapter, so the page draws nothing.
  */
 export function useReadOnlyNotice(): { title: string; meta: string } | null {
   const chapter = useCurrentChapter().data as ChapterFields | undefined;
   if (!isChatOnlyChapter(chapter)) return null;
+  const back = formatDay(chapter?.chat_only_until);
+  if (back) {
+    return { title: CHAT_ONLY_HOLD_WORD, meta: `Summer off, back ${back}` };
+  }
   const name = chapter?.name ?? "Your chapter";
   const day = formatDay(chapter?.chat_only_since);
   return {
