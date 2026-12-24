@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useRouter } from "expo-router";
 import {
   type CouncilCalls,
@@ -11,13 +11,13 @@ import {
 import { START_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useHoldSwipeBack } from "@/lib/back-target";
-import { useBackToClose } from "@/lib/back-to-close";
 import { useConnection } from "@/lib/connection/use-connection";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH, SHELL_PATHS } from "../../shell/places";
 import { timing } from "../../theme";
+import { useAndroidBack } from "../../ui/android-back";
 import { useFailureToast } from "../../ui/failure-toast";
 import { errorToast } from "../../ui/toast";
 import { Failed } from "../failed";
@@ -104,8 +104,9 @@ export function CouncilFlow() {
 
   // No Back is drawn on these two, so Android's own is answered here: held
   // while the council is being made, and into it once it is there.
-  const answerBack = useCallback(() => back?.(), [back]);
-  useBackToClose(step === "starting" || step === "waiting", answerBack);
+  useAndroidBack(
+    step === "starting" || step === "waiting" ? () => back?.() : undefined,
+  );
   // An iPhone's swipe would leave the whole flow, and not go back a step.
   useHoldSwipeBack(true);
 
