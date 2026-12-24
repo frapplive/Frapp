@@ -19,11 +19,9 @@ when the environment allowlist carries the live-egress lines
 ([`CLOUD_SANDBOX.md` § Live staging egress](../../../docs/internal/environment/CLOUD_SANDBOX.md#live-staging-egress)).
 You're done when the claim is reported at the tier that actually ran ([Reporting](#reporting)).
 
-CI deploys staging web and landing with `deploy-staging.yml` after CI passes on `main`, once the
-staging API serves the commit ([ADR-21](../../../spec/architecture/adr/adr-21.md)). It uploads them
-only when something they are built from changed (#2865), so after an API, docs or mobile merge the
-staging web and landing hosts serve an older commit than `main`'s tip. That is expected, not drift:
-compare against the last commit that changed web or landing.
+**Nothing deploys to staging any more, and it is being deleted (#7643).** It serves the last commit
+it was given, so it can't show a change merged since: use the local stack for that, and say so. This
+skill goes with staging.
 
 ## The three rules
 

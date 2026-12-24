@@ -177,6 +177,8 @@ channels that both use production, Developer ID plus Azure signing.
   *Updated 2026-11-30 (#6409):* a shell release now happens on its own when the shell changes,
   after each staging deploy and inside Deploy production, with no version to raise
   (`frapp-internal/releases/desktop-automatic.mdx`).
+  *Updated 2026-12-23 (#7643):* staging is no longer deployed, so the release happens after CI passes
+  on `main`, and only for Frapp; there is no Frapp Staging desktop release.
 
 **What this record does not decide.**
 

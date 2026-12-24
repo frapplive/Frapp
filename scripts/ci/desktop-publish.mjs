@@ -3,13 +3,11 @@
 // Puts a desktop release's files where installed apps look for them, and
 // moves the update feeds between versions (#4843, ADR-29 decision 8).
 //
-// Everything lives under one prefix of one private bucket per environment
-// (scripts/gcp/desktop-downloads.sh): production's holds Frapp, staging's
-// holds Frapp Staging, and the workflow says which this run writes
-// (DESKTOP_BUCKET). Installed apps reach it through their environment's API,
+// Everything lives under one prefix of one private bucket
+// (scripts/gcp/desktop-downloads.sh). Installed apps reach it through the API,
 // `GET /v1/desktop/updates/:file`, which redirects to a time-limited link
-// (apps/api/src/domain/constants/desktop-updates.ts names the same buckets
-// and prefix):
+// (apps/api/src/domain/constants/desktop-updates.ts names the same bucket and
+// prefix):
 //
 //   desktop/Frapp-Setup-0.2.0.exe, Frapp-0.2.0-universal.dmg, Frapp-0.2.0.AppImage, ...  the files
 //   desktop/feeds/0.2.0/latest.yml, latest-mac.yml, latest-linux.yml   that release's feeds, kept
@@ -22,8 +20,7 @@
 // actions:
 //
 //   release  uploads the signed files, keeps the release's feeds and record,
-//            and points the beta channel at it (`--channels beta,latest`:
-//            both, which is what Frapp Staging's automatic releases do, #6409). A
+//            and points the beta channel at it. A
 //            version's files are never replaced once a channel names it;
 //            until then a run that died partway is run again over them.
 //            Channels are always given the kept feed, never the run's own,
@@ -34,8 +31,8 @@
 //            rebuilt or signed again) and also how a bad release is pulled:
 //            point the channel back at the one before. `--percent` offers it
 //            to that percentage of installs first. Moving a channel back puts
-//            the wrapper it moved away from on hold, so the automatic
-//            releases don't put it straight back (#6409); pointing a channel
+//            the wrapper it moved away from on hold, so Deploy
+//            production doesn't put it straight back (#6409); pointing a channel
 //            at that wrapper again lifts the hold.
 //   promote  gives everyone, on each OS, the version beta offers when it is
 //            newer and not on hold. The Promote workflow runs it (#7341).
@@ -60,7 +57,7 @@
 //   DESKTOP_RELEASE_DIR     release only; electron-builder's output, every OS's files together
 //
 // Usage:
-//   node scripts/ci/desktop-publish.mjs release [--platforms all|found|mac|windows|linux|windows,linux] [--channels beta,latest]
+//   node scripts/ci/desktop-publish.mjs release [--platforms all|mac|windows|linux|windows,linux]
 //   node scripts/ci/desktop-publish.mjs point --channel latest --version 0.2.0 [--percent 20] [--platforms mac]
 //   node scripts/ci/desktop-publish.mjs promote
 //
@@ -88,8 +85,7 @@ export const OS_FEED = { windows: "latest.yml", mac: "latest-mac.yml", linux: "l
 
 /**
  * The feed files for `platforms`: `all` (also unset), one OS, or several
- * joined by commas (`windows,linux`), which is how `platformsFound` names
- * the OSes of a run where one failed to sign.
+ * joined by commas (`windows,linux`).
  */
 export function feedsFor(platforms) {
   if (platforms === undefined || platforms === "" || platforms === "all") return FEED_FILES;
@@ -98,16 +94,6 @@ export function feedsFor(platforms) {
     throw new Error(`--platforms takes all, or any of ${Object.keys(OS_FEED).join(", ")} joined by commas, not "${platforms}".`);
   }
   return FEED_FILES.filter((feed) => names.some((name) => OS_FEED[name] === feed));
-}
-
-/**
- * The `platforms` a folder of signed files is: an automatic run publishes
- * whichever OSes signed, so one OS failing never holds the others back.
- */
-export function platformsFound(files) {
-  const found = Object.keys(OS_FEED).filter((os) => files.includes(OS_FEED[os]));
-  if (found.length === 0) throw new Error("The release folder holds no feed: no OS signed.");
-  return found.length === FEED_FILES.length ? "all" : found.join(",");
 }
 
 /** " for mac only", for the log line of a run that named one OS. */
@@ -550,9 +536,7 @@ async function main() {
   }
   if (action === "release") {
     const dir = requireEnv("DESKTOP_RELEASE_DIR");
-    const platforms = options.platforms === "found" ? platformsFound(readdirSync(dir)) : options.platforms;
-    const channels = (options.channels ?? "beta").split(",").filter(Boolean);
-    await release({ bucket, dir, platforms, channels, gcloud });
+    await release({ bucket, dir, platforms: options.platforms, gcloud });
     return;
   }
   const staging = options.percent === undefined || options.percent === "" ? null : Number(options.percent);

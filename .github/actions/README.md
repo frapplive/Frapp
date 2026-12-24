@@ -102,13 +102,11 @@ action file is not on disk yet when the runner resolves it.
   calls in workflows). The state machine is `workspaceTrust` in
   `scripts/ci/__tests__/helpers/workflow-yaml.mjs`.
 
-  The first half: `deploy-api.yml`'s `deploy-staging` job (the staging deploy, now
-  `deploy-staging.yml`'s `deploy` job) had no checkout at all — it only fired a deploy hook
-  then — and had to gain one. It runs on `workflow_run` after merge, so no PR
-  would ever have caught the failure.
+  The first half: the old staging deploy job had no checkout at all — it only fired a deploy
+  hook then — and had to gain one. It ran on `workflow_run` after merge, so no PR would ever
+  have caught the failure.
 
-  The second half is the one that bites hardest. The deploy job both environments share
-  (`_deploy.yml`) runs `git checkout --detach "$DEPLOY_SHA"`, so **any local action called after
+  The second half is the one that bites hardest. The deploy job (`_deploy.yml`) runs `git checkout --detach "$DEPLOY_SHA"`, so **any local action called after
   that point is loaded from the deployed commit's tree**: deploying a commit older than the action
   dies with `Can't find 'action.yml'` — that is the rollback path, failing exactly when it is
   reached for — and deploying a newer one silently uses *that commit's* copy of whatever the action

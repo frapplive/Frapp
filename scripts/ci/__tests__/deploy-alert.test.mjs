@@ -1378,20 +1378,17 @@ test("every deploy-alert.mjs call site supplies what main() requires, and a know
   const sites = alertCallSites();
 
   // Guards the scan itself: a reader regression would make every check below
-  // a loop over nothing. #2803 merged deploy-api.yml and
-  // deploy-vercel-staging.yml into deploy-staging.yml; #2805 added
-  // deploy-production.yml.
+  // a loop over nothing.
   assert.deepEqual(
     sites.map((site) => site.workflowFile).sort(),
-    ["deploy-production.yml", "deploy-staging.yml"],
+    ["deploy-production.yml"],
     "expected exactly one call site in each known caller — add a new one to this list deliberately",
   );
 
   const { problems, claimedBy } = callSiteProblems(sites);
   assert.deepEqual(problems, []);
 
-  // And each caller selects its own config.
-  assert.deepEqual([...claimedBy.get("deploy-staging")], ["deploy-staging.yml"]);
+  // And the caller selects its own config.
   assert.deepEqual([...claimedBy.get("deploy-production")], ["deploy-production.yml"]);
 });
 
@@ -1401,9 +1398,9 @@ test("the call-site guard fails a second reporting step that omits ALERT_CONFIG"
   // the same file, which is exactly what satisfied the whole-file guard.
   const dir = mkdtempSync(join(tmpdir(), "deploy-alert-callers-"));
   try {
-    const original = readFileSync(join(WORKFLOW_DIR, "deploy-staging.yml"), "utf8");
+    const original = readFileSync(join(WORKFLOW_DIR, "deploy-production.yml"), "utf8");
     const anchor = `        run: node ${ALERT_SCRIPT}\n`;
-    assert.equal(original.split(anchor).length, 2, "deploy-staging.yml should run deploy-alert.mjs once");
+    assert.equal(original.split(anchor).length, 2, "deploy-production.yml should run deploy-alert.mjs once");
     const secondStep = [
       "      - name: Report the outcome again",
       "        env:",
@@ -1412,11 +1409,11 @@ test("the call-site guard fails a second reporting step that omits ALERT_CONFIG"
       `        run: node ${ALERT_SCRIPT}`,
       "",
     ].join("\n");
-    writeFileSync(join(dir, "deploy-staging.yml"), original.replace(anchor, anchor + secondStep));
+    writeFileSync(join(dir, "deploy-production.yml"), original.replace(anchor, anchor + secondStep));
 
     const sites = alertCallSites(dir);
     assert.equal(sites.length, 2);
-    assert.match(original, /^\s+ALERT_CONFIG: deploy-staging$/m, "the file still carries one ALERT_CONFIG");
+    assert.match(original, /^\s+ALERT_CONFIG: deploy-production$/m, "the file still carries one ALERT_CONFIG");
     const { problems } = callSiteProblems(sites);
     assert.equal(problems.length, 1, problems.join("\n"));
     assert.match(problems[0], /"Report the outcome again" .* without ALERT_CONFIG$/);
