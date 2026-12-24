@@ -236,7 +236,7 @@ describe("Plan and billing's rules", () => {
         summer_off: { ...taken.summer_off!, state: "open" as const },
       };
       expect(planLines("active", open, false, now)?.meta).toBe(
-        "Renews August 1, 2028, or take the summer off",
+        "Renews November 1, 2027, or take the summer off",
       );
       expect(summerRow(open, now)).toEqual({
         taken: false,
