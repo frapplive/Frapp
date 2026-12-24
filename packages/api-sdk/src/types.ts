@@ -14717,7 +14717,7 @@ export interface components {
              * @description Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.
              * @enum {string}
              */
-            flow?: "update_card" | "go_yearly";
+            flow?: "update_card" | "go_yearly" | "cancel";
             /** @description Where Stripe sends receipts, kept only if it has no address. */
             customer_email?: string;
         };

@@ -45001,7 +45001,8 @@
             "type": "string",
             "enum": [
               "update_card",
-              "go_yearly"
+              "go_yearly",
+              "cancel"
             ],
             "description": "Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page."
           },
