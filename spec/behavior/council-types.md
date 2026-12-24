@@ -13,7 +13,7 @@
 
 The school-layer design so far is written for the IFC, which ships first. This file checks that it works for every council type a school has, and says where it doesn't. It builds on three sibling designs and changes none of them on its own; [§ Changes the sibling designs need](#changes-the-sibling-designs-need) lists what each should take.
 
-- **URLs and tenant context:** [ADR-27](../architecture/adr/adr-27.md) (merged as a proposal in #4213).
+- **Addresses and tenant context:** [`school-layer.md` § Addresses and tenant context](../architecture/school-layer.md#addresses-and-tenant-context).
 - **Recruitment behavior:** `ifc-recruitment.md`, in PR [#4218](https://github.com/pdcarlson/Frapp/pull/4218). The IFC flow, its push-up events, eligibility and the PNM's own view.
 - **Data model and permissions:** `spec/architecture/school-layer.md`, in PR [#4222](https://github.com/pdcarlson/Frapp/pull/4222). Councils are `chapters` rows with `kind = 'council'` and a `council_type` of `ifc`, `panhellenic`, `nphc`, `mgc` or `other`.
 
@@ -97,7 +97,7 @@ The model is the one setting that decides whether a council handles PNMs at all.
 
 Panhellenic doesn't get `open_bidding` on its own: COB is part of `formal`, because it needs the total cap and the COB binding agreement that plain open bidding lacks.
 
-**`none` is enforced on the API, not just in the nav.** A council whose model is `none` is refused on every `council-recruitment` route, and no push-up event creates a `pnms` row for it. #4222 § 2.3 already notes that a module map can't lock anything, because `isModuleEnabled` reads a missing key as on; the model check sits beside ADR-27's `@TenantKinds` check for the same reason.
+**`none` is enforced on the API, not just in the nav.** A council whose model is `none` is refused on every `council-recruitment` route, and no push-up event creates a `pnms` row for it. #4222 § 2.3 already notes that a module map can't lock anything, because `isModuleEnabled` reads a missing key as on; the model check sits beside the `@TenantKinds` check for the same reason.
 
 **A chapter's archetype can also refuse push-up, whatever its council's model.** An `nphc`-archetype chapter never pushes anything up and never has a public form ([§ What Frapp must not do](#what-frapp-must-not-do)), even inside an `other` council that runs `open_bidding`. So push-up is allowed only when the council's model allows it **and** the chapter's archetype does.
 
@@ -328,7 +328,7 @@ Titles are common ones from campus pages, not a standard: Panhellenic from [Ole 
 | **On campus home** | "Recruitment" card: dates and how to register | The same, with the formal-recruitment schedule | "Meet the Greeks" and council events; each chapter listed with the officer contact it chooses to show | The same as NPHC | Events |
 | **What a student can't do from campus home** | — | — | Register interest with the council or a chapter | Register interest with the council | — |
 
-**ADR-27 and the UI design need one change here:** the council tab set comes from the council's recruitment model, not from `kind` alone ([§ Changes](#changes-the-sibling-designs-need)).
+**The UI design needs one change here:** the council tab set comes from the council's recruitment model, not from `kind` alone ([§ Changes](#changes-the-sibling-designs-need)).
 
 **Why Events stays second everywhere.** A chapter's tabs are Chat, Events, Tasks, More ([`navigation.md`](../ui/mobile/navigation.md)). A council keeps Chat and Events where a member already reaches for them, and swaps only the third: Recruitment where the council runs it, otherwise Chapters, its member list. That's the UI design's council tab bar with Recruitment as the third tab, carried to every type.
 
@@ -366,14 +366,14 @@ These are requests to the workers who own each design, sent through Winston's hu
 3. **No interest forms for `nphc`-archetype chapters,** whatever the council's model, and the form builder says why. A form creates school-wide records and its consent text names the council, so it can't be made chapter-private ([§ What Frapp must not do](#what-frapp-must-not-do)).
 4. **"Matching or integrate with a provider"** becomes the import-first recommendation above.
 
-**URLs and UI (ADR-27, the UI design):**
-1. **The council tab set** reads the recruitment model, not only `kind` (ADR-27's mobile rollout). Every council keeps Chat and Events first and second; the third is Recruitment, or Chapters for a `none` council.
+**The UI design:**
+1. **The council tab set** reads the recruitment model, not only `kind`. Every council keeps Chat and Events first and second; the third is Recruitment, or Chapters for a `none` council.
 2. **Council creation:** picking NPHC, MGC or Other skips every recruitment step and seeds that type's role pack. The approval step and link flow are unchanged.
 3. **Campus home** draws each council's card by type ([§ What each council's space shows](#what-each-councils-space-shows)). An NPHC or MGC chapter's entry has no "I'm interested" action, only the officer contact the chapter chooses to show.
 
 ## Decisions for Paul
 
-⚑ marks an item on the [AGENTS.md raise-first list](../../AGENTS.md#adr-discipline).
+⚑ marks an item on the [AGENTS.md raise-first list](../../AGENTS.md#past-decisions).
 
 1. **⚑ NPHC intake.** Recommended:
    - Frapp holds no intake data at the council, ever, and NPHC chapters get no public interest forms.

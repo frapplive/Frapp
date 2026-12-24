@@ -5,7 +5,7 @@ import type {
 } from '../adapters/language-model.interface';
 
 /**
- * The model catalog: one model per task (ADR-28 decision 2).
+ * The model catalog: one model per task.
  *
  * A feature asks the AI gateway for a task by name. This file says which
  * provider and model run it, how much it may write, and what a token costs.
@@ -17,11 +17,10 @@ import type {
  *
  * Prices are US dollars per million tokens, which is also millionths of a
  * dollar per token, the unit the ledger keeps. The Claude prices were read
- * from Anthropic's published model table on 2026-11-11 (ADR-28, "Prices the
- * estimates used"). Cache prices were read from Anthropic's prompt caching
- * page on 2026-12-20, using the 5-minute write rate. The embedding entry's
- * model id and price are ADR-28's
- * planning figures and were not checked against Google's table. The Google
+ * from Anthropic's published model table on 2026-11-11. Cache prices were
+ * read from Anthropic's prompt caching page on 2026-12-20, using the 5-minute
+ * write rate. The embedding entry's model id and price are planning figures
+ * from search results and were not checked against Google's table. The Google
  * adapter exists (#4311); both are confirmed at Google before its first
  * paid call, and corrected here if they differ. All of them are for the caps and
  * the ledger's estimate, not an invoice: the provider's bill is the bill.
@@ -282,9 +281,9 @@ export const AI_MODEL_CATALOG = {
     promptCaching: true,
   },
   /**
-   * Corpus embeddings (#720). Gemini Embedding at 1,536 dimensions, decision
-   * 3. Model id and price unverified (see above). Served by the Google adapter
-   * once `GOOGLE_VERTEX_PROJECT` and its key are set; until then, outside
+   * Corpus embeddings (#720). Gemini Embedding at 1,536 dimensions, the
+   * width of the corpus column. Model id and price unverified (see above).
+   * Served by the Google adapter once `GOOGLE_VERTEX_PROJECT` and its key are set; until then, outside
    * scripted mode, the gateway answers "not available".
    */
   'corpus.embed': {
@@ -314,9 +313,9 @@ export const AI_MODEL_CATALOG = {
   /**
    * A meeting's recording, written out with speaker labels (#712).
    *
-   * **The vendor is not chosen.** ADR-28 leaves it to a bake-off on one real
-   * recorded meeting between AssemblyAI and Google's transcription model, and
-   * #712 stays open for it. Both adapters exist. This entry names AssemblyAI
+   * **The vendor is not chosen.** It waits on a bake-off on one real recorded
+   * meeting between AssemblyAI and Google's transcription model, and #712
+   * stays open for it. Both adapters exist. This entry names AssemblyAI
    * because it is the only one of the two that takes a whole chapter meeting
    * in one request: Google's model stops at 30 minutes with speaker labels,
    * and Frapp does not cut audio into pieces. Moving it to Google is this

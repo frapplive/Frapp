@@ -101,7 +101,7 @@ export function memberFacingRefusal(message: string): string {
  * A poll option's id. It only has to be unique within one poll's option list,
  * so it stays a short readable token rather than a full UUID
  * (`randomClientId()` is the right call for anything the server dedupes on).
- * A vote names its option by this id (`payload.option_id`, ADR-07).
+ * A vote names its option by this id (`payload.option_id`).
  */
 export function makePollOptionId(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -250,7 +250,7 @@ export interface PollTally {
 }
 
 /**
- * The option ids one vote row names. ADR-07 keeps a member's vote to one
+ * The option ids one vote row names. A member's vote on a card is one
  * `action_type='vote'` row; its `payload.option_id` is one id on a
  * single-choice card and a list of ids on a multi-choice one (#3793, the shape
  * the API's `cardVoteSelection` reads). Ids the card doesn't list are dropped,
@@ -267,8 +267,8 @@ function votePicks(payload: unknown, known: Record<string, number>): string[] {
 
 /**
  * Per-option tally derived from the raw `chat_message_actions` rows attached
- * to the message: one vote row per member, changed in place by an UPSERT
- * (ADR-07). Counting from `message.actions` (vs the aggregate `reactions`)
+ * to the message: one vote row per member, changed in place by an
+ * UPSERT. Counting from `message.actions` (vs the aggregate `reactions`)
  * keeps the per-option breakdown accurate and lets the viewer's own picks be
  * identified without a server round-trip.
  */

@@ -22,7 +22,7 @@ import { normalizeClosesAt } from './card-closing';
  *
  * A member's answers are their one `chat_message_actions` row with
  * `action_type = 'availability'` and `payload.answers`, a map from option id
- * to `yes`, `maybe` or `no`, the whole map on every tap (ADR-07's one row per
+ * to `yes`, `maybe` or `no`, the whole map on every tap (one row per
  * member, changed in place as a vote is). A time the member hasn't answered
  * is absent from the map.
  *

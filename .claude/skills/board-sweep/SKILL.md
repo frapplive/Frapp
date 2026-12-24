@@ -13,8 +13,8 @@ description: >
 
 Until 2026-11-06 three routines did this on their own schedules: PR Follow-ups (weekly), the Issue
 Curator (weekly) and Issue Triage (daily). Triage had made no writes for weeks, because the inbox
-is almost all the owner's own holds, so the three now run once a week as phases of one session
-([ADR-16](../../../spec/architecture/adr/adr-16.md) amendment 11). Each phase's skill still owns
+is almost all the owner's own holds, so the three now run once a week as phases of one session.
+Each phase's skill still owns
 how that job is done. This skill owns the order, the one run record, and what reaches the owner.
 
 ## Two ways this runs (#7584)

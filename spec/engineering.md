@@ -11,7 +11,7 @@ How code is built here: one way per concern, how to treat code that is already t
 - A screen reads and writes server data only through a hook in `@repo/hooks`, never `useQuery`, `useMutation`, `fetch` or `client.GET` in the app.
 - Query keys come from `createChapterQueryKeys` ([`chapter-query-keys.ts`](../packages/hooks/src/chapter-query-keys.ts)), so a key can't miss its chapter.
 - After a write, use `setQueryData` when the response carries the new row; otherwise invalidate by the key's prefix. Never `refetch()` on mount.
-- Chat is the exception: `@repo/chat-core` reads chat tables directly, and `unreact` deletes the viewer's own reaction under RLS ([ADR-05](architecture/adr/adr-05.md)). Every other write goes through the API.
+- Chat is the exception: `@repo/chat-core` reads chat tables directly, and `unreact` deletes the viewer's own reaction under RLS. Every other write goes through the API.
 
 Held by: review. How to write a hook: [`ui-development` § Data layer for UI](../.claude/skills/ui-development/SKILL.md#data-layer-for-ui).
 

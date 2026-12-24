@@ -52,7 +52,7 @@ import { SchoolModule } from '../school/school.module';
       useClass: SupabaseChapterGroupRepository,
     },
     { provide: MEMBER_REPOSITORY, useClass: SupabaseMemberRepository },
-    // `GET /v1/chapters` carries each tenant's current slug (ADR-27, #5918).
+    // `GET /v1/chapters` carries each tenant's current slug (#5918).
     {
       provide: TENANT_SLUG_REPOSITORY,
       useClass: SupabaseTenantSlugRepository,

@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * them on every Nest prefix would duplicate them into lines that never
  * asked.
  *
- * `x-request-id` is not a Sentry/OTEL trace id (ADR-22). This store must
+ * `x-request-id` is not a Sentry/OTEL trace id. This store must
  * never be filled from `sentry-trace` / `baggage`.
  */
 export interface RequestLogStore {

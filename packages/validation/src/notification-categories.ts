@@ -36,7 +36,7 @@ import {
  *   chat push at once, DMs and @mentions included, which is how a member
  *   misses the message that mattered and blames the app. Chat is tuned where
  *   the noise is instead: a level per channel and per DM
- *   (`chat_notification_preferences`, ADR-06), set from the conversation, plus
+ *   (`chat_notification_preferences`), set from the conversation, plus
  *   quiet hours for the night. The server stops honouring the switch too, so a
  *   row an older build wrote can't keep a member muted with no control left to
  *   undo it: `NotificationService` reads a preference only for a key in this

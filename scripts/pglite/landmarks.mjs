@@ -356,8 +356,7 @@ export const LANDMARKS = [
   },
   {
     // The historical seed inserts 'Frapp System', #1935 renamed it to Signet
-    // System, and ADR-25 step 3 (#2578) renamed it back, so replay must end on
-    // Frapp System.
+    // System, and #2578 renamed it back, so replay must end on Frapp System.
     name: "seeded system actor display_name is Frapp System (#2578)",
     sql: `select display_name from public.users
            where id = '00000000-0000-0000-0000-000000000000'`,

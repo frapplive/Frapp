@@ -1065,8 +1065,7 @@ test("the Deploy staging alert issue body names its own workflow and history", (
   // Both histories it inherited: Deploy API's 71-day outage and the frozen
   // staging frontends.
   assert.match(body, /#763/);
-  assert.match(body, /ADR-21/);
-  assert.match(body, /#1674/);
+  assert.match(body, /disconnecting Vercel from Git\s+left both staging frontends on old builds for days \(#1674\)/);
   // It must not send a responder to a workflow that no longer exists, nor
   // inherit another config's prose.
   assert.doesNotMatch(body, /deploy-api\.yml/);
@@ -1088,7 +1087,7 @@ test("the Deploy staging alert issue body names its own workflow and history", (
   assert.ok(standIn.includes(API_SHAPED_CONFIG.whyLines[0]));
   assert.doesNotMatch(standIn, /Deploy staging/);
   assert.doesNotMatch(standIn, /deploy-staging\.yml/);
-  assert.doesNotMatch(standIn, /ADR-21/);
+  assert.doesNotMatch(standIn, /disconnecting Vercel from Git|#1674/);
 });
 
 test("runDeployAlert files each config's alert under its own title, labels and body", async () => {
@@ -1183,8 +1182,8 @@ test("a gateless config escalates 'nothing ran' to a failure, not a benign no-op
   // dependency is skipped. If the two `if:` blocks ever drift, every merge
   // deploys nothing to staging while the run stays green — and the only signal
   // would be an annotation on a `workflow_run` page, which lands on no commit
-  // and no PR. That is the ADR-21 frozen-staging failure verbatim, so it has to
-  // raise a real alert.
+  // and no PR. That is how both staging frontends froze unnoticed (#1674),
+  // so it has to raise a real alert.
   const config = DEPLOY_STAGING_CONFIG;
   const { outcome, failed } = classify(stagingNeeds("skipped"), config);
 

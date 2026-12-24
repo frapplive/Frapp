@@ -319,7 +319,7 @@ export class CouncilFormController {
 }
 
 /**
- * The public page's routes (`/f/<form-slug>`, ADR-27): no account, no
+ * The public page's routes (`/f/<form-slug>`): no account, no
  * `ChapterGuard`. The slug is the only key; a replaced form's slug, an
  * unknown one and a tenant that has no form all answer 404
  * `interest_form.not_found`. Codes and submissions are held to ceilings per

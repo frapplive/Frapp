@@ -288,7 +288,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
     if (await this.wasUsed(id)) return false;
 
     // An address outlives its chapter so an old link never lands in another
-    // one (ADR-27). Nobody ever had a link to this one, and kept, it would
+    // one. Nobody ever had a link to this one, and kept, it would
     // make the founder's next try `…-2` for good.
     const slugs = await this.supabase
       .from('tenant_slugs')

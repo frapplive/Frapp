@@ -278,11 +278,11 @@ export class ChatSendService {
    *   subscription on `chat_messages` (`spec/ui/resilience/message-delivery.md#receiving-messages-realtime`), which
    *   clients hold on `chat:channel:<id>`. A `new_message` broadcast used to
    *   be emitted here on a bespoke `chapter:<id>` topic, left over from the
-   *   `chat-send` Edge Function ADR-11 retired; no client ever subscribed to
-   *   it, so it was removed in #472 rather than instrumented. See the ADR-11
-   *   amendment (2026-09-02, #472); ADR-02 is the rule that Broadcast in chat
-   *   carries presence and typing rather than messages, and ADR-10 is the one
-   *   that fixes the topic at `chat:channel:<id>`. Pinned by
+   *   retired `chat-send` Edge Function; no client ever subscribed to it, so
+   *   it was removed in #472 (2026-09-02) rather than instrumented. The topic
+   *   stays `chat:channel:<id>` because the push worker reads who is in the
+   *   channel there. The database, not this service, broadcasts that a message
+   *   exists, to each reader's `inbox:<user id>` (#5754). Pinned by
    *   `chat-realtime-carrier.spec.ts`.
    */
   async sendMessage(

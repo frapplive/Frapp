@@ -44,7 +44,7 @@ frapp_supabase_cli_log() {
 # .cache/supabase-cli/ rather than in the repo's dependency tree. That matters because the
 # v2 CLI's platform binary is ~200 MB; as a root devDependency it would be downloaded by
 # every `npm ci` in CI and pulled into the API image's dev-deps build stage, for a tool
-# only the local bootstrap scripts call (cf. ADR-15 on CI cost). CI installs its own copy
+# only the local bootstrap scripts call. CI installs its own copy
 # through setup-cli instead.
 #
 # Deliberately NOT bare `npx supabase`, which caused the failure this replaces: it

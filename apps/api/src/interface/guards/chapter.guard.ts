@@ -81,7 +81,7 @@ type ChapterRow = {
   subscription_status: SubscriptionStatus;
   past_due_since: string | null;
   enabled_modules: Record<string, boolean> | null;
-  /** `chapters.kind` (ADR-27): which routes may serve this tenant. */
+  /** `chapters.kind`: which routes may serve this tenant. */
   kind: TenantKind;
 };
 
@@ -429,12 +429,11 @@ export function explicitChapterId(
 }
 
 /**
- * Reads the active chapter the caller named, per ADR-27 decision 3
- * (`spec/architecture/adr/adr-27.md`):
+ * Reads the active chapter the caller named
+ * (`spec/behavior/multi-tenancy.md` § Enforcement layers):
  *
- * 1. An `x-chapter-id` header is authoritative. The page's URL names the
- *    tenant and the client sends it per tab, so two tabs in two tenants share
- *    one token and each names its own chapter.
+ * 1. An `x-chapter-id` header is authoritative, so two tabs in two tenants
+ *    can share one token and each name its own chapter.
  * 2. Without a header, the JWT `active_chapter_id` claim is the default.
  * 3. Neither: a single-chapter user is auto-resolved server-side
  *    (`resolveSoleChapter`); anyone else gets `400 chapter.context.required`.
@@ -530,8 +529,7 @@ export class ChapterGuard implements CanActivate {
       throw requested.refusal;
     }
 
-    // ADR-27: a route serves the tenant kinds it declares, `chapter` alone by
-    // default.
+    // A route serves the tenant kinds it declares, `chapter` alone by default.
     const declaredKinds = this.reflector.getAllAndOverride<unknown>(
       TENANT_KINDS_KEY,
       [context.getHandler(), context.getClass()],

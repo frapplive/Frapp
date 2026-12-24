@@ -24,8 +24,9 @@
 //
 // Unreadable matching-refs or annotated-tag peel is FAIL, not a missing tag.
 //
-// It does not name GitHub environment: production. A schedule job that
-// did would suspend on ADR-19's required-reviewer gate.
+// It does not name GitHub environment: production. A scheduled job must never
+// wait for a person, and would if that environment had required reviewers
+// again, as it did in #1435.
 //
 // Own alert title. A recovered uptime or guardrail run must not close this.
 //

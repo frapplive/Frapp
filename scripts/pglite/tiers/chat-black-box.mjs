@@ -338,7 +338,7 @@ if (readSeeded) {
     // tier grants INSERT, UPDATE and DELETE and tries them. Clients write
     // reactions, votes and sign-ups through the API, which checks channel
     // access, the poll and the sign-up limit and writes as service_role. The
-    // one direct write left is taking back your own reaction (ADR-05). So:
+    // one direct write left is taking back your own reaction. So:
     //   - an insert, even of your own reaction on a message you can read, is
     //     refused, and so is one on a channel you can't read;
     //   - an update of your own vote is refused (no UPDATE policy: no rows);
@@ -455,7 +455,7 @@ if (readSeeded) {
           expect: 1,
         },
         {
-          name: "a member can take back their own reaction (ADR-05)",
+          name: "a member can take back their own reaction",
           sql: `delete from public.chat_message_actions where id = '${W.ownReaction}'`,
           check: `id = '${W.ownReaction}'`,
           expect: 0,
@@ -753,12 +753,12 @@ if (readSeeded) {
     //     role, so the catalog check below excludes it by its roles, not by
     //     its absence.
     //
-    // Under RLS, no reachable policy means default-deny, and per ADR-11 the API
-    // reads these tables exclusively through the service-role client, which
-    // bypasses RLS entirely. So the assertion that carries the value is the
-    // negative one: a signed-in reader sees NOTHING, including in their own
-    // chapter. The day a migration adds `using (true)`, or a chapter-scoped
-    // policy whose tenant predicate is wrong, this tier goes red.
+    // Under RLS, no reachable policy means default-deny, and the API reads
+    // these tables exclusively through the service-role client, which bypasses
+    // RLS entirely. So the assertion that carries the value is the negative
+    // one: a signed-in reader sees NOTHING, including in their own chapter.
+    // The day a migration adds `using (true)`, or a chapter-scoped policy
+    // whose tenant predicate is wrong, this tier goes red.
     //
     // NOTE this is deliberately NOT "at least one policy per table is exercised
     // as authenticated", the way #423's first acceptance criterion words it.

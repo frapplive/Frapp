@@ -1,6 +1,6 @@
 name: Desktop release
 
-# Builds and signs Frapp's desktop app (apps/desktop, ADR-29), and moves its
+# Builds and signs Frapp's desktop app (apps/desktop), and moves its
 # update channels by hand (#4843). The runbook is
 # frapp-internal/releases/desktop-app.mdx.
 #

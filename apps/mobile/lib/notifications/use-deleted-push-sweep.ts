@@ -14,7 +14,7 @@
  * Push tokens are per user, so the tray can hold pushes from any of the
  * member's chapters. Each push names its chapter (`pushChapterIdFrom`), and
  * the server answers for one chapter at a time, so the ids are asked about
- * per chapter, in `x-chapter-id` (ADR-27), as `lib/events/event-other-chapter.ts`
+ * per chapter, in `x-chapter-id`, as `lib/events/event-other-chapter.ts`
  * reads an event in another chapter. A push with no chapter is asked about in
  * the active one.
  *

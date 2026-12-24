@@ -30,7 +30,7 @@ Chat is still the spine: the channels are to be the one thing on screen at all t
 
 **AI features are anchored on authoritative content first.** Meeting minutes, uploaded documents and structured chapter data are the chapter's records. Chat in chapter channels is also read, announcements included, for members who agreed to it, and always cited as chat; the model is told what each source is (an officer's announcement, a reply, a posted record) and weighs it. Direct messages never are. _(Changed 2026-11-16, #4915: this sentence called announcements official sources that outrank everything else.)_ See [`spec/behavior/ai.md`](../behavior/ai.md) for scope and non-goals.
 
-> **Changed 2026-11-11 (Paul, [ADR-28](../architecture/adr/adr-28.md) decision 5).** This paragraph used to say the corpus was "not the general channels", as "an intentional product call: smaller AI that's reliably right, instead of bigger AI that's frequently embarrassing". Paul reversed it because chat carries much of a chapter's context. Product, landing and store copy must no longer promise that channel messages are never read by AI.
+> **Changed 2026-11-11 (Paul).** This paragraph used to say the corpus was "not the general channels", as "an intentional product call: smaller AI that's reliably right, instead of bigger AI that's frequently embarrassing". Paul reversed it because chat carries much of a chapter's context. Product, landing and store copy must no longer promise that channel messages are never read by AI.
 
 ## Audience
 

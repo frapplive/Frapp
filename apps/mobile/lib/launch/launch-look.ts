@@ -18,7 +18,7 @@ export const LAUNCH_BACKGROUND = "#0A0A0A";
 export const LAUNCH_EMBLEM_SIZE = 200;
 
 /**
- * Locked emblem B as the splash draws it (ADR-25); animated, never redrawn.
+ * Locked emblem B as the splash draws it; animated, never redrawn.
  * A Metro asset id, required when asked for: a static import fails `tsc` (no
  * `*.png` module declaration), as in `(auth)/sign-in.tsx`, and a require at
  * module scope would load the PNG in every spec that imports this file.

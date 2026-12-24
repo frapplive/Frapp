@@ -42,7 +42,7 @@ export interface RequestContext extends Request {
    * `active_chapter_id` claim issued by `custom_access_token_hook`.
    * Undefined when the token could not be decoded locally. The claim is only
    * the default anyway: `ChapterGuard` serves an `x-chapter-id` header first
-   * (ADR-27, #5918), and without either it auto-resolves a sole membership.
+   * (#5918), and without either it auto-resolves a sole membership.
    */
   jwtClaims?: JwtPayload;
   /**
@@ -73,7 +73,7 @@ export interface RequestContext extends Request {
   member?: MemberContext;
   chapterId?: string;
   /**
-   * Set by `SchoolGuard` (ADR-27 decision 3, #5929): the school a campus
+   * Set by `SchoolGuard` (#5929): the school a campus
    * request named in `x-school-id`, and the caller's live membership there.
    */
   schoolId?: string;
@@ -123,7 +123,7 @@ export function getHeaderValue(
  * Chapter id in context for routes that must not require ChapterGuard
  * (identity still works before a chapter is selected). The `x-chapter-id`
  * header wins and the JWT claim is the default, the order `ChapterGuard`
- * reads them in (ADR-27 decision 3, #5918), so each tab's analytics group is
+ * reads them in (#5918), so each tab's analytics group is
  * its own tenant's. Nothing here checks membership or refuses anything:
  * identity must still return the user pseudonym for Sentry. Shape/HMAC
  * validation lives in AnalyticsService, not this reader.
