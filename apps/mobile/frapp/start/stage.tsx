@@ -135,7 +135,8 @@ export function Stage({
   }, [step, shown]);
 
   useEffect(() => {
-    if (shown && screenReader) AccessibilityInfo.announceForAccessibility(label);
+    if (shown && screenReader)
+      AccessibilityInfo.announceForAccessibility(label);
   }, [shown, screenReader, label]);
 
   useEffect(() => {

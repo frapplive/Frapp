@@ -185,7 +185,7 @@ const NAMES = [
   "",
   "Omega Tau Zeta",
   "Zeta",
-  "Phi Gamma Delta Fraternity International",
+  "Kappa Tau Gamma Fraternity International",
 ];
 const wall: HouseView = { ...FRAPP_HOUSE, place: "room", light: 0.25 };
 const you = { initials: "CC", photo: null, waiting: false };
@@ -230,6 +230,24 @@ describe("while something is typed", () => {
           if (first) sliced.push({ ...window, name, first });
         }
       expect(sliced.slice(0, 4)).toEqual([]);
+    },
+  );
+});
+
+describe("a chapter's own house", () => {
+  it.each(["street", "porch"] as const)(
+    "has its letters whole, or out of the picture: %s",
+    (place) => {
+      const sliced: object[] = [];
+      let whole = 0;
+      for (const window of [...WINDOWS, ...ACROSS]) {
+        const all = read(window, { ...FRAPP_HOUSE, place, letters: "KTG" });
+        const [first] = cut(window, all);
+        if (first) sliced.push({ ...window, first });
+        else whole += all.length;
+      }
+      expect(sliced.map((s) => JSON.stringify(s))).toEqual([]);
+      expect(whole).toBeGreaterThan(0);
     },
   );
 });

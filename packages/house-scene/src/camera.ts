@@ -34,8 +34,10 @@ const HOUSE = { tall: 229, lawn: 184 };
 const PORCH = { tip: 54, tall: 179, step: 233, z: -18, air: 12 };
 /** The top of a chapter's flagpole, how far back it stands, and the air over it in points. */
 const FLAG = { top: 12.5, z: 12, air: 8 };
-/** How big the porch is drawn, in the house's units: at least, with a flag to fit in over it, and at most. */
-const UP_CLOSE = { least: 1.25, flagged: 1.18, most: 1.8 };
+/** From the top of the seal on its gable, with a chapter's letters, down to its step. */
+const SEALED = 159;
+/** How big the porch is drawn, in the house's units: at least, with the seal or a flag to fit in over it, and at most. */
+const UP_CLOSE = { least: 1.25, sealed: 1.1, flagged: 1.18, most: 1.8 };
 
 /**
  * The part of a room's wall that has to fit over the words, and what stands in
@@ -142,7 +144,8 @@ function onTheStreet(stage: Stage, frame: HouseFrame): Pose {
  * Up at the porch. The point of its gable is under the clock and the camera of
  * a phone, never behind them, and so is a chapter's flag, or it is struck. On
  * a screen too short for all of the porch it is the door and the lights over
- * it that stay over the words, and the gable goes out at the top.
+ * it that stay over the words, and the gable goes out at the top, with all of
+ * a chapter's letters on it or none.
  */
 function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
   const { unit, elapsed } = stage;
@@ -160,12 +163,17 @@ function atTheDoor({ stage, state }: Parts, frame: HouseFrame): Pose {
       foot: level + (PORCH.step - DOOR) * gable,
     };
   };
-  const { least, flagged, most } = UP_CLOSE;
-  const gable = clamp(
+  const { least, sealed, flagged, most } = UP_CLOSE;
+  const seal = clear / SEALED;
+  state.sealed = turn(state.sealed, seal >= sealed * unit, elapsed);
+  const bare = clamp(
     (clear - PORCH.air) / PORCH.tall,
     least * unit,
     most * unit,
   );
+  const gable = state.letters
+    ? lerp(bare, Math.min(bare, seal), state.sealed.at)
+    : bare;
   const plain = pose(gable, PORCH.air + (DOOR - PORCH.tip) * gable);
 
   /** From the top of the pole to your eye, with the porch drawn at `size`. */

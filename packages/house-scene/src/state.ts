@@ -119,6 +119,8 @@ export class SceneState {
   read: Follower | null = null;
   /** 1 where even that would be too small to read, and your own frame is all there is on the wall while your name is typed. */
   alone: Follower | null = null;
+  /** 1 while there is room for the letters on its gable. */
+  sealed: Follower | null = null;
   /** 1 while there is room over the porch for a chapter's flag. */
   flies: Follower | null = null;
   /** 1 while there is sky enough over the roof for the moon. */
