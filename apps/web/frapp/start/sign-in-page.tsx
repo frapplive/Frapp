@@ -8,9 +8,9 @@ import {
   isUnderRoute,
   useFrappClient,
 } from "@repo/hooks";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import { timing } from "@repo/theme/tokens";
+import { START_WORDS } from "@repo/validation";
 import {
   AUTH_ERROR_TITLE,
   describeAuthError,
@@ -80,7 +80,7 @@ function useArrival(authError: string | null, sessionEnded: boolean) {
   }, [authError]);
   // Usually an account deleted on another device (`rejected-session.ts`).
   useEffect(() => {
-    if (sessionEnded) toast({ line: SIGN_IN_WORDS.sessionEnded });
+    if (sessionEnded) toast({ line: START_WORDS.sessionEnded });
   }, [sessionEnded]);
 }
 

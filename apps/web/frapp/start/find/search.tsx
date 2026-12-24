@@ -1,6 +1,6 @@
 "use client";
 
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { useRef } from "react";
 import type {
   FindFlow,
   FindResults,
@@ -9,51 +9,34 @@ import type {
 import { START_WORDS } from "@repo/validation";
 import { cn } from "../../ui/cn";
 import { SearchField } from "../../ui/field";
-import { scrollWithin } from "../../ui/scroll-within";
 import { Skeleton, SkeletonRow } from "../../ui/states";
 import { S } from "../../ui/symbol";
 import { useAround, WithResults } from "../stage";
 import { Card, CardRow, LinkWords, Opens, RowWords } from "./cards";
+import { useLitLine } from "./lit-line";
 
-/**
- * One search over every chapter Frapp knows, with what it found. The cursor
- * stays in it: Up and Down light a line, and Enter takes the one that is lit.
- */
+/** One search over every chapter Frapp knows, with what it found. */
 export function Search({ flow }: { flow: FindFlow }) {
   const { beside } = useAround();
-  const list = useId();
   const field = useRef<HTMLDivElement>(null);
-  const [moved, setMoved] = useState<number | null>(null);
   const { results } = flow;
-  const lit = results && lineEnterTakes(results, moved, beside);
-  const lineId = (index: number) => `${list}-${index}`;
-
-  const keys = (event: KeyboardEvent<HTMLInputElement>) => {
-    // An input method's Enter finishes the word.
-    if (!results || event.nativeEvent.isComposing) return;
-    const { rows } = results;
-    if (event.key === "Enter" && lit !== null) {
-      event.preventDefault();
-      const chapter = rows[lit];
+  const rows = results?.rows ?? [];
+  const line = useLitLine({
+    // Adding what was typed is the last.
+    lines: results ? rows.length + 1 : 0,
+    // The first chapter found for what is typed now. On a phone nothing is
+    // lit until it is moved to.
+    first:
+      beside &&
+      rows.length > 0 &&
+      results?.state === "answered" &&
+      !results.behind,
+    take: (index) => {
+      const chapter = rows[index];
       if (chapter) flow.pick(chapter);
       else flow.addByHand();
-      return;
-    }
-    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (!by || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-      return;
-    event.preventDefault();
-    // Adding what was typed is the last line.
-    const next =
-      lit === null
-        ? by > 0
-          ? 0
-          : rows.length
-        : Math.max(0, Math.min(rows.length, lit + by));
-    setMoved(next);
-    scrollWithin(document.getElementById(lineId(next)));
-  };
-
+    },
+  });
   const askAgain = () => {
     flow.askAgain();
     // Its own button goes with the failure. A phone's keyboard stays as it is.
@@ -68,8 +51,8 @@ export function Search({ flow }: { flow: FindFlow }) {
             <Results
               flow={flow}
               results={results}
-              lit={lit}
-              lineId={lineId}
+              lit={line.lit}
+              lineId={line.lineId}
               onAskAgain={askAgain}
             />
           ) : null
@@ -78,7 +61,7 @@ export function Search({ flow }: { flow: FindFlow }) {
         <SearchField
           value={flow.query}
           onChange={(next) => {
-            setMoved(null);
+            line.startOver();
             flow.typeQuery(next);
           }}
           label={START_WORDS.findTitle}
@@ -86,8 +69,8 @@ export function Search({ flow }: { flow: FindFlow }) {
           // A phone's keyboard waits to be asked for, and an invite that is
           // waiting is what the page is for.
           autoFocus={beside && flow.invites.length === 0}
-          onKeyDown={keys}
-          activeDescendant={typeof lit === "number" ? lineId(lit) : undefined}
+          onKeyDown={line.keys}
+          activeDescendant={line.active}
         />
       </WithResults>
       <div role="status" className="fr:sr-only">
@@ -95,21 +78,6 @@ export function Search({ flow }: { flow: FindFlow }) {
       </div>
     </div>
   );
-}
-
-/**
- * The line Enter takes: wherever the arrows went, or the first chapter found
- * for what is typed now. On a phone nothing is lit until it is moved to.
- */
-function lineEnterTakes(
-  { state, rows, behind }: FindResults,
-  moved: number | null,
-  beside: boolean,
-): number | null {
-  if (moved !== null) return Math.min(moved, rows.length);
-  return beside && state === "answered" && !behind && rows.length > 0
-    ? 0
-    : null;
 }
 
 /** How many it found, once an answer is in. */

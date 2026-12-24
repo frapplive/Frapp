@@ -135,8 +135,8 @@ export function buildAuthCallbackUrl(
  *
  * - `sign-in`, on an OAuth start from the sign-in screen. Nothing reads it
  *   since the "New account created" notice it drove (#3786) was replaced by
- *   s02's "Already in a chapter?" line (2026-11-15): a provider return with no
- *   intent is handled the same way, a failed code being a real failure.
+ *   the account named on `/join`: a provider return with no intent is
+ *   handled the same way, a failed code being a real failure.
  * - `link`, on Link Google or Apple from Settings → Account (#2223). The member
  *   is already signed in, so a failed return goes back to `next` with
  *   {@link LINK_ERROR_PARAM} rather than to `/sign-in`, which would bounce a

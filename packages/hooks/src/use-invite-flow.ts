@@ -29,9 +29,12 @@ import {
   type AnalyticsProperties,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
-import { possibleExistingMemberLine, type InviteDetails } from "./invite-card";
+import {
+  inviteSharerName,
+  possibleExistingMemberLine,
+  type InviteDetails,
+} from "./invite-card";
 import { joinErrorCopy, redeemChapterId } from "./join-errors";
-import { inviteSharerName } from "./join-invite";
 import { joinRedeemBody } from "./legal-acceptance";
 import {
   BARE_ROOM,
@@ -194,7 +197,8 @@ export function useInviteFlow(input: InviteFlowApp) {
     if (!mayTell) return;
     const { answered } = joiner.current;
     joiner.current.answered = null;
-    if (answered) app.current.track(ONBOARDING_PROFILE_ANSWERED_EVENT, answered);
+    if (answered)
+      app.current.track(ONBOARDING_PROFILE_ANSWERED_EVENT, answered);
   }, [mayTell]);
 
   const enter = useCallback(async (chapterId: string) => {
@@ -257,9 +261,7 @@ export function useInviteFlow(input: InviteFlowApp) {
     app.current.forget();
     app.current.onJoined?.();
     joiner.current = { photo, answered };
-    await app.current.selectChapter(
-      redeemChapterId(result) ?? card.chapter_id,
-    );
+    await app.current.selectChapter(redeemChapterId(result) ?? card.chapter_id);
     setJoined(true);
     setDoing(false);
   }

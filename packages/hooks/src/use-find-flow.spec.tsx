@@ -23,13 +23,22 @@ const reads = vi.hoisted(() => ({
   search: undefined as unknown,
   /** Every name the directory was asked for, in order. */
   asked: [] as string[],
+  /** What the list of schools answers, and every name it was asked for. */
+  schools: undefined as unknown,
+  schoolsAsked: [] as string[],
 }));
 vi.mock("./use-chapters", () => ({ useListChapters: () => reads.chapters }));
 vi.mock("./use-invites", () => ({ usePendingInvites: () => reads.offers }));
-vi.mock("./use-schools", () => ({
+vi.mock("./use-schools", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useMySchoolChapters: ({ enabled }: { enabled: boolean }) => {
     reads.schoolAsked = enabled;
     return enabled ? reads.school : { data: undefined };
+  },
+  useSchoolSearch: (query: string, { enabled }: { enabled: boolean }) => {
+    if (!enabled || query.length < 2) return FIRST_ASK;
+    if (reads.schoolsAsked.at(-1) !== query) reads.schoolsAsked.push(query);
+    return reads.schools;
   },
 }));
 vi.mock("./use-chapter-directory", async (importOriginal) => ({
@@ -208,6 +217,8 @@ describe("useFindFlow", () => {
     reads.schoolAsked = false;
     reads.search = answer([]);
     reads.asked = [];
+    reads.schools = answer([]);
+    reads.schoolsAsked = [];
     funnel = fakeStartFunnel();
     queries = new QueryClient();
     forgetFindFlow();
@@ -582,6 +593,237 @@ describe("useFindFlow", () => {
       expect(page.now.typedIn).toBe("Kappa Tau Gamma Phi");
       page.do((flow) => flow.next());
       expect(page.now.typedIn).toBe("Epsilon Chi");
+    });
+
+    describe("its school", () => {
+      const CRU = {
+        id: "s-cru",
+        name: "Cyprus-Rhodes University",
+        short_name: "CRU",
+      };
+      const CYPHER = {
+        id: "s-cypher",
+        name: "Cypher College",
+        short_name: "Cypher College",
+      };
+      /** At the school, with the two before it answered. */
+      const atSchool = (props: Parameters<typeof open>[0] = {}) => {
+        const page = open(props);
+        page.look("Kappa Tau Gamma");
+        page.do((flow) => flow.addByHand());
+        page.do((flow) => flow.next());
+        page.do((flow) => flow.next());
+        return page;
+      };
+      /** The school that starting the chapter is handed. */
+      const held = () => {
+        const choice = heldFoundingChoice();
+        return {
+          school: choice?.identity.university,
+          schoolId: choice?.schoolId,
+        };
+      };
+      const type = (page: ReturnType<typeof open>, typed: string) => {
+        page.do((flow) => flow.typeIn(typed));
+        page.wait(WAITS.typing);
+      };
+
+      it("is offered from Frapp's own list once typing rests, three at most", () => {
+        reads.schools = answer([
+          CRU,
+          CYPHER,
+          { ...CRU, id: "s-3" },
+          { ...CRU, id: "s-4" },
+        ]);
+        const page = atSchool();
+        type(page, "C");
+        expect(reads.schoolsAsked).toEqual([]);
+        page.do((flow) => flow.typeIn("Cy"));
+        page.do((flow) => flow.typeIn(" Cyp "));
+        expect(reads.schoolsAsked).toEqual([]);
+        page.wait(WAITS.typing);
+        expect(reads.schoolsAsked).toEqual(["Cyp"]);
+        expect(page.now.schools).toEqual({
+          behind: false,
+          rows: [
+            { id: "s-cru", name: "Cyprus-Rhodes University", short: "CRU" },
+            // Its short name is its name: once is enough.
+            { id: "s-cypher", name: "Cypher College", short: null },
+            { id: "s-3", name: "Cyprus-Rhodes University", short: "CRU" },
+          ],
+        });
+      });
+
+      it("is nowhere but at the school", () => {
+        reads.schools = answer([CRU]);
+        const page = atSchool();
+        type(page, "Cyprus");
+        expect(page.now.schools).not.toBeNull();
+        page.do((flow) => flow.back?.());
+        expect(page.now.step).toBe("chapter");
+        expect(page.now.schools).toBeNull();
+      });
+
+      it("keeps the last answer up, and says it is behind, until the next", () => {
+        reads.schools = answer([CRU, CYPHER]);
+        const page = atSchool();
+        type(page, "Cyp");
+        page.do((flow) => flow.typeIn("Cypr"));
+        expect(page.now.schools).toMatchObject({ behind: true });
+        expect(page.now.schools?.rows).toHaveLength(2);
+        reads.schools = FIRST_ASK;
+        page.wait(WAITS.typing);
+        expect(page.now.schools).toMatchObject({ behind: true });
+        reads.schools = answer([CRU]);
+        page.rerender();
+        expect(page.now.schools).toEqual({
+          behind: false,
+          rows: [expect.objectContaining({ id: "s-cru" })],
+        });
+      });
+
+      it("says nothing of none by that name, or of a search that failed", () => {
+        const page = atSchool();
+        type(page, "Zzyzx");
+        expect(page.now.schools).toBeNull();
+        reads.schools = failed();
+        type(page, "Zzyzx College");
+        expect(page.now.schools).toBeNull();
+        page.do((flow) => flow.next());
+        page.do((flow) => flow.pickKind("ifc"));
+        expect(held()).toEqual({
+          school: "Zzyzx College",
+          schoolId: null,
+        });
+        // Nobody is told, but it is on the record.
+        expect(funnel.events()).toContainEqual([
+          "start-describe-chapter",
+          expect.objectContaining({ outcome: "failed", reason: "server" }),
+        ]);
+        expect(funnel.sent()).not.toMatch(/Zzyzx/);
+      });
+
+      it("is answered by a tap, which goes on with the school's own name", () => {
+        reads.schools = answer([CRU, CYPHER]);
+        const page = atSchool();
+        type(page, "cyp");
+        page.do((flow) => flow.pickSchool(flow.schools!.rows[0]!));
+        expect(page.now.step).toBe("kind");
+        expect(page.now.house).toMatchObject({
+          school: "Cyprus-Rhodes University",
+        });
+        page.do((flow) => flow.pickKind("ifc"));
+        expect(heldFoundingChoice()).toEqual(
+          choiceByHand({
+            org: "Kappa Tau Gamma",
+            chapter: "",
+            school: "Cyprus-Rhodes University",
+            schoolId: "s-cru",
+            archetype: "ifc",
+          }),
+        );
+        expect(heldFoundingChoice()?.schoolId).toBe("s-cru");
+      });
+
+      it.each(["cyprus-rhodes  university", " cru "])(
+        "is the one typed in full: %j",
+        (typed) => {
+          reads.schools = answer([CRU, CYPHER]);
+          const page = atSchool();
+          type(page, typed);
+          page.do((flow) => flow.next());
+          expect(page.now.step).toBe("kind");
+          expect(page.now.house).toMatchObject({
+            school: "Cyprus-Rhodes University",
+          });
+          page.do((flow) => flow.pickKind("ifc"));
+          expect(held().schoolId).toBe("s-cru");
+        },
+      );
+
+      it("is still the one typed in full when its answer came after Next", () => {
+        const page = atSchool();
+        page.do((flow) => flow.typeIn("CRU"));
+        page.do((flow) => flow.next());
+        expect(page.now.step).toBe("kind");
+        reads.schools = answer([CRU]);
+        page.wait(WAITS.typing);
+        page.do((flow) => flow.pickKind("ifc"));
+        expect(held()).toEqual({
+          school: "Cyprus-Rhodes University",
+          schoolId: "s-cru",
+        });
+      });
+
+      it("is kept as typed when that is a part of a name, or two schools'", () => {
+        reads.schools = answer([
+          CRU,
+          { id: "s-other", name: "Crumbley University", short_name: "CRU" },
+        ]);
+        for (const typed of ["Cyprus-Rhodes", "CRU"]) {
+          const page = atSchool();
+          type(page, typed);
+          page.do((flow) => flow.next());
+          page.do((flow) => flow.pickKind("ifc"));
+          expect(held()).toEqual({
+            school: typed,
+            schoolId: null,
+          });
+          page.unmount();
+          forgetFindFlow();
+        }
+      });
+
+      it("stops being the one picked once it is typed in again", () => {
+        reads.schools = answer([CRU]);
+        const page = atSchool();
+        type(page, "Cyp");
+        page.do((flow) => flow.pickSchool(flow.schools!.rows[0]!));
+        page.do((flow) => flow.back?.());
+        expect(page.now.typedIn).toBe("Cyprus-Rhodes University");
+        // It is answered: there is nothing to offer.
+        expect(page.now.schools).toBeNull();
+        reads.schools = answer([]);
+        type(page, "Cyprus-Rhodes University, North");
+        page.do((flow) => flow.next());
+        page.do((flow) => flow.pickKind("ifc"));
+        expect(held()).toEqual({
+          school: "Cyprus-Rhodes University, North",
+          schoolId: null,
+        });
+      });
+
+      it("is kept through Back, another search's Add, and a reload", () => {
+        reads.schools = answer([CRU]);
+        let kept: string | null = null;
+        const memory: FindMemory = {
+          read: () => (kept ? (JSON.parse(kept) as FindPlace) : null),
+          write: (left) => {
+            kept = left && JSON.stringify(left);
+          },
+        };
+        const first = atSchool({ memory });
+        type(first, "Cyp");
+        first.do((flow) => flow.pickSchool(flow.schools!.rows[0]!));
+        for (let step = 0; step < 4; step += 1) {
+          first.do((flow) => flow.back?.());
+        }
+        expect(first.now.step).toBe("find");
+        first.look("Zeta Beta Zeta");
+        first.do((flow) => flow.addByHand());
+        first.unmount();
+
+        const again = open({ memory });
+        expect(again.now.step).toBe("organization");
+        for (let step = 0; step < 3; step += 1) {
+          again.do((flow) => flow.next());
+        }
+        again.do((flow) => flow.pickKind("npc"));
+        expect(held()).toEqual({
+          school: "Cyprus-Rhodes University",
+          schoolId: "s-cru",
+        });
+      });
     });
 
     it("offers every kind the API takes, each once", () => {

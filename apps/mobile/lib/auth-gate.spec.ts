@@ -12,7 +12,7 @@ import {
  * reading the layouts: a member must never be parked on a screen they cannot
  * act on, the two gates must never redirect into each other, a missing chapter
  * claim must never be fatal, and `has_completed_onboarding` must actually send
- * a new member to s03.
+ * a new member to `/welcome`.
  */
 
 const RESOLVED = { isChapterResolving: false } as const;
@@ -188,7 +188,7 @@ describe("resolveAuthGate", () => {
    * `(app)/_layout.tsx` is frozen and still calls this with only the session.
    * Those omitted fields must not hold the app stack forever, and must not
    * type-error the hotspot file. AppRuntime is the one that then walks a new
-   * member out onto s02/s03.
+   * member out onto `/join` or `/welcome`.
    */
   it("lets the frozen tabs layout omit memberships and still reach tabs", () => {
     expect(

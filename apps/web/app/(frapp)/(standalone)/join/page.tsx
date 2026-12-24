@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { FindPage } from "@/frapp/start/find/find-page";
+import { FirstFind } from "@/frapp/start/find/first-find";
 import {
   isLinkPreviewer,
   joinPreviewMetadata,
@@ -28,5 +29,13 @@ export async function generateMetadata({
 
 /** An invite's own house, or Find your chapter for someone without one. */
 export default function NewFrappJoinPage() {
-  return <JoinPage find={<FindPage />} />;
+  return (
+    <JoinPage
+      find={
+        <FirstFind>
+          <FindPage />
+        </FirstFind>
+      }
+    />
+  );
 }

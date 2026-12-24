@@ -221,6 +221,7 @@ export function useFoundFlow({
   const [failed, setFailed] = useState<ActionFailure | null>(null);
   const [typed, setTyped] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   // The link is out: there is no unsent invitation to go back to.
   const [out, setOut] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -444,13 +445,14 @@ export function useFoundFlow({
   async function share() {
     if (!link.url || sharing) return;
     setLeaving(false);
+    setShareFailed(false);
     setSharing(true);
     try {
       if (await calls.share(foundingShareText(message, link.url))) {
         enterRef.current();
       }
     } catch {
-      say(START_WORDS.shareFailed, "found-flow: share failed");
+      setShareFailed(true);
     }
     setSharing(false);
   }
@@ -460,6 +462,7 @@ export function useFoundFlow({
     if (!url || !(await copying.copy(url, () => url, "Copy chapter link"))) {
       return;
     }
+    setShareFailed(false);
     setOut(true);
     setLeaving(true);
   }
@@ -481,11 +484,24 @@ export function useFoundFlow({
           foundedYear: Number(start.identity.foundedYear) || null,
         };
 
-  // Nothing after this waits for the link but sharing it.
-  const linkFailure =
-    step === "share" && link.state === "failed"
-      ? { line: START_WORDS.linkFailed, retry: link.again !== null }
-      : null;
+  // What a toast says for as long as it is so. Only sharing waits for the link.
+  const saying = ((): { failure: ActionFailure | null; track: string } => {
+    if (step !== "share") {
+      return { failure: failed, track: "found-flow: set up failed" };
+    }
+    if (link.state === "failed") {
+      return {
+        failure: { line: START_WORDS.linkFailed, retry: link.again !== null },
+        track: "found-flow: link failed",
+      };
+    }
+    return {
+      failure: shareFailed
+        ? { line: START_WORDS.shareFailed, retry: false }
+        : null,
+      track: "found-flow: share failed",
+    };
+  })();
 
   return {
     step,
@@ -512,7 +528,10 @@ export function useFoundFlow({
     named: named.locked ? { ...named, asks: false } : named,
     setUp: () => void setUp(),
     rows,
-    invite: () => setStep("share"),
+    invite: () => {
+      setShareFailed(false);
+      setStep("share");
+    },
     /** Into the app. */
     enter,
     /** Its own house, which is the picture on its link's card. */
@@ -534,8 +553,9 @@ export function useFoundFlow({
     copy: () => void copy(),
     /** What Copy link says about its last press, or null. */
     copied: link.url ? copying.shownFor(link.url) : null,
-    /** What a toast says, with Try again where that can help. */
-    failure: failed ?? linkFailure,
+    /** What a toast says, with Try again where that can help, and its name. */
+    failure: saying.failure,
+    failureTrack: saying.track,
     tryAgain: () => {
       if (failed) void setUp();
       else link.again?.();

@@ -1,29 +1,28 @@
 import { codeOf, serverMessageOf, type components } from "@repo/api-sdk";
-import { firstNameOf, POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
+import { POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
 
 /**
- * The invite card's words, shared by web `/join` and the phone's join screen
- * (#5625) so the two read the same, dead or alive. The card itself is each
- * app's own.
+ * What an invite's card says, the same on web and the phone (#5625). The flow
+ * it opens is `./use-invite-flow`.
  */
 
 /** `POST /v1/invites/details`: the card's facts and whether the link works. */
 export type InviteDetails = components["schemas"]["InviteDetailsResponseDto"];
-export type InviteLinkState = InviteDetails["state"];
 
-/** The sender's first name, for "Ask Paul for a new link" (`firstNameOf`). */
-export function inviterFirstName(
-  details: Pick<InviteDetails, "invited_by">,
-): string | null {
-  return firstNameOf(details.invited_by);
+/** Who saved the visitor a seat: never a full name before sign-in. */
+export type InviteSharer = components["schemas"]["InviteSharerDto"];
+
+/** "Marcus H.": the most of a name the card shows before sign-in. */
+export function inviteSharerName(sharer: InviteSharer | null): string | null {
+  const first = sharer?.first_name?.trim();
+  if (!first) return null;
+  const initial = sharer?.last_initial?.trim();
+  return initial ? `${first} ${initial}.` : first;
 }
 
 /**
- * A written-out date with its weekday: "Friday, November 14". The dead
- * card's "sent it on" and the chapter link's "Works until"
- * (`chapterLinkExpiryLabel`) read it. The join flow's lines use the shorter
- * "November 14" instead (`joinShortDate` in `@repo/validation`), as its
- * boards write it.
+ * A written-out date with its weekday, "Friday, November 14": a chapter
+ * link's "Works until" (`chapterLinkExpiryLabel`).
  */
 export function inviteLongDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -32,94 +31,6 @@ export function inviteLongDate(iso: string): string {
     day: "numeric",
   });
 }
-
-/**
- * What a dead link says (#5625). The chapter and sender still show, so the
- * visitor knows exactly whom to ask, and one tap asks them.
- */
-export function deadInviteCopy(
-  details: Pick<InviteDetails, "state" | "invited_by" | "sent_at">,
-): { title: string; sent: string | null; body: string; ask: string } {
-  const first = inviterFirstName(details);
-  const whom = first ?? "the officer who sent it";
-  const sent = details.invited_by
-    ? `${details.invited_by} sent it on ${inviteLongDate(details.sent_at)}`
-    : null;
-  const ask = first ? `Ask ${first} for a new link` : "Ask for a new link";
-  switch (details.state) {
-    case "used":
-      return {
-        title: "This invite was already used",
-        sent,
-        body: `Each personal invite works once. Ask ${whom} for a new one.`,
-        ask,
-      };
-    case "off":
-      return {
-        title: "This invite was turned off",
-        sent,
-        body: `An officer turned this link off. Ask ${whom} for a new one.`,
-        ask,
-      };
-    case "locked":
-      // Nothing is wrong with the link: the chapter can't take new members
-      // while its subscription is inactive, and the same link works once
-      // it's restored. The button tells the sender someone tried.
-      return {
-        title: "This chapter isn't taking new members right now",
-        sent,
-        body: `Its Frapp subscription is inactive. Let ${whom} know, and this same link works once it's restored.`,
-        ask: first ? `Let ${first} know` : "Let them know",
-      };
-    default:
-      return {
-        title: "This invite has expired",
-        sent,
-        body: `Invite links stop working after a week so they can't spread. Ask ${whom} for a new one.`,
-        ask,
-      };
-  }
-}
-
-/** Under the Ask button before it's pressed, and what replaces it after. */
-export function askForNewLinkCopy(
-  details: Pick<InviteDetails, "invited_by" | "state">,
-): {
-  hint: string;
-  sent: string;
-  signedOutHint: string;
-} {
-  const first = inviterFirstName(details);
-  const locked = details.state === "locked";
-  return {
-    hint: first
-      ? `${first} gets a notification with your name.`
-      : "They get a notification with your name.",
-    sent: locked
-      ? first
-        ? `Done. ${first} knows you tried to join, and this link works once the chapter is restored.`
-        : "Done. They know you tried to join, and this link works once the chapter is restored."
-      : first
-        ? `Asked. ${first} got a notification with your name and can send you a new link.`
-        : "Asked. They got a notification with your name and can send you a new link.",
-    signedOutHint: first
-      ? `Sign in first, so ${first} knows who's asking.`
-      : "Sign in first, so they know who's asking.",
-  };
-}
-
-/**
- * "Already a member?" (#5775): what both join screens show when the redeem
- * finds someone in the chapter who looks like this person under another
- * account (409 `invite.possible_existing_member`). Most often it's the same
- * person, signed in another way (Apple's Hide My Email beside Google), so
- * signing in the other way comes first; a true namesake joins anyway.
- */
-export const EXISTING_MEMBER_COPY = {
-  title: "Already a member? Sign in with your other account",
-  signInOther: "Sign in another way",
-  joinAsNew: "Join with this account",
-} as const;
 
 /**
  * The line under "Already a member?", naming who is already in ("Kamryn

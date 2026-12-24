@@ -22,7 +22,7 @@ import { FOUND_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";
 import { FieldRelay, Stage } from "../stage";
 import { Later, LaterPair, Says } from "../words";
 import { AnotherSignIn, Kinds, LinkField, Search, TypedField } from "./asks";
-import { Invites, RelayCard, Results } from "./over-panel";
+import { Invites, RelayCard, Results, Schools } from "./over-panel";
 
 const WAITS = { typing: timing.searchDebounce, slow: timing.searchSlow };
 
@@ -160,9 +160,10 @@ function Asked({ at, flow }: { at: FindStep; flow: Flow }) {
   }
 }
 
-/** Over the panel: what the search found, or what is waiting already. */
+/** Over the panel: what was found for the field, or what is waiting already. */
 function Above({ flow, leaving }: { flow: Flow; leaving: Leaving }) {
-  const { step } = flow;
+  const { step, schools } = flow;
+  if (schools) return <Schools {...schools} onPick={flow.pickSchool} />;
   if (step === "find" && flow.results) return <Results flow={flow} />;
   if (step !== "find" && !flow.member) return null;
   if (flow.invites.length > 0) return <Invites flow={flow} />;

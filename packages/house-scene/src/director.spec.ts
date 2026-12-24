@@ -36,7 +36,7 @@ describe("coming in", () => {
       walk: 1,
       door: 1,
       rug: 1,
-      look: 1,
+      look: "name",
       light: 0.25,
     });
     expect(director.tweens.busy).toBe(false);
@@ -59,7 +59,7 @@ describe("coming in", () => {
   it("is on its way from the start to where the eye will rest, so arriving is one move", () => {
     director.show({ ...FRAPP_HOUSE, place: "porch" });
     director.show({ ...ROOM, look: "name" });
-    expect(state).toMatchObject({ walk: 0, look: 1, lookY: 66 });
+    expect(state).toMatchObject({ walk: 0, look: "name" });
     run(2900);
     expect(state.walk).toBe(1);
     expect(director.tweens.busy).toBe(false);
@@ -71,7 +71,7 @@ describe("coming in", () => {
     run(800);
     director.show({ ...ROOM, look: "you", name: "Zeta" });
     run(3000);
-    expect(state).toMatchObject({ walk: 1, look: 1, lookY: 138 });
+    expect(state).toMatchObject({ walk: 1, look: "you" });
     expect(settled.at(-1)?.look).toBe("you");
   });
 
@@ -80,7 +80,7 @@ describe("coming in", () => {
     director.show({ ...ROOM, look: "name" });
     run(100);
     director.finish();
-    expect(state).toMatchObject({ walk: 1, door: 1, look: 1 });
+    expect(state).toMatchObject({ walk: 1, door: 1, look: "name" });
     expect(settled.at(-1)?.place).toBe("room");
   });
 

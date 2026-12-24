@@ -28,14 +28,12 @@ import {
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import {
-  addChapterChoice,
-  addChapterDraft,
   useDirectoryAnswer,
   useFindChapterFunnel,
-  type AddChapterDraft,
   type DirectoryAnswer,
 } from "./find-chapter";
 import {
+  choiceByHand,
   choiceFromDirectoryRow,
   directoryRowName,
   foundingMarkChapter,
@@ -55,10 +53,15 @@ import {
 import { useListChapters } from "./use-chapters";
 import { useDebouncedValue } from "./use-debounced-value";
 import { usePendingInvites } from "./use-invites";
-import { useMySchoolChapters } from "./use-schools";
-import { useStartFunnel } from "./use-start-funnel";
+import {
+  SCHOOL_SEARCH_MIN_LENGTH,
+  useMySchoolChapters,
+  useSchoolSearch,
+  type SchoolSummary,
+} from "./use-schools";
+import { useStartFunnel, useStartStepFailed } from "./use-start-funnel";
 
-/** The most chapters a search lists: the next letter finds the rest. */
+/** The most a search lists: the next letter finds the rest. */
 const MOST_ROWS = 3;
 /** Letters an organization or a school needs before the next thing is asked. */
 const LEAST_LETTERS = 2;
@@ -100,12 +103,39 @@ export type FindResults = {
   add: string;
 };
 
+/** A school on Frapp's own list. */
+export type FoundSchool = {
+  id: string;
+  name: string;
+  /** What it is called for short, where that is something else. */
+  short: string | null;
+};
+
+/** What a typed school could be. */
+export type FindSchools = {
+  rows: readonly FoundSchool[];
+  /** `rows` answer what was typed before this. */
+  behind: boolean;
+};
+
+/** What is typed about a chapter nobody has heard of. */
+type Draft = {
+  /** The search it was opened from, which its organization came from. */
+  from: string;
+  org: string;
+  chapter: string;
+  school: string;
+  /** The school's own id, while `school` is one on Frapp's list. */
+  schoolId: string | null;
+  kind: ArchetypeKey | null;
+};
+
 /** Where someone is on this page, and what they have put into it. */
 type Place = {
   step: FindStep;
   query: string;
   /** The chapter being typed in, kept on the way back to the search. */
-  draft: AddChapterDraft | null;
+  draft: Draft | null;
   /** The chapter on Frapp they picked. */
   theirs: FoundChapter | null;
 };
@@ -254,7 +284,7 @@ export function useFindFlow({
 
   const step: FindStep = member ? "paste" : place.step;
   const { draft, theirs, query } = place;
-  const typed = query.replace(/\s+/g, " ").trim();
+  const typed = oneSpaced(query);
   const searching =
     known && !member && typed.length >= DIRECTORY_MIN_QUERY_LENGTH;
   const asked = useDebouncedValue(typed, waits.typing);
@@ -293,8 +323,23 @@ export function useFindFlow({
     holdFoundingChoice(choice);
     go.toFounding();
   };
-  const setDraft = (next: Partial<AddChapterDraft>) => {
+  const setDraft = (next: Partial<Draft>) => {
     if (draft) move({ draft: { ...draft, ...next } });
+  };
+
+  // Still read at the last step: a name typed faster than it was looked up is
+  // that school's all the same.
+  const schools = useSchools(
+    (step === "school" || step === "kind") && draft && !draft.schoolId
+      ? oneSpaced(draft.school)
+      : "",
+    waits.typing,
+  );
+  useStartStepFailed(record, "describe-chapter", schools.error, offline);
+  const pickSchool = ({ id, name }: FoundSchool) => {
+    if (draft) {
+      move({ step: "kind", draft: { ...draft, school: name, schoolId: id } });
+    }
   };
 
   const relay =
@@ -362,7 +407,7 @@ export function useFindFlow({
     },
     addByHand: () => {
       funnel.found("by-hand");
-      move({ step: "organization", draft: addChapterDraft(typed, draft) });
+      move({ step: "organization", draft: draftFrom(typed, draft) });
     },
 
     /** Invites sent to this account's own address. */
@@ -414,20 +459,42 @@ export function useFindFlow({
     /** What is typed at a step that types one thing. */
     typedIn,
     typeIn: (next: string) => {
-      if (isTyped(step)) setDraft({ [FIELD[step]]: next });
+      if (!isTyped(step)) return;
+      setDraft({
+        [FIELD[step]]: next,
+        // Another name is another school's, or nobody's.
+        ...(step === "school" && { schoolId: null }),
+      });
     },
+    /**
+     * The schools it could be while one is typed, or null for none: the field
+     * works alone, so there is nothing to say of a search that failed.
+     */
+    schools:
+      step === "school" && schools.rows.length > 0
+        ? { rows: schools.rows, behind: schools.behind }
+        : null,
+    /** A school from the list is the answer, and goes on. */
+    pickSchool,
     /** Whether that is enough to go on. */
     enough,
     next: () => {
       if (!isTyped(step) || !enough) return;
-      move({ step: AFTER[step] });
+      if (schools.named) pickSchool(schools.named);
+      else move({ step: AFTER[step] });
     },
     kind: draft?.kind ?? null,
     pickKind: (kind: ArchetypeKey) => {
       if (!draft) return;
-      setDraft({ kind });
+      const { named } = schools;
+      const whole = {
+        ...draft,
+        kind,
+        ...(named && { school: named.name, schoolId: named.id }),
+      };
+      move({ draft: whole });
       funnel.described();
-      found(addChapterChoice({ ...draft, kind }).choice);
+      found(choiceByHand({ ...whole, archetype: kind }));
     },
   };
 }
@@ -455,6 +522,28 @@ const AFTER: Record<TypedStep, FindStep> = {
 
 function isTyped(step: FindStep): step is TypedStep {
   return (TYPED_STEPS as readonly string[]).includes(step);
+}
+
+function oneSpaced(words: string): string {
+  return words.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The chapter to type in, from what was searched for. What was typed before is
+ * kept: all of it from the same search, and all but the organization from
+ * another.
+ */
+function draftFrom(from: string, kept: Draft | null): Draft {
+  if (kept?.from === from) return kept;
+  return {
+    chapter: "",
+    school: "",
+    schoolId: null,
+    kind: null,
+    ...kept,
+    from,
+    org: organizationFromSearch(from),
+  };
 }
 
 /** What a step is called, the line under it, and whether that is up. */
@@ -557,6 +646,50 @@ function useUnlistedChapters(on: boolean): { id: string; name: string }[] {
   const school = useMySchoolChapters({ enabled: on });
   if (!Array.isArray(school.data)) return [];
   return school.data.filter((chapter) => chapter.org_letters === null);
+}
+
+/**
+ * The schools on Frapp's own list that `typed` could be ("" looks for none),
+ * and the one it names in full. A council finds a chapter by its school's id,
+ * which a name typed by hand doesn't have.
+ */
+function useSchools(
+  typed: string,
+  wait: number,
+): FindSchools & { named: FoundSchool | null; error: unknown } {
+  const on = typed.length >= SCHOOL_SEARCH_MIN_LENGTH;
+  const asked = useDebouncedValue(on ? typed : "", wait);
+  const search = useSchoolSearch(asked, { enabled: on });
+  const answer = on && asked && !search.isError ? search.data : undefined;
+  // The last answer stays up until the next, or the list would come and go
+  // with every letter.
+  const [last, setLast] = useState<readonly SchoolSummary[]>(NO_SCHOOLS);
+  const kept = on && !search.isError ? (answer ?? last) : NO_SCHOOLS;
+  if (kept !== last) setLast(kept);
+
+  const answered = answer !== undefined && asked === typed;
+  const called = answered
+    ? answer.filter(({ name, short_name }) =>
+        [name, short_name].some((each) => isSame(each, typed)),
+      )
+    : [];
+  return {
+    rows: kept.slice(0, MOST_ROWS).map(schoolOf),
+    behind: !answered,
+    // Two schools by one short name: only they know which.
+    named: called.length === 1 ? schoolOf(called[0]!) : null,
+    error: on && search.isError ? search.error : null,
+  };
+}
+
+const NO_SCHOOLS: readonly SchoolSummary[] = [];
+
+function schoolOf({ id, name, short_name }: SchoolSummary): FoundSchool {
+  return { id, name, short: short_name === name ? null : short_name };
+}
+
+function isSame(name: string, typed: string): boolean {
+  return oneSpaced(name).toLowerCase() === typed.toLowerCase();
 }
 
 /** Whether every word typed starts a word of the name, as the search asks. */

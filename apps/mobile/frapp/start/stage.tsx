@@ -44,6 +44,8 @@ const OVER_KEYBOARD = space[3.5];
 const GAP = space[3.5];
 /** The strip along the top, with Back or Frapp's name in it. */
 const BAR = size.touch + space[2];
+/** How far into the screen the buttons in its top corners come. */
+const CORNER = space[3] + size.touch;
 
 type Typing = {
   /** How far up the keyboard is, 0 to 1. */
@@ -110,6 +112,7 @@ export function Stage({
           right: 0,
           bottom: Math.round(panel.height + lifted),
           left: 0,
+          corners: CORNER,
         };
   const { arrived, hurry } = useHouse(
     {

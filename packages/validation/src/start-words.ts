@@ -99,6 +99,9 @@ export const START_WORDS = {
   chapter: "Chapter",
   chapterHint: "Optional, like Epsilon Chi",
   school: "School",
+  /** How many on Frapp's list it could be, for a screen reader. */
+  schoolCount: (count: number) =>
+    count === 1 ? "1 school" : `${count} schools`,
   next: "Next",
   /** Why Next can't be pressed yet. */
   needed: (what: string) => `${what} needed`,

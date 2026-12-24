@@ -141,10 +141,7 @@ function Founding({
     go,
   });
   useFailureToast(flow.failure, {
-    track:
-      flow.step === "share"
-        ? "found-page: link failed"
-        : "found-page: set up failed",
+    track: flow.failureTrack,
     retry: flow.tryAgain,
   });
   return (
@@ -185,7 +182,9 @@ async function share(text: string): Promise<boolean> {
     await navigator.share({ text });
     return true;
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") return false;
+    if (error instanceof DOMException && error.name === "AbortError") {
+      return false;
+    }
     throw error;
   }
 }

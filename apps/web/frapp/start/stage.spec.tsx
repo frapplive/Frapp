@@ -210,6 +210,32 @@ describe("the browser's Back", () => {
     await goBack();
     expect(back).toHaveBeenCalledTimes(2);
   });
+
+  it("does nothing where there is no going back, however often", async () => {
+    const { rerender } = render(
+      <Stage step="making" label="making" view={FRAPP_HOUSE} browserBack="stay">
+        Words
+      </Stage>,
+    );
+    const page = window.history.length;
+    for (let presses = 0; presses < 2; presses += 1) {
+      act(() => window.history.back());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(window.history.length).toBe(page);
+      expect(window.history.state).toMatchObject({ frappStep: true });
+    }
+    // Then a step that has one, by the browser's Back alone.
+    const back = vi.fn();
+    rerender(
+      <Stage step="made" label="made" view={FRAPP_HOUSE} browserBack={back}>
+        Words
+      </Stage>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => window.history.back());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(back).toHaveBeenCalledOnce();
+  });
 });
 
 describe("fields that follow each other", () => {

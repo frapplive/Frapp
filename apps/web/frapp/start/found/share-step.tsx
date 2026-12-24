@@ -7,7 +7,7 @@ import { START_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
 import { Field, TextArea } from "../../ui/field";
 import { growField } from "../../ui/grow-field";
-import { Aside, Stage } from "../stage";
+import { Aside, Stage, useAround } from "../stage";
 import { Later, Says } from "../words";
 import { LinkPicture } from "./link-picture";
 
@@ -91,8 +91,9 @@ function Message({ flow }: { flow: FoundFlow }) {
   );
 }
 
-/** The link, as a chat shows it. */
+/** The link, as a chat shows it, where it doesn't push the sending of it away. */
 function LinkCard({ flow }: { flow: FoundFlow }) {
+  if (useAround().short) return null;
   return (
     <Aside>
       <div className="fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-raised">

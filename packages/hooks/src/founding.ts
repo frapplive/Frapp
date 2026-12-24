@@ -1,8 +1,6 @@
 /**
  * The founder's path (Cutover 4.4, #6562), the same story on web and the
- * phone: Find your chapter, its colour, the house opening, Bring them in, and
- * their rooms lighting as they join. Boards: `M-Found` and the "Marcus
- * founding" lane of `O-Paths`; `G-Found`'s flow and picks bind.
+ * phone: find the chapter, check it, name yourself, and share its link.
  *
  * Pure: no React, no react-query. A subpath export
  * (`@repo/hooks/founding`), like `./chapter-identity`, so a screen and its
@@ -32,25 +30,9 @@ import {
 import type { ChapterDirectoryResult } from "./use-chapter-directory";
 
 /**
- * The founder's screens, in order. They start from a choice made on Find
- * your chapter (`holdFoundingChoice`), which is the page before them, not
- * one of them (#8311).
- */
-export const FOUND_STEPS = [
-  "colour",
-  // While the chapter is made: `founding-setup.ts`.
-  "setup",
-  "open",
-  "share",
-  "moving",
-] as const;
-
-export type FoundStep = (typeof FOUND_STEPS)[number];
-
-/**
  * The founder's path on both apps: web's `app/(frapp)/(standalone)/found`,
  * and the phone's `/found` (`FOUND_FLOW_PATH` in
- * `apps/mobile/frapp/onboarding/join/join-paths.ts`), whose gate exemptions
+ * `apps/mobile/frapp/start/paths.ts`), whose gate exemptions
  * key on it.
  */
 export const FOUND_PATH = "/found";
@@ -105,21 +87,6 @@ export function directoryRowName(row: ChapterDirectoryResult): string {
     row.org_name ||
     (orgHidesGreekLetters(row.org_name) ? "" : (row.org_letters ?? ""));
   return [org, row.chapter_designation].filter(Boolean).join(" · ");
-}
-
-/**
- * That name as a results row draws it, where it may take a second line: the
- * only place it breaks after the organization's words is before the
- * chapter, which stays whole ("Kappa Tau Gamma ·" over "Eta Tau", never
- * "Eta" over "Tau"). The words are `directoryRowName`'s; only the spaces
- * that may not break differ.
- */
-export function directoryRowTitle(row: ChapterDirectoryResult): string {
-  const name = directoryRowName(row);
-  const at = name.lastIndexOf(" · ");
-  if (at < 0) return name;
-  const chapter = name.slice(at + 3).replace(/ /g, "\u00A0");
-  return `${name.slice(0, at)}\u00A0· ${chapter}`;
 }
 
 /**
@@ -222,7 +189,7 @@ export function choiceByHand(fields: {
  * ("Tau Nu") when it has one, as the boards' "Northfield is open" names the
  * chapter rather than its organization, else its short name, else its name.
  */
-export function foundingChapterName(identity: ChapterIdentityForm): string {
+function foundingChapterName(identity: ChapterIdentityForm): string {
   return (
     identity.designation.trim() ||
     identity.shortName.trim() ||
@@ -309,105 +276,8 @@ export function foundingChannelNames(channels: unknown): string[] {
     .map((channel) => channel.name as string);
 }
 
-/**
- * The seeded channels as the open screen shows them (`mf2`): the first
- * three as chips, then "and 3 more".
- */
-export function foundingChannelChips(
-  names: readonly string[],
-  shown = 3,
-): { chips: string[]; more: number } {
-  return {
-    chips: names.slice(0, shown),
-    more: Math.max(0, names.length - shown),
-  };
-}
-
-type HouseMemberLike = {
-  id: string;
-  display_name: string;
-  pledge_class_id: string | null;
-  joined_at: string;
-};
-
-export type FoundingArrival = {
-  /** Everyone home, the founder included. */
-  home: number;
-  /** Who moved in most recently, other than the founder; null before anyone. */
-  newest: { memberId: string; name: string; className: string | null } | null;
-  /** The members who moved in since `since`, for the house's `newFaces`. */
-  arrivedIds: string[];
-};
-
-/**
- * "They are moving in": how many are home, and the one line naming who just
- * moved in (`mf4`). Read from the house itself after each change ping, never
- * from the ping, which carries nothing (20261213172443_house_change_ping).
- * `since` is when the founder's share screen opened, so the line names a
- * brother who arrived while they watched, not the founder.
- */
-export function foundingArrival(
-  house: {
-    members: readonly HouseMemberLike[];
-    classes: readonly { id: string; name: string }[];
-    viewer_member_id: string | null;
-  },
-  since: string | null,
-): FoundingArrival {
-  const others = house.members.filter(
-    (member) => member.id !== house.viewer_member_id,
-  );
-  const sinceTime = since ? Date.parse(since) : Number.NaN;
-  const arrived = Number.isNaN(sinceTime)
-    ? others
-    : others.filter((member) => Date.parse(member.joined_at) >= sinceTime);
-  const newest =
-    [...others].sort(
-      (a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at),
-    )[0] ?? null;
-  const className = newest?.pledge_class_id
-    ? (house.classes.find((klass) => klass.id === newest.pledge_class_id)
-        ?.name ?? null)
-    : null;
-  return {
-    home: house.members.length,
-    newest: newest
-      ? { memberId: newest.id, name: newest.display_name, className }
-      : null,
-    arrivedIds: arrived.map((member) => member.id),
-  };
-}
-
-/**
- * The founder's own class, for "One room lit: yours. Spring 2025 class.": the
- * class their membership sits on, or null for the ground floor (a founder
- * sets their class later, and the board's note says the ground floor until
- * then).
- */
-export function founderClassName(house: {
-  members: readonly HouseMemberLike[];
-  classes: readonly { id: string; name: string }[];
-  viewer_member_id: string | null;
-}): string | null {
-  const me = house.members.find(
-    (member) => member.id === house.viewer_member_id,
-  );
-  if (!me?.pledge_class_id) return null;
-  return (
-    house.classes.find((klass) => klass.id === me.pledge_class_id)?.name ?? null
-  );
-}
-
 /** The founder's message under the link, joined as the share sheet sends it. */
 export function foundingShareText(message: string, url: string): string {
   const trimmed = message.trim();
   return trimmed ? `${trimmed} ${url}` : url;
 }
-
-/**
- * How often a founder's screen reads the house again while they watch the
- * rooms light (Cutover 4.4, #6562): the net under the change ping, which a
- * broadcast that never arrived can't replay. Both apps read it only while
- * that screen is up.
- */
-export const FOUNDING_HOUSE_REREAD_MS = 30_000;

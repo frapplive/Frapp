@@ -4,12 +4,14 @@ import { Stage } from "./draw/stage";
 import {
   type Aside,
   GALLERY,
+  LETTERED,
   MIDDLE,
   ROOM,
   SEAT,
   STANDING,
   TRIM,
   WINDOWS,
+  YOU,
   onSideWall,
 } from "./room/place";
 import { SceneState } from "./state";
@@ -89,11 +91,11 @@ function margins(stage: Stage, { inner, outer, near, far }: Aside) {
   });
 }
 
-const LOOKS = [
-  { look: 0 },
-  { look: 1, lookY: 66, lookFoot: 149 },
-  { look: 1, lookY: 84, lookFoot: 149 },
-  { look: 1, lookY: 138, lookFoot: 172 },
+const LOOKS: Partial<SceneState>[] = [
+  { look: null },
+  { look: "name" },
+  { look: "wall" },
+  { look: "you" },
 ];
 const ROOMS: { room: HouseRoom; ways: Partial<SceneState>[] }[] = [
   {
@@ -104,10 +106,10 @@ const ROOMS: { room: HouseRoom; ways: Partial<SceneState>[] }[] = [
     room: "council",
     ways: [
       ...LOOKS.slice(0, 2),
-      { look: 0, seated: 1 },
-      { look: 1, atSeat: 1, seated: 1 },
-      { look: 1, atSeat: 1, seated: 1, card: 19.6 },
-      { look: 0, seated: 1, chairs: 1, flags: 1 },
+      { look: null, seated: 1 },
+      { look: "seat", atSeat: 1, seated: 1 },
+      { look: "seat", atSeat: 1, seated: 1, card: 19.6 },
+      { look: null, seated: 1, chairs: 1, flags: 1 },
     ],
   },
 ];
@@ -158,13 +160,19 @@ describe.each(ROOMS)("what is at the sides of the $room's room", (its) => {
       for (const way of ways) {
         const { stage, state, line } = at(screen, { ...way, room, walk: 1 });
         const down = (y: number, z: number) => stage.project([MIDDLE, y, z])[1];
-        // Whole it is all of the wall, and up close it is what is being typed, or your card.
-        const [from, to] = state.atSeat
+        const written = ({ alone, read }: SceneState): [number, number] =>
+          alone?.at
+            ? [down(YOU.top, 296), down(YOU.foot, 296)]
+            : [down(LETTERED[room].top, 296), down(read?.at ?? 0, 296)];
+        // Whole it is all of the wall, and up close it is what is written on it, or your card.
+        const [from = 0, to = 0] = state.atSeat
           ? [down(SEAT.y - state.card, SEAT.z), down(SEAT.y, SEAT.z)]
           : state.close?.at
-            ? [down(state.lookY - 8, 296), down(state.lookY + 8, 296)]
+            ? written(state)
             : [down(ROOM.top, ROOM.back), down(ROOM.floor, 296)];
-        if (from < screen.top || to > line + 0.5)
+        // Written on the wall it may reach into where the dark begins.
+        const last = state.close?.at && !state.atSeat ? line + 17 : line;
+        if (from < screen.top || to > last + 0.5)
           hidden.push({ screen, way, from, to, line });
       }
     expect(hidden).toEqual([]);

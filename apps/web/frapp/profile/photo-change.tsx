@@ -19,15 +19,21 @@ import {
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "../ui/toast";
+
+const REFUSED = "photo-change: photo refused";
 
 type PhotoToSend = { file: File; contentType: string };
 
 /** A file as your photo, or null with why not said. */
 export function photoToSend(file: File): PhotoToSend | null {
   const inspected = inspectUploadFile("image", file);
-  if (inspected.ok) return { file, contentType: inspected.contentType };
+  if (inspected.ok) {
+    clearFailure(REFUSED);
+    return { file, contentType: inspected.contentType };
+  }
   errorToast({
+    track: REFUSED,
     line:
       inspected.reason === "size"
         ? `${WORDS.photoTooLarge}. Choose an image up to ${MAX_UPLOAD_LABEL}.`

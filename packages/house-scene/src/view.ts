@@ -82,6 +82,11 @@ export type HouseFrame = {
   right: number;
   bottom: number;
   left: number;
+  /**
+   * How far in from its sides, and down from its top, the buttons in its two
+   * top corners come. Nothing to be read is under them in a short window.
+   */
+  corners?: number;
 };
 
 /** What the app tells the drawing. */

@@ -458,8 +458,8 @@ describe("the join", () => {
     await act(async () => land({ chapterId: "ktg" }));
     expect(result.current.step).toBe("joined");
     // Read again, the invite has them on the wall, where their own frame is up.
-    const { house } = card();
-    const you = { id: "m-rusty", initials: "RC", avatar_url: null };
+    const house = card().house!;
+    const you = person("m-rusty", "RC", null);
     reads(card({ house: { ...house, members: [you, ...house.members] } }));
     now();
     expect(

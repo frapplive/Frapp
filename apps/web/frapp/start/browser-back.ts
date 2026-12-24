@@ -44,8 +44,8 @@ export function useBrowserBack(back: BrowserBack) {
   });
 }
 
-/** Puts up the entry a Back goes back from. */
+/** Puts up the entry a Back goes back from, the same page as this one's. */
 function stepAhead() {
-  window.history.pushState({ [STEP]: true }, "");
+  window.history.pushState({ ...window.history.state, [STEP]: true }, "");
   return true;
 }

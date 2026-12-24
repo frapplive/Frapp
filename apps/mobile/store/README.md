@@ -295,10 +295,10 @@ the work; the detail lives there, not here.
 > subtitle once Ask genuinely ships** — the subtitle is editable on any new version.
 >
 > **The binary now agrees (2026-09-22).** The sign-in screen used to open on the brand
-> tagline, making in the app the claim this listing avoids. It now reads "Your chapter,
-> on this phone." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
-> and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
-> The copy is `SIGN_IN_WORDS` in `packages/hooks/src/sign-in.ts`. When Ask ships, move the listing subtitle and the sign-in line together.
+> tagline, making in the app the claim this listing avoids
+> ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)). Since the house (2026-12-23)
+> it has no line of its own, only the ways in, and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
+> The screen's words are `START_WORDS` in `packages/validation/src/start-words.ts`.
 
 **Paste this** (App Store Connect and Play Console; written 2026-12-18 for the new look,
 [#8191](https://github.com/frapplive/Frapp/issues/8191), not yet entered in either console):
@@ -539,7 +539,7 @@ No in-app purchases.
 
 > **The first line changed again (2026-12-22, #8311).** "Have a password?" moved off the
 > first screen: Continue with email opens the address on a screen of its own, and "Have a
-> password?" is under it (`frapp/onboarding/join/sign-in-ways.tsx`). A build from `main`
+> password?" is under it (`frapp/start/sign-in-steps.tsx`). A build from `main`
 > after that change needs this paste in App Store Connect before it is submitted: with the
 > older line a reviewer looks for a button the first screen no longer has.
 
@@ -550,7 +550,7 @@ No in-app purchases.
 > Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
 > chapter's page, opened by the chapter's name atop Chat; points and hours are Profile's
 > tabs; the sign-in screen offered Continue with Apple, Continue with Google, Email me a code
-> and "Have a password?" (`frapp/onboarding/join/sign-in-ways.tsx`, `SIGN_IN_WORDS`; changed
+> and "Have a password?" (`frapp/start/sign-in-steps.tsx`, `START_WORDS`; changed
 > 2026-12-22, above); the +
 > shows a president with no saved arrangement its first six actions (`QUICK_ACTION_START`:
 > New minutes, Search, New event, New task, Invite, New message), so the paste names no

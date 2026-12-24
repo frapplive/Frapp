@@ -196,7 +196,6 @@ export const color = {
 
   /** Frapp's own gold, only where Frapp speaks as itself. */
   houseGold: "#e7c86b",
-  houseGoldWash: "rgba(231, 200, 107, 0.14)",
   /**
    * An answer Frapp drew in a channel for its asker alone (R11Channel,
    * R11Phones frame 5; #7370): a dashed line of the house gold and a faint
@@ -206,19 +205,12 @@ export const color = {
   houseGoldPrivate: "rgba(231, 200, 107, 0.05)",
 
   /**
-   * A room of the chapter's house, up close: your room, the moved-in tile
-   * and the front door. A lit room is warm light: its core, the glass round
-   * it, its edge and the glow it throws. The house itself (`drawHouse` in
-   * `@repo/validation`, #8609) carries its own colours, since a join link's
-   * picture draws it too.
+   * A lit window: the moved-in tile, and your face over your devices. Warm
+   * light: its core, the glass round it and its edge.
    */
   houseLitCore: "#5a4a36",
   houseLit: "#2a241d",
   houseLitEdge: "rgba(255, 226, 180, 0.28)",
-  houseGlow: "rgba(255, 196, 120, 0.16)",
-  houseDoorTop: "#4a3d2c",
-  houseDoorBottom: "#2c241b",
-  houseDoorEdge: "rgba(255, 226, 180, 0.22)",
 
   /** The keyboard focus ring. */
   focus: "rgba(255, 255, 255, 0.7)",
@@ -542,12 +534,7 @@ export const size = {
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
-  /**
-   * Joining on the phone (#6560): one dash per question over Your room and
-   * Notifications, the lit ones answered (the "Jordan joining" lane of
-   * `O-Paths`).
-   */
-  stepDash: 24,
+  /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
   /** A round tile in the phone's plus sheet: one thing to start. */
   quickAction: 56,
@@ -705,11 +692,6 @@ export const size = {
    * enough for a phone across a table to read.
    */
   qrCode: 264,
-  /**
-   * The join page's "On your phone instead" code (`N-WebDesktop`, #6560):
-   * a phone held to a laptop's screen reads it.
-   */
-  qrCodeSmall: 72,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -1218,7 +1200,7 @@ export function replyElbow(from: number, to: number) {
  * Shadows. A pane has none: it floats by the gap around it, its line and its
  * luminance. Only a layer above the page casts one, as the boards draw it: a
  * soft, dark, downward shadow, never a glow. The one exception is a
- * lit room's light (`roomGlow`, `doorGlow`, #6559), which sits on the page.
+ * lit window's light (`roomGlow`, #6559), which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -1242,11 +1224,10 @@ export const shadow = {
   /** A card waiting in the composer's box, lifted off it (#8187). */
   cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
-   * Not a shadow but light: the glow a lit room and the house's door throw
-   * round them (#6559). The only two that sit on the page itself.
+   * Not a shadow but light: the glow a lit window throws round it (#6559).
+   * The only one that sits on the page itself.
    */
   roomGlow: { y: 0, blur: 16, color: "rgba(255, 196, 120, 0.16)" },
-  doorGlow: { y: 0, blur: 22, color: "rgba(255, 200, 130, 0.14)" },
 } as const satisfies Record<string, Shadow>;
 
 export type ShadowToken = keyof typeof shadow;
@@ -1406,20 +1387,9 @@ export const timing = {
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**
-   * Joining (#6560): how long your room shows lit, with its ring, before the
-   * flow goes on to Your room; under reduced motion the still frame holds
-   * as long.
-   */
-  arrivedBeat: 1800,
-  /**
-   * Joining (#6560): the short beat the front door waits before it opens by
-   * itself. Go inside skips it.
-   */
-  frontDoorBeat: 1600,
-  /**
    * Joining on the phone (#6560): how long Notifications waits for the
    * phone to say whether it can ask, before it asks anyway, so a slow read
-   * never strands a joiner on a blank step (today's welcome waits as long).
+   * never strands a joiner on a blank step.
    */
   pushAskWait: 4000,
   /**

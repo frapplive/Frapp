@@ -40,34 +40,37 @@ export function SignedInCard() {
     <section
       data-slot="signed-in-card"
       aria-label={SIGNED_IN_CARD_WORDS.label}
-      className="fr:mx-pane-pad fr:mt-2 fr:flex fr:min-h-touch fr:items-center fr:gap-2.5 fr:rounded-group fr:bg-raised fr:pr-1.5 fr:pl-3.5 fr:text-meta fr:text-text-muted fr:[&>svg]:size-icon-small fr:[&>svg]:shrink-0"
+      className="fr:mx-pane-pad fr:mt-2 fr:flex fr:min-h-touch fr:flex-wrap fr:items-center fr:gap-x-2.5 fr:rounded-group fr:bg-raised fr:pr-1.5 fr:pl-3.5 fr:text-meta fr:text-text-muted"
     >
-      <S.phoneApp aria-hidden="true" />
-      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:py-1.5">
+      <p className="fr:m-0 fr:flex fr:min-w-0 fr:flex-auto fr:items-center fr:gap-2.5 fr:py-1.5 fr:[&>svg]:size-icon-small fr:[&>svg]:shrink-0">
+        <S.phoneApp aria-hidden="true" />
         {SIGNED_IN_CARD_WORDS.stillSignedIn(card.other.label)}
       </p>
-      <button
-        type="button"
-        {...pressAttributes(
-          SIGNED_IN_CARD_WORDS.signOut,
-          card.signingOut ? "busy" : undefined,
-        )}
-        disabled={card.signingOut}
-        onClick={card.signOutOther}
-        className={cn(
-          "fr:min-h-touch fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-1.5 fr:text-meta fr:font-semibold fr:text-text fr:underline fr:underline-offset-2 fr:disabled:cursor-default fr:disabled:opacity-disabled",
-          FOCUS_CLASS,
-        )}
-      >
-        {SIGNED_IN_CARD_WORDS.signOut}
-      </button>
-      <IconButton
-        size="small"
-        label={SIGNED_IN_CARD_WORDS.dismiss}
-        onClick={card.close}
-      >
-        <S.close aria-hidden="true" />
-      </IconButton>
+      {/* Under the words in a narrow pane, in one piece. */}
+      <div className="fr:ml-auto fr:flex fr:items-center fr:gap-2.5">
+        <button
+          type="button"
+          {...pressAttributes(
+            SIGNED_IN_CARD_WORDS.signOut,
+            card.signingOut ? "busy" : undefined,
+          )}
+          disabled={card.signingOut}
+          onClick={card.signOutOther}
+          className={cn(
+            "fr:min-h-touch fr:shrink-0 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-1.5 fr:text-meta fr:font-semibold fr:text-text fr:underline fr:underline-offset-2 fr:disabled:cursor-default fr:disabled:opacity-disabled",
+            FOCUS_CLASS,
+          )}
+        >
+          {SIGNED_IN_CARD_WORDS.signOut}
+        </button>
+        <IconButton
+          size="small"
+          label={SIGNED_IN_CARD_WORDS.dismiss}
+          onClick={card.close}
+        >
+          <S.close aria-hidden="true" />
+        </IconButton>
+      </div>
     </section>
   );
 }

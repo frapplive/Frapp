@@ -4,23 +4,7 @@ import { type Ease, ease, following } from "./draw/maths";
 import { Tweens } from "./draw/tweens";
 import { onPennants } from "./letters";
 import { LETS_GO, LONG_AGO, type OnTheWall, SceneState } from "./state";
-import type { HouseLook, HousePlace, HouseThing, HouseView } from "./view";
-
-/**
- * What the eye rests on, on the wall: its middle, and the line that is as far
- * down as you see of the wall up close, so nothing under it is cut in half.
- * That is over the crest on the mantel, and for your own frame under its
- * shelf. Your card has a place of its own (`camera.ts`).
- */
-const LOOKS: Record<
-  Exclude<HouseLook, "seat">,
-  readonly [y: number, foot: number]
-> = {
-  name: [66, 149],
-  banner: [73, 149],
-  wall: [84, 149],
-  you: [138, 172],
-};
+import type { HousePlace, HouseThing, HouseView } from "./view";
 
 /** How each thing comes in: how long it takes, and how long after it was asked for. */
 const THINGS: Record<
@@ -344,31 +328,10 @@ export class Director {
     if ((from?.flags ?? false) !== to.flags)
       go("flags", to.flags ? 1 : 0, 1500, { curve: ease.line });
 
-    this.rest(from?.look ?? null, to.look, instant);
-  }
-
-  /** The eye closes in on what is being typed, or takes in the whole wall again. */
-  private rest(
-    from: HouseLook | null,
-    to: HouseLook | null,
-    instant: boolean,
-  ): void {
-    if (from === to) return;
-    const length = instant ? 0 : GLANCE;
-    this.go("atSeat", to === "seat" ? 1 : 0, length, { curve: ease.soft });
-    // The eye goes from here to your card, wherever here is.
-    if (to === "seat") return;
-    // Away from your card the wall is out of sight until the eye turns to it.
-    const turn = this.state.atSeat === 1 ? 0 : length;
-    if (to) {
-      const [y, foot] = LOOKS[to];
-      // From one field to the next the eye travels; from the whole wall it closes in.
-      const { look, close } = this.state;
-      const travel = look > 0 || (close?.at ?? 0) > 0.01 ? turn : 0;
-      this.go("lookY", y, travel);
-      this.go("lookFoot", foot, travel);
-    }
-    this.go("look", to ? 1 : 0, turn);
+    // The camera goes after what is being typed by itself (`camera.ts`).
+    state.look = to.look;
+    if ((from?.look === "seat") !== (to.look === "seat"))
+      go("atSeat", to.look === "seat" ? 1 : 0, GLANCE, { curve: ease.soft });
   }
 
   private gust(strength: number, length: number): void {

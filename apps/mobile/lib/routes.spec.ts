@@ -206,7 +206,7 @@ describe("app/ is the shipped route graph", () => {
         .map((t) => `  app/${t}`)
         .join(
           "\n",
-        )}\n\nMove each one beside the screen it tests, under frapp/ (frapp/onboarding/join/invite-flow.spec.tsx is the pattern). See frapp-internal/phone/gotchas.mdx.`,
+        )}\n\nMove each one beside the screen it tests, under frapp/ (frapp/start/invite/invite-flow.spec.tsx is the pattern). See frapp-internal/phone/gotchas.mdx.`,
     ).toEqual([]);
   });
 });

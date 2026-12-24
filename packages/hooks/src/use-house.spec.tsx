@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { houseCountsFrom, useHouse, type House } from "./use-house";
+import { useHouse, type House } from "./use-house";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const HOUSE: House = {
@@ -40,29 +40,5 @@ describe("useHouse", () => {
     expect(client.GET).toHaveBeenCalledWith("/v1/house", {
       signal: expect.any(AbortSignal),
     });
-  });
-});
-
-describe("houseCountsFrom", () => {
-  it("counts the members home, the invites out and the viewer's own window", () => {
-    expect(houseCountsFrom(HOUSE)).toEqual({
-      home: 1,
-      total: 4,
-      yours: "home",
-      arrived: 0,
-    });
-    expect(houseCountsFrom({ ...HOUSE, viewer_member_id: null }).yours).toBe(
-      null,
-    );
-  });
-
-  it("counts who joined since you last looked, never you", () => {
-    const riley = { ...HOUSE.members[0]!, id: "m2", user_id: "u2" };
-    expect(
-      houseCountsFrom(
-        { ...HOUSE, members: [...HOUSE.members, riley] },
-        { seenAt: "2026-11-01T00:00:00.000Z" },
-      ).arrived,
-    ).toBe(1);
   });
 });

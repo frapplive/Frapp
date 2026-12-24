@@ -18,10 +18,10 @@ import {
   inviteKeptThroughSignOut,
   keepInviteThroughSignOut,
   peekInviteTokenFromLink,
-  peekRememberedInviteThen,
   peekRememberedInviteToken,
   rememberInviteToken,
   takeInviteTokenFromLink,
+  wentInAtInvite,
 } from "@/lib/onboarding/invite-token";
 import { inviteVisitId } from "@/lib/onboarding/invite-visit";
 import { useSelectChapter } from "@/lib/select-chapter";
@@ -60,10 +60,8 @@ export function InviteFlow({ token }: { token: string }) {
     session: status === "hydrating" ? "reading" : signedIn ? "in" : "out",
     offline: isOffline,
     door: {
-      opened: () =>
-        peekRememberedInviteToken() === token &&
-        peekRememberedInviteThen() !== null,
-      open: () => rememberInviteToken(token, "join"),
+      opened: () => wentInAtInvite(token),
+      open: () => rememberInviteToken(token, { wentIn: true }),
     },
     signOut: () => {
       // It waits through the sign-out for the next way in (#5775).
@@ -310,7 +308,7 @@ function useForgottenOnLeaving(token: string) {
     () => () => {
       if (
         peekRememberedInviteToken() === token &&
-        peekRememberedInviteThen() === null &&
+        !wentInAtInvite(token) &&
         !inviteKeptThroughSignOut()
       ) {
         consumeRememberedInviteToken();

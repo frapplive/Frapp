@@ -3,7 +3,7 @@ import { readWelcomeDueMark } from "@repo/validation";
 
 /**
  * The welcome card is due (#5627; Paul's pick 2026-11-19, "welcome card, no
- * tour"): set when a member leaves s03 after joining, read by the chapter's
+ * tour"): set when a member leaves `/welcome` after joining, read by the chapter's
  * default channel, which shows the card once (`components/onboarding/
  * welcome-card.tsx`), and by What's new, which sits out while it is due so a
  * new member's first minute is the chapter rather than what changed before
@@ -35,7 +35,7 @@ export async function isWelcomeDueForMember(
 }
 
 /*
-  Landing a new member in the chapter's default channel, once. s03 ends long
+  Landing a new member in the chapter's default channel, once. `/welcome` ends long
   after the launch window of `lib/chat/last-channel.ts` has closed, so chat
   home's launch jump would leave a new member on the channel list. Chat home
   claims this instead, once per member and chapter in this app process, and

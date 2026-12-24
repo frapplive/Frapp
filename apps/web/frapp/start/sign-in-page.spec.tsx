@@ -3,7 +3,6 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappClientProvider } from "@repo/hooks";
-import { SIGN_IN_WORDS } from "@repo/hooks/sign-in";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { AUTH_ROUTES, PROTECTED_ROUTE_PREFIXES } from "../../proxy";
@@ -259,7 +258,7 @@ describe("the web's sign-in", () => {
     open({ signedOut: "session_ended" });
     await waitFor(() =>
       expect(state.toast).toHaveBeenCalledExactlyOnceWith({
-        line: SIGN_IN_WORDS.sessionEnded,
+        line: START_WORDS.sessionEnded,
       }),
     );
     cleanup();

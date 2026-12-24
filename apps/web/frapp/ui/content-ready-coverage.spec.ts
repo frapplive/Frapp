@@ -44,8 +44,8 @@ const NOT_A_PAGE: Record<string, string> = {
   "chat/album-offer.tsx":
     "a message card's photo tiles; the channel is there without them",
   "photos/tile-menu.tsx": "a photo's action pending",
-  "onboarding/join/your-room.tsx":
-    "your photo dimming while it goes up; the room is there without it",
+  "start/find/schools.tsx":
+    "the last answer's schools dimming while the next one is out",
 };
 
 describe("click to content covers the new web (#7604)", () => {

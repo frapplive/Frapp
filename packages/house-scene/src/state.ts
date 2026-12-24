@@ -3,6 +3,7 @@ import { type FallingLetter, type Letter, spell } from "./letters";
 import {
   FRAPP_HOUSE,
   type HouseFrame,
+  type HouseLook,
   type HousePerson,
   type HouseRoom,
   type HouseYou,
@@ -73,10 +74,8 @@ export class SceneState {
   accent = FRAPP_HOUSE.accent;
   /** The gust that goes along the bunting when something is decided. */
   gust = 0;
-  /** 1 while something on the wall is being typed: its middle, and the line under it that is seen of it up close. */
-  look = 0;
-  lookY = 66;
-  lookFoot = 149;
+  /** What is being typed, and is up on the wall as it is. */
+  look: HouseLook | null = null;
   /** 1 while that is the card at your seat. */
   atSeat = 0;
   /** 1 while there is a card there, whatever the eye is on. */
@@ -114,8 +113,12 @@ export class SceneState {
   seatAt = 0;
   taken: Taken = {};
 
-  /** 1 where the screen is so short that you are up close to one thing on the wall, and what stands by it has made way (`camera.ts`). */
+  /** 1 where the screen is so short that you are up close to what is written on the wall, and what stands by it has made way (`camera.ts`). */
   close: Follower | null = null;
+  /** The foot of what is written there, all of which is in the picture then. */
+  read: Follower | null = null;
+  /** 1 where even that would be too small to read, and your own frame is all there is on the wall while your name is typed. */
+  alone: Follower | null = null;
   /** 1 while there is room over the porch for a chapter's flag. */
   flies: Follower | null = null;
   /** 1 while there is sky enough over the roof for the moon. */

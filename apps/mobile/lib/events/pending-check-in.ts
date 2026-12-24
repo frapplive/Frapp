@@ -6,7 +6,7 @@ import type { CheckInLinkTarget } from "@repo/validation";
  * The `(app)` gate sends a signed-out member to sign-in, and once signed in
  * the `(auth)` gate sends them on. Without this they land on home and the
  * scan is lost; with it the `(auth)` gate opens the check-in instead, as the
- * web page keeps it through `redirectTo` and s02 keeps an invite.
+ * web page keeps it through `redirectTo` and `/join` keeps an invite.
  *
  * Memory only, unlike the remembered invite: a scanned code is accepted for
  * about 90 seconds, so the code itself rarely outlives a sign-in that leaves

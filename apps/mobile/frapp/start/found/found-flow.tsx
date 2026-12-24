@@ -136,10 +136,7 @@ function Founding({
     go,
   });
   useFailureToast(flow.failure, {
-    track:
-      flow.step === "share"
-        ? "found-flow: link failed"
-        : "found-flow: set up failed",
+    track: flow.failureTrack,
     retry: flow.tryAgain,
   });
 

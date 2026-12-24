@@ -9,12 +9,11 @@ import { OnboardingPrimaryButton } from "@/components/onboarding/onboarding-prim
 import { flatStyle } from "@/test/flat-style";
 
 /**
- * The step-forward button join, setup, s03 and the Terms prompt share
- * (#3352). It is house gold because no chapter's color applies before the
- * member is inside one (`spec/behavior/branding.md` § Brand Boundaries), and a
- * change here repaints all four screens at once, so the fill is pinned here.
+ * The update gate's button (#3352). It is house gold because the gate is the
+ * product speaking, not a chapter (`spec/behavior/branding.md` § Brand
+ * Boundaries), so the fill is pinned here.
  *
- * Both buttons show a press: a ripple on Android, and on iOS (the suite's
+ * It shows a press: a ripple on Android, and on iOS (the suite's
  * platform) a held style, which is what these read.
  */
 

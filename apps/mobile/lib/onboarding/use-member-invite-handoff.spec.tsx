@@ -42,15 +42,15 @@ beforeEach(() => {
 });
 
 describe("useMemberInviteHandoff (#4002, #4341)", () => {
-  it("opens a member's invite link on joining's card, once", () => {
+  it("opens a member's invite link in its house, once", () => {
     const view = renderHook(() => useMemberInviteHandoff());
     view.rerender();
     expect(state.pushed).toEqual([`/join?token=tok${n}`]);
-    // Remembered until the card joins it or the member backs out.
+    // Remembered until it is joined or the member backs out.
     expect(peekRememberedInviteToken()).toBe(`tok${n}`);
   });
 
-  it("doesn't reopen the card a member swiped away, until a link opens it again", () => {
+  it("doesn't reopen an invite a member swiped away, until a link opens it again", () => {
     const view = renderHook(() => useMemberInviteHandoff());
     state.pathname = "/join";
     view.rerender();
@@ -68,7 +68,7 @@ describe("useMemberInviteHandoff (#4002, #4341)", () => {
     ]);
   });
 
-  it("holds the invite while the Terms prompt or s03 is up, then opens it", () => {
+  it("holds the invite while the Terms prompt or the welcome is up, then opens it", () => {
     state.destination = "terms";
     const view = renderHook(() => useMemberInviteHandoff());
     expect(state.pushed).toEqual([]);
@@ -93,7 +93,7 @@ describe("useMemberInviteHandoff (#4002, #4341)", () => {
     expect(state.pushed).toEqual(["/join?token=remembered"]);
   });
 
-  it("leaves the invite to s02 for an account with no chapter, or an unread list", () => {
+  it("leaves the invite to `/join` for an account with no chapter, or an unread list", () => {
     state.chapters = { isSuccess: true, data: [] };
     renderHook(() => useMemberInviteHandoff());
     state.chapters = {

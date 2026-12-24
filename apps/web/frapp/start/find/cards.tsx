@@ -8,6 +8,7 @@ import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "../../ui/focus";
 import { pressAttributes } from "../../ui/press-name";
 import { S } from "../../ui/symbol";
 import type { Leaving } from "../leaving";
+import { useAround } from "../stage";
 
 /**
  * A card over the house, or over the words beside it. What is in it scrolls
@@ -20,8 +21,15 @@ export function Card({
   children: ReactNode;
   foot?: ReactNode;
 }) {
+  const { beside } = useAround();
   return (
-    <div className="fr:flex fr:min-h-0 fr:flex-col fr:overflow-hidden fr:rounded-bubble fr:border fr:border-line-strong fr:bg-raised fr:shadow-float">
+    <div
+      className={cn(
+        "fr:flex fr:min-h-0 fr:flex-col fr:overflow-hidden fr:rounded-bubble fr:border fr:border-line-strong fr:bg-raised",
+        // Over a phone's field it would fall on what is typed.
+        beside && "fr:shadow-float",
+      )}
+    >
       <div className="fr:min-h-0 fr:overflow-y-auto fr:overscroll-contain">
         {children}
       </div>

@@ -73,7 +73,7 @@ function isAuthRoute(pathname: string) {
  * two places. The sign-in page does not read `token`, but Vercel logs,
  * Referer headers, and any future auth-token parser would. The invite belongs
  * only inside `redirectTo`, which is how the join page itself builds this
- * hop (`frapp/onboarding/find/find-chapter.tsx`).
+ * hop (`frapp/start/find/find-page.tsx`).
  */
 export function buildSignInRedirectUrl(requestUrl: URL): URL {
   const destination = new URL(requestUrl.href);

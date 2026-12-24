@@ -64,16 +64,11 @@
   --color-bad-pressed: #f47c7c;
   --color-on-bad: #0b0a0d;
   --color-house-gold: #e7c86b;
-  --color-house-gold-wash: rgba(231, 200, 107, 0.14);
   --color-house-gold-line: rgba(231, 200, 107, 0.34);
   --color-house-gold-private: rgba(231, 200, 107, 0.05);
   --color-house-lit-core: #5a4a36;
   --color-house-lit: #2a241d;
   --color-house-lit-edge: rgba(255, 226, 180, 0.28);
-  --color-house-glow: rgba(255, 196, 120, 0.16);
-  --color-house-door-top: #4a3d2c;
-  --color-house-door-bottom: #2c241b;
-  --color-house-door-edge: rgba(255, 226, 180, 0.22);
   --color-focus: rgba(255, 255, 255, 0.7);
 
   /* Event types */
@@ -182,7 +177,6 @@
   --spacing-tab: 54px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
-  --spacing-step-dash: 24px;
   --spacing-step-dash-height: 4px;
   --spacing-quick-action: 56px;
   --spacing-dialog-phone: 320px;
@@ -237,7 +231,6 @@
   --spacing-photo-alone: 320px;
   --spacing-viewer-side: 120px;
   --spacing-qr-code: 264px;
-  --spacing-qr-code-small: 72px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
   --spacing-day-column: 176px;
@@ -367,7 +360,6 @@
   --shadow-sheet: 0 -16px 44px rgba(0, 0, 0, 0.5);
   --shadow-card-waiting: 0 14px 34px rgba(0, 0, 0, 0.55);
   --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
-  --shadow-door-glow: 0 0px 22px rgba(255, 200, 130, 0.14);
   --shadow-lift-on-dim: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);
   --shadow-lift-on-page: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-field-autofill: inset 0 0 0 100vmax rgba(255, 255, 255, 0.09);

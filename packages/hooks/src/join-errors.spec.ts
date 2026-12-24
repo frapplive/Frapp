@@ -7,7 +7,7 @@ import {
 import { joinErrorCopy, redeemChapterId } from "./join-errors";
 
 /**
- * Web `/join` and mobile s02 both render these. `/join` once rendered
+ * Web `/join` and the phone's both render these. `/join` once rendered
  * every failure as one string, `getErrorMessage(error, "Something went wrong.
  * Please try again.")`, which `writing.md` § 1 bans by name, on a screen whose
  * two most likely failures need opposite next actions.

@@ -202,7 +202,7 @@ describe("the pre-auth screens have no tenant, so nothing on them takes the acce
   });
 
   it("would have caught the reference's `#78716A` captions transcribed literally", () => {
-    // s01, s02 and s15 all draw their captions in `--muted`. `--background` is
+    // The reference screens all draw their captions in `--muted`. `--background` is
     // that token's *most forgiving* step on the whole ladder and it still
     // misses §6's text gate, which is why every one of them lifts to
     // `--muted-foreground`. The assertion is the argument. (neutral ladder,

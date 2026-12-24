@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DUSK, aim, isInside } from "./camera";
 import { Stage } from "./draw/stage";
-import { SEAT } from "./room/place";
+import { LETTERED, MIDDLE, SEAT } from "./room/place";
 import { SceneState } from "./state";
 import type { HouseRoom } from "./view";
 
@@ -136,17 +136,44 @@ describe("in the room", () => {
     "never backs away from what is typed on $name, in the $room's room, with $bottom of words",
     ({ bottom, room, ...screen }) => {
       const whole = wall(screen, { room }, bottom);
-      const closer = wall(screen, { room, look: 1, lookY: 66 }, bottom);
+      const closer = wall(screen, { room, look: "name" }, bottom);
       expect(closer.size).toBeGreaterThanOrEqual(whole.size - 1e-9);
     },
   );
 
   it("leaves the eye where it is on a computer, where the whole wall is in view", () => {
-    const [whole, closer] = [{}, { look: 1, lookY: 66 }].map((look) =>
+    const [whole, closer] = [{}, { look: "name" as const }].map((look) =>
       wall(SCREENS[3]!, look, 0),
     );
     expect(closer?.stage.eye).toEqual(whole?.stage.eye);
   });
+
+  it.each(
+    [320, 375, 390, 440].flatMap((width) =>
+      [100, 130, 160, 190].map((free) => ({ width, free })),
+    ),
+  )(
+    "holds all of a chapter's wall between the buttons in the corners, $width wide with $free over the words",
+    ({ width, free }) => {
+      const corners = 56;
+      const stage = new Stage({} as CanvasRenderingContext2D, "Figtree");
+      Object.assign(stage, { width, height: 700, elapsed: 1 });
+      Object.assign(stage, { half: width / 2, centre: width / 2 });
+      stage.unit = Math.min(width / 390, 1.15);
+      const state = Object.assign(new SceneState(), { walk: 1, look: "wall" });
+      const frame = { top: 20, right: 0, bottom: 680 - free, left: 0, corners };
+      state.frame = frame;
+      aim({ stage, state, photos: null as never });
+      expect(state.close?.at).toBe(1);
+      const { top, sides, half } = LETTERED.chapter;
+      const [left, over] = stage.project([MIDDLE - half, top, 296]);
+      const [right, under] = stage.project([MIDDLE + half, sides, 296]);
+      expect(left).toBeGreaterThan(corners + 2);
+      expect(right).toBeLessThan(width - corners - 2);
+      expect(over).toBeGreaterThan(frame.top + 4);
+      expect(under).toBeLessThan(frame.top + free - 4);
+    },
+  );
 
   it.each(SCREENS)(
     "keeps your card clear of the words on $name while its name is typed",
@@ -157,7 +184,7 @@ describe("in the room", () => {
           room: "council",
           seat: { title: "President", name: "Casey" },
           seated: 1,
-          look: 1,
+          look: "seat",
           atSeat: 1,
         },
         470,

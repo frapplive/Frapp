@@ -1,6 +1,11 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
 import {
   type ChapterOpened,
@@ -19,6 +24,7 @@ import { Card, CardRow, Opens, RowWords } from "../find/cards";
 import { useLeaving } from "../leaving";
 import { Stage } from "../stage";
 import { Later, Says } from "../words";
+import { useSeen } from "../use-seen";
 import { useOwnEmail } from "./own-email";
 
 /**
@@ -61,17 +67,19 @@ export function ChaptersPage() {
         ) : (
           <>
             <Says title={START_WORDS.chaptersTitle} />
-            <Card>
-              {chapters?.map((chapter, index) => (
-                <ChapterRow
-                  key={chapter.id}
-                  chapter={chapter}
-                  ruled={index > 0}
-                  behind={picked !== null && picked !== chapter.id}
-                  onClick={() => yours.pick(chapter.id)}
-                />
-              ))}
-            </Card>
+            <Fitted rows={chapters?.length ?? 0}>
+              <Card>
+                {chapters?.map((chapter, index) => (
+                  <ChapterRow
+                    key={chapter.id}
+                    chapter={chapter}
+                    ruled={index > 0}
+                    behind={picked !== null && picked !== chapter.id}
+                    onClick={() => yours.pick(chapter.id)}
+                  />
+                ))}
+              </Card>
+            </Fitted>
             <Later
               label={START_WORDS.joinAnother}
               held={picked !== null}
@@ -82,6 +90,29 @@ export function ChaptersPage() {
         )}
       </Stage>
     </AwayProvider>
+  );
+}
+
+/**
+ * More chapters than there is room for: what doesn't fit comes off the list,
+ * which scrolls, so its title and the way on under it stay where they are.
+ */
+function Fitted({ rows, children }: { rows: number; children: ReactNode }) {
+  const list = useRef<HTMLDivElement>(null);
+  const { height, beside, narrow } = useSeen();
+  useLayoutEffect(() => {
+    const own = list.current;
+    const page = own?.closest("main")?.firstElementChild;
+    if (!own || !page) return;
+    own.style.maxHeight = "";
+    const over = page.scrollHeight - page.clientHeight;
+    if (over > 0) own.style.maxHeight = `${own.offsetHeight - over}px`;
+    // Not on every draw: measuring takes a scrolled list back to its top.
+  }, [rows, height, beside, narrow]);
+  return (
+    <div ref={list} className="fr:flex fr:flex-col">
+      {children}
+    </div>
   );
 }
 

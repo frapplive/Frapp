@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ImageManipulator } from "expo-image-manipulator";
 
-const said = vi.hoisted(() => ({ toast: vi.fn() }));
+const said = vi.hoisted(() => ({ toast: vi.fn(), down: vi.fn() }));
 const photo = vi.hoisted(() => ({
   pickProfilePhoto: vi.fn(),
   setPickedProfilePhoto: vi.fn(),
@@ -14,7 +14,10 @@ vi.mock("@repo/hooks", () => ({
   useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("../ui/toast", async () => ({
-  ...(await import("@repo/hooks/test-toasts")).fakeToasts(said.toast),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(
+    said.toast,
+    said.down,
+  ),
 }));
 
 import { START_WORDS } from "@repo/validation";
@@ -27,6 +30,7 @@ const open = () => renderHook(() => useHeldPhoto()).result;
 beforeEach(() => {
   vi.restoreAllMocks();
   said.toast.mockReset();
+  said.down.mockReset();
   photo.pickProfilePhoto
     .mockReset()
     .mockResolvedValue({ status: "picked", image: IMAGE });
@@ -65,7 +69,7 @@ it("keeps one that couldn't be drawn: it is still theirs to send", async () => {
   expect(held.current).toMatchObject({ picked: true, print: null });
 });
 
-it("says why one was refused, and keeps the one before it", async () => {
+it("says why one was refused, until another is picked, and keeps the one before it", async () => {
   const held = open();
   await act(() => held.current.pick());
   photo.pickProfilePhoto.mockResolvedValueOnce({
@@ -74,9 +78,15 @@ it("says why one was refused, and keeps the one before it", async () => {
   });
   await act(() => held.current.pick());
   expect(said.toast).toHaveBeenCalledWith(
-    expect.objectContaining({ line: "Too big." }),
+    expect.objectContaining({
+      line: "Too big.",
+      track: "start: photo refused",
+    }),
   );
   expect(held.current.picked).toBe(true);
+  expect(said.down).not.toHaveBeenCalled();
+  await act(() => held.current.pick());
+  expect(said.down).toHaveBeenCalledOnce();
 });
 
 it("changes nothing when the picker is closed, and sends nothing with none picked", async () => {

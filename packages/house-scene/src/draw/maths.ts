@@ -37,23 +37,30 @@ export function follow(
   follower.speed = (follower.speed - pull * push) * fade;
 }
 
-/** How hard one of two things to do is made way for: it takes a good third of a second. */
+/** How hard something settles into a new place, or one of two things to do is made way for: it takes a good third of a second. */
 const TURNS = 12;
+
+/** On its way to `target`, or there already when nobody has seen it yet (`last` is null). */
+export function settle(
+  last: Follower | null,
+  target: number,
+  seconds: number,
+): Follower {
+  if (!last) return { at: target, speed: 0 };
+  follow(last, target, seconds, TURNS);
+  return last;
+}
 
 /**
  * One of two ways to show something, and never at rest in between: 1 while
  * `on`, 0 while not, and on its way right after that changes. `last` is where
  * it was, or null when nobody has seen it yet.
  */
-export function turn(
+export const turn = (
   last: Follower | null,
   on: boolean,
   seconds: number,
-): Follower {
-  if (!last) return { at: on ? 1 : 0, speed: 0 };
-  follow(last, on ? 1 : 0, seconds, TURNS);
-  return last;
-}
+): Follower => settle(last, on ? 1 : 0, seconds);
 
 export type Ease = (t: number) => number;
 

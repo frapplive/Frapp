@@ -700,17 +700,29 @@ describe("starting a chapter", () => {
       expect(run.flow().message).toBe("Everyone in here:");
     });
 
-    it("says it when the share sheet doesn't open", async () => {
+    it("says it when the share sheet doesn't open, until something else is done about it", async () => {
       shared.mockImplementation(() => Promise.reject(new Error("no sheet")));
       const run = await ready();
+      const failure = { line: START_WORDS.shareFailed, retry: false };
       act(() => run.flow().invite());
       act(() => run.flow().share());
       await run.settle();
-      expect(say).toHaveBeenCalledExactlyOnceWith(
-        START_WORDS.shareFailed,
-        "found-flow: share failed",
-      );
-      expect(run.flow()).toMatchObject({ step: "share", sharing: false });
+      expect(run.flow()).toMatchObject({
+        step: "share",
+        sharing: false,
+        failure,
+        failureTrack: "found-flow: share failed",
+      });
+      act(() => run.flow().back!());
+      act(() => run.flow().invite());
+      expect(run.flow().failure).toBeNull();
+
+      act(() => run.flow().share());
+      await run.settle();
+      expect(run.flow().failure).toEqual(failure);
+      act(() => run.flow().copy());
+      await run.settle();
+      expect(run.flow().failure).toBeNull();
     });
 
     it("goes in once a copied link has said so, and its Back goes in too", async () => {
