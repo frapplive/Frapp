@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   RUSH_SETTINGS_NOTIFICATION_SCREEN,
+  canAll,
   rushSignupsCardFallback,
   type RushSignupsCardPayload,
 } from '@repo/validation';
@@ -8,7 +9,7 @@ import { CHAT_MESSAGE_REPOSITORY } from '#domain/repositories/chat.repository.in
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
-import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
+import { SystemPermissions } from '#domain/constants/permissions';
 import { RUSH_NOTIFICATION_CATEGORY } from '#domain/constants/rush';
 import { ServerError } from '#domain/errors/domain-error';
 import { localDateIn, zonedTimeToUtc } from '#domain/utils/zoned-time';
@@ -17,6 +18,13 @@ import { NotificationService } from './notification.service';
 import { DEFAULT_PUSH_TIME_ZONE } from './push-copy';
 import { RbacService } from './rbac.service';
 import { RushSettingsService } from './rush-settings.service';
+
+/** What it takes to pick the card channel: Recruitment's settings draw it only with all three. */
+const CHANNEL_PICKER_PERMISSIONS = [
+  SystemPermissions.MEMBERS_VIEW,
+  SystemPermissions.RUSH_VIEW,
+  SystemPermissions.RUSH_MANAGE,
+];
 
 /** The card's idempotency key: one a day in a channel, whoever signs up first. */
 function rushSignupsCardKey(day: string): string {
@@ -34,8 +42,8 @@ function rushSignupsCardKey(day: string): string {
  *
  * The channel's privacy rule is checked at every sign-up, since roles and see
  * lists change after the pick (`RushSettingsService.cardChannelCheck`); when
- * it no longer holds nothing is posted, and `rush:manage` holders are told
- * once. Written straight to the table as Frapp's (`SYSTEM_SENDER_ID`), as the
+ * it no longer holds nothing is posted, and whoever can pick another channel
+ * is told once. Written straight to the table as Frapp's (`SYSTEM_SENDER_ID`), as the
  * poll and Ask notices are: `ChatSendService.sendMessage` refuses the system as a
  * poster.
  */
@@ -103,7 +111,7 @@ export class RushSignupsCardService {
   }
 
   /**
-   * Tells `rush:manage` holders, once per pick, that the channel stopped being
+   * Tells whoever can pick another, once per pick, that the channel stopped being
    * private enough. The mark is claimed first, so two sign-ups at once send
    * one notice, and given back when it reached nobody (`notifyMembers` says
    * so in its result; it doesn't throw), so the next sign-up tries again.
@@ -117,10 +125,8 @@ export class RushSignupsCardService {
     let sent = false;
     try {
       const managers = (await this.rbac.getChapterMemberAccess(chapterId))
-        .filter(
-          ({ permissions }) =>
-            permissions.has(WILDCARD) ||
-            permissions.has(SystemPermissions.RUSH_MANAGE),
+        .filter(({ permissions }) =>
+          canAll(CHANNEL_PICKER_PERMISSIONS, [...permissions]),
         )
         .map(({ user_id }) => user_id);
       if (managers.length === 0) return;

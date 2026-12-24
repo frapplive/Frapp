@@ -781,7 +781,8 @@ export class AttendanceService {
   }
 
   /**
-   * A roll-call tick (#6288, `spec/behavior/events.md` § Roll call): an
+   * A roll-call tick (#6288, `spec/behavior/events.md` § Attendance
+   * Management): an
    * `events:update` holder ticks a member off on the event's roster, and it
    * counts as their check-in, PRESENT and the event's points in one
    * transaction, under the same one-row-per-member guard. It changes Paul's
@@ -956,8 +957,8 @@ export class AttendanceService {
    * differently would push a role-targeted event's name to members who cannot
    * see that event through `GET /v1/events` at all.
    *
-   * The rule is `eventAttendanceFor` (`spec/behavior/events.md` § Attendance
-   * by role): every member it calls Required. An event that requires nobody
+   * The rule is `eventAttendanceFor` (`spec/behavior/events.md` § Event
+   * Creation): every member it calls Required. An event that requires nobody
    * returns `[]`.
    */
   async resolveRequiredMembers(

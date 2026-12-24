@@ -570,9 +570,6 @@ export function settingNewWebPath(entry: SettingEntry): string | null {
   return settingWebPath(entry);
 }
 
-/** Names the row a Settings page opens scrolled to on web (#8526). */
-export const SETTING_PARAM = "setting";
-
 /**
  * Points and hours' Waiting for review on web (#7897 row 12), where an
  * approver's "<Name> logged 2 service hours" notice opens.

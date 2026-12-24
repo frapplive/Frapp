@@ -49,7 +49,7 @@ function OwedCard({ cardFor, hidden }: { cardFor: string; hidden: boolean }) {
   const { other } = card;
 
   return (
-    <div className="fr:relative fr:z-chrome">
+    <div className="fr:relative fr:z-sticky">
       <div className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad">
         <section
           data-slot="signed-in-card"

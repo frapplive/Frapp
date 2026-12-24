@@ -92,10 +92,7 @@ export function eventInvitees<T extends EventInviteCandidate>(
   });
 }
 
-/**
- * The words the event page says the same way on both apps
- * (`spec/behavior/events.md` § Event page).
- */
+/** The words the event page says the same way on both apps. */
 export const EVENT_PAGE_COPY = {
   /** The viewer's chip in the state line when the event requires them. */
   required: "Required",

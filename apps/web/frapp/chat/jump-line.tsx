@@ -19,7 +19,7 @@ export function JumpLine({
   onDismiss: () => void;
 }) {
   return (
-    <div className="fr:relative fr:z-chrome">
+    <div className="fr:relative fr:z-sticky">
       <div
         role="status"
         aria-live="polite"

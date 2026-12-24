@@ -20,6 +20,7 @@ import {
 } from "@repo/hooks/use-notification-list";
 import {
   NOTIFICATIONS_WORDS,
+  ONE_SHOT_ADDRESS_PARAMS,
   SUGGESTION_WORDS,
   eventWebHref,
   minutesWebHref,
@@ -59,7 +60,6 @@ import {
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
 import {
-  SETTING_PARAM,
   serviceReviewWebPath,
   settingsPageById,
   settingsPagePath,
@@ -78,7 +78,7 @@ const SCHOOL_AND_COUNCIL_PATH = oldSettingsWebPath({
   home: { page: "chapter-profile", view: "type" },
 });
 /** Recruitment in Settings, at the card channel (#8526). */
-const CARD_CHANNEL_PATH = `${settingsPagePath(settingsPageById("recruitment"))}?${SETTING_PARAM}=card-channel`;
+const CARD_CHANNEL_PATH = `${settingsPagePath(settingsPageById("recruitment"))}?${ONE_SHOT_ADDRESS_PARAMS.setting}=card-channel`;
 const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
 
 /** The page each of a notification's places opens on web. */

@@ -347,6 +347,15 @@ describe("every push lands on a screen", () => {
     expect(arrival.path).not.toMatch(/^\/x\//);
   });
 
+  it("opens the stopped cards' push at the card channel's setting (#8526)", () => {
+    const arrival = landing(
+      resolveNotificationTarget({ target: { screen: "rush_settings" } }),
+    );
+    expect(arrival.path).toBe(
+      "/settings-page?page=recruitment&setting=card-channel",
+    );
+  });
+
   it("opens a thread reply over its channel", () => {
     const arrival = landing(
       resolveNotificationTarget({

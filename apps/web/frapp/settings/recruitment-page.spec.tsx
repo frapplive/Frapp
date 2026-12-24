@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   form: null as unknown,
   voting: {} as Record<string, unknown>,
   search: "",
-  replace: vi.fn(),
+  consumed: vi.fn(),
   seen: vi.fn(),
   scrollWithin: vi.fn(),
 }));
@@ -36,7 +36,11 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock("../shell/use-replace-address", () => ({
-  useReplaceAddress: () => state.replace,
+  useReplaceAddress: () => vi.fn(),
+}));
+vi.mock("@/lib/address/address", async (original) => ({
+  ...(await original<typeof import("@/lib/address/address")>()),
+  consumeAddressParam: state.consumed,
 }));
 vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
 vi.mock("./who-can", () => ({
@@ -230,7 +234,7 @@ describe("Settings › Chapter › Recruitment", () => {
     state.stagesSave.mockResolvedValue(STAGES);
     toast.mockReset();
     state.search = "";
-    state.replace.mockReset();
+    state.consumed.mockReset();
     state.scrollWithin.mockReset();
   });
 
@@ -245,9 +249,7 @@ describe("Settings › Chapter › Recruitment", () => {
     ]);
     expect(state.scrollWithin.mock.calls[0]![0]).not.toBeNull();
     // The row leaves the address, so Back from a tool doesn't scroll again.
-    expect(state.replace.mock.calls).toEqual([
-      ["/settings/chapter/recruitment"],
-    ]);
+    expect(state.consumed.mock.calls).toEqual([["setting", "card-channel"]]);
     expect(state.seen).toHaveBeenCalledWith(["rush_settings"], {
       enabled: true,
     });
@@ -256,7 +258,7 @@ describe("Settings › Chapter › Recruitment", () => {
   it("stays at its top when the address names no row", () => {
     render(<RecruitmentPage />);
     expect(state.scrollWithin).not.toHaveBeenCalled();
-    expect(state.replace).not.toHaveBeenCalled();
+    expect(state.consumed).not.toHaveBeenCalled();
   });
 
   it("draws Rules, Tools and Who can", () => {
