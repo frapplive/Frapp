@@ -164,9 +164,17 @@ describe("the screen changing under it", () => {
     run(5);
     expect(failures()).toEqual([]);
     scene.send({ type: "frame", frame: PHONE });
-    scene.send({ type: "view", view: { ...FRAPP_HOUSE, place: "porch" } });
+    const porch = { ...FRAPP_HOUSE, place: "porch" as const };
+    scene.send({ type: "view", view: porch });
     run(60);
     expect(heard.at(-1)).toMatchObject({ type: "settled", place: "porch" });
+    // Another chapter's house is up only once Frapp's has faded from over it.
+    const told = heard.length;
+    scene.send({ type: "view", view: { ...porch, letters: "KTG" } });
+    run(2);
+    expect(heard).toHaveLength(told);
+    run(60);
+    expect(heard.at(-1)).toMatchObject({ type: "settled", letters: "KTG" });
   });
 
   it("says so when it can't be drawn at its new size", () => {

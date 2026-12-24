@@ -63,10 +63,11 @@ function App() {
   return <p>{useHouseOverApp() ? "Under the house" : "In the clear"}</p>;
 }
 
-const settled = ({ place, room }: HouseView): HouseEvent => ({
+const settled = ({ place, room, letters }: HouseView): HouseEvent => ({
   type: "settled",
   place,
   room,
+  letters,
 });
 const canvas = () => document.querySelector("canvas");
 const tell = (...events: HouseEvent[]) =>

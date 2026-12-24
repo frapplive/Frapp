@@ -330,10 +330,10 @@ export class HouseScene {
         : clamp(Math.min(free / 390, stage.height / 462), 1, 2.4);
   }
 
-  private settle({ place, room }: HouseView): void {
+  private settle({ place, room, letters }: HouseView): void {
     if (place !== this.place) this.report();
     this.place = place;
-    this.tell({ type: "settled", place, room });
+    this.tell({ type: "settled", place, room, letters });
   }
 
   private report(): void {
