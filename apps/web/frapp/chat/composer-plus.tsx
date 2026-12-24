@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type ReactNode, type RefObject } from "react";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   plusMediaRows,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
-import type { ComposerModel } from "@repo/chat-core/composer-model";
+  type ComposerModel,
+} from "@repo/chat-core/composer-model";
 import type {
   PlusCreateContext,
   plusCreateRows,

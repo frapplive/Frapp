@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { type GestureResponderEvent, View } from "react-native";
+import type { ComposerCard } from "@repo/chat-core/composer-card";
 import {
   plusMediaRows,
-  type ComposerCard,
-} from "@repo/chat-core/composer-card";
-import type { ComposerModel } from "@repo/chat-core/composer-model";
+  type ComposerModel,
+} from "@repo/chat-core/composer-model";
 import type { plusCreateRows } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
