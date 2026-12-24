@@ -230,7 +230,7 @@ describe('SchoolService', () => {
       );
 
       expect(status).toBe(400);
-      expect(body.message).toMatch(/has to end in \.edu\.$/);
+      expect(body.message).toMatch(/, ending in \.edu\.$/);
     });
 
     it('answers 404 for a school that is unknown or suspended', async () => {

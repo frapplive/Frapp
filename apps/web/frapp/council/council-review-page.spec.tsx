@@ -107,9 +107,8 @@ describe("the Frapp team's check of a council (#8756)", () => {
   it("says which address approving adds, for a school with none (#8915)", async () => {
     state.review = { ...waiting, adds_domain: "northfield.edu" };
     render(<CouncilReviewPage />);
-    expect(
-      await screen.findByText(WORDS.addsDomain("northfield.edu")),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(WORDS.addsDomain)).toBeInTheDocument();
+    expect(screen.getByText("northfield.edu")).toBeInTheDocument();
   });
 
   it("says why a council with no school email isn't approved (#8915)", async () => {

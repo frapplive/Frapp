@@ -179,10 +179,7 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
       councilStarterLine(review.started_by_name, review.started_title),
     ],
     [WORDS.schoolEmail, review.started_by_email],
-    [
-      WORDS.newAddress,
-      review.adds_domain && WORDS.addsDomain(review.adds_domain),
-    ],
+    [WORDS.addsDomain, review.adds_domain],
     [WORDS.toCheck, review.reference && <Reference text={review.reference} />],
     [WORDS.sentSince, review.proof && <Reference text={review.proof} />],
     [WORDS.otherCouncils, others || WORDS.none],

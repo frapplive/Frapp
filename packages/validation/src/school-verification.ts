@@ -162,7 +162,7 @@ export function schoolWrongDomainLine(
   }
   return /\.edu$/i.test(email.trim())
     ? `That address isn't one ${schoolName} gives its students.`
-    : `Use your ${schoolName} email. It has to end in .edu.`;
+    : `Use your ${schoolName} email, ending in .edu.`;
 }
 
 /** The refusal for a ceiling, with how long to wait. */

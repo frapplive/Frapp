@@ -13,7 +13,7 @@ describe("schoolWrongDomainLine", () => {
 
   it("says what is wrong with the address where the school has none on record", () => {
     expect(schoolWrongDomainLine("Northfield", [], "a@gmail.com")).toBe(
-      "Use your Northfield email. It has to end in .edu.",
+      "Use your Northfield email, ending in .edu.",
     );
     expect(schoolWrongDomainLine("Northfield", [], " A@Rival.EDU ")).toBe(
       "That address isn't one Northfield gives its students.",

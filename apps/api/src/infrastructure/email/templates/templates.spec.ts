@@ -281,9 +281,7 @@ describe('the onboarding emails in the new look (#6566)', () => {
         reviewUrl,
       }),
     );
-    expect(text).toContain(
-      "New address: northfield.edu isn't on our list yet. Approving adds it.",
-    );
+    expect(text).toContain('Approving adds: northfield.edu');
   });
 
   it('leads with what a council sent after Ask for more', () => {

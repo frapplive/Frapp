@@ -92,9 +92,7 @@ export const COUNCIL_REVIEW_WORDS = {
   team: "Frapp team",
   startedBy: "Started by",
   schoolEmail: "School email",
-  newAddress: "New address",
-  addsDomain: (domain: string) =>
-    `${domain} isn't on our list yet. Approving adds it.`,
+  addsDomain: "Approving adds",
   toCheck: "To check",
   sentSince: "Sent since",
   otherCouncils: "Other councils",
