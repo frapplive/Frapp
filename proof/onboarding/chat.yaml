@@ -1,4 +1,4 @@
-# Throwaway, never merged: a member opens a channel and types, and the app stops for three seconds as the keyboard opens. Shot, not asserted.
+# Throwaway, never merged: a member signs in, for android.sh to open a channel and type in it. The chat never holds still for Maestro (it snows).
 appId: live.frapp.mobile
 ---
 - launchApp:
@@ -27,22 +27,3 @@ appId: live.frapp.mobile
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 9000
-- tapOn: "general.*"
-- extendedWaitUntil:
-    visible: "Message # general"
-    timeout: 60000
-- waitForAnimationToEnd:
-    timeout: 6000
-- takeScreenshot: 64-chat
-- tapOn: "Message # general"
-- waitForAnimationToEnd:
-    timeout: 9000
-- takeScreenshot: 65-chat-after-the-stall
-- inputText: "h"
-- waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: 66-chat-one-letter
-- inputText: "ello"
-- waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: 67-chat-typed

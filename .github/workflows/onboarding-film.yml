@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: onboarding-film-5
+  group: onboarding-film-6
   cancel-in-progress: true
 
 env:
@@ -33,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [letgo-now]
+        variant: [chat-with, chat-without]
     runs-on: ubuntu-latest
     timeout-minutes: 115
     steps:
